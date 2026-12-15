@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { SidebarNav } from "#ui/sidebar.tsx";
-import { task, voiceNote, workspace } from "./fixtures.ts";
+import { task, voiceNote, workspace } from "#workspace/fixtures.ts";
 import {
   formatVoiceNoteDuration,
   hasInFlightVoiceNotes,
@@ -281,6 +281,7 @@ describe("VoiceNotesView", () => {
       <SidebarNav
         data={workspace()}
         destination={{ kind: "section", section: "today" }}
+        today="2026-04-12"
         inboxCount={0}
         todayCount={0}
         voiceNotesActive
@@ -298,6 +299,7 @@ describe("VoiceNotesView", () => {
       <SidebarNav
         data={workspace()}
         destination={{ kind: "section", section: "today" }}
+        today="2026-04-12"
         inboxCount={0}
         todayCount={0}
         collectionsOnly

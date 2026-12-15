@@ -139,17 +139,27 @@ internal struct FacetInspectorSubtasksSection: View {
         .onAppear { if children.isEmpty { editingTitle = true } }
         .sheet(item: $openedSubtask) { selected in
             if let current = store.task(for: selected.id) {
-                NavigationStack {
-                    FacetTaskInspectorView(task: current, store: store) { openedSubtask = nil }
+                #if os(macOS)
+                    FacetTaskInspectorView(
+                        task: current,
+                        store: store,
+                        onClose: { openedSubtask = nil }
+                    )
+                    .frame(minWidth: 480, idealWidth: 760, minHeight: 400, idealHeight: 540)
+                #else
+                    NavigationStack {
+                        FacetTaskInspectorView(
+                            task: current,
+                            store: store,
+                            onClose: { openedSubtask = nil }
+                        )
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { openedSubtask = nil }
                                     .keyboardShortcut(.cancelAction)
                             }
                         }
-                }
-                #if os(macOS)
-                    .frame(minWidth: 420, idealWidth: 740, minHeight: 360, idealHeight: 520)
+                    }
                 #endif
             }
         }

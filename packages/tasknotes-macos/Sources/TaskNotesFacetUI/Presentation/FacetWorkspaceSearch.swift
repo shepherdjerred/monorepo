@@ -26,7 +26,11 @@ internal final class FacetWorkspaceSearchState {
     var path: [String] = []
 
     func isShowingCollection(in store: FacetStore) -> Bool {
-        openedCollection.map(store.resolvedDestination) == store.destination
+        isShowingCollection(in: store, windowModel: store.defaultWindowModel)
+    }
+
+    func isShowingCollection(in store: FacetStore, windowModel: FacetWindowModel) -> Bool {
+        openedCollection.map(store.resolvedDestination) == windowModel.destination
     }
 
     func selectedResultID(in store: FacetStore) -> String? {
@@ -43,11 +47,15 @@ internal final class FacetWorkspaceSearchState {
     }
 
     func applySearchRequest(from store: FacetStore) {
+        applySearchRequest(from: store.defaultWindowModel)
+    }
+
+    func applySearchRequest(from windowModel: FacetWindowModel) {
         path = []
-        store.showsInspector = false
-        if let prefill = store.pendingSearchQuery {
+        windowModel.showsInspector = false
+        if let prefill = windowModel.pendingSearchQuery {
             input = prefill
-            store.pendingSearchQuery = nil
+            windowModel.pendingSearchQuery = nil
             selectedResult = nil
         }
     }
@@ -55,8 +63,21 @@ internal final class FacetWorkspaceSearchState {
 
 internal struct FacetWorkspaceSearch: View {
     let store: FacetStore
+    let windowModel: FacetWindowModel
     @Bindable var session: FacetWorkspaceSearchState
     let onDestination: (FacetDestination) -> Void
+
+    init(
+        store: FacetStore,
+        windowModel: FacetWindowModel? = nil,
+        session: FacetWorkspaceSearchState,
+        onDestination: @escaping (FacetDestination) -> Void
+    ) {
+        self.store = store
+        self.windowModel = windowModel ?? store.defaultWindowModel
+        self.session = session
+        self.onDestination = onDestination
+    }
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: String?
@@ -248,7 +269,7 @@ internal struct FacetWorkspaceSearch: View {
     private func openCollection(_ destination: FacetDestination) {
         session.selectedResult = destination.id
         session.openedCollection = destination
-        session.origin = store.destination
+        session.origin = windowModel.destination
         onDestination(destination)
     }
 }

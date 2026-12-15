@@ -2,6 +2,7 @@ import type { Task } from "@shepherdjerred/facet-protocol";
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import type { workspaceEngine } from "#sync/workspace-engine.ts";
+import type { CivilDay } from "#workspace/civil-day.ts";
 import { BulkSchedule, WorkspaceBoard } from "#workspace/workspace-board.tsx";
 import { WorkspaceSearch } from "#workspace/workspace-search.tsx";
 import type { ProjectPreferences, TaskGroup } from "#workspace/workspace.ts";
@@ -55,36 +56,20 @@ export function createTaskGroupActions(
 
 export function TaskGroupActions(props: {
   group: TaskGroup;
-  today: string;
+  today: CivilDay;
   timeZone: string;
   canWrite: boolean;
-  onCapture: (group: TaskGroup) => void;
   onCommand: ReturnType<typeof useWorkspaceMutations>["onCommand"];
 }) {
-  if (!props.canWrite) return null;
-  const { group } = props;
+  if (!props.canWrite || !props.group.overdue || props.group.tasks.length === 0)
+    return null;
   return (
-    <>
-      {group.civilDate === undefined && group.sectionId === undefined ? null : (
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => {
-            props.onCapture(group);
-          }}
-        >
-          Add task
-        </button>
-      )}
-      {group.overdue && group.tasks.length > 0 ? (
-        <BulkSchedule
-          tasks={group.tasks}
-          today={props.today}
-          timeZone={props.timeZone}
-          onCommand={props.onCommand}
-        />
-      ) : null}
-    </>
+    <BulkSchedule
+      tasks={props.group.tasks}
+      today={props.today}
+      timeZone={props.timeZone}
+      onCommand={props.onCommand}
+    />
   );
 }
 
@@ -95,6 +80,8 @@ export type WorkspaceBodyInput = {
   navigation: ReturnType<typeof useWorkspaceLocation>;
   projectId: string | null;
   projectPreferences: ProjectPreferences;
+  today: CivilDay;
+  timeZone: string;
   onAskDelete: (task: Task) => void;
   mutations: Pick<
     ReturnType<typeof useWorkspaceMutations>,
@@ -142,16 +129,19 @@ export function workspaceBody(props: WorkspaceBodyInput) {
           This page could not be opened. <Link to="/today">Go to Today</Link>
         </p>
       );
-    case "tasks":
-      if (
-        props.projectId === null ||
-        props.projectPreferences.layout !== "board"
-      )
-        return;
+    case "tasks": {
+      const isGlobalBoard =
+        route.destination.kind === "section" &&
+        route.destination.section === "board";
+      const isProjectBoard =
+        props.projectId !== null && props.projectPreferences.layout === "board";
+      if (!isGlobalBoard && !isProjectBoard) return;
       return (
         <WorkspaceBoard
           data={snapshot.data}
-          projectId={props.projectId}
+          projectId={isGlobalBoard ? null : props.projectId}
+          today={props.today}
+          timeZone={props.timeZone}
           preferences={props.projectPreferences}
           taskHref={taskHref}
           onOpenTask={openTask}
@@ -161,6 +151,7 @@ export function workspaceBody(props: WorkspaceBodyInput) {
           canWrite={snapshot.canWrite}
         />
       );
+    }
     case "voice-notes":
       return (
         <VoiceNotesScreen

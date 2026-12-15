@@ -4,33 +4,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
-import { formatMonthDay, type CivilDay } from "#workspace/civil-day.ts";
-import { Icon } from "./icons.tsx";
-import {
-  MobileTabBar,
-  SearchForm,
-  SearchLauncher,
-  SidebarFrame,
-  SidebarNav,
-  WorkspaceFooter,
-} from "./sidebar.tsx";
 import type { WorkspaceData } from "#sync/sync.ts";
-import { QuickAdd, TaskList } from "./task-list.tsx";
-import {
-  focusTaskTarget,
-  nextFocusAfterRemovingRows,
-} from "./task-list-focus.ts";
-import {
-  focusCompose,
-  focusSearch,
-  sectionIcon,
-  useWorkspaceShortcuts,
-  WeekStrip,
-  WorkspaceTools,
-} from "./workspace-controls.tsx";
+import type { CivilDay } from "#workspace/civil-day.ts";
+import type { CommandHandler } from "#workspace/workspace-commands.ts";
 import {
   activeLabels,
   activeProjects,
@@ -40,11 +20,33 @@ import {
   type TaskGroup,
   type WorkspaceView,
 } from "#workspace/workspace.ts";
+import { Icon } from "./icons.tsx";
+import {
+  MobileTabBar,
+  SearchForm,
+  SearchLauncher,
+  WorkspaceFooter,
+} from "./sidebar-parts.tsx";
+import { SidebarFrame, SidebarNav } from "./sidebar.tsx";
+import { QuickAdd, TaskList } from "./task-list.tsx";
+import { WeekStrip, WorkspaceTools } from "./workspace-controls.tsx";
+import {
+  useInspectorFocus,
+  WorkspaceInspectorModal,
+  WorkspaceListHeader,
+} from "./workspace-screen-parts.tsx";
 
 type WorkspaceScreenProps = {
   data: WorkspaceData;
   view: WorkspaceView;
   destination: Destination;
+  activeScreen?:
+    | "tasks"
+    | "browse"
+    | "search"
+    | "settings"
+    | "voice-notes"
+    | "missing";
   search: string;
   timeZone: string;
   today: CivilDay;
@@ -52,6 +54,12 @@ type WorkspaceScreenProps = {
   selected: Task | null;
   status: string | null;
   error: string | null;
+  sidebarCollapsed?: boolean;
+  sidebarWidth?: number;
+  onToggleSidebar?: () => void;
+  onResizeSidebar?: (width: number) => void;
+  isBoardLayout?: boolean;
+  canReorder?: boolean;
   onSearch: (value: string) => void;
   onDestination: (destination: Destination) => void;
   onUpcomingOffset: (offset: number) => void;
@@ -59,6 +67,8 @@ type WorkspaceScreenProps = {
   onOpen: (task: Task) => void;
   onCloseInspector: () => void;
   onAdd: (title: string) => void;
+  onCommand?: CommandHandler;
+  onAskDelete?: (task: Task) => void;
   onRefresh: () => void;
   onSignOut: () => void;
   destinationHref?: (destination: Destination) => string;
@@ -74,6 +84,8 @@ type WorkspaceScreenProps = {
   upcomingDayHref?: (day: CivilDay) => string;
   onUpcomingDay?: (day: CivilDay) => void;
   onOpenSearch?: () => void;
+  onOpenSettings?: () => void;
+  settingsHref?: string;
   onCapture?: () => void;
   canWrite?: boolean;
   capture?: ReactNode;
@@ -90,99 +102,12 @@ type WorkspaceScreenProps = {
   groupActions?: (group: TaskGroup) => ReactNode;
 };
 
+function focusCompose(): void {
+  document.querySelector<HTMLInputElement>("#quick-add-field")?.focus();
+}
+
 type NavState = Parameters<typeof SidebarNav>[0];
 type FooterState = Parameters<typeof WorkspaceFooter>[0];
-
-function useInspectorFocus(
-  focusKey: string | null,
-  activeId: string | null,
-  visibleTaskIds: readonly string[],
-  headingRef: RefObject<HTMLHeadingElement | null>,
-) {
-  const detailRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const previousFocusKey = useRef<string | null>(null);
-  const previousTaskId = useRef<string | null>(null);
-  const previousIds = useRef<readonly string[]>(visibleTaskIds);
-
-  useEffect(() => {
-    if (focusKey !== null && focusKey !== previousFocusKey.current) {
-      detailRef.current?.focus({ preventScroll: true });
-    } else if (focusKey === null && previousTaskId.current !== null) {
-      const next = nextFocusAfterRemovingRows(
-        { kind: "title", taskId: previousTaskId.current },
-        previousIds.current,
-        visibleTaskIds,
-      );
-      focusTaskTarget(listRef.current, next, headingRef.current);
-    }
-    previousFocusKey.current = focusKey;
-    previousTaskId.current = activeId;
-    previousIds.current = visibleTaskIds;
-  }, [activeId, focusKey, headingRef, visibleTaskIds]);
-
-  return { detailRef, listRef };
-}
-
-function WorkspaceListHeader(props: {
-  screen: WorkspaceScreenProps;
-  browseActive: boolean;
-  headingRef: RefObject<HTMLHeadingElement | null>;
-}) {
-  const { screen, browseActive, headingRef } = props;
-  const title = browseActive
-    ? "Browse"
-    : (screen.screenTitle ?? screen.view.title);
-  const currentSectionIcon = sectionIcon(screen.destination);
-  const icon = browseActive
-    ? "grid"
-    : screen.screenTitle === "Search"
-      ? "search"
-      : screen.screenTitle === "Voice Notes"
-        ? "waveform"
-        : currentSectionIcon;
-  const taskCount = screen.view.groups.reduce(
-    (sum, group) => sum + group.tasks.length,
-    0,
-  );
-  const isTaskList =
-    !browseActive &&
-    screen.screenTitle === undefined &&
-    screen.listBody === undefined;
-  const showDate =
-    screen.destination.kind === "section" &&
-    screen.destination.section === "today";
-  return (
-    <header className="list-heading">
-      <div className="list-heading-title">
-        <span className="section-icon">
-          <Icon name={icon} />
-        </span>
-        <div>
-          <h1 ref={headingRef} tabIndex={-1}>
-            {title}
-          </h1>
-          {isTaskList ? (
-            <p className="task-count">
-              {showDate ? (
-                <>
-                  <time dateTime={screen.today}>
-                    {formatMonthDay(screen.today)}
-                  </time>
-                  <span aria-hidden="true"> · </span>
-                </>
-              ) : null}
-              {taskCount === 1 ? "1 task" : `${taskCount.toString()} tasks`}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {screen.listActions === undefined ? null : (
-        <div className="list-heading-actions">{screen.listActions}</div>
-      )}
-    </header>
-  );
-}
 
 function WorkspaceTaskList(props: {
   screen: WorkspaceScreenProps;
@@ -190,21 +115,20 @@ function WorkspaceTaskList(props: {
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const { screen } = props;
-  const hasGroupCapture =
-    screen.groupActions !== undefined &&
-    screen.view.groups.some(
-      (group) => group.civilDate !== undefined || group.sectionId !== undefined,
-    );
+  const hasInlineAdd = screen.onCommand !== undefined;
   return (
     <>
       <WeekStrip {...screen} />
       <TaskList
         view={screen.view}
         tasks={screen.data.tasks}
+        data={screen.data}
+        destination={screen.destination}
         projects={activeProjects(screen.data.projects)}
         labels={activeLabels(screen.data.labels)}
         selectedId={screen.selected?.id}
         canWrite={props.canWrite}
+        canReorder={screen.canReorder}
         timeZone={screen.timeZone}
         today={screen.today}
         headingRef={props.headingRef}
@@ -212,8 +136,10 @@ function WorkspaceTaskList(props: {
         groupActions={screen.groupActions}
         onToggle={screen.onToggle}
         onOpen={screen.onOpen}
+        onCommand={screen.onCommand}
+        onAskDelete={screen.onAskDelete}
       />
-      {!hasGroupCapture && props.canWrite ? (
+      {!hasInlineAdd && props.canWrite ? (
         <QuickAdd onAdd={screen.onAdd} onCapture={screen.onCapture} />
       ) : null}
     </>
@@ -241,18 +167,27 @@ function WorkspacePanel(props: {
       ref={props.listRef}
       tabIndex={-1}
     >
-      <div className="list-column">
+      <div
+        className={`list-column${screen.isBoardLayout === true ? " is-board" : ""}`}
+      >
         <WorkspaceTools
           showBrowse={showBrowseBack}
           browseHref={screen.browseHref}
           onBrowse={props.openBrowse}
+          sidebarCollapsed={screen.sidebarCollapsed}
+          onExpandSidebar={screen.onToggleSidebar}
           onRefresh={screen.onRefresh}
           showSync={screen.showSync ?? true}
+          listActions={screen.listActions}
           settingsAction={screen.settingsAction}
         />
         <WorkspaceListHeader
-          screen={screen}
+          view={screen.view}
+          destination={screen.destination}
+          today={screen.today}
           browseActive={browseActive}
+          screenTitle={screen.screenTitle}
+          hasListBody={screen.listBody !== undefined}
           headingRef={props.headingRef}
         />
         {screen.screenTitle === "Search" ||
@@ -295,41 +230,77 @@ function WorkspacePanel(props: {
   );
 }
 
-function WorkspaceInspector(props: {
-  screen: WorkspaceScreenProps;
-  detailRef: RefObject<HTMLElement | null>;
+function beginSidebarResize(
+  event: ReactPointerEvent<HTMLDivElement>,
+  startWidth: number,
+  onResize: ((width: number) => void) | undefined,
+): void {
+  if (onResize === undefined) return;
+  event.preventDefault();
+  const startX = event.clientX;
+  const onMove = (moveEvent: PointerEvent) => {
+    const next = Math.min(
+      380,
+      Math.max(200, Math.round(startWidth + moveEvent.clientX - startX)),
+    );
+    onResize(next);
+  };
+  const onUp = () => {
+    globalThis.removeEventListener("pointermove", onMove);
+    globalThis.removeEventListener("pointerup", onUp);
+  };
+  globalThis.addEventListener("pointermove", onMove);
+  globalThis.addEventListener("pointerup", onUp);
+}
+
+function WorkspaceSidebar(props: {
+  collapsed: boolean;
+  sidebarWidth: number;
+  nav: NavState;
+  footer: FooterState;
+  search: string;
+  canWrite: boolean;
+  onSearch: (value: string) => void;
+  onOpenSearch: (() => void) | undefined;
+  onToggleSidebar: (() => void) | undefined;
+  onResizeSidebar: ((width: number) => void) | undefined;
+  onCompose: () => void;
 }) {
-  const { screen } = props;
+  if (props.collapsed) return null;
   return (
-    <section
-      className="task-detail"
-      id="task-detail"
-      ref={props.detailRef}
-      tabIndex={-1}
-      aria-label="Task details"
-    >
-      <button
-        type="button"
-        className="detail-back"
-        onClick={screen.onCloseInspector}
-      >
-        <Icon name="chevron-left" /> {screen.screenTitle ?? screen.view.title}
-      </button>
-      {screen.error === null ? null : (
-        <p className="alert workspace-alert detail-alert" role="alert">
-          {screen.error}
-        </p>
+    <aside className="sidebar">
+      <SidebarFrame
+        {...props.nav}
+        {...props.footer}
+        search={props.search}
+        canWrite={props.canWrite}
+        onSearch={props.onSearch}
+        onOpenSearch={props.onOpenSearch}
+        onCollapseSidebar={props.onToggleSidebar}
+        onCompose={props.onCompose}
+      />
+      {props.onResizeSidebar === undefined ? null : (
+        <div
+          className="sidebar-resize-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          onPointerDown={(event) => {
+            beginSidebarResize(
+              event,
+              props.sidebarWidth,
+              props.onResizeSidebar,
+            );
+          }}
+        />
       )}
-      {screen.notice === undefined || screen.notice === null ? null : (
-        <div className="detail-alert">{screen.notice}</div>
-      )}
-      {screen.inspector}
-    </section>
+    </aside>
   );
 }
 
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const [localBrowse, setLocalBrowse] = useState(false);
   const browseActive = props.browseActive ?? localBrowse;
   const canWrite = props.canWrite ?? true;
@@ -337,7 +308,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const focusKey =
     props.selectedKey === undefined ? activeId : props.selectedKey;
   const onCapture = props.onCapture ?? focusCompose;
-  const onOpenSearch = props.onOpenSearch ?? focusSearch;
+  const sidebarCollapsed = props.sidebarCollapsed ?? false;
+  const sidebarWidth = props.sidebarWidth ?? 252;
+
   const inboxCount = useMemo(
     () => inboxTasks(props.data, "").length,
     [props.data],
@@ -350,9 +323,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       ),
     [props.data, props.today, props.timeZone],
   );
-  const nav = {
+  const nav: NavState = {
     data: props.data,
     destination: props.destination,
+    activeScreen: props.activeScreen ?? "tasks",
+    today: props.today,
     destinationHref: props.destinationHref,
     extraNavigation: props.extraNavigation,
     voiceNotesActive: props.voiceNotesActive,
@@ -372,9 +347,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       props.onDestination(destination);
     },
   };
-  const footer = {
+  const footer: FooterState = {
     status: props.status,
     error: props.error,
+    settingsActive: props.activeScreen === "settings",
+    settingsHref: props.settingsHref,
+    onOpenSettings: props.onOpenSettings,
     onSignOut: props.onSignOut,
   };
   const visibleTaskIds = useMemo(
@@ -388,15 +366,29 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     visibleTaskIds,
     headingRef,
   );
-  useWorkspaceShortcuts({ canWrite, onCapture, onOpenSearch });
   const openBrowse =
     props.onBrowse ??
     (() => {
       setLocalBrowse(true);
     });
 
+  useEffect(() => {
+    shellRef.current?.style.setProperty(
+      "--sidebar-width",
+      `${sidebarWidth.toString()}px`,
+    );
+  }, [sidebarWidth]);
+
+  const shellClass = [
+    "shell",
+    activeId === null ? "" : "has-inspector",
+    sidebarCollapsed ? "sidebar-collapsed" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={`shell${activeId === null ? "" : " has-inspector"}`}>
+    <div ref={shellRef} className={shellClass}>
       <a
         className="skip visually-hidden"
         href={activeId === null ? "#workspace-content" : "#task-detail"}
@@ -406,17 +398,19 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       <p className="visually-hidden" role="status">
         {props.status ?? ""}
       </p>
-      <aside className="sidebar">
-        <SidebarFrame
-          {...nav}
-          {...footer}
-          search={props.search}
-          canWrite={canWrite}
-          onSearch={props.onSearch}
-          onOpenSearch={props.onOpenSearch}
-          onCompose={onCapture}
-        />
-      </aside>
+      <WorkspaceSidebar
+        collapsed={sidebarCollapsed}
+        sidebarWidth={sidebarWidth}
+        nav={nav}
+        footer={footer}
+        search={props.search}
+        canWrite={canWrite}
+        onSearch={props.onSearch}
+        onOpenSearch={props.onOpenSearch}
+        onToggleSidebar={props.onToggleSidebar}
+        onResizeSidebar={props.onResizeSidebar}
+        onCompose={onCapture}
+      />
       <main className="workspace">
         <WorkspacePanel
           screen={props}
@@ -429,7 +423,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           openBrowse={openBrowse}
         />
         {props.selected === null ? null : (
-          <WorkspaceInspector screen={props} detailRef={detailRef} />
+          <WorkspaceInspectorModal
+            error={props.error}
+            notice={props.notice}
+            inspector={props.inspector}
+            onCloseInspector={props.onCloseInspector}
+            detailRef={detailRef}
+          />
         )}
       </main>
       {canWrite ? (

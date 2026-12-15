@@ -1,70 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { formatMonthDay, type CivilDay } from "#workspace/civil-day.ts";
-import { Icon, type IconName } from "./icons.tsx";
-import { WorkspaceLink } from "./sidebar.tsx";
-import type { Destination, WorkspaceView } from "#workspace/workspace.ts";
-
-export function focusCompose(): void {
-  document.querySelector<HTMLInputElement>("#quick-add-field")?.focus();
-}
-
-export function focusSearch(): void {
-  const search = [
-    ...document.querySelectorAll<HTMLInputElement>("input[type=search]"),
-  ].find((field) => field.offsetParent !== null);
-  search?.focus();
-}
-
-export function sectionIcon(destination: Destination): IconName {
-  if (destination.kind === "project") return "folder";
-  if (destination.kind === "label") return "tag";
-  if (destination.kind === "filter") return "filter";
-  switch (destination.section) {
-    case "inbox":
-      return "tray";
-    case "today":
-      return "star";
-    case "upcoming":
-      return "calendar";
-    case "completed":
-      return "check";
-  }
-}
-
-export function useWorkspaceShortcuts(props: {
-  canWrite: boolean;
-  onCapture: () => void;
-  onOpenSearch: () => void;
-}) {
-  const { canWrite, onCapture, onOpenSearch } = props;
-  useEffect(() => {
-    function workspaceKeyboard(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.isComposing) return;
-      if (document.querySelector("dialog:modal") !== null) return;
-      const key = event.key.toLowerCase();
-      if (key === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        onOpenSearch();
-        return;
-      }
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (
-        event.target instanceof HTMLElement &&
-        (event.target.isContentEditable ||
-          event.target.matches("input, textarea, select"))
-      )
-        return;
-      if (canWrite && key === "q") {
-        event.preventDefault();
-        onCapture();
-      }
-    }
-    document.addEventListener("keydown", workspaceKeyboard);
-    return () => {
-      document.removeEventListener("keydown", workspaceKeyboard);
-    };
-  }, [canWrite, onCapture, onOpenSearch]);
-}
+import type { WorkspaceView } from "#workspace/workspace.ts";
+import { Icon } from "./icons.tsx";
+import { WorkspaceLink } from "./sidebar-parts.tsx";
 
 export function WeekStrip(props: {
   view: WorkspaceView;
@@ -158,23 +96,41 @@ export function WorkspaceTools(props: {
   showBrowse: boolean;
   browseHref?: string | undefined;
   onBrowse: () => void;
+  sidebarCollapsed?: boolean | undefined;
+  onExpandSidebar?: (() => void) | undefined;
   onRefresh: () => void;
   showSync: boolean;
+  listActions?: ReactNode;
   settingsAction?: ReactNode;
 }) {
   return (
     <div className="workspace-tools">
-      {props.showBrowse ? (
-        <WorkspaceLink
-          className="browse-back"
-          href={props.browseHref}
-          onActivate={props.onBrowse}
-        >
-          <Icon name="chevron-left" />
-          Browse
-        </WorkspaceLink>
-      ) : null}
+      <div className="workspace-tool-left">
+        {props.sidebarCollapsed === true &&
+        props.onExpandSidebar !== undefined ? (
+          <button
+            type="button"
+            className="icon-button sidebar-expand-btn"
+            aria-label="Show sidebar"
+            title="Show sidebar (M)"
+            onClick={props.onExpandSidebar}
+          >
+            <Icon name="panel-left" />
+          </button>
+        ) : null}
+        {props.showBrowse ? (
+          <WorkspaceLink
+            className="browse-back mobile-only"
+            href={props.browseHref}
+            onActivate={props.onBrowse}
+          >
+            <Icon name="chevron-left" />
+            Browse
+          </WorkspaceLink>
+        ) : null}
+      </div>
       <div className="workspace-tool-actions">
+        {props.listActions}
         {props.showSync ? (
           <button
             type="button"
@@ -185,7 +141,7 @@ export function WorkspaceTools(props: {
             <span>Sync</span>
           </button>
         ) : null}
-        {props.settingsAction}
+        <span className="mobile-only">{props.settingsAction}</span>
       </div>
     </div>
   );

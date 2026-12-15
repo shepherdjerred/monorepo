@@ -8,7 +8,11 @@ private struct CaptureCreationRequest {
     let overrideProjectId: String?
     let overrideSectionId: String?
     let overridePriority: Priority?
+    let overrideDueDate: String?
+    let overrideDeadline: String?
+    let overrideLabelIds: [String]
     let parentId: String?
+    let windowModel: FacetWindowModel?
 }
 
 extension FacetStore {
@@ -85,7 +89,11 @@ extension FacetStore {
         overrideProjectId: String? = nil,
         overrideSectionId: String? = nil,
         overridePriority: Priority? = nil,
-        prepared: FacetParsedCapture? = nil
+        overrideDueDate: String? = nil,
+        overrideDeadline: String? = nil,
+        overrideLabelIds: [String] = [],
+        prepared: FacetParsedCapture? = nil,
+        windowModel: FacetWindowModel? = nil
     ) -> Task? {
         createCapturedTask(
             CaptureCreationRequest(
@@ -95,7 +103,11 @@ extension FacetStore {
                 overrideProjectId: overrideProjectId,
                 overrideSectionId: overrideSectionId,
                 overridePriority: overridePriority,
-                parentId: nil
+                overrideDueDate: overrideDueDate,
+                overrideDeadline: overrideDeadline,
+                overrideLabelIds: overrideLabelIds,
+                parentId: nil,
+                windowModel: windowModel
             )
         )
     }
@@ -109,13 +121,29 @@ extension FacetStore {
                 overrideProjectId: parentTask.project_id,
                 overrideSectionId: parentTask.section_id,
                 overridePriority: nil,
-                parentId: parentTask.id
+                overrideDueDate: nil,
+                overrideDeadline: nil,
+                overrideLabelIds: [],
+                parentId: parentTask.id,
+                windowModel: nil
             )
         )
     }
 
+    private func resolveCapturedLabels(parsed: FacetParsedCapture, extra: [String]) -> [String] {
+        var resolvedLabelIds = parsed.labelIds.map(localStore.resolvedID)
+        for labelId in extra.map(localStore.resolvedID) where !resolvedLabelIds.contains(labelId) {
+            resolvedLabelIds.append(labelId)
+        }
+        for labelName in parsed.unmatchedLabels {
+            resolvedLabelIds.append(localStore.addLabel(name: labelName).id)
+        }
+        return resolvedLabelIds
+    }
+
     private func createCapturedTask(_ request: CaptureCreationRequest) -> Task? {
-        let defaultProjId = request.overrideProjectId ?? defaultProjectIdForCurrentDestination()
+        let model = request.windowModel ?? defaultWindowModel
+        let defaultProjId = request.overrideProjectId ?? model.defaultProjectId()
         let parsed =
             request.prepared
             ?? FacetQuickCaptureParser.parse(
@@ -125,19 +153,20 @@ extension FacetStore {
                 labels: activeLabels,
                 defaultProjectId: defaultProjId,
                 calendar: calendar,
-                defaultDueDate: defaultDueDateForCurrentDestination()
+                defaultDueDate: request.overrideDueDate ?? model.defaultDueDate()
             )
         guard !parsed.isEmpty else { return nil }
 
-        var resolvedLabelIds = parsed.labelIds.map(localStore.resolvedID)
-        for labelName in parsed.unmatchedLabels {
-            let createdLabel = localStore.addLabel(name: labelName)
-            resolvedLabelIds.append(createdLabel.id)
-        }
-
+        let resolvedLabelIds = resolveCapturedLabels(
+            parsed: parsed, extra: request.overrideLabelIds)
         let cleanDesc = request.description.trimmingCharacters(in: .whitespacesAndNewlines)
         let projectId = localStore.resolvedID(request.overrideProjectId ?? parsed.projectId)
         let sectionId = (parsed.sectionId ?? request.overrideSectionId).flatMap { section(for: $0) }
+        let finalDueDate = request.overrideDueDate ?? parsed.dueDate
+        let finalDueDatetime = request.overrideDueDate == nil ? parsed.dueDatetime : nil
+        let finalDueTimezone =
+            (finalDueDate != nil || finalDueDatetime != nil)
+            ? (parsed.dueTimezone ?? calendar.timeZone.identifier) : nil
         let draft = FacetTaskDraft(
             title: parsed.title,
             projectId: projectId,
@@ -145,11 +174,11 @@ extension FacetStore {
             parentId: request.parentId.map(localStore.resolvedID),
             description: cleanDesc,
             priority: request.overridePriority ?? parsed.priority,
-            dueDate: parsed.dueDate,
-            dueDatetime: parsed.dueDatetime,
-            dueTimezone: parsed.dueTimezone,
-            dueString: parsed.dueString,
-            deadline: parsed.deadline,
+            dueDate: finalDueDate,
+            dueDatetime: finalDueDatetime,
+            dueTimezone: finalDueTimezone,
+            dueString: request.overrideDueDate == nil ? parsed.dueString : nil,
+            deadline: request.overrideDeadline ?? parsed.deadline,
             recurrenceBasis: parsed.recurrenceBasis,
             recurrenceRule: parsed.recurrenceRule,
             labelIds: resolvedLabelIds

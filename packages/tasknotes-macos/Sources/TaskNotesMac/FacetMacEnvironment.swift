@@ -2,6 +2,7 @@ public import AppKit
 import Foundation
 import KeyboardShortcuts
 public import Observation
+import QuartzCore
 public import SwiftUI
 public import TaskNotesFacetUI
 import TaskNotesKit
@@ -84,7 +85,9 @@ public final class FacetMacEnvironment {
         guard let panel,
             let screen = QuickAddPanel.preferredScreen(pointerAt: NSEvent.mouseLocation)
         else { return }
-        if focusRequest == 0 { resizeQuickAdd(expanded: false) }
+        if focusRequest == 0 {
+            resizeQuickAdd(expanded: false, animated: false)
+        }
         panel.setFrameOrigin(QuickAddPanel.origin(on: screen))
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -95,12 +98,34 @@ public final class FacetMacEnvironment {
         panel?.orderOut(nil)
     }
 
-    fileprivate func resizeQuickAdd(expanded: Bool) {
+    fileprivate func resizeQuickAdd(expanded: Bool, animated: Bool = true) {
         guard let panel else { return }
         let top = panel.frame.maxY
         let maximum = panel.screen?.visibleFrame.height ?? 800
-        panel.setContentSize(CGSize(width: 560, height: min(expanded ? 410 : 218, maximum - 80)))
-        panel.setFrameOrigin(CGPoint(x: panel.frame.minX, y: top - panel.frame.height))
+        let targetHeight = min(
+            expanded ? 380 : QuickAddPanel.contentSize.height,
+            maximum - 80
+        )
+        let targetContent = CGSize(width: QuickAddPanel.contentSize.width, height: targetHeight)
+        let targetFrame = panel.frameRect(
+            forContentRect: CGRect(origin: .zero, size: targetContent)
+        )
+        let anchoredFrame = CGRect(
+            x: panel.frame.minX,
+            y: top - targetFrame.height,
+            width: targetFrame.width,
+            height: targetFrame.height
+        )
+        let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if shouldAnimate {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(anchoredFrame, display: true)
+            }
+        } else {
+            panel.setFrame(anchoredFrame, display: true, animate: false)
+        }
     }
 }
 
@@ -132,15 +157,22 @@ public final class TaskNotesApplicationDelegate: NSObject, NSApplicationDelegate
 
 public struct FacetMacRootView: View {
     private let environment: FacetMacEnvironment
+    @State private var windowModel: FacetWindowModel
+    @Environment(\.openSettings) private var openSettings
 
     public init(environment: FacetMacEnvironment) {
         self.environment = environment
+        _windowModel = State(initialValue: FacetWindowModel(store: environment.store))
     }
 
     public var body: some View {
-        FacetRootView(store: environment.store)
-            .frame(minWidth: 820, minHeight: 540)
-            .background(FacetWorkspaceWindowIdentity().frame(width: 0, height: 0))
+        FacetRootView(
+            store: environment.store,
+            windowModel: windowModel,
+            onOpenSettings: { openSettings() }
+        )
+        .frame(minWidth: 820, minHeight: 540)
+        .background(FacetWorkspaceWindowIdentity().frame(width: 0, height: 0))
     }
 }
 
@@ -170,20 +202,40 @@ public struct FacetMacCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             Divider()
+            Button("Command Palette…") { window?.toggleCommandPalette() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(window == nil)
             Button("Find…") { window?.find() }
                 .keyboardShortcut("f")
                 .disabled(window == nil)
         }
-        CommandGroup(after: .undoRedo) {
-            Button("Undo Last Task Change") {
-                environment.store.undoLast()
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") {
+                if NSApp.keyWindow?.firstResponder is NSTextView {
+                    NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
+                } else {
+                    environment.store.undoLast()
+                }
             }
-            .keyboardShortcut("z", modifiers: [.command, .option])
-            .disabled(!environment.store.canUndo)
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(
+                !environment.store.canUndo && !(NSApp.keyWindow?.firstResponder is NSTextView)
+            )
+
+            Button("Redo") {
+                NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!(NSApp.keyWindow?.firstResponder is NSTextView))
         }
         SidebarCommands()
         ToolbarCommands()
         CommandGroup(after: .sidebar) {
+            Button("Toggle Sidebar") {
+                window?.toggleSidebar()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(window == nil)
             Button(window?.inspectorPresented == true ? "Close Task" : "Open Task") {
                 window?.toggleInspector()
             }
@@ -211,7 +263,7 @@ public struct FacetMacCommands: Commands {
         }
         CommandMenu("Task") {
             Button("Complete") { window?.complete() }
-                .keyboardShortcut(".", modifiers: .command)
+                .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(window?.hasSelection != true)
         }
     }
@@ -251,7 +303,8 @@ public struct FacetMacSettingsView: View {
                     Label("Shortcuts", systemImage: "command")
                 }
         }
-        .frame(width: 540, height: 460)
+        .frame(width: 540, height: 500)
+        .facetAppearanceScope()
         .task {
             await environment.store.start()
         }
@@ -268,7 +321,7 @@ private struct FacetMacQuickCapture: View {
             focusRequest: environment.focusRequest,
             retainedPanel: true,
             close: environment.dismissQuickAdd,
-            expandedChanged: environment.resizeQuickAdd
+            expandedChanged: { environment.resizeQuickAdd(expanded: $0) }
         )
         .onExitCommand { environment.dismissQuickAdd() }
         .task { await store.start() }

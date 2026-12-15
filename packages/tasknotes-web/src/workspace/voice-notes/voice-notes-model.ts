@@ -3,7 +3,7 @@ import {
   type VoiceNote,
   type VoiceNoteSuggestedTask,
 } from "@shepherdjerred/facet-protocol";
-import { includesSearch } from "./workspace.ts";
+import { includesSearch } from "#workspace/workspace.ts";
 
 const recordedAtFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

@@ -122,6 +122,11 @@ internal struct FacetRecurrenceEditorSheet: View {
                                         }
                                     }
                                     .buttonStyle(.bordered)
+                                    .foregroundStyle(
+                                        active
+                                            ? FacetNativeStyle.brand
+                                            : FacetNativeStyle.textSecondary
+                                    )
                                     .tint(active ? FacetNativeStyle.brand : .secondary)
                                 }
                             }
@@ -180,6 +185,7 @@ internal struct FacetRecurrenceEditorSheet: View {
                         onApply(builtDraft.rruleString, basis)
                         dismiss()
                     }
+                    .tint(FacetNativeStyle.actionFill)
                     .accessibilityIdentifier(AccessibilityIdentifier.Inspector.recurrenceApply)
                 }
             }

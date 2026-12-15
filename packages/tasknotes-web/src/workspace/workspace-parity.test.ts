@@ -10,7 +10,7 @@ import { applyLocal } from "#sync/local-projection.ts";
 import { parseSavedFilter, SavedFilterSyntaxError } from "./saved-filter.ts";
 import { taskDraft, taskDraftChanges } from "./task-draft.ts";
 import { isoForWallTime, moveTaskSchedule } from "./task-schedule.ts";
-import { inverseFor } from "#app/undo.ts";
+import { inverseFor } from "#app/feedback/undo.ts";
 import { moveTaskTrees, reorderTasks } from "./workspace-commands.ts";
 import { workspaceSearch } from "./workspace.ts";
 

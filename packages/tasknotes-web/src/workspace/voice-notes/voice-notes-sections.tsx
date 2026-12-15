@@ -7,7 +7,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "#ui/icons.tsx";
-import { WorkspaceLink } from "#ui/sidebar.tsx";
+import { WorkspaceLink } from "#ui/sidebar-parts.tsx";
 import {
   formatVoiceNoteDuration,
   isVoiceNoteInFlight,

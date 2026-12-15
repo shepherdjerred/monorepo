@@ -5,9 +5,9 @@ import {
   cueForCommand,
   feedbackAudio,
   type FeedbackAudioPlayer,
-} from "./feedback-audio.ts";
+} from "./feedback/feedback-audio.ts";
 import { actionError, reportAction } from "./ui-action.ts";
-import { inverseFor, type UndoAction } from "./undo.ts";
+import { inverseFor, type UndoAction } from "./feedback/undo.ts";
 
 export type MutationEngine = Pick<
   typeof workspaceEngine,
