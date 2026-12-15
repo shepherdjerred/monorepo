@@ -28,7 +28,10 @@ describe("provider pins", () => {
     );
     // asuswrt's lock holds only the local platform's hash of a provider built
     // from this repository, so it is not committed.
-    expect(locks.length).toBeGreaterThanOrEqual(17);
+    for (const stack of SYNTHESIZED_STACKS) {
+      if (stack === "asuswrt") continue;
+      expect(locks).toContain(`${stack}/.terraform.lock.hcl`);
+    }
     for (const lock of locks) {
       const locked = lockedProviders(
         await Bun.file(path.join(TOFU_ROOT, lock)).text(),

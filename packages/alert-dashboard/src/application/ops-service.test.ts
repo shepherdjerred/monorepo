@@ -48,7 +48,9 @@ describe("ops ingest", () => {
     expect(all.facets).not.toHaveProperty("posthog");
     expect(fixture.repository.snapshots).toHaveLength(1);
     expect(fixture.repository.snapshots[0]?.snapshot.sources).toEqual(
-      expect.arrayContaining([expect.objectContaining({ source: "analytics" })]),
+      expect.arrayContaining([
+        expect.objectContaining({ source: "analytics" }),
+      ]),
     );
   });
 
