@@ -145,6 +145,7 @@ public sealed partial class QuickAddViewModel
                 return;
             ResetEmptyDraftOwner();
             _deadline = value;
+            _overrides = _overrides with { Deadline = new(Date(value)) };
             Changed(nameof(Deadline));
         }
     }
@@ -283,6 +284,11 @@ public sealed partial class QuickAddViewModel
                 _scheduled = null;
                 _overrides = _overrides with { Scheduled = new(null) };
                 Changed(nameof(Scheduled));
+                break;
+            case "deadline":
+                _deadline = null;
+                _overrides = _overrides with { Deadline = new(null) };
+                Changed(nameof(Deadline));
                 break;
             case "priority":
                 _priority = null;

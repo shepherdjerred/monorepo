@@ -419,6 +419,8 @@ public static partial class QuickCaptureParser
             }
             if (options.Scheduled is not null)
                 scheduled = BlankToNull(options.Scheduled.Value);
+            if (options.Deadline is not null)
+                parsedDeadline = BlankToNull(options.Deadline.Value);
             if (options.Priority is not null)
                 parsedPriority = BlankToNull(options.Priority.Value);
             if (options.Recurrence is not null)

@@ -38,17 +38,20 @@ public sealed partial class FeedbackCaptureTests
             Input = "Review",
             Body = "Submitted body",
             Due = new(2026, 10, 11, 0, 0, 0, TimeSpan.Zero),
+            Deadline = new(2026, 10, 15, 0, 0, 0, TimeSpan.Zero),
         };
         capture.AddToken("projects", "ACME, Inc");
         var saving = capture.SaveAsync(true);
         capture.Body = "New body";
         capture.Due = new(2026, 10, 12, 0, 0, 0, TimeSpan.Zero);
+        capture.Deadline = new(2026, 10, 20, 0, 0, 0, TimeSpan.Zero);
         capture.AddToken("projects", "Later team");
         Assert.IsFalse(await capture.SaveAsync(true));
         waiting.SetResult(store.Preview);
         Assert.IsTrue(await saving);
         Assert.AreEqual("Submitted body", store.Submitted!.Body!.Value);
         Assert.AreEqual("2026-10-11", store.Submitted.Due!.Value);
+        Assert.AreEqual("2026-10-15", store.Submitted.Deadline!.Value);
         CollectionAssert.AreEqual(ExactProject, store.Submitted.Projects!.Value.ToArray());
         Assert.AreEqual("New body", capture.Body);
         Assert.HasCount(2, capture.Projects);
@@ -61,25 +64,33 @@ public sealed partial class FeedbackCaptureTests
     public async Task ExplicitParsedFieldClearsReachTheSubmittedOptions()
     {
         var store = new CaptureStore();
-        var capture = new QuickAddViewModel(store) { Input = "Review" };
+        var capture = new QuickAddViewModel(store)
+        {
+            Input = "Review",
+            Deadline = new(2026, 10, 15, 0, 0, 0, TimeSpan.Zero),
+        };
         Assert.IsTrue(await capture.PreviewAsync());
         foreach (
             var chip in new[]
             {
                 new CaptureChip("due", "2026-10-11", "due"),
                 new CaptureChip("scheduled", "2026-10-11", "planned"),
+                new CaptureChip("deadline", "2026-10-15", "Deadline 2026-10-15"),
                 new CaptureChip("recurrence", "FREQ=DAILY", "daily"),
                 new CaptureChip("projects", "Parsed project", "project"),
                 new CaptureChip("tags", "parsed", "tag"),
             }
         )
             capture.RemoveChip(chip);
+        Assert.IsNull(capture.Deadline);
         capture.ClearBody();
         Assert.IsTrue(await capture.SaveAsync(false));
         Assert.IsNotNull(store.Submitted!.Due);
         Assert.IsNull(store.Submitted.Due.Value);
         Assert.IsNotNull(store.Submitted.Scheduled);
         Assert.IsNull(store.Submitted.Scheduled.Value);
+        Assert.IsNotNull(store.Submitted.Deadline);
+        Assert.IsNull(store.Submitted.Deadline.Value);
         Assert.IsNotNull(store.Submitted.Recurrence);
         Assert.IsNull(store.Submitted.Recurrence.Value);
         Assert.IsEmpty(store.Submitted.Projects!.Value);

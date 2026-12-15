@@ -275,6 +275,10 @@ internal sealed class LiveServerFixture : IAsyncDisposable
 
         _process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Could not start tasknotes-server via Bun.");
+        _process.OutputDataReceived += (_, _) => { };
+        _process.ErrorDataReceived += (_, _) => { };
+        _process.BeginOutputReadLine();
+        _process.BeginErrorReadLine();
         await WaitUntilHealthyAsync(cancellationToken);
     }
 

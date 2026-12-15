@@ -276,24 +276,33 @@ extension FacetStore {
     }
 
     public func processIntentCaptures(_ queue: FacetIntentQueue) async {
+        var didMutate = false
+        defer {
+            if didMutate {
+                scheduleAutoSync()
+            }
+        }
         do {
             let drained = try queue.pending()
             let completions = try queue.pendingCompletions()
             guard !drained.isEmpty || !completions.isEmpty else { return }
             let defaultProject = inboxProject?.id ?? ""
             for item in drained {
-                ingestIntentCapture(item, defaultProject: defaultProject)
                 try queue.acknowledge(id: item.id)
+                ingestIntentCapture(item, defaultProject: defaultProject)
+                didMutate = true
             }
+            var completedTaskIDs: Set<String> = []
             for completion in completions {
+                try queue.acknowledgeCompletion(id: completion.id)
+                guard completedTaskIDs.insert(completion.taskId).inserted else { continue }
                 if let current = task(for: completion.taskId), !current.completed {
                     let completedAt =
                         ViewerCalendar.parseISO8601(completion.at) ?? calendar.instant
                     localStore.completeTask(id: current.id, at: completedAt)
+                    didMutate = true
                 }
-                try queue.acknowledgeCompletion(id: completion.id)
             }
-            scheduleAutoSync()
         } catch {
             errorBanner = error.localizedDescription
         }

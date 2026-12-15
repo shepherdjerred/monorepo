@@ -150,4 +150,36 @@ struct FacetWave5iOSTests {
         #expect(try queue.pending().isEmpty)
         #expect(try queue.pendingCompletions().isEmpty)
     }
+
+    @Test(
+        "processIntentCaptures deduplicates queued widget completions for a recurring task"
+    )
+    func processDuplicateWidgetCompletionsForRecurringTask() async throws {
+        let store = try Self.makeStore()
+        let project = store.createProject(name: "Habits", color: "teal", isFavorite: false)
+        let recurring = store.localStore.addTask(
+            FacetTaskDraft(
+                title: "Daily review",
+                projectId: project.id,
+                dueDate: "2026-06-15",
+                recurrenceRule: "FREQ=DAILY"
+            )
+        )
+
+        let scratch = try TemporaryDirectory()
+        let queue = try FacetIntentQueue(
+            directory: scratch.url.appending(path: "FacetIntentActions"))
+        _ = try queue.enqueueCompletion(taskId: recurring.id, at: store.calendar.instant)
+        _ = try queue.enqueueCompletion(
+            taskId: recurring.id,
+            at: store.calendar.instant.addingTimeInterval(2)
+        )
+
+        await store.processIntentCaptures(queue)
+
+        let updated = try #require(store.task(for: recurring.id))
+        #expect(updated.completed == false)
+        #expect(updated.due_date == "2026-06-16")
+        #expect(try queue.pendingCompletions().isEmpty)
+    }
 }

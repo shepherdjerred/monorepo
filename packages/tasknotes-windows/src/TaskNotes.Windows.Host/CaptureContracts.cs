@@ -14,7 +14,8 @@ public sealed record FacetCaptureOptions(
     FacetCaptureField<IReadOnlyList<string>>? Contexts = null,
     FacetCaptureField<IReadOnlyList<string>>? Tags = null,
     FacetCaptureField<string?>? Scheduled = null,
-    FacetCaptureField<string?>? Recurrence = null
+    FacetCaptureField<string?>? Recurrence = null,
+    FacetCaptureField<string?>? Deadline = null
 )
 {
     /// <summary>Capture's original activation lease is presentation identity, never mutation JSON.</summary>
@@ -31,7 +32,8 @@ public sealed record FacetCaptureOptions(
         || Contexts is not null
         || Tags is not null
         || Scheduled is not null
-        || Recurrence is not null;
+        || Recurrence is not null
+        || Deadline is not null;
 
     /// <summary>Copy collections before preview or mutation admission.</summary>
     public FacetCaptureOptions Freeze() =>

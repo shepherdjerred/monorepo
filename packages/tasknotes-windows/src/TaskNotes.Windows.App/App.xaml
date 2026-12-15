@@ -108,8 +108,8 @@
             <app:DueToneBrushConverter x:Key="DueToneBrushConverter" />
             <app:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
             <Style x:Key="FacetCircularCheckBoxStyle" TargetType="CheckBox">
-                <Setter Property="MinWidth" Value="{StaticResource FacetHitTarget}" />
-                <Setter Property="MinHeight" Value="{StaticResource FacetHitTarget}" />
+                <Setter Property="MinWidth" Value="{ThemeResource FacetHitTarget}" />
+                <Setter Property="MinHeight" Value="{ThemeResource FacetHitTarget}" />
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="HorizontalAlignment" Value="Center" />
                 <Setter Property="VerticalAlignment" Value="Center" />
@@ -119,8 +119,8 @@
                         <ControlTemplate TargetType="CheckBox">
                             <Grid
                                 x:Name="RootGrid"
-                                MinWidth="{StaticResource FacetHitTarget}"
-                                MinHeight="{StaticResource FacetHitTarget}"
+                                MinWidth="{ThemeResource FacetHitTarget}"
+                                MinHeight="{ThemeResource FacetHitTarget}"
                                 Background="Transparent">
                                 <Border
                                     x:Name="CircleRing"
