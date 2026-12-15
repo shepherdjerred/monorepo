@@ -1,4 +1,4 @@
-import { isFlakyExecution, percent, percentile } from "./repository.ts";
+import { isFlakyExecution, percent } from "./repository.ts";
 import {
   TEST_CLASS_ORDER,
   parseTestClass,
@@ -11,9 +11,6 @@ import type {
   ReadinessMatrixRow,
   TestClass,
   TriggerKind,
-  WorkspaceClassRunSummary,
-  WorkspaceCoverageRow,
-  WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
 
 export type MatrixRunExecutionInput = {
@@ -38,6 +35,26 @@ export type MatrixRunInput = {
   readonly executions: readonly MatrixRunExecutionInput[];
 };
 
+export type MatrixRunGroupSummary = {
+  readonly caseCount: number;
+  readonly status: "passed" | "failed" | "flaky";
+};
+
+export type MatrixRunAggregateInput = {
+  readonly id: string;
+  readonly pipelineNumber: number;
+  readonly workflow: string;
+  readonly testClass: string;
+  readonly trigger: string;
+  readonly status: string;
+  readonly durationMs: number;
+  readonly startedAt: Date;
+  readonly lineCoveragePct: number | null;
+  readonly totalCases: number;
+  readonly browserGroup: MatrixRunGroupSummary | null;
+  readonly nonBrowserGroup: MatrixRunGroupSummary | null;
+};
+
 type CellContribution = {
   readonly testClass: TestClass;
   readonly trigger: TriggerKind;
@@ -51,18 +68,6 @@ type CellContribution = {
   readonly lineCoveragePct: number | null;
 };
 
-type WorkspaceAcc = {
-  readonly workspace: string;
-  readonly latestByClass: Map<TestClass, WorkspaceClassRunSummary>;
-  readonly flakyCaseIds: Set<string>;
-  readonly durations: number[];
-  totalExecutions: number;
-  unitCoveragePct: number | null;
-  browserCoveragePct: number | null;
-  extendedCoveragePct: number | null;
-  readonly evals: WorkspaceHealthRow["evals"][number][];
-};
-
 function normalizeRunStatus(status: string): "passed" | "failed" | "flaky" {
   if (status === "failed" || status === "cancelled") {
     return "failed";
@@ -73,7 +78,7 @@ function normalizeRunStatus(status: string): "passed" | "failed" | "flaky" {
   return "passed";
 }
 
-function aggregateExecutionStatus(
+export function aggregateExecutionStatus(
   executions: readonly {
     readonly status: string;
     readonly retries: number;
@@ -220,8 +225,8 @@ function buildEvalMatrixCell(
   };
 }
 
-export function buildReadinessMatrix(input: {
-  readonly runs: readonly MatrixRunInput[];
+export function buildReadinessMatrixFromAggregates(input: {
+  readonly runs: readonly MatrixRunAggregateInput[];
   readonly evalSuites: readonly EvalSuiteSummary[];
 }): ReadinessMatrixRow[] {
   const buckets = new Map<string, CellContribution[]>();
@@ -238,37 +243,35 @@ export function buildReadinessMatrix(input: {
   for (const run of input.runs) {
     const testClass = parseTestClass(run.testClass);
     const trigger = parseTriggerKind(run.trigger);
-    const browserExecs = run.executions.filter(
-      (exec) => exec.runner === "vitest-browser",
-    );
-    const nonBrowserExecs = run.executions.filter(
-      (exec) => exec.runner !== "vitest-browser",
-    );
 
-    if (testClass === "e2e" && browserExecs.length > 0) {
+    if (
+      testClass === "e2e" &&
+      run.browserGroup !== null &&
+      run.browserGroup.caseCount > 0
+    ) {
       pushContribution({
         testClass: "browser",
         trigger,
-        status: aggregateExecutionStatus(browserExecs),
+        status: run.browserGroup.status,
         runId: run.id,
         pipelineNumber: run.pipelineNumber,
         workflow: run.workflow,
         startedAt: run.startedAt,
-        caseCount: browserExecs.length,
+        caseCount: run.browserGroup.caseCount,
         durationMs: run.durationMs,
         lineCoveragePct: null,
       });
 
-      if (nonBrowserExecs.length > 0) {
+      if (run.nonBrowserGroup !== null && run.nonBrowserGroup.caseCount > 0) {
         pushContribution({
           testClass: "e2e",
           trigger,
-          status: aggregateExecutionStatus(nonBrowserExecs),
+          status: run.nonBrowserGroup.status,
           runId: run.id,
           pipelineNumber: run.pipelineNumber,
           workflow: run.workflow,
           startedAt: run.startedAt,
-          caseCount: nonBrowserExecs.length,
+          caseCount: run.nonBrowserGroup.caseCount,
           durationMs: run.durationMs,
           lineCoveragePct: run.lineCoveragePct,
         });
@@ -284,7 +287,7 @@ export function buildReadinessMatrix(input: {
       pipelineNumber: run.pipelineNumber,
       workflow: run.workflow,
       startedAt: run.startedAt,
-      caseCount: run.executions.length,
+      caseCount: run.totalCases,
       durationMs: run.durationMs,
       lineCoveragePct: run.lineCoveragePct,
     });
@@ -329,159 +332,46 @@ export function buildReadinessMatrix(input: {
   return rows;
 }
 
-function ensureWorkspaceAcc(
-  byWorkspace: Map<string, WorkspaceAcc>,
-  workspace: string,
-): WorkspaceAcc {
-  let acc = byWorkspace.get(workspace);
-  if (acc === undefined) {
-    acc = {
-      workspace,
-      latestByClass: new Map(),
-      flakyCaseIds: new Set(),
-      durations: [],
-      totalExecutions: 0,
-      unitCoveragePct: null,
-      browserCoveragePct: null,
-      extendedCoveragePct: null,
-      evals: [],
-    };
-    byWorkspace.set(workspace, acc);
-  }
-  return acc;
-}
-
-function recordRunExecutions(
-  byWorkspace: Map<string, WorkspaceAcc>,
-  run: MatrixRunInput,
-): void {
-  const runClass = parseTestClass(run.testClass);
-  const trigger = parseTriggerKind(run.trigger);
-  const grouped = new Map<
-    string,
-    {
-      readonly workspace: string;
-      readonly testClass: TestClass;
-      readonly executions: MatrixRunExecutionInput[];
-    }
-  >();
-
-  for (const exec of run.executions) {
-    const acc = ensureWorkspaceAcc(byWorkspace, exec.workspace);
-    acc.totalExecutions += 1;
-    if (exec.status !== "skipped") {
-      acc.durations.push(exec.durationMs);
-    }
-    if (isFlakyExecution(exec.status, exec.retries)) {
-      acc.flakyCaseIds.add(exec.testCaseId);
-    }
-
-    const execClass: TestClass =
-      exec.runner === "vitest-browser" ? "browser" : runClass;
-    const key = `${exec.workspace}\0${execClass}`;
-    const existing = grouped.get(key);
-    if (existing === undefined) {
-      grouped.set(key, {
-        workspace: exec.workspace,
-        testClass: execClass,
-        executions: [exec],
-      });
-    } else {
-      existing.executions.push(exec);
-    }
-  }
-
-  for (const group of grouped.values()) {
-    const acc = ensureWorkspaceAcc(byWorkspace, group.workspace);
-    if (!acc.latestByClass.has(group.testClass)) {
-      acc.latestByClass.set(group.testClass, {
-        testClass: group.testClass,
-        status: aggregateExecutionStatus(group.executions),
-        workflow: run.workflow,
-        trigger,
-        runId: run.id,
-        caseCount: group.executions.length,
-        startedAt: run.startedAt.toISOString(),
-      });
-    }
-  }
-}
-
-function attachCoverageAndEvals(
-  byWorkspace: Map<string, WorkspaceAcc>,
-  coverageRows: readonly WorkspaceCoverageRow[],
-  evalSuites: readonly EvalSuiteSummary[],
-): void {
-  for (const cov of coverageRows) {
-    const acc = ensureWorkspaceAcc(byWorkspace, cov.workspace);
-    switch (cov.scope) {
-      case "unit":
-        acc.unitCoveragePct ??= cov.linePct;
-        break;
-      case "browser":
-        acc.browserCoveragePct ??= cov.linePct;
-        break;
-      case "extended":
-        acc.extendedCoveragePct ??= cov.linePct;
-        break;
-    }
-  }
-
-  for (const suite of evalSuites) {
-    const acc = ensureWorkspaceAcc(byWorkspace, suite.workspace);
-    acc.evals.push({
-      suite: suite.suite,
-      cadence: suite.cadence,
-      status: suite.latestStatus,
-      primaryMetricName: suite.primaryMetricName,
-      primaryMetricValue: suite.primaryMetricValue,
-      primaryMetricUnit: suite.primaryMetricUnit,
-      primaryThreshold: suite.primaryThreshold,
-      startedAt: suite.latestStartedAt,
-      stale: suite.stale,
-    });
-  }
-}
-
-export function buildWorkspaceHealthRows(input: {
+export function buildReadinessMatrix(input: {
   readonly runs: readonly MatrixRunInput[];
-  readonly coverageRows: readonly WorkspaceCoverageRow[];
   readonly evalSuites: readonly EvalSuiteSummary[];
-}): WorkspaceHealthRow[] {
-  const byWorkspace = new Map<string, WorkspaceAcc>();
-  const orderedRuns = [...input.runs].sort(
-    (a, b) => b.startedAt.getTime() - a.startedAt.getTime(),
-  );
-
-  for (const run of orderedRuns) {
-    recordRunExecutions(byWorkspace, run);
-  }
-  attachCoverageAndEvals(byWorkspace, input.coverageRows, input.evalSuites);
-
-  return [...byWorkspace.values()]
-    .map((acc): WorkspaceHealthRow => {
-      const sortedDurations = [...acc.durations].sort((a, b) => a - b);
-      const classes = TEST_CLASS_ORDER.flatMap((cls) => {
-        const entry = acc.latestByClass.get(cls);
-        return entry === undefined ? [] : [entry];
-      });
-      return {
-        workspace: acc.workspace,
-        classes,
-        evals: acc.evals,
-        unitCoveragePct: acc.unitCoveragePct,
-        browserCoveragePct: acc.browserCoveragePct,
-        extendedCoveragePct: acc.extendedCoveragePct,
-        flakyCount: acc.flakyCaseIds.size,
-        p95DurationMs: percentile(sortedDurations, 95),
-        totalExecutions: acc.totalExecutions,
-      };
-    })
-    .sort((a, b) => {
-      const scoreDiff =
-        b.classes.length + b.evals.length - (a.classes.length + a.evals.length);
-      return scoreDiff === 0
-        ? a.workspace.localeCompare(b.workspace)
-        : scoreDiff;
-    });
+}): ReadinessMatrixRow[] {
+  const aggregateRuns: MatrixRunAggregateInput[] = input.runs.map((run) => {
+    const browserExecs = run.executions.filter(
+      (exec) => exec.runner === "vitest-browser",
+    );
+    const nonBrowserExecs = run.executions.filter(
+      (exec) => exec.runner !== "vitest-browser",
+    );
+    return {
+      id: run.id,
+      pipelineNumber: run.pipelineNumber,
+      workflow: run.workflow,
+      testClass: run.testClass,
+      trigger: run.trigger,
+      status: run.status,
+      durationMs: run.durationMs,
+      startedAt: run.startedAt,
+      lineCoveragePct: run.lineCoveragePct,
+      totalCases: run.executions.length,
+      browserGroup:
+        browserExecs.length === 0
+          ? null
+          : {
+              caseCount: browserExecs.length,
+              status: aggregateExecutionStatus(browserExecs),
+            },
+      nonBrowserGroup:
+        nonBrowserExecs.length === 0
+          ? null
+          : {
+              caseCount: nonBrowserExecs.length,
+              status: aggregateExecutionStatus(nonBrowserExecs),
+            },
+    };
+  });
+  return buildReadinessMatrixFromAggregates({
+    runs: aggregateRuns,
+    evalSuites: input.evalSuites,
+  });
 }

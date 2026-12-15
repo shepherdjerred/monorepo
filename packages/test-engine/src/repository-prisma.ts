@@ -12,21 +12,29 @@ import {
   summarizeEvalRun,
 } from "./repository-evals.ts";
 import {
-  buildReadinessMatrix,
-  buildWorkspaceHealthRows,
-  type MatrixRunInput,
+  buildReadinessMatrixFromAggregates,
+  type MatrixRunAggregateInput,
 } from "./repository-matrix.ts";
+import { buildWorkspaceHealthFromAggregates } from "./repository-workspaces.ts";
 import {
   ingestEvalInPrisma,
   ingestRunInPrisma,
 } from "./repository-prisma-ingest.ts";
 import {
+  EMPTY_RUN_COUNTS,
+  queryFlakyTests,
+  queryMatrixRunGroups,
+  queryOverviewExecutionStats,
+  queryRunExecutionCounts,
+  querySlowestTests,
+  queryWorkspaceLatestClasses,
+  queryWorkspaceStats,
+} from "./repository-prisma-queries.ts";
+import { summarizeRunRowFromCounts } from "./repository-runs.ts";
+import {
   DEFAULT_LIMIT,
-  buildOverviewSummary,
-  computeFlakyRows,
-  computeSlowestRows,
+  buildOverviewSummaryFromStats,
   percent,
-  summarizeRunRow,
   windowCutoff,
   type ListEvalRunsParams,
   type ListRunsParams,
@@ -58,6 +66,8 @@ import type {
   WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
 
+export const MAX_RUN_DETAIL_EXECUTIONS = 1000;
+
 export class PrismaTestEngineRepository implements TestEngineRepository {
   private readonly prisma: PrismaClient;
   private readonly now: () => Date;
@@ -65,66 +75,6 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
   constructor(prisma: PrismaClient, now: () => Date = () => new Date()) {
     this.prisma = prisma;
     this.now = now;
-  }
-
-  private findExecutionsInWindow(params: ListTestsParams) {
-    const cutoff = windowCutoff(params.windowDays, this.now());
-    return this.prisma.testExecution.findMany({
-      where: {
-        createdAt: { gte: cutoff },
-        testCase: {
-          ...(params.workspace === undefined
-            ? {}
-            : { workspace: params.workspace }),
-          ...(params.runner === undefined ? {} : { runner: params.runner }),
-        },
-      },
-      include: { testCase: true },
-    });
-  }
-
-  private async fetchMatrixRunInputs(
-    windowDays: WindowDays,
-  ): Promise<MatrixRunInput[]> {
-    const cutoff = windowCutoff(windowDays, this.now());
-    const runs = await this.prisma.testRun.findMany({
-      where: { startedAt: { gte: cutoff } },
-      include: {
-        coverageRun: { select: { totalLines: true, coveredLines: true } },
-        executions: {
-          select: {
-            testCaseId: true,
-            status: true,
-            durationMs: true,
-            retries: true,
-            testCase: { select: { workspace: true, runner: true } },
-          },
-        },
-      },
-    });
-
-    return runs.map((run) => ({
-      id: run.id,
-      pipelineNumber: run.pipelineNumber,
-      workflow: run.workflow,
-      testClass: run.testClass,
-      trigger: run.trigger,
-      status: run.status,
-      durationMs: run.durationMs,
-      startedAt: run.startedAt,
-      lineCoveragePct:
-        run.coverageRun === null
-          ? null
-          : percent(run.coverageRun.coveredLines, run.coverageRun.totalLines),
-      executions: run.executions.map((exec) => ({
-        testCaseId: exec.testCaseId,
-        workspace: exec.testCase.workspace,
-        runner: exec.testCase.runner,
-        status: exec.status,
-        durationMs: exec.durationMs,
-        retries: exec.retries,
-      })),
-    }));
   }
 
   private async fetchLatestCoverageRows(
@@ -188,7 +138,7 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     trigger?: TriggerKind,
   ): Promise<OverviewSummary> {
     const cutoff = windowCutoff(windowDays, this.now());
-    const [runs, executions, coverageRuns, evalSuites, workspaceRows] =
+    const [runs, executionStats, coverageRuns, evalSuites, workspaceRows] =
       await Promise.all([
         this.prisma.testRun.findMany({
           where: {
@@ -203,13 +153,7 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
             startedAt: true,
           },
         }),
-        this.prisma.testExecution.findMany({
-          where: {
-            createdAt: { gte: cutoff },
-            ...(trigger === undefined ? {} : { run: { trigger } }),
-          },
-          select: { testCaseId: true, status: true, retries: true },
-        }),
+        queryOverviewExecutionStats(this.prisma, cutoff, trigger),
         this.prisma.coverageRun.findMany({
           where: { run: { startedAt: { gte: cutoff } } },
           select: {
@@ -221,7 +165,7 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
             _count: { select: { workspaces: true } },
           },
         }),
-        this.fetchAllEvalSuites(),
+        this.fetchAllEvalSuites(windowDays),
         this.prisma.testCase.findMany({
           select: { workspace: true },
           distinct: ["workspace"],
@@ -240,10 +184,10 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
       })),
     );
 
-    return buildOverviewSummary({
+    return buildOverviewSummaryFromStats({
       windowDays,
       runs,
-      executions,
+      executionStats,
       coverageByScope,
       evalSuites,
       workspaces: workspaceRows.map((row) => row.workspace),
@@ -253,32 +197,93 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
   async getReadinessMatrix(
     windowDays: WindowDays,
   ): Promise<ReadinessMatrixRow[]> {
-    const [runs, evalSuites] = await Promise.all([
-      this.fetchMatrixRunInputs(windowDays),
-      this.fetchAllEvalSuites(),
+    const cutoff = windowCutoff(windowDays, this.now());
+    const [runs, groupsByRun, evalSuites] = await Promise.all([
+      this.prisma.testRun.findMany({
+        where: { startedAt: { gte: cutoff } },
+        select: {
+          id: true,
+          pipelineNumber: true,
+          workflow: true,
+          testClass: true,
+          trigger: true,
+          status: true,
+          durationMs: true,
+          startedAt: true,
+          coverageRun: { select: { totalLines: true, coveredLines: true } },
+        },
+      }),
+      queryMatrixRunGroups(this.prisma, cutoff),
+      this.fetchAllEvalSuites(windowDays),
     ]);
-    return buildReadinessMatrix({ runs, evalSuites });
+
+    const aggregateRuns: MatrixRunAggregateInput[] = runs.map((run) => {
+      const groups = groupsByRun.get(run.id);
+      return {
+        id: run.id,
+        pipelineNumber: run.pipelineNumber,
+        workflow: run.workflow,
+        testClass: run.testClass,
+        trigger: run.trigger,
+        status: run.status,
+        durationMs: run.durationMs,
+        startedAt: run.startedAt,
+        lineCoveragePct:
+          run.coverageRun === null
+            ? null
+            : percent(run.coverageRun.coveredLines, run.coverageRun.totalLines),
+        totalCases: groups?.totalCases ?? 0,
+        browserGroup: groups?.browserGroup ?? null,
+        nonBrowserGroup: groups?.nonBrowserGroup ?? null,
+      };
+    });
+
+    return buildReadinessMatrixFromAggregates({
+      runs: aggregateRuns,
+      evalSuites,
+    });
   }
 
   async getWorkspaceHealth(
     windowDays: WindowDays,
   ): Promise<WorkspaceHealthRow[]> {
-    const [runs, coverageRows, evalSuites] = await Promise.all([
-      this.fetchMatrixRunInputs(windowDays),
+    const cutoff = windowCutoff(windowDays, this.now());
+    const [stats, latestClasses, coverageRows, evalSuites] = await Promise.all([
+      queryWorkspaceStats(this.prisma, cutoff),
+      queryWorkspaceLatestClasses(this.prisma, cutoff),
       this.fetchLatestCoverageRows(windowDays),
-      this.fetchAllEvalSuites(),
+      this.fetchAllEvalSuites(windowDays),
     ]);
-    return buildWorkspaceHealthRows({ runs, coverageRows, evalSuites });
+    return buildWorkspaceHealthFromAggregates({
+      stats,
+      latestClasses,
+      coverageRows,
+      evalSuites,
+    });
   }
 
-  async listFlakyTests(params: ListTestsParams): Promise<FlakyTestRow[]> {
-    const executions = await this.findExecutionsInWindow(params);
-    return computeFlakyRows(executions, params.limit ?? DEFAULT_LIMIT);
+  listFlakyTests(params: ListTestsParams): Promise<FlakyTestRow[]> {
+    const cutoff = windowCutoff(params.windowDays, this.now());
+    return queryFlakyTests(this.prisma, {
+      cutoff,
+      ...(params.workspace === undefined
+        ? {}
+        : { workspace: params.workspace }),
+      ...(params.runner === undefined ? {} : { runner: params.runner }),
+      limit: params.limit ?? DEFAULT_LIMIT,
+    });
   }
 
-  async listSlowestTests(params: ListTestsParams): Promise<SlowestTestRow[]> {
-    const executions = await this.findExecutionsInWindow(params);
-    return computeSlowestRows(executions, params.limit ?? DEFAULT_LIMIT);
+  listSlowestTests(params: ListTestsParams): Promise<SlowestTestRow[]> {
+    const cutoff = windowCutoff(params.windowDays, this.now());
+    return querySlowestTests(this.prisma, {
+      cutoff,
+      ...(params.workspace === undefined
+        ? {}
+        : { workspace: params.workspace }),
+      ...(params.runner === undefined ? {} : { runner: params.runner }),
+      limit: params.limit ?? DEFAULT_LIMIT,
+    });
   }
 
   async getCoverageTrends(
@@ -336,7 +341,6 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
         ...(params.trigger === undefined ? {} : { trigger: params.trigger }),
       },
       include: {
-        executions: { select: { status: true, retries: true } },
         coverageRun: {
           select: { scope: true, totalLines: true, coveredLines: true },
         },
@@ -345,17 +349,23 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
       take: params.limit ?? DEFAULT_LIMIT,
     });
 
-    return runs.map((run) => summarizeRunRow(run));
+    const countsByRun = await queryRunExecutionCounts(
+      this.prisma,
+      runs.map((run) => run.id),
+    );
+
+    return runs.map((run) =>
+      summarizeRunRowFromCounts({
+        ...run,
+        counts: countsByRun.get(run.id) ?? EMPTY_RUN_COUNTS,
+      }),
+    );
   }
 
   async getRunDetail(id: string): Promise<RunDetail | null> {
     const run = await this.prisma.testRun.findUnique({
       where: { id },
       include: {
-        executions: {
-          include: { testCase: true },
-          orderBy: [{ status: "asc" }, { durationMs: "desc" }],
-        },
         coverageRun: { include: { workspaces: true } },
       },
     });
@@ -363,7 +373,17 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
       return null;
     }
 
-    const executions: RunExecutionRow[] = run.executions.map((exec) => ({
+    const [countsByRun, execRows] = await Promise.all([
+      queryRunExecutionCounts(this.prisma, [id]),
+      this.prisma.testExecution.findMany({
+        where: { runId: id },
+        include: { testCase: true },
+        orderBy: [{ status: "asc" }, { durationMs: "desc" }],
+        take: MAX_RUN_DETAIL_EXECUTIONS,
+      }),
+    ]);
+
+    const executions: RunExecutionRow[] = execRows.map((exec) => ({
       id: exec.id,
       testCaseId: exec.testCaseId,
       workspace: exec.testCase.workspace,
@@ -379,7 +399,10 @@ export class PrismaTestEngineRepository implements TestEngineRepository {
     }));
 
     return {
-      run: summarizeRunRow(run),
+      run: summarizeRunRowFromCounts({
+        ...run,
+        counts: countsByRun.get(id) ?? EMPTY_RUN_COUNTS,
+      }),
       coverage: buildRunCoverageDetail(run.coverageRun, run.id, run.startedAt),
       executions,
     };

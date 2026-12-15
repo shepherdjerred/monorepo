@@ -15,9 +15,13 @@ import { createPrismaClient } from "./db.ts";
 import {
   buildMultiClassSampleRuns,
   buildSampleEvalRuns,
+  createRichSeededRepository,
 } from "./fixtures-rich.ts";
 import { buildSampleRuns } from "./fixtures.ts";
-import { PrismaTestEngineRepository } from "./repository-prisma.ts";
+import {
+  MAX_RUN_DETAIL_EXECUTIONS,
+  PrismaTestEngineRepository,
+} from "./repository-prisma.ts";
 import { createApp } from "./server.ts";
 
 const IngestResponseSchema = z.object({
@@ -83,6 +87,103 @@ beforeAll(async () => {
 afterAll(async () => {
   await handle?.teardown();
 });
+
+async function assertParityWithInMemory(
+  repo: PrismaTestEngineRepository,
+  fixedNow: Date,
+): Promise<void> {
+  const { repository: memRepo } = await createRichSeededRepository(fixedNow);
+  const pgOverview = await repo.getOverviewSummary(14);
+  const memOverview = await memRepo.getOverviewSummary(14);
+  expect({
+    ...pgOverview,
+    coverageByScope: pgOverview.coverageByScope.map(
+      ({ latestRunId: _, ...rest }) => rest,
+    ),
+  }).toEqual({
+    ...memOverview,
+    coverageByScope: memOverview.coverageByScope.map(
+      ({ latestRunId: _, ...rest }) => rest,
+    ),
+  });
+
+  const pgMatrix = await repo.getReadinessMatrix(14);
+  const memMatrix = await memRepo.getReadinessMatrix(14);
+  const stripMatrixIds = (rows: typeof pgMatrix) =>
+    rows.map((row) => ({
+      testClass: row.testClass,
+      cells: Object.fromEntries(
+        Object.entries(row.cells).map(([k, cell]) => {
+          const { latestRunId: _, ...rest } = cell;
+          return [k, rest];
+        }),
+      ),
+    }));
+  expect(stripMatrixIds(pgMatrix)).toEqual(stripMatrixIds(memMatrix));
+
+  const pgWorkspaces = await repo.getWorkspaceHealth(14);
+  const memWorkspaces = await memRepo.getWorkspaceHealth(14);
+  const stripWsIds = (rows: typeof pgWorkspaces) =>
+    rows.map((row) => ({
+      ...row,
+      classes: row.classes.map(({ runId: _, ...rest }) => rest),
+    }));
+  expect(stripWsIds(pgWorkspaces)).toEqual(stripWsIds(memWorkspaces));
+
+  const pgFlakes = await repo.listFlakyTests({ windowDays: 14 });
+  const memFlakes = await memRepo.listFlakyTests({ windowDays: 14 });
+  expect(pgFlakes).toMatchObject(
+    memFlakes.map((row) => ({
+      workspace: row.workspace,
+      suiteName: row.suiteName,
+      caseName: row.caseName,
+      totalExecutions: row.totalExecutions,
+      flakyExecutions: row.flakyExecutions,
+      failedExecutions: row.failedExecutions,
+      flakeRate: row.flakeRate,
+      avgDurationMs: row.avgDurationMs,
+      latestFailureKind: row.latestFailureKind,
+      latestFailureMessage: row.latestFailureMessage,
+    })),
+  );
+
+  const pgSlowest = await repo.listSlowestTests({ windowDays: 14 });
+  const memSlowest = await memRepo.listSlowestTests({ windowDays: 14 });
+  expect(pgSlowest).toMatchObject(
+    memSlowest.map((row) => ({
+      workspace: row.workspace,
+      suiteName: row.suiteName,
+      caseName: row.caseName,
+      executions: row.executions,
+      p50DurationMs: row.p50DurationMs,
+      p95DurationMs: row.p95DurationMs,
+      maxDurationMs: row.maxDurationMs,
+      avgDurationMs: row.avgDurationMs,
+    })),
+  );
+
+  const pgBrowserRuns = await repo.listRuns({ testClass: "browser" });
+  const memBrowserRuns = await memRepo.listRuns({ testClass: "browser" });
+  expect(pgBrowserRuns.map((r) => r.pipelineNumber)).toEqual(
+    memBrowserRuns.map((r) => r.pipelineNumber),
+  );
+
+  const pgSuites7d = await repo.listEvalSuites(7);
+  const memSuites7d = await memRepo.listEvalSuites(7);
+  expect(
+    pgSuites7d.map((s) => ({
+      suite: s.suite,
+      runCount: s.runCount,
+      stale: s.stale,
+    })),
+  ).toEqual(
+    memSuites7d.map((s) => ({
+      suite: s.suite,
+      runCount: s.runCount,
+      stale: s.stale,
+    })),
+  );
+}
 
 describe("test-engine PostgreSQL integration", () => {
   it("ingests runs idempotently and answers overview, flakes, slowest, coverage, and run detail queries", async () => {
@@ -227,5 +328,65 @@ describe("test-engine PostgreSQL integration", () => {
     const evalDetail = await repo.getEvalRunDetail(evalIds[0] ?? "");
     expect(evalDetail?.metrics).toHaveLength(2);
     expect(evalDetail?.cases).toHaveLength(2);
+
+    await assertParityWithInMemory(repo, fixedNow);
+  });
+});
+
+describe("test-engine bulk chunked ingest", () => {
+  it("ingests large multi-chunk runs and bounds run detail executions while preserving exact counts", async () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+
+    const fixedNow = new Date("2026-12-06T21:00:00.000Z");
+    const repo = new PrismaTestEngineRepository(handle.prisma, () => fixedNow);
+    const totalCases = 2500;
+    const testCases = Array.from({ length: totalCases }, (_, index) => ({
+      workspace: index % 2 === 0 ? "@shepherdjerred/a" : "@shepherdjerred/b",
+      suiteName: "bulk.test.ts",
+      caseName: `case-${String(index)}`,
+      runner: "vitest" as const,
+      status:
+        index < 2
+          ? ("failed" as const)
+          : index === 2
+            ? ("flaky" as const)
+            : ("passed" as const),
+      durationMs: (index % 50) + 1,
+      retries: index === 2 ? 1 : 0,
+      ...(index < 2 ? { failureMessage: `boom-${String(index)}` } : {}),
+    }));
+
+    const result = await repo.ingestRun({
+      pipelineNumber: 9999,
+      workflow: "verify",
+      commitSha: "bulksha1234",
+      branch: "main",
+      event: "push",
+      status: "failed",
+      durationMs: 42_000,
+      startedAt: fixedNow.toISOString(),
+      testCases,
+    });
+    expect(result.created).toBe(true);
+    expect(result.testCasesIngested).toBe(totalCases);
+
+    const listed = await repo.listRuns({ workflow: "verify", limit: 1 });
+    expect(listed[0]?.pipelineNumber).toBe(9999);
+    expect(listed[0]?.totalCases).toBe(totalCases);
+    expect(listed[0]?.failedCases).toBe(2);
+    expect(listed[0]?.flakyCases).toBe(1);
+    expect(listed[0]?.passedCases).toBe(totalCases - 3);
+
+    const detail = await repo.getRunDetail(result.runId);
+    expect(detail?.run.totalCases).toBe(totalCases);
+    expect(detail?.run.failedCases).toBe(2);
+    expect(detail?.executions).toHaveLength(MAX_RUN_DETAIL_EXECUTIONS);
+    expect(detail?.executions.slice(0, 3).map((e) => e.status)).toEqual([
+      "failed",
+      "failed",
+      "flaky",
+    ]);
   });
 });

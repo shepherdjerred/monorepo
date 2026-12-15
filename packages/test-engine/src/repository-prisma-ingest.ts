@@ -1,4 +1,4 @@
-import type { PrismaClient } from "#generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
 import { sumCoverageTotals } from "./repository-coverage.ts";
 import {
   normalizeEvalCaseFields,
@@ -15,7 +15,122 @@ import type {
   IngestEvalResult,
   IngestRunPayload,
   IngestRunResult,
+  IngestTestCase,
 } from "./shared/ingest-schema.ts";
+
+const INGEST_CHUNK_SIZE = 1000;
+
+function chunkItems<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function testCaseKey(tc: {
+  readonly workspace: string;
+  readonly suiteName: string;
+  readonly caseName: string;
+}): string {
+  return `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
+}
+
+async function syncChunkedTestCases(
+  tx: Prisma.TransactionClient,
+  testCases: readonly IngestTestCase[],
+  startedAt: Date,
+): Promise<Map<string, string>> {
+  const uniqueCases = new Map<string, IngestTestCase>();
+  for (const tc of testCases) {
+    const key = testCaseKey(tc);
+    if (!uniqueCases.has(key)) {
+      uniqueCases.set(key, tc);
+    }
+  }
+
+  const caseIdByKey = new Map<string, string>();
+  if (uniqueCases.size === 0) {
+    return caseIdByKey;
+  }
+
+  const uniqueValues = [...uniqueCases.values()];
+  for (const chunk of chunkItems(uniqueValues, INGEST_CHUNK_SIZE)) {
+    await tx.testCase.createMany({
+      data: chunk.map((tc) => ({
+        workspace: tc.workspace,
+        suiteName: tc.suiteName,
+        caseName: tc.caseName,
+        filePath: tc.filePath ?? null,
+        runner: tc.runner,
+        firstSeenAt: startedAt,
+        lastSeenAt: startedAt,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  const workspaces = [...new Set(uniqueValues.map((tc) => tc.workspace))];
+  for (const workspace of workspaces) {
+    const existingCases = await tx.testCase.findMany({
+      where: { workspace },
+      select: {
+        id: true,
+        workspace: true,
+        suiteName: true,
+        caseName: true,
+      },
+    });
+    for (const row of existingCases) {
+      const key = testCaseKey(row);
+      if (uniqueCases.has(key)) {
+        caseIdByKey.set(key, row.id);
+      }
+    }
+  }
+
+  const matchedIds = [...caseIdByKey.values()];
+  for (const chunk of chunkItems(matchedIds, INGEST_CHUNK_SIZE)) {
+    await tx.testCase.updateMany({
+      where: { id: { in: chunk } },
+      data: { lastSeenAt: startedAt },
+    });
+  }
+
+  return caseIdByKey;
+}
+
+async function insertChunkedExecutions(
+  tx: Prisma.TransactionClient,
+  input: {
+    readonly runId: string;
+    readonly testCases: readonly IngestTestCase[];
+    readonly caseIdByKey: ReadonlyMap<string, string>;
+    readonly startedAt: Date;
+  },
+): Promise<void> {
+  for (const chunk of chunkItems(input.testCases, INGEST_CHUNK_SIZE)) {
+    await tx.testExecution.createMany({
+      data: chunk.map((tc) => {
+        const key = testCaseKey(tc);
+        const testCaseId = input.caseIdByKey.get(key);
+        if (testCaseId === undefined) {
+          throw new Error(`Missing testCaseId for ${key}`);
+        }
+        return {
+          runId: input.runId,
+          testCaseId,
+          status: tc.status,
+          durationMs: tc.durationMs,
+          retries: tc.retries,
+          failureKind: tc.failureKind ?? null,
+          failureMessage: tc.failureMessage ?? null,
+          createdAt: input.startedAt,
+        };
+      }),
+    });
+  }
+}
 
 export async function ingestRunInPrisma(
   prisma: PrismaClient,
@@ -80,79 +195,17 @@ export async function ingestRunInPrisma(
       });
 
       await tx.testExecution.deleteMany({ where: { runId: run.id } });
-
-      const uniqueCases = new Map<string, (typeof payload.testCases)[number]>();
-      for (const tc of payload.testCases) {
-        const key = `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
-        if (!uniqueCases.has(key)) {
-          uniqueCases.set(key, tc);
-        }
-      }
-
-      const caseIdByKey = new Map<string, string>();
-      if (uniqueCases.size > 0) {
-        await tx.testCase.createMany({
-          data: [...uniqueCases.values()].map((tc) => ({
-            workspace: tc.workspace,
-            suiteName: tc.suiteName,
-            caseName: tc.caseName,
-            filePath: tc.filePath ?? null,
-            runner: tc.runner,
-            firstSeenAt: startedAt,
-            lastSeenAt: startedAt,
-          })),
-          skipDuplicates: true,
-        });
-
-        const workspaces = [
-          ...new Set([...uniqueCases.values()].map((tc) => tc.workspace)),
-        ];
-        const existingCases = await tx.testCase.findMany({
-          where: { workspace: { in: workspaces } },
-          select: {
-            id: true,
-            workspace: true,
-            suiteName: true,
-            caseName: true,
-          },
-        });
-        for (const row of existingCases) {
-          const key = `${row.workspace}\0${row.suiteName}\0${row.caseName}`;
-          if (uniqueCases.has(key)) {
-            caseIdByKey.set(key, row.id);
-          }
-        }
-
-        const matchedIds = [...caseIdByKey.values()];
-        if (matchedIds.length > 0) {
-          await tx.testCase.updateMany({
-            where: { id: { in: matchedIds } },
-            data: { lastSeenAt: startedAt },
-          });
-        }
-      }
-
-      if (payload.testCases.length > 0) {
-        await tx.testExecution.createMany({
-          data: payload.testCases.map((tc) => {
-            const key = `${tc.workspace}\0${tc.suiteName}\0${tc.caseName}`;
-            const testCaseId = caseIdByKey.get(key);
-            if (testCaseId === undefined) {
-              throw new Error(`Missing testCaseId for ${key}`);
-            }
-            return {
-              runId: run.id,
-              testCaseId,
-              status: tc.status,
-              durationMs: tc.durationMs,
-              retries: tc.retries,
-              failureKind: tc.failureKind ?? null,
-              failureMessage: tc.failureMessage ?? null,
-              createdAt: startedAt,
-            };
-          }),
-        });
-      }
+      const caseIdByKey = await syncChunkedTestCases(
+        tx,
+        payload.testCases,
+        startedAt,
+      );
+      await insertChunkedExecutions(tx, {
+        runId: run.id,
+        testCases: payload.testCases,
+        caseIdByKey,
+        startedAt,
+      });
 
       let coverageWorkspacesIngested = 0;
       if (payload.coverage !== undefined) {

@@ -1,8 +1,3 @@
-import {
-  parseCoverageScope,
-  parseTestClass,
-  parseTriggerKind,
-} from "./shared/classification.ts";
 import type {
   CoverageScope,
   CoverageScopeSummary,
@@ -306,7 +301,12 @@ export function computeSlowestRows(
   return rows.slice(0, limit);
 }
 
-export function buildOverviewSummary(input: {
+export type OverviewExecutionStats = {
+  readonly totalExecutions: number;
+  readonly flakyTestCount: number;
+};
+
+type OverviewSummaryBase = {
   readonly windowDays: WindowDays;
   readonly runs: readonly {
     readonly workflow: string;
@@ -315,15 +315,16 @@ export function buildOverviewSummary(input: {
     readonly durationMs: number;
     readonly startedAt: Date;
   }[];
-  readonly executions: readonly {
-    readonly testCaseId: string;
-    readonly status: string;
-    readonly retries: number;
-  }[];
   readonly coverageByScope: readonly CoverageScopeSummary[];
   readonly evalSuites: readonly EvalSuiteSummary[];
   readonly workspaces: readonly string[];
-}): OverviewSummary {
+};
+
+export function buildOverviewSummaryFromStats(
+  input: OverviewSummaryBase & {
+    readonly executionStats: OverviewExecutionStats;
+  },
+): OverviewSummary {
   const totalRuns = input.runs.length;
   const { passedRuns, failedRuns, flakyRuns, durationSum } =
     summarizeRunStatusCounts(input.runs);
@@ -357,13 +358,6 @@ export function buildOverviewSummary(input: {
     (item) => item.status === "passed",
   ).length;
 
-  const flakyCaseIds = new Set<string>();
-  for (const exec of input.executions) {
-    if (isFlakyExecution(exec.status, exec.retries)) {
-      flakyCaseIds.add(exec.testCaseId);
-    }
-  }
-
   const unitScope = input.coverageByScope.find((item) => item.scope === "unit");
   const evalSuitesPassing = input.evalSuites.filter(
     (suite) => suite.latestStatus === "passed",
@@ -388,8 +382,8 @@ export function buildOverviewSummary(input: {
     nightlyWorkflowCount: nightlyWorkflows.length,
     nightlyPassedCount,
     nightlyWorkflows,
-    totalExecutions: input.executions.length,
-    flakyTestCount: flakyCaseIds.size,
+    totalExecutions: input.executionStats.totalExecutions,
+    flakyTestCount: input.executionStats.flakyTestCount,
     avgRunDurationMs:
       totalRuns === 0 ? null : Math.round(durationSum / totalRuns),
     latestLineCoveragePct: unitScope?.latestLinePct ?? null,
@@ -401,81 +395,26 @@ export function buildOverviewSummary(input: {
   };
 }
 
-export function summarizeRunRow(input: {
-  readonly id: string;
-  readonly pipelineNumber: number;
-  readonly workflow: string;
-  readonly testClass: string;
-  readonly trigger: string;
-  readonly commitSha: string;
-  readonly branch: string;
-  readonly event: string;
-  readonly prNumber: number | null;
-  readonly status: string;
-  readonly durationMs: number;
-  readonly startedAt: Date;
-  readonly ingestedAt: Date;
-  readonly s3Prefix: string | null;
-  readonly executions: readonly {
-    readonly status: string;
-    readonly retries: number;
-  }[];
-  readonly coverageRun: {
-    readonly scope: string;
-    readonly totalLines: number;
-    readonly coveredLines: number;
-  } | null;
-}): RunSummaryRow {
-  let passedCases = 0;
-  let failedCases = 0;
-  let flakyCases = 0;
-  let skippedCases = 0;
+export function buildOverviewSummary(
+  input: OverviewSummaryBase & {
+    readonly executions: readonly {
+      readonly testCaseId: string;
+      readonly status: string;
+      readonly retries: number;
+    }[];
+  },
+): OverviewSummary {
+  const flakyCaseIds = new Set<string>();
   for (const exec of input.executions) {
     if (isFlakyExecution(exec.status, exec.retries)) {
-      flakyCases += 1;
-      continue;
-    }
-    switch (exec.status) {
-      case "passed":
-        passedCases += 1;
-        break;
-      case "failed":
-        failedCases += 1;
-        break;
-      case "skipped":
-        skippedCases += 1;
-        break;
-      default:
-        break;
+      flakyCaseIds.add(exec.testCaseId);
     }
   }
-  return {
-    id: input.id,
-    pipelineNumber: input.pipelineNumber,
-    workflow: input.workflow,
-    testClass: parseTestClass(input.testClass),
-    trigger: parseTriggerKind(input.trigger),
-    coverageScope:
-      input.coverageRun === null
-        ? null
-        : parseCoverageScope(input.coverageRun.scope),
-    commitSha: input.commitSha,
-    branch: input.branch,
-    event: input.event,
-    prNumber: input.prNumber,
-    status: input.status,
-    durationMs: input.durationMs,
-    startedAt: input.startedAt.toISOString(),
-    ingestedAt: input.ingestedAt.toISOString(),
-    s3Prefix: input.s3Prefix,
-    totalCases: input.executions.length,
-    passedCases,
-    failedCases,
-    flakyCases,
-    skippedCases,
-    lineCoveragePct:
-      input.coverageRun === null
-        ? null
-        : percent(input.coverageRun.coveredLines, input.coverageRun.totalLines),
-  };
+  return buildOverviewSummaryFromStats({
+    ...input,
+    executionStats: {
+      totalExecutions: input.executions.length,
+      flakyTestCount: flakyCaseIds.size,
+    },
+  });
 }
