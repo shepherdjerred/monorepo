@@ -96,8 +96,16 @@ export const AGENTS = {
   },
 };
 
+// Only a launcher that can switch the interactive Codex session into Plan
+// before sending the prompt may offer this mode. There is no CLI mode flag.
+const CODEX_WITH_PLAN = {
+  ...AGENTS.codex,
+  modes: [{ id: "plan", label: "Plan", args: [], safe: true }],
+};
+
 /** What a provider offers; a provider missing here offers nothing. */
-export function capabilities(provider) {
+export function capabilities(provider, { codexPlan = false } = {}) {
+  if (provider === "codex" && codexPlan) return CODEX_WITH_PLAN;
   return (
     AGENTS[provider] ?? { modes: [], efforts: [], model: null, effort: null }
   );
@@ -109,8 +117,8 @@ export function capabilities(provider) {
  * environment variables to export (`env`, e.g. `AGENT_EFFORT`).
  * An id the provider doesn't offer is an error: the dialog only offers valid ones.
  */
-export function agentArgs(provider, choice) {
-  const caps = capabilities(provider);
+export function agentArgs(provider, choice, options) {
+  const caps = capabilities(provider, options);
   const args = [];
   const env = {};
   let safe = false;
@@ -127,6 +135,9 @@ export function agentArgs(provider, choice) {
   if (choice.effort) {
     if (!caps.effort) throw new Error(`${provider} takes no effort.`);
     args.push(...caps.effort(choice.effort));
+    // Codex's Plan preset has an independent reasoning effort default.
+    if (provider === "codex" && choice.mode === "plan")
+      args.push("-c", `plan_mode_reasoning_effort="${choice.effort}"`);
     env.AGENT_EFFORT = choice.effort;
   }
   return { args, safe, env };

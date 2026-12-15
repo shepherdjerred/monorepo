@@ -357,7 +357,7 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
   }
 });
 
-test("my-worktree on Windows includes antigravity + muse and preserves Brim unavailable entries", async () => {
+async function runWindowsWorktree(script: string): Promise<unknown> {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "worktree-win-test-"));
   try {
     const agentsSource = await Bun.file(
@@ -379,7 +379,17 @@ test("my-worktree on Windows includes antigravity + muse and preserves Brim unav
         "export const Input = { new: () => ({}) };",
         "export const InputState = { new: () => ({ on() {}, focus() {}, value: () => '' }) };",
         "export const Textarea = { new: () => ({}) };",
-        "export const TextareaState = { new: () => ({ set_auto_grow() {}, on() {}, focus() {}, value: () => '' }) };",
+        `export const TextareaState = { new: ({ value }) => ({
+          data: { text: value, tokens: [] }, events: {},
+          set_auto_grow() {}, focus() {}, on(name, fn) { this.events[name] = fn; },
+          content() { return this.data; }, value() { return this.data.text; },
+          tokens() { return this.data.tokens; }, set_value(data) { this.data = data; },
+          selected_range() { return { start: this.value().length, end: this.value().length }; },
+          set_selected_range() {},
+          replace_with_token(token) {
+            this.data = { text: this.value() + token.text, tokens: [...this.tokens(), { token }] };
+          },
+        }) };`,
         "export const Scrollbar = { vertical: () => ({}) };",
       ].join("\n"),
     );
@@ -394,7 +404,8 @@ test("my-worktree on Windows includes antigravity + muse and preserves Brim unav
         "export const theme = () => ({});",
         "export const spaces = () => [{ id: 'sp1', name: 'monorepo', folder: 'C:/Users/Jerred/Git/monorepo', machine: null, tabs: [] }];",
         "export const panes = () => [];",
-        "export const exec = (command) => Promise.resolve(command === 'brim' ? brimReply : { code: 1, stdout: '', stderr: '' });",
+        "export let exec = (command) => Promise.resolve(command === 'brim' ? brimReply : { code: 1, stdout: '', stderr: '' });",
+        "export const setExec = (fn) => { exec = fn; };",
         "export const readTextFile = () => Promise.resolve(null);",
         "export const home = () => 'C:/Users/Jerred';",
         `export const knownAgents = () => Promise.resolve(${JSON.stringify(WINDOWS_KNOWN_AGENTS)});`,
@@ -415,66 +426,225 @@ test("my-worktree on Windows includes antigravity + muse and preserves Brim unav
       runnerPath,
       [
         "import Worktree from './main.js';",
-        "import { setBrimReply } from './herdr.js';",
+        "import { setBrimReply, setExec } from './herdr.js';",
         "const cx = { focus_handle: () => ({ focus() {} }), timer: { after() {} }, notify() {}, spawn() {} };",
-        "const offline = new Worktree();",
-        "offline.init({}, cx);",
-        "await offline.loadAgents(cx);",
-        "export const offlineAgents = offline.agents;",
-        `setBrimReply({ code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' });`,
-        "const online = new Worktree();",
-        "online.init({}, cx);",
-        "await online.loadAgents(cx);",
-        "export const onlineAgents = online.agents;",
+        script,
       ].join("\n"),
     );
-
-    const mod: unknown = await import(pathToFileURL(runnerPath).href);
-    const AgentResultSchema = z.object({
-      choices: z.array(
-        z.object({
-          provider: z.string().nullable(),
-          available: z.boolean().optional(),
-          reason: z.string().optional(),
-        }),
-      ),
-      ranked: z.number(),
-      other: z.number(),
-      unavailable: z.number(),
-      unranked: z.boolean().optional(),
-    });
-    const parsed = z
-      .object({
-        offlineAgents: AgentResultSchema,
-        onlineAgents: AgentResultSchema,
-      })
-      .parse(mod);
-
-    expect(parsed.offlineAgents.unranked).toBe(true);
-    expect(parsed.offlineAgents.choices.map((entry) => entry.provider)).toEqual(
-      ["claude-code", "codex", "antigravity", "cursor", "grok", "muse", null],
-    );
-
-    expect(parsed.onlineAgents.unranked).toBe(false);
-    expect(parsed.onlineAgents.ranked).toBe(2);
-    expect(parsed.onlineAgents.other).toBe(1);
-    expect(parsed.onlineAgents.unavailable).toBe(3);
-    expect(parsed.onlineAgents.choices.map((entry) => entry.provider)).toEqual([
-      "claude-code",
-      "antigravity",
-      "muse",
-      "codex",
-      "cursor",
-      "grok",
-      null,
-    ]);
-    expect(
-      parsed.onlineAgents.choices.find((entry) => entry.provider === "codex")
-        ?.reason,
-    ).toBe("5-hour exhausted (100% used)");
+    return await import(pathToFileURL(runnerPath).href);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
+}
+
+test("my-worktree on Windows includes antigravity + muse and preserves Brim unavailable entries", async () => {
+  const mod = await runWindowsWorktree(
+    [
+      "const offline = new Worktree();",
+      "offline.init({}, cx);",
+      "await offline.loadAgents(cx);",
+      "export const offlineAgents = offline.agents;",
+      `setBrimReply({ code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' });`,
+      "const online = new Worktree();",
+      "online.init({}, cx);",
+      "await online.loadAgents(cx);",
+      "export const onlineAgents = online.agents;",
+    ].join("\n"),
+  );
+  const AgentResultSchema = z.object({
+    choices: z.array(
+      z.object({
+        provider: z.string().nullable(),
+        available: z.boolean().optional(),
+        reason: z.string().optional(),
+      }),
+    ),
+    ranked: z.number(),
+    other: z.number(),
+    unavailable: z.number(),
+    unranked: z.boolean().optional(),
+  });
+  const parsed = z
+    .object({
+      offlineAgents: AgentResultSchema,
+      onlineAgents: AgentResultSchema,
+    })
+    .parse(mod);
+
+  expect(parsed.offlineAgents.unranked).toBe(true);
+  expect(parsed.offlineAgents.choices.map((entry) => entry.provider)).toEqual([
+    "claude-code",
+    "codex",
+    "antigravity",
+    "cursor",
+    "grok",
+    "muse",
+    null,
+  ]);
+
+  expect(parsed.onlineAgents.unranked).toBe(false);
+  expect(parsed.onlineAgents.ranked).toBe(2);
+  expect(parsed.onlineAgents.other).toBe(1);
+  expect(parsed.onlineAgents.unavailable).toBe(3);
+  expect(parsed.onlineAgents.choices.map((entry) => entry.provider)).toEqual([
+    "claude-code",
+    "antigravity",
+    "muse",
+    "codex",
+    "cursor",
+    "grok",
+    null,
+  ]);
+  expect(
+    parsed.onlineAgents.choices.find((entry) => entry.provider === "codex")
+      ?.reason,
+  ).toBe("5-hour exhausted (100% used)");
+});
+
+test("Windows first-message paste keeps live image tokens through Enter and sends only those images", async () => {
+  const result = await runWindowsWorktree(String.raw`
+    const view = new Worktree();
+    view.init({}, cx);
+    view.repo = { name: 'repo', main: 'C:/repo', top: 'C:/repo' };
+    view.agents = { choices: [{ provider: 'codex' }, { provider: 'claude-code' }] };
+    const input = view.input;
+    const files = ['', 'C:\\Temp Dir\\one.png', 'C:\\Temp Dir\\two.png'];
+    export const requests = [], copies = [];
+    setExec(async (command, args, options) => {
+      if (command === 'bun' && args.length === 2)
+        return { code: 0, stdout: files[0] || 'C:/Temp Dir/empty.png' };
+      if (command === 'bun') copies.push(args.slice(-3));
+      else if (args.includes('-STA')) {
+        if (options.on) throw Error('Clipboard read was not local');
+        return { code: 0, stdout: files.shift() ? 'saved' : '' };
+      } else {
+        const payload = args.at(-1).split(" = '")[1].split("'; Start-Process")[0];
+        requests.push(JSON.parse(payload.replaceAll("''", "'")));
+      }
+      return { code: 0, stdout: '' };
+    });
+    let pending;
+    cx.spawn = (fn) => { pending = fn(cx); };
+    const edit = (text, tokens) => {
+      input.set_value({ text, tokens });
+      input.events.change({}, cx);
+    };
+    edit("What's wrong? ", []);
+    input.events.paste_other({}, cx);
+    await pending;
+    export const empty = [view.error, view.text, view.busy];
+    input.events.paste_other({}, cx);
+    await pending;
+    input.events.paste_other({}, cx);
+    await pending;
+    edit(view.text + '\n', input.tokens());
+    input.events.submit({}, cx);
+    await pending;
+    export const modes = view.offers('mode', 'codex') && view.options('mode', 'codex');
+    view.choose('mode', 'plan', 'codex', cx);
+    await view.startInBackground();
+    view.on = 'mac';
+    view.userHome = '/Users/me';
+    view.pick = 1;
+    edit('Look [Image 2]', input.tokens().slice(1));
+    await view.startInBackground();
+    view.sendMessage = false;
+    await view.startInBackground();
+    view.sendMessage = true;
+    edit('Only text', []);
+    await view.startInBackground();
+  `);
+  expect(result).toMatchObject({
+    empty: ["No image on the clipboard.", "What's wrong? ", false],
+    modes: [
+      { id: null, label: "Default" },
+      { id: "plan", label: "Plan" },
+    ],
+    copies: [["C:/Temp Dir/two.png", "mac", "/Users/me/.cache/herdr/two.png"]],
+    requests: [
+      {
+        message: "What's wrong? [Image 1][Image 2]",
+        agentArgs: [
+          "--image",
+          "C:/Temp Dir/one.png",
+          "--image",
+          "C:/Temp Dir/two.png",
+        ],
+      },
+      {
+        choice: { mode: "plan" },
+        safe: true,
+        agentArgs: [],
+        message:
+          "What's wrong? [Image 1][Image 2]\n" +
+          '[Image 1] Open the screenshot at "C:/Temp Dir/one.png".\n' +
+          '[Image 2] Open the screenshot at "C:/Temp Dir/two.png".',
+      },
+      {
+        message:
+          'Look [Image 2]\n[Image 2] Open the screenshot at "/Users/me/.cache/herdr/two.png".',
+        agentArgs: [],
+      },
+      { sendMessage: false, message: "Look [Image 2]", agentArgs: [] },
+      { message: "Only text", agentArgs: [] },
+    ],
+  });
+});
+
+test("closing a Windows draft cleans abandoned snips and protects only local worker inputs", async () => {
+  const result = await runWindowsWorktree(String.raw`
+    export const outcomes = {};
+    for (const action of ['cancel', 'local', 'remote', 'failed', 'during-capture']) {
+      const view = new Worktree();
+      view.init({}, cx);
+      view.repo = { name: 'repo', main: 'C:/repo', top: 'C:/repo' };
+      view.agents = { choices: [{ provider: 'codex' }] };
+      let pending;
+      cx.spawn = (fn) => { pending = fn(cx); };
+      setExec(async (command, args) => {
+        if (args.includes('-STA')) {
+          if (!args.at(-1).includes("'Open', 'Write', 'Delete'")) throw Error('Capture could recreate a discarded file');
+          if (action === 'during-capture') await view.close();
+          return { code: 0, stdout: 'saved' };
+        }
+        if (command === 'powershell.exe')
+          return { code: action === 'failed' ? 1 : 0, stderr: 'failed' };
+        if (args[1].includes('spawnSync')) return { code: 0, stdout: '' };
+        // Exercise the real reservation and cleanup helpers inside the fixture.
+        const proc = Bun.spawnSync([process.execPath, ...args], {
+          env: { ...Bun.env, TMPDIR: import.meta.dir, TEMP: import.meta.dir, TMP: import.meta.dir },
+        });
+        return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+      });
+      view.input.events.paste_other({}, cx);
+      await pending;
+      if (view.error) throw Error(view.error);
+      const paths = () => Promise.all([...view.draftPngs].map((p) => Bun.file(p).exists()));
+      if (action !== 'during-capture') {
+        view.input.events.paste_other({}, cx);
+        await pending;
+        if (view.error) throw Error(view.error);
+        const tokens = view.input.tokens();
+        view.input.set_value({ text: '[Image 2]', tokens: tokens.slice(1) });
+        view.input.events.change({}, cx);
+        outcomes.beforeClose = await paths();
+        if (action === 'remote') view.on = 'mac';
+        if (action !== 'cancel') await view.startInBackground();
+        await view.close();
+      }
+      outcomes[action] = await paths();
+    }
+  `);
+  expect(result).toMatchObject({
+    outcomes: {
+      beforeClose: [true, true],
+      cancel: [false, false],
+      local: [false, true],
+      remote: [false, false],
+      failed: [false, false],
+      "during-capture": [false],
+    },
+  });
 });
 
 test("my-takeover on Windows includes all installed providers and preserves Brim unavailable reasons", async () => {

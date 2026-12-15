@@ -381,14 +381,15 @@ export function headlessSpaceArgs(
   ];
 }
 
+export function fields(value: unknown, what: string): Map<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new TypeError(`${what} must be a JSON object.`);
+  return new Map<string, unknown>(Object.entries(value));
+}
+
 /** Extract the terminal address from `hc run --bg --json` stdout. */
 export function parseHcRunAddress(stdout: string): string {
-  const parsed: unknown = JSON.parse(stdout);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    throw new TypeError("hc run output must be a JSON object.");
-  const address = new Map<string, unknown>(Object.entries(parsed)).get(
-    "address",
-  );
+  const address = fields(JSON.parse(stdout), "hc run output").get("address");
   if (typeof address !== "string" || address === "")
     throw new TypeError("hc run started the agent but returned no address.");
   return address;

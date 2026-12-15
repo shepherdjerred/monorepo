@@ -73,6 +73,57 @@ test.each([
   );
 });
 
+test("only a launcher that switches Codex into Plan offers the mode", () => {
+  const launcher = { codexPlan: true };
+  const plan = { mode: "plan", model: null, effort: null };
+  expect(capabilities("codex", launcher).modes).toEqual([
+    { id: "plan", label: "Plan", args: [], safe: true },
+  ]);
+  expect(agentArgs("codex", plan, launcher)).toEqual({
+    args: [],
+    safe: true,
+    env: {},
+  });
+  expect(capabilities("codex").modes).toEqual([]);
+  expect(agentArgs("codex", { ...plan, mode: null }, launcher)).toEqual({
+    args: [],
+    safe: false,
+    env: {},
+  });
+});
+
+test("an explicit Codex effort applies in Plan and after returning to Default", () => {
+  expect(
+    agentArgs(
+      "codex",
+      { mode: "plan", model: "gpt-6-sol", effort: "xhigh" },
+      { codexPlan: true },
+    ),
+  ).toEqual({
+    args: [
+      "-m",
+      "gpt-6-sol",
+      "-c",
+      'model_reasoning_effort="xhigh"',
+      "-c",
+      'plan_mode_reasoning_effort="xhigh"',
+    ],
+    safe: true,
+    env: { AGENT_EFFORT: "xhigh" },
+  });
+  expect(
+    agentArgs(
+      "codex",
+      { mode: null, model: "gpt-6-sol", effort: "xhigh" },
+      { codexPlan: true },
+    ),
+  ).toEqual({
+    args: ["-m", "gpt-6-sol", "-c", 'model_reasoning_effort="xhigh"'],
+    safe: false,
+    env: { AGENT_EFFORT: "xhigh" },
+  });
+});
+
 test("a choice the agent doesn't offer is an error", () => {
   expect(() =>
     agentArgs("codex", { mode: "plan", model: null, effort: null }),

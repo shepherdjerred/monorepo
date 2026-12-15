@@ -124,6 +124,23 @@ take them, a mode, model and effort: click a chip, or step it with ⌥M, ⌥O an
 remembered per agent. Plan modes run with `AGENT_SAFE=1`, so the wrapper adds
 no bypass flag that would contradict them.
 
+For Codex, select **Mode → Plan**. Herdr opens Codex without a prompt,
+switches to Plan with **Shift+Tab** and checks the mode in the footer before
+sending the first message. If it cannot confirm Plan, it leaves the message
+unsent and reports the failure. Turning off **Send as first message** still
+opens Codex in Plan mode.
+
+On Windows, take a snip with **Win+Shift+S**, then press **Ctrl+V** in the
+first message. Each paste adds a numbered **Image** marker. Delete a marker
+to omit that image. Herdr saves the PNG in the Windows temporary folder and
+copies it to `~/.cache/herdr` on a remote agent's machine only on submission.
+Deleted markers can be restored with Undo while the dialog is open. Closing
+the dialog removes draft PNGs, keeping only those handed to a local agent.
+Codex in Default mode receives image attachments. In Plan mode an image on
+the command line would start a turn too early, so Herdr sends the screenshot
+paths in the first message, as it does for other agents. Keep **Send as
+first message** on to include images.
+
 Enter starts `~/bin/herdr-new-worktree` and closes the dialog. The detached
 worker names a branch and title with one OpenAI Responses call (`naming.js`,
 the personal key read with `op read`). It allocates the checkout on the

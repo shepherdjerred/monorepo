@@ -2,8 +2,8 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
+import { fields } from "./herdr_worker_cli.ts";
 import {
-  fields,
   startDetachedToolkit,
   type Toolkit,
 } from "./herdr_new_worktree_core.ts";

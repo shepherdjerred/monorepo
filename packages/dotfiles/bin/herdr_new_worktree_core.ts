@@ -4,10 +4,12 @@
 // with that message. The dialog only gathers choices; this owns the slow parts.
 
 import {
+  fields,
   optionalWorktreeChoice,
   optionalWorktreeRetryId,
   type WorktreeChoice,
 } from "./herdr_worker_cli.ts";
+import { codexPlan, prepareFirstMessage } from "./herdr_new_worktree_prompt.ts";
 import {
   startMacBackground,
   type Launchd,
@@ -206,12 +208,6 @@ export type Outcome = {
 
 export type Dedupe = "started" | "skipped";
 
-export function fields(value: unknown, what: string): Map<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new TypeError(`${what} must be a JSON object.`);
-  return new Map<string, unknown>(Object.entries(value));
-}
-
 function text(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0)
     throw new TypeError(`Request ${field} must be a non-empty string.`);
@@ -337,6 +333,13 @@ function agentCommand(
   return [...(request.safe ? ["agent-safe"] : []), command, ...args];
 }
 
+function codexPlanCommand(request: Request, args: string[]): string[] {
+  // Any startup prompt (even just --image) would run in Default mode.
+  if (args.some((arg) => /^(?:--image(?:=|$)|-i)/.test(arg)))
+    throw new Error("Codex Plan images must be sent with the first message.");
+  return agentCommand({ ...request, safe: true }, "codex", args);
+}
+
 /**
  * How the first message reaches each agent. Herdr appends `task` to argv as
  * one argument, the initial prompt for most agents; a second `--` keeps a
@@ -357,6 +360,12 @@ export function launch(
           typed: false,
         };
   const extra = [...request.agentArgs];
+  if (codexPlan(request))
+    return {
+      argv: codexPlanCommand(request, extra),
+      task: null,
+      typed: sendMessage,
+    };
   if (provider === "claude-code" && named.title !== null)
     extra.push("--name", named.title);
   if (!sendMessage)
@@ -388,37 +397,6 @@ async function labelTask(
 ): Promise<string | null> {
   const result = await runtime.hc(["label", address, `agent.task=${title}`]);
   return result.code === 0 ? null : firstLine(result, "hc label failed");
-}
-
-function agentState(result: ExecResult): string | null {
-  if (result.code !== 0) return null;
-  const status = fields(JSON.parse(result.stdout), "hc get").get("status");
-  if (status === null || status === undefined) return null;
-  const state = fields(status, "hc status").get("state");
-  return typeof state === "string" ? state : null;
-}
-
-/** Wait until the agent is idle (a passing startup "blocked" is not ready), then type. */
-async function typeFirstMessage(
-  runtime: Runtime,
-  terminal: string,
-  message: string,
-): Promise<void> {
-  let state: string | null = null;
-  for (let i = 0; i < 120; i++) {
-    state = agentState(await runtime.hc(["get", terminal, "--json"]));
-    if (state === "idle") break;
-    await runtime.sleep(500);
-  }
-  if (state !== "idle")
-    throw new Error(
-      `The space is ready, but the agent never became idle (last: ${state ?? "unknown"}); its first message wasn't sent.`,
-    );
-  const sent = await runtime.hc(["send", terminal, message]);
-  if (sent.code !== 0)
-    throw new Error(
-      `The space is ready, but its first message wasn't sent: ${firstLine(sent, "hc send failed")}`,
-    );
 }
 
 /**
@@ -531,9 +509,9 @@ export async function createWorktree(
     argv === null || named.title === null
       ? null
       : await labelTask(runtime, address, named.title);
-  if (typed) {
+  if (typed || codexPlan(request)) {
     await report("message", named.title, branch, path);
-    await typeFirstMessage(runtime, address, request.message);
+    await prepareFirstMessage(runtime, address, request);
   }
   if (labelError !== null)
     throw new Error(

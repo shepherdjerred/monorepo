@@ -15,12 +15,17 @@ export type Capabilities = {
 };
 
 export type CatalogModel = { id: string; label: string; efforts?: string[] };
+type LauncherOptions = { codexPlan?: boolean };
 
 export const AGENTS: Record<string, Capabilities>;
-export function capabilities(provider: string): Capabilities;
+export function capabilities(
+  provider: string,
+  options?: LauncherOptions,
+): Capabilities;
 export function agentArgs(
   provider: string,
   choice: { mode: string | null; model: string | null; effort: string | null },
+  options?: LauncherOptions,
 ): { args: string[]; safe: boolean; env: Record<string, string> };
 export function parseCodexModels(text: string): CatalogModel[];
 export function parseAgyModels(text: string): CatalogModel[];
