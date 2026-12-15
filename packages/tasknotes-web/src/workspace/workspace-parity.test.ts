@@ -1,9 +1,13 @@
 import { Priority, RecurrenceBasis } from "@shepherdjerred/facet-protocol";
 import { describe, expect, test } from "vitest";
-import { parseCapture, type CaptureContext } from "./capture-parser.ts";
+import {
+  parseCapture,
+  repositionLiteralSpans,
+  type CaptureContext,
+} from "./capture-parser.ts";
 import { label, project, section, task, workspace } from "./fixtures.ts";
 import { applyLocal } from "#sync/local-projection.ts";
-import { parseSavedFilter } from "./saved-filter.ts";
+import { parseSavedFilter, SavedFilterSyntaxError } from "./saved-filter.ts";
 import { taskDraft, taskDraftChanges } from "./task-draft.ts";
 import { isoForWallTime, moveTaskSchedule } from "./task-schedule.ts";
 import { inverseFor } from "#app/undo.ts";
@@ -251,4 +255,91 @@ test("undo restores the prior section and ordering, with omitted relationships c
       },
     ],
   });
+});
+
+test("saved filters match free-text times and URLs while rejecting unknown field prefixes", () => {
+  const timeTask = task({
+    id: "time-task",
+    title: "Standup at 12:30",
+    description: "See https://example.com/agenda and http://localhost:8080/run",
+    project_id: "work",
+    due_date: today,
+  });
+  const otherTask = task({
+    id: "other-task",
+    title: "Evening wrap-up",
+    description: "No links",
+    project_id: "work",
+    due_date: today,
+  });
+
+  const timeFilter = parseSavedFilter("12:30");
+  expect(timeFilter.matches(timeTask, context)).toBe(true);
+  expect(timeFilter.matches(otherTask, context)).toBe(false);
+
+  const combinedTimeFilter = parseSavedFilter("standup 12:30");
+  expect(combinedTimeFilter.matches(timeTask, context)).toBe(true);
+  expect(combinedTimeFilter.matches(otherTask, context)).toBe(false);
+
+  const httpsFilter = parseSavedFilter("https://example.com");
+  expect(httpsFilter.matches(timeTask, context)).toBe(true);
+  expect(httpsFilter.matches(otherTask, context)).toBe(false);
+
+  const portUrlFilter = parseSavedFilter("today & http://localhost:8080/run");
+  expect(portUrlFilter.matches(timeTask, context)).toBe(true);
+  expect(portUrlFilter.matches(otherTask, context)).toBe(false);
+
+  expect(() => parseSavedFilter("assigned:alice")).toThrow(
+    SavedFilterSyntaxError,
+  );
+});
+
+test("repositionLiteralSpans shifts protected spans across insertions/deletions before them and drops modified spans", () => {
+  const baseText = "Call tomorrow p1";
+  const initialSpans = [
+    { start: 5, end: 13, text: "tomorrow" },
+    { start: 14, end: 16, text: "p1" },
+  ];
+
+  const afterInsertBefore = repositionLiteralSpans(
+    baseText,
+    "Call Mom tomorrow p1",
+    initialSpans,
+  );
+  expect(afterInsertBefore).toEqual([
+    { start: 9, end: 17, text: "tomorrow" },
+    { start: 18, end: 20, text: "p1" },
+  ]);
+  const parsedAfterInsert = parseCapture(
+    "Call Mom tomorrow p1",
+    context,
+    afterInsertBefore,
+  );
+  expect(parsedAfterInsert.args.title).toBe("Call Mom tomorrow p1");
+  expect(parsedAfterInsert.args.priority).toBe(Priority.P4);
+  expect(parsedAfterInsert.args.due_string).toBeUndefined();
+
+  const afterDeleteBefore = repositionLiteralSpans(
+    "Call Mom tomorrow p1",
+    "tomorrow p1",
+    afterInsertBefore,
+  );
+  expect(afterDeleteBefore).toEqual([
+    { start: 0, end: 8, text: "tomorrow" },
+    { start: 9, end: 11, text: "p1" },
+  ]);
+
+  const afterEditInsideFirst = repositionLiteralSpans(
+    baseText,
+    "Call tomorow p1",
+    initialSpans,
+  );
+  expect(afterEditInsideFirst).toEqual([{ start: 13, end: 15, text: "p1" }]);
+
+  const afterAppendAfter = repositionLiteralSpans(
+    baseText,
+    "Call tomorrow p1 please",
+    initialSpans,
+  );
+  expect(afterAppendAfter).toEqual(initialSpans);
 });

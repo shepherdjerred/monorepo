@@ -3,7 +3,6 @@ import type {
   Label,
   Project,
   QueuedCommand,
-  Reminder,
   Section,
   SyncCommand,
   SyncRequest,
@@ -25,7 +24,6 @@ export type WorkspaceData = {
   projects: Project[];
   sections: Section[];
   labels: Label[];
-  reminders: Reminder[];
   filters: Filter[];
   voiceNotes: VoiceNote[];
 };
@@ -36,7 +34,6 @@ export function emptyWorkspace(): WorkspaceData {
     projects: [],
     sections: [],
     labels: [],
-    reminders: [],
     filters: [],
     voiceNotes: [],
   };
@@ -62,7 +59,6 @@ export function mergeSync(
       projects: response.projects,
       sections: response.sections,
       labels: response.labels,
-      reminders: response.reminders,
       filters: response.filters,
       voiceNotes: response.voice_notes ?? current.voiceNotes,
     };
@@ -73,7 +69,6 @@ export function mergeSync(
     projects: upsert(current.projects, response.projects),
     sections: upsert(current.sections, response.sections),
     labels: upsert(current.labels, response.labels),
-    reminders: upsert(current.reminders, response.reminders),
     filters: upsert(current.filters, response.filters),
     voiceNotes:
       response.voice_notes === undefined

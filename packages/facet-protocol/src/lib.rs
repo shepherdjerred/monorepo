@@ -107,19 +107,6 @@ pub struct Label {
 }
 
 #[typeshare]
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Reminder {
-    pub id: String,
-    pub task_id: String,
-    pub reminder_type: String,
-    pub minute_offset: Option<i32>,
-    pub due_datetime: Option<String>,
-    pub is_notified: bool,
-    pub is_deleted: bool,
-    pub updated_at: String,
-}
-
-#[typeshare]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum VoiceNoteStatus {
     Pending,
@@ -362,31 +349,6 @@ pub struct LabelDeleteArgs {
 
 #[typeshare]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ReminderAddArgs {
-    pub task_id: String,
-    pub reminder_type: String,
-    pub minute_offset: Option<i32>,
-    pub due_datetime: Option<String>,
-}
-
-#[typeshare]
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ReminderUpdateArgs {
-    pub id: String,
-    pub reminder_type: Option<String>,
-    pub minute_offset: Option<i32>,
-    pub due_datetime: Option<String>,
-    pub is_notified: Option<bool>,
-}
-
-#[typeshare]
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ReminderDeleteArgs {
-    pub id: String,
-}
-
-#[typeshare]
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct FilterAddArgs {
     pub name: String,
     pub query: String,
@@ -453,9 +415,6 @@ pub enum SyncCommand {
     LabelAdd(LabelAddArgs),
     LabelUpdate(LabelUpdateArgs),
     LabelDelete(LabelDeleteArgs),
-    ReminderAdd(ReminderAddArgs),
-    ReminderUpdate(ReminderUpdateArgs),
-    ReminderDelete(ReminderDeleteArgs),
     FilterAdd(FilterAddArgs),
     FilterUpdate(FilterUpdateArgs),
     FilterDelete(FilterDeleteArgs),
@@ -496,7 +455,27 @@ pub struct SyncResponse {
     pub projects: Vec<Project>,
     pub sections: Vec<Section>,
     pub labels: Vec<Label>,
-    pub reminders: Vec<Reminder>,
     pub filters: Vec<Filter>,
     pub voice_notes: Option<Vec<VoiceNote>>,
+}
+
+// ── Auth / Principal Introspection ──────────────────────────────────────────
+
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WhoamiPrincipal {
+    pub kind: String,
+    pub user_id: String,
+    pub actor_kind: String,
+    pub actor_name: String,
+    pub scopes: Vec<String>,
+    pub token_id: Option<String>,
+    pub token_prefix: Option<String>,
+}
+
+#[typeshare]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WhoamiResponse {
+    pub authenticated: bool,
+    pub principal: WhoamiPrincipal,
 }

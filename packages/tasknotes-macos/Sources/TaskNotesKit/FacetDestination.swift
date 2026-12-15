@@ -59,4 +59,5 @@ public enum FacetURLAction: String, CaseIterable, Codable, Sendable, Equatable, 
     case queuedCapture = "queued-capture"
     case search
     case settings
+    case browse
 }

@@ -108,7 +108,6 @@ export function buildInMemorySecondaryCtx(
     projects: state.projects,
     sections: state.sections,
     labels: state.labels,
-    reminders: state.reminders,
     filters: state.filters,
     voiceNotes: state.voiceNotes,
     nextSyncSeq: (uid) => nextInMemorySyncSeq(state, uid),

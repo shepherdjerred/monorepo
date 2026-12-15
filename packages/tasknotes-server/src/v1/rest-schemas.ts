@@ -8,8 +8,6 @@ import {
   LabelAddArgsSchema,
   LabelUpdateArgsSchema,
   RecurrenceBasisSchema,
-  ReminderAddArgsSchema,
-  ReminderUpdateArgsSchema,
   SectionUpdateArgsSchema,
   TaskMoveArgsSchema,
 } from "./schemas.ts";
@@ -169,14 +167,6 @@ export const UpdateSectionBodySchema = SectionUpdateArgsSchema.omit({
 
 export const CreateLabelBodySchema = LabelAddArgsSchema.omit({ temp_id: true });
 export const UpdateLabelBodySchema = LabelUpdateArgsSchema.omit({
-  id: true,
-}).extend({
-  is_deleted: z.boolean().optional(),
-});
-export const CreateReminderBodySchema = ReminderAddArgsSchema.omit({
-  temp_id: true,
-});
-export const UpdateReminderBodySchema = ReminderUpdateArgsSchema.omit({
   id: true,
 }).extend({
   is_deleted: z.boolean().optional(),

@@ -33,14 +33,6 @@ const ProjectWireSchema = z.object({
   is_deleted: z.boolean(),
 });
 
-const ReminderWireSchema = z.looseObject({
-  minute_offset: z.number().optional(),
-  due_datetime: z.string().optional(),
-  is_notified: z.boolean(),
-  is_deleted: z.boolean(),
-  updated_at: z.string(),
-});
-
 const FilterWireSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -61,7 +53,6 @@ const SyncPayloadSchema = z.object({
   labels: z.array(
     z.object({ id: z.string(), name: z.string(), is_deleted: z.boolean() }),
   ),
-  reminders: z.array(ReminderWireSchema),
   filters: z.array(FilterWireSchema),
 });
 
@@ -190,7 +181,7 @@ describe("v1 Sync Sequence, Inbox & Labels", () => {
   });
 });
 
-describe("v1 Reminders, Filters & Command Replay", () => {
+describe("v1 Filters, Retired Reminders & Command Replay", () => {
   let store: InMemoryFacetStore;
   let app: Hono;
 
@@ -198,8 +189,16 @@ describe("v1 Reminders, Filters & Command Replay", () => {
     ({ store, app } = makeTestHarness());
   });
 
-  test("supports ReminderAdd/Update/Delete and FilterAdd/Update/Delete via sync and REST", async () => {
+  test("supports FilterAdd/Update/Delete via sync and REST and cleanly retires reminders", async () => {
     const created = await postSync(app, {
+      resource_types: [
+        "tasks",
+        "projects",
+        "sections",
+        "labels",
+        "reminders",
+        "filters",
+      ],
       commands: [
         {
           uuid: "c-task-r",
@@ -207,7 +206,7 @@ describe("v1 Reminders, Filters & Command Replay", () => {
           command: { type: "TaskAdd", args: { title: "Flight check-in" } },
         },
         {
-          uuid: "c-rem-add",
+          uuid: "c-rem-retired",
           temp_id: "tmp-rem-1",
           command: {
             type: "ReminderAdd",
@@ -225,7 +224,7 @@ describe("v1 Reminders, Filters & Command Replay", () => {
             type: "FilterAdd",
             args: {
               name: "High Priority",
-              query: "priority:P1",
+              query: "p1",
               color: "berry_red",
               is_favorite: true,
             },
@@ -235,75 +234,49 @@ describe("v1 Reminders, Filters & Command Replay", () => {
     });
 
     const taskId = created.temp_id_mapping["tmp-task-r"];
-    const remId = created.temp_id_mapping["tmp-rem-1"] ?? "";
     const fltId = created.temp_id_mapping["tmp-flt-1"] ?? "";
     expect(taskId).toMatch(/.+/);
-    expect(remId).not.toBe("");
-    expect(created.reminders).toHaveLength(1);
-    expect(created.reminders[0]).toMatchObject({
-      id: remId,
-      task_id: taskId,
-      reminder_type: "absolute",
-      due_datetime: "2026-12-01T09:00:00.000Z",
-      is_notified: false,
-      is_deleted: false,
-    });
-    expect(created.reminders[0]?.updated_at).toMatch(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/,
-    );
+    expect(created.sync_status["c-task-r"]).toBe("ok");
+    expect(created.sync_status["c-rem-retired"]).toMatch(/^error:/);
+    expect(created.sync_status["c-flt-add"]).toBe("ok");
+    expect("reminders" in created).toBe(false);
     expect(created.filters).toHaveLength(1);
-    expect(created.filters[0]?.query).toBe("priority:P1");
+    expect(created.filters[0]?.query).toBe("p1");
 
-    // Update Reminder (clearing due_datetime with "") and Filter
+    // Retired REST endpoint returns 404
+    const remRes = await app.request("/api/v1/reminders", {
+      headers: headersFor(),
+    });
+    expect(remRes.status).toBe(404);
+
+    // Update Filter
     const updated = await postSync(app, {
       sync_token: created.sync_token,
       commands: [
         {
-          uuid: "c-rem-upd",
-          command: {
-            type: "ReminderUpdate",
-            args: {
-              id: remId,
-              reminder_type: "relative",
-              minute_offset: 30,
-              due_datetime: "",
-              is_notified: true,
-            },
-          },
-        },
-        {
           uuid: "c-flt-upd",
           command: {
             type: "FilterUpdate",
-            args: { id: fltId, name: "Critical", query: "priority:P1 & today" },
+            args: { id: fltId, name: "Critical", query: "p1 & today" },
           },
         },
       ],
     });
-    expect(updated.reminders[0]?.["reminder_type"]).toBe("relative");
-    expect(updated.reminders[0]?.due_datetime).toBeUndefined();
-    expect(updated.reminders[0]?.minute_offset).toBe(30);
-    expect(updated.reminders[0]?.is_notified).toBe(true);
     expect(updated.filters[0]?.name).toBe("Critical");
 
-    // Delete Reminder and Filter
+    // Delete Filter
     const deleted = await postSync(app, {
       sync_token: updated.sync_token,
       commands: [
-        {
-          uuid: "c-rem-del",
-          command: { type: "ReminderDelete", args: { id: remId } },
-        },
         {
           uuid: "c-flt-del",
           command: { type: "FilterDelete", args: { id: fltId } },
         },
       ],
     });
-    expect(deleted.reminders[0]?.is_deleted).toBe(true);
     expect(deleted.filters[0]?.is_deleted).toBe(true);
 
-    // Verify REST endpoints list active filters/labels cleanly
+    // Verify REST endpoints list active filters cleanly
     const fltCreateRes = await app.request("/api/v1/filters", {
       method: "POST",
       headers: headersFor(),

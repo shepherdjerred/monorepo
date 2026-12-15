@@ -2,7 +2,6 @@ import type {
   Filter,
   Label,
   Project,
-  Reminder,
   Section,
   Task,
   VoiceNote,
@@ -73,6 +72,10 @@ export class InMemoryFacetStore implements V1.FacetStore {
       });
     }
     return { id: user.id, email: user.email, name: user.name };
+  }
+
+  lockUser(_userId: string): Promise<void> {
+    return Promise.resolve();
   }
 
   getSyncSequence(userId: string): Promise<bigint> {
@@ -324,41 +327,6 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
   listLabels(filter: V1.ListLabelsFilter): Promise<Label[]> {
     return Promise.resolve(sec.listInMemoryLabels(this.secondaryCtx(), filter));
-  }
-
-  createReminder(data: V1.CreateReminderInput): Promise<Reminder> {
-    return Promise.resolve(
-      remFlt.createInMemoryReminder(this.secondaryCtx(), data),
-    );
-  }
-  updateReminder(
-    id: string,
-    userId: string,
-    data: V1.UpdateReminderInput,
-  ): Promise<Reminder | null> {
-    return Promise.resolve(
-      remFlt.updateInMemoryReminder(this.secondaryCtx(), id, userId, data),
-    );
-  }
-  deleteReminder(id: string, userId: string): Promise<boolean> {
-    return Promise.resolve(
-      deleteInMemoryTimestamped(this.state, this.auditContext, {
-        map: this.state.reminders,
-        id,
-        userId,
-        entityType: "reminder",
-      }),
-    );
-  }
-  getReminder(id: string, userId?: string): Promise<Reminder | null> {
-    return Promise.resolve(
-      remFlt.getInMemoryReminder(this.secondaryCtx(), id, userId),
-    );
-  }
-  listReminders(filter: V1.ListRemindersFilter): Promise<Reminder[]> {
-    return Promise.resolve(
-      remFlt.listInMemoryReminders(this.secondaryCtx(), filter),
-    );
   }
 
   createFilter(data: V1.CreateFilterInput): Promise<Filter> {

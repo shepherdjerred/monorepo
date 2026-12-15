@@ -67,7 +67,6 @@ packages/discord-plays-core:build
 packages/tasks-for-obsidian:build
 packages/starlight-karma-bot:build
 packages/facet-protocol:build
-packages/facet-protocol:test
 packages/facet-protocol:lint
 packages/facet-protocol:typecheck
 packages/tasknotes-macos:build

@@ -153,27 +153,6 @@ public sealed partial class StandaloneProductionScenarios
                 cancellation
             );
         }
-        session.InvokeByName("Add reminder");
-        await WaitAsync(
-            () => File.ReadAllText(file).Contains("-PT15M", StringComparison.Ordinal),
-            cancellation
-        );
-        session.SetNamedValue("Relative offset", "-PT30M");
-        session.Invoke(AutomationIds.EditorSave);
-        await WaitAsync(
-            () => File.ReadAllText(file).Contains("-PT30M", StringComparison.Ordinal),
-            cancellation
-        );
-        session.SelectComboValue("Relative to", "Scheduled date");
-        await WaitAsync(
-            () => File.ReadAllText(file).Contains("relatedTo: scheduled", StringComparison.Ordinal),
-            cancellation
-        );
-        session.InvokeByName("Remove reminder");
-        await WaitAsync(
-            () => !File.ReadAllText(file).Contains("-PT30M", StringComparison.Ordinal),
-            cancellation
-        );
         string dependency = await CaptureAsync(
             session,
             descriptor,

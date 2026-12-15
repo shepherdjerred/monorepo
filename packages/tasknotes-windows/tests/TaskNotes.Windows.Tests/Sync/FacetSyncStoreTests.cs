@@ -9,7 +9,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace TaskNotes.Windows.Tests;
 
-/// <summary>Covers FacetSyncStore optimistic mutations, queries, board columns, saved views, reminders, feedback, and undo.</summary>
+/// <summary>Covers FacetSyncStore optimistic mutations, queries, board columns, saved views, feedback, and undo.</summary>
 [TestClass]
 public sealed class FacetSyncStoreTests
 {
@@ -97,9 +97,9 @@ public sealed class FacetSyncStoreTests
         Assert.IsEmpty(store.State.AllTasks);
     }
 
-    /// <summary>Exercises capture, task edits with empty-string clears, reminders, recurring undo, and feedback ownership.</summary>
+    /// <summary>Exercises capture, task edits with empty-string clears, recurring undo, and feedback ownership.</summary>
     [TestMethod]
-    public async Task CaptureEditsRemindersRecurringCompletionAndUndoMaintainProtocolInvariants()
+    public async Task CaptureEditsRecurringCompletionAndUndoMaintainProtocolInvariants()
     {
         ManualClock clock = new();
         RecordingHttpHandler handler = new();
@@ -114,6 +114,8 @@ public sealed class FacetSyncStoreTests
             ownsCache: false,
             ownsClient: false
         );
+
+        _ = await store.CreateProjectAsync("Core", "#246FE0", false, TestContext.CancellationToken);
 
         FacetFeedbackScene scene = new();
         scene.SetForeground(true);
@@ -157,9 +159,6 @@ public sealed class FacetSyncStoreTests
         Assert.AreSequenceEqual(["Core"], created.Projects);
         Assert.AreSequenceEqual(["fast"], created.Tags);
 
-        JsonElement withReminders = JsonSerializer.Deserialize<JsonElement>(
-            """{"reminders":[{"id":"tmp-r1","type":"relative","relatedTo":"due","offset":"-PT30M"},{"id":"tmp-r2","type":"absolute","absoluteTime":"2026-10-09T09:00:00Z"}]}"""
-        );
         TaskItem edited = await store.SaveTaskEditAsync(
             new TaskEditInput
             {
@@ -172,20 +171,12 @@ public sealed class FacetSyncStoreTests
                 Recurrence = "FREQ=DAILY",
                 Projects = ["Core", "Extra"],
                 Tags = ["fast", "newtag"],
-                ChangedProperties = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-                {
-                    ["reminders"] = withReminders.GetProperty("reminders"),
-                },
                 BodyChanged = true,
             },
             TestContext.CancellationToken
         );
         Assert.AreEqual("Ship v2", edited.Title);
-        Assert.HasCount(2, store.State.ScheduledReminders);
 
-        JsonElement oneUpdatedReminder = JsonSerializer.Deserialize<JsonElement>(
-            """{"reminders":[{"id":"tmp-r1","type":"relative","relatedTo":"due","offset":"-PT15M"}]}"""
-        );
         TaskItem clearedDates = await store.SaveTaskEditAsync(
             new TaskEditInput
             {
@@ -196,10 +187,6 @@ public sealed class FacetSyncStoreTests
                 Priority = "p2",
                 Projects = ["Core"],
                 Tags = ["fast"],
-                ChangedProperties = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-                {
-                    ["reminders"] = oneUpdatedReminder.GetProperty("reminders"),
-                },
             },
             TestContext.CancellationToken
         );

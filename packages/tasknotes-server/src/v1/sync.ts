@@ -176,9 +176,6 @@ export async function executeSync(
       ? await tx.listSections(filter)
       : [];
     const labels = shouldInclude("labels") ? await tx.listLabels(filter) : [];
-    const reminders = shouldInclude("reminders")
-      ? await tx.listReminders(filter)
-      : [];
     const filters = shouldInclude("filters")
       ? await tx.listFilters(filter)
       : [];
@@ -195,7 +192,6 @@ export async function executeSync(
       projects,
       sections,
       labels,
-      reminders,
       filters,
       ...(voiceNotes === undefined ? {} : { voice_notes: voiceNotes }),
     };

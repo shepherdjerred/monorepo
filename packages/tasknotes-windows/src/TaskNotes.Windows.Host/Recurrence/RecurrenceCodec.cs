@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using TaskNotes.Protocol;
 
 namespace TaskNotes.Windows.Host;
 
@@ -8,10 +9,12 @@ namespace TaskNotes.Windows.Host;
 /// <param name="NextDate">Next civil date (<c>yyyy-MM-dd</c>), or null when series terminates.</param>
 /// <param name="UpdatedRule">Updated <c>RRULE</c> (for example decremented <c>COUNT</c>), or null.</param>
 /// <param name="ShouldComplete">True when the series has reached <c>UNTIL</c> or <c>COUNT</c> exhaustion.</param>
+/// <param name="NextDatetime">Canonical UTC ISO-8601 instant (<c>yyyy-MM-ddTHH:mm:ss.fffZ</c>) for the next occurrence, or null when series terminates.</param>
 public sealed record NextOccurrenceResult(
     string? NextDate,
     string? UpdatedRule,
-    bool ShouldComplete
+    bool ShouldComplete,
+    string? NextDatetime = null
 );
 
 /// <summary>Pure C# RFC 5545 recurrence parser, builder, and occurrence calculator.</summary>
@@ -49,13 +52,17 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
         if (!string.IsNullOrEmpty(scheduled))
         {
             if (!TryParseCivilDate(scheduled, out DateOnly scheduledDate))
-                return Task.FromResult(new RecurrenceProjection(today, null));
+                return System.Threading.Tasks.Task.FromResult(
+                    new RecurrenceProjection(today, null)
+                );
             anchor = scheduledDate;
         }
         else if (!string.IsNullOrEmpty(dateCreated))
         {
             if (!TryParseCreatedAnchor(dateCreated, out DateOnly createdDate))
-                return Task.FromResult(new RecurrenceProjection(today, null));
+                return System.Threading.Tasks.Task.FromResult(
+                    new RecurrenceProjection(today, null)
+                );
             anchor = createdDate;
         }
 
@@ -70,7 +77,7 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
 
         if (string.IsNullOrWhiteSpace(rule))
         {
-            return Task.FromResult(
+            return System.Threading.Tasks.Task.FromResult(
                 new RecurrenceProjection(
                     startText,
                     new RecurrenceDraft(1, new RecurrencePattern.Daily(), new RecurrenceEnd.Never())
@@ -84,11 +91,13 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
             || hasDateTimeDtStart
         )
         {
-            return Task.FromResult(new RecurrenceProjection(startText, null));
+            return System.Threading.Tasks.Task.FromResult(
+                new RecurrenceProjection(startText, null)
+            );
         }
 
         RecurrenceDraft? draft = TryProjectDraft(cleanRule, effectiveAnchor);
-        return Task.FromResult(new RecurrenceProjection(startText, draft));
+        return System.Threading.Tasks.Task.FromResult(new RecurrenceProjection(startText, draft));
     }
 
     /// <inheritdoc />
@@ -115,7 +124,7 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(frequency)),
         };
-        return Task.FromResult(pattern);
+        return System.Threading.Tasks.Task.FromResult(pattern);
     }
 
     /// <inheritdoc />
@@ -127,7 +136,7 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(draft);
-        if (!TryParseCivilDate(start, out _))
+        if (!TryParseCivilDate(start, out DateOnly anchorDate))
             throw new FacetValidationException("Recurrence start must be YYYY-MM-DD.");
         if (draft.Interval == 0)
             throw new FacetValidationException("recurrence interval must be positive");
@@ -180,13 +189,15 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                     throw new FacetValidationException(
                         "day is out of range for the selected month"
                     );
+                // Protocol recurrence steps yearly rules from the anchor's month; never emit unsupported BYMONTH=.
                 builder.Append("FREQ=YEARLY");
                 AppendInterval(builder, draft.Interval);
-                builder
-                    .Append(";BYMONTH=")
-                    .Append(yearly.Month.ToString(CultureInfo.InvariantCulture))
-                    .Append(";BYMONTHDAY=")
-                    .Append(yearly.Day.ToString(CultureInfo.InvariantCulture));
+                if (yearly.Day != anchorDate.Day)
+                {
+                    builder
+                        .Append(";BYMONTHDAY=")
+                        .Append(yearly.Day.ToString(CultureInfo.InvariantCulture));
+                }
                 break;
 
             default:
@@ -219,51 +230,94 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                 );
         }
 
-        return Task.FromResult(builder.ToString());
+        return System.Threading.Tasks.Task.FromResult(builder.ToString());
     }
 
-    /// <summary>Computes the next occurrence date and updated rule when completing a recurring task.</summary>
+    /// <summary>Computes the next occurrence date and updated rule when completing an untimed scheduled recurring task.</summary>
     public static NextOccurrenceResult ComputeNextOccurrence(
         string recurrenceRule,
         string? currentDueDate,
         DateOnly today
+    ) =>
+        ComputeNextOccurrence(
+            recurrenceRule,
+            currentDueDate,
+            dueDatetime: null,
+            dueTimezone: null,
+            basis: RecurrenceBasis.Scheduled,
+            completedAt: null,
+            referenceDate: today
+        );
+
+    /// <summary>Computes the canonical next occurrence supporting Scheduled/Completion basis, overdue catch-up, DST wall-clock stepping, and timestamp UNTIL precision.</summary>
+    public static NextOccurrenceResult ComputeNextOccurrence(
+        string recurrenceRule,
+        string? dueDate,
+        string? dueDatetime,
+        string? dueTimezone,
+        RecurrenceBasis? basis = null,
+        DateTimeOffset? completedAt = null,
+        DateOnly? referenceDate = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(recurrenceRule);
-        (string cleanRule, DateOnly? dtStart) = ExtractRuleAndDtStart(recurrenceRule);
-        if (!TryParseLooseRule(cleanRule, out ParsedRule? parsed) || parsed is null)
-        {
+        if (!TryParseRRule(recurrenceRule, out ParsedRRule? parsed) || parsed is null)
             return new NextOccurrenceResult(null, recurrenceRule, ShouldComplete: true);
-        }
-
         if (parsed.Count is <= 1)
-        {
             return new NextOccurrenceResult(null, recurrenceRule, ShouldComplete: true);
+
+        TimeZoneInfo zone = CivilDay.ResolveTimeZone(dueTimezone);
+        bool timed = !string.IsNullOrWhiteSpace(dueDatetime);
+        DateTime originalUtc = ResolveAnchorUtc(
+            dueDate,
+            dueDatetime,
+            parsed,
+            completedAt,
+            referenceDate
+        );
+
+        DateTime anchor = timed ? CivilDay.ToLocalWallClock(originalUtc, zone) : originalUtc;
+        DateTime? completed = completedAt is DateTimeOffset comp
+            ? CivilDay.ToLocalWallClock(comp.UtcDateTime, zone)
+            : null;
+        if (completed is DateTime completedClock && basis == RecurrenceBasis.Completion)
+        {
+            anchor = MakeDateWithAnchorTime(
+                anchor,
+                completedClock.Year,
+                completedClock.Month,
+                completedClock.Day
+            );
         }
 
-        DateOnly baseDate =
-            currentDueDate is not null && TryParseCivilDate(currentDueDate, out DateOnly due)
-                ? due
-                : dtStart ?? today;
-
-        DateOnly? next = FindNextDate(parsed, baseDate, dtStart ?? baseDate);
-        if (next is null)
+        DateTime next = StepOccurrence(anchor, parsed);
+        while (completed is DateTime completedLimit && next <= completedLimit)
         {
-            return new NextOccurrenceResult(null, recurrenceRule, ShouldComplete: true);
+            DateTime later = StepOccurrence(next, parsed);
+            if (later <= next)
+                return new NextOccurrenceResult(null, recurrenceRule, ShouldComplete: true);
+            next = later;
         }
 
-        if (parsed.Until is DateOnly until && next.Value > until)
-        {
+        DateTimeOffset nextInstant = timed
+            ? CivilDay.ResolveWallClockToUtc(next, zone)
+            : new DateTimeOffset(DateTime.SpecifyKind(next, DateTimeKind.Utc), TimeSpan.Zero);
+
+        if (parsed.Until is DateTimeOffset until && nextInstant > until)
             return new NextOccurrenceResult(null, recurrenceRule, ShouldComplete: true);
-        }
 
         string updatedRule = parsed.Count is int count
             ? DecrementCountInRule(recurrenceRule, count - 1)
             : recurrenceRule;
+        DateTime dueLocal = timed
+            ? CivilDay.ToLocalWallClock(nextInstant.UtcDateTime, zone)
+            : nextInstant.UtcDateTime;
+        string nextDueDate = CivilDay.Format(DateOnly.FromDateTime(dueLocal));
         return new NextOccurrenceResult(
-            next.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            nextDueDate,
             updatedRule,
-            ShouldComplete: false
+            ShouldComplete: false,
+            NextDatetime: CivilDay.FormatUtcIso(nextInstant)
         );
     }
 
@@ -272,37 +326,28 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
     {
         if (string.IsNullOrWhiteSpace(recurrenceRule))
             return false;
-        (string cleanRule, DateOnly? dtStart) = ExtractRuleAndDtStart(recurrenceRule);
-        if (!TryParseLooseRule(cleanRule, out ParsedRule? parsed) || parsed is null)
+        if (!TryParseRRule(recurrenceRule, out ParsedRRule? parsed) || parsed is null)
             return false;
 
         DateOnly anchor =
-            anchorDate is not null && TryParseCivilDate(anchorDate, out DateOnly due)
-                ? due
-                : dtStart ?? target;
+            anchorDate is not null && TryParseCivilDate(anchorDate, out DateOnly due) ? due
+            : parsed.DtStart is DateTimeOffset dts ? DateOnly.FromDateTime(dts.UtcDateTime)
+            : target;
         if (target < anchor)
             return false;
-        if (parsed.Until is DateOnly until && target > until)
+        if (
+            parsed.Until is DateTimeOffset until
+            && target > DateOnly.FromDateTime(until.UtcDateTime)
+        )
+        {
             return false;
+        }
 
         return MatchesOccurrence(parsed, anchor, target);
     }
 
-    internal static bool TryParseCivilDate(string? text, out DateOnly date)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            date = default;
-            return false;
-        }
-        return DateOnly.TryParseExact(
-            text.Trim(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out date
-        );
-    }
+    internal static bool TryParseCivilDate(string? text, out DateOnly date) =>
+        CivilDay.TryParse(text, out date);
 
     private static bool TryParseCreatedAnchor(string text, out DateOnly date)
     {
@@ -327,9 +372,7 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
     private static void AppendInterval(StringBuilder builder, uint interval)
     {
         if (interval > 1)
-        {
             builder.Append(";INTERVAL=").Append(interval.ToString(CultureInfo.InvariantCulture));
-        }
     }
 
     private static RecurrenceDraft? TryProjectDraft(string rawRule, DateOnly? anchor)
@@ -367,7 +410,6 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                 && !key.Equals("INTERVAL", StringComparison.OrdinalIgnoreCase)
                 && !key.Equals("BYDAY", StringComparison.OrdinalIgnoreCase)
                 && !key.Equals("BYMONTHDAY", StringComparison.OrdinalIgnoreCase)
-                && !key.Equals("BYMONTH", StringComparison.OrdinalIgnoreCase)
                 && !key.Equals("UNTIL", StringComparison.OrdinalIgnoreCase)
                 && !key.Equals("COUNT", StringComparison.OrdinalIgnoreCase)
             )
@@ -406,9 +448,7 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
         {
             if (!TryParseUntilDate(untilText!, out DateOnly untilDate))
                 return null;
-            ending = new RecurrenceEnd.OnDate(
-                untilDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            );
+            ending = new RecurrenceEnd.OnDate(CivilDay.Format(untilDate));
         }
         else if (hasCount)
         {
@@ -427,22 +467,15 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
             ending = new RecurrenceEnd.AfterOccurrences(count);
         }
 
-        string upperFreq = freqText.ToUpperInvariant();
-        switch (upperFreq)
+        switch (freqText.ToUpperInvariant())
         {
             case "DAILY":
-                if (
-                    parts.ContainsKey("BYDAY")
-                    || parts.ContainsKey("BYMONTHDAY")
-                    || parts.ContainsKey("BYMONTH")
-                )
-                {
+                if (parts.ContainsKey("BYDAY") || parts.ContainsKey("BYMONTHDAY"))
                     return null;
-                }
                 return new RecurrenceDraft(interval, new RecurrencePattern.Daily(), ending);
 
             case "WEEKLY":
-                if (parts.ContainsKey("BYMONTHDAY") || parts.ContainsKey("BYMONTH"))
+                if (parts.ContainsKey("BYMONTHDAY"))
                     return null;
                 if (parts.TryGetValue("BYDAY", out string? weeklyByDay))
                 {
@@ -472,8 +505,6 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                 );
 
             case "MONTHLY":
-                if (parts.ContainsKey("BYMONTH"))
-                    return null;
                 bool hasByDay = parts.TryGetValue("BYDAY", out string? monthlyByDay);
                 bool hasByMonthDay = parts.TryGetValue("BYMONTHDAY", out string? byMonthDayText);
                 if (hasByDay && hasByMonthDay)
@@ -526,40 +557,32 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
             case "YEARLY":
                 if (parts.ContainsKey("BYDAY"))
                     return null;
-                bool hasMonth = parts.TryGetValue("BYMONTH", out string? monthText);
-                bool hasDay = parts.TryGetValue("BYMONTHDAY", out string? dayText);
-                if (hasMonth != hasDay)
+                if (anchor is not DateOnly yearlyAnchor)
                     return null;
-                if (hasMonth && hasDay)
+                if (parts.TryGetValue("BYMONTHDAY", out string? dayText))
                 {
                     if (
                         !byte.TryParse(
-                            monthText!,
-                            NumberStyles.None,
-                            CultureInfo.InvariantCulture,
-                            out byte month
-                        )
-                        || month is < 1 or > 12
-                        || !byte.TryParse(
-                            dayText!,
+                            dayText,
                             NumberStyles.None,
                             CultureInfo.InvariantCulture,
                             out byte day
                         )
                         || day < 1
-                        || day > DateTime.DaysInMonth(2024, month)
+                        || day > DateTime.DaysInMonth(2024, yearlyAnchor.Month)
                     )
                     {
                         return null;
                     }
                     return new RecurrenceDraft(
                         interval,
-                        new RecurrencePattern.YearlyMonthDay(month, day),
+                        new RecurrencePattern.YearlyMonthDay(
+                            checked((byte)yearlyAnchor.Month),
+                            day
+                        ),
                         ending
                     );
                 }
-                if (anchor is not DateOnly yearlyAnchor)
-                    return null;
                 return new RecurrenceDraft(
                     interval,
                     new RecurrencePattern.YearlyMonthDay(
@@ -648,225 +671,285 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
         return (string.Join(';', ruleSegments), dtStart, hasDateTimeDtStart);
     }
 
-    private static (string CleanRule, DateOnly? DtStart) ExtractRuleAndDtStart(string raw)
-    {
-        (string cleanRule, DateOnly? dtStart, _) = ExtractRuleSegments(raw);
-        return (cleanRule, dtStart);
-    }
+    private readonly record struct ByDaySpec(DayOfWeek Weekday, int? Ordinal);
 
-    private sealed record ParsedRule(
+    private sealed record ParsedRRule(
         RecurrenceFrequency Frequency,
         int Interval,
-        DayOfWeek[]? ByDay,
-        (int Ordinal, DayOfWeek Weekday)? OrdinalByDay,
-        int? ByMonthDay,
-        int? ByMonth,
-        DateOnly? Until,
-        int? Count
+        ByDaySpec[] ByDay,
+        int[] ByMonthDay,
+        DateTimeOffset? Until,
+        int? Count,
+        DateTimeOffset? DtStart
     );
 
-    private static bool TryParseLooseRule(string rule, out ParsedRule? parsed)
+    private static bool TryParseRRule(string rawRule, out ParsedRRule? parsed)
     {
         parsed = null;
-        Dictionary<string, string> parts = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string segment in rule.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        RecurrenceFrequency? freq = null;
+        int interval = 1;
+        ByDaySpec[] byDay = [];
+        int[] byMonthDay = [];
+        DateTimeOffset? until = null;
+        int? count = null;
+        DateTimeOffset? dtStart = null;
+
+        foreach (
+            string rawPart in rawRule.Split(
+                [';', '\r', '\n'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+        )
         {
-            int eq = segment.IndexOf('=', StringComparison.Ordinal);
-            if (eq <= 0)
-                return false;
-            parts[segment[..eq].Trim()] = segment[(eq + 1)..].Trim();
+            string stripped = rawPart.StartsWith("RRULE:", StringComparison.OrdinalIgnoreCase)
+                ? rawPart[6..].Trim()
+                : rawPart;
+            if (stripped.Length == 0)
+                continue;
+            if (stripped.StartsWith("DTSTART:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (
+                    TryParseCompactDate(
+                        stripped[8..].Trim(),
+                        endOfDay: false,
+                        out DateTimeOffset ds
+                    )
+                )
+                    dtStart = ds;
+                continue;
+            }
+            int colonIdx = stripped.IndexOf(':', StringComparison.Ordinal);
+            if (
+                colonIdx >= 0
+                && stripped.StartsWith("VALUE=DATE", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                if (
+                    TryParseCompactDate(
+                        stripped[(colonIdx + 1)..].Trim(),
+                        endOfDay: false,
+                        out DateTimeOffset ds
+                    )
+                )
+                {
+                    dtStart = ds;
+                }
+                continue;
+            }
+
+            int eqIdx = stripped.IndexOf('=', StringComparison.Ordinal);
+            if (eqIdx <= 0)
+                continue;
+            string key = stripped[..eqIdx].Trim().ToUpperInvariant();
+            string val = stripped[(eqIdx + 1)..].Trim();
+            switch (key)
+            {
+                case "FREQ":
+                    freq = val.ToUpperInvariant() switch
+                    {
+                        "DAILY" => RecurrenceFrequency.Daily,
+                        "WEEKLY" => RecurrenceFrequency.Weekly,
+                        "MONTHLY" => RecurrenceFrequency.Monthly,
+                        "YEARLY" => RecurrenceFrequency.Yearly,
+                        _ => null,
+                    };
+                    break;
+                case "INTERVAL":
+                    if (
+                        int.TryParse(
+                            val,
+                            NumberStyles.None,
+                            CultureInfo.InvariantCulture,
+                            out int parsedInt
+                        )
+                        && parsedInt > 0
+                    )
+                    {
+                        interval = parsedInt;
+                    }
+                    break;
+                case "BYDAY":
+                    byDay = ParseByDayList(val);
+                    break;
+                case "BYMONTHDAY":
+                    byMonthDay = ParseByMonthDayList(val);
+                    break;
+                case "UNTIL":
+                    if (!TryParseCompactDate(val, endOfDay: true, out DateTimeOffset parsedUntil))
+                        return false;
+                    until = parsedUntil;
+                    break;
+                case "COUNT":
+                    if (
+                        int.TryParse(
+                            val,
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out int parsedCount
+                        )
+                    )
+                    {
+                        count = parsedCount;
+                    }
+                    break;
+            }
         }
 
-        if (!parts.TryGetValue("FREQ", out string? freqRaw))
-            return false;
-
-        RecurrenceFrequency? freq = freqRaw.ToUpperInvariant() switch
-        {
-            "DAILY" => RecurrenceFrequency.Daily,
-            "WEEKLY" => RecurrenceFrequency.Weekly,
-            "MONTHLY" => RecurrenceFrequency.Monthly,
-            "YEARLY" => RecurrenceFrequency.Yearly,
-            _ => null,
-        };
         if (freq is null)
             return false;
 
-        int interval = 1;
-        if (
-            parts.TryGetValue("INTERVAL", out string? intRaw)
-            && (
-                !int.TryParse(intRaw, NumberStyles.None, CultureInfo.InvariantCulture, out interval)
-                || interval <= 0
-            )
-        )
-        {
-            return false;
-        }
-
-        DayOfWeek[]? byDay = null;
-        (int Ordinal, DayOfWeek Weekday)? ordinalByDay = null;
-        if (parts.TryGetValue("BYDAY", out string? byDayRaw))
-        {
-            if (
-                freq == RecurrenceFrequency.Monthly
-                && TryParseSignedOrdinalWeekday(byDayRaw, out int ord, out DayOfWeek ordDay)
-            )
-            {
-                ordinalByDay = (ord, ordDay);
-            }
-            else
-            {
-                List<DayOfWeek> list = [];
-                foreach (string token in byDayRaw.Split(','))
-                {
-                    if (TryParseWeekday(token, out DayOfWeek d) && !list.Contains(d))
-                        list.Add(d);
-                }
-                if (list.Count > 0)
-                    byDay = IsoWeekdays.Where(list.Contains).ToArray();
-            }
-        }
-
-        int? byMonthDay = null;
-        if (
-            parts.TryGetValue("BYMONTHDAY", out string? domRaw)
-            && int.TryParse(
-                domRaw,
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out int domVal
-            )
-        )
-        {
-            byMonthDay = domVal;
-        }
-
-        int? byMonth = null;
-        if (
-            parts.TryGetValue("BYMONTH", out string? monthRaw)
-            && int.TryParse(
-                monthRaw,
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out int monthVal
-            )
-            && monthVal is >= 1 and <= 12
-        )
-        {
-            byMonth = monthVal;
-        }
-
-        DateOnly? until = null;
-        if (
-            parts.TryGetValue("UNTIL", out string? untilRaw)
-            && TryParseUntilDate(untilRaw, out DateOnly u)
-        )
-        {
-            until = u;
-        }
-
-        int? count = null;
-        if (
-            parts.TryGetValue("COUNT", out string? countRaw)
-            && int.TryParse(countRaw, NumberStyles.None, CultureInfo.InvariantCulture, out int c)
-        )
-        {
-            count = c;
-        }
-
-        parsed = new ParsedRule(
-            freq.Value,
-            interval,
-            byDay,
-            ordinalByDay,
-            byMonthDay,
-            byMonth,
-            until,
-            count
-        );
+        parsed = new ParsedRRule(freq.Value, interval, byDay, byMonthDay, until, count, dtStart);
         return true;
     }
 
-    private static DateOnly? FindNextDate(ParsedRule rule, DateOnly current, DateOnly anchor)
+    private static DateTime ResolveAnchorUtc(
+        string? dueDate,
+        string? dueDatetime,
+        ParsedRRule parsed,
+        DateTimeOffset? completedAt,
+        DateOnly? referenceDate
+    )
     {
-        switch (rule.Frequency)
+        if (
+            !string.IsNullOrWhiteSpace(dueDatetime)
+            && DateTimeOffset.TryParse(
+                dueDatetime,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTimeOffset dt
+            )
+        )
         {
-            case RecurrenceFrequency.Daily:
-                return current.AddDays(rule.Interval);
-
-            case RecurrenceFrequency.Weekly:
-            {
-                DayOfWeek[] targetDays = rule.ByDay is { Length: > 0 } days
-                    ? days
-                    : [current.DayOfWeek];
-                DateOnly weekMonday = StartOfIsoWeek(current);
-                for (int offset = 1; offset <= 7; offset++)
-                {
-                    DateOnly candidate = current.AddDays(offset);
-                    if (
-                        StartOfIsoWeek(candidate) == weekMonday
-                        && targetDays.Contains(candidate.DayOfWeek)
-                    )
-                    {
-                        return candidate;
-                    }
-                }
-                DateOnly nextCycleMonday = weekMonday.AddDays(7 * rule.Interval);
-                for (int offset = 0; offset < 7; offset++)
-                {
-                    DateOnly candidate = nextCycleMonday.AddDays(offset);
-                    if (targetDays.Contains(candidate.DayOfWeek))
-                        return candidate;
-                }
-                return null;
-            }
-
-            case RecurrenceFrequency.Monthly:
-            {
-                DateOnly cursor = new DateOnly(current.Year, current.Month, 1).AddMonths(
-                    rule.Interval
-                );
-                for (int attempt = 0; attempt < 24; attempt++)
-                {
-                    DateOnly? candidate = ResolveMonthlyDate(
-                        cursor.Year,
-                        cursor.Month,
-                        rule,
-                        anchor.Day
-                    );
-                    if (candidate is DateOnly resolved && resolved > current)
-                        return resolved;
-                    cursor = cursor.AddMonths(rule.Interval);
-                }
-                return null;
-            }
-
-            case RecurrenceFrequency.Yearly:
-            {
-                int targetMonth = rule.ByMonth ?? anchor.Month;
-                int targetDay = rule.ByMonthDay ?? anchor.Day;
-                int year = current.Year;
-                DateOnly sameYear = ClampedDate(year, targetMonth, targetDay);
-                if (sameYear > current && rule.Interval == 1)
-                    return sameYear;
-                return ClampedDate(year + rule.Interval, targetMonth, targetDay);
-            }
-
-            default:
-                return null;
+            return dt.UtcDateTime;
         }
+        if (
+            !string.IsNullOrWhiteSpace(dueDate)
+            && TryParseCompactDate(dueDate, endOfDay: false, out DateTimeOffset due)
+        )
+        {
+            return due.UtcDateTime;
+        }
+        if (parsed.DtStart is DateTimeOffset dts)
+            return dts.UtcDateTime;
+        if (referenceDate is DateOnly refDate)
+            return refDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        DateTime fallback = completedAt?.UtcDateTime ?? DateTime.UtcNow;
+        return new DateTime(fallback.Year, fallback.Month, fallback.Day, 0, 0, 0, DateTimeKind.Utc);
     }
 
-    private static bool MatchesOccurrence(ParsedRule rule, DateOnly anchor, DateOnly target)
+    private static DateTime StepOccurrence(DateTime anchor, ParsedRRule rule) =>
+        rule.Frequency switch
+        {
+            RecurrenceFrequency.Daily => StepDaily(anchor, rule),
+            RecurrenceFrequency.Weekly => StepWeekly(anchor, rule),
+            RecurrenceFrequency.Monthly => StepMonthly(anchor, rule),
+            RecurrenceFrequency.Yearly => StepYearly(anchor, rule),
+            _ => anchor,
+        };
+
+    private static DateTime StepDaily(DateTime anchor, ParsedRRule rule)
+    {
+        if (rule.ByDay.Length == 0)
+            return anchor.AddDays(rule.Interval);
+
+        HashSet<DayOfWeek> allowed = rule.ByDay.Select(b => b.Weekday).ToHashSet();
+        for (int step = 1; step <= 400; step++)
+        {
+            DateTime candidate = anchor.AddDays(step * rule.Interval);
+            if (allowed.Contains(candidate.DayOfWeek))
+                return candidate;
+        }
+        return anchor.AddDays(rule.Interval);
+    }
+
+    private static DateTime StepWeekly(DateTime anchor, ParsedRRule rule)
+    {
+        if (rule.ByDay.Length == 0)
+            return anchor.AddDays(7 * rule.Interval);
+
+        int anchorMonOffset = ((int)anchor.DayOfWeek + 6) % 7;
+        DateTime weekMonday = anchor.AddDays(-anchorMonOffset);
+        int[] offsets = rule
+            .ByDay.Select(b => ((int)b.Weekday + 6) % 7)
+            .Distinct()
+            .OrderBy(o => o)
+            .ToArray();
+
+        foreach (int offset in offsets)
+        {
+            if (offset > anchorMonOffset)
+                return weekMonday.AddDays(offset);
+        }
+
+        DateTime nextWeekMonday = weekMonday.AddDays(7 * rule.Interval);
+        return nextWeekMonday.AddDays(offsets.Length > 0 ? offsets[0] : anchorMonOffset);
+    }
+
+    private static DateTime StepMonthly(DateTime anchor, ParsedRRule rule)
+    {
+        int year = anchor.Year;
+        int month = anchor.Month;
+        int day = anchor.Day;
+
+        if (rule.ByMonthDay.Length > 0 || rule.ByDay.Length > 0)
+        {
+            int[] ResolveDays(int y, int m) =>
+                rule.ByMonthDay.Length > 0
+                    ? ResolveMonthDaysInMonth(y, m, rule.ByMonthDay)
+                    : ResolveByDaysInMonth(y, m, rule.ByDay);
+
+            foreach (int candidateDay in ResolveDays(year, month))
+            {
+                if (candidateDay > day)
+                    return MakeDateWithAnchorTime(anchor, year, month, candidateDay);
+            }
+
+            for (int step = 1; step <= 24; step++)
+            {
+                (int targetYear, int targetMonth) = AddMonths(year, month, step * rule.Interval);
+                int[] nextDays = ResolveDays(targetYear, targetMonth);
+                if (nextDays.Length > 0)
+                    return MakeDateWithAnchorTime(anchor, targetYear, targetMonth, nextDays[0]);
+            }
+        }
+
+        (int nextYear, int nextMonth) = AddMonths(year, month, rule.Interval);
+        int clampedDay = Math.Min(day, DateTime.DaysInMonth(nextYear, nextMonth));
+        return MakeDateWithAnchorTime(anchor, nextYear, nextMonth, clampedDay);
+    }
+
+    private static DateTime StepYearly(DateTime anchor, ParsedRRule rule)
+    {
+        int targetYear = anchor.Year + rule.Interval;
+        int targetMonth = anchor.Month;
+        int[] resolvedDays =
+            rule.ByMonthDay.Length > 0
+                ? ResolveMonthDaysInMonth(targetYear, targetMonth, rule.ByMonthDay)
+                : [];
+        int day =
+            resolvedDays.Length > 0
+                ? resolvedDays[0]
+                : Math.Min(anchor.Day, DateTime.DaysInMonth(targetYear, targetMonth));
+        return MakeDateWithAnchorTime(anchor, targetYear, targetMonth, day);
+    }
+
+    private static bool MatchesOccurrence(ParsedRRule rule, DateOnly anchor, DateOnly target)
     {
         switch (rule.Frequency)
         {
             case RecurrenceFrequency.Daily:
+                if (rule.ByDay.Length > 0 && !rule.ByDay.Any(b => b.Weekday == target.DayOfWeek))
+                {
+                    return false;
+                }
                 return (target.DayNumber - anchor.DayNumber) % rule.Interval == 0;
 
             case RecurrenceFrequency.Weekly:
             {
-                DayOfWeek[] days = rule.ByDay is { Length: > 0 } d ? d : [anchor.DayOfWeek];
+                DayOfWeek[] days =
+                    rule.ByDay.Length > 0
+                        ? rule.ByDay.Select(b => b.Weekday).Distinct().ToArray()
+                        : [anchor.DayOfWeek];
                 if (!days.Contains(target.DayOfWeek))
                     return false;
                 int weekDiff =
@@ -879,7 +962,18 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                 int monthDiff = (target.Year - anchor.Year) * 12 + (target.Month - anchor.Month);
                 if (monthDiff < 0 || monthDiff % rule.Interval != 0)
                     return false;
-                return ResolveMonthlyDate(target.Year, target.Month, rule, anchor.Day) == target;
+                if (rule.ByMonthDay.Length > 0)
+                {
+                    return ResolveMonthDaysInMonth(target.Year, target.Month, rule.ByMonthDay)
+                        .Contains(target.Day);
+                }
+                if (rule.ByDay.Length > 0)
+                {
+                    return ResolveByDaysInMonth(target.Year, target.Month, rule.ByDay)
+                        .Contains(target.Day);
+                }
+                return Math.Min(anchor.Day, DateTime.DaysInMonth(target.Year, target.Month))
+                    == target.Day;
             }
 
             case RecurrenceFrequency.Yearly:
@@ -887,9 +981,15 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                 int yearDiff = target.Year - anchor.Year;
                 if (yearDiff < 0 || yearDiff % rule.Interval != 0)
                     return false;
-                int month = rule.ByMonth ?? anchor.Month;
-                int day = rule.ByMonthDay ?? anchor.Day;
-                return ClampedDate(target.Year, month, day) == target;
+                if (target.Month != anchor.Month)
+                    return false;
+                if (rule.ByMonthDay.Length > 0)
+                {
+                    return ResolveMonthDaysInMonth(target.Year, target.Month, rule.ByMonthDay)
+                        .Contains(target.Day);
+                }
+                return Math.Min(anchor.Day, DateTime.DaysInMonth(target.Year, target.Month))
+                    == target.Day;
             }
 
             default:
@@ -897,53 +997,179 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
         }
     }
 
-    private static DateOnly? ResolveMonthlyDate(
-        int year,
-        int month,
-        ParsedRule rule,
-        int fallbackDay
-    )
+    private static (int Year, int Month) AddMonths(int year, int month, int monthsToAdd)
     {
-        if (rule.OrdinalByDay is var (ordinal, weekday))
-        {
-            return NthWeekdayOfMonth(year, month, ordinal, weekday);
-        }
-        int dom = rule.ByMonthDay ?? fallbackDay;
-        if (dom == -1)
-            return new DateOnly(year, month, DateTime.DaysInMonth(year, month));
-        if (dom < 1)
-            return null;
-        return ClampedDate(year, month, dom);
+        int total = year * 12 + (month - 1) + monthsToAdd;
+        int nextYear = total >= 0 ? total / 12 : (total - 11) / 12;
+        int nextMonth = ((total % 12) + 12) % 12 + 1;
+        return (nextYear, nextMonth);
     }
 
-    private static DateOnly? NthWeekdayOfMonth(int year, int month, int ordinal, DayOfWeek weekday)
+    private static DateTime MakeDateWithAnchorTime(DateTime anchor, int year, int month, int day) =>
+        new(
+            year,
+            month,
+            day,
+            anchor.Hour,
+            anchor.Minute,
+            anchor.Second,
+            anchor.Millisecond,
+            DateTimeKind.Utc
+        );
+
+    private static int[] ResolveMonthDaysInMonth(int year, int month, int[] byMonthDay)
     {
-        int daysInMonth = DateTime.DaysInMonth(year, month);
-        if (ordinal == -1)
+        int maxDay = DateTime.DaysInMonth(year, month);
+        SortedSet<int> resolved = [];
+        foreach (int spec in byMonthDay)
         {
-            for (int day = daysInMonth; day >= 1; day--)
+            int day = spec > 0 ? spec : maxDay + 1 + spec;
+            if (day >= 1 && day <= maxDay)
+                resolved.Add(day);
+        }
+        return [.. resolved];
+    }
+
+    private static int[] ResolveByDaysInMonth(int year, int month, ByDaySpec[] byDay)
+    {
+        int maxDay = DateTime.DaysInMonth(year, month);
+        SortedSet<int> matching = [];
+        foreach (ByDaySpec spec in byDay)
+        {
+            List<int> daysForWeekday = [];
+            for (int day = 1; day <= maxDay; day++)
             {
-                DateOnly d = new(year, month, day);
-                if (d.DayOfWeek == weekday)
-                    return d;
+                if (new DateOnly(year, month, day).DayOfWeek == spec.Weekday)
+                    daysForWeekday.Add(day);
             }
-            return null;
+            if (spec.Ordinal is null)
+            {
+                foreach (int d in daysForWeekday)
+                    matching.Add(d);
+                continue;
+            }
+            int idx =
+                spec.Ordinal.Value > 0
+                    ? spec.Ordinal.Value - 1
+                    : daysForWeekday.Count + spec.Ordinal.Value;
+            if (idx >= 0 && idx < daysForWeekday.Count)
+                matching.Add(daysForWeekday[idx]);
         }
-
-        int seen = 0;
-        for (int day = 1; day <= daysInMonth; day++)
-        {
-            DateOnly d = new(year, month, day);
-            if (d.DayOfWeek == weekday && ++seen == ordinal)
-                return d;
-        }
-        return null;
+        return [.. matching];
     }
 
-    private static DateOnly ClampedDate(int year, int month, int day)
+    private static ByDaySpec[] ParseByDayList(string raw)
     {
-        int clampedDay = Math.Clamp(day, 1, DateTime.DaysInMonth(year, month));
-        return new DateOnly(year, month, clampedDay);
+        List<ByDaySpec> specs = [];
+        foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string trimmed = item.Trim();
+            if (trimmed.Length < 2)
+                continue;
+            string dayPart = trimmed[^2..];
+            if (!TryParseWeekday(dayPart, out DayOfWeek weekday))
+                continue;
+            string ordPart = trimmed[..^2];
+            if (ordPart.Length == 0)
+            {
+                specs.Add(new ByDaySpec(weekday, null));
+            }
+            else if (
+                int.TryParse(
+                    ordPart,
+                    NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture,
+                    out int ordinal
+                )
+            )
+            {
+                specs.Add(new ByDaySpec(weekday, ordinal == 0 ? null : ordinal));
+            }
+        }
+        return specs.ToArray();
+    }
+
+    private static int[] ParseByMonthDayList(string raw)
+    {
+        List<int> days = [];
+        foreach (string item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (
+                int.TryParse(
+                    item.Trim(),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out int value
+                )
+                && value != 0
+                && value is >= -31 and <= 31
+            )
+            {
+                days.Add(value);
+            }
+        }
+        return days.ToArray();
+    }
+
+    private static bool TryParseCompactDate(string raw, bool endOfDay, out DateTimeOffset result)
+    {
+        string trimmed = raw.Trim();
+        if (
+            DateTime.TryParseExact(
+                trimmed.ToUpperInvariant(),
+                ["yyyyMMdd'T'HHmmss'Z'", "yyyyMMdd'T'HHmmss"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTime compactDateTime
+            )
+        )
+        {
+            result = new DateTimeOffset(
+                DateTime.SpecifyKind(compactDateTime, DateTimeKind.Utc),
+                TimeSpan.Zero
+            );
+            return true;
+        }
+
+        if (
+            DateOnly.TryParseExact(
+                trimmed,
+                ["yyyyMMdd", "yyyy-MM-dd"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly compactDate
+            )
+        )
+        {
+            result = endOfDay
+                ? new DateTimeOffset(
+                    compactDate.Year,
+                    compactDate.Month,
+                    compactDate.Day,
+                    23,
+                    59,
+                    59,
+                    999,
+                    TimeSpan.Zero
+                )
+                : new DateTimeOffset(
+                    compactDate.Year,
+                    compactDate.Month,
+                    compactDate.Day,
+                    0,
+                    0,
+                    0,
+                    TimeSpan.Zero
+                );
+            return true;
+        }
+
+        return DateTimeOffset.TryParse(
+            trimmed,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind,
+            out result
+        );
     }
 
     private static DateOnly StartOfIsoWeek(DateOnly date)

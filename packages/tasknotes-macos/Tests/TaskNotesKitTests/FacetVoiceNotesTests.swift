@@ -155,7 +155,7 @@ extension FacetVoiceNotesTests {
             )
             return SyncResponse(
                 sync_token: "seq:1", full_sync: true, temp_id_mapping: [:], sync_status: [:],
-                tasks: [], projects: [], sections: [], labels: [], reminders: [], filters: [],
+                tasks: [], projects: [], sections: [], labels: [], filters: [],
                 voice_notes: [noteA, deleted]
             )
         }
@@ -167,7 +167,7 @@ extension FacetVoiceNotesTests {
         )
         return SyncResponse(
             sync_token: "seq:2", full_sync: false, temp_id_mapping: [:], sync_status: [:],
-            tasks: [], projects: [], sections: [], labels: [], reminders: [], filters: [],
+            tasks: [], projects: [], sections: [], labels: [], filters: [],
             voice_notes: [noteB, tombstone]
         )
     }

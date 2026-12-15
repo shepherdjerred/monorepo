@@ -10,7 +10,6 @@ import {
   Priority,
   RecurrenceBasis,
   type Project,
-  type Reminder,
   type Section,
   type Task,
   type VoiceNote,
@@ -220,33 +219,6 @@ export function toProtocolLabel(p: {
     is_favorite: p.isFavorite,
     is_deleted: p.isDeleted,
   };
-}
-
-export function toProtocolReminder(p: {
-  id: string;
-  taskId: string;
-  reminderType: string;
-  minuteOffset: number | null;
-  dueDatetime: Date | null;
-  isNotified: boolean;
-  isDeleted: boolean;
-  updatedAt: Date;
-}): Reminder {
-  const result: Reminder = {
-    id: p.id,
-    task_id: p.taskId,
-    reminder_type: p.reminderType,
-    is_notified: p.isNotified,
-    is_deleted: p.isDeleted,
-    updated_at: p.updatedAt.toISOString(),
-  };
-  if (p.minuteOffset !== null) {
-    result.minute_offset = p.minuteOffset;
-  }
-  if (p.dueDatetime !== null) {
-    result.due_datetime = p.dueDatetime.toISOString();
-  }
-  return result;
 }
 
 export function toProtocolFilter(p: {

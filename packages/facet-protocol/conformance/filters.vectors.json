@@ -1,0 +1,616 @@
+{
+  "schemaVersion": 1,
+  "kind": "filters",
+  "context": {
+    "today": "2026-12-05",
+    "timeZone": "America/Los_Angeles"
+  },
+  "fixtures": {
+    "projects": [
+      {
+        "id": "proj-inbox",
+        "name": "Inbox",
+        "color": "charcoal",
+        "child_order": 0,
+        "is_inbox": true
+      },
+      {
+        "id": "proj-work",
+        "name": "Work",
+        "color": "blue",
+        "child_order": 1
+      },
+      {
+        "id": "proj-archived",
+        "name": "ArchivedProj",
+        "color": "grey",
+        "child_order": 2,
+        "is_archived": true
+      },
+      {
+        "id": "proj-archived-child",
+        "name": "ArchivedChild",
+        "color": "grey",
+        "parent_id": "proj-archived",
+        "child_order": 0
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-backend",
+        "project_id": "proj-work",
+        "name": "Backend",
+        "section_order": 1
+      },
+      {
+        "id": "sec-deleted",
+        "project_id": "proj-work",
+        "name": "OldSec",
+        "section_order": 2,
+        "is_deleted": true
+      }
+    ],
+    "labels": [
+      {
+        "id": "lbl-urgent",
+        "name": "urgent",
+        "color": "red",
+        "item_order": 1
+      },
+      {
+        "id": "lbl-focus",
+        "name": "focus",
+        "color": "teal",
+        "item_order": 2
+      },
+      {
+        "id": "lbl-deleted",
+        "name": "old",
+        "color": "grey",
+        "item_order": 3,
+        "is_deleted": true
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t-overdue",
+        "project_id": "proj-work",
+        "section_id": "sec-backend",
+        "title": "Fix incident",
+        "description": "Production latency spike",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-04",
+        "label_ids": ["lbl-urgent"],
+        "created_at": "2026-12-01T10:00:00.000Z",
+        "updated_at": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "t-today",
+        "project_id": "proj-work",
+        "section_id": "sec-backend",
+        "title": "Ship release",
+        "description": "Tag and verify rollout",
+        "priority": "P2",
+        "child_order": 2,
+        "due_date": "2026-12-05",
+        "deadline": "2026-12-10",
+        "is_recurring": true,
+        "recurrence_rule": "FREQ=DAILY",
+        "recurrence_basis": "Scheduled",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T11:00:00.000Z",
+        "updated_at": "2026-12-01T11:00:00.000Z"
+      },
+      {
+        "id": "t-tomorrow",
+        "project_id": "proj-inbox",
+        "title": "Call dentist",
+        "description": "Confirm appointment",
+        "priority": "P3",
+        "child_order": 3,
+        "due_date": "2026-12-06",
+        "due_datetime": "2026-12-07T02:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "deadline": "2026-12-08",
+        "label_ids": [],
+        "created_at": "2026-12-01T12:00:00.000Z",
+        "updated_at": "2026-12-01T12:00:00.000Z"
+      },
+      {
+        "id": "t-within7",
+        "project_id": "proj-work",
+        "title": "Write design doc",
+        "description": "Q1 roadmap notes",
+        "priority": "P4",
+        "child_order": 4,
+        "due_date": "2026-12-11",
+        "label_ids": ["lbl-urgent", "lbl-focus"],
+        "created_at": "2026-12-01T13:00:00.000Z",
+        "updated_at": "2026-12-01T13:00:00.000Z"
+      },
+      {
+        "id": "t-later",
+        "project_id": "proj-work",
+        "title": "Annual audit",
+        "description": "Prepare tax ledger",
+        "priority": "P4",
+        "child_order": 5,
+        "due_date": "2026-12-15",
+        "label_ids": [],
+        "created_at": "2026-12-01T14:00:00.000Z",
+        "updated_at": "2026-12-01T14:00:00.000Z"
+      },
+      {
+        "id": "t-nodate",
+        "project_id": "proj-inbox",
+        "title": "Read book",
+        "description": "Someday reading list",
+        "priority": "P2",
+        "child_order": 6,
+        "label_ids": ["lbl-deleted"],
+        "created_at": "2026-12-01T15:00:00.000Z",
+        "updated_at": "2026-12-01T15:00:00.000Z"
+      },
+      {
+        "id": "t-deleted-sec",
+        "project_id": "proj-work",
+        "section_id": "sec-deleted",
+        "title": "Orphan section task",
+        "description": "Task whose section was deleted",
+        "priority": "P4",
+        "child_order": 7,
+        "label_ids": [],
+        "created_at": "2026-12-01T16:00:00.000Z",
+        "updated_at": "2026-12-01T16:00:00.000Z"
+      },
+      {
+        "id": "t-subtask",
+        "project_id": "proj-work",
+        "section_id": "sec-backend",
+        "parent_id": "t-today",
+        "title": "Subtask excluded from top-level filters",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-urgent"],
+        "created_at": "2026-12-01T17:00:00.000Z",
+        "updated_at": "2026-12-01T17:00:00.000Z"
+      },
+      {
+        "id": "t-archived-proj",
+        "project_id": "proj-archived",
+        "title": "Task in archived project",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-urgent"],
+        "created_at": "2026-12-01T18:00:00.000Z",
+        "updated_at": "2026-12-01T18:00:00.000Z"
+      },
+      {
+        "id": "t-archived-child-proj",
+        "project_id": "proj-archived-child",
+        "title": "Task in child of archived project",
+        "priority": "P1",
+        "child_order": 1,
+        "due_date": "2026-12-05",
+        "label_ids": ["lbl-urgent"],
+        "created_at": "2026-12-01T19:00:00.000Z",
+        "updated_at": "2026-12-01T19:00:00.000Z"
+      },
+      {
+        "id": "t-completed",
+        "project_id": "proj-work",
+        "section_id": "sec-backend",
+        "title": "Completed task",
+        "priority": "P2",
+        "child_order": 8,
+        "due_date": "2026-12-05",
+        "completed": true,
+        "completed_at": "2026-12-05T15:00:00.000Z",
+        "label_ids": ["lbl-focus"],
+        "created_at": "2026-12-01T20:00:00.000Z",
+        "updated_at": "2026-12-05T15:00:00.000Z"
+      },
+      {
+        "id": "t-deleted",
+        "project_id": "proj-work",
+        "title": "Deleted task",
+        "priority": "P1",
+        "child_order": 9,
+        "due_date": "2026-12-05",
+        "is_deleted": true,
+        "label_ids": ["lbl-urgent"],
+        "created_at": "2026-12-01T21:00:00.000Z",
+        "updated_at": "2026-12-01T21:00:00.000Z"
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "id": "empty_query_returns_all_active_open_top_level",
+      "description": "Empty query matches all top-level open tasks in active projects, excluding subtasks, archived/child-archived projects, completed, and deleted tasks",
+      "query": "",
+      "expected": {
+        "status": "ok",
+        "task_ids": [
+          "t-overdue",
+          "t-today",
+          "t-tomorrow",
+          "t-within7",
+          "t-later",
+          "t-nodate",
+          "t-deleted-sec"
+        ],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "precedence_and_binds_tighter_than_or",
+      "description": "p1 | p2 & #Inbox parses as p1 | (p2 & #Inbox), matching t-overdue (p1) and t-nodate (p2 in Inbox) but not t-today (p2 in Work)",
+      "query": "p1 | p2 & #Inbox",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue", "t-nodate"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "precedence_parentheses_override",
+      "description": "(p1 | p2) & #Inbox matches only p1/p2 tasks in Inbox",
+      "query": "(p1 | p2) & #Inbox",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-nodate"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "precedence_not_binds_tightest",
+      "description": "!overdue & p1 | today parses as ((!overdue) & p1) | today",
+      "query": "!overdue & p1 | today",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "negated_parenthesized_group",
+      "description": "!(p1 | p2) & upcoming excludes P1 and P2 from upcoming tasks",
+      "query": "!(p1 | p2) & upcoming",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-tomorrow", "t-within7", "t-later"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "uppercase_keywords_or",
+      "description": "Uppercase OR acts as boolean union",
+      "query": "today OR tomorrow",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today", "t-tomorrow"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "uppercase_keywords_not_and",
+      "description": "Uppercase NOT and AND act as boolean negation and conjunction",
+      "query": "NOT overdue AND #Work AND p2",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "implicit_and_before_sigils",
+      "description": "Whitespace before #, @, and / inserts implicit &",
+      "query": "today #Work @focus /Backend",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_today",
+      "description": "today matches open top-level tasks whose effective civil day equals today",
+      "query": "today",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_tomorrow",
+      "description": "tomorrow matches tasks whose effective civil day in viewer timezone is today+1 (including timed task crossing UTC midnight)",
+      "query": "tomorrow",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-tomorrow"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_overdue",
+      "description": "overdue matches open tasks strictly before today",
+      "query": "overdue",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_upcoming",
+      "description": "upcoming matches tasks with effective civil day >= today",
+      "query": "upcoming",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today", "t-tomorrow", "t-within7", "t-later"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_nodate",
+      "description": "nodate matches tasks without any due date or due datetime",
+      "query": "nodate",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-nodate", "t-deleted-sec"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_no_date_spaced",
+      "description": "'no date' alias matches undated tasks",
+      "query": "no date",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-nodate", "t-deleted-sec"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_7_days",
+      "description": "'7 days' matches tasks in [today, today + 7) = [2026-12-05, 2026-12-12)",
+      "query": "7 days",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today", "t-tomorrow", "t-within7"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_next_7_days",
+      "description": "'next 7 days' matches identical half-open 7-day window [today, today + 7)",
+      "query": "next 7 days",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today", "t-tomorrow", "t-within7"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_due_before",
+      "description": "due before: YYYY-MM-DD is strict (<)",
+      "query": "due before: 2026-12-06",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue", "t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_due_after",
+      "description": "due after: YYYY-MM-DD is strict (>)",
+      "query": "due after: 2026-12-06",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-within7", "t-later"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_deadline",
+      "description": "deadline matches tasks that have a deadline set",
+      "query": "deadline",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today", "t-tomorrow"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_no_deadline",
+      "description": "'no deadline' matches tasks without a deadline",
+      "query": "no deadline",
+      "expected": {
+        "status": "ok",
+        "task_ids": [
+          "t-overdue",
+          "t-within7",
+          "t-later",
+          "t-nodate",
+          "t-deleted-sec"
+        ],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_deadline_before",
+      "description": "deadline before: YYYY-MM-DD is strict (<)",
+      "query": "deadline before: 2026-12-09",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-tomorrow"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_deadline_after",
+      "description": "deadline after: YYYY-MM-DD is strict (>)",
+      "query": "deadline after: 2026-12-09",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "priorities_p1_to_p4",
+      "description": "p1, p3, and p4 filter strictly by task priority",
+      "query": "p1 | p3",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue", "t-tomorrow"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "priority_p4",
+      "description": "p4 matches normal priority tasks",
+      "query": "p4",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-within7", "t-later", "t-deleted-sec"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_recurring",
+      "description": "recurring matches tasks with is_recurring = true",
+      "query": "recurring",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "keyword_completed",
+      "description": "completed opts into completed top-level tasks in active projects",
+      "query": "completed",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-completed"],
+        "includes_completed": true
+      }
+    },
+    {
+      "id": "project_sigil",
+      "description": "#Work matches active tasks in project Work",
+      "query": "#Work",
+      "expected": {
+        "status": "ok",
+        "task_ids": [
+          "t-overdue",
+          "t-today",
+          "t-within7",
+          "t-later",
+          "t-deleted-sec"
+        ],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "label_sigil_ignores_deleted_labels",
+      "description": "@urgent matches tasks carrying active label 'urgent'",
+      "query": "@urgent",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue", "t-within7"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "label_sigil_deleted_label_matches_nothing",
+      "description": "@old does not match when label 'old' is deleted",
+      "query": "@old",
+      "expected": {
+        "status": "ok",
+        "task_ids": [],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "section_sigil_active",
+      "description": "/Backend matches open top-level tasks in active section Backend",
+      "query": "/Backend",
+      "expected": {
+        "status": "ok",
+        "task_ids": ["t-overdue", "t-today"],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "section_sigil_excludes_deleted_section",
+      "description": "/OldSec does not match tasks pointing to a deleted section",
+      "query": "/OldSec",
+      "expected": {
+        "status": "ok",
+        "task_ids": [],
+        "includes_completed": false
+      }
+    },
+    {
+      "id": "error_windows_legacy_json",
+      "description": "Legacy Windows JSON filter syntax is rejected as invalid DSL syntax",
+      "query": "{\"Query\":\"today\"}",
+      "expected": {
+        "status": "error",
+        "error_kind": "invalid_syntax"
+      }
+    },
+    {
+      "id": "error_unclosed_parenthesis",
+      "description": "Unclosed grouping parenthesis returns a syntax error",
+      "query": "(today & p1",
+      "expected": {
+        "status": "error",
+        "error_kind": "unclosed_group"
+      }
+    },
+    {
+      "id": "error_dangling_operator",
+      "description": "Trailing conjunction operator without right operand returns a syntax error",
+      "query": "today &",
+      "expected": {
+        "status": "error",
+        "error_kind": "missing_operand"
+      }
+    },
+    {
+      "id": "error_invalid_date_condition",
+      "description": "Malformed date in due before: condition returns a syntax error",
+      "query": "due before: not-a-date",
+      "expected": {
+        "status": "error",
+        "error_kind": "invalid_date"
+      }
+    },
+    {
+      "id": "error_unsupported_colon_condition",
+      "description": "Unknown colon-delimited condition returns an unsupported-condition error",
+      "query": "assigned:alice",
+      "expected": {
+        "status": "error",
+        "error_kind": "unsupported_condition"
+      }
+    },
+    {
+      "id": "error_bare_sigil",
+      "description": "Bare sigil without identifier returns an unsupported-condition error",
+      "query": "#",
+      "expected": {
+        "status": "error",
+        "error_kind": "unsupported_condition"
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import {
   type TokenScope,
   TokenScopeSchema,
 } from "./auth-types.ts";
+import type { WhoamiPrincipal } from "../protocol/generated.ts";
 import type { FacetStore } from "./types.ts";
 
 export const REQUEST_ID_HEADER = "x-request-id";
@@ -132,14 +133,19 @@ export function requireAdminPrincipal(c: Context): Response | null {
     : c.json({ error: "Admin authentication required" }, 403);
 }
 
-export function summarizePrincipal(principal: AuthPrincipal, userId: string) {
+export function summarizePrincipal(
+  principal: AuthPrincipal,
+  userId: string,
+): WhoamiPrincipal {
   return {
     kind: principal.kind,
     user_id: userId,
     actor_kind: principal.actorKind,
     actor_name: principal.actorName,
-    token_id: principal.tokenId,
-    token_prefix: principal.tokenPrefix,
+    ...(principal.tokenId === null ? {} : { token_id: principal.tokenId }),
+    ...(principal.tokenPrefix === null
+      ? {}
+      : { token_prefix: principal.tokenPrefix }),
     scopes: [...principal.scopes],
   };
 }

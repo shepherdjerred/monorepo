@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using TaskNotes.Protocol;
 using ProtocolTask = TaskNotes.Protocol.Task;
 using Task = System.Threading.Tasks.Task;
@@ -14,6 +13,7 @@ public sealed partial class FacetSyncStore
         bool WasCompleted,
         string? CompletedAt,
         string? DueDate,
+        string? DueDatetime,
         string? RecurrenceRule
     );
 
@@ -24,6 +24,29 @@ public sealed partial class FacetSyncStore
         string Symbol = "Filter",
         string Tint = "Accent"
     );
+
+    private sealed record SavedViewSortDocument(TaskSortChoice Sort, bool Descending);
+
+    private static readonly HashSet<string> DslReservedKeywords = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "AND",
+        "OR",
+        "NOT",
+        "TODAY",
+        "TOMORROW",
+        "OVERDUE",
+        "UPCOMING",
+        "NODATE",
+        "DEADLINE",
+        "RECURRING",
+        "COMPLETED",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+    };
 
     /// <inheritdoc />
     public FacetFeedbackLease? CaptureFeedbackLease() => FeedbackScene?.Capture();
@@ -36,10 +59,14 @@ public sealed partial class FacetSyncStore
         RunSerializedAsync(
             () =>
             {
-                ParsedQuickCapture parsed = QuickCaptureParser.Parse(
+                ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
                     input ?? string.Empty,
                     CurrentLocalDate(),
-                    _query
+                    _time.LocalTimeZone.Id,
+                    _snapshot.Projects,
+                    _snapshot.Sections,
+                    _snapshot.Labels,
+                    context: _query
                 );
                 return Task.FromResult(parsed.Preview);
             },
@@ -83,11 +110,15 @@ public sealed partial class FacetSyncStore
                         "Return to this capture's original workspace before previewing it."
                     );
                 }
-                ParsedQuickCapture parsed = QuickCaptureParser.Parse(
+                ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
                     input ?? string.Empty,
                     CurrentLocalDate(),
-                    context,
-                    frozen
+                    _time.LocalTimeZone.Id,
+                    _snapshot.Projects,
+                    _snapshot.Sections,
+                    _snapshot.Labels,
+                    context: context,
+                    options: frozen
                 );
                 return Task.FromResult(
                     new FacetPreparedCapture(
@@ -194,11 +225,15 @@ public sealed partial class FacetSyncStore
                         "The capture's owning workspace changed before submission."
                     );
                 }
-                ParsedQuickCapture parsed = QuickCaptureParser.Parse(
+                ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
                     input ?? string.Empty,
                     CurrentLocalDate(),
-                    context,
-                    options
+                    _time.LocalTimeZone.Id,
+                    _snapshot.Projects,
+                    _snapshot.Sections,
+                    _snapshot.Labels,
+                    context: context,
+                    options: options
                 );
                 if (string.IsNullOrWhiteSpace(parsed.Preview.Title))
                     throw new FacetValidationException("Add a task title.");
@@ -230,7 +265,7 @@ public sealed partial class FacetSyncStore
         CancellationToken cancellationToken = default
     ) => SaveTaskEditAsync(input, null, cancellationToken);
 
-    /// <summary>Applies an atomic task edit (including nullable <c>""</c> clears and reminders) and returns the updated projection.</summary>
+    /// <summary>Applies an atomic task edit (including nullable <c>""</c> clears) and returns the updated projection.</summary>
     public Task<TaskItem> SaveTaskEditAsync(
         TaskEditInput input,
         Action<string>? actionAdmitted,
@@ -258,7 +293,7 @@ public sealed partial class FacetSyncStore
                 );
 
                 string? desiredDue = NullIfBlank(input.Due) ?? NullIfBlank(input.Scheduled);
-                string? currentDue = existing.DueDate ?? ExtractDatePrefix(existing.DueDatetime);
+                string? currentDue = CivilDay.EffectiveCivilDay(existing, _time.LocalTimeZone);
                 string? dueDatePatch = string.Equals(
                     desiredDue,
                     currentDue,
@@ -370,18 +405,6 @@ public sealed partial class FacetSyncStore
                                 )
                         )
                     );
-                }
-
-                if (
-                    input.ChangedProperties is not null
-                    && input.ChangedProperties.TryGetValue(
-                        "reminders",
-                        out JsonElement reminderElement
-                    )
-                    && reminderElement.ValueKind == JsonValueKind.Array
-                )
-                {
-                    AppendReminderDiffCommands(existing.Id, reminderElement, commands);
                 }
 
                 _snapshot = _cache.EnqueueAndApply(commands, now);
@@ -648,12 +671,17 @@ public sealed partial class FacetSyncStore
                         current.DueDate,
                         StringComparison.Ordinal
                     );
+                    bool dueDatetimeChanged = !string.Equals(
+                        snapshot.DueDatetime,
+                        current.DueDatetime,
+                        StringComparison.Ordinal
+                    );
                     bool ruleChanged = !string.Equals(
                         snapshot.RecurrenceRule,
                         current.RecurrenceRule,
                         StringComparison.Ordinal
                     );
-                    if (dueChanged || ruleChanged)
+                    if (dueChanged || dueDatetimeChanged || ruleChanged)
                     {
                         commands.Add(
                             new QueuedCommand(
@@ -664,6 +692,9 @@ public sealed partial class FacetSyncStore
                                         Id: current.Id,
                                         DueDate: dueChanged
                                             ? (snapshot.DueDate ?? string.Empty)
+                                            : null,
+                                        DueDatetime: dueDatetimeChanged
+                                            ? (snapshot.DueDatetime ?? string.Empty)
                                             : null,
                                         RecurrenceRule: ruleChanged
                                             ? (snapshot.RecurrenceRule ?? string.Empty)
@@ -905,7 +936,13 @@ public sealed partial class FacetSyncStore
             async () =>
             {
                 string tempId = NewTempId("flt");
-                string serializedQuery = SerializeSavedFilterPayload(query, symbol, tint);
+                string serializedQuery = FormatQueryAsDsl(query);
+                SavedViewPreferences prefs = new(
+                    Sort: query.Sort,
+                    Descending: query.Descending,
+                    Group: query.Group,
+                    Symbol: string.IsNullOrWhiteSpace(symbol) ? "Filter" : symbol.Trim()
+                );
                 QueuedCommand command = new(
                     NewUuid(),
                     tempId,
@@ -920,6 +957,7 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                _snapshot = _cache.SetSavedViewPreferences(tempId, prefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
                 return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
                     ?? State.SavedViews.Last(v => v.Name == trimmed);
@@ -941,15 +979,36 @@ public sealed partial class FacetSyncStore
             async () =>
             {
                 _ = RequireFilter(view.Id);
-                TaskListQuery parsedQuery = ParseFilterQuery(view.FilterJson).Query;
-                string payload = SerializeSavedFilterPayload(
-                    parsedQuery with
-                    {
-                        Group = view.Group,
-                    },
-                    view.Symbol,
-                    view.Tint
+                bool hasSort = TryParseSortDocument(
+                    view.SortJson,
+                    out SavedViewSortDocument? sortDoc
                 );
+                bool isLegacy = TryParseLegacyFilterQuery(
+                    view.FilterJson,
+                    out SavedFilterPayload? legacy
+                );
+                TaskSortChoice sort = hasSort
+                    ? sortDoc!.Sort
+                    : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
+                bool descending = hasSort
+                    ? sortDoc!.Descending
+                    : (isLegacy && legacy!.Query.Descending);
+                string normalizedSymbol = string.IsNullOrWhiteSpace(view.Symbol)
+                    ? "Filter"
+                    : view.Symbol.Trim();
+                SavedViewPreferences prefs = new(sort, descending, view.Group, normalizedSymbol);
+                string queryPayload = isLegacy
+                    ? SerializeSavedFilterPayload(
+                        legacy!.Query with
+                        {
+                            Sort = sort,
+                            Descending = descending,
+                            Group = view.Group,
+                        },
+                        normalizedSymbol,
+                        view.Tint
+                    )
+                    : view.FilterJson;
                 QueuedCommand command = new(
                     NewUuid(),
                     null,
@@ -957,7 +1016,7 @@ public sealed partial class FacetSyncStore
                         new FilterUpdateArgs(
                             Id: view.Id,
                             Name: view.Name.Trim(),
-                            Query: payload,
+                            Query: queryPayload,
                             Color: view.Tint,
                             ItemOrder: view.Order,
                             IsFavorite: view.IsFavorite
@@ -965,6 +1024,7 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                _snapshot = _cache.SetSavedViewPreferences(view.Id, prefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
             },
             cancellationToken
@@ -980,6 +1040,10 @@ public sealed partial class FacetSyncStore
             async () =>
             {
                 Filter source = RequireFilter(viewId);
+                _ = _snapshot.SavedViewPreferences.TryGetValue(
+                    viewId,
+                    out SavedViewPreferences? sourcePrefs
+                );
                 string copyName = $"{source.Name} copy";
                 string tempId = NewTempId("flt");
                 QueuedCommand command = new(
@@ -996,6 +1060,8 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                if (sourcePrefs is not null)
+                    _snapshot = _cache.SetSavedViewPreferences(tempId, sourcePrefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
                 return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
                     ?? State.SavedViews.Last(v => v.Name == copyName);
@@ -1076,20 +1142,10 @@ public sealed partial class FacetSyncStore
         RunSerializedAsync(
             async () =>
             {
-                (string Name, string Symbol, string Tint, TaskListQuery Query)[] defaults =
+                (string Name, string Tint, string Query)[] defaults =
                 [
-                    (
-                        "Priority 1",
-                        "Important",
-                        "Accent",
-                        new TaskListQuery(TaskListKind.Browse) { Priorities = ["p1"] }
-                    ),
-                    (
-                        "No Due Date",
-                        "Calendar",
-                        "Neutral",
-                        new TaskListQuery(TaskListKind.Browse) { HasNoDueDate = true }
-                    ),
+                    ("Priority 1", "Accent", "p1"),
+                    ("No Due Date", "Neutral", "no date"),
                 ];
 
                 List<QueuedCommand> commands = [];
@@ -1112,11 +1168,7 @@ public sealed partial class FacetSyncStore
                             new SyncCommand.FilterAdd(
                                 new FilterAddArgs(
                                     Name: item.Name,
-                                    Query: SerializeSavedFilterPayload(
-                                        item.Query,
-                                        item.Symbol,
-                                        item.Tint
-                                    ),
+                                    Query: item.Query,
                                     Color: item.Tint,
                                     ItemOrder: nextOrder++,
                                     IsFavorite: true
@@ -1172,11 +1224,22 @@ public sealed partial class FacetSyncStore
     )
     {
         List<QueuedCommand> commands = [];
-        string projectId = string.Empty;
+        HashSet<string> inactiveProjects = FacetWorkspaceViews.InactiveProjectIds(
+            _snapshot.Projects
+        );
+        string projectId = _snapshot
+            .Projects.FirstOrDefault(p => !inactiveProjects.Contains(p.Id) && p.IsInbox)
+            ?.Id
+            ?? string.Empty;
         if (preview.Projects.Count > 0)
-            projectId = EnsureProjectIdUnlocked(preview.Projects[0], commands);
-        else if (_snapshot.Projects.FirstOrDefault(p => !p.IsDeleted && p.IsInbox) is Project inbox)
-            projectId = inbox.Id;
+        {
+            Project? matched = _snapshot.Projects.FirstOrDefault(p =>
+                !inactiveProjects.Contains(p.Id)
+                && string.Equals(p.Name, preview.Projects[0], StringComparison.OrdinalIgnoreCase)
+            );
+            if (matched is not null)
+                projectId = matched.Id;
+        }
 
         List<string> labelIds = [];
         foreach (string labelName in preview.Tags.Concat(preview.Contexts))
@@ -1189,6 +1252,15 @@ public sealed partial class FacetSyncStore
         string tempTaskId = NewTempId("task");
         string taskUuid = NewUuid();
         string? effectiveDue = preview.Due ?? preview.Scheduled;
+        RecurrenceBasis? basis =
+            !string.IsNullOrWhiteSpace(preview.RecurrenceBasis)
+            && Enum.TryParse<RecurrenceBasis>(
+                preview.RecurrenceBasis,
+                ignoreCase: true,
+                out RecurrenceBasis parsedBasis
+            )
+                ? parsedBasis
+                : null;
         commands.Add(
             new QueuedCommand(
                 Uuid: taskUuid,
@@ -1197,11 +1269,17 @@ public sealed partial class FacetSyncStore
                     new TaskAddArgs(
                         Title: preview.Title.Trim(),
                         ProjectId: projectId,
+                        SectionId: preview.SectionId,
                         Description: string.IsNullOrEmpty(description) ? null : description,
                         Priority: QuickCaptureParser.ParseProtocolPriority(preview.Priority),
                         DueDate: effectiveDue,
+                        DueDatetime: preview.DueDatetime,
+                        DueTimezone: preview.DueTimezone,
+                        DueString: preview.DueString,
                         RecurrenceRule: preview.Recurrence,
-                        LabelIds: labelIds.Count > 0 ? labelIds : null
+                        LabelIds: labelIds.Count > 0 ? labelIds : null,
+                        Deadline: preview.Deadline,
+                        RecurrenceBasis: basis
                     )
                 )
             )
@@ -1314,120 +1392,6 @@ public sealed partial class FacetSyncStore
         return tempId;
     }
 
-    private void AppendReminderDiffCommands(
-        string taskId,
-        JsonElement reminderArray,
-        List<QueuedCommand> commands
-    )
-    {
-        Dictionary<string, Reminder> existing = _snapshot
-            .Reminders.Where(r => !r.IsDeleted && r.TaskId == taskId)
-            .ToDictionary(r => r.Id, StringComparer.Ordinal);
-        HashSet<string> retainedIds = new(StringComparer.Ordinal);
-
-        foreach (JsonElement item in reminderArray.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object)
-                continue;
-            string id =
-                item.TryGetProperty("id", out JsonElement idProp)
-                && idProp.ValueKind == JsonValueKind.String
-                    ? idProp.GetString()!
-                    : string.Empty;
-            string type =
-                item.TryGetProperty("type", out JsonElement typeProp)
-                && typeProp.ValueKind == JsonValueKind.String
-                    ? typeProp.GetString()!
-                    : "relative";
-            int? minuteOffset =
-                string.Equals(type, "relative", StringComparison.OrdinalIgnoreCase)
-                && item.TryGetProperty("offset", out JsonElement offProp)
-                && offProp.ValueKind == JsonValueKind.String
-                    ? ParseIsoMinuteOffset(offProp.GetString()!)
-                    : null;
-            string? absolute =
-                string.Equals(type, "absolute", StringComparison.OrdinalIgnoreCase)
-                && item.TryGetProperty("absoluteTime", out JsonElement absProp)
-                && absProp.ValueKind == JsonValueKind.String
-                    ? absProp.GetString()
-                    : null;
-
-            if (existing.TryGetValue(id, out Reminder? before))
-            {
-                retainedIds.Add(id);
-                if (
-                    !string.Equals(before.ReminderType, type, StringComparison.OrdinalIgnoreCase)
-                    || before.MinuteOffset != minuteOffset
-                    || !string.Equals(before.DueDatetime, absolute, StringComparison.Ordinal)
-                )
-                {
-                    commands.Add(
-                        new QueuedCommand(
-                            NewUuid(),
-                            null,
-                            new SyncCommand.ReminderUpdate(
-                                new ReminderUpdateArgs(
-                                    Id: id,
-                                    ReminderType: type,
-                                    MinuteOffset: minuteOffset,
-                                    DueDatetime: absolute
-                                )
-                            )
-                        )
-                    );
-                }
-            }
-            else
-            {
-                commands.Add(
-                    new QueuedCommand(
-                        NewUuid(),
-                        NewTempId("rem"),
-                        new SyncCommand.ReminderAdd(
-                            new ReminderAddArgs(
-                                TaskId: taskId,
-                                ReminderType: type,
-                                MinuteOffset: minuteOffset,
-                                DueDatetime: absolute
-                            )
-                        )
-                    )
-                );
-            }
-        }
-
-        foreach (string removedId in existing.Keys.Where(id => !retainedIds.Contains(id)))
-        {
-            commands.Add(
-                new QueuedCommand(
-                    NewUuid(),
-                    null,
-                    new SyncCommand.ReminderDelete(new ReminderDeleteArgs(removedId))
-                )
-            );
-        }
-    }
-
-    private static int ParseIsoMinuteOffset(string offset)
-    {
-        Match match = Regex.Match(
-            offset.Trim(),
-            @"^(?<sign>-)?PT?(?:(?<h>\d+)H)?(?:(?<m>\d+)M)?$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(1)
-        );
-        if (!match.Success)
-            return -15;
-        int hours = match.Groups["h"].Success
-            ? int.Parse(match.Groups["h"].Value, CultureInfo.InvariantCulture)
-            : 0;
-        int mins = match.Groups["m"].Success
-            ? int.Parse(match.Groups["m"].Value, CultureInfo.InvariantCulture)
-            : 0;
-        int total = hours * 60 + mins;
-        return match.Groups["sign"].Success ? -total : total;
-    }
-
     private void RecordUndoSnapshot(string receiptId, IReadOnlyList<ProtocolTask> originals)
     {
         UndoTaskState[] states = originals
@@ -1436,6 +1400,7 @@ public sealed partial class FacetSyncStore
                 t.Completed,
                 t.CompletedAt,
                 t.DueDate,
+                t.DueDatetime,
                 t.RecurrenceRule
             ))
             .ToArray();
@@ -1494,22 +1459,162 @@ public sealed partial class FacetSyncStore
         _snapshot.Filters.FirstOrDefault(f => !f.IsDeleted && f.Id == viewId)
         ?? throw new FacetValidationException($"Saved view '{viewId}' no longer exists.");
 
-    private static SavedViewDefinition MapSavedView(Filter filter, int fallbackOrder)
+    private static SavedViewDefinition MapSavedView(
+        Filter filter,
+        int fallbackOrder,
+        IReadOnlyDictionary<string, SavedViewPreferences> savedPreferences
+    )
     {
-        SavedFilterPayload parsed = ParseFilterQuery(filter.Query);
-        string filterJson = JsonSerializer.Serialize(parsed.Query);
+        bool hasPrefs = savedPreferences.TryGetValue(filter.Id, out SavedViewPreferences? prefs);
+        bool isLegacy = TryParseLegacyFilterQuery(filter.Query, out SavedFilterPayload? legacy);
+        TaskSortChoice sort = hasPrefs
+            ? prefs!.Sort
+            : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
+        bool descending = hasPrefs ? prefs!.Descending : (isLegacy && legacy!.Query.Descending);
+        TaskGroupChoice group = hasPrefs
+            ? prefs!.Group
+            : (isLegacy ? legacy!.Query.Group : TaskGroupChoice.None);
+        string symbol = hasPrefs ? prefs!.Symbol : (isLegacy ? legacy!.Symbol : "Filter");
+        string? sortJson =
+            sort != TaskSortChoice.AsSynchronized || descending
+                ? JsonSerializer.Serialize(new SavedViewSortDocument(sort, descending))
+                : null;
         return new SavedViewDefinition
         {
             Id = filter.Id,
             Name = filter.Name,
-            Symbol = parsed.Symbol,
-            Tint = string.IsNullOrWhiteSpace(filter.Color) ? parsed.Tint : filter.Color,
+            Symbol = symbol,
+            Tint = string.IsNullOrWhiteSpace(filter.Color)
+                ? (isLegacy ? legacy!.Tint : "Accent")
+                : filter.Color,
             IsFavorite = filter.IsFavorite,
             Order = (int)filter.ItemOrder >= 0 ? (int)filter.ItemOrder : fallbackOrder,
-            FilterJson = filterJson,
-            SortJson = null,
-            Group = parsed.Query.Group,
+            FilterJson = filter.Query,
+            SortJson = sortJson,
+            Group = group,
         };
+    }
+
+    private static bool TryParseSortDocument(
+        string? raw,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SavedViewSortDocument? document
+    )
+    {
+        document = null;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        try
+        {
+            document = JsonSerializer.Deserialize<SavedViewSortDocument>(raw);
+            return document is not null;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string FormatQueryAsDsl(TaskListQuery query)
+    {
+        List<string> clauses = [];
+        switch (query.Kind)
+        {
+            case TaskListKind.Today:
+                clauses.Add("today");
+                break;
+            case TaskListKind.Upcoming:
+                clauses.Add("upcoming");
+                break;
+            case TaskListKind.Completed:
+                clauses.Add("completed");
+                break;
+            case TaskListKind.Inbox:
+                clauses.Add("#Inbox");
+                break;
+            case TaskListKind.Project when !string.IsNullOrWhiteSpace(query.Scope):
+                clauses.Add(FormatSigilTerm('#', query.Scope));
+                break;
+            case TaskListKind.Tag when !string.IsNullOrWhiteSpace(query.Scope):
+            case TaskListKind.Context when !string.IsNullOrWhiteSpace(query.Scope):
+                clauses.Add(FormatSigilTerm('@', query.Scope));
+                break;
+        }
+
+        if (query.Priorities.Count == 1)
+            clauses.Add(QuickCaptureParser.NormalizePriorityWire(query.Priorities[0]));
+        else if (query.Priorities.Count > 1)
+            clauses.Add(
+                $"({string.Join(" | ", query.Priorities.Select(QuickCaptureParser.NormalizePriorityWire))})"
+            );
+
+        if (query.Projects.Count == 1)
+            clauses.Add(FormatSigilTerm('#', query.Projects[0]));
+        else if (query.Projects.Count > 1)
+            clauses.Add(
+                $"({string.Join(" | ", query.Projects.Select(p => FormatSigilTerm('#', p)))})"
+            );
+
+        if (query.Tags.Count == 1)
+            clauses.Add(FormatSigilTerm('@', query.Tags[0]));
+        else if (query.Tags.Count > 1)
+            clauses.Add($"({string.Join(" | ", query.Tags.Select(t => FormatSigilTerm('@', t)))})");
+
+        if (query.HasNoDueDate)
+            clauses.Add("no date");
+        if (query.Statuses.Contains("done", StringComparer.OrdinalIgnoreCase))
+            clauses.Add("completed");
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            clauses.Add(FormatSearchTerm(query.Search));
+
+        return string.Join(" & ", clauses);
+    }
+
+    private static string FormatSearchTerm(string value)
+    {
+        string trimmed = value.Trim();
+        return NeedsSearchQuoting(trimmed) ? QuoteDslLiteral(trimmed) : trimmed;
+    }
+
+    private static bool NeedsSearchQuoting(string trimmed)
+    {
+        if (DslReservedKeywords.Contains(trimmed))
+            return true;
+        if (trimmed[0] is '#' or '@' or '/' or '{')
+            return true;
+        foreach (char c in trimmed)
+        {
+            if (char.IsWhiteSpace(c) || c is '(' or ')' or '!' or '|' or '&' or ':' or '"' or '\\')
+                return true;
+        }
+        return false;
+    }
+
+    private static string FormatSigilTerm(char sigil, string value)
+    {
+        string trimmed = value.Trim();
+        return NeedsSigilQuoting(trimmed)
+            ? $"{sigil}{QuoteDslLiteral(trimmed)}"
+            : $"{sigil}{trimmed}";
+    }
+
+    private static bool NeedsSigilQuoting(string trimmed)
+    {
+        if (trimmed is "AND" or "OR" or "NOT")
+            return true;
+        foreach (char c in trimmed)
+        {
+            if (char.IsWhiteSpace(c) || c is '(' or ')' or '!' or '|' or '&' or ':' or '"' or '\\')
+                return true;
+        }
+        return false;
+    }
+
+    private static string QuoteDslLiteral(string trimmed)
+    {
+        string escaped = trimmed
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal);
+        return $"\"{escaped}\"";
     }
 
     private static string SerializeSavedFilterPayload(
@@ -1525,53 +1630,40 @@ public sealed partial class FacetSyncStore
             )
         );
 
-    private static SavedFilterPayload ParseFilterQuery(string raw)
+    private static bool TryParseLegacyFilterQuery(
+        string raw,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SavedFilterPayload? payload
+    )
     {
-        if (string.IsNullOrWhiteSpace(raw))
-            return new SavedFilterPayload(new TaskListQuery(TaskListKind.Browse));
+        payload = null;
+        if (string.IsNullOrWhiteSpace(raw) || !raw.TrimStart().StartsWith('{'))
+            return false;
         try
         {
             using JsonDocument doc = JsonDocument.Parse(raw);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return false;
+            if (doc.RootElement.TryGetProperty("Query", out _))
             {
-                if (doc.RootElement.TryGetProperty("Query", out _))
+                SavedFilterPayload? wrapped = JsonSerializer.Deserialize<SavedFilterPayload>(raw);
+                if (wrapped?.Query is not null)
                 {
-                    SavedFilterPayload? wrapped = JsonSerializer.Deserialize<SavedFilterPayload>(
-                        raw
-                    );
-                    if (wrapped?.Query is not null)
-                        return wrapped;
+                    payload = wrapped;
+                    return true;
                 }
-                TaskListQuery? direct = JsonSerializer.Deserialize<TaskListQuery>(raw);
-                if (direct is not null)
-                    return new SavedFilterPayload(direct);
+            }
+            TaskListQuery? direct = JsonSerializer.Deserialize<TaskListQuery>(raw);
+            if (direct is not null)
+            {
+                payload = new SavedFilterPayload(direct);
+                return true;
             }
         }
         catch (JsonException)
         {
-            // Plain search query authored by another client falls back to Browse search.
+            return false;
         }
-        return new SavedFilterPayload(
-            new TaskListQuery(TaskListKind.Browse) { Search = raw.Trim() }
-        );
-    }
-
-    private static TaskListQuery ResolveEffectiveQuery(
-        TaskListQuery query,
-        IReadOnlyList<SavedViewDefinition> savedViews
-    )
-    {
-        if (query.Kind != TaskListKind.SavedView || string.IsNullOrWhiteSpace(query.Scope))
-            return query;
-        SavedViewDefinition? view = savedViews.FirstOrDefault(v => v.Id == query.Scope);
-        if (view is null)
-            return new TaskListQuery(TaskListKind.Browse);
-        TaskListQuery baseQuery = ParseFilterQuery(view.FilterJson).Query;
-        return baseQuery with
-        {
-            Search = string.IsNullOrWhiteSpace(query.Search) ? baseQuery.Search : query.Search,
-            Group = query.Group != TaskGroupChoice.None ? query.Group : view.Group,
-        };
+        return false;
     }
 
     private static string? NullIfBlank(string? value) =>

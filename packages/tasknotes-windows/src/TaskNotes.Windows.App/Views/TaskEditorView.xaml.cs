@@ -163,23 +163,6 @@ namespace TaskNotes.Windows.App.Views
             }
         }
 
-        private void AddReminder_Click(object sender, RoutedEventArgs e)
-        {
-            _ = sender;
-            _ = e;
-            RequireViewModel().AddReminder();
-            CommitField("reminders");
-        }
-
-        private void RemoveReminder_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is FrameworkElement { DataContext: ReminderEditorRow row })
-            {
-                RequireViewModel().RemoveReminder(row);
-                CommitField("reminders");
-            }
-        }
-
         internal async Task<bool> ConfirmDiscardAsync()
         {
             TaskEditorViewModel viewModel = RequireViewModel();
