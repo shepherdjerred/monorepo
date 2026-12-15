@@ -3496,7 +3496,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/8"
+      "configurationRevisionId": "tofu-openai/prod/9"
     },
     {
       "id": "tofu-seaweedfs/prod",
