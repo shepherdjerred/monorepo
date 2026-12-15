@@ -76,6 +76,25 @@ type ImageInstall = {
 
 const unquote = (word: string) => word.replace(/^'(.*)'$/, "$1");
 
+/** Cache placement does not change Bun's dependency selection. Other prefixes
+ * must be understood explicitly before this guard can model their installs. */
+export function dockerfileInstalls(text: string): readonly string[][] {
+  const commands = text
+    .replaceAll("\\\n", " ")
+    .split("\n")
+    .filter((line) => /^RUN\s/u.test(line) && /\bbun\s+install\b/u.test(line));
+  return commands.map((command) => {
+    const match =
+      /^RUN (?:XDG_CACHE_HOME=\/out\/renovate-cache )?bun install ([^\n]+)$/u.exec(
+        command,
+      );
+    if (match?.[1] === undefined) {
+      throw new Error(`unsupported projected install command: ${command}`);
+    }
+    return commandWords(match[1]);
+  });
+}
+
 /** Every Dockerfile that installs from a projection, with its installs. */
 export async function projectedImageInstalls(
   root: string,
@@ -92,15 +111,14 @@ export async function projectedImageInstalls(
     const projection =
       /workspace-manifests\.ts \/workspace \/closure ([^\n]+)/.exec(text)?.[1];
     if (projection === undefined) continue;
-    if (!/^RUN bun install /m.test(text)) {
+    const installs = dockerfileInstalls(text);
+    if (installs.length === 0) {
       throw new Error(`${dockerfile} projects a closure but never installs it`);
     }
     images.push({
       dockerfile,
       filters: commandWords(projection),
-      installs: [...text.matchAll(/^RUN bun install ([^\n]+)/gm)].map((match) =>
-        commandWords(match[1] ?? ""),
-      ),
+      installs,
     });
   }
   return images;
