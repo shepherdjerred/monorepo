@@ -49,15 +49,14 @@ test("controller upgrade shows original cross-owner image and independent chart 
 test("archived recovery receipts render without current stack policy or approval controls", async ({
   page,
 }) => {
-  await page.route("**/api/v1/deployments/*", async (route) => {
-    const response = await route.fetch();
-    const detail = DeploymentDetailV2Schema.parse(await response.json());
-    const [intent] = detail.platformRecoveries;
-    if (intent?.planReceipt === undefined || intent.planReceipt === null)
-      throw new Error("Expected a saved recovery plan in the fixture");
-    await route.fulfill({
-      response,
-      json: {
+  await routeProcedure(page, "deployment.detail", () => ({
+    real: true,
+    transform(data) {
+      const detail = DeploymentDetailV2Schema.parse(data);
+      const [intent] = detail.platformRecoveries;
+      if (intent?.planReceipt === undefined || intent.planReceipt === null)
+        throw new Error("Expected a saved recovery plan in the fixture");
+      return {
         ...detail,
         deployment: { ...detail.deployment, recoveryRequired: false },
         platformRecoveries: [
@@ -69,9 +68,9 @@ test("archived recovery receipts render without current stack policy or approval
             planApproval: null,
           },
         ],
-      },
-    });
-  });
+      };
+    },
+  }));
   await openDeployment(page, "gitops/tofu:discord", { status: "failed" });
   const main = page.getByRole("main");
   await expect(main).toContainText("Recovery plan digest");
