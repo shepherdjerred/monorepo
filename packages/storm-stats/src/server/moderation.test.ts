@@ -466,7 +466,7 @@ test("even a full page of escape-heavy summaries fits the forum proxy", async ()
   const uuid = "00000000-0000-4000-8000-000000000123";
   const { store, staffApp } = openSeededTestApps(new Date(now));
   try {
-    const raw = "\u0001".repeat(1000);
+    const raw = "\u{1}".repeat(1000);
     const events = Array.from({ length: 200 }, () => ({
       type: "staff_evidence" as const,
       sourceSequence: 1,

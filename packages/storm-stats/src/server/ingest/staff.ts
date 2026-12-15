@@ -333,39 +333,45 @@ function applyStandingEvent(
 }
 
 export function applyStaffEvent(db: Database, event: StaffEvent): void {
-  if (
-    event.type === "staff_standing" ||
-    event.type === "staff_standing_reset"
-  ) {
-    applyStandingEvent(db, event);
-  } else if (event.type === "staff_evidence_chunk") {
-    applyChunk(db, event);
-  } else if (event.type === "staff_moderation_chunk") {
-    applyModerationChunk(db, event);
-  } else if (
-    event.type === "staff_mining" ||
-    event.type === "staff_mining_reset"
-  ) {
-    applyMiningEvent(db, event);
-  } else if (event.type === "staff_moderation_reset") {
-    applyModerationReset(db, event);
-  } else if (event.type === "staff_safety_reset") {
-    applySafetyReset(db, event);
-  } else {
-    if (
-      event.type === "staff_evidence" &&
-      wasReset(db, event.playerUuid, event.sourceSequence)
-    )
-      return;
-    if (event.type === "staff_moderation" && moderationWasReset(db, event))
-      return;
-    db.query(
-      "INSERT INTO staff_records (event_id, player_uuid, occurred_at, payload_json) VALUES (?, ?, ?, ?)",
-    ).run(
-      event.eventId,
-      event.playerUuid,
-      event.occurredAt,
-      JSON.stringify(event),
-    );
+  switch (event.type) {
+    case "staff_standing":
+    case "staff_standing_reset":
+      applyStandingEvent(db, event);
+      break;
+    case "staff_evidence_chunk":
+      applyChunk(db, event);
+      break;
+    case "staff_moderation_chunk":
+      applyModerationChunk(db, event);
+      break;
+    case "staff_mining":
+    case "staff_mining_reset":
+      applyMiningEvent(db, event);
+      break;
+    case "staff_moderation_reset":
+      applyModerationReset(db, event);
+      break;
+    case "staff_safety_reset":
+      applySafetyReset(db, event);
+      break;
+    case "staff_evidence":
+    case "staff_moderation": {
+      if (
+        event.type === "staff_evidence" &&
+        wasReset(db, event.playerUuid, event.sourceSequence)
+      )
+        return;
+      if (event.type === "staff_moderation" && moderationWasReset(db, event))
+        return;
+      db.query(
+        "INSERT INTO staff_records (event_id, player_uuid, occurred_at, payload_json) VALUES (?, ?, ?, ?)",
+      ).run(
+        event.eventId,
+        event.playerUuid,
+        event.occurredAt,
+        JSON.stringify(event),
+      );
+      break;
+    }
   }
 }
