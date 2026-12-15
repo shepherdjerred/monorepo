@@ -46,15 +46,16 @@ load and native client suites are `excludedSuites`, outside both tiers.
 
 ## Commands
 
-| Command                                                                      | Scope                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bun run verify:extended -- --filter='...[origin/main...HEAD]'`              | Extended steps of the workspaces a branch changed and their dependents (bounded)                                                                 |
-| `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue` | Same affected selection directly through Turbo                                                                                                   |
-| `bun run verify:extended -- --filter=<package>`                              | One workspace under `verify:extended`'s serial concurrency and 2-worker Vitest cap                                                               |
-| `bun run verify:extended`                                                    | Every extended step, uncached; what the nightly runs                                                                                             |
-| `bun run verify:coverage [-- --filter=<package>]`                            | Runs `test:ci` uncached with `CI_COLLECT_COVERAGE=1`, writing raw coverage artifacts to `.ci-reports/coverage/raw/`; local and nightly only      |
-| `bun run e2e:affected`                                                       | The browser suites (Playwright projects and Vitest browser-mode `test:browser` targets) a branch affects since its merge base with `origin/main` |
-| `bun <rel>/scripts/ci/run-ci-test.ts --tier extended [--group <g>]`          | The `test:extended[:<group>]` package script; fails when the tier has no steps                                                                   |
+| Command                                                                      | Scope                                                                                                                                              |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run verify:extended -- --filter='...[origin/main...HEAD]'`              | Extended steps of the workspaces a branch changed and their dependents (bounded)                                                                   |
+| `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue` | Same affected selection directly through Turbo                                                                                                     |
+| `bun run verify:extended -- --filter=<package>`                              | One workspace under `verify:extended`'s serial concurrency and 2-worker Vitest cap                                                                 |
+| `bun run verify:extended`                                                    | Every extended step, uncached; what the nightly runs                                                                                               |
+| `bun run verify:coverage [-- --filter=<package>]`                            | Runs `test:ci` uncached with `CI_COLLECT_COVERAGE=1`, writing unit-scope coverage artifacts to `.ci-reports/coverage/raw/`; local and nightly only |
+| `bun scripts/verify-browser-coverage.ts [--filter=<package>]`                | Runs all `test:browser` suites uncached with `CI_COLLECT_COVERAGE=1` and `CI_BROWSER_TEST_JUNIT_DIR`; local and nightly only                       |
+| `bun run e2e:affected`                                                       | The browser suites (Playwright projects and Vitest browser-mode `test:browser` targets) a branch affects since its merge base with `origin/main`   |
+| `bun <rel>/scripts/ci/run-ci-test.ts --tier extended [--group <g>]`          | The `test:extended[:<group>]` package script; fails when the tier has no steps                                                                     |
 
 `test:extended` is `cache: false` in the root `turbo.json`: the run exists to
 execute suites against servers Turbo cannot hash.
@@ -69,7 +70,8 @@ own workflow.
 | ------------------------------------------------------ | --------------------------------------- | --------- | ------- | --------------------------------------------- |
 | `playwright-e2e` (browser E2E and Vitest browser mode) | Only when `ci/ci-playwright/**` changes | Yes       | No      | `bun run e2e:affected`                        |
 | `paper-smoke-nightly` (Paper smoke)                    | No                                      | No        | Yes     | `bun run --cwd packages/the-storm test:smoke` |
-| `verify-coverage-nightly` (coverage collection)        | No                                      | No        | Yes     | `bun run verify:coverage`                     |
+| `verify-coverage-nightly` (unit coverage)              | No                                      | No        | Yes     | `bun run verify:coverage`                     |
+| `verify-browser-coverage-nightly` (browser coverage)   | No                                      | No        | Yes     | `bun scripts/verify-browser-coverage.ts`      |
 
 The browser lane's pull-request exception is the `ci-playwright` image
 promotion: every promotion rewrites `ci/ci-playwright/DIGEST` and `STATE.json`,
@@ -108,20 +110,22 @@ Docker daemon and fails otherwise. When to run it is in the
 
 ## Nightly schedule
 
-| Field               | Value                                                                                                                                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schedule            | `ci-extended-verify-nightly`                                                                                                                                                |
-| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                               |
-| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                           |
-| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                         |
-| Pipeline            | Manual Woodpecker pipeline on the newest verified main: `verify-extended`, `paper-smoke-nightly`, and `verify-coverage-nightly`, `pr` pool at the lowest admission priority |
-| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                          |
-| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                               |
+| Field               | Value                                                                                                                                                                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schedule            | `ci-extended-verify-nightly`                                                                                                                                                                                                                                               |
+| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                                                                                                                              |
+| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                                                                                                                          |
+| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                                                                                                                        |
+| Pipeline            | Manual Woodpecker pipeline on the newest verified main: `verify-extended` (with extended coverage), `verify-coverage-nightly` (unit coverage), `verify-browser-coverage-nightly` (browser coverage), and `paper-smoke-nightly`, `pr` pool at the lowest admission priority |
+| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                                                                                                                         |
+| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                                                                                                                              |
 
-The pipeline is green only when all three workflows pass. The run is not a main verdict. Coverage collection never runs on pull requests or `main` pushes; `verify-coverage-nightly` runs `bun run verify:coverage` with read-only Turbo remote cache (`remote:r`) so coverage runs do not overwrite shared cache entries. See the
+The pipeline is green only when all four workflows pass. The run is not a main verdict. Coverage collection never runs on pull requests or `main` pushes; `verify-coverage-nightly` and `verify-browser-coverage-nightly` run with read-only Turbo remote cache (`remote:r`) so coverage runs do not overwrite shared cache entries. See the
 [workflow inventory](/reference/temporal-workflows/) and
 [schedule mechanics](/reference/temporal-schedules/).
 
-## Test results and coverage ingestion
+## Test results, coverage, and eval ingestion
 
-CI test lanes (`verify`, `verify-extended`, `verify-coverage-nightly`, and `playwright-e2e`) emit per-testcase JUnit XML reports — and `verify-coverage-nightly` emits workspace coverage reports — to `s3://test-engine`. `packages/test-engine` ingests those artifacts into PostgreSQL to track run history, flaky tests, slowest test cases, and per-workspace coverage trends.
+Every CI test lane (`verify`, `playwright-e2e`, `playwright-media-e2e`, `alert-dashboard-sqlite`, `docker-e2e`, `verify-extended`, `verify-coverage-nightly`, `verify-browser-coverage-nightly`, and `paper-smoke-nightly`) emits per-testcase JUnit XML reports — including `pytest`, Go `pms-runner`, and Python `unittest` suites — to `s3://test-engine` and `POST /api/ingest/run`. Nightly pipelines record three isolated coverage scopes (`unit`, `browser`, and `extended`) without adding PR or `main` overhead.
+
+Weekly scheduled evaluations (`scout-lane-priors` via Temporal) and opt-in manual evaluation harnesses (`mc-harness`, `scout-explore-capability`, `streambot-voice-corpus`, `the-storm-bots-ppo` via `--upload` or `TEST_ENGINE_INGEST_URL`) report scorecards to `POST /api/ingest/eval`. Local test runs can be uploaded opt-in with `bun scripts/ci/test-engine/upload.ts --workflow <name> --class <class>` (tagged `trigger="local"`). `packages/test-engine` ingests all runs, coverage scopes, and evals into PostgreSQL for the Test Engine ops console.
