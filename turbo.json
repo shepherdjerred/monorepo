@@ -259,6 +259,9 @@
     // its result changes when a code file is added, deleted, or moved anywhere
     // in the repository — the broad glob is the input, not a convenience.
     // `sandbox/` is negated because the check itself ignores it.
+    // The Git-based checks below skip ignored Python virtual environments.
+    // Explicit globs otherwise repeat the CI installation's file hashes in
+    // the bounded Turbo summary for each check.
     "//#check-directory-file-counts": {
       "inputs": [
         "scripts/checks/check-directory-file-counts.ts",
@@ -266,6 +269,7 @@
         "scripts/lib/run.ts",
         "**/*.{ts,tsx,js,jsx,mjs,cjs,rs,go,py,swift,cs,astro}",
         "!**/node_modules/**",
+        "!**/.venv/**",
         "!sandbox/**"
       ]
     },
@@ -298,6 +302,7 @@
         "scripts/**",
         "ci/**",
         "!**/node_modules/**",
+        "!**/.venv/**",
         "!**/dist/**",
         "!packages/dotfiles/dot_agents/skills/**"
       ]
@@ -309,6 +314,7 @@
         "packages/**",
         "scripts/**",
         "!**/node_modules/**",
+        "!**/.venv/**",
         "!**/dist/**",
         "!packages/docs/**",
         "!packages/dotfiles/dot_agents/skills/**"
@@ -590,6 +596,7 @@
         "scripts/checks/ci/check-env-var-names.ts",
         "**/*.{ts,rs,py,fish,tmpl,yaml,yml,env,md,sh,swift}",
         "!**/node_modules/**",
+        "!**/.venv/**",
         "!**/generated/**"
       ]
     },
