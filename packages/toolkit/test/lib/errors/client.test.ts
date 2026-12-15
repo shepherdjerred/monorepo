@@ -12,7 +12,6 @@ import {
   getProject,
   getProjects,
   getReleases,
-  importBugsink,
   updateIssuesState,
 } from "#lib/errors/client.ts";
 import { errorsBaseUrl } from "#lib/errors/http.ts";
@@ -145,7 +144,6 @@ describe("errors credential and URL configuration", () => {
     expect(requiredCredentialsFor("errors", undefined)).toEqual([]);
     expect(requiredCredentialsFor("errors", "issues")).toEqual([]);
     expect(requiredCredentialsFor("errors", "resolve")).toEqual([]);
-    expect(requiredCredentialsFor("errors", "import-bugsink")).toEqual([]);
   });
 
   test("defaults ERRORS_URL to tailnet and normalizes /api/v1 suffix", async () => {
@@ -382,7 +380,7 @@ describe("errors write client", () => {
     });
   });
 
-  test("sends tracker-issue and import-bugsink payloads", async () => {
+  test("sends tracker-issue payloads", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
     const requests = installErrorsTrpcMock(
@@ -392,16 +390,6 @@ describe("errors write client", () => {
           trackerUrl: "https://tracker.tailnet-1a49.ts.net/issues/AI-101",
           created: true,
           issue: { ...makeIssue(ISSUE_ID_1), trackerIssueIdentifier: "AI-101" },
-        }),
-        "admin.importBugsink": () => ({
-          dryRun: true,
-          projectsImported: 3,
-          releasesImported: 10,
-          issuesImported: 25,
-          eventsImported: 100,
-          eventsSkippedExisting: 5,
-          fingerprintsRegistered: 28,
-          durationMs: 412,
         }),
       }),
     );
@@ -419,20 +407,6 @@ describe("errors write client", () => {
       urgency: "high",
       impact: "medium",
       effort: "s",
-    });
-
-    const imported = await importBugsink({
-      baseUrl: "https://bugsink.sjer.red",
-      projectId: 7,
-      concurrency: 4,
-      dryRun: true,
-    });
-    expect(imported.issuesImported).toBe(25);
-    expect(requests[1]?.input).toEqual({
-      baseUrl: "https://bugsink.sjer.red",
-      projectId: 7,
-      concurrency: 4,
-      dryRun: true,
     });
   });
 });

@@ -1,6 +1,6 @@
 import { renderEmailHtml } from "@shepherdjerred/ops-model/email/render-html.ts";
 import { z } from "zod";
-import type { FetchLike } from "#infrastructure/bugsink-importer.ts";
+import type { FetchLike } from "#infrastructure/fetch.ts";
 import type {
   ClaimedOutboxNotification,
   ErrorsRepository,

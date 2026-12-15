@@ -88,7 +88,7 @@ describe("sweep ownership decision", () => {
 
   test("keeps a database whose owner record does not parse", () => {
     expect(
-      sweep(parseOwnerComment('scout-test-owner/v1 {"pid":"x"}'), dead),
+      sweep(parseOwnerComment('monorepo-test-owner/v1 {"pid":"x"}'), dead),
     ).toEqual({ action: "keep", reason: "malformed-owner" });
   });
 

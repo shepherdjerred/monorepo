@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BugsinkImportRequestSchema,
   CreateProjectInputSchema,
   CreateTrackerIssueInputSchema,
   DEFAULT_PUBLIC_INGEST_HOST,
@@ -24,7 +23,7 @@ describe("errors shared wire contracts", () => {
     expect(DEFAULT_PUBLIC_INGEST_HOST).toBe("https://logging.sjer.red");
   });
 
-  it("applies defaults on query, project creation, Tracker triage, and import schemas", () => {
+  it("applies defaults on query, project creation, and Tracker triage schemas", () => {
     expect(IssueListQuerySchema.parse({})).toEqual({
       sort: "last_seen",
       order: "desc",
@@ -40,10 +39,6 @@ describe("errors shared wire contracts", () => {
       urgency: "medium",
       impact: "medium",
       effort: "s",
-    });
-    expect(BugsinkImportRequestSchema.parse({})).toEqual({
-      dryRun: false,
-      concurrency: 8,
     });
   });
 

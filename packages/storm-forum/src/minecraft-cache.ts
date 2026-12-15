@@ -75,65 +75,8 @@ export const MinecraftStatusSchema = HealthSchema.safeExtend({
 });
 export type MinecraftStatus = z.infer<typeof MinecraftStatusSchema>;
 
-const LegacyEditionCacheSchema = HealthSchema.safeExtend({
-  schemaVersion: z.literal(2),
-  players: z
-    .object({
-      maximum: PublicPlayersSchema.shape.maximum,
-      names: PublicPlayersSchema.shape.names,
-    })
-    .strict()
-    .optional(),
-}).superRefine((value, context) => {
-  if (
-    (value.java.state === "online") !== (value.players !== undefined) ||
-    (value.players !== undefined &&
-      (new Set(value.players.names).size !== value.players.names.length ||
-        value.players.names.length > value.players.maximum))
-  ) {
-    context.addIssue({
-      code: "custom",
-      message: "Invalid legacy Minecraft roster",
-    });
-  }
-});
-const LegacyCountCacheSchema = z
-  .object({
-    state: StateSchema,
-    checkedAt: z.number().int().nonnegative(),
-    online: z.number().int().nonnegative().optional(),
-    maximum: z.number().int().nonnegative().optional(),
-  })
-  .strict();
-
 export function parseMinecraftStatusCache(
   data: unknown,
 ): MinecraftStatus | undefined {
-  const value = z
-    .union([
-      MinecraftStatusSchema,
-      LegacyEditionCacheSchema,
-      LegacyCountCacheSchema,
-    ])
-    .parse(data);
-  if (!("schemaVersion" in value)) return undefined;
-  if (value.schemaVersion === 3) return value;
-  // Preserve verified versions, but require a fresh Query for identities and games.
-  const java = {
-    ...value.java,
-    state:
-      value.java.state === "online"
-        ? ("unavailable" as const)
-        : value.java.state,
-  };
-  return MinecraftStatusSchema.parse({
-    schemaVersion: 3,
-    state:
-      value.state === "online" && value.bedrock.state !== "online"
-        ? "unavailable"
-        : value.state,
-    checkedAt: value.checkedAt,
-    java,
-    bedrock: value.bedrock,
-  });
+  return MinecraftStatusSchema.parse(data);
 }

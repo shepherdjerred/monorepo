@@ -33,8 +33,7 @@ Fully headless — no browser, no game UI, no desktop:
   in `config.toml` for other deployments. The encoder, fan-out hub, and
   WebSocket route are shared with Pokémon in
   [`discord-plays-core`](../discord-plays-core/README.md); this package supplies
-  the 640×480 BGRA frame format and the seat-based admission policy
-  (`backend/src/webserver/driver-feed-admission.ts`).
+  the 640×480 BGRA frame format (the Arcade runtime owns admission policy).
 - **Input** — the web UI exposes up to **four virtual controllers** (seats
   P1–P4). Players drive with the keyboard, a USB or Bluetooth gamepad, or the
   on-screen touch controller on a phone; inputs are sent over Socket.IO and
@@ -152,11 +151,10 @@ upstream CI. On Linux, they come from system packages.
 The input path — **browser keypress → Socket.IO → backend → engine → game** —
 is covered at three levels:
 
-| Level           | What it proves                                                                                                                                                                             | Where                                                                                         | CI?       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------- |
-| Server plumbing | a real Socket.IO client → `createSocket` (schema parse) → `handleRequest` → `emulator.setPlayerInput` with the right state; seat gating, schema rejection, release/disconnect clears input | [`backend/src/webserver/dispatch.test.ts`](./packages/backend/src/webserver/dispatch.test.ts) | ✅        |
-| Engine          | the bridge protocol, the engine's pacing, input-to-frame attribution, snapshots and screenshots against a fake game; process paths and dead-game handling against a fake binary            | [`backend/src/engine/spaghetti/`](./packages/backend/src/engine/spaghetti/)                   | ✅        |
-| Game effect     | input actually moves the running game (boots the real port + ROM; a steer shows in the latching frame, a hop shows on the browser canvas)                                                  | `e2e:native-latency`, `e2e:press-to-paint`                                                    | ⛔ manual |
+| Level       | What it proves                                                                                                                                                                  | Where                                                                       | CI?       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
+| Engine      | the bridge protocol, the engine's pacing, input-to-frame attribution, snapshots and screenshots against a fake game; process paths and dead-game handling against a fake binary | [`backend/src/engine/spaghetti/`](./packages/backend/src/engine/spaghetti/) | ✅        |
+| Game effect | input actually moves the running game (boots the real port + ROM; a steer shows in the latching frame)                                                                          | `e2e:native-latency`                                                        | ⛔ manual |
 
 Run the automated tests from the repo root:
 
@@ -185,11 +183,8 @@ bun run e2e:stream-latency    # synthetic flash/chirp through H.264 + Opus + NUT
 
 # The game's own response to input: lockstep differential + paced wall clock.
 bun run e2e:native-latency --seats 4 --fps 30
-# Driver feed: real encode + HUD decode, or a real browser tab.
+# Driver feed: real encode + HUD decode.
 bun run e2e:driver-feed --live --fps 60
-bun run e2e:driver-feed:glass
-# Key press to painted frame in a real browser (hop on a parked kart).
-bun run e2e:press-to-paint --fps 30
 
 # Media / deployment harnesses:
 bun run e2e:audio             # Go-Live audio: synthetic sine by default; --rom for real end-to-end

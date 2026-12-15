@@ -441,7 +441,6 @@ toolkit errors reopen <ISSUE_UUID...> --json
 toolkit errors mute <ISSUE_UUID...> --json
 toolkit errors unmute <ISSUE_UUID...> --json
 toolkit errors tracker-issue <ISSUE_UUID> --urgency high --impact medium --effort s --json
-toolkit errors import-bugsink --dry-run --json
 ```
 
 Every subcommand accepts `--json` and `--url`. `issues` accepts `--project`,
@@ -452,10 +451,8 @@ Every subcommand accepts `--json` and `--url`. `issues` accepts `--project`,
 `events.stacktrace` result when `--json` is passed. `resolve`, `reopen`,
 `mute`, and `unmute` update a single issue through `issues.updateState` or
 several through `issues.bulkUpdate`. `tracker-issue` creates or links an `AI`
-team Tracker issue for an error group (`issues.createTrackerIssue`), and
-`import-bugsink` triggers historical Bugsink migration
-(`admin.importBugsink`). A refused call reads
-`Errors API error (<status>): <message>`.
+team Tracker issue for an error group (`issues.createTrackerIssue`). A refused
+call reads `Errors API error (<status>): <message>`.
 
 ## Analytics
 

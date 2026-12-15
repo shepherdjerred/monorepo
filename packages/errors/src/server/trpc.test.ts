@@ -204,9 +204,6 @@ describe("errors tRPC router", () => {
         version: "2.1.0",
       }),
     ).resolves.toMatchObject({ version: "2.1.0" });
-    await expect(
-      viewer.admin.importBugsink.mutate({ dryRun: true }),
-    ).rejects.toSatisfy((error) => codeOf(error) === "BAD_REQUEST");
   });
 
   it("keeps mutations open when no machine token is configured, as REST does", async () => {

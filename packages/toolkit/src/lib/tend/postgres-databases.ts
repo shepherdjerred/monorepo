@@ -76,13 +76,12 @@ export function parseDatabaseOwnerComment(
   if (comment === null) {
     return null;
   }
-  const prefixes = ["scout-test-owner/v1 ", "monorepo-test-owner/v1 "];
-  const matchedPrefix = prefixes.find((prefix) => comment.startsWith(prefix));
-  if (matchedPrefix === undefined) {
+  const prefix = "monorepo-test-owner/v1 ";
+  if (!comment.startsWith(prefix)) {
     return null;
   }
   try {
-    const raw: unknown = JSON.parse(comment.slice(matchedPrefix.length));
+    const raw: unknown = JSON.parse(comment.slice(prefix.length));
     const parsed = DbOwnerCommentJsonSchema.safeParse(raw);
     return parsed.success ? parsed.data : null;
   } catch {

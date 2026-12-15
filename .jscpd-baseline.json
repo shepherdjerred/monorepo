@@ -56,14 +56,6 @@
       "clones": 1,
       "tokens": 89
     },
-    "packages/discord-plays-mario-kart/packages/backend/src/discord/slashCommands/commands/screenshot.ts|packages/discord-plays-pokemon/packages/backend/src/discord/slashCommands/commands/screenshot.ts": {
-      "clones": 2,
-      "tokens": 182
-    },
-    "packages/discord-plays-mario-kart/packages/backend/src/discord/slashCommands/index.ts|packages/discord-plays-pokemon/packages/backend/src/discord/slashCommands/index.ts": {
-      "clones": 1,
-      "tokens": 123
-    },
     "packages/discord-plays-mario-kart/packages/backend/src/leaderboard/race-watcher.test.ts|packages/discord-plays-mario-kart/packages/backend/src/leaderboard/race-watcher.test.ts": {
       "clones": 3,
       "tokens": 215

@@ -1,8 +1,7 @@
 /**
  * Ownership records for harness-created databases on the shared local server.
  *
- * Writes `monorepo-test-owner/v1 ` comments and parses both
- * `monorepo-test-owner/v1 ` and legacy `scout-test-owner/v1 ` comments.
+ * Writes and parses `monorepo-test-owner/v1 ` comments.
  */
 import { hostname } from "node:os";
 import { z } from "zod";
@@ -92,7 +91,6 @@ export function currentProcessStart(options?: {
 }
 
 export const OWNER_MARKER = "monorepo-test-owner/v1 ";
-export const LEGACY_SCOUT_OWNER_MARKER = "scout-test-owner/v1 ";
 
 /** Owned databases younger than this are kept by default during sweeps. */
 export const SWEEP_GRACE_MS = 5 * 60 * 1000;
@@ -131,11 +129,8 @@ export function formatOwnerComment(owner: DatabaseOwner): string {
 
 function extractOwnerPayload(comment: string | null): string | undefined {
   if (comment === null) return undefined;
-  if (comment.startsWith(OWNER_MARKER)) {
-    return comment.slice(OWNER_MARKER.length);
-  }
-  return comment.startsWith(LEGACY_SCOUT_OWNER_MARKER)
-    ? comment.slice(LEGACY_SCOUT_OWNER_MARKER.length)
+  return comment.startsWith(OWNER_MARKER)
+    ? comment.slice(OWNER_MARKER.length)
     : undefined;
 }
 

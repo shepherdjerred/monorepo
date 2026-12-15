@@ -174,8 +174,6 @@ const adminServer = createAdminServer({
   metrics,
   machineToken: config.ERRORS_MACHINE_TOKEN,
   consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
-  bugsinkImportUrl: config.BUGSINK_IMPORT_URL,
-  bugsinkImportToken: config.BUGSINK_IMPORT_TOKEN,
   onOutboxQueued: triggerOutboxFlush,
   hostname: config.HOST,
   port: config.PORT,
