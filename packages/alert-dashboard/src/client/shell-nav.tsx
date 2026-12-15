@@ -5,8 +5,12 @@ import {
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { consoleRouterLink } from "@shepherdjerred/console-client";
+import { useRouterState } from "@tanstack/react-router";
 
-import type { ResolvedNavGroup } from "./platform/module.ts";
+import {
+  resolveActiveNavTarget,
+  type ResolvedNavGroup,
+} from "./platform/module.ts";
 
 export const NAV_LABEL = "Primary navigation";
 export const SEARCH_LABEL = "Search and commands";
@@ -17,15 +21,15 @@ export const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
 );
 export const CURRENT_APP = { label: "Hub", mark: "H" } as const;
 
-const homeLink = consoleRouterLink({ exact: true });
-const sectionLink = consoleRouterLink();
+const navLink = consoleRouterLink({ exact: true });
 
 /**
  * One labelled list per group, drawn by the shared sidebar components, in the
  * sidebar and (with `close`) in the phone drawer. The group names are
  * paragraphs, not headings, so they stay out of the page's heading outline.
- * The router link marks the current page, or its detail page, with
- * `aria-current`; Home only when it is the page itself.
+ * At most one entry — the most specific prefix match — is marked with
+ * `aria-current="page"`, so sibling child routes (such as `/security/findings`)
+ * do not leave their parent (`/security`) highlighted too.
  */
 export function NavGroups({
   groups,
@@ -34,6 +38,11 @@ export function NavGroups({
   readonly groups: readonly ResolvedNavGroup[];
   readonly close?: (() => void) | undefined;
 }): React.JSX.Element {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const activeTo = resolveActiveNavTarget(pathname, groups);
+
   return (
     <>
       {groups.map((group) => (
@@ -44,8 +53,9 @@ export function NavGroups({
               href={item.to}
               label={item.label}
               icon={item.icon}
+              current={item.to === activeTo}
               renderLink={(props) =>
-                (props.href === "/" ? homeLink : sectionLink)({
+                navLink({
                   ...props,
                   ...(close === undefined ? {} : { onClick: close }),
                 })
