@@ -8,7 +8,7 @@
 {{- range (list (joinPath $srcRoot "layouts" "mine.json") (joinPath $srcRoot "programs.json")) }}
 {{-   $info := stat . }}
 {{-   if and $info (eq $info.type "file") }}
-{{-     $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/")) (include . | sha256sum)) }}
+{{-     $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/") | replace "\r" "" | replace "\n" "") (include . | sha256sum)) }}
 {{-   end }}
 {{- end }}
 {{- range (concat (glob (joinPath $srcRoot "themes" "**" "*")) (glob (joinPath $srcRoot "mods" "**" "*")) (glob (joinPath $srcRoot "sounds" "**" "*"))) }}
@@ -16,7 +16,7 @@
 {{-   if and (ne $base "gpui-kit.d.ts") (ne $base "jsconfig.json") }}
 {{-     $info := stat . }}
 {{-     if and $info (eq $info.type "file") }}
-{{-       $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/")) (include . | sha256sum)) }}
+{{-       $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/") | replace "\r" "" | replace "\n" "") (include . | sha256sum)) }}
 {{-     end }}
 {{-   end }}
 {{- end }}
@@ -25,8 +25,8 @@
 {{- end }}
 $ErrorActionPreference = 'Stop'
 
-$sourceRoot = '{{ $srcRoot }}'
-$targetRoot = Join-Path '{{ .chezmoi.destDir }}' '.config\herdr-app'
+$sourceRoot = '{{ $srcRoot | replace "'" "''" }}'
+$targetRoot = Join-Path '{{ .chezmoi.destDir | replace "'" "''" }}' '.config\herdr-app'
 $generatedNames = @('gpui-kit.d.ts', 'jsconfig.json')
 
 if (-not (Test-Path $sourceRoot -PathType Container)) {

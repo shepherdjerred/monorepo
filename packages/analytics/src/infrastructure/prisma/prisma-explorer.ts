@@ -357,10 +357,13 @@ export async function prismaExecuteReadOnlySql(
   try {
     await client.query("BEGIN TRANSACTION READ ONLY");
     await client.query("SET LOCAL statement_timeout = '10000'");
+    await client.query("SET LOCAL standard_conforming_strings = on");
     await client.query("SET LOCAL ROLE analytics_ro");
 
-    const wrappedSql = `SELECT * FROM (${validation.sanitizedSql}) AS _analytics_q LIMIT ${String(input.limit + 1)}`;
-    const result = await client.query<Record<string, unknown>>(wrappedSql);
+    const wrappedSql = `SELECT * FROM (${validation.sanitizedSql}) AS _analytics_q LIMIT $1`;
+    const result = await client.query<Record<string, unknown>>(wrappedSql, [
+      input.limit + 1,
+    ]);
 
     const truncated = result.rows.length > input.limit;
     const rows = result.rows.slice(0, input.limit).map((row) => {
@@ -384,9 +387,10 @@ export async function prismaExecuteReadOnlySql(
       durationMs: Math.round((performance.now() - started) * 100) / 100,
     };
   } finally {
+    let rollbackFailed = false;
     await client.query("ROLLBACK").catch(() => {
-      // Ignore rollback errors on closed/aborted sandbox connection.
+      rollbackFailed = true;
     });
-    client.release();
+    client.release(rollbackFailed);
   }
 }

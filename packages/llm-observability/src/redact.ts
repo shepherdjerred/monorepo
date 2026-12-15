@@ -103,24 +103,41 @@ export function redactText(
   return out.replaceAll(BEARER_PATTERN, "Bearer [REDACTED]");
 }
 
+const MAX_WALK_DEPTH = 64;
+
 function walk(
   value: unknown,
   additionalSecretValues: readonly string[],
+  depth = 0,
+  seen = new WeakSet<object>(),
 ): unknown {
+  if (depth >= MAX_WALK_DEPTH) {
+    return "[REDACTED]";
+  }
   if (typeof value === "string") {
     return redactText(value, additionalSecretValues);
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => walk(item, additionalSecretValues));
+  if (value === null || typeof value !== "object") {
+    return value;
   }
-  if (value !== null && typeof value === "object") {
+  if (seen.has(value)) {
+    return "[REDACTED]";
+  }
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) =>
+        walk(item, additionalSecretValues, depth + 1, seen),
+      );
+    }
     const result: Record<string, unknown> = {};
     for (const [key, inner] of Object.entries(value)) {
       result[key] = SECRET_KEY_PATTERN.test(key)
         ? "[REDACTED]"
-        : walk(inner, additionalSecretValues);
+        : walk(inner, additionalSecretValues, depth + 1, seen);
     }
     return result;
+  } finally {
+    seen.delete(value);
   }
-  return value;
 }

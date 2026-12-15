@@ -269,6 +269,28 @@ export function upsertImportedUserFeedInDb(
   return stored;
 }
 
+const READER_CREDENTIAL_FINGERPRINT_KEY = "reader_credential_fingerprint";
+
+export function syncReaderCredentialFingerprintInDb(
+  db: Database,
+  fingerprint: string,
+): void {
+  db.transaction(() => {
+    const row = db
+      .query<{ readonly value: string }, [string]>(
+        "SELECT value FROM meta WHERE key = ?",
+      )
+      .get(READER_CREDENTIAL_FINGERPRINT_KEY);
+    if (row?.value === fingerprint) {
+      return;
+    }
+    db.query("DELETE FROM reader_sessions").run();
+    db.query(
+      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).run(READER_CREDENTIAL_FINGERPRINT_KEY, fingerprint);
+  })();
+}
+
 export function createReaderSessionInDb(
   db: Database,
   input: {

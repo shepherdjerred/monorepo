@@ -7,7 +7,7 @@ import {
   GitHubClient,
   isTransientGitHubTransportError,
 } from "#lib/ci/github.ts";
-import { githubToken, tryGithubToken } from "#lib/ci/process.ts";
+import { capture, githubToken, tryGithubToken } from "#lib/ci/process.ts";
 import {
   getWoodpeckerPipelineForCommit,
   getPipeline,
@@ -827,6 +827,69 @@ test("tryGithubToken resolves GH_TOKEN, gh auth token, and macOS herdr-core GUI 
     await expect(githubToken(blockedEnv)).rejects.toThrow(
       "GitHub credential is empty",
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("capture and tryGithubToken refuse decoy binaries in node_modules/.bin", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "toolkit-decoy-bin-"));
+  try {
+    const decoyBinDir = path.join(dir, "node_modules", ".bin");
+    const trustedBinDir = path.join(dir, "trusted-bin");
+    const markerPath = path.join(dir, "decoy-executed");
+    await mkdir(decoyBinDir, { recursive: true });
+    await mkdir(trustedBinDir, { recursive: true });
+
+    const decoyScript = (label: string) =>
+      [
+        "#!/bin/sh",
+        `printf '%s' ${label} > "${markerPath}"`,
+        `echo "${label}"`,
+      ].join("\n");
+
+    const decoyGh = path.join(decoyBinDir, "gh");
+    const decoyTool = path.join(decoyBinDir, "decoy-tool");
+    await Bun.write(decoyGh, decoyScript("decoy-token"));
+    await Bun.write(decoyTool, decoyScript("decoy-output"));
+    await chmod(decoyGh, 0o755);
+    await chmod(decoyTool, 0o755);
+
+    const untrustedOnlyEnv = {
+      GH_TOKEN: "",
+      HOME: path.join(dir, "home"),
+      PATH: decoyBinDir,
+    };
+    await expect(
+      capture(["decoy-tool"], undefined, untrustedOnlyEnv),
+    ).rejects.toThrow(
+      "required executable not found on trusted PATH: decoy-tool",
+    );
+    expect(await tryGithubToken(untrustedOnlyEnv)).toBeNull();
+    expect(await Bun.file(markerPath).exists()).toBe(false);
+
+    const trustedGh = path.join(trustedBinDir, "gh");
+    const trustedTool = path.join(trustedBinDir, "decoy-tool");
+    await Bun.write(
+      trustedGh,
+      ["#!/bin/sh", 'echo "trusted-token"'].join("\n"),
+    );
+    await Bun.write(
+      trustedTool,
+      ["#!/bin/sh", 'echo "trusted-output"'].join("\n"),
+    );
+    await chmod(trustedGh, 0o755);
+    await chmod(trustedTool, 0o755);
+
+    const decoyAheadEnv = {
+      GH_TOKEN: "",
+      HOME: path.join(dir, "home"),
+      PATH: `${decoyBinDir}${path.delimiter}${trustedBinDir}`,
+    };
+    const captured = await capture(["decoy-tool"], undefined, decoyAheadEnv);
+    expect(captured.trim()).toBe("trusted-output");
+    expect(await tryGithubToken(decoyAheadEnv)).toBe("trusted-token");
+    expect(await Bun.file(markerPath).exists()).toBe(false);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

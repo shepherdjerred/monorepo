@@ -45,6 +45,9 @@ export function asyncFeedsRepository(
     createUserFeed: lift((body) => store.createUserFeed(body)),
     updateUserFeed: lift((id: number, body) => store.updateUserFeed(id, body)),
     deleteUserFeed: lift((id: number) => store.deleteUserFeed(id)),
+    syncReaderCredentialFingerprint: lift((fingerprint: string) => {
+      store.syncReaderCredentialFingerprint(fingerprint);
+    }),
     createReaderSession: lift((input) => {
       store.createReaderSession(input);
     }),
