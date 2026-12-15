@@ -1633,6 +1633,12 @@ Read-only outreach retries the same URL at most once when PinchTab rejects it
 before navigation with its exact unresolved-host error. Both attempts retain
 the account owner, cancellation, two-second spacing, and page-open budget.
 Policy blocks, challenges, and rate limits still stop the read.
+If a listing opens outside the allowed URL scope, the sweep records a browser
+failure and moves on to the other communities. The affected scan window stays
+open. Its next sweep starts on the first listing page with the original time
+bounds and settled post IDs, so a rejected page cannot strand the scan or
+cause a second reply. Account-wide challenges and rate limits still stop
+the whole sweep.
 
 OpenAI Decisions scores the match against community rules and the approved facts
 in `src/activities/promotion/reddit-facts.ts`. A candidate needs a fit score

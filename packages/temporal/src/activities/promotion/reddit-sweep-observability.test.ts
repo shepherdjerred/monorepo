@@ -26,6 +26,7 @@ import { createRedditOutreachBrowser } from "./reddit-outreach/browser-session.t
 import {
   REDDIT_DATASET_PREFIX,
   RedditDatasetObservationSchema,
+  RedditDatasetStorageError,
 } from "./reddit-outreach/dataset.ts";
 import { executeRedditOutreachReply } from "./reddit-outreach/index.ts";
 import {
@@ -40,7 +41,7 @@ import {
 } from "./reddit-outreach/sweep-audit.ts";
 import { sweepRedditOutreach } from "./reddit-sweep.ts";
 import { promotionStore } from "./store.ts";
-import { memoryPromotionStore } from "./test-support.ts";
+import { memoryPromotionStore, redditNextPage } from "./test-support.ts";
 
 vi.mock("#config/promotion.ts", { spy: true });
 vi.mock("#config/reddit-outreach.ts", { spy: true });
@@ -572,6 +573,98 @@ describe("Reddit Decisions backoff", () => {
     );
     expect(await runSweep()).toMatchObject({ deferUntil: longer });
     put.mockRestore();
+  });
+});
+
+describe("Reddit listing refusals", () => {
+  const blocked = "MinecraftSMPs";
+  beforeEach(async () => {
+    vi.mocked(redditOutreachConfig).mockResolvedValue({
+      ...(await redditOutreachConfig()),
+      subreddits: [blocked, subreddit],
+    });
+  });
+
+  it("audits a scoped pagination refusal and still assesses the next community", async () => {
+    vi.mocked(redditOutreachConfig).mockResolvedValueOnce({
+      ...(await redditOutreachConfig()),
+      subreddits: [blocked],
+      maxListingPagesPerSweep: 1,
+    });
+    browserFixture().readListing.mockResolvedValueOnce({
+      posts: [],
+      next: redditNextPage(blocked),
+    });
+    expect(await runSweep()).toMatchObject({
+      stopReason: "listing-page-limit",
+    });
+    const browser = browserFixture([listing("declined")]);
+    browser.readListing.mockRejectedValueOnce(
+      new PromotionUrlScopeError("private redirect target"),
+    );
+    const summary = await runSweep(false, undefined, "resume-cursor");
+    expect(summary).toMatchObject({
+      stopReason: "blocked",
+      listingPages: 2,
+      assessed: 1,
+      failureCategory: "browser",
+      failures: [
+        {
+          subreddit: blocked,
+          reason: "Reddit listing was outside its allowed URL scope",
+        },
+      ],
+      coverage: [
+        { subreddit: blocked, complete: false },
+        { subreddit, complete: true, scored: 1 },
+      ],
+    });
+    expect(browser.readListing).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(summary)).not.toContain("private redirect target");
+  });
+
+  it.each<{ error: unknown; reason: string }>([
+    {
+      error: new RedditBrowserReadError("identity", "session"),
+      reason: "identity",
+    },
+    {
+      error: new RedditBrowserReadError("challenge", "challenge"),
+      reason: "challenge",
+    },
+    {
+      error: new RedditBrowserReadError("rate-limit", "limit"),
+      reason: "rate-limit",
+    },
+    { error: new RedditDatasetStorageError("storage"), reason: "blocked" },
+    {
+      error: new Error("Promotion URL outside target scope"),
+      reason: "blocked",
+    },
+  ])("stops the entire sweep on $error", async ({ error, reason }) => {
+    const browser = browserFixture();
+    browser.readListing.mockRejectedValueOnce(error);
+    expect(await runSweep()).toMatchObject({
+      stopReason: reason,
+      listingPages: 1,
+    });
+    expect(browser.readListing).toHaveBeenCalledTimes(1);
+  });
+
+  it("propagates cancellation during a listing refusal", async () => {
+    const environment = new MockActivityEnvironment({
+      namespace: "prod",
+      workflowExecution: { workflowId, runId },
+    });
+    browserFixture().readListing.mockImplementationOnce(async () => {
+      environment.cancel();
+      throw new PromotionUrlScopeError("private redirect target");
+    });
+    expect(await environment.run(sweepRedditOutreach, {})).toMatchObject({
+      stopReason: "deadline",
+      listingPages: 1,
+      failures: [],
+    });
   });
 });
 
