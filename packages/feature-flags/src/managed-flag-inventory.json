@@ -3129,21 +3129,12 @@
       "owner": "the-storm",
       "namespace": "the-storm",
       "source": "the-storm-towns",
-      "purpose": "Admit targeted players to prepaid spawn shop rentals after recovery acceptance.",
+      "purpose": "Admit players to prepaid spawn shop rentals after crystal conversion and recovery acceptance.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "reason": "Owner explicitly excluded shop rentals; production shop reconciliation remains paused.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes rentals and provisioning plus interrupted-effect recovery pass live acceptance.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-log-retention-enabled",
