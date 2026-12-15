@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,5 +39,74 @@ final class SafeLocationsTest {
     assertThat(safe).isPresent();
     assertThat(safe.orElseThrow().toVector())
         .isEqualTo(new Location(world, 1.5, 64, 0.5).toVector());
+  }
+
+  @Test
+  void netherBelowRoofNeverTeleportsOntoBedrockRoof() {
+    var nether = netherWorld();
+    fillSolidUnderRoof(nether, 8);
+    nether.getBlockAt(0, 15, 0).setType(Material.LAVA);
+
+    var safe = SafeLocations.nearestSafe(new Location(nether, 0.5, 15, 0.5));
+
+    assertThat(safe).isEmpty();
+  }
+
+  @Test
+  void netherTunnelDeathLandsInAdjacentDryTunnelInsteadOfHighLedgeOrRoof() {
+    var nether = netherWorld();
+    fillSolidUnderRoof(nether, 8);
+    nether.getBlockAt(0, 15, 0).setType(Material.LAVA);
+    // Open cavern directly above at y=98..100, and dry tunnel two blocks away at (2, 15, 0).
+    nether.getBlockAt(0, 98, 0).setType(Material.AIR);
+    nether.getBlockAt(0, 99, 0).setType(Material.AIR);
+    nether.getBlockAt(2, 15, 0).setType(Material.AIR);
+    nether.getBlockAt(2, 16, 0).setType(Material.AIR);
+
+    var safe = SafeLocations.nearestSafe(new Location(nether, 0.5, 15, 0.5));
+
+    assertThat(safe).isPresent();
+    assertThat(safe.orElseThrow().toVector())
+        .isEqualTo(new Location(nether, 2.5, 15, 0.5).toVector());
+  }
+
+  @Test
+  void netherRoofDestinationStaysOnRoof() {
+    var nether = netherWorld();
+    fillSolidUnderRoof(nether, 8);
+    // Carve an open spot underneath; a roof teleport must stay on the roof, not drop below bedrock.
+    nether.getBlockAt(0, 120, 0).setType(Material.AIR);
+    nether.getBlockAt(0, 121, 0).setType(Material.AIR);
+
+    var roofSpot = new Location(nether, 0.5, 128, 0.5);
+    assertThat(SafeLocations.isSafe(roofSpot)).isTrue();
+    assertThat(SafeLocations.nearestSafe(roofSpot).orElseThrow().toVector())
+        .isEqualTo(roofSpot.toVector());
+
+    // Even if (0, 128, 0) has lava, it steps laterally on the roof rather than dropping below
+    // y=128.
+    nether.getBlockAt(0, 128, 0).setType(Material.LAVA);
+    var shifted = SafeLocations.nearestSafe(roofSpot);
+    assertThat(shifted).isPresent();
+    assertThat(shifted.orElseThrow().getBlockY()).isEqualTo(128);
+  }
+
+  private WorldMock netherWorld() {
+    var nether = new WorldMock(Material.AIR, 0, 256, 0);
+    nether.setName("world_nether");
+    nether.setEnvironment(World.Environment.NETHER);
+    server.addWorld(nether);
+    return nether;
+  }
+
+  private static void fillSolidUnderRoof(WorldMock nether, int radius) {
+    for (var x = -radius; x <= radius; x++) {
+      for (var z = -radius; z <= radius; z++) {
+        for (var y = 0; y <= 126; y++) {
+          nether.getBlockAt(x, y, z).setType(Material.NETHERRACK);
+        }
+        nether.getBlockAt(x, 127, z).setType(Material.BEDROCK);
+      }
+    }
   }
 }
