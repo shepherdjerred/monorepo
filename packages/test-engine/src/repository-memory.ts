@@ -12,9 +12,9 @@ import {
 } from "./repository-evals.ts";
 import {
   buildReadinessMatrix,
-  buildWorkspaceHealthRows,
   type MatrixRunInput,
 } from "./repository-matrix.ts";
+import { buildWorkspaceHealthRows } from "./repository-workspaces.ts";
 import {
   createMemoryStore,
   ingestEvalIntoStore,
@@ -22,13 +22,13 @@ import {
   type StoredCoverageRun,
   type StoredRun,
 } from "./repository-memory-store.ts";
+import { summarizeRunRow } from "./repository-runs.ts";
 import {
   DEFAULT_LIMIT,
   buildOverviewSummary,
   computeFlakyRows,
   computeSlowestRows,
   percent,
-  summarizeRunRow,
   windowCutoff,
   type ExecutionWithCase,
   type ListEvalRunsParams,
