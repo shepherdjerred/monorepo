@@ -21,8 +21,14 @@ test("diagnostic wrapper preserves shell arguments after toolchain bootstrap", a
   expect(await child.exited).toBe(42);
 });
 
-test("only credentialed verification and browser lanes publish task diagnostics", () => {
-  for (const key of ["verify", "playwright-e2e", "playwright-media-e2e"]) {
+test("only credentialed verification, smoke, and browser lanes publish task diagnostics", () => {
+  for (const key of [
+    "verify",
+    "playwright-e2e",
+    "playwright-media-e2e",
+    "alert-dashboard-sqlite",
+    "docker-e2e",
+  ]) {
     const step = testPipelineSteps().find((candidate) => candidate.key === key);
     expect(step?.commands.join("\n")).toContain(
       `run-with-diagnostics.ts ${key} --`,

@@ -79,12 +79,16 @@ function parseNonNegativeInt(raw: string | undefined): number {
 }
 
 const RUNNER_PREFIXES: readonly (readonly [string, RunnerKind])[] = [
+  ["vitest-browser", "vitest-browser"],
   ["playwright", "playwright"],
   ["vitest", "vitest"],
   ["go", "go"],
+  ["pms-runner", "go"],
   ["cargo", "cargo"],
   ["dotnet", "dotnet"],
   ["pytest", "pytest"],
+  ["capture-addon", "pytest"],
+  ["livemap", "pytest"],
   ["swift", "swift"],
   ["gradle", "junit"],
 ];
@@ -99,6 +103,9 @@ export function inferRunner(reportPath: string): RunnerKind {
     if (base === prefix || base.startsWith(`${prefix}-`)) {
       return runner;
     }
+  }
+  if (base.endsWith("-python")) {
+    return "pytest";
   }
   return "junit";
 }

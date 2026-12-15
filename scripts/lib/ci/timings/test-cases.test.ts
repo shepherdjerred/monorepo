@@ -40,6 +40,9 @@ describe("inferRunner", () => {
     expect(inferRunner("shepherdjerred__web/playwright-smoke.xml")).toBe(
       "playwright",
     );
+    expect(inferRunner("shepherdjerred__errors/vitest-browser.xml")).toBe(
+      "vitest-browser",
+    );
     expect(inferRunner("shepherdjerred__test-engine/vitest-1.xml")).toBe(
       "vitest",
     );
@@ -47,6 +50,16 @@ describe("inferRunner", () => {
       "vitest",
     );
     expect(inferRunner("shepherdjerred__cli/go-1.xml")).toBe("go");
+    expect(
+      inferRunner("shepherdjerred__woodpecker-config-extension/pms-runner.xml"),
+    ).toBe("go");
+    expect(inferRunner("shepherdjerred__toolkit/capture-addon.xml")).toBe(
+      "pytest",
+    );
+    expect(
+      inferRunner("shepherdjerred__the-storm/rwf-learning-python.xml"),
+    ).toBe("pytest");
+    expect(inferRunner("shepherdjerred__the-storm/livemap.xml")).toBe("pytest");
     expect(inferRunner("shepherdjerred__charts/cargo-1.xml")).toBe("cargo");
     expect(inferRunner("shepherdjerred__windows/dotnet-1.xml")).toBe("dotnet");
     expect(inferRunner("shepherdjerred__storm/gradle-1.xml")).toBe("junit");

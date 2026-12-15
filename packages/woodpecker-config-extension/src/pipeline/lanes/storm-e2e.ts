@@ -1,7 +1,12 @@
 import type { CiImages } from "#src/images.ts";
+import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
+import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
 import { MEDIUM_TIER, SERVICE_TIER } from "#src/pipeline/tiers.ts";
-import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
 
 const PAPER_SERVER_IMAGE =
   "itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2";
@@ -83,18 +88,26 @@ function stormSmokeStep(images: CiImages): CiStep {
   const workspace = PAPER_WORKSPACE;
   const pluginDir = `${workspace}/plugins`;
   const dataDir = `${workspace}/data`;
+  const junitReport =
+    ".ci-reports/junit/shepherdjerred__the-storm/vitest-paper-smoke.xml";
   return {
     key: PAPER_SMOKE_STEP_KEY,
     label: "Paper 26.3 + The Storm smoke",
     image: images.base,
-    commands: [
+    commands: diagnosticCommands(PAPER_SMOKE_STEP_KEY, [
       "MISE_TOOLCHAIN_SCOPE=minecraft . ci/scripts/toolchain.sh",
-      "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/the-storm'",
+      "rm -rf .ci-reports/junit",
+      "mkdir -p .ci-reports/junit/shepherdjerred__the-storm",
+      'ci/scripts/bun-install.sh --frozen-lockfile --filter "@shepherdjerred/the-storm" --filter "@shepherdjerred/root-scripts"',
       "bun --no-install run --cwd packages/the-storm build:plugin",
       "bun --no-install packages/the-storm/tests/e2e/prepare-sidecar.ts",
-      "bun --no-install run --cwd packages/the-storm test:smoke",
-    ],
+      `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
+      "exit_code=0; bun --no-install run --cwd packages/the-storm test:smoke || exit_code=$?",
+      `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-junit-file.ts "${junitReport}" "@shepherdjerred/the-storm"; fi`,
+      'exit "$exit_code"',
+    ]),
     environment: {
+      ...TEST_ENGINE_INGEST_ENVIRONMENT,
       STORM_E2E_HOST: "paper",
       STORM_E2E_GAME_PORT: "25565",
       STORM_E2E_RCON_HOST: "paper",
@@ -115,7 +128,7 @@ function stormSmokeStep(images: CiImages): CiStep {
     // step starts. One nightly request runs at a time.
     concurrency: { limit: 1, group: PAPER_SMOKE_STEP_KEY },
     resources: STORM_SMOKE_TIER,
-    secrets: [GITHUB_DOWNLOAD],
+    secrets: [GITHUB_DOWNLOAD, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],
     services: [
       {
         name: "paper",

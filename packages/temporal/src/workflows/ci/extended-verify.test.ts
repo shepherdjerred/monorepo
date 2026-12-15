@@ -21,6 +21,8 @@ const receipt = (
   workflows: ExtendedVerifyReceipt["workflows"] = [
     { name: "verify-extended", state: status },
     { name: "paper-smoke-nightly", state: status },
+    { name: "verify-coverage-nightly", state: status },
+    { name: "verify-browser-coverage-nightly", state: status },
   ],
 ): ExtendedVerifyReceipt => ({
   number: 77,
@@ -83,7 +85,7 @@ const scenarios: Scenario[] = [
     submissions: [{ kind: "submitted", receipt: receipt("running") }],
     polls: [receipt("failure")],
     expected: {
-      failure: `ended failure at ${"a".repeat(12)} (verify-extended=failure, paper-smoke-nightly=failure): ${url}`,
+      failure: `ended failure at ${"a".repeat(12)} (verify-extended=failure, paper-smoke-nightly=failure, verify-coverage-nightly=failure, verify-browser-coverage-nightly=failure): ${url}`,
     },
     submitted: 1,
     described: 1,

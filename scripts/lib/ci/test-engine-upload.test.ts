@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { IngestRunPayloadSchema } from "../../../packages/test-engine/src/shared/ingest-schema.ts";
+import type { TestEngineFetch } from "./test-engine-s3.ts";
 import {
   buildIngestRunPayload,
   deriveRunStatus,
   uploadToTestEngine,
-  type TestEngineFetch,
 } from "./test-engine-upload.ts";
 
 async function withFixtureDir(
@@ -120,6 +120,8 @@ describe("buildIngestRunPayload", () => {
     expect(payload).toEqual({
       pipelineNumber: 4242,
       workflow: "verify",
+      testClass: "unit",
+      trigger: "pr",
       commitSha: "a".repeat(40),
       branch: "feat/test-engine",
       event: "pull_request",
@@ -258,6 +260,9 @@ describe("uploadToTestEngine", () => {
       expect(ingestRequest?.authorization).toBe("Bearer secret-ingest-token");
 
       const parsedPayload = IngestRunPayloadSchema.parse(ingestRequest?.body);
+      expect(parsedPayload.testClass).toBe("unit");
+      expect(parsedPayload.trigger).toBe("nightly");
+      expect(parsedPayload.coverageScope).toBe("unit");
       expect(parsedPayload.testCases).toHaveLength(2);
       expect(parsedPayload.coverage).toEqual([
         {

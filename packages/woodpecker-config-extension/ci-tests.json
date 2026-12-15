@@ -10,7 +10,8 @@
       "runner": "command",
       "name": "pms-runner",
       "command": [
-        "go",
+        "bun",
+        "../../scripts/ci/go-test-junit.ts",
         "-C",
         "reproduction/pms-runner",
         "test",

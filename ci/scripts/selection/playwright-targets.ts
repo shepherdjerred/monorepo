@@ -16,10 +16,22 @@ export type PlaywrightTarget = {
   readonly reportDirectory: string;
   /** Defaults to `test:e2e`. */
   readonly task?: PlaywrightTask;
+  /** Explicit multi-task list when a package runs both Playwright and Vitest browser mode. */
+  readonly tasks?: readonly PlaywrightTask[];
 };
 
 export function playwrightTask(target: PlaywrightTarget): PlaywrightTask {
-  return target.task ?? "test:e2e";
+  return target.tasks?.[0] ?? target.task ?? "test:e2e";
+}
+
+export function playwrightTasks(
+  target: PlaywrightTarget,
+): readonly PlaywrightTask[] {
+  return target.tasks ?? [target.task ?? "test:e2e"];
+}
+
+export function playwrightReportFilename(task: PlaywrightTask): string {
+  return task === "test:browser" ? "vitest-browser.xml" : "playwright.xml";
 }
 
 export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
@@ -47,6 +59,7 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   {
     package: "@shepherdjerred/alert-dashboard",
     reportDirectory: "shepherdjerred__alert-dashboard",
+    tasks: ["test:e2e", "test:browser"],
   },
   {
     package: "@shepherdjerred/media",
@@ -110,6 +123,11 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   {
     package: "@shepherdjerred/streambot",
     reportDirectory: "shepherdjerred__streambot",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/errors",
+    reportDirectory: "shepherdjerred__errors",
     task: "test:browser",
   },
 ] as const;

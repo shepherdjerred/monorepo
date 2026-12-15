@@ -158,6 +158,7 @@ function browserStep(
         "packages/ci-cache/**",
         "packages/storm-livemap/**",
         "packages/streambot/**",
+        "packages/errors/**",
         "packages/media/**",
         "packages/tracker/**",
         "packages/scout-for-lol/**",

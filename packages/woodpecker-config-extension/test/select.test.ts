@@ -452,13 +452,21 @@ describe("Paper smoke lane", () => {
       cpuRequest: "2",
       memoryRequest: "5Gi",
     });
-    expect(paperStep?.commands).toEqual([
+    expect(paperStep?.commands[0]).toBe(
       "MISE_TOOLCHAIN_SCOPE=minecraft . ci/scripts/toolchain.sh",
-      "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/the-storm'",
+    );
+    expect(paperStep?.commands).toHaveLength(2);
+    expect(paperStep?.commands[1]).toContain(
+      "run-with-diagnostics.ts paper-smoke-nightly --",
+    );
+    for (const command of [
+      'ci/scripts/bun-install.sh --frozen-lockfile --filter "@shepherdjerred/the-storm" --filter "@shepherdjerred/root-scripts"',
       "bun --no-install run --cwd packages/the-storm build:plugin",
       "bun --no-install packages/the-storm/tests/e2e/prepare-sidecar.ts",
       "bun --no-install run --cwd packages/the-storm test:smoke",
-    ]);
+    ]) {
+      expect(paperStep?.commands[1]).toContain(command);
+    }
     if (paperStep === undefined) throw new Error("Missing Paper smoke lane");
     expect(wrapCommands(paperStep)[0]).toMatch(
       /^timeout -k 30s 600s bash -euo pipefail -c /u,

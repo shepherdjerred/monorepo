@@ -1,8 +1,13 @@
 import type { CiImages } from "#src/images.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
-import { MEDIUM_TIER, SERVICE_TIER } from "#src/pipeline/tiers.ts";
+import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
 import { GLOBAL_SELECTOR_INPUTS } from "#src/pipeline/inputs.ts";
-import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
+import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
+import type { CiStep } from "#src/pipeline/model.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
+import { MEDIUM_TIER, SERVICE_TIER } from "#src/pipeline/tiers.ts";
 
 /**
  * llm-observability end-to-end suite, against real Tempo and MinIO.
@@ -20,16 +25,25 @@ const TEMPO_CONFIG = "packages/llm-observability/test/tempo.yaml";
 const MINIO_ROOT = "minioadmin";
 
 export function observabilityE2eSteps(images: CiImages): CiStep[] {
+  const junitReport =
+    ".ci-reports/junit/shepherdjerred__llm-observability/vitest-docker-e2e.xml";
   return [
     {
       key: "docker-e2e",
       label: "llm-observability e2e",
       image: images.base,
-      commands: [
+      environment: {
+        ...TEST_ENGINE_INGEST_ENVIRONMENT,
+      },
+      commands: diagnosticCommands("docker-e2e", [
         ". ci/scripts/toolchain.sh",
-        "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/llm-observability'",
-        "bun --no-install run --cwd packages/llm-observability test:e2e:ci",
-      ],
+        "rm -rf .ci-reports/junit",
+        'ci/scripts/bun-install.sh --frozen-lockfile --filter "@shepherdjerred/llm-observability" --filter "@shepherdjerred/root-scripts"',
+        `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
+        "exit_code=0; bun --no-install run --cwd packages/llm-observability test:e2e:ci || exit_code=$?",
+        `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-junit-file.ts "${junitReport}" "@shepherdjerred/llm-observability"; fi`,
+        'exit "$exit_code"',
+      ]),
       timeoutMinutes: 30,
       // Tempo and MinIO hold admission quota while the step waits for its
       // own, so bound them across every agent, PR and main push. Measured
@@ -38,7 +52,7 @@ export function observabilityE2eSteps(images: CiImages): CiStep[] {
       // arrivals at a cap of three delays 0.4% of runs past a minute.
       concurrency: { limit: 3, group: "docker-e2e" },
       resources: MEDIUM_TIER,
-      secrets: [GITHUB_DOWNLOAD],
+      secrets: [GITHUB_DOWNLOAD, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],
       services: [
         {
           name: "tempo",

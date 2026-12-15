@@ -413,8 +413,14 @@ test("grouped checks retain separate secrets and both run after an independent c
   expect(
     group.orderedSteps
       ?.find((step) => step.key === "alert-dashboard-sqlite")
-      ?.secrets?.map((grant) => grant.env),
-  ).toEqual(["GITHUB_DOWNLOAD_TOKEN"]);
+      ?.secrets?.map((grant) => grant.env)
+      .toSorted(),
+  ).toEqual([
+    "GITHUB_DOWNLOAD_TOKEN",
+    "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
+    "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
+    "TEST_ENGINE_INGEST_TOKEN",
+  ]);
   expect(
     groupSmallChecks(
       testPipelineSteps().filter((step) => step.key !== "pr-dryrun"),

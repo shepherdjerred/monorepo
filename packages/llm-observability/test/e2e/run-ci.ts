@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
 import {
   createArchiveBucket,
   e2eEnvironment,
@@ -16,7 +18,19 @@ async function main(): Promise<void> {
     return response?.ok === true;
   });
   await createArchiveBucket(MINIO_ENDPOINT);
-  const process = Bun.spawn(
+
+  const junitPath = Bun.env["CI_JUNIT_REPORT_PATH"]?.trim();
+  const junitArgs: string[] = [];
+  if (junitPath !== undefined && junitPath.length > 0) {
+    await mkdir(path.dirname(junitPath), { recursive: true });
+    junitArgs.push(
+      "--reporter=default",
+      "--reporter=junit",
+      `--outputFile=${junitPath}`,
+    );
+  }
+
+  const child = Bun.spawn(
     [
       "bun",
       "--no-install",
@@ -26,6 +40,7 @@ async function main(): Promise<void> {
       "../../vitest.config.ts",
       "run",
       "test/e2e",
+      ...junitArgs,
     ],
     {
       env: { ...Bun.env, ...e2eEnvironment(HOSTS) },
@@ -34,7 +49,7 @@ async function main(): Promise<void> {
       stderr: "inherit",
     },
   );
-  const exitCode = await process.exited;
+  const exitCode = await child.exited;
   if (exitCode !== 0)
     throw new Error(`E2E tests exited ${exitCode.toString()}`);
 }

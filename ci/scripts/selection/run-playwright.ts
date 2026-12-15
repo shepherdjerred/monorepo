@@ -7,9 +7,11 @@ import {
   allPlaywrightTargets,
   PLAYWRIGHT_TARGETS,
   additionalPlaywrightInstallFilters,
-  playwrightTask,
+  playwrightReportFilename,
+  playwrightTasks,
   selectPlaywrightTargets,
   type PlaywrightSelection,
+  type PlaywrightTask,
 } from "./playwright-targets.ts";
 import { ensureAncestor } from "../selectors/ensure-ancestor.ts";
 import {
@@ -143,39 +145,113 @@ async function playwrightTurboSummary(): Promise<Record<string, unknown>> {
   return Object.fromEntries(Object.entries(raw));
 }
 
+function readTaskCacheEntry(
+  raw: unknown,
+  selectedTasks: ReadonlyMap<string, readonly PlaywrightTask[]>,
+): readonly [string, string] | null {
+  const task = asRecord(raw);
+  if (task === null) return null;
+  const packageName = task["package"];
+  const taskName = task["task"];
+  if (typeof packageName !== "string" || typeof taskName !== "string") {
+    return null;
+  }
+  const allowed = selectedTasks.get(packageName);
+  if (
+    allowed === undefined ||
+    !allowed.some((candidate) => candidate === taskName)
+  ) {
+    return null;
+  }
+  const cache = asRecord(task["cache"]);
+  const status = cache?.["status"];
+  return [
+    `${packageName}#${taskName}`,
+    typeof status === "string" ? status : "UNKNOWN",
+  ];
+}
+
+function aggregatePackageCache(
+  selectedTasks: ReadonlyMap<string, readonly PlaywrightTask[]>,
+  byTaskKey: TaskCache,
+): TaskCache {
+  const byPackage: TaskCache = {};
+  for (const [packageName, taskList] of selectedTasks) {
+    const statuses = taskList.map((taskName) => {
+      const status = byTaskKey[`${packageName}#${taskName}`];
+      if (status === undefined) {
+        throw new Error(`Turbo did not report ${packageName}#${taskName}`);
+      }
+      return status;
+    });
+    byPackage[packageName] = statuses.every((status) => status === "HIT")
+      ? "HIT"
+      : (statuses.find((status) => status !== "HIT") ?? "UNKNOWN");
+  }
+  return byPackage;
+}
+
 async function taskCacheStatuses(
-  selectedTasks: ReadonlyMap<string, string>,
-): Promise<TaskCache> {
+  selectedTasks: ReadonlyMap<string, readonly PlaywrightTask[]>,
+): Promise<{
+  readonly byPackage: TaskCache;
+  readonly byTaskKey: TaskCache;
+}> {
   const summary = await playwrightTurboSummary();
   const tasks = summary["tasks"];
   if (!Array.isArray(tasks)) {
     throw new TypeError("Playwright Turbo summary tasks must be an array");
   }
-  const statuses: TaskCache = {};
+  const byTaskKey: TaskCache = {};
   for (const raw of tasks) {
-    const task = asRecord(raw);
-    if (task === null) continue;
-    const packageName = task["package"];
-    if (
-      typeof packageName !== "string" ||
-      selectedTasks.get(packageName) !== task["task"]
-    ) {
-      continue;
-    }
-    const cache = asRecord(task["cache"]);
-    if (cache === null) {
-      statuses[packageName] = "UNKNOWN";
-      continue;
-    }
-    const status = cache["status"];
-    statuses[packageName] = typeof status === "string" ? status : "UNKNOWN";
-  }
-  for (const [packageName, taskName] of selectedTasks) {
-    if (statuses[packageName] === undefined) {
-      throw new Error(`Turbo did not report ${packageName}#${taskName}`);
+    const entry = readTaskCacheEntry(raw, selectedTasks);
+    if (entry !== null) {
+      byTaskKey[entry[0]] = entry[1];
     }
   }
-  return statuses;
+  return {
+    byPackage: aggregatePackageCache(selectedTasks, byTaskKey),
+    byTaskKey,
+  };
+}
+
+async function installPlaywrightDependencies(
+  selectedPackages: readonly string[],
+): Promise<number> {
+  const installFilters = new Set([
+    "@shepherdjerred/monorepo",
+    "@shepherdjerred/root-scripts",
+    ...selectedPackages,
+    ...additionalPlaywrightInstallFilters(selectedPackages),
+  ]);
+  if (selectedPackages.some((name) => name.startsWith("@scout-for-lol/"))) {
+    installFilters.add("scout-for-lol");
+  }
+  return run([
+    "ci/scripts/bun-install.sh",
+    "--frozen-lockfile",
+    ...[...installFilters].flatMap((name) => ["--filter", name]),
+  ]);
+}
+
+async function assertExecutedBrowserReports(
+  selectedTasks: ReadonlyMap<string, readonly PlaywrightTask[]>,
+  byTaskKey: TaskCache,
+): Promise<void> {
+  for (const target of PLAYWRIGHT_TARGETS) {
+    const tasks = selectedTasks.get(target.package);
+    if (tasks === undefined) continue;
+    for (const task of tasks) {
+      if (byTaskKey[`${target.package}#${task}`] === "HIT") continue;
+      const filename = playwrightReportFilename(task);
+      const report = `.ci-reports/junit/${target.reportDirectory}/${filename}`;
+      if (!(await Bun.file(report).exists()) || Bun.file(report).size === 0) {
+        throw new Error(
+          `${target.package} (${task}) executed without a non-empty JUnit report (${filename})`,
+        );
+      }
+    }
+  }
 }
 
 async function writeReport(options: {
@@ -222,20 +298,7 @@ async function main(args: readonly string[]): Promise<number> {
   console.log(`Browser E2E targets: ${selectedPackages.join(", ")}`);
   await rm(".ci-reports", { recursive: true, force: true });
 
-  const installFilters = new Set([
-    "@shepherdjerred/monorepo",
-    "@shepherdjerred/root-scripts",
-    ...selectedPackages,
-    ...additionalPlaywrightInstallFilters(selectedPackages),
-  ]);
-  if (selectedPackages.some((name) => name.startsWith("@scout-for-lol/"))) {
-    installFilters.add("scout-for-lol");
-  }
-  const installStatus = await run([
-    "ci/scripts/bun-install.sh",
-    "--frozen-lockfile",
-    ...[...installFilters].flatMap((name) => ["--filter", name]),
-  ]);
+  const installStatus = await installPlaywrightDependencies(selectedPackages);
   if (installStatus !== 0) return installStatus;
 
   // The root scripts also publish the selection/timing record on an empty
@@ -267,10 +330,11 @@ async function main(args: readonly string[]): Promise<number> {
   const selectedTasks = new Map(
     context.selection.targets.map((target) => [
       target.package,
-      playwrightTask(target),
+      playwrightTasks(target),
     ]),
   );
-  // One Turbo run covers both tasks: a package only defines the one it uses.
+  // One Turbo run covers both tasks; packages with both (e.g. alert-dashboard)
+  // write separate playwright.xml and vitest-browser.xml reports.
   const e2eStatus = await run([
     "bun",
     "x",
@@ -287,18 +351,9 @@ async function main(args: readonly string[]): Promise<number> {
   ]);
   if (e2eStatus !== 0) return e2eStatus;
 
-  const cache = await taskCacheStatuses(selectedTasks);
-  for (const target of PLAYWRIGHT_TARGETS) {
-    if (!selectedTasks.has(target.package) || cache[target.package] === "HIT") {
-      continue;
-    }
-    const report = `.ci-reports/junit/${target.reportDirectory}/playwright.xml`;
-    if (!(await Bun.file(report).exists()) || Bun.file(report).size === 0) {
-      throw new Error(
-        `${target.package} executed without a non-empty Playwright JUnit report`,
-      );
-    }
-  }
+  const { byPackage: cache, byTaskKey } =
+    await taskCacheStatuses(selectedTasks);
+  await assertExecutedBrowserReports(selectedTasks, byTaskKey);
   await writeReport({ ...context, cache });
 
   for (const command of [
