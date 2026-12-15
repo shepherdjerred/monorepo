@@ -71,7 +71,7 @@
     "discord.js-selfbot-v13": "^3.7",
     "ink": "8.0.0",
     "react": "19.3.1",
-    "react-devtools-core": "6.1.5",
+    "react-devtools-core": "8.0.0",
     "zod": "^4.4.3",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
