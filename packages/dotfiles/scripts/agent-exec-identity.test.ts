@@ -467,7 +467,7 @@ test("caches AGENT_HARNESS_VERSION by binary mtime and never fails launch when -
   expect(failingRun.env["AGENT_HARNESS_VERSION"]).toBe("");
 });
 
-test("harness hook configs wire toolkit agent identity-hook without breaking Codex theme restart", async () => {
+test("harness hook configs wire Toolkit and Herdr session identity", async () => {
   const dotfilesRoot = path.resolve(import.meta.dir, "..");
 
   const claudeSettings = z
@@ -550,7 +550,7 @@ test("harness hook configs wire toolkit agent identity-hook without breaking Cod
     .parse(
       Bun.TOML.parse(
         await Bun.file(
-          path.join(dotfilesRoot, "private_dot_codex/private_config.toml"),
+          path.join(dotfilesRoot, "agent-policy/codex-hooks.toml"),
         ).text(),
       ),
     );

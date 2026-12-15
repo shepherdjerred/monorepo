@@ -141,7 +141,7 @@ configure-gcx.sh
 Library/Application Support/temporalio
 # Coding-workflow helpers; ~/bin keeps only the theme sync.
 bin/chezmoi_watchman.sh
-bin/codex_theme_restart_*.ts
+bin/codex_theme_restart_identity.ts
 bin/git_cleanup
 bin/git_cleanup*.ts
 bin/herdr-new-worktree
@@ -149,8 +149,6 @@ bin/herdr_new_worktree*.ts
 bin/herdr-worktree-pool
 bin/herdr_worktree_pool*.ts
 Library/LaunchAgents/com.jerred.herdr-worktree-pool.plist
-bin/restart-codex-panes
-bin/restart_codex_panes.ts
 bin/update.ts
 bin/write_brewfile.sh
 .config/lvim

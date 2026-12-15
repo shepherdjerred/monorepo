@@ -141,15 +141,9 @@ foreach ($agent in $agentBypass.Keys) {
     if (-not (Get-Command $agent -CommandType Application -ErrorAction SilentlyContinue)) { continue }
     $bypass = $agentBypass[$agent]
     if ($agent -eq 'codex') {
-        # Herdr requires --no-daemon so Codex runs its commands inside hc, and a
-        # running Codex never follows the light/dark switch (openai/codex#45163),
-        # so each launch picks the matching theme. Neither is a bypass flag, so
-        # both survive AGENT_SAFE=1.
+        # Keep Codex commands inside hc even under AGENT_SAFE=1.
         $body = {
-            $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme
-            $theme = if ($light -eq 0) { 'catppuccin-mocha' } else { 'catppuccin-latte' }
             $extra = @(if ($args -notcontains '--no-daemon') { '--no-daemon' }) + @(
-                '-c', "tui.theme=`"$theme`"",
                 '-c', 'features.memories=false',
                 '-c', 'memories.generate_memories=false',
                 '-c', 'memories.use_memories=false',

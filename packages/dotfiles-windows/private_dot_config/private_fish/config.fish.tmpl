@@ -223,17 +223,11 @@ command -q muse; and function muse --wraps muse
       __agent_exec muse --yolo --disable-sandbox -- -c "tui.theme=\"$theme\"" $argv
   end
 end
-# Herdr requires --no-daemon, and a running Codex never follows the light/dark
-# switch (openai/codex#45163), so each launch picks the matching theme. Neither
-# is a bypass flag, so both survive AGENT_SAFE=1.
+# Keep Codex commands inside hc even under AGENT_SAFE=1.
 command -q codex; and function codex --wraps codex
-  set -l theme catppuccin-latte
-  test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
-  and set theme catppuccin-mocha
   set -l no_daemon --no-daemon
   contains -- --no-daemon $argv; and set no_daemon
   __agent_exec codex --dangerously-bypass-approvals-and-sandbox -- $no_daemon \
-    -c "tui.theme=\"$theme\"" \
     -c features.memories=false \
     -c memories.generate_memories=false \
     -c memories.use_memories=false \
