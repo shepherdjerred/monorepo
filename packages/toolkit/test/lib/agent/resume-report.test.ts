@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { resumeArgv, supportsResume } from "#lib/agent/resume-command.ts";
 import {
   chooseOwnSession,
   encodeResumeFrame,
@@ -13,9 +14,7 @@ import {
   resolveFromIdentityRecord,
   resolveGrok,
   resolveMuse,
-  resumeArgv,
   runResumeReportLoop,
-  supportsResume,
   type ResolveContext,
   type ResumeReportDeps,
 } from "#lib/agent/resume-report.ts";
@@ -111,6 +110,22 @@ describe("resumeArgv", () => {
     expect(resumeArgv("claude", "a b", "/h")).toBeNull();
     expect(resumeArgv("claude", "--x;rm", "/h")).toBeNull();
     expect(resumeArgv("codex", "--last", "/h")).toBeNull();
+  });
+
+  test("recovers via the PowerShell profile and retains safe mode", () => {
+    const home = String.raw`C:\Users\u`;
+    expect(resumeArgv("codex", "abc-1", home, { safeMode: true })).toEqual([
+      "pwsh.exe",
+      "-NoLogo",
+      "-Command",
+      "agent-safe codex resume 'abc-1'; exit $LASTEXITCODE",
+    ]);
+    expect(resumeArgv("claude", "01", home, { safeMode: false })?.[3]).toBe(
+      "claude --resume '01'; exit $LASTEXITCODE",
+    );
+    expect(
+      resumeArgv("codex", "abc';whoami", home, { safeMode: true }),
+    ).toBeNull();
   });
 });
 

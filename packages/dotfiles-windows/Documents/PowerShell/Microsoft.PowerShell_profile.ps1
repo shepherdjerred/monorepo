@@ -1,6 +1,6 @@
 # Coding-agent wrappers, the Windows counterpart of agent-exec in
-# packages/dotfiles/dot_local/share/agent-bin. Herdr starts its terminals in
-# this shell, so menu launches get the same behavior as a typed command.
+# packages/dotfiles/dot_local/share/agent-bin. Herdr starts new terminals in
+# this shell so typed and menu launches get the same behavior and can recover.
 # Mirrored by the fish functions in config.fish.tmpl.
 #
 # - Agents use their subscription login: direct provider API keys and the
@@ -62,6 +62,44 @@ function Get-AgentSafeFlags {
     }
 }
 
+function Stop-AgentResumeReporter {
+    param([Diagnostics.Process]$Reporter)
+    if (-not $Reporter) { return }
+    try {
+        if (-not $Reporter.HasExited) { $Reporter.Kill() }
+    } catch [InvalidOperationException] {
+        # The reporter can exit between the liveness check and Kill().
+    } finally {
+        $Reporter.Dispose()
+    }
+}
+
+function Start-AgentResumeReporter {
+    param([string]$Name, [object[]]$Arguments)
+    $toolkit = Get-Command toolkit.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $toolkit) { return }
+    $start = [Diagnostics.ProcessStartInfo]::new($toolkit.Source)
+    $start.WorkingDirectory = $PWD.ProviderPath
+    $start.UseShellExecute = $false
+    # Keep stdout attached to this ConPTY so the OSC frame reaches Herdr.
+    $start.RedirectStandardInput = $true
+    $start.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
+    foreach ($argument in @('agent', 'resume-report', '--pid', [string]$PID, '--name', $Name, '--windows-wrapper')) {
+        $start.ArgumentList.Add($argument)
+    }
+    $reporter = $null
+    try {
+        $reporter = [Diagnostics.Process]::Start($start)
+        # Agent arguments may include the opening prompt. Do not repeat them in the reporter's argv.
+        $reporter.StandardInput.Write((ConvertTo-Json -Compress -InputObject @($Arguments | ForEach-Object { [string]$_ })))
+        $reporter.StandardInput.Close()
+        return $reporter
+    } catch {
+        Stop-AgentResumeReporter $reporter
+        Write-Verbose 'Herdr resume reporter failed to start.'
+    }
+}
+
 function Invoke-AgentCli {
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -109,13 +147,16 @@ function Invoke-AgentCli {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
         [Environment]::SetEnvironmentVariable($key, $set[$key], 'Process')
     }
+    $reporter = $null
     try {
         if ($hc) {
             try { & $hc.Source label $terminal "sj.usage.launch=$env:AGENT_LAUNCH_ID" 'sj.usage.pid=' "sj.usage.provider=$env:HERDR_AGENT_USAGE_PROVIDER" *> $null } catch { }
+            if ($env:OSC7577_TOKEN) { $reporter = Start-AgentResumeReporter -Name $Name -Arguments $Arguments }
         }
         & $exe @flags @safeFlags @Extra @Arguments
     } finally {
         $agentExitCode = $LASTEXITCODE
+        Stop-AgentResumeReporter $reporter
         if ($hc) {
             try { & $hc.Source label $terminal 'sj.usage.launch=' 'sj.usage.pid=' 'sj.usage.provider=' *> $null } catch { }
             $global:LASTEXITCODE = $agentExitCode
