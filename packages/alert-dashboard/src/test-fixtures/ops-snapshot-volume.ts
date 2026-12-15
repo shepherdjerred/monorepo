@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/ops-model/snapshot.ts";
 
 import { ago, buildFixtureIngest } from "#test-fixtures/ops-snapshot";
+import { fixtureApiSpendSignals } from "#test-fixtures/ops-snapshot-ai";
 import {
   MONOREPO_URL,
   logsLink,
@@ -307,7 +308,7 @@ function quotaSignals(
 const AI_MONTH_TO_DATE_USD = 71.4;
 const AI_PROJECTED_USD = 118.2;
 
-function aiSpendSignals(): SignalInput[] {
+function aiSpendSignals(now: Temporal.Instant): SignalInput[] {
   const tools = [
     ["claude", 412.37],
     ["codex", 188.02],
@@ -316,25 +317,15 @@ function aiSpendSignals(): SignalInput[] {
     ["kimi", 3.94],
   ] as const;
   return [
+    ...fixtureApiSpendSignals(now),
     {
       id: "ai:budget",
       source: "ai",
       section: "ai",
       kind: "budget",
       severity: "warning",
-      needsMe: false,
-      title: `API spend is on track for $${AI_PROJECTED_USD.toFixed(0)} against a $100 budget`,
-      attributes: {
-        monthToDateUsd: AI_MONTH_TO_DATE_USD,
-        projectedUsd: AI_PROJECTED_USD,
-        budgetUsd: 100,
-      },
-      links: [
-        metricsLink(
-          "Cluster LLM spend",
-          'sum(increase(llm_cost_usd_total{type="catalog"}[1d]))',
-        ),
-      ],
+      needsMe: true,
+      title: "Paid API charges total $42.00 of $50 this month",
     },
     {
       id: "ai:provider-billed-today",
@@ -385,7 +376,7 @@ export function volumeOpsIngest(
       ...errorSignals(now),
       ...productSignals(),
       ...quotaSignals(now, variant),
-      ...aiSpendSignals(),
+      ...aiSpendSignals(now),
       ...restoreSignals(now, variant),
       ...capacitySignals(),
       ...scheduleSignals(now),

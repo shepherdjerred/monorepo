@@ -93,14 +93,24 @@ export function volumeMetrics(readings: VolumeReadings): FixtureMetric[] {
     ]),
     ...placed("ai", "ai", [
       [
+        m.aiCodexApiKeyEstimateUsd,
+        "API-key Codex estimate (MTD)",
+        reading(19.95, "ok", "usd"),
+      ],
+      [
+        m.aiPaidTopUpsUsd,
+        "Paid API charges (MTD)",
+        reading(42, "warning", "usd"),
+      ],
+      [
         m.aiCostMonthToDateUsd,
-        "API spend (MTD)",
+        "Catalog-priced usage (MTD)",
         reading(readings.aiMonthToDateUsd, "ok", "usd"),
       ],
       [
         m.aiCostProjectedUsd,
-        "Projected month",
-        reading(readings.aiProjectedUsd, "warning", "usd"),
+        "Catalog-priced month projection",
+        reading(readings.aiProjectedUsd, "ok", "usd"),
       ],
       [m.aiTokens24h, "Tokens (24h)", reading(412_800_000, "ok", "tokens")],
       [

@@ -42,6 +42,7 @@ export type CodexTraceOptions = {
   model: string;
   /** Runtime identity. Historical CLI readers use `codex_cli`; SDK callers use `codex_sdk`. */
   system?: "codex_cli" | "codex_sdk" | undefined;
+  credentialKind?: "openai-api-key" | "chatgpt-subscription" | undefined;
   /**
    * Span-name prefix: spans are named `<prefix>.run`, `<prefix>.turn`,
    * `<prefix>.tool`. Defaults to `codex.agent`.
@@ -335,6 +336,17 @@ function recordCodexMetrics(input: {
         });
   if (cost !== undefined) {
     metrics.cost.inc({ ...labels, type: "catalog" }, cost);
+    if (options.credentialKind !== undefined) {
+      metrics.codexCatalogCost.inc(
+        {
+          service: labels.service,
+          workload: labels.workload,
+          model: labels.model,
+          credential_kind: options.credentialKind,
+        },
+        cost,
+      );
+    }
   }
 }
 

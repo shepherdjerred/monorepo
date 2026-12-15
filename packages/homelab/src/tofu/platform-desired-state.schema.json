@@ -178,6 +178,7 @@
       "required": [
         "$schema",
         "platform",
+        "anthropic_federation_manage_workspace_spend_limits",
         "anthropic_federation_workspaces",
         "anthropic_federation_issuer",
         "anthropic_federation_workloads"
@@ -188,6 +189,10 @@
         },
         "platform": {
           "const": "anthropic-federation"
+        },
+        "anthropic_federation_manage_workspace_spend_limits": {
+          "type": "boolean",
+          "description": "Use the Anthropic spend-limit API after verifying Claude Console early access for this organization"
         },
         "anthropic_federation_workspaces": {
           "$ref": "#/$defs/anthropicFederationWorkspaceMap"
@@ -336,6 +341,15 @@
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "key_scopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^api\\.[a-z_.]+\\.(?:read|write|request)$"
+            }
           },
           "onepassword_targets": {
             "type": "array",
@@ -747,10 +761,15 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["project_spend_limit_key", "api_key_id"],
+        "required": ["project_spend_limit_key"],
+        "oneOf": [
+          { "required": ["api_key_id"] },
+          { "required": ["service_account_key"] }
+        ],
         "properties": {
           "project_spend_limit_key": { "type": "string", "minLength": 1 },
-          "api_key_id": { "type": "string", "minLength": 1 }
+          "api_key_id": { "type": "string", "minLength": 1 },
+          "service_account_key": { "type": "string", "minLength": 1 }
         }
       }
     },
@@ -1202,11 +1221,15 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name"],
+        "required": ["name", "monthly_spend_limit_cents"],
         "properties": {
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "monthly_spend_limit_cents": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
           }
         }
       }
@@ -1251,6 +1274,7 @@
         "required": [
           "workspace_key",
           "namespace",
+          "kubernetes_service_account",
           "token_lifetime_seconds",
           "onepassword_item_title"
         ],
@@ -1261,7 +1285,14 @@
           },
           "namespace": {
             "type": "string",
-            "minLength": 1
+            "maxLength": 63,
+            "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+          },
+          "kubernetes_service_account": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+            "not": { "const": "default" }
           },
           "token_lifetime_seconds": {
             "type": "integer",

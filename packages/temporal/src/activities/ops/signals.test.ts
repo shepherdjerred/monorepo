@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { BugsinkIssue } from "@shepherdjerred/ops-clients/bugsink.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
-import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
+import { flagValueSchema } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import {
   mapAi,
   monthProgress,
@@ -275,9 +275,8 @@ describe("ai", () => {
     expect(monthToDateWindow(new Date("2026-10-01T00:00:10Z"))).toBe("60s");
   });
 
-  test("projects month-end spend and warns before the budget is spent", () => {
-    // 80% of the budget spent by the 24th projects past the budget at month end.
-    const spent = OPS_POLICY.monthlyApiBudgetUsd * 0.8;
+  test("projects catalog-priced usage without treating it as paid spend", () => {
+    const spent = 100;
     const result = mapAi(
       ai({
         clusterMtd: [sample(spent)],
@@ -303,7 +302,11 @@ describe("ai", () => {
       result.metrics.map((m) => [m.id, [m.value, m.severity]]),
     );
     expect(metrics["ai.cost.month_to_date_usd"]).toEqual([spent, "ok"]);
-    expect(metrics["ai.cost.projected_month_usd"]?.[1]).toBe("warning");
+    expect(metrics["ai.cost.projected_month_usd"]?.[1]).toBe("ok");
+    expect(metrics["ai.cash.top_ups_month_to_date_usd"]).toEqual([
+      null,
+      "unknown",
+    ]);
     expect(metrics["ai.tokens_24h"]).toEqual([1000, "ok"]);
     // 85% of a session window that resets in three hours clears by itself.
     expect(metrics["ai.quota.max_used_ratio"]).toEqual([0.85, "info"]);
@@ -314,11 +317,7 @@ describe("ai", () => {
       usedRatio: 0.85,
       resetsAt: "2026-09-24T15:00:00.000Z",
     });
-    expect(result.signals.map((s) => [s.id, s.severity])).toEqual([
-      ["ai:quota:anthropic:5h", "info"],
-      ["ai:budget", "warning"],
-      ["ai:tool-cost:claude-code", "ok"],
-    ]);
+    expect(result.signals.some((s) => s.id === "ai:budget")).toBe(false);
   });
 
   test("no token series at all is null, not zero", () => {
@@ -326,28 +325,147 @@ describe("ai", () => {
     expect(
       result.metrics.find((m) => m.id === "ai.tokens_24h")?.value,
     ).toBeNull();
-    expect(result.signals).toEqual([]);
+    expect(
+      result.signals.every((signal) => signal.severity === "unknown"),
+    ).toBe(true);
   });
 
-  test("counts external provider-billed MTD spend against the monthly API budget", () => {
-    const over = OPS_POLICY.monthlyApiBudgetUsd + 50;
+  test("an expired grant is stale even if verified recently; missing renewal dates are supported", () => {
+    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
+      JSON.stringify({
+        receiptsReconciledAt: now.toISOString(),
+        credits: {
+          openai: {
+            balanceCents: 2000,
+            verifiedAt: hoursAgo(1),
+            expiresAt: now.toISOString(),
+          },
+          anthropic: { balanceCents: 0, verifiedAt: hoursAgo(1) },
+        },
+        receipts: [],
+      }),
+    );
+    const result = mapAi(ai({}), now, ledger);
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(signals.get("ai:api-credit:openai")).toMatchObject({
+      severity: "unknown",
+      attributes: { expiresAt: now.toISOString(), stale: true },
+    });
+    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
+      severity: "warning",
+      attributes: { balanceUsd: 0 },
+    });
+  });
+
+  test("counts paid charges across providers in the UTC month", () => {
+    const receipt = {
+      provider: "openai" as const,
+      transactionId: "r1",
+      purchasedAt: "2026-09-01T00:00:00Z",
+      amountCents: 2100,
+    };
+    const ledger = {
+      receiptsReconciledAt: now.toISOString(),
+      credits: {
+        openai: {
+          balanceCents: 0,
+          verifiedAt: hoursAgo(1),
+          renewsAt: "2026-10-12T00:00:00Z",
+        },
+        anthropic: {
+          balanceCents: 4300,
+          verifiedAt: hoursAgo(25),
+          renewsAt: "2026-10-03T00:00:00Z",
+        },
+      },
+      receipts: [
+        receipt,
+        { ...receipt, provider: "anthropic" as const },
+        {
+          ...receipt,
+          provider: "other" as const,
+          transactionId: "other-provider-charge-1",
+          amountCents: 900,
+        },
+        {
+          ...receipt,
+          transactionId: "r2",
+          purchasedAt: "2026-08-31T23:59:59Z",
+        },
+      ],
+    };
     const result = mapAi(
       ai({
         clusterMtd: [sample(1.5)],
         billedMtd: [
-          sample(over, { provider: "anthropic", account: "default" }),
+          sample(225, { provider: "anthropic", account: "default" }),
+          sample(12.5, {
+            provider: "openai",
+            account: "Temporal / renovate-enrichment",
+          }),
+        ],
+        billedFreshness: [
+          sample(Date.parse(hoursAgo(0.25)) / 1000, { provider: "openai" }),
+          sample(Date.parse(hoursAgo(3)) / 1000, { provider: "anthropic" }),
+        ],
+        projectCaps: [
+          sample(30, {
+            provider: "openai",
+            account: "Temporal / renovate-enrichment",
+          }),
         ],
         billed7d: [sample(72.5, { provider: "anthropic", account: "default" })],
       }),
       now,
+      flagValueSchema("temporal-api-credit-ledger").parse(
+        JSON.stringify(ledger),
+      ),
     );
     expect(
-      result.metrics.find((m) => m.id === "ai.cost.month_to_date_usd"),
-    ).toMatchObject({ value: over, severity: "error" });
-    expect(result.signals.map((s) => [s.id, s.severity])).toEqual([
-      ["ai:budget", "error"],
-      ["ai:provider-billed-7d:anthropic:default", "info"],
-    ]);
+      result.metrics.find((m) => m.id === "ai.cash.top_ups_month_to_date_usd"),
+    ).toMatchObject({ value: 51, severity: "error" });
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(signals.get("ai:api-credit:openai")).toMatchObject({
+      severity: "warning",
+      attributes: { balanceUsd: 0 },
+    });
+    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
+      severity: "unknown",
+      attributes: { stale: true },
+    });
+    expect(
+      signals.get("ai:api-credit:anthropic")?.attributes,
+    ).not.toHaveProperty("balanceUsd");
+    expect(signals.get("ai:api-provider-spend:anthropic")).toMatchObject({
+      severity: "unknown",
+    });
+    expect(
+      signals.get("ai:api-project-spend:openai:Temporal / renovate-enrichment")
+        ?.attributes,
+    ).toEqual({ provider: "openai", monthToDateUsd: 12.5, capUsd: 30 });
+    expect(signals.get("ai:budget")).toMatchObject({
+      severity: "error",
+      needsMe: true,
+    });
+    expect(
+      flagValueSchema("temporal-api-credit-ledger").safeParse(
+        JSON.stringify({ ...ledger, receipts: [receipt, receipt] }),
+      ).success,
+    ).toBe(false);
+    const afterRollover = mapAi(
+      ai({}),
+      new Date("2026-10-01T00:00:00Z"),
+      ledger,
+    );
+    expect(
+      afterRollover.metrics.find(
+        (m) => m.id === "ai.cash.top_ups_month_to_date_usd",
+      )?.value,
+    ).toBeNull();
   });
 });
 
@@ -389,7 +507,9 @@ function quotaResult(...windows: readonly QuotaSamples[]) {
   );
   const max = result.metrics.find((m) => m.id === "ai.quota.max_used_ratio");
   return {
-    signals: result.signals.map((s) => [s.id, s.severity, s.title]),
+    signals: result.signals
+      .filter((s) => s.kind === "quota-window")
+      .map((s) => [s.id, s.severity, s.title]),
     metric: [max?.value, max?.severity],
   };
 }
@@ -428,7 +548,9 @@ describe("ai quota windows", () => {
       ),
       now,
     );
-    expect(result.signals).toMatchObject([
+    expect(
+      result.signals.filter((s) => s.kind === "quota-window"),
+    ).toMatchObject([
       {
         id: "ai:quota:claude:5h",
         kind: "quota-window",

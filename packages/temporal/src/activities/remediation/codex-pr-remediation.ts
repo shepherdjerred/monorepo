@@ -16,9 +16,14 @@ import type {
 } from "#lib/agent-runner/contract.ts";
 import {
   AgentTurnExecutionError,
+  deferredProviderBudget,
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import {
+  requireOpenAiWorkloadKey,
+  type OpenAiWorkload,
+} from "#shared/agent/openai-workload-credentials.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
@@ -71,9 +76,18 @@ export type CodexPrVerificationResult<TExtra = undefined> = {
   extra?: TExtra;
 };
 
+const REMEDIATION_WORKLOADS = {
+  "deps-summary-remediation": "deps-summary",
+  "link-rot-remediation": "link-rot-remediation",
+  "main-vuln-remediation": "main-vuln-remediation",
+  "renovate-bundle": "renovate-proposal",
+} as const satisfies Record<string, OpenAiWorkload>;
+
+type RemediationCallSite = keyof typeof REMEDIATION_WORKLOADS;
+
 export type RunCodexPrRemediationInput<TExtra = undefined> = {
   slug: string;
-  callSite: string;
+  callSite: RemediationCallSite;
   failureTypePrefix: string;
   prTitle: string;
   prWhy: string;
@@ -127,7 +141,7 @@ function safeHeartbeat(payload: Record<string, unknown>): void {
 export async function runRemediationCodexTurn(input: {
   repoDir: string;
   prompt: string;
-  callSite: string;
+  callSite: RemediationCallSite;
   failureTypePrefix: string;
   model: string;
   maxTurns: number;
@@ -136,13 +150,10 @@ export async function runRemediationCodexTurn(input: {
   sourceEnv: Readonly<Record<string, string | undefined>>;
 }): Promise<AgentTurnOutcome> {
   input.signal.throwIfAborted();
-  const openAiApiKey = providerCredentialsFromEnv(input.sourceEnv).openai
-    ?.apiKey;
-  if (openAiApiKey === undefined) {
-    throw new Error(
-      `OpenAI provider credentials are required for ${input.callSite} remediation`,
-    );
-  }
+  const openAiApiKey = requireOpenAiWorkloadKey(
+    REMEDIATION_WORKLOADS[input.callSite],
+    input.sourceEnv,
+  );
   const secretState = await createAgentTaskSecretTokenState(
     undefined,
     input.sourceEnv,
@@ -186,6 +197,8 @@ export async function runRemediationCodexTurn(input: {
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, input.failureTypePrefix);
     }
+    const budget = providerBudgetFailure(error);
+    if (budget !== undefined) throw deferredProviderBudget(budget);
     throw error;
   }
 }

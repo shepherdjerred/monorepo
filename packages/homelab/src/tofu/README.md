@@ -450,11 +450,20 @@ hard limits enforce the cap.
 ### Anthropic
 
 The pinned `ippontech/anthropic` provider manages workspaces, members, and
-imported API-key metadata. Its API-key resource is import-only and never returns
+imported API-key metadata. `anthropic/desired-state.json` records the monthly
+organization cap and the workspace caps for Hermes and developer desktop. The
+spend-limit API requires Claude Console early access. If the provider rejects
+account-level cap management, set the desired amounts in the Claude Console
+and verify them there before using a new workspace key.
+
+The provider's API-key resource is import-only and never returns
 secret material, so invitations and rotated key creation remain documented
 manual bootstrap steps. The committed key metadata records the existing
 1Password rotation unit, including a JSON path when needed, that receives a
-manually created replacement. Archived keys retain their ID, name, and status
+manually created replacement. Create a separate key inside each workspace,
+record its nonsecret metadata and vault handoff in `anthropic/desired-state.json`,
+and confirm usage is billed to its workspace before retiring its Default key.
+Archived keys retain their ID, name, and status
 without a vault rotation target. Destruction protection keeps this metadata
 managed even after the credential has been retired. To stop managing a key,
 remove it from desired state and forget it with `retire()` in the stack's
@@ -466,28 +475,33 @@ the `moved` plus `removed` pair; destroying it is blocked.
 The `anthropic-federation` stack registers the Talos cluster's service-account
 token issuer with inline JWKS, because the issuer is not publicly reachable. It
 creates one Anthropic service account and federation rule per workload, each
-matching `system:serviceaccount:<namespace>:*` and bound to that environment's
+matching `system:serviceaccount:<namespace>:<kubernetes_service_account>` and
+the `https://api.anthropic.com` token audience, and bound to that environment's
 workspace. Federated pods hold no Anthropic secret. The apply writes each
 workload's organization, rule, service account, and workspace IDs into a
 dedicated 1Password item named by its `onepassword_item_title`, which CDK8s
 syncs into the workload's namespace, so an apply needs no follow-up commit.
 
 The federation admin endpoints accept only an `org:admin` OAuth token, so this
-stack is operator-applied. Workspace spend limits are not exposed by the
-provider and are set in the Claude Console.
+stack is operator-applied. When changing the account name, release the pod
+identity first, confirm all callers use it, then apply the exact rule. Each
+workspace's `monthly_spend_limit_cents` defines its Claude Console cap. With
+verified spend-limit API access, `anthropic_federation_manage_workspace_spend_limits`
+adopts the cap on the same workspace object. Otherwise set and verify the cap
+in the Console.
 
 ### Google
 
-The `google` stack creates one project per workload with the Gemini API
-enabled, a role-less service account to bind the key to, and an alert-only
-Cloud Billing budget. It mints a Gemini API key bound to that account and
-restricted to the Gemini API, and writes it into a dedicated 1Password item
-named by the workload's `onepassword_item_title`. Bumping
-`gemini_key_revision` rotates the key: the replacement is created and handed
-off before the old one is deleted. The AI Studio spend cap has no API; the
-output `google_gemini_spend_caps` lists the value to set by hand. Without a
-GCP organization only a user can create projects, so this stack runs with the
-operator's Application Default Credentials. `google_billing_account_id` and
+The `google` stack creates one project per Gemini workload and environment.
+Each project has a Gemini-only authorization key bound to a role-less service
+account, request quotas, and Cloud Billing alerts on gross Gemini API spend.
+The stack writes the key to the workload's dedicated 1Password item. Bump
+`gemini_key_revision` to hand off the replacement before deleting the old key.
+
+Set and verify the cap from `google_gemini_spend_caps` in AI Studio before a
+new workload uses its key. The pinned Google provider only manages alerts.
+Without a GCP organization, the stack needs the operator's Application Default
+Credentials to create projects. `google_billing_account_id` and
 `google_quota_project_id` are unset until the billing account exists.
 
 Read-only plans use the `tofu-plan-reader` service account (see

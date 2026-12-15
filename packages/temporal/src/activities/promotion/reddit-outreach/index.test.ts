@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { initialPromotionState } from "#shared/promotion/model.ts";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 import type { PromotionTaskResult } from "#activities/promotion/publication/task-contract.ts";
@@ -493,6 +494,50 @@ describe("Reddit author contact", () => {
 });
 
 describe("Reddit reply execution", () => {
+  it.each([
+    { uncertain: false, status: "verified", outcome: "verified" },
+    { uncertain: true, status: "uncertain", outcome: "blocked" },
+  ])(
+    "returns a $status write before reporting a later budget failure",
+    async ({ uncertain, status, outcome }) => {
+      const test = harness(uncertain);
+      const budget = new ProviderBudgetExceeded("project_spend_limit_exceeded");
+      const result = await executeRedditOutreachReply({
+        ...test.input,
+        run: async (assignment) => {
+          try {
+            await test.input.run(assignment);
+          } catch (error) {
+            if (
+              !uncertain ||
+              !(error instanceof Error) ||
+              error.message !== "Submit response was lost"
+            )
+              throw error;
+          }
+          throw budget;
+        },
+      });
+      expect(result).toMatchObject({
+        postId: post.id,
+        status: outcome,
+        summary: budget.message,
+        providerBudget: budget,
+      });
+      expect(await readRedditReplyRecord(test.store, post.id)).toMatchObject({
+        status,
+        receiptUrl: uncertain ? null : `${post.url}request/comment123/`,
+      });
+      expect(
+        await executeRedditOutreachReply({
+          ...test.input,
+          occurrenceId: "retry",
+        }),
+      ).toMatchObject({ status: "duplicate" });
+      expect(test.runs()).toBe(1);
+    },
+  );
+
   it("publishes once, verifies a comment receipt, and suppresses subsequent sweeps", async () => {
     const test = harness();
     expect(await executeRedditOutreachReply(test.input)).toMatchObject({

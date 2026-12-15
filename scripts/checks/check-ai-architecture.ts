@@ -4,6 +4,10 @@ import path from "node:path";
 import { z } from "zod";
 
 import { run } from "../lib/run.ts";
+import {
+  isProviderCredentialWiringLine,
+  isProviderAdminEndpointLine,
+} from "./ai/provider-credential-wiring.ts";
 
 const RootPackageSchema = z.object({
   workspaces: z.array(z.string().min(1)),
@@ -93,6 +97,7 @@ const RULES: readonly ArchitectureRule[] = [
 ];
 
 const CHECK_IMPLEMENTATION_PATHS = new Set([
+  "scripts/checks/ai/provider-credential-wiring.ts",
   "scripts/checks/check-ai-architecture.ts",
   "scripts/checks/check-ai-architecture.test.ts",
 ]);
@@ -346,6 +351,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     inLlmRuntime,
     isLocalBootstrapFile,
     isTestOrFixture,
+    isProviderCredentialWiringLine,
     inSet(PROVIDER_CREDENTIAL_WIRING_PATHS),
     inSet(CODEX_AND_RELEASE_CREDENTIAL_PATHS),
     isPath(PR_FLEET_CREDENTIAL_REDACTION_PATH),
@@ -364,8 +370,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
   ],
   "legacy-agent-sdk": [isTestOrFixture, inSet(DURABLE_AGENT_CLAUDE_SDK_PATHS)],
   "direct-provider-endpoint": [
-    // Brim's billing file is allowed line by line, only for the two billing
-    // URLs; every other exemption names a whole reviewed file.
+    // Brim may use exactly its two billing URLs.
     (filePath, source) =>
       filePath === BRIM_API_BILLING_ENDPOINTS &&
       brimBillingLineIsAllowed(source),
@@ -376,6 +381,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     inSet(LLM_BILLING_RECONCILIATION_PATHS),
     isPath(HERDR_WORKTREE_NAMING_PATH),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
+    isProviderAdminEndpointLine,
     inSet(OPENAI_NATIVE_VOICE_AUDIO_PATHS),
   ],
   "agent-cli-dependency": [

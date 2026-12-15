@@ -1,6 +1,18 @@
 import { z } from "zod";
 import {
+  anthropicDesiredState,
+  anthropicFederationDesiredState,
+} from "./anthropic-desired-state.ts";
+import {
+  nonEmptyString,
+  onePasswordItemTitle,
+  optionalNonEmptyString,
+  resourceMap,
+  schemaReference,
+} from "./platform-desired-state-fields.ts";
+import {
   openAiApiKeySpendLimit,
+  openAiKeyScopes,
   openAiProjectSpendAlert,
   openAiProjectSpendLimit,
   openAiSpendAlert,
@@ -18,15 +30,6 @@ export type PlatformStack =
   | "discord"
   | "cloudflare-tokens";
 
-const SCHEMA_REFERENCE = "../platform-desired-state.schema.json";
-const nonEmptyString = z.string().min(1);
-const optionalNonEmptyString = nonEmptyString.optional();
-const resourceMap = <SCHEMA extends z.ZodType>(schema: SCHEMA) =>
-  z.record(nonEmptyString, schema);
-const schemaReference = z.literal(SCHEMA_REFERENCE);
-// OpenTofu creates these 1Password items and CDK8s references them by title,
-// so the title is the contract between the two and lives here once.
-const onePasswordItemTitle = z.string().regex(/^[a-z0-9][a-z0-9-]{2,62}$/u);
 const onePasswordTarget = z.strictObject({
   vault_item_id: nonEmptyString,
   vault_field: nonEmptyString,
@@ -52,6 +55,7 @@ const openAiProject = z.strictObject({
 const openAiServiceAccount = z.strictObject({
   project_key: nonEmptyString,
   name: nonEmptyString,
+  key_scopes: openAiKeyScopes.optional(),
   onepassword_targets: z.array(onePasswordTarget).min(1),
 });
 const openAiOrganizationUser = z.strictObject({
@@ -162,75 +166,6 @@ const openAiDesiredState = z
   })
   .superRefine(validateOpenAiKeyLimits);
 
-const anthropicCentAmount = z
-  .string()
-  .regex(
-    /^\d+$/u,
-    "Anthropic spend limit amount must be a non-negative integer cent string",
-  );
-
-const anthropicDesiredState = z
-  .strictObject({
-    $schema: schemaReference,
-    platform: z.literal("anthropic"),
-    anthropic_workspaces: resourceMap(
-      z.strictObject({
-        name: nonEmptyString,
-        workspace_id: optionalNonEmptyString,
-      }),
-    ),
-    anthropic_api_keys: resourceMap(
-      z.discriminatedUnion("status", [
-        z.strictObject({
-          api_key_id: nonEmptyString,
-          name: nonEmptyString,
-          status: z.enum(["active", "inactive"]),
-          vault_item_id: nonEmptyString,
-          vault_field: nonEmptyString,
-          vault_json_path: optionalNonEmptyString,
-        }),
-        z.strictObject({
-          api_key_id: nonEmptyString,
-          name: nonEmptyString,
-          status: z.literal("archived"),
-        }),
-      ]),
-    ),
-    anthropic_workspace_members: resourceMap(
-      z.strictObject({
-        workspace_key: nonEmptyString,
-        user_id: nonEmptyString,
-        workspace_role: nonEmptyString,
-      }),
-    ),
-    anthropic_organization_spend_limits: resourceMap(
-      z.strictObject({
-        amount: anthropicCentAmount,
-        period: z.literal("monthly").default("monthly"),
-      }),
-    ).default({}),
-    anthropic_workspace_spend_limits: resourceMap(
-      z.strictObject({
-        workspace_key: nonEmptyString,
-        amount: anthropicCentAmount,
-        period: z.literal("monthly").default("monthly"),
-      }),
-    ).default({}),
-  })
-  .superRefine((state, ctx) => {
-    for (const [key, limit] of Object.entries(
-      state.anthropic_workspace_spend_limits,
-    )) {
-      if (!Object.hasOwn(state.anthropic_workspaces, limit.workspace_key)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["anthropic_workspace_spend_limits", key, "workspace_key"],
-          message: `Unknown Anthropic workspace key "${limit.workspace_key}"`,
-        });
-      }
-    }
-  });
-
 const DISCORD_BOTS = [
   "starlight-beta",
   "starlight-prod",
@@ -269,32 +204,6 @@ const discordDesiredState = z.strictObject({
         });
       }
     }),
-});
-
-const anthropicFederationDesiredState = z.strictObject({
-  $schema: schemaReference,
-  platform: z.literal("anthropic-federation"),
-  anthropic_federation_workspaces: resourceMap(
-    z.strictObject({ name: nonEmptyString }),
-  ),
-  anthropic_federation_issuer: z.strictObject({
-    name: z.string().regex(/^[a-z0-9-]+$/u),
-    issuer_url: z.string().startsWith("https://"),
-    jwks_keys_json: nonEmptyString,
-    max_jwt_lifetime_seconds: z.number().int().min(60).max(176_400),
-  }),
-  anthropic_federation_workloads: resourceMap(
-    z.strictObject({
-      workspace_key: nonEmptyString,
-      namespace: nonEmptyString,
-      // Anthropic caps a minted token at twice the remaining assertion
-      // lifetime, and projected tokens live 600s, so more than 1200 is never
-      // honoured.
-      token_lifetime_seconds: z.number().int().min(60).max(1200),
-      // The item OpenTofu writes the workload's federation identifiers into.
-      onepassword_item_title: onePasswordItemTitle,
-    }),
-  ),
 });
 
 const googleWebInsights = z.strictObject({
@@ -455,8 +364,17 @@ export function collectOnePasswordTargets(
 export type LlmCredentialItems = {
   /** Workload key to the item holding its GEMINI_API_KEY. */
   readonly gemini: Readonly<Record<string, string>>;
-  /** Workload key to the item holding its Anthropic federation identifiers. */
-  readonly anthropicFederation: Readonly<Record<string, string>>;
+  /** Workload key to its Anthropic identity and the item holding its identifiers. */
+  readonly anthropicFederation: Readonly<
+    Record<
+      string,
+      {
+        readonly namespace: string;
+        readonly kubernetes_service_account: string;
+        readonly onepassword_item_title: string;
+      }
+    >
+  >;
 };
 
 function titlesByWorkload(
@@ -483,9 +401,7 @@ export function loadLlmCredentialItems(): LlmCredentialItems {
   );
   return {
     gemini: titlesByWorkload(google.google_workloads),
-    anthropicFederation: titlesByWorkload(
-      federation.anthropic_federation_workloads,
-    ),
+    anthropicFederation: federation.anthropic_federation_workloads,
   };
 }
 

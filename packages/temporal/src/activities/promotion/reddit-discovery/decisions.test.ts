@@ -4,6 +4,7 @@ import {
   DecisionWireResponseSchema,
   StructuredOutputUsageError,
 } from "@shepherdjerred/llm-runtime";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import {
   DECISIONS_MODEL,
   REDDIT_DECISION_QUESTIONS,
@@ -496,6 +497,30 @@ describe("Decisions HTTP adapter", () => {
     },
   );
 
+  it("reports an exhausted project budget separately from a rate limit", async () => {
+    let calls = 0;
+    const decision = judgeRedditRequest(input(), {
+      credentials: { openai: { apiKey: "fixture-key" } },
+      fetcher: async () => {
+        calls += 1;
+        return Response.json(
+          {
+            error: {
+              code: "project_spend_limit_exceeded",
+              message: "fixture-key",
+            },
+          },
+          { status: 429 },
+        );
+      },
+    });
+    await expect(decision).rejects.toMatchObject({
+      code: "project_spend_limit_exceeded",
+      message: "OpenAI budget unavailable (project_spend_limit_exceeded)",
+    });
+    expect(calls).toBe(1);
+  });
+
   it.each([
     { answers: null },
     { answers: [predicate("strong_main_match", 2)] },
@@ -526,17 +551,18 @@ describe("Decisions HTTP adapter", () => {
                 message: "private account diagnostic",
               },
             },
-            { status: 429 },
+            {
+              status: 429,
+              headers: { "retry-after": "Wed, 25 Nov 2026 18:00:00 GMT" },
+            },
           ),
         ),
     });
-    await expect(action).rejects.toBeInstanceOf(DecisionRateLimit);
+    await expect(action).rejects.toBeInstanceOf(ProviderBudgetExceeded);
     await expect(action).rejects.toMatchObject({
-      status: 429,
-      quotaExhausted: true,
-      retryAt: null,
-      message:
-        "Reddit Decisions returned HTTP 429: provider quota or spend limit reached",
+      code: "insufficient_quota",
+      retryAt: "2026-11-25T18:00:00.000Z",
+      message: "OpenAI budget unavailable (insufficient_quota)",
     });
   });
 

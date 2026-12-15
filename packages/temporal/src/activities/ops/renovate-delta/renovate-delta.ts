@@ -1,11 +1,12 @@
 import { Context } from "@temporalio/activity";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type { RenovateRankingSnapshot } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { createTemporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
 import { createRenovateStore } from "#activities/renovate/store.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
+import { openAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
 import {
   CHANGELOG_CONCURRENCY,
   fetchCandidateChangelogEvidence,
@@ -25,10 +26,12 @@ import type {
   TagLookupCache,
 } from "./github-release-evidence.ts";
 import {
+  generateRenovateSummary,
   isRenovateLlmDeltaEnabled,
   synthesizeRenovateVersionDelta,
   type LlmTextGenerator,
 } from "./llm-synthesizer.ts";
+import { RenovateProviderBudget } from "./provider-budget.ts";
 import {
   collectRankedReleaseRanges,
   resolveRankedReleaseRange,
@@ -52,6 +55,7 @@ import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 import {
   MAX_WEB_RESEARCH_PER_RUN,
   RESEARCH_CONCURRENCY,
+  runtimeWebResearchLlm,
   type WebResearchLlm,
 } from "./web-researcher.ts";
 
@@ -73,6 +77,10 @@ export type RenovateDeltaEnrichmentResult =
       readonly synthesizedCount: number;
       readonly researchedCount?: number;
       readonly deferredMisses: number;
+      readonly providerBudget?: {
+        readonly code: string;
+        readonly deferredResearch: number;
+      };
       readonly indexedBranches: number;
     };
 
@@ -152,12 +160,34 @@ function wasAttempted(item: CachedEnrichment | undefined): number {
 function isWebResearchEnabled(deps: RenovateDeltaDependencies): boolean {
   if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
   if (deps.researchLlm !== undefined) return true;
-  return providerCredentialsFromEnv().openai !== undefined;
+  return openAiWorkloadKey("renovate-enrichment") !== undefined;
 }
 
 type FetchEvidence = (
   candidate: ResolvedRenovateCandidate,
 ) => Promise<ChangelogEvidence>;
+
+type RunGeneration = {
+  readonly budget: RenovateProviderBudget;
+  readonly synthesize: LlmTextGenerator;
+  readonly research: WebResearchLlm;
+};
+
+function createRunGeneration(deps: RenovateDeltaDependencies): RunGeneration {
+  const budget = new RenovateProviderBudget();
+  let runtime: ReturnType<typeof createTemporalLlmRuntime> | undefined;
+  const getRuntime = () =>
+    (runtime ??= createTemporalLlmRuntime("renovate-enrichment", budget.run));
+  return {
+    budget,
+    synthesize:
+      deps.generateLlmText ??
+      ((prompt) => generateRenovateSummary(prompt, getRuntime())),
+    research:
+      deps.researchLlm ??
+      ((request) => runtimeWebResearchLlm(request, getRuntime())),
+  };
+}
 
 function createEvidenceFetcher(
   github: ChangelogClient,
@@ -183,14 +213,14 @@ async function runDeterministicStage(input: {
   }[];
   readonly fetchEvidence: FetchEvidence;
   readonly store: RenovateDeltaStore;
-  readonly deps: RenovateDeltaDependencies;
+  readonly generation: RunGeneration;
   readonly now: Date;
   readonly context: Context | undefined;
 }): Promise<StageOneResult[]> {
-  return await mapWithBoundedConcurrency(
+  const results = await mapWithBoundedConcurrency(
     input.selected,
     CHANGELOG_CONCURRENCY,
-    async ({ candidate }): Promise<StageOneResult> => {
+    async ({ candidate }): Promise<StageOneResult | undefined> => {
       input.context?.cancellationSignal.throwIfAborted();
       const priorItem = reusableItem(
         await input.store.getItem(candidate.cacheKey),
@@ -205,14 +235,20 @@ async function runDeterministicStage(input: {
         };
       }
       const evidence = await input.fetchEvidence(candidate);
+      if (
+        evidence.evidenceSource !== "none" &&
+        input.generation.budget.failure !== undefined
+      )
+        return undefined;
+      const attempt = input.generation.budget.attempt();
       const delta = await synthesizeRenovateVersionDelta({
         candidate,
         evidence,
         now: input.now,
-        ...(input.deps.generateLlmText === undefined
-          ? {}
-          : { generateLlmText: input.deps.generateLlmText }),
+        generateLlmText: (prompt) =>
+          attempt.run(() => input.generation.synthesize(prompt)),
       });
+      if (attempt.state.deferred) return undefined;
       const item = buildEnrichedCacheItem({
         candidate,
         evidence,
@@ -225,6 +261,7 @@ async function runDeterministicStage(input: {
       return { candidate, item: persisted, evidence, cacheHit: false };
     },
   );
+  return results.filter((result) => result !== undefined);
 }
 
 async function runResearchStage(input: {
@@ -235,11 +272,12 @@ async function runResearchStage(input: {
   readonly fetchEvidence: FetchEvidence;
   readonly store: RenovateDeltaStore;
   readonly deps: RenovateDeltaDependencies;
+  readonly generation: RunGeneration;
   readonly now: Date;
   readonly startedAtMs: number;
   readonly context: Context | undefined;
-}): Promise<number> {
-  if (!isWebResearchEnabled(input.deps)) return 0;
+}): Promise<{ researched: number; deferred: number }> {
+  if (!isWebResearchEnabled(input.deps)) return { researched: 0, deferred: 0 };
   const jobs = selectResearchJobs(
     input.stageOne,
     input.ranges,
@@ -247,24 +285,36 @@ async function runResearchStage(input: {
     input.deps.maxWebResearchPerRun ?? MAX_WEB_RESEARCH_PER_RUN,
   );
   let researchedCount = 0;
+  let deferredCount = 0;
   const wallClockBudgetMs =
     input.deps.wallClockBudgetMs ?? WALL_CLOCK_BUDGET_MS;
   await mapWithBoundedConcurrency(jobs, RESEARCH_CONCURRENCY, async (job) => {
     if (Date.now() - input.startedAtMs >= wallClockBudgetMs) return;
+    if (input.generation.budget.failure !== undefined) {
+      deferredCount += 1;
+      return;
+    }
     input.context?.cancellationSignal.throwIfAborted();
     const evidence =
       job.mode === "upgrade-noisy" && job.evidence === undefined
         ? await input.fetchEvidence(job.candidate)
         : job.evidence;
     if (job.mode === "upgrade-noisy" && evidence?.complete !== true) return;
+    const attempt = input.generation.budget.attempt();
     const updated = await runWebResearchJob({
       job: { ...job, evidence },
-      researchLlm: input.deps.researchLlm,
-      generateLlmText: input.deps.generateLlmText,
+      researchLlm: (request) =>
+        attempt.run(() => input.generation.research(request)),
+      generateLlmText: (prompt) =>
+        attempt.run(() => input.generation.synthesize(prompt)),
       fetchImpl: input.deps.fetchImpl,
       now: new Date(input.now.getTime() + 1000),
       signal: input.context?.cancellationSignal,
     });
+    if (attempt.state.deferred) {
+      deferredCount += 1;
+      return;
+    }
     if (updated === undefined) return;
     input.context?.cancellationSignal.throwIfAborted();
     const persisted = await input.store.putItem(updated);
@@ -272,7 +322,7 @@ async function runResearchStage(input: {
     researchedCount += 1;
     input.context?.heartbeat({ phase: "web-research", key: persisted.key });
   });
-  return researchedCount;
+  return { researched: researchedCount, deferred: deferredCount };
 }
 
 function indexByCandidate(
@@ -356,16 +406,17 @@ async function enrichRankedSnapshot(
   );
 
   const fetchEvidence = createEvidenceFetcher(github, now, deps.fetchImpl);
+  const generation = createRunGeneration(deps);
   const stageOne = await runDeterministicStage({
     selected,
     fetchEvidence,
     store,
-    deps,
+    generation,
     now,
     context,
   });
   const currentByKey = new Map(stageOne.map(({ item }) => [item.key, item]));
-  const researchedCount = await runResearchStage({
+  const research = await runResearchStage({
     stageOne,
     ranges,
     priorByKey,
@@ -373,10 +424,15 @@ async function enrichRankedSnapshot(
     fetchEvidence,
     store,
     deps,
+    generation,
     now,
     startedAtMs,
     context,
   });
+  const providerBudget = generation.budget.report(
+    selected.length - stageOne.length,
+    research.deferred,
+  );
 
   const updatedAt = now.toISOString();
   const byCandidate = indexByCandidate(
@@ -401,8 +457,9 @@ async function enrichRankedSnapshot(
     cacheHits:
       ranges.length - pending.length + stageOne.length - synthesizedCount,
     synthesizedCount,
-    researchedCount,
-    deferredMisses: pending.length - selected.length,
+    researchedCount: research.researched,
+    deferredMisses: pending.length - stageOne.length,
+    ...(providerBudget === undefined ? {} : { providerBudget }),
     indexedBranches: Object.keys(byCandidate).length,
   };
 }

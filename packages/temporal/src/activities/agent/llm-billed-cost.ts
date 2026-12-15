@@ -1,12 +1,16 @@
 import { Context } from "@temporalio/activity";
 import {
   llmBilledCostUsd,
+  llmBilledProjectCapUsd,
   llmBilledKeyCostUsd,
   llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
   llmBilledTokens,
 } from "#observability/metrics.ts";
-import { fetchOpenAiBilling } from "#shared/llm-billing/openai.ts";
+import {
+  fetchOpenAiBilling,
+  fetchOpenAiProjectCaps,
+} from "#shared/llm-billing/openai.ts";
 import { fetchAnthropicBilling } from "#shared/llm-billing/anthropic.ts";
 import type { LlmBillingSnapshot } from "#shared/llm-billing/shared.ts";
 
@@ -68,28 +72,48 @@ export const llmBilledCostActivities = {
     const now = new Date();
     const signal = Context.current().cancellationSignal;
     const observed = Math.floor(now.getTime() / 1000);
-    const [openAiResult, anthropicResult] = await Promise.allSettled([
-      Promise.resolve().then(() =>
-        fetchOpenAiBilling({
-          adminKey: requiredEnvironment("OPENAI_ADMIN_KEY"),
-          now,
-          cancellationSignal: signal,
-        }),
-      ),
-      Promise.resolve().then(() =>
-        fetchAnthropicBilling({
-          adminKey: requiredEnvironment("ANTHROPIC_ADMIN_API_KEY"),
-          now,
-          cancellationSignal: signal,
-        }),
-      ),
-    ]);
+    const [openAiResult, anthropicResult, projectCapResult] =
+      await Promise.allSettled([
+        Promise.resolve().then(() =>
+          fetchOpenAiBilling({
+            adminKey: requiredEnvironment("OPENAI_ADMIN_KEY"),
+            now,
+            cancellationSignal: signal,
+          }),
+        ),
+        Promise.resolve().then(() =>
+          fetchAnthropicBilling({
+            adminKey: requiredEnvironment("ANTHROPIC_ADMIN_API_KEY"),
+            now,
+            cancellationSignal: signal,
+          }),
+        ),
+        Promise.resolve().then(() =>
+          fetchOpenAiProjectCaps({
+            adminKey: requiredEnvironment("OPENAI_ADMIN_KEY"),
+            cancellationSignal: signal,
+          }),
+        ),
+      ]);
 
     const errors: Error[] = [];
     const costs: LlmBillingSnapshot["costs"][number][] = [];
     let tokens: LlmBillingSnapshot["tokens"] = [];
     let keyCosts: LlmBillingSnapshot["keyCosts"] = [];
     let keyTokens: LlmBillingSnapshot["keyTokens"] = [];
+
+    llmBilledProjectCapUsd.reset();
+    if (projectCapResult.status === "fulfilled") {
+      for (const [account, cap] of projectCapResult.value) {
+        llmBilledProjectCapUsd.set({ provider: "openai", account }, cap);
+      }
+    } else {
+      errors.push(
+        new Error("OpenAI project cap reconciliation failed", {
+          cause: projectCapResult.reason,
+        }),
+      );
+    }
 
     if (openAiResult.status === "fulfilled") {
       const openAi = openAiResult.value;

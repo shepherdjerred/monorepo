@@ -1,5 +1,9 @@
 import { z } from "zod/v4";
 import { PromotionTargetSchema } from "#shared/promotion/model.ts";
+import {
+  providerBudgetFailure,
+  type ProviderBudgetExceeded,
+} from "#lib/agent-runner/provider-budget.ts";
 import { runBudgetedPromotion } from "#activities/promotion/control/budgeted-agent.ts";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";
 import {
@@ -31,6 +35,7 @@ export type RedditReplyOutcome = {
   status: "verified" | "blocked" | "duplicate" | "deferred";
   summary: string;
   receiptUrl?: string;
+  providerBudget?: ProviderBudgetExceeded;
 };
 
 export function redditReplyTarget(post: RedditListingPost) {
@@ -211,7 +216,7 @@ export async function executeRedditOutreachReply(
         // Proven no-send releases every hold; uncertain or blocked keep them.
         const releases = [releaseAuthor, releaseAllowance];
         const reservedDays = new Set([promotionSpendDay(reservedAt)]);
-        let state = await updatePromotionState(
+        const state = await updatePromotionState(
           input.store,
           target.id,
           (current) => {
@@ -258,6 +263,7 @@ export async function executeRedditOutreachReply(
           }
         };
         let summary: string;
+        let providerBudget: ProviderBudgetExceeded | undefined;
         try {
           const result = await (input.run ?? runBudgetedPromotion)(
             {
@@ -281,44 +287,23 @@ export async function executeRedditOutreachReply(
           );
           summary = result.result.summary;
         } catch (error) {
+          providerBudget = providerBudgetFailure(error);
           summary =
-            error instanceof Error
+            providerBudget?.message ??
+            (error instanceof Error
               ? error.message
-              : "Reddit reply execution failed";
+              : "Reddit reply execution failed");
         }
-        state = await readPromotionState(input.store, target.id);
-        const attempt = state.attempts.find(
-          (item) => item.occurrenceId === input.occurrenceId,
-        );
-        const attemptStatus = attempt?.status ?? "no-action";
-        const verified = attempt?.status === "verified";
-        const uncertain = attemptStatus === "uncertain";
-        const receiptUrl = verified ? attempt.receiptUrl : null;
-        await finishRedditReply(input.store, {
+        return await settleExecution({
+          store: input.store,
+          targetId: target.id,
           postId: post.id,
           occurrenceId: input.occurrenceId,
-          status:
-            attemptStatus === "verified" || attemptStatus === "uncertain"
-              ? attemptStatus
-              : "blocked",
           completedAt: now().toISOString(),
           summary,
-          receiptUrl,
+          releases,
+          providerBudget,
         });
-        await updatePromotionState(input.store, target.id, (current) => {
-          assertPromotionOwnership(current, input.occurrenceId);
-          return {
-            ...current,
-            lock: uncertain ? current.lock : null,
-            blockedReason: verified ? null : summary,
-          };
-        });
-        if (attemptStatus === "no-action")
-          for (const release of releases) await release();
-        return {
-          ...outcome(verified ? "verified" : "blocked", summary),
-          ...(receiptUrl === null ? {} : { receiptUrl }),
-        };
       },
     );
   } catch (error) {
@@ -326,4 +311,64 @@ export async function executeRedditOutreachReply(
       return outcome("deferred", error.message);
     throw error;
   }
+}
+
+async function settleExecution(input: {
+  store: PromotionStore;
+  targetId: string;
+  postId: string;
+  occurrenceId: string;
+  completedAt: string;
+  summary: string;
+  releases: readonly (() => Promise<void>)[];
+  providerBudget: ProviderBudgetExceeded | undefined;
+}): Promise<RedditReplyOutcome> {
+  const {
+    store,
+    targetId,
+    postId,
+    occurrenceId,
+    completedAt,
+    summary,
+    releases,
+    providerBudget,
+  } = input;
+  const state = await readPromotionState(store, targetId);
+  const attempt = state.attempts.find(
+    (item) => item.occurrenceId === occurrenceId,
+  );
+  const attemptStatus = attempt?.status ?? "no-action";
+  const verified = attempt?.status === "verified";
+  const uncertain = attemptStatus === "uncertain";
+  const receiptUrl = verified ? attempt.receiptUrl : null;
+  await finishRedditReply(store, {
+    postId,
+    occurrenceId,
+    status:
+      attemptStatus === "verified" || attemptStatus === "uncertain"
+        ? attemptStatus
+        : "blocked",
+    completedAt,
+    summary,
+    receiptUrl,
+  });
+  await updatePromotionState(store, targetId, (current) => {
+    assertPromotionOwnership(current, occurrenceId);
+    return {
+      ...current,
+      lock: uncertain ? current.lock : null,
+      blockedReason: verified ? null : summary,
+    };
+  });
+  if (attemptStatus === "no-action")
+    for (const release of releases) await release();
+  if (providerBudget !== undefined && !verified && !uncertain)
+    throw providerBudget;
+  return {
+    postId,
+    status: verified ? "verified" : "blocked",
+    summary,
+    ...(receiptUrl === null ? {} : { receiptUrl }),
+    ...(providerBudget === undefined ? {} : { providerBudget }),
+  };
 }

@@ -28,6 +28,10 @@ import {
   createTemporalOperationsWorkers,
   githubEnv,
 } from "./operations-workers.ts";
+import {
+  TEMPORAL_WORKER_VAULT_ITEM_ID,
+  temporalWorkloadOpenAiEnv,
+} from "./openai-workload-env.ts";
 import { createTemporalWorkflowWorkers } from "./workflow-worker.ts";
 import {
   createTemporalWorkerMaintenanceRbac,
@@ -98,7 +102,7 @@ export function createTemporalWorkerDeployment(
   const onePasswordItem = new OnePasswordItem(chart, "temporal-worker-1p", {
     metadata: { name: "temporal-temporal-worker-1p" },
     spec: {
-      itemPath: vaultItemPath("mjgnqqh37jxyzseqrddde2jgaq"),
+      itemPath: vaultItemPath(TEMPORAL_WORKER_VAULT_ITEM_ID),
     },
   });
   const secret = Secret.fromSecretName(
@@ -352,8 +356,9 @@ export function createTemporalWorkerDeployment(
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue(
         "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
       ),
-      // Codex SDK and the LLM runtime use Temporal's own OpenAI project key.
+      // Retained worker images still read the shared key during cutover.
       ...codexApiKeyEnvVars(secret),
+      ...temporalWorkloadOpenAiEnv(secret, ["agent-task"]),
       CLAUDE_CODE_OAUTH_TOKEN: EnvValue.fromSecretValue({
         secret,
         key: "CLAUDE_CODE_OAUTH_TOKEN",
@@ -418,6 +423,7 @@ export function createTemporalWorkerDeployment(
           "temporal-glitter-context-worker",
         ),
         ...codexApiKeyEnvVars(secret),
+        ...temporalWorkloadOpenAiEnv(secret, ["glitter-context"]),
         ...githubEnv(secret),
         ...glitterContextEnv(secret),
       },

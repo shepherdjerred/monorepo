@@ -132,6 +132,7 @@ function openAiProjectNames(input: {
   readonly adminKey: string;
   readonly fetcher: BillingFetch;
   readonly cancellationSignal: AbortSignal | undefined;
+  readonly includeArchived?: boolean | undefined;
 }): Promise<ReadonlyMap<string, string>> {
   return accountNames({
     url: "https://api.openai.com/v1/organization/projects",
@@ -140,7 +141,59 @@ function openAiProjectNames(input: {
     provider: "OpenAI",
     fetcher: input.fetcher,
     cancellationSignal: input.cancellationSignal,
+    includeArchived: input.includeArchived ?? true,
   });
+}
+
+export function isTemporalBillingAccount(account: string): boolean {
+  return account === "Temporal" || account.startsWith("Temporal / ");
+}
+
+const ProjectSpendLimitSchema = z.object({
+  threshold_amount: z.number().int().nonnegative(),
+  currency: z.literal("USD"),
+  interval: z.literal("month"),
+});
+
+export async function fetchOpenAiProjectCaps(input: {
+  readonly adminKey: string;
+  readonly fetcher?: BillingFetch;
+  readonly cancellationSignal: AbortSignal | undefined;
+}): Promise<ReadonlyMap<string, number>> {
+  const fetcher = input.fetcher ?? fetch;
+  const names = await openAiProjectNames({
+    ...input,
+    fetcher,
+    includeArchived: false,
+  });
+  const projects = [...names].filter(([, account]) =>
+    isTemporalBillingAccount(account),
+  );
+  const caps = await Promise.all(
+    projects.map(async ([id, account]) => {
+      const timeout = AbortSignal.timeout(10_000);
+      const response = await fetcher(
+        new URL(
+          `https://api.openai.com/v1/organization/projects/${encodeURIComponent(id)}/spend_limit`,
+        ),
+        {
+          headers: { authorization: `Bearer ${input.adminKey}` },
+          signal:
+            input.cancellationSignal === undefined
+              ? timeout
+              : AbortSignal.any([input.cancellationSignal, timeout]),
+        },
+      );
+      if (response.status === 404) return null;
+      if (!response.ok)
+        throw new Error(
+          `OpenAI project cap request returned HTTP ${String(response.status)}`,
+        );
+      const data = ProjectSpendLimitSchema.parse(await response.json());
+      return [account, data.threshold_amount / 100] as const;
+    }),
+  );
+  return new Map(caps.filter((entry) => entry !== null));
 }
 
 function addUsageRow(

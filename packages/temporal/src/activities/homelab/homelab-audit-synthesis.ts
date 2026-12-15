@@ -8,6 +8,7 @@ export async function synthesizeHomelabAuditEvidence(
     return undefined;
   }
   return await generateBoundedSynthesis({
+    credentialWorkload: "homelab-audit",
     callSite: "homelab-audit-synthesis",
     workload: "homelab-audit-synthesis",
     maxWords: 80,

@@ -133,9 +133,10 @@ function buildResearchPrompts(input: WebResearchInput) {
     ].join("\n"),
   };
 }
-
-export const runtimeWebResearchLlm: WebResearchLlm = async (input) => {
-  const llm = temporalLlmRuntime();
+export const runtimeWebResearchLlm = async (
+  input: Parameters<WebResearchLlm>[0],
+  llm = temporalLlmRuntime(),
+): Promise<WebResearchRawResult> => {
   const research = await generateText({
     model: llm.languageModel(RESEARCH_MODEL, ["tools", "webSearch"]),
     instructions: input.system,
@@ -173,7 +174,6 @@ export const runtimeWebResearchLlm: WebResearchLlm = async (input) => {
   });
   return { proposal: finalized.object, searchedSources };
 };
-
 function toSafeLink(
   link: Omit<RenovateLink, "primary">,
   primary: boolean,

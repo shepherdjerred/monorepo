@@ -3843,6 +3843,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "temporal-api-credit-ledger",
+      "owner": "temporal",
+      "namespace": "temporal",
+      "source": "temporal",
+      "purpose": "Operator-confirmed OpenAI and Anthropic free-credit balances and paid AI API receipts across providers.",
+      "type": "variant",
+      "default": "{\"receiptsReconciledAt\":null,\"credits\":{\"openai\":null,\"anthropic\":null},\"receipts\":[]}",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "temporal-report-auto-remediation-enabled",
       "owner": "temporal",
       "namespace": "temporal",

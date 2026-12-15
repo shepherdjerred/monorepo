@@ -6,6 +6,7 @@ import { FederationIssuer } from "#generated/providers/anthropic/federation-issu
 import { FederationRule } from "#generated/providers/anthropic/federation-rule/index.ts";
 import { ServiceAccount } from "#generated/providers/anthropic/service-account/index.ts";
 import { ServiceAccountWorkspace } from "#generated/providers/anthropic/service-account-workspace/index.ts";
+import { SpendLimit } from "#generated/providers/anthropic/spend-limit/index.ts";
 import { Workspace } from "#generated/providers/anthropic/workspace/index.ts";
 import { Item } from "#generated/providers/onepassword/item/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
@@ -37,13 +38,24 @@ export class AnthropicFederationStack extends HomelabStack {
         "The OpenTofu state encryption passphrase must be at least 16 characters.",
     });
 
+    new TerraformVariable(
+      this,
+      "anthropic_federation_manage_workspace_spend_limits",
+      {
+        description:
+          "Manage caps through the Anthropic spend-limit API once Claude Console early access is confirmed",
+        type: "bool",
+        default: false,
+      },
+    );
+
     const workspaces = new TerraformVariable(
       this,
       "anthropic_federation_workspaces",
       {
         description:
-          "One workspace per environment, so usage, cost, and rate limits attribute per environment",
-        type: "map(object({ name = string }))",
+          "One workspace per environment, with a monthly spend cap in USD cents",
+        type: "map(object({ name = string, monthly_spend_limit_cents = string }))",
         default: {},
       },
     );
@@ -60,7 +72,7 @@ export class AnthropicFederationStack extends HomelabStack {
       {
         description:
           "One service account and federation rule per app and environment, keyed app-env",
-        type: "map(object({ workspace_key = string, namespace = string, token_lifetime_seconds = number, onepassword_item_title = string }))",
+        type: "map(object({ workspace_key = string, namespace = string, kubernetes_service_account = string, token_lifetime_seconds = number, onepassword_item_title = string }))",
         default: {},
       },
     );
@@ -75,6 +87,12 @@ export class AnthropicFederationStack extends HomelabStack {
         "${alltrue([for workload in values(var.anthropic_federation_workloads) : workload.token_lifetime_seconds >= 60 && workload.token_lifetime_seconds <= 1200])}",
       errorMessage:
         "token_lifetime_seconds must be between 60 and 1200 to stay inside the projected token's rotation.",
+    });
+    workloads.addValidation({
+      condition:
+        '${alltrue([for workload in values(var.anthropic_federation_workloads) : can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", workload.namespace)) && can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", workload.kubernetes_service_account)) && workload.kubernetes_service_account != "default"])}',
+      errorMessage:
+        "Anthropic federation requires an exact namespace and a dedicated Kubernetes service account name.",
     });
 
     // Workload identity federation is administered only with a short-lived
@@ -98,6 +116,21 @@ export class AnthropicFederationStack extends HomelabStack {
       forEach: workspace,
       name: workspace.getString("name"),
     });
+    const workspaceSpendLimit = TerraformIterator.fromMap(
+      Token.asAnyMap(
+        "${var.anthropic_federation_manage_workspace_spend_limits ? var.anthropic_federation_workspaces : {}}",
+      ),
+    );
+    new SpendLimit(this, "workspace_spend_limit_managed", {
+      forEach: workspaceSpendLimit,
+      amount: workspaceSpendLimit.getString("monthly_spend_limit_cents"),
+      period: "monthly",
+      scope: {
+        type: "workspace",
+        workspaceId: "${anthropic_workspace.managed[each.key].id}",
+      },
+      lifecycle: { preventDestroy: true },
+    }).overrideLogicalId("workspace_managed");
 
     // Anthropic cannot reach the cluster's issuer, so the signing keys are
     // uploaded inline and the issuer URL is only string-compared against
@@ -131,7 +164,7 @@ export class AnthropicFederationStack extends HomelabStack {
       forEach: serviceAccount,
       name: "${each.key}",
       description:
-        "Federated identity for ${each.key}; tokens minted from the ${each.value.namespace} namespace's projected service-account tokens",
+        "Federated identity for ${each.key} using the ${each.value.kubernetes_service_account} service account in ${each.value.namespace}",
     }).overrideLogicalId("workload");
 
     const serviceAccountWorkspace = TerraformIterator.fromMap(
@@ -155,14 +188,13 @@ export class AnthropicFederationStack extends HomelabStack {
       forEach: rule,
       name: "${each.key}",
       description:
-        "Pods in ${each.value.namespace} that mount a projected token for Anthropic",
+        "The ${each.value.kubernetes_service_account} account in ${each.value.namespace}",
       issuerId: "${anthropic_federation_issuer.cluster.id}",
-      // Each namespace is exactly one app and environment, and only pods
-      // that explicitly mount the Anthropic-audience projected token can
-      // present one, so matching the namespace scopes the rule without a
-      // per-pod service account.
       match: {
-        subjectPrefix: "system:serviceaccount:${each.value.namespace}:*",
+        audience: "https://api.anthropic.com",
+        // Anthropic treats the selector as exact when it has no trailing wildcard.
+        subjectPrefix:
+          "system:serviceaccount:${each.value.namespace}:${each.value.kubernetes_service_account}",
       },
       target: {
         serviceAccountId: "${anthropic_service_account.workload[each.key].id}",

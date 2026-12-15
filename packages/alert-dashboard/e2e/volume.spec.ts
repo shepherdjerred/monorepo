@@ -247,15 +247,15 @@ test("per-update: Renovate approvals collapse into one expandable row", async ({
     name: /^Waiting on you/u,
   });
   await expect(filter).toHaveAttribute("aria-checked", "true");
-  await expect(filter).toContainText("123");
+  await expect(filter).toContainText("124");
 
-  // 123 signals are 24 entries, and the list shows the eight worst.
+  // 124 signals are 25 entries, and the list shows the eight worst.
   const entries = attentionEntries(page);
   await expect(entries).toHaveCount(8);
-  const showAll = waiting.getByRole("button", { name: "Show 16 more" });
+  const showAll = waiting.getByRole("button", { name: "Show 17 more" });
   await expect(showAll).toHaveAttribute("aria-expanded", "false");
   await showAll.click();
-  await expect(entries).toHaveCount(24);
+  await expect(entries).toHaveCount(25);
   const showFewer = waiting.getByRole("button", { name: "Show fewer" });
   await expect(showFewer).toHaveAttribute("aria-expanded", "true");
   // The button names the list it controls.
@@ -299,27 +299,34 @@ test("per-update: Renovate approvals collapse into one expandable row", async ({
   await showFewer.click();
   await expect(entries).toHaveCount(8);
   await expect(
-    waiting.getByRole("button", { name: "Show 16 more" }),
+    waiting.getByRole("button", { name: "Show 17 more" }),
   ).toHaveAttribute("aria-expanded", "false");
 });
 
-test("aggregate: failed restores lead the list as one row", async ({
+test("aggregate: the paid API warning leads, followed by one failed-restores group", async ({
   page,
 }) => {
   await page.setViewportSize(VIEWPORTS.phone);
   await serveVolume(page, "aggregate");
   await page.goto("/?show=waiting");
-  const first = attentionEntries(page).first();
-  await expect(first).toHaveClass("signal-group");
+  const entries = attentionEntries(page);
+  const budget = entries.first();
+  await expect(budget.locator(".signal-title")).toHaveText(
+    "Paid API charges total $42.00 of $50 this month",
+  );
+  await expect(budget).toContainText("Warning");
+
+  const restores = entries.nth(1);
+  await expect(restores).toHaveClass("signal-group");
   // The group's row is its summary; its title is the disclosure button.
-  await expect(first).toContainText("10 failed Velero restores");
-  await expect(first).toContainText("Warning");
-  await expect(first).toContainText(/oldest \d+d ago/u);
-  await first
+  await expect(restores).toContainText("10 failed Velero restores");
+  await expect(restores).toContainText("Warning");
+  await expect(restores).toContainText(/oldest \d+d ago/u);
+  await restores
     .getByRole("button", { name: /^10 failed Velero restores/u })
     .click();
   // Ten members is under the group's own cap, so there is no second toggle.
-  const members = groupMembers(page, await first.getAttribute("data-group"));
+  const members = groupMembers(page, await restores.getAttribute("data-group"));
   await expect(members.and(page.locator(".signal"))).toHaveCount(10);
   await expect(members.getByRole("button")).toHaveCount(0);
   const size = await documentSize(page);

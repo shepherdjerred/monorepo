@@ -51,6 +51,7 @@ test("alerts on live and provider-billed LLM spend", () => {
     ["LlmLongContextSpendHigh", "warning"],
     ["LlmWorkloadCostSpike", "warning"],
     ["LlmBilledReconciliationStale", "warning"],
+    ["TemporalAiProviderBudgetDeferred", "warning"],
   ] as const) {
     expect(alertNamed(name)?.labels).toEqual({ severity, category: "llm" });
   }
@@ -103,6 +104,14 @@ test("alerts on live and provider-billed LLM spend", () => {
   expect(spike).toContain(`> ${LLM_WORKLOAD_SPIKE_RATIO.toString()} *`);
   expect(spike).toContain(
     `* 3600 > ${LLM_WORKLOAD_SPIKE_FLOOR_USD_PER_HOUR.toString()}`,
+  );
+});
+
+test("keeps a budget deferral attributable to its workload and provider code", () => {
+  const deferred = alertNamed("TemporalAiProviderBudgetDeferred")?.expr?.value;
+  expect(deferred).toContain("sum by (workload, code)");
+  expect(deferred).toContain(
+    "increase(temporal_ai_provider_budget_deferred_total[1h])",
   );
 });
 

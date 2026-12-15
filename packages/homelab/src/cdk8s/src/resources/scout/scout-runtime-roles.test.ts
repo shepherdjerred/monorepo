@@ -24,6 +24,8 @@ const RoleDeploymentSchema = z.object({
   template: z.object({
     metadata: z.object({ labels: z.record(z.string(), z.string()) }),
     spec: z.object({
+      serviceAccountName: z.string().optional(),
+      automountServiceAccountToken: z.boolean().optional(),
       securityContext: z.looseObject({
         seLinuxOptions: z.object({ level: z.string() }).optional(),
       }),
@@ -109,6 +111,44 @@ function envValue(
 }
 
 describe("Scout runtime role assignment", () => {
+  test.each(SCOUT_STAGES)(
+    "binds the %s inference pods to the dedicated Anthropic identity",
+    (stage) => {
+      const serviceAccount = findResource(
+        scoutResources(stage),
+        "ServiceAccount",
+        "scout-llm",
+      );
+      expect(serviceAccount).toMatchObject({
+        metadata: { namespace: `scout-${stage}` },
+        automountServiceAccountToken: false,
+      });
+
+      for (const role of ["backend", "gateway", "activity-worker"]) {
+        const { spec } = roleDeployment(
+          stage,
+          `scout-${stage}-scout-${role}`,
+        ).template;
+        expect(spec.serviceAccountName).toBe(serviceAccount.metadata.name);
+        expect(spec.automountServiceAccountToken).toBe(false);
+        expect(spec.volumes).toContainEqual({
+          name: "anthropic-identity",
+          projected: {
+            sources: [
+              {
+                serviceAccountToken: {
+                  audience: "https://api.anthropic.com",
+                  expirationSeconds: 600,
+                  path: "token",
+                },
+              },
+            ],
+          },
+        });
+      }
+    },
+  );
+
   test.each(SCOUT_STAGES)(
     "shares the private support bucket across %s roles",
     (stage) => {

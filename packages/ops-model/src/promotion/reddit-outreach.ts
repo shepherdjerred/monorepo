@@ -41,6 +41,7 @@ export const RedditOutreachStopReasonSchema = z.enum([
   "publish-deferred",
   "rate-limit",
   "decisions-rate-limit",
+  "provider-budget",
   "challenge",
   "identity",
   "logged-out",

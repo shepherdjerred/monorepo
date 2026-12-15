@@ -404,9 +404,8 @@ test("AI page shows quota windows, spend against budget, and charts", async ({
     page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   ).toHaveAttribute("aria-valuenow", "84");
   await expect(
-    page.getByLabel("API spend").getByText("$86.40", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText(/Projected month end \$112\.10/u)).toBeVisible();
+    page.getByRole("meter", { name: "Paid API charges against budget" }),
+  ).toHaveAttribute("aria-valuemax", "50");
   const costChart = page.locator("figure", {
     has: page.getByRole("heading", { name: "AI cost by source" }),
   });

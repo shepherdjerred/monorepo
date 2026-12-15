@@ -23,13 +23,12 @@ export const OPS_POLICY = {
    * worse than `info`.
    */
   quotaSelfHealingMinutes: 360,
-  /**
-   * Month-to-date pay-as-you-go API spend budget across OpenAI, Anthropic,
-   * and Google, excluding fixed subscriptions.
-   */
-  monthlyApiBudgetUsd: 100,
-  /** Warn once the month-end projection exceeds this share of budget. */
-  budgetProjectionWarningRatio: 1,
+  /** Manual top-up budget across OpenAI and Anthropic per UTC calendar month. */
+  monthlyPaidApiBudgetUsd: 50,
+  paidApiBudgetWarningUsd: 40,
+  monthlyApiCreditAllowanceUsd: { openai: 200, anthropic: 200 },
+  apiFreeCreditWarningUsd: 40,
+  apiFreeCreditFreshnessMs: 24 * 60 * 60 * 1000,
   /** Certificates expiring within this many days warn; half of it errors. */
   certificateExpiryWarningDays: 14,
   /** Filesystems above these used ratios warn / error. */

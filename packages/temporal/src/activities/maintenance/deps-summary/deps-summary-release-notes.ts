@@ -397,6 +397,7 @@ export async function synthesizeDependencyChanges(
     return undefined;
   }
   return await generateBoundedSynthesis({
+    credentialWorkload: "deps-summary",
     callSite: "deps-summary",
     workload: "deps-summary-synthesis",
     maxWords: 80,

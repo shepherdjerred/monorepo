@@ -32,9 +32,14 @@
       "value": "${{ for name, project in openai_project.managed : name => project.id }}"
     },
     "openai_service_account_handoffs": {
-      "description": "Generated service-account keys and their existing 1Password rotation units",
+      "depends_on": [
+        "openai_project_hosted_tool_permissions.managed",
+        "openai_project_model_permissions.managed",
+        "openai_project_api_key_spend_limit.managed"
+      ],
+      "description": "Service-account keys, identities and 1Password targets",
       "sensitive": true,
-      "value": "${{ for name, account in openai_project_service_account.service_accounts : name => { api_key = account.api_key, onepassword_targets = var.openai_service_accounts[name].onepassword_targets } }}"
+      "value": "${{ for name, account in openai_project_service_account.service_accounts : name => { api_key = account.api_key, api_key_id = account.api_key_id, project_id = account.project_id, service_account_id = account.id, project_key = var.openai_service_accounts[name].project_key, onepassword_targets = var.openai_service_accounts[name].onepassword_targets } }}"
     }
   },
   "provider": { "openai": [{}], "openaikeys": [{}] },
@@ -105,8 +110,9 @@
     },
     "openai_project_api_key_spend_limit": {
       "managed": {
-        "api_key_id": "${each.value.api_key_id}",
+        "api_key_id": "${each.value.service_account_key != null ? openai_project_service_account.service_accounts[each.value.service_account_key].api_key_id : each.value.api_key_id}",
         "currency": "${var.openai_project_spend_limits[each.value.project_spend_limit_key].currency}",
+        "depends_on": ["openai_project_spend_limit.managed"],
         "for_each": "${var.openai_project_api_key_spend_limits}",
         "interval": "${var.openai_project_spend_limits[each.value.project_spend_limit_key].interval}",
         "project_id": "${openai_project.managed[var.openai_project_spend_limits[each.value.project_spend_limit_key].project_key].id}",
@@ -307,7 +313,7 @@
     "openai_project_api_key_spend_limits": {
       "default": {},
       "description": "OpenAI API key hard spend limits, using the associated project limit",
-      "type": "map(object({ project_spend_limit_key = string, api_key_id = string }))"
+      "type": "map(object({ project_spend_limit_key = string, api_key_id = optional(string), service_account_key = optional(string) }))"
     },
     "openai_project_data_retention": {
       "default": {},
@@ -367,7 +373,7 @@
     "openai_service_accounts": {
       "default": {},
       "description": "OpenAI project service accounts whose generated keys are handed to 1Password",
-      "type": "map(object({ project_key = string, name = string, onepassword_targets = list(object({ vault_item_id = string, vault_field = string, vault_json_path = optional(string) })) }))"
+      "type": "map(object({ project_key = string, name = string, key_scopes = optional(list(string)), onepassword_targets = list(object({ vault_item_id = string, vault_field = string, vault_json_path = optional(string) })) }))"
     },
     "openai_user_roles": {
       "default": {},

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { chmod, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, rmdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -562,32 +562,54 @@ describe("committed platform desired state", () => {
     );
   });
 
-  test("keeps Anthropic token lifetimes inside the projected token's rotation", async () => {
-    const stackDir = await temporaryDirectory();
-    await Bun.write(
-      `${stackDir}/desired-state.json`,
-      JSON.stringify({
-        $schema: "../../platform-desired-state.schema.json",
-        platform: "anthropic-federation",
-        anthropic_federation_workspaces: { prod: { name: "prod" } },
-        anthropic_federation_issuer: {
-          name: "cluster",
-          issuer_url: "https://cluster.example",
-          jwks_keys_json: "[]",
-          max_jwt_lifetime_seconds: 3600,
-        },
-        anthropic_federation_workloads: {
-          birmel: {
-            workspace_key: "prod",
-            namespace: "birmel",
-            token_lifetime_seconds: 3600,
-          },
-        },
-      }),
+  test.each([
+    ["long token lifetimes", { token_lifetime_seconds: 3600 }, "1200"],
+    ["wildcard service accounts", { kubernetes_service_account: "*" }, "regex"],
+    [
+      "the default account",
+      { kubernetes_service_account: "default" },
+      "dedicated service account",
+    ],
+  ] as const)("Anthropic federation rejects %s", async (_, override, error) => {
+    const stackDir = await mkdtemp(
+      path.join(tmpdir(), "anthropic-federation-"),
     );
-    await expect(
-      loadPlatformDesiredState(stackDir, "anthropic-federation"),
-    ).rejects.toThrow();
+    const desiredStatePath = path.join(stackDir, "desired-state.json");
+    try {
+      await Bun.write(
+        desiredStatePath,
+        JSON.stringify({
+          $schema: "../../platform-desired-state.schema.json",
+          platform: "anthropic-federation",
+          anthropic_federation_manage_workspace_spend_limits: false,
+          anthropic_federation_workspaces: {
+            prod: { name: "prod", monthly_spend_limit_cents: "1000" },
+          },
+          anthropic_federation_issuer: {
+            name: "cluster",
+            issuer_url: "https://cluster.example",
+            jwks_keys_json: "[]",
+            max_jwt_lifetime_seconds: 3600,
+          },
+          anthropic_federation_workloads: {
+            birmel: {
+              workspace_key: "prod",
+              namespace: "birmel",
+              kubernetes_service_account: "birmel-llm",
+              token_lifetime_seconds: 1200,
+              onepassword_item_title: "birmel-anthropic-wif",
+              ...override,
+            },
+          },
+        }),
+      );
+      await expect(
+        loadPlatformDesiredState(stackDir, "anthropic-federation"),
+      ).rejects.toThrow(error);
+    } finally {
+      await rm(desiredStatePath, { force: true });
+      await rmdir(stackDir);
+    }
   });
 });
 

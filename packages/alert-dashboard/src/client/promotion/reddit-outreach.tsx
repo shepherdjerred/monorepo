@@ -59,6 +59,7 @@ const stopLabels = {
   "publish-deferred": "Publishing deferred",
   "rate-limit": "Reddit rate limit",
   "decisions-rate-limit": "Decisions API rate limit",
+  "provider-budget": "OpenAI budget reached",
   challenge: "Reddit challenge",
   identity: "Reddit account mismatch",
   "logged-out": "Sign-in required",

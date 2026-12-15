@@ -482,6 +482,6 @@ describe("agent task environment boundary", () => {
   it("fails fast when the provider's credential is missing", () => {
     expect(() =>
       envForProvider("codex", "/tmp/agent-home", { PATH: "/usr/bin" }),
-    ).toThrow("OPENAI_API_KEY is required for codex agent tasks");
+    ).toThrow("OPENAI_API_KEY_AGENT_TASK is required for agent-task");
   });
 });

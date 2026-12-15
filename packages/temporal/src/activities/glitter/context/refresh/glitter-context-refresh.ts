@@ -10,6 +10,8 @@ import {
   type StyleCard,
 } from "@shepherdjerred/glitter-context/schema";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { deferredProviderBudget } from "#lib/agent-runner/errors.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   glitterContextRefreshPeople,
   glitterContextRefreshRelationshipProposals,
@@ -213,6 +215,16 @@ function requireExistingStyleCard(
     throw new Error(`missing existing style card for ${personId}`);
   }
   return existingCard;
+}
+
+function throwGlitterContextRefreshError(error: unknown): never {
+  const budget = providerBudgetFailure(error);
+  if (budget !== undefined) {
+    glitterContextRefreshRunsTotal.inc({ outcome: "provider-budget-deferred" });
+    throw deferredProviderBudget(budget);
+  }
+  glitterContextRefreshRunsTotal.inc({ outcome: "failed" });
+  throw error;
 }
 
 export type GlitterContextRefreshActivities =
@@ -493,8 +505,7 @@ export const glitterContextRefreshActivities = {
         prUrl,
       };
     } catch (error: unknown) {
-      glitterContextRefreshRunsTotal.inc({ outcome: "failed" });
-      throw error;
+      throwGlitterContextRefreshError(error);
     } finally {
       clearInterval(heartbeat);
       await rm(tempDir, { recursive: true, force: true });

@@ -4,6 +4,9 @@
   "anthropic_workspaces": {
     "hermes": {
       "name": "hermes"
+    },
+    "developer-desktop": {
+      "name": "developer-desktop"
     }
   },
   "anthropic_api_keys": {
@@ -27,6 +30,11 @@
       "workspace_key": "hermes",
       "period": "monthly",
       "amount": "2500"
+    },
+    "developer-desktop-monthly": {
+      "workspace_key": "developer-desktop",
+      "period": "monthly",
+      "amount": "1000"
     }
   }
 }

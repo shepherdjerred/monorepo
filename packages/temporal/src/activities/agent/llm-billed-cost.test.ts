@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   llmBilledCostUsd,
+  llmBilledProjectCapUsd,
   llmBilledKeyCostUsd,
   llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
@@ -10,6 +11,7 @@ import { llmBilledCostActivities } from "./llm-billed-cost.ts";
 
 const billingMocks = vi.hoisted(() => ({
   fetchOpenAiBilling: vi.fn(),
+  fetchOpenAiProjectCaps: vi.fn(),
   fetchAnthropicBilling: vi.fn(),
 }));
 
@@ -19,6 +21,7 @@ vi.mock("@temporalio/activity", () => ({
 
 vi.mock("#shared/llm-billing/openai.ts", () => ({
   fetchOpenAiBilling: billingMocks.fetchOpenAiBilling,
+  fetchOpenAiProjectCaps: billingMocks.fetchOpenAiProjectCaps,
 }));
 
 vi.mock("#shared/llm-billing/anthropic.ts", () => ({
@@ -34,6 +37,9 @@ describe("reconcileLlmBilledCost", () => {
   test("publishes each successful provider independently and retains failed feeds", async () => {
     vi.stubEnv("OPENAI_ADMIN_KEY", "test-openai-key");
     vi.stubEnv("ANTHROPIC_ADMIN_API_KEY", "test-anthropic-key");
+    billingMocks.fetchOpenAiProjectCaps.mockResolvedValue(
+      new Map([["Temporal / renovate-enrichment", 30]]),
+    );
 
     const anthropicCost = {
       provider: "anthropic" as const,
@@ -78,6 +84,8 @@ describe("reconcileLlmBilledCost", () => {
     const anthropicLastSuccess = await providerLastSuccess("anthropic");
     expect(anthropicLastSuccess).toBeGreaterThan(0);
     expect(await providerLastSuccess("openai")).toBeUndefined();
+    const capMetric = await llmBilledProjectCapUsd.get();
+    expect(capMetric.values[0]?.value).toBe(30);
     expect(await costValue("anthropic", anthropicCost.account, "today")).toBe(
       anthropicCost.todayUsd,
     );

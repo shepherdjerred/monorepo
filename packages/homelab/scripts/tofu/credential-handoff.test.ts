@@ -28,8 +28,94 @@ import {
   updateJsonCredential,
 } from "./secret-read.ts";
 import { runSecretWriteCli, writeSecretTargets } from "./secret-write.ts";
+import { reconcileOpenAiKeyScopes } from "./openai-key-scopes.ts";
 import { VAULT_ID } from "#cdk8s/scripts/onepassword-lib.ts";
 import { z } from "zod";
+
+describe("OpenAI key scope handoff", () => {
+  const scopes = ["api.responses.write"];
+  const unit = "desktop";
+  const desired = {
+    openai_service_accounts: {
+      [unit]: { name: "Desktop", project_key: "desktop", key_scopes: scopes },
+    },
+  };
+  const handoffs = {
+    [unit]: {
+      api_key_id: "key_fixture",
+      project_id: "proj_fixture",
+      project_key: "desktop",
+      service_account_id: "svc_acct_fixture",
+    },
+  };
+  const providerKey = {
+    id: handoffs.desktop.api_key_id,
+    owner: {
+      type: "service_account",
+      service_account: { id: "svc_acct_fixture", name: "Desktop" },
+    },
+  };
+
+  test("dry-run neither reads nor changes OpenAI scopes", async () => {
+    const fetcher = vi.fn();
+    expect(
+      await reconcileOpenAiKeyScopes(desired, handoffs, [unit], {
+        action: "dry-run",
+        fetcher,
+      }),
+    ).toEqual([{ unit, scopes, status: "planned" }]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  test("sets only the declared scopes and distinguishes omitted readback", async () => {
+    const fetcher = vi.fn(async () => Response.json(providerKey));
+    expect(
+      await reconcileOpenAiKeyScopes(desired, handoffs, [unit], {
+        action: "apply",
+        adminKey: "fixture-admin",
+        fetcher,
+      }),
+    ).toEqual([{ unit, scopes, status: "update-acknowledged" }]);
+    expect(fetcher.mock.calls).toMatchObject([
+      [
+        expect.stringContaining("/projects/proj_fixture/api_keys/key_fixture"),
+        { method: "GET" },
+      ],
+      [
+        expect.any(String),
+        { method: "POST", body: JSON.stringify({ scopes }) },
+      ],
+      [expect.any(String), { method: "GET" }],
+    ]);
+  });
+
+  test("a contradictory scope readback blocks handoff", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ ...providerKey, scopes: ["api.files.read"] }),
+    );
+    await expect(
+      reconcileOpenAiKeyScopes(desired, handoffs, [unit], {
+        action: "apply",
+        adminKey: "fixture-admin",
+        fetcher,
+      }),
+    ).rejects.toThrow("OpenAI did not apply the declared scopes for desktop.");
+  });
+
+  test("a different key owner blocks the write before POST", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ ...providerKey, id: "key_other" }),
+    );
+    await expect(
+      reconcileOpenAiKeyScopes(desired, handoffs, [unit], {
+        action: "apply",
+        adminKey: "fixture-admin",
+        fetcher,
+      }),
+    ).rejects.toThrow("OpenAI key identity did not match for desktop.");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
 
 const target = {
   vault_item_id: "item",

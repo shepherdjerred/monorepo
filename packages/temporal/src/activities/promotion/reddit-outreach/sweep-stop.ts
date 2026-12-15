@@ -1,6 +1,8 @@
 import { S3ServiceException } from "@aws-sdk/client-s3";
 import type { RedditOutreachFailureCategory } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import { z } from "zod/v4";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
+import { providerBudgetDeferredTotal } from "#observability/metrics-ai-budget.ts";
 import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import { PromotionSnapshotBlocked } from "#activities/promotion/access/browser-snapshot.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
@@ -37,18 +39,20 @@ export function redditThreadReadBlockedReason(error: unknown) {
 
 async function recordDecisionsBackoff(
   store: PromotionStore,
-  error: DecisionHttpError,
+  {
+    retryAt,
+    quotaExhausted,
+  }: { retryAt: string | null; quotaExhausted: boolean },
 ) {
   const now = Date.now();
-  const requested = error.retryAt === null ? 0 : Date.parse(error.retryAt);
+  const requested = retryAt === null ? 0 : Date.parse(retryAt);
   // Quota exhaustion requires a budget change or rollover. Probe only on a
   // later sweep, even if the provider supplied a short rate-limit deadline.
-  const deadline =
-    error instanceof DecisionRateLimit && error.quotaExhausted
-      ? Math.max(now + DECISIONS_QUOTA_MS, requested)
-      : requested > now
-        ? requested
-        : now + DECISIONS_RATE_LIMIT_MS;
+  const deadline = quotaExhausted
+    ? Math.max(now + DECISIONS_QUOTA_MS, requested)
+    : requested > now
+      ? requested
+      : now + DECISIONS_RATE_LIMIT_MS;
   const until = new Date(deadline).toISOString();
   for (let attempt = 0; attempt < 5; attempt++) {
     const prior = await readRedditDecisionsBackoff(store);
@@ -122,9 +126,27 @@ export async function recordSweepStop(
     summary.stopReason = "account-busy";
     return;
   }
+  const budget = providerBudgetFailure(error);
+  if (budget !== undefined) {
+    providerBudgetDeferredTotal.inc({
+      workload: "reddit-outreach",
+      code: budget.code,
+    });
+    summary.stopReason = "provider-budget";
+    summary.deferUntil = await recordDecisionsBackoff(store, {
+      retryAt: budget.retryAt,
+      quotaExhausted: true,
+    });
+    recordSweepFailure(summary, "sweep", budget, "decisions");
+    return;
+  }
   if (error instanceof DecisionHttpError && error.status === 429) {
     summary.stopReason = "decisions-rate-limit";
-    summary.deferUntil = await recordDecisionsBackoff(store, error);
+    summary.deferUntil = await recordDecisionsBackoff(store, {
+      retryAt: error.retryAt,
+      quotaExhausted:
+        error instanceof DecisionRateLimit && error.quotaExhausted,
+    });
   } else {
     summary.stopReason = "blocked";
   }

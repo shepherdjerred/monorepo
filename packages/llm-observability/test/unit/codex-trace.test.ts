@@ -126,6 +126,7 @@ test("attachCodexTrace records standard native SDK metrics", async () => {
     callSite: "agent-task",
     model: "gpt-5.6-luna",
     system: "codex_sdk",
+    credentialKind: "openai-api-key",
     metricsRegister,
   });
   parser.push(codexFixture);
@@ -142,6 +143,9 @@ test("attachCodexTrace records standard native SDK metrics", async () => {
   // recorded alongside the native SDK usage metrics.
   expect(metrics).toContain(
     'llm_cost_usd_total{service="temporal",workload="agent-task",provider="codex_sdk",model="gpt-5.6-luna",type="catalog"} 0.0006522',
+  );
+  expect(metrics).toContain(
+    'llm_codex_catalog_cost_usd_total{service="temporal",workload="agent-task",model="gpt-5.6-luna",credential_kind="openai-api-key"} 0.0006522',
   );
 });
 

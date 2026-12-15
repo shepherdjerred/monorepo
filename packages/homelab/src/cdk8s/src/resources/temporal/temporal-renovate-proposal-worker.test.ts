@@ -15,7 +15,7 @@ function resources() {
 }
 
 describe("Renovate proposal worker", () => {
-  test("uses the reviewed profile and provides only the model credential to the poller", () => {
+  test("uses the reviewed profile and provides only the model credentials to the poller", () => {
     const rendered = resources();
     const deploymentName = `temporal-${NAME}`;
     const deployment = findTemporalResource(
@@ -103,6 +103,15 @@ describe("Renovate proposal worker", () => {
     ).toEqual([
       {
         name: "OPENAI_API_KEY",
+        valueFrom: {
+          secretKeyRef: {
+            name: "temporal-temporal-worker-1p",
+            key: "OPENAI_API_KEY",
+          },
+        },
+      },
+      {
+        name: "OPENAI_API_KEY_RENOVATE_PROPOSAL",
         valueFrom: {
           secretKeyRef: {
             name: "temporal-temporal-worker-1p",

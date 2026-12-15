@@ -7,6 +7,7 @@ import type {
   RedditOutreachReason,
 } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import { reservePromotionAi } from "#activities/promotion/control/budget.ts";
+import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   REDDIT_MATCH_THRESHOLD,
   type RedditQualification,
@@ -85,6 +86,8 @@ export async function draftCandidate(input: {
   } catch (error) {
     if (error instanceof StructuredOutputUsageError)
       await record(recordDraftUsage(error.usage));
+    else if (providerBudgetFailure(error) !== undefined)
+      await record(recordDraftUsage(null));
     throw error;
   }
 }

@@ -250,16 +250,19 @@ export async function draftRedditInvite(
 }
 
 async function draftWithRuntime(input: DraftCall) {
-  const result = await generateValidatedObject(temporalLlmRuntime(), {
-    model: input.model,
-    schema: InviteSelectionSchema,
-    schemaName: "reddit_server_invite_selection",
-    system: input.system,
-    prompt: input.prompt,
-    workload: REDDIT_DRAFT_WORKLOAD,
-    maxOutputTokens: 1600,
-    reasoningEffort: "low",
-    abortSignal: input.signal,
-  });
+  const result = await generateValidatedObject(
+    temporalLlmRuntime("reddit-outreach"),
+    {
+      model: input.model,
+      schema: InviteSelectionSchema,
+      schemaName: "reddit_server_invite_selection",
+      system: input.system,
+      prompt: input.prompt,
+      workload: REDDIT_DRAFT_WORKLOAD,
+      maxOutputTokens: 1600,
+      reasoningEffort: "low",
+      abortSignal: input.signal,
+    },
+  );
   return { selection: result.object, usage: result.usage };
 }

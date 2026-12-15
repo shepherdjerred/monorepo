@@ -363,6 +363,7 @@ export async function runCodexAgentTurn(
     callSite: input.callSite,
     model: input.model,
     system: "codex_sdk",
+    credentialKind: input.auth.kind,
     initialPrompt: input.prompt,
     ...(input.warn === undefined ? {} : { logger: { warn: input.warn } }),
     metricsRegister: register,

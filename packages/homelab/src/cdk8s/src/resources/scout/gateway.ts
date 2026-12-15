@@ -4,6 +4,7 @@ import {
   DeploymentStrategy,
   EnvValue,
   type IPersistentVolumeClaim,
+  type IServiceAccount,
   Service,
   Volume,
 } from "cdk8s-plus-31";
@@ -57,6 +58,7 @@ export const SCOUT_GATEWAY_SYNC_WAVE = "1";
 export const SCOUT_RUNTIME_ROLE_LABEL = "scout-runtime-role";
 
 export type ScoutGatewayDeploymentOptions = {
+  readonly serviceAccount: IServiceAccount;
   /**
    * The application role's environment, verbatim.
    *
@@ -170,6 +172,7 @@ export function createScoutGatewayDeployment(
     strategy: DeploymentStrategy.recreate(),
     progressDeadline: Duration.seconds(2400),
     terminationGracePeriod: Duration.seconds(45),
+    serviceAccount: options.serviceAccount,
     securityContext: {},
     podMetadata: {
       labels: {

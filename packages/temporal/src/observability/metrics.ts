@@ -41,6 +41,13 @@ export const llmBilledCostUsd = new Gauge({
   registers: [register],
 });
 
+export const llmBilledProjectCapUsd = new Gauge({
+  name: "llm_billed_project_cap_usd",
+  help: "Provider-enforced monthly API spend cap for each Temporal billing account",
+  labelNames: ["provider", "account"] as const,
+  registers: [register],
+});
+
 // OpenAI's usage report splits tokens by service tier, which is where the
 // data-sharing complimentary allowance shows up: shared traffic inside the
 // daily allowance is not billed at the `default` tier.

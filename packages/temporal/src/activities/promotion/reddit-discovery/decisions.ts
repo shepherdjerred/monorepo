@@ -3,7 +3,6 @@ import { costForDecisionUsage } from "@shepherdjerred/llm-models";
 import {
   createLlmRuntime,
   DecisionApiError,
-  providerCredentialsFromEnv,
   StructuredOutputUsageError,
   type AggregateLlmUsage,
   type DecisionAnswer,
@@ -13,7 +12,15 @@ import {
   type DecisionWireUsage,
   type ProviderCredentials,
 } from "@shepherdjerred/llm-runtime";
-import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
+import {
+  temporalLlmCredentials,
+  temporalLlmRuntime,
+} from "#activities/agent/synthesis-runtime.ts";
+import {
+  providerBudgetFailure,
+  providerRetryAt,
+  rejectOpenAiBudgetResponses,
+} from "#lib/agent-runner/provider-budget.ts";
 import { assertRedditPostIdentity, RedditListingPostSchema } from "./model.ts";
 
 export const REDDIT_DECISIONS_MODEL = "gpt-6-luna";
@@ -428,16 +435,7 @@ export class DecisionRateLimit extends DecisionHttpError {
 }
 
 function decisionHttpError(status: number, error: DecisionApiError) {
-  const header = error.retryAfter;
-  const seconds =
-    header === undefined || header.trim() === "" ? Number.NaN : Number(header);
-  const deadline =
-    Number.isFinite(seconds) && seconds >= 0
-      ? Date.now() + seconds * 1000
-      : Date.parse(header ?? "");
-  const retryDate = new Date(deadline);
-  const retryAt =
-    retryDate.getUTCFullYear() <= 9999 ? retryDate.toISOString() : null;
+  const retryAt = providerRetryAt(error.retryAfter);
   return status === 429
     ? new DecisionRateLimit(retryAt, error.quotaExhausted)
     : new DecisionHttpError(status, retryAt);
@@ -465,12 +463,13 @@ export async function judgeRedditRequest(
 ) {
   const runtime =
     options.credentials === undefined && options.fetcher === undefined
-      ? temporalLlmRuntime()
+      ? temporalLlmRuntime("reddit-outreach")
       : createLlmRuntime({
           service: "temporal",
           appName: "shepherdjerred-temporal",
-          credentials: options.credentials ?? providerCredentialsFromEnv(),
-          fetch: options.fetcher,
+          credentials:
+            options.credentials ?? temporalLlmCredentials("reddit-outreach"),
+          fetch: rejectOpenAiBudgetResponses(options.fetcher ?? fetch),
         });
   try {
     const result = await runtime.decide({
@@ -479,6 +478,8 @@ export async function judgeRedditRequest(
     });
     return qualifyRedditDecision(result);
   } catch (error) {
+    const budget = providerBudgetFailure(error);
+    if (budget !== undefined) throw budget;
     if (error instanceof DecisionApiError) throw promotionDecisionError(error);
     throw error;
   }

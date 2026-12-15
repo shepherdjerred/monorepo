@@ -1,12 +1,16 @@
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
-import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import { quotaWindowSeverity } from "@shepherdjerred/ops-model/quota.ts";
 import {
   worstSeverity,
   type Severity,
 } from "@shepherdjerred/ops-model/severity.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
+import {
+  mapApiCreditLedger,
+  type readApiCreditLedger,
+} from "./ai/credit-ledger.ts";
+import { mapProviderSpend } from "./ai/provider-spend.ts";
 import { metricsLink } from "./ops-links.ts";
 import { metric, type OpsCollection } from "./ops-types.ts";
 
@@ -30,6 +34,10 @@ export function aiQueries(window: string) {
     billedMtd: 'sum by (provider, account) (llm_billed_cost_usd{window="mtd"})',
     /** Trailing 7-day billed cost per provider/account from provider cost reports. */
     billed7d: 'sum by (provider, account) (llm_billed_cost_usd{window="7d"})',
+    billedFreshness:
+      "max by (provider) (llm_billed_reconciliation_last_success_timestamp_seconds)",
+    projectCaps: "max by (provider, account) (llm_billed_project_cap_usd)",
+    codexApiKeyMtd: `sum(increase(llm_codex_catalog_cost_usd_total{credential_kind="openai-api-key"}[${window}]))`,
     /** Mac-side usage priced at API rates, by tool; mostly subscription use. */
     macCostMtd: `sum by (source) (increase(ai_usage_cost_usd_total[${window}]))`,
     macTokens24h: "sum(increase(ai_usage_tokens_total[24h]))",
@@ -46,6 +54,9 @@ export type AiSamples = {
   billedToday: readonly PrometheusSample[];
   billedMtd?: readonly PrometheusSample[] | undefined;
   billed7d?: readonly PrometheusSample[] | undefined;
+  billedFreshness?: readonly PrometheusSample[] | undefined;
+  projectCaps?: readonly PrometheusSample[] | undefined;
+  codexApiKeyMtd?: readonly PrometheusSample[] | undefined;
   macCostMtd: readonly PrometheusSample[];
   macTokens24h: readonly PrometheusSample[];
   clusterTokens24h: readonly PrometheusSample[];
@@ -165,38 +176,6 @@ function quotaSignal(window: QuotaWindow): SignalInput {
   };
 }
 
-function budgetSignal(mtd: number, projected: number): SignalInput[] {
-  const budget = OPS_POLICY.monthlyApiBudgetUsd;
-  const overBudget = mtd > budget;
-  if (
-    !overBudget &&
-    projected <= budget * OPS_POLICY.budgetProjectionWarningRatio
-  ) {
-    return [];
-  }
-  return [
-    {
-      id: "ai:budget",
-      source: "ai",
-      section: "ai",
-      kind: "budget",
-      severity: overBudget ? "error" : "warning",
-      needsMe: false,
-      title: overBudget
-        ? `API spend $${mtd.toFixed(2)} is over the $${String(budget)} monthly budget`
-        : `API spend is on track for $${projected.toFixed(0)} against a $${String(budget)} budget`,
-      attributes: {
-        monthToDateUsd: mtd,
-        projectedUsd: projected,
-        budgetUsd: budget,
-      },
-      links: [
-        metricsLink("Cluster LLM spend", clusterCostQuery("1d"), "now-30d"),
-      ],
-    },
-  ];
-}
-
 function providerCostSignals(samples: AiSamples): SignalInput[] {
   const signals: SignalInput[] = [];
   const billedToday = total(samples.billedToday);
@@ -266,23 +245,21 @@ function providerCostSignals(samples: AiSamples): SignalInput[] {
   return signals;
 }
 
-export function mapAi(samples: AiSamples, now: Date): OpsCollection {
-  const clusterMtd = total(samples.clusterMtd) ?? 0;
-  const billedMtd = total(samples.billedMtd ?? []) ?? 0;
-  // Take the larger of live catalog spend and provider-billed MTD so external
-  // API callers (e.g. Hermes or local batch scripts) count against the monthly
-  // pay-as-you-go budget without double-counting in-cluster workloads.
-  const mtd = Math.max(clusterMtd, billedMtd);
-  const { elapsed } = monthProgress(now);
-  const projected = elapsed > 0 ? mtd / elapsed : mtd;
-  const budget = OPS_POLICY.monthlyApiBudgetUsd;
-  const overBudget = mtd > budget;
-  const projectedOver =
-    projected > budget * OPS_POLICY.budgetProjectionWarningRatio;
+export function mapAi(
+  samples: AiSamples,
+  now: Date,
+  ledger?: Awaited<ReturnType<typeof readApiCreditLedger>>,
+): OpsCollection {
+  const catalogCost = total(samples.clusterMtd);
+  const { start, elapsed } = monthProgress(now);
+  const projected =
+    catalogCost !== null && elapsed > 0 ? catalogCost / elapsed : catalogCost;
+  const budget = mapApiCreditLedger(ledger, now);
   const windows = quotaWindows(samples.quotas, samples.quotaResets, now);
   const signals: SignalInput[] = [
     ...windows.map((window) => quotaSignal(window)),
-    ...budgetSignal(mtd, projected),
+    ...budget.signals,
+    ...mapProviderSpend(samples, start, now),
     ...providerCostSignals(samples),
   ];
   const tokens = [total(samples.macTokens24h), total(samples.clusterTokens24h)];
@@ -302,23 +279,30 @@ export function mapAi(samples: AiSamples, now: Date): OpsCollection {
   return {
     signals,
     metrics: [
+      budget.cashMetric,
+      metric({
+        section: "ai",
+        source: "ai",
+        id: METRIC_IDS.aiCodexApiKeyEstimateUsd,
+        label: "API-key Codex estimate (MTD)",
+        value: total(samples.codexApiKeyMtd ?? []),
+        unit: "usd",
+      }),
       metric({
         section: "ai",
         source: "ai",
         id: METRIC_IDS.aiCostMonthToDateUsd,
-        label: "API spend (MTD)",
-        value: mtd,
+        label: "Catalog-priced usage (MTD)",
+        value: catalogCost,
         unit: "usd",
-        severity: overBudget ? "error" : "ok",
       }),
       metric({
         section: "ai",
         source: "ai",
         id: METRIC_IDS.aiCostProjectedUsd,
-        label: "Projected month",
+        label: "Catalog-priced month projection",
         value: projected,
         unit: "usd",
-        severity: projectedOver ? "warning" : "ok",
       }),
       metric({
         section: "ai",
