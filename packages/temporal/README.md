@@ -16,8 +16,7 @@ Instead, the `pollWorkflowFailures` maintenance activity inspects bounded
 Visibility and History outside the workflow sandbox
 (`packages/temporal/src/activities/maintenance/workflow-failure/workflow-task-failures.ts`).
 It scans `Running` executions (and already-fetched `TIMED_OUT` histories) with
-per-run page, inspection, and report caps plus cursor-checkpointed retry
-recovery, filters benign concurrency/sticky-cache retries
+per-run page, inspection, and report caps plus rotating/retry cursor recovery, filters benign concurrency/sticky-cache retries
 (`UNHANDLED_COMMAND`, `UNHANDLED_UPDATE`, `RESET_STICKY_TASK_QUEUE`, and
 sticky `SCHEDULE_TO_START` task timeouts), and forwards one privacy-safe,
 `event_id`-deduplicated report per execution (`temporalNamespace`,

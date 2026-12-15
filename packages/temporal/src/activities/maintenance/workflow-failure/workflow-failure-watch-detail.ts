@@ -23,7 +23,7 @@ import {
 } from "./workflow-failure-watch-timeout.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import { extractWorkflowTaskFailureFromHistory } from "./workflow-task-failure-history.ts";
-import type { WorkflowTaskFailureReporter } from "./workflow-task-failures.ts";
+import type { WorkflowTaskFailureReporter } from "./workflow-task-failure-batch.ts";
 
 const COMPONENT = "temporal-failure-watch";
 

@@ -5,12 +5,11 @@ import {
   type WorkflowTaskFailureCheckpoint,
 } from "./workflow-failure-watch-checkpoint.ts";
 import { extractWorkflowTaskFailureFromHistory } from "./workflow-task-failure-history.ts";
+import type { WorkflowTaskFailureReport } from "./workflow-task-failure-batch.ts";
 import {
-  MAX_RUNNING_EXECUTIONS_SCANNED,
   MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS,
   pollWorkflowTaskFailuresOnce,
   workflowTaskFailureEventId,
-  type WorkflowTaskFailureReport,
 } from "./workflow-task-failures.ts";
 import {
   capturingPoster,
@@ -178,7 +177,7 @@ describe("extractWorkflowTaskFailureFromHistory", () => {
 });
 
 describe("pollWorkflowTaskFailuresOnce", () => {
-  it("reports one deduplicated event per failing Running execution and skips short histories", async () => {
+  it("reports one deduplicated event per failing Running execution even when Visibility reports zero historyLength", async () => {
     const executions = [
       {
         workflowId: "wf-failing",
@@ -186,16 +185,16 @@ describe("pollWorkflowTaskFailuresOnce", () => {
         type: "agentTaskWorkflow",
         taskQueue: "monorepo-workflows",
         startTime: dayTime("17:50"),
-        historyLength: 7,
+        historyLength: 0,
         status: { name: "RUNNING" },
       },
       {
-        workflowId: "wf-short",
-        runId: "run-short-1",
+        workflowId: "wf-healthy",
+        runId: "run-ok-1",
         type: "syncGolinks",
         taskQueue: "monorepo-workflows",
         startTime: dayTime("17:49"),
-        historyLength: 3,
+        historyLength: 0,
         status: { name: "RUNNING" },
       },
       {
@@ -236,12 +235,12 @@ describe("pollWorkflowTaskFailuresOnce", () => {
 
     expect(result).toEqual({
       scanned: 2,
-      inspected: 1,
+      inspected: 2,
       reported: 1,
       errored: 0,
       truncated: false,
     });
-    expect(fetched).toEqual(["wf-failing/run-fail-1"]);
+    expect(fetched).toEqual(["wf-failing/run-fail-1", "wf-healthy/run-ok-1"]);
     expect(reports).toEqual([
       {
         temporalNamespace: "prod",
@@ -260,27 +259,74 @@ describe("pollWorkflowTaskFailuresOnce", () => {
     ).not.toBe(workflowTaskFailureEventId("beta", "wf-failing", "run-fail-1"));
   });
 
-  it("enforces strict per-run inspection bounds", async () => {
-    const executions = runningExecutions(MAX_RUNNING_EXECUTIONS_SCANNED + 25);
+  it("enforces strict per-run inspection bounds and rotates cursor across truncated scheduled polls", async () => {
+    const executions = runningExecutions(
+      MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS + 25,
+    );
     const fetched: string[] = [];
-    const client = fakeRunningClient(executions, {}, (workflowId) =>
-      fetched.push(workflowId),
+    const client = fakeRunningClient(
+      executions,
+      {
+        "wf-run-115/run-115": {
+          events: [
+            {
+              eventType: 9,
+              workflowTaskFailedEventAttributes: { cause: 24 },
+            },
+          ],
+        },
+      },
+      (workflowId) => fetched.push(workflowId),
     );
 
-    const result = await pollWorkflowTaskFailuresOnce(client, vi.fn(), {
+    const first = await pollWorkflowTaskFailuresOnce(client, vi.fn(), {
       namespace: "prod",
     });
 
-    expect(result).toEqual({
+    expect(first).toEqual({
       scanned: MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS + 1,
       inspected: MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS,
       reported: 0,
       errored: 0,
       truncated: true,
+      nextCursor: {
+        startTime:
+          executions[MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS - 1]?.startTime,
+        workflowId: "wf-run-99",
+        runId: "run-099",
+        processedExecutionKeys: [workflowExecutionKey("wf-run-99", "run-099")],
+      },
     });
     expect(fetched).toHaveLength(MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS);
-  });
 
+    const reports: WorkflowTaskFailureReport[] = [];
+    const second = await pollWorkflowTaskFailuresOnce(
+      client,
+      (failure) => reports.push(failure),
+      {
+        namespace: "prod",
+        checkpoint: {
+          inspectedExecutions: 0,
+          reportedFailures: 0,
+          ...(first.nextCursor === undefined
+            ? {}
+            : { cursor: first.nextCursor }),
+        },
+      },
+    );
+
+    expect(second).toEqual({
+      scanned: MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS + 25,
+      inspected: 25,
+      reported: 1,
+      errored: 0,
+      truncated: false,
+    });
+    expect(reports.map((report) => report.workflowId)).toEqual(["wf-run-115"]);
+  });
+});
+
+describe("pollWorkflowTaskFailuresOnce cursor recovery", () => {
   it("resumes from a same-millisecond cursor checkpoint across retries without re-inspecting completed cohorts", async () => {
     const sharedStart = dayTime("17:40");
     const executions = runningExecutions(30, {

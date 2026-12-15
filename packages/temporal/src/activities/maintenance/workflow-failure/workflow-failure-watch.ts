@@ -4,6 +4,7 @@ import { temporalFailureWatcherAlertsTotal } from "#observability/metrics.ts";
 import {
   checkpointForExecution,
   workflowExecutionKey,
+  type SerializedWorkflowTaskFailureCursor,
   type WorkflowFailureWatchCheckpoint,
 } from "./workflow-failure-watch-checkpoint.ts";
 import { buildFailureAlertForExecution } from "./workflow-failure-watch-detail.ts";
@@ -24,7 +25,7 @@ import {
 } from "./workflow-failure-watch-timeout.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
-import type { WorkflowTaskFailureReporter } from "./workflow-task-failures.ts";
+import type { WorkflowTaskFailureReporter } from "./workflow-task-failure-batch.ts";
 
 /**
  * Polls the Temporal visibility API for workflow executions that closed as
@@ -80,6 +81,9 @@ export type PollWorkflowFailuresResult = {
   alerted: number;
   errored: number;
   overflowed: boolean;
+  workflowTaskCursors?: Partial<
+    Record<TemporalNamespace, SerializedWorkflowTaskFailureCursor>
+  >;
 };
 
 /** Narrow structural slice of `Client["workflow"]` — real client and test fakes both satisfy it. */

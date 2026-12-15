@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/bun";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
-import { extractWorkflowTaskFailureFromHistory } from "./workflow-task-failure-history.ts";
 import {
   workflowExecutionKey,
   type WorkflowTaskFailureCheckpoint,
@@ -12,6 +11,12 @@ import {
   DEFAULT_WORKFLOW_FAILURE_RPC_TIMEOUT_MS,
   withWorkflowFailureRpcTimeout,
 } from "./workflow-failure-watch-timeout.ts";
+import {
+  inspectRunningBatch,
+  MAX_WORKFLOW_TASK_FAILURE_REPORTS,
+  type RunningExecutionSlice,
+  type WorkflowTaskFailureReporter,
+} from "./workflow-task-failure-batch.ts";
 
 const COMPONENT = "temporal-workflow-task-failure-watch";
 const VISIBILITY_PAGE_SIZE = 100;
@@ -21,22 +26,10 @@ const RUNNING_WORKFLOW_TASK_QUERY = 'ExecutionStatus = "Running"';
 // workflows cannot exhaust the 2-minute activity deadline or flood Errors.
 export const MAX_RUNNING_EXECUTIONS_SCANNED = 500;
 export const MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS = 100;
-export const MAX_WORKFLOW_TASK_FAILURE_REPORTS = 100;
-const WORKFLOW_TASK_INSPECTION_CONCURRENCY = 16;
 const WORKFLOW_TASK_BATCH_SIZE = 25;
 
-export type WorkflowTaskFailureReport = {
-  readonly temporalNamespace: TemporalNamespace;
-  readonly workflowId: string;
-  readonly runId: string;
-  readonly workflowType: string;
-  readonly taskQueue: string;
-  readonly cause: string;
-};
-
-export type WorkflowTaskFailureReporter = (
-  failure: WorkflowTaskFailureReport,
-) => void;
+export type WorkflowTaskFailureReport =
+  Parameters<WorkflowTaskFailureReporter>[0];
 
 export type PollWorkflowTaskFailuresOptions = {
   readonly namespace?: TemporalNamespace;
@@ -51,25 +44,8 @@ export type PollWorkflowTaskFailuresResult = {
   readonly reported: number;
   readonly errored: number;
   readonly truncated: boolean;
+  readonly nextCursor?: WorkflowTaskFailureCursor;
 };
-
-type RunningExecutionSlice = {
-  readonly workflowId: string;
-  readonly runId: string;
-  readonly workflowType: string;
-  readonly taskQueue: string;
-  readonly startTime: Date;
-};
-
-function jsonLog(
-  level: "info" | "warning" | "error",
-  message: string,
-  fields: Record<string, unknown> = {},
-): void {
-  console.warn(
-    JSON.stringify({ level, msg: message, component: COMPONENT, ...fields }),
-  );
-}
 
 function sanitizeToken(
   value: string,
@@ -146,215 +122,141 @@ function isAfterRunningCursor(
   );
 }
 
-function advanceRunningCheckpoint(input: {
-  readonly batch: readonly RunningExecutionSlice[];
-  readonly chunkErrored: number;
-  readonly checkpointBlocked: boolean;
-  readonly checkpoint: WorkflowTaskFailureCheckpoint | undefined;
-  readonly inspectedExecutions: number;
-  readonly reportedFailures: number;
-  readonly onCheckpoint:
-    | ((checkpoint: WorkflowTaskFailureCheckpoint) => void)
-    | undefined;
-}): {
-  readonly checkpointBlocked: boolean;
-  readonly checkpoint: WorkflowTaskFailureCheckpoint;
-} {
-  const budgetCheckpoint: WorkflowTaskFailureCheckpoint = {
-    inspectedExecutions: input.inspectedExecutions,
-    reportedFailures: input.reportedFailures,
-    ...(input.checkpoint?.cursor === undefined
-      ? {}
-      : { cursor: input.checkpoint.cursor }),
-  };
-  if (input.chunkErrored > 0 || input.checkpointBlocked) {
-    input.onCheckpoint?.(budgetCheckpoint);
-    return { checkpointBlocked: true, checkpoint: budgetCheckpoint };
-  }
-  const lastExecution = input.batch.at(-1);
-  if (lastExecution === undefined || input.onCheckpoint === undefined) {
-    return { checkpointBlocked: false, checkpoint: budgetCheckpoint };
-  }
-  const startTimeMs = lastExecution.startTime.getTime();
-  const processedExecutionKeys = new Set(
-    input.checkpoint?.cursor?.startTime.getTime() === startTimeMs
-      ? (input.checkpoint.cursor.processedExecutionKeys ?? [])
-      : [],
+function hasReachedInspectionBounds(
+  reportedConsumed: number,
+  nextInspectedCount: number,
+): boolean {
+  return (
+    reportedConsumed >= MAX_WORKFLOW_TASK_FAILURE_REPORTS ||
+    nextInspectedCount >= MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS
   );
-  for (const execution of input.batch) {
-    if (execution.startTime.getTime() === startTimeMs) {
-      processedExecutionKeys.add(
-        workflowExecutionKey(execution.workflowId, execution.runId),
-      );
-    }
-  }
-  const nextCheckpoint: WorkflowTaskFailureCheckpoint = {
-    inspectedExecutions: input.inspectedExecutions,
-    reportedFailures: input.reportedFailures,
-    cursor: {
-      startTime: lastExecution.startTime,
-      workflowId: lastExecution.workflowId,
-      runId: lastExecution.runId,
-      processedExecutionKeys: [...processedExecutionKeys],
-    },
-  };
-  input.onCheckpoint(nextCheckpoint);
-  return { checkpointBlocked: false, checkpoint: nextCheckpoint };
 }
 
-type InspectBatchOutcome = {
-  readonly inspected: number;
-  readonly reported: number;
-  readonly errored: number;
-  readonly truncated: boolean;
-  readonly checkpointBlocked: boolean;
-  readonly checkpoint: WorkflowTaskFailureCheckpoint | undefined;
+type PollLoopState = {
+  inspectedConsumed: number;
+  reportedConsumed: number;
+  checkpoint: WorkflowTaskFailureCheckpoint | undefined;
+  checkpointBlocked: boolean;
+  scanned: number;
+  inspected: number;
+  reported: number;
+  errored: number;
+  truncated: boolean;
 };
 
-async function inspectRunningBatch(input: {
+async function flushRunningBatch(input: {
   readonly client: WorkflowVisibilityClient;
   readonly namespace: TemporalNamespace;
-  readonly batch: readonly RunningExecutionSlice[];
+  readonly pendingBatch: RunningExecutionSlice[];
   readonly report: WorkflowTaskFailureReporter;
   readonly rpcTimeoutMs: number;
-  readonly checkpointBlocked: boolean;
-  readonly checkpoint: WorkflowTaskFailureCheckpoint | undefined;
-  readonly inspectedConsumed: number;
-  readonly reportedConsumed: number;
   readonly onCheckpoint:
     | ((checkpoint: WorkflowTaskFailureCheckpoint) => void)
     | undefined;
-}): Promise<InspectBatchOutcome> {
-  let inspected = 0;
-  let reported = 0;
-  let errored = 0;
-  let truncated = false;
-  let checkpointBlocked = input.checkpointBlocked;
-  let checkpoint = input.checkpoint;
-  let inspectedConsumed = input.inspectedConsumed;
-  let reportedConsumed = input.reportedConsumed;
-
-  for (
-    let start = 0;
-    start < input.batch.length;
-    start += WORKFLOW_TASK_INSPECTION_CONCURRENCY
-  ) {
-    const chunk = input.batch.slice(
-      start,
-      start + WORKFLOW_TASK_INSPECTION_CONCURRENCY,
-    );
-    const outcomes = await Promise.all(
-      chunk.map(async (execution) => {
-        try {
-          const handle = input.client.workflow.getHandle(
-            execution.workflowId,
-            execution.runId,
-          );
-          const history = await withWorkflowFailureRpcTimeout(
-            handle.fetchHistory(),
-            "fetch-workflow-task-history",
-            input.rpcTimeoutMs,
-          );
-          return {
-            ok: true as const,
-            execution,
-            cause: extractWorkflowTaskFailureFromHistory(history),
-          };
-        } catch (error: unknown) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          jsonLog(
-            "warning",
-            "failed to inspect running workflow history for workflow task failures; skipping",
-            {
-              temporalNamespace: input.namespace,
-              workflowId: execution.workflowId,
-              runId: execution.runId,
-              workflowType: execution.workflowType,
-              error: message,
-            },
-          );
-          return { ok: false as const, execution };
-        }
-      }),
-    );
-
-    let chunkErrored = 0;
-    for (const outcome of outcomes) {
-      if (!outcome.ok) {
-        chunkErrored += 1;
-        errored += 1;
-        continue;
-      }
-      if (outcome.cause === undefined) {
-        continue;
-      }
-      if (reportedConsumed >= MAX_WORKFLOW_TASK_FAILURE_REPORTS) {
-        truncated = true;
-        continue;
-      }
-      input.report({
-        temporalNamespace: input.namespace,
-        workflowId: outcome.execution.workflowId,
-        runId: outcome.execution.runId,
-        workflowType: outcome.execution.workflowType,
-        taskQueue: outcome.execution.taskQueue,
-        cause: outcome.cause,
-      });
-      reported += 1;
-      reportedConsumed += 1;
-    }
-
-    inspected += chunk.length;
-    inspectedConsumed += chunk.length;
-    const progress = advanceRunningCheckpoint({
-      batch: chunk,
-      chunkErrored,
-      checkpointBlocked,
-      checkpoint,
-      inspectedExecutions: inspectedConsumed,
-      reportedFailures: reportedConsumed,
-      onCheckpoint: input.onCheckpoint,
-    });
-    checkpointBlocked = progress.checkpointBlocked;
-    checkpoint = progress.checkpoint;
-  }
-
-  return {
-    inspected,
-    reported,
-    errored,
-    truncated,
-    checkpointBlocked,
-    checkpoint,
-  };
+  readonly state: PollLoopState;
+}): Promise<void> {
+  if (input.pendingBatch.length === 0) return;
+  const outcome = await inspectRunningBatch({
+    client: input.client,
+    namespace: input.namespace,
+    batch: input.pendingBatch.splice(0),
+    report: input.report,
+    rpcTimeoutMs: input.rpcTimeoutMs,
+    checkpointBlocked: input.state.checkpointBlocked,
+    checkpoint: input.state.checkpoint,
+    inspectedConsumed: input.state.inspectedConsumed,
+    reportedConsumed: input.state.reportedConsumed,
+    onCheckpoint: input.onCheckpoint,
+  });
+  input.state.inspected += outcome.inspected;
+  input.state.reported += outcome.reported;
+  input.state.errored += outcome.errored;
+  input.state.truncated ||= outcome.truncated;
+  input.state.checkpointBlocked = outcome.checkpointBlocked;
+  input.state.checkpoint = outcome.checkpoint;
+  input.state.inspectedConsumed += outcome.inspected;
+  input.state.reportedConsumed += outcome.reported;
 }
 
-function isEligibleRunningInfo(
-  info: {
-    readonly workflowId: string;
-    readonly runId: string;
-    readonly type: string;
-    readonly taskQueue: string;
-    readonly historyLength?: number;
-    readonly startTime: Date;
-  },
-  cursor: WorkflowTaskFailureCursor | undefined,
-): RunningExecutionSlice | undefined {
-  const execution: RunningExecutionSlice = {
-    workflowId: info.workflowId,
-    runId: info.runId,
-    workflowType: info.type,
-    taskQueue: info.taskQueue,
-    startTime: info.startTime,
-  };
-  if (!isAfterRunningCursor(execution, cursor)) return undefined;
-  // Events 1..3 are WorkflowExecutionStarted, WorkflowTaskScheduled, and
-  // WorkflowTaskStarted; no WorkflowTaskFailed/TimedOut can exist below 4.
-  if (typeof info.historyLength === "number" && info.historyLength < 4) {
-    return undefined;
+async function scanRunningVisibilityPages(input: {
+  readonly client: WorkflowVisibilityClient;
+  readonly namespace: TemporalNamespace;
+  readonly report: WorkflowTaskFailureReporter;
+  readonly rpcTimeoutMs: number;
+  readonly onCheckpoint:
+    | ((checkpoint: WorkflowTaskFailureCheckpoint) => void)
+    | undefined;
+  readonly state: PollLoopState;
+}): Promise<void> {
+  const pendingBatch: RunningExecutionSlice[] = [];
+  const iterator = input.client.workflow
+    .list({
+      query: RUNNING_WORKFLOW_TASK_QUERY,
+      pageSize: VISIBILITY_PAGE_SIZE,
+    })
+    [Symbol.asyncIterator]();
+
+  for (;;) {
+    const next = await withWorkflowFailureRpcTimeout(
+      iterator.next(),
+      "visibility-running-list-next",
+      input.rpcTimeoutMs,
+    );
+    if (next.done === true) break;
+
+    const info = next.value;
+    if (info.status.name !== "RUNNING") continue;
+    if (input.state.scanned >= MAX_RUNNING_EXECUTIONS_SCANNED) {
+      input.state.truncated = true;
+      break;
+    }
+    input.state.scanned += 1;
+
+    const execution: RunningExecutionSlice = {
+      workflowId: info.workflowId,
+      runId: info.runId,
+      workflowType: info.type,
+      taskQueue: info.taskQueue,
+      startTime: info.startTime,
+    };
+    // Do not filter by `info.historyLength`: PostgreSQL Visibility leaves
+    // `historyLength` at protobuf default 0 for open/Running executions.
+    if (!isAfterRunningCursor(execution, input.state.checkpoint?.cursor)) {
+      continue;
+    }
+    if (
+      hasReachedInspectionBounds(
+        input.state.reportedConsumed,
+        input.state.inspectedConsumed + pendingBatch.length,
+      )
+    ) {
+      input.state.truncated = true;
+      break;
+    }
+
+    pendingBatch.push(execution);
+    if (pendingBatch.length === WORKFLOW_TASK_BATCH_SIZE) {
+      await flushRunningBatch({
+        client: input.client,
+        namespace: input.namespace,
+        pendingBatch,
+        report: input.report,
+        rpcTimeoutMs: input.rpcTimeoutMs,
+        onCheckpoint: input.onCheckpoint,
+        state: input.state,
+      });
+    }
   }
-  return execution;
+
+  await flushRunningBatch({
+    client: input.client,
+    namespace: input.namespace,
+    pendingBatch,
+    report: input.report,
+    rpcTimeoutMs: input.rpcTimeoutMs,
+    onCheckpoint: input.onCheckpoint,
+    state: input.state,
+  });
 }
 
 /**
@@ -370,97 +272,54 @@ export async function pollWorkflowTaskFailuresOnce(
   const namespace = options.namespace ?? "prod";
   const rpcTimeoutMs =
     options.rpcTimeoutMs ?? DEFAULT_WORKFLOW_FAILURE_RPC_TIMEOUT_MS;
-  let inspectedConsumed = options.checkpoint?.inspectedExecutions ?? 0;
-  let reportedConsumed = options.checkpoint?.reportedFailures ?? 0;
-  let checkpoint = options.checkpoint;
-  let checkpointBlocked = false;
-  let scanned = 0;
-  let inspected = 0;
-  let reported = 0;
-  let errored = 0;
-  let truncated = false;
-  const pendingBatch: RunningExecutionSlice[] = [];
-
-  const flushBatch = async (): Promise<void> => {
-    if (pendingBatch.length === 0) return;
-    const outcome = await inspectRunningBatch({
-      client,
-      namespace,
-      batch: pendingBatch.splice(0),
-      report,
-      rpcTimeoutMs,
-      checkpointBlocked,
-      checkpoint,
-      inspectedConsumed,
-      reportedConsumed,
-      onCheckpoint: options.onCheckpoint,
-    });
-    inspected += outcome.inspected;
-    reported += outcome.reported;
-    errored += outcome.errored;
-    truncated ||= outcome.truncated;
-    checkpointBlocked = outcome.checkpointBlocked;
-    checkpoint = outcome.checkpoint;
-    inspectedConsumed += outcome.inspected;
-    reportedConsumed += outcome.reported;
+  const state: PollLoopState = {
+    inspectedConsumed: options.checkpoint?.inspectedExecutions ?? 0,
+    reportedConsumed: options.checkpoint?.reportedFailures ?? 0,
+    checkpoint: options.checkpoint,
+    checkpointBlocked: false,
+    scanned: 0,
+    inspected: 0,
+    reported: 0,
+    errored: 0,
+    truncated: false,
   };
 
-  const iterator = client.workflow
-    .list({
-      query: RUNNING_WORKFLOW_TASK_QUERY,
-      pageSize: VISIBILITY_PAGE_SIZE,
-    })
-    [Symbol.asyncIterator]();
-
-  for (;;) {
-    const next = await withWorkflowFailureRpcTimeout(
-      iterator.next(),
-      "visibility-running-list-next",
-      rpcTimeoutMs,
-    );
-    if (next.done === true) break;
-
-    const info = next.value;
-    if (info.status.name !== "RUNNING") continue;
-    if (scanned >= MAX_RUNNING_EXECUTIONS_SCANNED) {
-      truncated = true;
-      break;
-    }
-    scanned += 1;
-
-    const execution = isEligibleRunningInfo(info, checkpoint?.cursor);
-    if (execution === undefined) continue;
-    if (
-      reportedConsumed >= MAX_WORKFLOW_TASK_FAILURE_REPORTS ||
-      inspectedConsumed + pendingBatch.length >=
-        MAX_RUNNING_WORKFLOW_TASK_INSPECTIONS
-    ) {
-      truncated = true;
-      break;
-    }
-
-    pendingBatch.push(execution);
-    if (pendingBatch.length === WORKFLOW_TASK_BATCH_SIZE) {
-      await flushBatch();
-    }
-  }
-
-  await flushBatch();
-
-  if (errored === inspected && errored > 0) {
-    throw new Error(
-      `workflow-task-failure-watch could not inspect history for any of ${String(inspected)} running execution(s) (${String(errored)} errored); treating as a systematic failure so Temporal retries.`,
-    );
-  }
-
-  jsonLog("info", "workflow-task-failure-watch poll complete", {
-    temporalNamespace: namespace,
-    scanned,
-    inspected,
-    reported,
-    errored,
-    truncated,
+  await scanRunningVisibilityPages({
+    client,
+    namespace,
+    report,
+    rpcTimeoutMs,
+    onCheckpoint: options.onCheckpoint,
+    state,
   });
 
-  return { scanned, inspected, reported, errored, truncated };
+  if (state.errored === state.inspected && state.errored > 0) {
+    throw new Error(
+      `workflow-task-failure-watch could not inspect history for any of ${String(state.inspected)} running execution(s) (${String(state.errored)} errored); treating as a systematic failure so Temporal retries.`,
+    );
+  }
+
+  console.warn(
+    JSON.stringify({
+      level: "info",
+      msg: "workflow-task-failure-watch poll complete",
+      component: COMPONENT,
+      temporalNamespace: namespace,
+      scanned: state.scanned,
+      inspected: state.inspected,
+      reported: state.reported,
+      errored: state.errored,
+      truncated: state.truncated,
+    }),
+  );
+
+  const nextCursor = state.truncated ? state.checkpoint?.cursor : undefined;
+  return {
+    scanned: state.scanned,
+    inspected: state.inspected,
+    reported: state.reported,
+    errored: state.errored,
+    truncated: state.truncated,
+    ...(nextCursor === undefined ? {} : { nextCursor }),
+  };
 }

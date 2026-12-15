@@ -224,18 +224,49 @@ export function serializedCheckpoints(
   );
 }
 
-const WorkflowTaskFailureCursorSchema = z.object({
+export const WorkflowTaskFailureCursorSchema = z.object({
   startTime: z.iso.datetime({ offset: true }),
   workflowId: z.string().min(1),
   runId: z.string().min(1),
   processedExecutionKeys: z.array(z.string().min(1)).optional(),
 });
 
+export type SerializedWorkflowTaskFailureCursor = z.infer<
+  typeof WorkflowTaskFailureCursorSchema
+>;
+
 const WorkflowTaskFailureCheckpointSchema = z.object({
   inspectedExecutions: z.number().int().nonnegative(),
   reportedFailures: z.number().int().nonnegative(),
   cursor: WorkflowTaskFailureCursorSchema.optional(),
 });
+
+export function parseWorkflowTaskFailureCursor(
+  raw: unknown,
+): WorkflowTaskFailureCursor {
+  const parsed = WorkflowTaskFailureCursorSchema.parse(raw);
+  return {
+    startTime: new Date(parsed.startTime),
+    workflowId: parsed.workflowId,
+    runId: parsed.runId,
+    ...(parsed.processedExecutionKeys === undefined
+      ? {}
+      : { processedExecutionKeys: parsed.processedExecutionKeys }),
+  };
+}
+
+export function serializeWorkflowTaskFailureCursor(
+  cursor: WorkflowTaskFailureCursor,
+): SerializedWorkflowTaskFailureCursor {
+  return {
+    startTime: cursor.startTime.toISOString(),
+    workflowId: cursor.workflowId,
+    runId: cursor.runId,
+    ...(cursor.processedExecutionKeys === undefined
+      ? {}
+      : { processedExecutionKeys: cursor.processedExecutionKeys }),
+  };
+}
 
 export function parseWorkflowTaskFailureCheckpoints(
   details: unknown,
@@ -288,17 +319,7 @@ export function serializedWorkflowTaskFailureCheckpoints(
         ...(checkpoint.cursor === undefined
           ? {}
           : {
-              cursor: {
-                startTime: checkpoint.cursor.startTime.toISOString(),
-                workflowId: checkpoint.cursor.workflowId,
-                runId: checkpoint.cursor.runId,
-                ...(checkpoint.cursor.processedExecutionKeys === undefined
-                  ? {}
-                  : {
-                      processedExecutionKeys:
-                        checkpoint.cursor.processedExecutionKeys,
-                    }),
-              },
+              cursor: serializeWorkflowTaskFailureCursor(checkpoint.cursor),
             }),
       },
     ]),
