@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const RunnerKindSchema = z.enum([
   "vitest",
+  "vitest-browser",
   "playwright",
   "go",
   "cargo",
@@ -12,6 +13,34 @@ export const RunnerKindSchema = z.enum([
   "other",
 ]);
 export type RunnerKind = z.infer<typeof RunnerKindSchema>;
+
+export const TestClassSchema = z.enum([
+  "unit",
+  "integration",
+  "browser",
+  "e2e",
+  "smoke",
+  "design-audit",
+]);
+export type TestClass = z.infer<typeof TestClassSchema>;
+
+export const TriggerKindSchema = z.enum(["pr", "main", "nightly", "local"]);
+export type TriggerKind = z.infer<typeof TriggerKindSchema>;
+
+export const CoverageScopeSchema = z.enum(["unit", "extended", "browser"]);
+export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
+
+export const EvalCadenceSchema = z.enum(["scheduled", "manual"]);
+export type EvalCadence = z.infer<typeof EvalCadenceSchema>;
+
+export const EvalStatusSchema = z.enum(["passed", "failed"]);
+export type EvalStatus = z.infer<typeof EvalStatusSchema>;
+
+export const EvalComparatorSchema = z.enum(["gte", "lte", "eq"]);
+export type EvalComparator = z.infer<typeof EvalComparatorSchema>;
+
+export const EvalCaseStatusSchema = z.enum(["passed", "failed", "skipped"]);
+export type EvalCaseStatus = z.infer<typeof EvalCaseStatusSchema>;
 
 export const ExecutionStatusSchema = z.enum([
   "passed",
@@ -70,6 +99,9 @@ export type IngestCoverage = z.infer<typeof IngestCoverageSchema>;
 export const IngestRunPayloadSchema = z.object({
   pipelineNumber: z.number().int().positive(),
   workflow: z.string().min(1),
+  testClass: TestClassSchema.optional(),
+  trigger: TriggerKindSchema.optional(),
+  coverageScope: CoverageScopeSchema.optional(),
   commitSha: z.string().min(1),
   branch: z.string().min(1),
   event: z.string().min(1),
@@ -82,6 +114,45 @@ export const IngestRunPayloadSchema = z.object({
   coverage: z.array(IngestCoverageSchema).optional(),
 });
 export type IngestRunPayload = z.infer<typeof IngestRunPayloadSchema>;
+
+export const IngestEvalMetricSchema = z.object({
+  name: z.string().min(1),
+  value: z.number(),
+  unit: z.string().min(1).optional(),
+  threshold: z.number().optional(),
+  comparator: EvalComparatorSchema.optional(),
+  passed: z.boolean(),
+});
+export type IngestEvalMetric = z.infer<typeof IngestEvalMetricSchema>;
+
+export const IngestEvalCaseSchema = z.object({
+  caseName: z.string().min(1),
+  status: EvalCaseStatusSchema,
+  score: z.number().optional(),
+  durationMs: z.number().int().nonnegative(),
+  detail: z.string().optional(),
+});
+export type IngestEvalCase = z.infer<typeof IngestEvalCaseSchema>;
+
+export const IngestEvalPayloadSchema = z.object({
+  suite: z.string().min(1),
+  workspace: z.string().min(1),
+  cadence: EvalCadenceSchema,
+  target: z.string().min(1).optional(),
+  commitSha: z.string().min(1),
+  branch: z.string().min(1),
+  status: EvalStatusSchema,
+  primaryMetricName: z.string().min(1),
+  primaryMetricValue: z.number(),
+  primaryMetricUnit: z.string().min(1).optional(),
+  primaryThreshold: z.number().optional(),
+  durationMs: z.number().int().nonnegative(),
+  startedAt: z.iso.datetime({ offset: true }),
+  s3Prefix: z.string().min(1).nullable().optional(),
+  metrics: z.array(IngestEvalMetricSchema).default([]),
+  cases: z.array(IngestEvalCaseSchema).default([]),
+});
+export type IngestEvalPayload = z.infer<typeof IngestEvalPayloadSchema>;
 
 export type CoverageSummary = {
   readonly linesTotal: number;
@@ -99,6 +170,21 @@ export type IngestRunResult = {
   readonly coverageWorkspacesIngested: number;
 };
 
+export type IngestEvalResult = {
+  readonly evalRunId: string;
+  readonly metricsIngested: number;
+  readonly casesIngested: number;
+};
+
+export type CoverageScopeSummary = {
+  readonly scope: CoverageScope;
+  readonly latestLinePct: number | null;
+  readonly deltaLinePct: number | null;
+  readonly workspaceCount: number;
+  readonly latestRunId: string | null;
+  readonly latestStartedAt: string | null;
+};
+
 export type OverviewSummary = {
   readonly windowDays: WindowDays;
   readonly totalRuns: number;
@@ -106,11 +192,81 @@ export type OverviewSummary = {
   readonly failedRuns: number;
   readonly flakyRuns: number;
   readonly runPassRate: number | null;
+  readonly mainTotalRuns: number;
+  readonly mainPassedRuns: number;
+  readonly mainPassRate: number | null;
+  readonly nightlyWorkflowCount: number;
+  readonly nightlyPassedCount: number;
+  readonly nightlyWorkflows: readonly string[];
   readonly totalExecutions: number;
   readonly flakyTestCount: number;
   readonly avgRunDurationMs: number | null;
   readonly latestLineCoveragePct: number | null;
+  readonly coverageByScope: readonly CoverageScopeSummary[];
+  readonly evalSuitesTotal: number;
+  readonly evalSuitesPassing: number;
+  readonly evalSuitesStale: number;
   readonly workspaces: readonly string[];
+};
+
+export type ReadinessMatrixClass = TestClass | "evals";
+
+export type ReadinessMatrixCell = {
+  readonly testClass: ReadinessMatrixClass;
+  readonly trigger: TriggerKind;
+  readonly status: "passed" | "failed" | "flaky" | "scheduled" | "unscheduled";
+  readonly passRate: number | null;
+  readonly runCount: number;
+  readonly passedCount: number;
+  readonly failedCount: number;
+  readonly flakyCount: number;
+  readonly latestRunId: string | null;
+  readonly latestPipelineNumber: number | null;
+  readonly latestWorkflow: string | null;
+  readonly latestStartedAt: string | null;
+  readonly latestCaseCount: number;
+  readonly latestDurationMs: number | null;
+  readonly latestLineCoveragePct: number | null;
+  readonly workflows: readonly string[];
+};
+
+export type ReadinessMatrixRow = {
+  readonly testClass: ReadinessMatrixClass;
+  readonly cells: Readonly<Record<TriggerKind, ReadinessMatrixCell>>;
+};
+
+export type WorkspaceClassRunSummary = {
+  readonly testClass: TestClass;
+  readonly status: "passed" | "failed" | "flaky";
+  readonly workflow: string;
+  readonly trigger: TriggerKind;
+  readonly runId: string;
+  readonly caseCount: number;
+  readonly startedAt: string;
+};
+
+export type WorkspaceEvalSummary = {
+  readonly suite: string;
+  readonly cadence: EvalCadence;
+  readonly status: EvalStatus;
+  readonly primaryMetricName: string;
+  readonly primaryMetricValue: number;
+  readonly primaryMetricUnit: string | null;
+  readonly primaryThreshold: number | null;
+  readonly startedAt: string;
+  readonly stale: boolean;
+};
+
+export type WorkspaceHealthRow = {
+  readonly workspace: string;
+  readonly classes: readonly WorkspaceClassRunSummary[];
+  readonly evals: readonly WorkspaceEvalSummary[];
+  readonly unitCoveragePct: number | null;
+  readonly browserCoveragePct: number | null;
+  readonly extendedCoveragePct: number | null;
+  readonly flakyCount: number;
+  readonly p95DurationMs: number;
+  readonly totalExecutions: number;
 };
 
 export type FlakyTestRow = {
@@ -147,6 +303,7 @@ export type SlowestTestRow = {
 
 export type CoverageTrendPoint = {
   readonly runId: string;
+  readonly scope: CoverageScope;
   readonly pipelineNumber: number;
   readonly workflow: string;
   readonly branch: string;
@@ -165,6 +322,7 @@ export type CoverageTrendPoint = {
 
 export type WorkspaceCoverageRow = {
   readonly workspace: string;
+  readonly scope: CoverageScope;
   readonly format: string;
   readonly linesTotal: number;
   readonly linesCovered: number;
@@ -180,10 +338,24 @@ export type WorkspaceCoverageRow = {
   readonly startedAt: string;
 };
 
+export type WorkspaceCoverageComparisonRow = {
+  readonly workspace: string;
+  readonly format: string;
+  readonly unitLinePct: number | null;
+  readonly browserLinePct: number | null;
+  readonly extendedLinePct: number | null;
+  readonly unitStartedAt: string | null;
+  readonly browserStartedAt: string | null;
+  readonly extendedStartedAt: string | null;
+};
+
 export type RunSummaryRow = {
   readonly id: string;
   readonly pipelineNumber: number;
   readonly workflow: string;
+  readonly testClass: TestClass;
+  readonly trigger: TriggerKind;
+  readonly coverageScope: CoverageScope | null;
   readonly commitSha: string;
   readonly branch: string;
   readonly event: string;
@@ -219,6 +391,7 @@ export type RunExecutionRow = {
 export type RunDetail = {
   readonly run: RunSummaryRow;
   readonly coverage: {
+    readonly scope: CoverageScope;
     readonly totalLines: number;
     readonly coveredLines: number;
     readonly linePct: number;
@@ -231,4 +404,75 @@ export type RunDetail = {
     readonly workspaces: readonly WorkspaceCoverageRow[];
   } | null;
   readonly executions: readonly RunExecutionRow[];
+};
+
+export type EvalMetricRow = {
+  readonly id: string;
+  readonly name: string;
+  readonly value: number;
+  readonly unit: string | null;
+  readonly threshold: number | null;
+  readonly comparator: EvalComparator | null;
+  readonly passed: boolean;
+};
+
+export type EvalCaseRow = {
+  readonly id: string;
+  readonly caseName: string;
+  readonly status: EvalCaseStatus;
+  readonly score: number | null;
+  readonly durationMs: number;
+  readonly detail: string | null;
+};
+
+export type EvalRunSummary = {
+  readonly id: string;
+  readonly suite: string;
+  readonly workspace: string;
+  readonly cadence: EvalCadence;
+  readonly target: string | null;
+  readonly commitSha: string;
+  readonly branch: string;
+  readonly status: EvalStatus;
+  readonly primaryMetricName: string;
+  readonly primaryMetricValue: number;
+  readonly primaryMetricUnit: string | null;
+  readonly primaryThreshold: number | null;
+  readonly durationMs: number;
+  readonly startedAt: string;
+  readonly s3Prefix: string | null;
+  readonly ingestedAt: string;
+  readonly caseCount: number;
+  readonly passedCases: number;
+  readonly failedCases: number;
+};
+
+export type EvalSuiteTrendPoint = {
+  readonly runId: string;
+  readonly startedAt: string;
+  readonly value: number;
+  readonly status: EvalStatus;
+};
+
+export type EvalSuiteSummary = {
+  readonly suite: string;
+  readonly workspace: string;
+  readonly cadence: EvalCadence;
+  readonly target: string | null;
+  readonly latestRunId: string;
+  readonly latestStatus: EvalStatus;
+  readonly primaryMetricName: string;
+  readonly primaryMetricValue: number;
+  readonly primaryMetricUnit: string | null;
+  readonly primaryThreshold: number | null;
+  readonly latestStartedAt: string;
+  readonly runCount: number;
+  readonly stale: boolean;
+  readonly trend: readonly EvalSuiteTrendPoint[];
+};
+
+export type EvalRunDetail = {
+  readonly run: EvalRunSummary;
+  readonly metrics: readonly EvalMetricRow[];
+  readonly cases: readonly EvalCaseRow[];
 };

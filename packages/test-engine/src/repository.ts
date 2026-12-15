@@ -1,14 +1,33 @@
+import {
+  parseCoverageScope,
+  parseTestClass,
+  parseTriggerKind,
+} from "./shared/classification.ts";
 import type {
+  CoverageScope,
+  CoverageScopeSummary,
   CoverageTrendPoint,
+  EvalCadence,
+  EvalRunDetail,
+  EvalRunSummary,
+  EvalStatus,
+  EvalSuiteSummary,
   FlakyTestRow,
+  IngestEvalPayload,
+  IngestEvalResult,
   IngestRunPayload,
   IngestRunResult,
   OverviewSummary,
+  ReadinessMatrixRow,
   RunDetail,
   RunSummaryRow,
   SlowestTestRow,
+  TestClass,
+  TriggerKind,
   WindowDays,
+  WorkspaceCoverageComparisonRow,
   WorkspaceCoverageRow,
+  WorkspaceHealthRow,
 } from "./shared/ingest-schema.ts";
 
 export type ListTestsParams = {
@@ -22,20 +41,46 @@ export type ListRunsParams = {
   readonly workflow?: string | undefined;
   readonly branch?: string | undefined;
   readonly status?: string | undefined;
+  readonly testClass?: TestClass | undefined;
+  readonly trigger?: TriggerKind | undefined;
+  readonly limit?: number | undefined;
+};
+
+export type ListEvalRunsParams = {
+  readonly suite?: string | undefined;
+  readonly workspace?: string | undefined;
+  readonly cadence?: EvalCadence | undefined;
+  readonly status?: EvalStatus | undefined;
   readonly limit?: number | undefined;
 };
 
 export type TestEngineRepository = {
   ingestRun: (payload: IngestRunPayload) => Promise<IngestRunResult>;
-  getOverviewSummary: (windowDays: WindowDays) => Promise<OverviewSummary>;
+  ingestEval: (payload: IngestEvalPayload) => Promise<IngestEvalResult>;
+  getOverviewSummary: (
+    windowDays: WindowDays,
+    trigger?: TriggerKind,
+  ) => Promise<OverviewSummary>;
+  getReadinessMatrix: (windowDays: WindowDays) => Promise<ReadinessMatrixRow[]>;
+  getWorkspaceHealth: (windowDays: WindowDays) => Promise<WorkspaceHealthRow[]>;
   listFlakyTests: (params: ListTestsParams) => Promise<FlakyTestRow[]>;
   listSlowestTests: (params: ListTestsParams) => Promise<SlowestTestRow[]>;
-  getCoverageTrends: (windowDays: WindowDays) => Promise<CoverageTrendPoint[]>;
+  getCoverageTrends: (
+    windowDays: WindowDays,
+    scope?: CoverageScope,
+  ) => Promise<CoverageTrendPoint[]>;
   getCoverageByWorkspace: (
     windowDays: WindowDays,
+    scope?: CoverageScope,
   ) => Promise<WorkspaceCoverageRow[]>;
+  getCoverageComparison: (
+    windowDays: WindowDays,
+  ) => Promise<WorkspaceCoverageComparisonRow[]>;
   listRuns: (params: ListRunsParams) => Promise<RunSummaryRow[]>;
   getRunDetail: (id: string) => Promise<RunDetail | null>;
+  listEvalSuites: (windowDays: WindowDays) => Promise<EvalSuiteSummary[]>;
+  listEvalRuns: (params: ListEvalRunsParams) => Promise<EvalRunSummary[]>;
+  getEvalRunDetail: (id: string) => Promise<EvalRunDetail | null>;
 };
 
 export const DEFAULT_LIMIT = 50;
@@ -264,23 +309,53 @@ export function computeSlowestRows(
 export function buildOverviewSummary(input: {
   readonly windowDays: WindowDays;
   readonly runs: readonly {
+    readonly workflow: string;
+    readonly trigger: string;
     readonly status: string;
     readonly durationMs: number;
+    readonly startedAt: Date;
   }[];
   readonly executions: readonly {
     readonly testCaseId: string;
     readonly status: string;
     readonly retries: number;
   }[];
-  readonly latestCoverage: {
-    readonly totalLines: number;
-    readonly coveredLines: number;
-  } | null;
+  readonly coverageByScope: readonly CoverageScopeSummary[];
+  readonly evalSuites: readonly EvalSuiteSummary[];
   readonly workspaces: readonly string[];
 }): OverviewSummary {
   const totalRuns = input.runs.length;
   const { passedRuns, failedRuns, flakyRuns, durationSum } =
     summarizeRunStatusCounts(input.runs);
+
+  const mainRuns = input.runs.filter((run) => run.trigger === "main");
+  const mainCounts = summarizeRunStatusCounts(mainRuns);
+
+  const latestNightlyByWorkflow = new Map<
+    string,
+    { readonly status: string; readonly startedAt: Date }
+  >();
+  for (const run of input.runs) {
+    if (run.trigger !== "nightly") {
+      continue;
+    }
+    const existing = latestNightlyByWorkflow.get(run.workflow);
+    if (
+      existing === undefined ||
+      run.startedAt.getTime() > existing.startedAt.getTime()
+    ) {
+      latestNightlyByWorkflow.set(run.workflow, {
+        status: run.status,
+        startedAt: run.startedAt,
+      });
+    }
+  }
+  const nightlyWorkflows = [...latestNightlyByWorkflow.keys()].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const nightlyPassedCount = [...latestNightlyByWorkflow.values()].filter(
+    (item) => item.status === "passed",
+  ).length;
 
   const flakyCaseIds = new Set<string>();
   for (const exec of input.executions) {
@@ -289,6 +364,14 @@ export function buildOverviewSummary(input: {
     }
   }
 
+  const unitScope = input.coverageByScope.find((item) => item.scope === "unit");
+  const evalSuitesPassing = input.evalSuites.filter(
+    (suite) => suite.latestStatus === "passed",
+  ).length;
+  const evalSuitesStale = input.evalSuites.filter(
+    (suite) => suite.stale,
+  ).length;
+
   return {
     windowDays: input.windowDays,
     totalRuns,
@@ -296,17 +379,24 @@ export function buildOverviewSummary(input: {
     failedRuns,
     flakyRuns,
     runPassRate: totalRuns === 0 ? null : percent(passedRuns, totalRuns),
+    mainTotalRuns: mainRuns.length,
+    mainPassedRuns: mainCounts.passedRuns,
+    mainPassRate:
+      mainRuns.length === 0
+        ? null
+        : percent(mainCounts.passedRuns, mainRuns.length),
+    nightlyWorkflowCount: nightlyWorkflows.length,
+    nightlyPassedCount,
+    nightlyWorkflows,
     totalExecutions: input.executions.length,
     flakyTestCount: flakyCaseIds.size,
     avgRunDurationMs:
       totalRuns === 0 ? null : Math.round(durationSum / totalRuns),
-    latestLineCoveragePct:
-      input.latestCoverage === null
-        ? null
-        : percent(
-            input.latestCoverage.coveredLines,
-            input.latestCoverage.totalLines,
-          ),
+    latestLineCoveragePct: unitScope?.latestLinePct ?? null,
+    coverageByScope: input.coverageByScope,
+    evalSuitesTotal: input.evalSuites.length,
+    evalSuitesPassing,
+    evalSuitesStale,
     workspaces: input.workspaces,
   };
 }
@@ -315,6 +405,8 @@ export function summarizeRunRow(input: {
   readonly id: string;
   readonly pipelineNumber: number;
   readonly workflow: string;
+  readonly testClass: string;
+  readonly trigger: string;
   readonly commitSha: string;
   readonly branch: string;
   readonly event: string;
@@ -329,6 +421,7 @@ export function summarizeRunRow(input: {
     readonly retries: number;
   }[];
   readonly coverageRun: {
+    readonly scope: string;
     readonly totalLines: number;
     readonly coveredLines: number;
   } | null;
@@ -360,6 +453,12 @@ export function summarizeRunRow(input: {
     id: input.id,
     pipelineNumber: input.pipelineNumber,
     workflow: input.workflow,
+    testClass: parseTestClass(input.testClass),
+    trigger: parseTriggerKind(input.trigger),
+    coverageScope:
+      input.coverageRun === null
+        ? null
+        : parseCoverageScope(input.coverageRun.scope),
     commitSha: input.commitSha,
     branch: input.branch,
     event: input.event,

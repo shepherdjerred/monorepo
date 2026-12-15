@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import {
+  buildSampleEvalRuns,
+  createRichSeededRepository,
+} from "./fixtures-rich.ts";
 import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { createApp } from "./server.ts";
@@ -144,5 +148,74 @@ describe("test-engine HTTP server", () => {
       z.object({ run: z.object({ pipelineNumber: z.number() }) }),
     );
     expect(detail.run.pipelineNumber).toBe(410);
+  });
+
+  test("enforces Bearer auth on POST /api/ingest/eval and serves matrix, workspaces, and evals over tRPC", async () => {
+    const repository = new InMemoryTestEngineRepository(() => fixedNow);
+    const app = createApp({ repository, ingestToken: "eval-secret" });
+    const [evalPayload] = buildSampleEvalRuns(fixedNow);
+
+    const unauth = await app.request("/api/ingest/eval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(evalPayload),
+    });
+    expect(unauth.status).toBe(401);
+
+    const bad = await app.request("/api/ingest/eval", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer eval-secret",
+      },
+      body: JSON.stringify({ suite: "" }),
+    });
+    expect(bad.status).toBe(400);
+
+    const ok = await app.request("/api/ingest/eval", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer eval-secret",
+      },
+      body: JSON.stringify(evalPayload),
+    });
+    expect(ok.status).toBe(200);
+    const ingested = z
+      .object({
+        evalRunId: z.string(),
+        metricsIngested: z.number(),
+        casesIngested: z.number(),
+      })
+      .parse(await ok.json());
+    expect(ingested.metricsIngested).toBe(2);
+    expect(ingested.casesIngested).toBe(2);
+
+    const rich = await createRichSeededRepository(fixedNow);
+    const richApp = createApp({ repository: rich.repository });
+
+    const matrixRes = await richApp.request(
+      `/trpc/overview.matrix?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`,
+    );
+    expect(matrixRes.status).toBe(200);
+    const matrixJson = TrpcEnvelopeSchema.parse(await matrixRes.json());
+    expect(z.array(z.unknown()).parse(matrixJson.result.data)).toHaveLength(7);
+
+    const wsRes = await richApp.request(
+      `/trpc/overview.workspaces?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`,
+    );
+    expect(wsRes.status).toBe(200);
+
+    const suitesRes = await richApp.request(
+      `/trpc/evals.suites?input=${encodeURIComponent(JSON.stringify({ windowDays: 14 }))}`,
+    );
+    expect(suitesRes.status).toBe(200);
+    const suitesJson = TrpcEnvelopeSchema.parse(await suitesRes.json());
+    expect(z.array(z.unknown()).parse(suitesJson.result.data)).toHaveLength(2);
+
+    const evalDetailRes = await richApp.request(
+      `/trpc/evals.detail?input=${encodeURIComponent(JSON.stringify({ id: rich.evalRunIds[0] }))}`,
+    );
+    expect(evalDetailRes.status).toBe(200);
   });
 });

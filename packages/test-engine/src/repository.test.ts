@@ -1,7 +1,17 @@
 import { describe, expect, test } from "vitest";
+import { createRichSeededRepository } from "./fixtures-rich.ts";
 import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
+import { buildEvalRunDetail, summarizeEvalRun } from "./repository-evals.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
 import { percent, percentile } from "./repository.ts";
+import {
+  deriveCoverageScope,
+  deriveTestClass,
+  deriveTrigger,
+  parseCoverageScope,
+  parseTestClass,
+  parseTriggerKind,
+} from "./shared/classification.ts";
 
 describe("math helpers", () => {
   test("percent handles zero denominator and rounds to 1 decimal", () => {
@@ -89,5 +99,188 @@ describe("InMemoryTestEngineRepository", () => {
     expect(detail?.run.pipelineNumber).toBe(412);
     expect(detail?.executions).toHaveLength(4);
     expect(detail?.coverage?.workspaces).toHaveLength(3);
+  });
+
+  test("derives test class, trigger, and coverage scope deterministically", () => {
+    expect(deriveTestClass("verify")).toBe("unit");
+    expect(deriveTestClass("verify-extended")).toBe("integration");
+    expect(deriveTestClass("verify-browser-coverage-nightly")).toBe("browser");
+    expect(deriveTestClass("playwright-e2e")).toBe("e2e");
+    expect(deriveTestClass("alert-dashboard-sqlite")).toBe("smoke");
+    expect(deriveTestClass("docker-e2e")).toBe("smoke");
+    expect(deriveTestClass("paper-smoke-nightly")).toBe("smoke");
+    expect(deriveTestClass("design-audit-nightly")).toBe("design-audit");
+    expect(deriveTestClass("scout-design-audit-nightly")).toBe("design-audit");
+
+    expect(deriveTrigger("verify", "pull_request", "feat/x")).toBe("pr");
+    expect(deriveTrigger("verify", "push", "main")).toBe("main");
+    expect(deriveTrigger("verify-extended", "manual", "main")).toBe("nightly");
+    expect(deriveTrigger("paper-smoke-nightly", "push", "main")).toBe(
+      "nightly",
+    );
+    expect(deriveTrigger("local-xcode", "local", "feat/x")).toBe("local");
+
+    expect(deriveCoverageScope("verify-coverage-nightly")).toBe("unit");
+    expect(deriveCoverageScope("verify-browser-coverage-nightly")).toBe(
+      "browser",
+    );
+    expect(deriveCoverageScope("verify-extended")).toBe("extended");
+  });
+
+  test("computes readiness matrix and workspace health across classes", async () => {
+    const { repository } = await createRichSeededRepository(fixedNow);
+
+    const matrix = await repository.getReadinessMatrix(14);
+    const browserRow = matrix.find((row) => row.testClass === "browser");
+    expect(browserRow?.cells.main.status).toBe("passed");
+    expect(browserRow?.cells.main.latestCaseCount).toBe(1);
+    expect(browserRow?.cells.nightly.status).toBe("passed");
+    expect(browserRow?.cells.nightly.latestLineCoveragePct).toBe(76.4);
+
+    const e2eRow = matrix.find((row) => row.testClass === "e2e");
+    expect(e2eRow?.cells.main.status).toBe("passed");
+    expect(e2eRow?.cells.main.latestCaseCount).toBe(1);
+
+    const smokeRow = matrix.find((row) => row.testClass === "smoke");
+    expect(smokeRow?.cells.main.status).toBe("passed");
+
+    const evalsRow = matrix.find((row) => row.testClass === "evals");
+    expect(evalsRow?.cells.nightly.status).toBe("scheduled");
+    expect(evalsRow?.cells.local.status).toBe("passed");
+
+    const workspaces = await repository.getWorkspaceHealth(14);
+    const alertWs = workspaces.find(
+      (ws) => ws.workspace === "@shepherdjerred/alert-dashboard",
+    );
+    expect(alertWs?.classes.map((cls) => cls.testClass)).toEqual([
+      "browser",
+      "e2e",
+      "smoke",
+    ]);
+    expect(alertWs?.browserCoveragePct).toBe(76.4);
+
+    const trackerWs = workspaces.find(
+      (ws) => ws.workspace === "@shepherdjerred/tracker",
+    );
+    expect(trackerWs?.unitCoveragePct).toBe(84);
+    expect(trackerWs?.extendedCoveragePct).toBe(68);
+  });
+
+  test("isolates 3-scope coverage, tracks eval scorecards, and filters runs", async () => {
+    const { repository, evalRunIds } =
+      await createRichSeededRepository(fixedNow);
+
+    const unitTrends = await repository.getCoverageTrends(14, "unit");
+    expect(unitTrends).toHaveLength(3);
+    const browserTrends = await repository.getCoverageTrends(14, "browser");
+    expect(browserTrends).toHaveLength(1);
+    expect(browserTrends[0]?.scope).toBe("browser");
+    const extTrends = await repository.getCoverageTrends(14, "extended");
+    expect(extTrends).toHaveLength(1);
+    expect(extTrends[0]?.scope).toBe("extended");
+
+    const comparison = await repository.getCoverageComparison(14);
+    const trackerComp = comparison.find(
+      (row) => row.workspace === "@shepherdjerred/tracker",
+    );
+    expect(trackerComp?.unitLinePct).toBe(84);
+    expect(trackerComp?.extendedLinePct).toBe(68);
+    expect(trackerComp?.browserLinePct).toBeNull();
+
+    const suites = await repository.listEvalSuites(14);
+    expect(suites).toHaveLength(2);
+    const lanePriors = suites.find((s) => s.suite === "scout-lane-priors");
+    expect(lanePriors?.stale).toBe(false);
+    expect(lanePriors?.cadence).toBe("scheduled");
+    const voice = suites.find((s) => s.suite === "streambot-voice-corpus");
+    expect(voice?.stale).toBe(true);
+
+    const evalDetail = await repository.getEvalRunDetail(evalRunIds[0] ?? "");
+    expect(evalDetail?.metrics).toHaveLength(2);
+    expect(evalDetail?.cases).toHaveLength(2);
+
+    const nightlyRuns = await repository.listRuns({ trigger: "nightly" });
+    expect(nightlyRuns).toHaveLength(2);
+    const smokeRuns = await repository.listRuns({ testClass: "smoke" });
+    expect(smokeRuns).toHaveLength(1);
+    expect(smokeRuns[0]?.workflow).toBe("alert-dashboard-sqlite");
+  });
+});
+
+describe("persisted enum validation", () => {
+  const fixedNow = new Date("2026-12-06T20:00:00.000Z");
+
+  test("rejects unknown persisted classification and eval enum values loudly", () => {
+    expect(parseTestClass("browser")).toBe("browser");
+    expect(parseTriggerKind("nightly")).toBe("nightly");
+    expect(parseCoverageScope("extended")).toBe("extended");
+
+    expect(() => parseTestClass("unknown-class")).toThrow();
+    expect(() => parseTriggerKind("unknown-trigger")).toThrow();
+    expect(() => parseCoverageScope("unknown-scope")).toThrow();
+
+    const sampleMetric = {
+      id: "m-1",
+      name: "accuracy",
+      value: 0.91,
+      unit: "%",
+      threshold: 0.85,
+      comparator: "gte",
+      passed: true,
+    };
+    const sampleCase = {
+      id: "c-1",
+      caseName: "mid",
+      status: "passed",
+      score: 0.91,
+      durationMs: 400,
+      detail: null,
+    };
+    const baseRawEval = {
+      id: "eval-1",
+      suite: "scout-lane-priors",
+      workspace: "@scout-for-lol/data",
+      cadence: "scheduled",
+      target: null,
+      commitSha: "abc1234",
+      branch: "main",
+      status: "passed",
+      primaryMetricName: "accuracy",
+      primaryMetricValue: 0.91,
+      primaryMetricUnit: "%",
+      primaryThreshold: 0.85,
+      durationMs: 1200,
+      startedAt: fixedNow,
+      s3Prefix: null,
+      ingestedAt: fixedNow,
+      metrics: [sampleMetric],
+      cases: [sampleCase],
+    };
+
+    expect(summarizeEvalRun(baseRawEval).status).toBe("passed");
+    expect(() =>
+      summarizeEvalRun({ ...baseRawEval, cadence: "invalid" }),
+    ).toThrow();
+    expect(() =>
+      summarizeEvalRun({ ...baseRawEval, status: "corrupt" }),
+    ).toThrow();
+    expect(() =>
+      summarizeEvalRun({
+        ...baseRawEval,
+        cases: [{ status: "corrupt" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      buildEvalRunDetail({
+        ...baseRawEval,
+        metrics: [{ ...sampleMetric, comparator: "invalid" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      buildEvalRunDetail({
+        ...baseRawEval,
+        cases: [{ ...sampleCase, status: "invalid" }],
+      }),
+    ).toThrow();
   });
 });
