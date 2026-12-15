@@ -1,7 +1,27 @@
 import { run } from "webring";
 import type { Configuration, Result } from "webring";
 
-export async function getPosts(_date: Date): Promise<Result> {
+let buildPosts: Promise<Result> | undefined;
+
+export function getPosts(_date: Date): Promise<Result> {
+  if (import.meta.env.DEV) return loadPosts();
+
+  // Every prerendered page uses the same feed results. Keep the partial
+  // results of an ordinary upstream failure for the rest of this build.
+  buildPosts ??= loadBuildPosts();
+  return buildPosts;
+}
+
+async function loadBuildPosts(): Promise<Result> {
+  try {
+    return await loadPosts();
+  } catch (error) {
+    buildPosts = undefined;
+    throw error;
+  }
+}
+
+async function loadPosts(): Promise<Result> {
   const config: Configuration = {
     // TODO: convert this to OPML so that I can import/export this with RSS readers
     sources: [

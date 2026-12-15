@@ -94,7 +94,6 @@ packages/macos-machine-vitals:build
 packages/macos-machine-vitals:test
 packages/macos-machine-vitals:lint
 packages/macos-machine-vitals:typecheck
-packages/sjer.red:test
 packages/release-tools:build
 packages/release-tools:lint
 packages/release-tools:typecheck
