@@ -32,7 +32,7 @@
     "src/NzbDrone.Core/Qualities/Revision.cs"
   ],
   "regexFixtureCommand": "bun scripts/migration-fixtures.ts",
-  "regexRuntime": ".NET 10.0.11, en-US, RegexOptions.IgnoreCase, 25ms per match",
+  "regexRuntime": ".NET 10.0.15, en-US, RegexOptions.IgnoreCase, 25ms per match",
   "limits": [
     "Regex observations apply only to exact pattern/input pairs; other inputs protect without a runtime matcher.",
     "Unknown size/runtime and original audio evidence protect instead of applying legacy median-runtime assumptions.",

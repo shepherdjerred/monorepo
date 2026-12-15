@@ -103,7 +103,7 @@ describe("production resolved policy dispatch", () => {
     const response = {
       protocolVersion: 1,
       engine: "dotnet-ignorecase",
-      runtimeVersion: "10.0.11",
+      runtimeVersion: "10.0.15",
       culture: "en-US",
       observations: [],
     };
