@@ -34,7 +34,9 @@ afterEach(() => {
 });
 
 test("the season worker authenticates directly with OpenAI", async () => {
-  vi.stubEnv("OPENAI_API_KEY", "fixture-openai-key");
+  vi.stubEnv("TEMPORAL_NAMESPACE", "prod");
+  vi.stubEnv("OPENAI_API_KEY", "fixture-shared-key");
+  vi.stubEnv("OPENAI_API_KEY_SCOUT_SEASON_REFRESH", "fixture-scout-season-key");
   mocks.secrets.mockResolvedValue({ tokens: [], refresh: vi.fn() });
   mocks.run.mockResolvedValue({
     durationMs: 1,
@@ -53,8 +55,8 @@ test("the season worker authenticates directly with OpenAI", async () => {
   });
   expect(mocks.run).toHaveBeenCalledWith(
     expect.objectContaining({
-      auth: { kind: "openai-api-key", apiKey: "fixture-openai-key" },
-      env: { OPENAI_API_KEY: "fixture-openai-key" },
+      auth: { kind: "openai-api-key", apiKey: "fixture-scout-season-key" },
+      env: {},
       callSite: "scout-season-refresh",
       maxTurns: 10,
       turnBudgetKind: "turns",
@@ -64,9 +66,11 @@ test("the season worker authenticates directly with OpenAI", async () => {
 });
 
 test("missing OpenAI authentication fails before the agent runs", async () => {
-  vi.stubEnv("OPENAI_API_KEY", undefined);
+  vi.stubEnv("TEMPORAL_NAMESPACE", "prod");
+  vi.stubEnv("OPENAI_API_KEY", "fixture-shared-key");
+  vi.stubEnv("OPENAI_API_KEY_SCOUT_SEASON_REFRESH", undefined);
   await expect(runSeasonAgent(input)).rejects.toThrow(
-    "OPENAI_API_KEY is required",
+    "OPENAI_API_KEY_SCOUT_SEASON_REFRESH is required for scout-season-refresh",
   );
   expect(mocks.run).not.toHaveBeenCalled();
   expect(mocks.secrets).not.toHaveBeenCalled();

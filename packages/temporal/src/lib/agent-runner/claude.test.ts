@@ -1,6 +1,7 @@
 import { chmod, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { OPENAI_WORKLOAD_CREDENTIALS } from "#shared/agent/openai-workload-credentials.ts";
 
 const queryMock = vi.hoisted(() => vi.fn());
 const tracedMessages = vi.hoisted((): unknown[] => []);
@@ -93,6 +94,7 @@ function input(resumeWorkspacePath: string | null = "/work/session") {
       GOOGLE_GENERATIVE_AI_API_KEY: "must-not-forward",
       GROQ_API_KEY: "must-not-forward",
       OPENAI_API_KEY: "must-not-forward",
+      OPENAI_API_KEY_SCOUT_SEASON_REFRESH: "must-not-forward-scoped",
       XAI_API_KEY: "must-not-forward",
     },
     signal: new AbortController().signal,
@@ -284,6 +286,10 @@ describe("runClaudeAgentTurn resume and workspace handling", () => {
                 { name: "GOOGLE_GENERATIVE_AI_API_KEY", mode: "deny" },
                 { name: "GROQ_API_KEY", mode: "deny" },
                 { name: "OPENAI_API_KEY", mode: "deny" },
+                ...Object.values(OPENAI_WORKLOAD_CREDENTIALS).map((name) => ({
+                  name,
+                  mode: "deny",
+                })),
                 { name: "XAI_API_KEY", mode: "deny" },
                 { name: "CLAUDE_CODE_OAUTH_TOKEN", mode: "deny" },
               ],
