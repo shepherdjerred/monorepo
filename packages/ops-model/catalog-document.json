@@ -5071,6 +5071,11 @@
     },
     {
       "dependent": "grafana-db/prod",
+      "prerequisite": "cert-manager/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "grafana-db/prod",
       "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
@@ -6367,6 +6372,11 @@
     {
       "dependent": "woodpecker/prod",
       "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "woodpecker/prod",
+      "prerequisite": "cert-manager/prod",
       "rule": "any-accepted"
     },
     {

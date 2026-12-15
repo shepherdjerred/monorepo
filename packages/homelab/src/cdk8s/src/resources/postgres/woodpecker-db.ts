@@ -8,6 +8,10 @@ import {
   backedUpPostgresMetadata,
   singleInstancePostgresParameters,
 } from "./single-instance-defaults.ts";
+import { provisionSpiloServerTls } from "./spilo-server-tls.ts";
+
+export const WOODPECKER_POSTGRES_SERVER_NAME =
+  "woodpecker-postgresql.woodpecker.svc.cluster.local";
 
 /**
  * Backing store for the Woodpecker CI server.
@@ -27,6 +31,12 @@ export function createWoodpeckerPostgreSQLDatabase(chart: Chart) {
     spec: {
       numberOfInstances: 1,
       teamId: "homelab",
+      ...provisionSpiloServerTls(
+        chart,
+        "woodpecker-postgresql",
+        "woodpecker",
+        WOODPECKER_POSTGRES_SERVER_NAME,
+      ),
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
         // Woodpecker's write pattern is step-log append plus small pipeline
