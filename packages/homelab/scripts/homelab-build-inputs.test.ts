@@ -8,6 +8,7 @@ const repositoryRoot = path.resolve(packageRoot, "..", "..");
 /** A nested workspace with its own task hashes. */
 const nestedWorkspace = "src/cdk8s/";
 const sourceReadBatchSize = 64;
+const openAiDesiredStateInput = "src/tofu/openai/desired-state.json";
 
 /**
  * homelab's transit build task hashes only scripts/** and top-level src
@@ -21,6 +22,7 @@ const DESIRED_STATE_INPUTS = new Set([
   "src/tofu/provider-versions.json",
   "src/tofu/anthropic-federation/desired-state.json",
   "src/tofu/google/desired-state.json",
+  openAiDesiredStateInput,
 ]);
 
 function insideBuildInputs(relativePath: string): boolean {
@@ -144,7 +146,7 @@ async function moduleImports(module: string): Promise<string[]> {
 }
 
 describe("homelab build inputs", () => {
-  it("hashes the exact reviewed promotion policy consumed by CDK", async () => {
+  it("hashes the reviewed promotion policy and platform inputs consumed by CDK", async () => {
     const configuration = z
       .object({
         tasks: z.object({ build: z.object({ inputs: z.array(z.string()) }) }),
@@ -160,6 +162,7 @@ describe("homelab build inputs", () => {
     expect(configuration.tasks.build.inputs).toContain(
       "src/tofu/provider-versions.json",
     );
+    expect(configuration.tasks.build.inputs).toContain(openAiDesiredStateInput);
   });
 
   it("cover every homelab module its dependents load", async () => {

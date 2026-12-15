@@ -97,6 +97,7 @@ const RULES: readonly ArchitectureRule[] = [
 ];
 
 const CHECK_IMPLEMENTATION_PATHS = new Set([
+  "scripts/checks/ai/provider-credential-wiring.ts",
   "scripts/checks/check-ai-architecture.ts",
   "scripts/checks/check-ai-architecture.test.ts",
 ]);
