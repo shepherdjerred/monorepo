@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
 import { createManualMovieRollbackFixture } from "@shepherdjerred/media/testing/movie-manual-rollback-workflow";
 import { movieRollbackEditions } from "@shepherdjerred/media/testing/movie-rollback-workflow";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
-import { manualMovieRollbackWorkers } from "./manual-rollback-sdk.test-support.ts";
+import { createManualRollbackRunner } from "./manual-rollback-sdk.test-support.ts";
 
 import { useMovieRollbackVideos } from "#activities/media/testing/rollback-fixtures.ts";
 
@@ -16,30 +15,11 @@ test.each(movieRollbackEditions)(
       rollbackInputs.videos(),
     );
     rollbackInputs.closeAfterTest(f.close);
-    const workers = manualMovieRollbackWorkers(() => Promise.resolve(f.manual));
-    const runId = crypto.randomUUID();
-    const sdk = (activityId: string) =>
-      movieRollbackSdkEnvironment({
-        workflowExecution: {
-          workflowId: `media-operation-${f.input.operationId}`,
-          runId,
-        },
-        activityId,
-        scheduledTimestampMs: Date.now(),
-        currentAttemptScheduledTimestampMs: Date.now(),
-        startToCloseTimeoutMs: 120_000,
-        scheduleToCloseTimeoutMs: 180_000,
-        heartbeatTimeoutMs: 30_000,
-      });
-    async function phase<T>(name: string, work: () => Promise<T>) {
-      try {
-        return await sdk(name).run(work);
-      } catch {
-        throw new Error(
-          `Manual producer failure: ${JSON.stringify({ name, invocation: workers.invocations.at(-1) })}`,
-        );
-      }
-    }
+    const { runId, workers, phase } = createManualRollbackRunner(
+      f,
+      (name, invocation) =>
+        `Manual producer failure: ${JSON.stringify({ name, invocation })}`,
+    );
     async function outcome(
       name: string,
       work: () => Promise<{ status: string; reason: string | null }>,

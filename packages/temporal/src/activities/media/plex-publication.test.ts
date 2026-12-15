@@ -1,22 +1,21 @@
-import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, expect, test, vi } from "vitest";
-import type { PlexBindingExecution } from "@shepherdjerred/media/plex-binding";
 import { NativeCompensationActivityInputSchema } from "@shepherdjerred/media/native-compensation";
 import {
   createPlexPublicationActivities,
   createPlexCompensatedPublication,
   createPlexUpgradeVerificationActivity,
 } from "./plex-publication.ts";
+import {
+  createPlexBindingTestEnvironment,
+  createRetainedDispatch,
+} from "./testing/plex-binding-test-env.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
 function environment(at: number) {
-  return new MockActivityEnvironment({
-    scheduledTimestampMs: at,
-    currentAttemptScheduledTimestampMs: at,
+  return createPlexBindingTestEnvironment(at, {
     scheduleToCloseTimeoutMs: 180_000,
     startToCloseTimeoutMs: 120_000,
-    heartbeatTimeoutMs: 30_000,
   });
 }
 
@@ -42,18 +41,12 @@ test.each([
   async (method) => {
     const at = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(at);
-    const dispatch = vi.fn(
-      (_input: unknown, execution: PlexBindingExecution) => {
-        expect(execution.observed.wall).toBe(at);
-        expect(execution.expiresAtMs).toBe(at + 60_000);
-        expect(Date.now()).toBeGreaterThan(execution.expiresAtMs);
-        execution.assertActive();
-        // The real consumer checks proof expiry; the adapter must not renew it.
-        return Promise.resolve({
-          status: "blocked" as const,
-          reason: "expired_proof",
-        });
-      },
+    // The real consumer checks proof expiry; the adapter must not renew it.
+    const dispatch = createRetainedDispatch(
+      at,
+      60_000,
+      { status: "blocked" as const, reason: "expired_proof" },
+      { assertExpiredNow: true },
     );
     const activities = createPlexPublicationActivities(() => {
       clock.mockReturnValue(at + 61_000);
@@ -81,14 +74,9 @@ test("upgrade verification receives the original proof window and the tagged att
     attemptId: input.attemptId,
     phase: "canonical" as const,
   };
-  const dispatch = vi.fn((_input: unknown, execution: PlexBindingExecution) => {
-    expect(execution.observed.wall).toBe(at);
-    expect(execution.expiresAtMs).toBe(at + 60_000);
-    execution.assertActive();
-    return Promise.resolve({
-      status: "waiting" as const,
-      reason: "plex_scan_pending",
-    });
+  const dispatch = createRetainedDispatch(at, 60_000, {
+    status: "waiting" as const,
+    reason: "plex_scan_pending",
   });
   const load = () =>
     Promise.resolve({ plexBinding: { verifyMediaUpgradeInPlexV1: dispatch } });

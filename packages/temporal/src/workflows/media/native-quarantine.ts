@@ -1,7 +1,6 @@
 import {
   ActivityCancellationType,
   CancellationScope,
-  condition,
   proxyActivities,
   isCancellation,
   sleep,
@@ -16,6 +15,7 @@ import type {
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-budget.ts";
+import { runNativeRecoveryReview } from "./shared/native-refresh.ts";
 
 const network = proxyActivities<
   NativeQuarantineNetworkActivities &
@@ -39,68 +39,25 @@ const files = proxyActivities<NativeQuarantineFileActivities>({
   retry: { maximumAttempts: 2, initialInterval: "5 seconds" },
 });
 
-async function refresh(
-  input: NativeRecoveryOperation,
-  done: () => boolean,
-): Promise<void> {
-  while (!done()) {
-    if (await condition(done, "30 seconds")) return;
-    try {
-      await network.observeNativeQuarantine(input);
-    } catch (error) {
-      if (!done()) throw error;
-    }
-  }
-}
 async function run(
   input: NativeRecoveryOperation,
   applying: boolean,
 ): Promise<void> {
-  const scope = new CancellationScope();
-  let fileWork: Promise<void> | undefined;
-  try {
-    const prior = await network.nativeRecoveryState(input);
-    if (!prior.applied && (applying || prior.state !== "awaiting_review")) {
-      await scope.run(async () => {
-        await network.observeNativeQuarantine(input);
-        const state = { done: false };
-        fileWork = (async () => {
-          try {
-            await (applying
-              ? files.applyNativeQuarantineFiles(input)
-              : files.prepareNativeQuarantineFiles(input));
-          } finally {
-            state.done = true;
-          }
-        })();
-        await Promise.all([fileWork, refresh(input, () => state.done)]);
-      });
-    }
-    await network.finishMediaOperation({
-      operationId: input.operationId,
-      status: "completed",
-      reason: null,
-    });
-  } catch (error) {
-    scope.cancel();
-    const completed = await CancellationScope.nonCancellable(async () => {
-      if (fileWork !== undefined) await Promise.allSettled([fileWork]);
-      const state = await network.nativeRecoveryState(input);
-      const success =
-        state.applied || (!applying && state.state === "awaiting_review");
-      await network.finishMediaOperation({
-        operationId: input.operationId,
-        status: success ? "completed" : "reconciling",
-        reason: success
-          ? null
-          : isCancellation(error)
-            ? "native_quarantine_cancelled_requires_review"
-            : "native_quarantine_evidence_requires_review",
-      });
-      return success;
-    });
-    if (!completed) throw error;
-  }
+  await runNativeRecoveryReview({
+    operationId: input.operationId,
+    applying,
+    failureReason: (error) =>
+      isCancellation(error)
+        ? "native_quarantine_cancelled_requires_review"
+        : "native_quarantine_evidence_requires_review",
+    getState: () => network.nativeRecoveryState(input),
+    runFiles: () =>
+      applying
+        ? files.applyNativeQuarantineFiles(input)
+        : files.prepareNativeQuarantineFiles(input),
+    observe: () => network.observeNativeQuarantine(input),
+    finishMediaOperation: network.finishMediaOperation,
+  });
 }
 export async function prepare(input: NativeRecoveryOperation): Promise<void> {
   await run(input, false);

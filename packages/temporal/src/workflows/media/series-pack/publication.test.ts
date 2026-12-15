@@ -1,4 +1,3 @@
-import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
@@ -7,7 +6,11 @@ import { assertPrivateHistory } from "#activities/media/testing/history.ts";
 import { historyToJSON } from "@temporalio/common/proto-utils";
 import { Context } from "@temporalio/activity";
 import type { WorkflowHandle } from "@temporalio/client";
-import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import {
+  recordMediaFinalize,
+  recordMediaFinish,
+  runMediaWorkflowWithReplay,
+} from "#workflows/media/testing/workflow-test-helpers.test-support.ts";
 
 const currentPath = new URL("../core.ts", import.meta.url).pathname;
 const previousPath = new URL(
@@ -189,17 +192,8 @@ function networkWorker(
           });
         return Promise.resolve({ status: "available", reason: null });
       },
-      finalizeMediaAcquisition: () => {
-        calls.push("finalize");
-        return Promise.resolve();
-      },
-      finishMediaOperation: (value: {
-        status: string;
-        reason: string | null;
-      }) => {
-        calls.push(`finish:${value.status}:${String(value.reason)}`);
-        return Promise.resolve();
-      },
+      finalizeMediaAcquisition: recordMediaFinalize(calls),
+      finishMediaOperation: recordMediaFinish(calls),
     },
   });
 }
@@ -368,39 +362,30 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
       },
     },
   });
-  const worker = await createWorkflowTestWorker(environment, workflowsPath);
-  const running = [network.run(), files.run()];
-  try {
-    const handle = await environment.client.workflow.start(
-      "acquireMediaReleaseWorkflow",
-      {
-        workflowId: crypto.randomUUID(),
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        args: [input],
-      },
-    );
-    const cancel = cancelWhenStarted(mode, physicalStarted, handle);
-    const result: unknown = await worker.runUntil(
-      workflowCompletion(mode, handle),
-    );
-    await cancel;
-    const history = await handle.fetchHistory();
-    assertPrivateHistory(historyToJSON(history), [
-      "private-provider-source",
-      "fixture-private-token",
-    ]);
-    assertFileBudgets(history);
-    await Worker.runReplayHistory(
-      { workflowBundle: await workflowBundleFor(currentPath) },
-      history,
-    );
-    return { calls, result, history };
-  } finally {
-    network.shutdown();
-    files.shutdown();
-    await Promise.all(running);
-    await environment.teardown();
-  }
+  const { result, history } = await runMediaWorkflowWithReplay({
+    environment,
+    workflowsPath,
+    replayWorkflowsPath: currentPath,
+    workflowName: "acquireMediaReleaseWorkflow",
+    args: [input],
+    activityWorkers: [network, files],
+    drive: async (worker, handle) => {
+      const cancel = cancelWhenStarted(mode, physicalStarted, handle);
+      const outcome: unknown = await worker.runUntil(
+        workflowCompletion(mode, handle),
+      );
+      await cancel;
+      return outcome;
+    },
+    assertHistory: (workflowHistory) => {
+      assertPrivateHistory(historyToJSON(workflowHistory), [
+        "private-provider-source",
+        "fixture-private-token",
+      ]);
+      assertFileBudgets(workflowHistory);
+    },
+  });
+  return { calls, result, history };
 }
 
 test.each(["prepared", "overlap"] as const)(

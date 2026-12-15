@@ -17,8 +17,9 @@ import {
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
   closeMovieRoleFixtureSequential,
+  stopRoleWorkers,
 } from "#activities/media/testing/role-worker.ts";
-import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
+import { verifyMovieHistories } from "#activities/media/testing/replay.ts";
 
 type Scenario = Awaited<ReturnType<typeof createMovieRollbackRoleFixture>>;
 
@@ -160,25 +161,16 @@ test("actual root and child wait through thirty Plex observations, restore A wit
     expect(scenario.wire.additions()).toBe(1);
     const childHistory = await child.fetchHistory();
     assertActualRollbackPolls(childHistory);
-    for (const [name, history] of [
-      ["root", await root.fetchHistory()],
-      ["child", childHistory],
-    ] as const)
-      await verifyMovieHistory(history, {
-        node,
-        script,
-        directory,
-        name,
-        childEnvironment,
-      });
+    await verifyMovieHistories(
+      [
+        { name: "root", history: await root.fetchHistory() },
+        { name: "child", history: childHistory },
+      ],
+      { node, script, directory, childEnvironment },
+    );
   } finally {
     await closeMovieRoleFixtureSequential({
-      stopActivities: async () => {
-        if (roles !== undefined) {
-          for (const worker of roles.workers) worker.shutdown();
-          await Promise.all(roles.running);
-        }
-      },
+      stopActivities: () => stopRoleWorkers(roles),
       workflow,
       fixture: fixture,
       environment,

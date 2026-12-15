@@ -38,3 +38,45 @@ export async function verifyMovieHistory(
   await Bun.write(target, serialized);
   await replayWorkflowFile({ ...options, filename: target });
 }
+
+export async function verifyMovieHistories(
+  entries: readonly {
+    name: string;
+    history: Parameters<typeof historyToJSON>[0];
+  }[],
+  options: {
+    node: string;
+    script: string;
+    directory: string;
+    childEnvironment: { PATH: string };
+  },
+) {
+  for (const entry of entries) {
+    await verifyMovieHistory(entry.history, {
+      ...options,
+      name: entry.name,
+    });
+  }
+}
+
+export async function replayPrivateHistoryFile(
+  rawHistory: Parameters<typeof historyToJSON>[0],
+  forbidden: readonly string[],
+  options: {
+    node: string;
+    script: string;
+    directory: string;
+    childEnvironment: { PATH: string };
+  },
+) {
+  const history = historyToJSON(rawHistory);
+  assertPrivateHistory(history, forbidden);
+  const historyPath = path.join(options.directory, "history.json");
+  await Bun.write(historyPath, history);
+  await replayWorkflowFile({
+    node: options.node,
+    script: options.script,
+    filename: historyPath,
+    childEnvironment: options.childEnvironment,
+  });
+}

@@ -264,6 +264,19 @@ export async function refreshAgentTaskSecretTokenStateInBackground(
   }
 }
 
+function filterSourceEnv(
+  sourceEnv: Readonly<Record<string, string | undefined>>,
+  includeKey: (key: string) => boolean,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(sourceEnv)) {
+    if (typeof value === "string" && includeKey(key)) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
 // Build the deliberately small environment for a native agent SDK run. The SDK
 // child process inherits nothing by default: only basic process/TLS settings,
 // non-secret evidence endpoints, the dedicated read-only Kubernetes identity,
@@ -275,15 +288,7 @@ export function envForProvider(
   workdir: string,
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(sourceEnv)) {
-    if (typeof value !== "string") {
-      continue;
-    }
-    if (isAgentTaskCommonEnvironmentKey(key)) {
-      env[key] = value;
-    }
-  }
+  const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
   if (provider === "claude") {
     throw new Error(
@@ -313,22 +318,15 @@ export function envForTrustedAgent(
   overrides: Readonly<Record<string, string>>,
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(sourceEnv)) {
-    if (typeof value !== "string") {
-      continue;
-    }
-    if (
-      key === "GH_TOKEN" ||
-      key === "GITHUB_PERSONAL_ACCESS_TOKEN" ||
-      key.startsWith("GITHUB_APP_") ||
-      isProviderCredentialKey(key) ||
-      isReportDeliveryBoundaryEnvironmentKey(key)
-    ) {
-      continue;
-    }
-    env[key] = value;
-  }
+  const env = filterSourceEnv(
+    sourceEnv,
+    (key) =>
+      key !== "GH_TOKEN" &&
+      key !== "GITHUB_PERSONAL_ACCESS_TOKEN" &&
+      !key.startsWith("GITHUB_APP_") &&
+      !isProviderCredentialKey(key) &&
+      !isReportDeliveryBoundaryEnvironmentKey(key),
+  );
   return { ...env, ...overrides };
 }
 
@@ -340,12 +338,7 @@ export function envForEvidenceCollector(
   workdir: string,
   sourceEnv: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(sourceEnv)) {
-    if (typeof value === "string" && isAgentTaskCommonEnvironmentKey(key)) {
-      env[key] = value;
-    }
-  }
+  const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
   return env;
 }

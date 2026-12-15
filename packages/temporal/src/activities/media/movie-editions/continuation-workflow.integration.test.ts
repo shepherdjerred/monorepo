@@ -5,10 +5,15 @@ import type { Worker } from "@temporalio/worker";
 
 import { expect, test } from "vitest";
 import { createMovieContinuationFixture } from "@shepherdjerred/media/testing/movie-retry-continuation-workflow";
-import { startMovieRoleActivitiesV4 as startRoles } from "#activities/media/testing/movie-role-activities.ts";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  attemptBirthIdentity,
+  createReconcileMovieEditionDispatcher,
+  runDispatchedReconcileMovieEdition,
+  startMovieRoleActivitiesV4 as startRoles,
+} from "#activities/media/testing/movie-role-activities.ts";
 import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
 import {
+  createWorkflowDescriptionRecorder,
   mediaWorkflowWorkerScript,
   createMovieRoleEnvironment,
   closeMovieRoleFixture as closeRole,
@@ -19,23 +24,6 @@ import {
 type Scenario = Awaited<ReturnType<typeof createMovieContinuationFixture>>;
 type Evidence = Awaited<ReturnType<Scenario["evidence"]>>;
 type Phase = "intent" | "imported" | "plex";
-
-function birth(attempt: NonNullable<Evidence["attempt"]>) {
-  return {
-    id: attempt.id,
-    operationId: attempt.operationId,
-    edition: attempt.edition,
-    releaseId: attempt.releaseId,
-    sponsorRequestId: attempt.sponsorRequestId,
-    mediaIds: attempt.mediaIds,
-    generations: attempt.generations,
-    recoveryEpoch: attempt.recoveryEpoch,
-    identityEvidence: attempt.identityEvidence,
-    movieEditionChoiceId: attempt.movieEditionChoiceId,
-    movieEditionChoiceRevision: attempt.movieEditionChoiceRevision,
-    movieEditionAuthority: attempt.movieEditionAuthority,
-  };
-}
 
 async function assertCompleted(
   scenario: Scenario,
@@ -52,7 +40,9 @@ async function assertCompleted(
     throw new Error(
       "Actual native continuation omitted its completed physical acquisition",
     );
-  expect(birth(completed.attempt)).toEqual(birth(before.attempt));
+  expect(attemptBirthIdentity(completed.attempt, { includeId: true })).toEqual(
+    attemptBirthIdentity(before.attempt, { includeId: true }),
+  );
   expect(completed.attempt).toMatchObject({
     state: "completed",
     filePlan: before.attempt.filePlan,
@@ -96,22 +86,9 @@ test.each(["intent", "imported", "plex"] as const)(
     try {
       fixture = await createMovieContinuationFixture("extended_cut");
       const scenario = fixture;
-      const descriptions: {
-        workflowId: string;
-        runId: string;
-        status: string;
-      }[] = [];
-      scenario.useDescriptions(async (workflowId) => {
-        const actual = await environment.client.workflow
-          .getHandle(workflowId)
-          .describe();
-        descriptions.push({
-          workflowId,
-          runId: actual.runId,
-          status: actual.status.name,
-        });
-        return { runId: actual.runId, status: actual.status.name };
-      });
+      const { descriptions, describe } =
+        createWorkflowDescriptionRecorder(environment);
+      scenario.useDescriptions(describe);
       scenario.enableFailure(phase);
       const script = mediaWorkflowWorkerScript;
       const childEnvironment = { PATH: Bun.env["PATH"] ?? "/usr/bin:/bin" };
@@ -123,31 +100,18 @@ test.each(["intent", "imported", "plex"] as const)(
         childEnvironment,
       });
       await startRoles(environment, scenario, { workers, running });
-      const dispatch = (operationId: string) =>
-        scenario.dispatch(async (start) => {
-          if (start.input["operationId"] !== operationId)
-            throw new Error(
-              "Only the actual movie continuation coordinator is dispatched",
-            );
-          expect(start.workflowType).toBe("reconcileMovieEditionV4Workflow");
-          await environment.client.workflow.start(start.workflowType, {
-            workflowId: start.workflowId,
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            args: [start.input],
-          });
-        });
-      expect(await dispatch(scenario.input.operationId)).toEqual({
-        dispatched: 1,
-        deferred: 0,
-      });
-      const original = environment.client.workflow.getHandle(
-        `media-operation-${scenario.input.operationId}`,
+      const dispatch = createReconcileMovieEditionDispatcher(
+        environment,
+        scenario,
+        "Only the actual movie continuation coordinator is dispatched",
       );
-      await expect(
-        environment.client.connection.withDeadline(Date.now() + 20_000, () =>
-          original.result(),
-        ),
-      ).rejects.toThrow();
+      const original = await runDispatchedReconcileMovieEdition({
+        environment,
+        dispatch,
+        operationId: scenario.input.operationId,
+        expectedOutcome: "rejected",
+        expectZeroDeferred: true,
+      });
       const before = await scenario.evidence();
       if (before.attempt === null || before.publication === null)
         throw new Error(

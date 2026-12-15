@@ -1,8 +1,12 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod/v4";
 import {
+  GuildInventorySchema,
+  GuildSnapshotSchema,
   StoredObjectReceiptSchema,
   StoredObjectSchema,
+  type GuildInventory,
+  type GuildSnapshot,
   type StoredObject,
   type StoredObjectReceipt,
 } from "#shared/glitter/glitter-corpus.ts";
@@ -256,4 +260,53 @@ export async function readVerifiedObject(input: {
     );
   }
   return bytes;
+}
+
+async function readVerifiedJsonObject<T>(input: {
+  store: CorpusStore;
+  key: string;
+  expectedSha256: string;
+  schema: z.ZodType<T>;
+}): Promise<T> {
+  const bytes = await readVerifiedObject({
+    store: input.store,
+    key: input.key,
+    expectedSha256: input.expectedSha256,
+  });
+  return input.schema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+export async function loadLatestPointerSnapshot(input: {
+  store: CorpusStore;
+  pointerBytes: Uint8Array;
+  expectedGuildId?: string;
+}): Promise<{ pointer: LatestSnapshotPointer; snapshot: GuildSnapshot }> {
+  const pointer = LatestSnapshotPointerSchema.parse(
+    JSON.parse(new TextDecoder().decode(input.pointerBytes)),
+  );
+  if (
+    input.expectedGuildId !== undefined &&
+    pointer.guildId !== input.expectedGuildId
+  ) {
+    throw new Error(`latest corpus pointer belongs to ${pointer.guildId}`);
+  }
+  const snapshot = await readVerifiedJsonObject({
+    store: input.store,
+    key: pointer.snapshotKey,
+    expectedSha256: pointer.snapshotSha256,
+    schema: GuildSnapshotSchema,
+  });
+  return { pointer, snapshot };
+}
+
+export async function readSnapshotInventory(input: {
+  store: CorpusStore;
+  snapshot: GuildSnapshot;
+}): Promise<GuildInventory> {
+  return readVerifiedJsonObject({
+    store: input.store,
+    key: input.snapshot.inventoryObject.key,
+    expectedSha256: input.snapshot.inventoryObject.sha256,
+    schema: GuildInventorySchema,
+  });
 }

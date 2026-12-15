@@ -1,4 +1,4 @@
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 import { expect, test, vi } from "vitest";
 import {
   createMovieRollbackFixture,
@@ -21,20 +21,7 @@ test.each(movieRollbackEditions)(
       rollbackInputs.videos(),
     );
     rollbackInputs.closeAfterTest(f.close);
-    const runId = crypto.randomUUID();
-    const sdk = (activityId: string) =>
-      movieRollbackSdkEnvironment({
-        workflowExecution: {
-          workflowId: `media-acquire-${f.input.attemptId}`,
-          runId,
-        },
-        activityId,
-        scheduledTimestampMs: Date.now(),
-        currentAttemptScheduledTimestampMs: Date.now(),
-        startToCloseTimeoutMs: 120_000,
-        scheduleToCloseTimeoutMs: 180_000,
-        heartbeatTimeoutMs: 30_000,
-      });
+    const sdk = createMovieRollbackSdk(`media-acquire-${f.input.attemptId}`);
     const rejected = createMovieNetworkWorkerActivitiesV4(() =>
       Promise.resolve({ movie: f.rejectedMovie }),
     );

@@ -5,20 +5,21 @@ import { tmpdir } from "node:os";
 import type { Worker } from "@temporalio/worker";
 
 import { expect, test } from "vitest";
-import { z } from "zod";
 import { createMultiSeasonRoleFixtureV1 } from "@shepherdjerred/media/testing/multi-season-workflow";
 import { createSeriesPackFeedWorkerActivities } from "#activities/media/series-pack-feed.ts";
 
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
-  mediaWorkflowWorkerScript,
-  movieWorkflowChildEnvironment,
   createMovieRoleEnvironment,
   closeMovieRoleFixture,
   pinnedMovieRuntimes,
-  startMovieWorkflowWorker,
+  startPinnedMovieWorkflowWorker,
 } from "#activities/media/testing/role-worker.ts";
 import { replaySeriesPackRoleHistories } from "./replay.ts";
+import {
+  assertInitialSeriesPackEvidence,
+  assertSeriesPackBindingsUpdated,
+} from "./rollback-role-assertions.ts";
 
 test("actual multi-season feed outbox reaches separate Node, Network and Files workers, prepares publication and serves both Plex seasons without personal consent fabrication", async () => {
   const { temporal, node } = pinnedMovieRuntimes();
@@ -36,17 +37,14 @@ test("actual multi-season feed outbox reaches separate Node, Network and Files w
     fixture = await createMultiSeasonRoleFixtureV1();
     const scenario = fixture;
     const before = await scenario.evidence();
-    expect(before.attempts).toEqual([]);
-    expect(before.personalRequests).toBe(0);
-    const script = mediaWorkflowWorkerScript;
-    const childEnvironment = movieWorkflowChildEnvironment();
-    workflow = await startMovieWorkflowWorker({
+    assertInitialSeriesPackEvidence(before);
+    const startedWorker = await startPinnedMovieWorkflowWorker({
       node,
-      script,
       address: environment.address,
       directory,
-      childEnvironment,
     });
+    workflow = startedWorker.workflow;
+    const { script, childEnvironment } = startedWorker;
     const { network, files } = await createAcquisitionRoleTestWorkers(
       environment,
       scenario,
@@ -123,34 +121,8 @@ test("actual multi-season feed outbox reaches separate Node, Network and Files w
       },
     });
     expect([...attempt.mediaIds].sort()).toEqual([...scenario.mediaIds].sort());
-    expect(after.bindings).toHaveLength(4);
-    expect(
-      new Set(
-        after.bindings.map(
-          (binding) =>
-            z
-              .object({
-                hierarchy: z.object({
-                  season: z.object({ ratingKey: z.string() }),
-                }),
-              })
-              .parse(binding.evidence?.evidence).hierarchy.season.ratingKey,
-        ),
-      ).size,
-    ).toBe(2);
-    for (const binding of after.bindings) {
-      const prior = before.bindings.find(
-        (row) => row.mediaId === binding.mediaId,
-      );
-      if (prior === undefined)
-        throw new Error("Actual initial Plex binding missing");
-      expect(binding.revision).toBe(prior.revision + 1);
-    }
-    expect(after.sourceHash).toBe(before.sourceHash);
+    assertSeriesPackBindingsUpdated(after, before, 4, 2);
     expect(after.source).toEqual(before.source);
-    expect(after.receipts).toEqual(before.receipts);
-    expect(after.personalRequests).toBe(0);
-    expect(after.adds).toBe(1);
     const prepared = await replaySeriesPackRoleHistories({
       environment,
       node,

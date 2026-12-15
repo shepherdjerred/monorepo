@@ -1,4 +1,3 @@
-import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
@@ -6,7 +5,11 @@ import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
-import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import {
+  recordMediaFinalize,
+  recordMediaFinish,
+  runMediaWorkflowWithReplay,
+} from "#workflows/media/testing/workflow-test-helpers.test-support.ts";
 
 const current = new URL("acquisition.ts", import.meta.url).pathname;
 const historical = new URL(
@@ -156,51 +159,33 @@ async function runPreparation(
         calls.push("plex");
         return Promise.resolve({ status: "available", reason: null });
       },
-      finalizeMovieAcquisitionV4: () => {
-        calls.push("finalize");
-        return Promise.resolve();
-      },
-      finishMediaOperation: (value: {
-        status: string;
-        reason: string | null;
-      }) => {
-        calls.push(`finish:${value.status}:${String(value.reason)}`);
-        return Promise.resolve();
-      },
+      finalizeMovieAcquisitionV4: recordMediaFinalize(calls),
+      finishMediaOperation: recordMediaFinish(calls),
     },
   });
-  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
-  const running = [files.run(), network.run()];
-  try {
-    const handle = await environment.client.workflow.start(
-      "acquireMovieEditionV4Workflow",
-      {
-        workflowId: crypto.randomUUID(),
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        args: [{ ...input, submitted: true }],
-      },
-    );
-    const completed = handle.result();
-    const result: unknown = await workflow.runUntil(
-      overlap === "uncertain"
-        ? expect(completed).rejects.toMatchObject({
-            cause: { cause: { message: "Fixture verification response lost" } },
-          })
-        : completed,
-    );
-    const history = await handle.fetchHistory();
-    assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory(
-      { workflowBundle: await workflowBundleFor(current) },
-      history,
-    );
-    return { result, calls, history };
-  } finally {
-    files.shutdown();
-    network.shutdown();
-    await Promise.all(running);
-    await environment.teardown();
-  }
+  const { result, history } = await runMediaWorkflowWithReplay({
+    environment,
+    workflowsPath,
+    replayWorkflowsPath: current,
+    workflowName: "acquireMovieEditionV4Workflow",
+    args: [{ ...input, submitted: true }],
+    activityWorkers: [files, network],
+    drive: async (workflow, handle) => {
+      const completed = handle.result();
+      const outcome: unknown = await workflow.runUntil(
+        overlap === "uncertain"
+          ? expect(completed).rejects.toMatchObject({
+              cause: {
+                cause: { message: "Fixture verification response lost" },
+              },
+            })
+          : completed,
+      );
+      return outcome;
+    },
+    assertHistory: assertScopedMovieActivityBudgets,
+  });
+  return { result, calls, history };
 }
 
 test("a new scoped acquisition commits its separate preparation before publishing with original Activity budgets and replays", async () => {

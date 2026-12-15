@@ -10,53 +10,89 @@ type Runtime = Pick<
 >;
 type Method = "prepareMovieRollbackV4" | "rollbackMoviePublicationV4";
 
+type MovieRollbackActivityOwner = {
+  workflowId: string;
+  runId: string;
+  activityId: string;
+};
+
+/** Capture original SDK capability, owner, and budget before lazy loading. */
+export function invokeMovieRollbackFileActivity<TInput, TResult>(options: {
+  load: () => Promise<Runtime>;
+  method: string;
+  input: TInput;
+  missingWorkflowMessage: string;
+  dispatch: (
+    movie: Runtime["movie"],
+    invocation: {
+      input: TInput;
+      execution: Parameters<Runtime["movie"]["prepareMovieRollbackV4"]>[1];
+      owner: MovieRollbackActivityOwner;
+      budget: PublicationAuthorityReadBudget;
+    },
+  ) => Promise<TResult>;
+}): Promise<TResult> {
+  const observed = { wall: Date.now(), monotonic: performance.now() };
+  const budget = new PublicationAuthorityReadBudget();
+  return compensationCall(async (sdk) => {
+    const info = Context.current().info;
+    if (info.workflowExecution === undefined)
+      throw new Error(options.missingWorkflowMessage);
+    const owner: MovieRollbackActivityOwner = {
+      workflowId: info.workflowExecution.workflowId,
+      runId: info.workflowExecution.runId,
+      activityId: info.activityId,
+    };
+    const runtime = await options.load();
+    sdk.assertActive();
+    return options.dispatch(runtime.movie, {
+      input: options.input,
+      execution: {
+        ...sdk,
+        observed,
+        checkpoint: () => sdk.checkpoint(options.method),
+      },
+      owner,
+      budget,
+    });
+  });
+}
+
 /** Owner and original SDK capability precede runtime/configuration loading.
  * Admission and native inverse are separate durable Activities. */
 export function createMovieRollbackFileWorkerActivitiesV4(
   load: () => Promise<Runtime>,
 ): Pick<MovieFileActivitiesV4, Method> {
-  function invoke<T>(
-    method: Method,
-    input: Parameters<MovieFileActivitiesV4[Method]>[0],
-    dispatch: (
-      movie: Runtime["movie"],
-      ...args: Parameters<Runtime["movie"]["prepareMovieRollbackV4"]>
-    ) => Promise<T>,
-  ) {
-    const observed = { wall: Date.now(), monotonic: performance.now() };
-    const budget = new PublicationAuthorityReadBudget();
-    return compensationCall(async (sdk) => {
-      const info = Context.current().info;
-      if (info.workflowExecution === undefined)
-        throw new Error("Movie rollback requires an actual Workflow Activity");
-      const owner = {
-        workflowId: info.workflowExecution.workflowId,
-        runId: info.workflowExecution.runId,
-        activityId: info.activityId,
-      };
-      const runtime = await load();
-      sdk.assertActive();
-      return dispatch(
-        runtime.movie,
-        input,
-        {
-          ...sdk,
-          observed,
-          checkpoint: () => sdk.checkpoint(method),
-        },
-        owner,
-        budget,
-      );
-    });
-  }
   return {
     prepareMovieRollbackV4: (input) =>
-      invoke("prepareMovieRollbackV4", input, (movie, ...args) =>
-        movie.prepareMovieRollbackV4(...args),
-      ),
+      invokeMovieRollbackFileActivity({
+        load,
+        method: "prepareMovieRollbackV4",
+        input,
+        missingWorkflowMessage:
+          "Movie rollback requires an actual Workflow Activity",
+        dispatch: (movie, call) =>
+          movie.prepareMovieRollbackV4(
+            call.input,
+            call.execution,
+            call.owner,
+            call.budget,
+          ),
+      }),
     rollbackMoviePublicationV4: (input) =>
-      invoke("rollbackMoviePublicationV4", input, (movie, ...args) =>
-        movie.rollbackMoviePublicationV4(...args),
-      ),
+      invokeMovieRollbackFileActivity({
+        load,
+        method: "rollbackMoviePublicationV4",
+        input,
+        missingWorkflowMessage:
+          "Movie rollback requires an actual Workflow Activity",
+        dispatch: (movie, call) =>
+          movie.rollbackMoviePublicationV4(
+            call.input,
+            call.execution,
+            call.owner,
+            call.budget,
+          ),
+      }),
   };
 }

@@ -1,7 +1,4 @@
 import { createMediaActivityTestWorker } from "#activities/media/testing/activity-workers.ts";
-import path from "node:path";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import type { Worker } from "@temporalio/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { expect, test } from "vitest";
@@ -10,11 +7,12 @@ import type { SubtitleReplacementInput } from "@shepherdjerred/media/subtitle-re
 import { callMovieSubtitleReplacementV2 } from "./subtitle-replacement.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
-  mediaWorkflowWorkerScript,
+  createMovieRoleTempDir,
+  createWorkflowDescriptionRecorder,
   createMovieRoleEnvironment,
   closeMovieRoleFixture as closeRole,
   pinnedMovieRuntimes,
-  startMovieWorkflowWorker,
+  startPinnedMovieWorkflowWorker,
 } from "#activities/media/testing/role-worker.ts";
 import { replayMovieReplacementHistory } from "#activities/media/testing/subtitle-replacement-replay.ts";
 
@@ -63,8 +61,8 @@ async function startRoles(
 
 test("native named caption preparation, interrupted Files swap and owner recovery preserve exact authority and replay all histories", async () => {
   const { temporal, node } = pinnedMovieRuntimes();
-  const directory = await mkdtemp(
-    path.join(tmpdir(), "media-movie-caption-replacement-role-"),
+  const directory = await createMovieRoleTempDir(
+    "media-movie-caption-replacement-role-",
   );
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture: Scenario | undefined;
@@ -72,32 +70,17 @@ test("native named caption preparation, interrupted Files swap and owner recover
   const workers: Worker[] = [];
   const running: Promise<void>[] = [];
   try {
-    const descriptions: {
-      workflowId: string;
-      runId: string;
-      status: string;
-    }[] = [];
-    fixture = await createMovieReplacementRoleFixture(async (workflowId) => {
-      const actual = await environment.client.workflow
-        .getHandle(workflowId)
-        .describe();
-      descriptions.push({
-        workflowId,
-        runId: actual.runId,
-        status: actual.status.name,
-      });
-      return { runId: actual.runId, status: actual.status.name };
-    });
+    const { descriptions, describe } =
+      createWorkflowDescriptionRecorder(environment);
+    fixture = await createMovieReplacementRoleFixture(describe);
     const scenario = fixture;
-    const script = mediaWorkflowWorkerScript;
-    const childEnvironment = { PATH: Bun.env["PATH"] ?? "/usr/bin:/bin" };
-    workflow = await startMovieWorkflowWorker({
+    const startedWorker = await startPinnedMovieWorkflowWorker({
       node,
-      script,
       address: environment.address,
       directory,
-      childEnvironment,
     });
+    workflow = startedWorker.workflow;
+    const { script, childEnvironment } = startedWorker;
     await startRoles(environment, scenario, { workers, running });
     const start = async (type: string, input: SubtitleReplacementInput) =>
       environment.client.workflow.start(type, {

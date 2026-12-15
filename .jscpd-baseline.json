@@ -624,10 +624,6 @@
       "clones": 1,
       "tokens": 83
     },
-    "packages/media/src/automation/movie-editions/retry/continuation/support.ts|packages/temporal/src/activities/media/movie-editions/continuation-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 79
-    },
     "packages/media/src/automation/movie-editions/rollback/manual-playback.ts|packages/media/src/automation/movie-editions/rollback/retry-handoff.ts": {
       "clones": 1,
       "tokens": 94
@@ -1636,121 +1632,13 @@
       "clones": 1,
       "tokens": 71
     },
-    "packages/temporal/src/activities/agent/agent-task-env.ts|packages/temporal/src/activities/agent/agent-task-env.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/temporal/src/activities/agent/agent-task-env.ts|scripts/lib/release-refiner.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
     "packages/temporal/src/activities/agent/agent-task-report-delivery.test.ts|packages/temporal/src/workflows/agent-task.test.ts": {
       "clones": 1,
       "tokens": 90
     },
-    "packages/temporal/src/activities/dpp-pokeemerald-data-refresh.ts|packages/temporal/src/activities/homelab/homelab-crd-imports-refresh.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/temporal/src/activities/glitter/corpus/glitter-corpus-recovery.ts|packages/temporal/src/activities/glitter/corpus/glitter-corpus-snapshot.ts": {
-      "clones": 2,
-      "tokens": 194
-    },
     "packages/temporal/src/activities/maintenance/deps-summary/deps-summary.ts|packages/version-catalog/src/index.ts": {
       "clones": 1,
       "tokens": 79
-    },
-    "packages/temporal/src/activities/media/library-handoff.test.ts|packages/temporal/src/activities/media/library-handoff.test.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
-    "packages/temporal/src/activities/media/library-handoff.test.ts|packages/temporal/src/activities/media/plex-publication.test.ts": {
-      "clones": 2,
-      "tokens": 147
-    },
-    "packages/temporal/src/activities/media/library-plex-binding.integration.test.ts|packages/temporal/src/activities/media/provider-feed.integration.test.ts": {
-      "clones": 2,
-      "tokens": 175
-    },
-    "packages/temporal/src/activities/media/managed-movie-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
-    "packages/temporal/src/activities/media/movie-editions.test.ts|packages/temporal/src/activities/media/movie-editions.test.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/temporal/src/activities/media/movie-editions/automatic-rollback-handoff-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-handoff-workflow.integration.test.ts": {
-      "clones": 2,
-      "tokens": 196
-    },
-    "packages/temporal/src/activities/media/movie-editions/continuation-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/retry-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 142
-    },
-    "packages/temporal/src/activities/media/movie-editions/continuation-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/subtitle-replacement-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-crash.integration.test.ts|packages/temporal/src/activities/media/movie-editions/manual-rollback-guards.integration.test.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-crash.integration.test.ts|packages/temporal/src/activities/media/movie-editions/manual-rollback-native.integration.test.ts": {
-      "clones": 1,
-      "tokens": 107
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-crash.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-source-native.integration.test.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-crash.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-timezone-native.integration.test.ts": {
-      "clones": 1,
-      "tokens": 107
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-native.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-timezone-native.integration.test.ts": {
-      "clones": 1,
-      "tokens": 112
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
-    "packages/temporal/src/activities/media/movie-editions/manual-rollback.ts|packages/temporal/src/activities/media/movie-editions/rollback.ts": {
-      "clones": 2,
-      "tokens": 157
-    },
-    "packages/temporal/src/activities/media/movie-editions/rollback-handoff-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-repeated-handoff.integration.test.ts": {
-      "clones": 3,
-      "tokens": 226
-    },
-    "packages/temporal/src/activities/media/movie-editions/rollback-handoff.test-support.ts|packages/temporal/src/activities/media/movie-editions/rollback-repeated-handoff.test-support.ts": {
-      "clones": 1,
-      "tokens": 99
-    },
-    "packages/temporal/src/activities/media/movie-editions/rollback-native.integration.test.ts|packages/temporal/src/activities/media/movie-editions/rollback-origins.integration.test.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/temporal/src/activities/media/movie-editions/subtitle-replacement-workflow.integration.test.ts|packages/temporal/src/activities/media/movie-editions/transfer-reuse-workflow.integration.test.ts": {
-      "clones": 1,
-      "tokens": 80
-    },
-    "packages/temporal/src/activities/media/native-archive.test.ts|packages/temporal/src/activities/media/native-compensation.test.ts": {
-      "clones": 8,
-      "tokens": 1127
-    },
-    "packages/temporal/src/activities/media/series-pack/rollback-role.integration.test.ts|packages/temporal/src/activities/media/series-pack/workflow.integration.test.ts": {
-      "clones": 2,
-      "tokens": 239
-    },
-    "packages/temporal/src/shared/agent/agent-task-output.ts|packages/temporal/src/shared/agent/agent-task-output.ts": {
-      "clones": 1,
-      "tokens": 141
-    },
-    "packages/temporal/src/shared/agent/agent-task.ts|packages/temporal/src/shared/agent/agent-task.ts": {
-      "clones": 1,
-      "tokens": 143
     },
     "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 4,
@@ -1776,10 +1664,6 @@
       "clones": 5,
       "tokens": 1676
     },
-    "packages/temporal/src/workflows/media/handoff.ts|packages/temporal/src/workflows/media/native-quarantine.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-preparation.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts": {
       "clones": 2,
       "tokens": 220
@@ -1795,54 +1679,6 @@
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
       "clones": 2,
       "tokens": 200
-    },
-    "packages/temporal/src/workflows/media/movie-editions/manual-rollback.test.ts|packages/temporal/src/workflows/media/movie-editions/preparation.test.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
-    "packages/temporal/src/workflows/media/movie-editions/preparation.test.ts|packages/temporal/src/workflows/media/movie-editions/rollback.test.ts": {
-      "clones": 1,
-      "tokens": 82
-    },
-    "packages/temporal/src/workflows/media/movie-editions/preparation.test.ts|packages/temporal/src/workflows/media/series-pack/publication.test.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/temporal/src/workflows/media/movie-editions/restore.ts|packages/temporal/src/workflows/media/movie-editions/retention.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/temporal/src/workflows/media/movie-editions/retention.test-support.ts|packages/temporal/src/workflows/media/retention.test.ts": {
-      "clones": 2,
-      "tokens": 202
-    },
-    "packages/temporal/src/workflows/media/movie-editions/retention.test.ts|packages/temporal/src/workflows/media/retention.test.ts": {
-      "clones": 1,
-      "tokens": 86
-    },
-    "packages/temporal/src/workflows/media/movie-editions/retention.ts|packages/temporal/src/workflows/media/retention.ts": {
-      "clones": 3,
-      "tokens": 247
-    },
-    "packages/temporal/src/workflows/media/native-archive.ts|packages/temporal/src/workflows/media/native-compensation.ts": {
-      "clones": 2,
-      "tokens": 174
-    },
-    "packages/temporal/src/workflows/media/native-archive.ts|packages/temporal/src/workflows/media/series-pack/native-compensation.ts": {
-      "clones": 1,
-      "tokens": 85
-    },
-    "packages/temporal/src/workflows/media/native-compensation.ts|packages/temporal/src/workflows/media/series-pack/native-compensation.ts": {
-      "clones": 2,
-      "tokens": 333
-    },
-    "packages/temporal/src/workflows/media/native-quarantine.test.ts|packages/temporal/src/workflows/media/native-recovery.test.ts": {
-      "clones": 4,
-      "tokens": 501
-    },
-    "packages/temporal/src/workflows/test-support.ts|packages/temporal/src/workflows/test-support.ts": {
-      "clones": 1,
-      "tokens": 76
     }
   }
 }

@@ -223,3 +223,15 @@ export async function disarmGitHooks(repoDir: string): Promise<void> {
     { cwd: repoDir },
   );
 }
+
+/** Best-effort cleanup of an ephemeral bot-clone temp directory under /tmp. */
+export async function cleanupBotCloneTempDir(
+  tempDir: string,
+  commandRunner: BotCloneCommandRunner = runCommand,
+): Promise<void> {
+  try {
+    await commandRunner(["rm", "-rf", tempDir], { cwd: "/tmp" });
+  } catch {
+    // best-effort cleanup
+  }
+}

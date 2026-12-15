@@ -19,7 +19,6 @@ import {
   AgentTaskResultPayloadSchema,
   AgentTaskFollowUpV2Schema,
   type AgentTaskFollowUp,
-  type AgentTaskFollowUpV2,
   type AgentTaskInput,
   type AgentTaskStartResult,
 } from "#shared/agent/agent-task.ts";
@@ -67,7 +66,7 @@ export type SendAgentTaskEmailResult = {
 
 export type ScheduleAgentTaskFollowUpInput = {
   parent: AgentTaskInput;
-  followUp: AgentTaskFollowUp | AgentTaskFollowUpV2;
+  followUp: AgentTaskFollowUp;
 };
 
 export type SendAgentTaskFailureReportInput = {

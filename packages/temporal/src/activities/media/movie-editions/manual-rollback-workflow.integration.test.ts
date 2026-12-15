@@ -18,6 +18,7 @@ import {
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
   closeMovieRoleFixtureSequential,
+  stopRoleWorkers,
 } from "#activities/media/testing/role-worker.ts";
 import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
 
@@ -221,12 +222,7 @@ test("actual independent owner outbox dispatch runs manual caption inverse throu
     });
   } finally {
     await closeMovieRoleFixtureSequential({
-      stopActivities: async () => {
-        if (roles !== undefined) {
-          for (const worker of roles.workers) worker.shutdown();
-          await Promise.all(roles.running);
-        }
-      },
+      stopActivities: () => stopRoleWorkers(roles),
       workflow,
       fixture: fixture,
       environment,

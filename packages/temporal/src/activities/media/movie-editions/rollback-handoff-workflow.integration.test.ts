@@ -4,16 +4,19 @@ import { tmpdir } from "node:os";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { expect, test } from "vitest";
 import { createMovieRollbackHandoffRoleFixture } from "@shepherdjerred/media/testing/movie-rollback-handoff";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   mediaWorkflowWorkerScript,
   movieWorkflowChildEnvironment,
   pinnedMovieRuntimes,
   startMovieWorkflowWorker,
   closeMovieRoleFixtureSequential,
+  stopRoleWorkers,
 } from "#activities/media/testing/role-worker.ts";
-import { verifyMovieHistory } from "#activities/media/testing/replay.ts";
+import { verifyMovieHistories } from "#activities/media/testing/replay.ts";
 import {
+  completeReplacementRollback,
+  createRollbackWorkflowDispatcher,
+  describeHandoffWorkflow,
   handoffInterruption,
   handoffRoles,
   type HandoffScenario,
@@ -89,12 +92,7 @@ test("a real terminal owner hands its admitted caption WAL to a fresh outbox run
   let interruption: ReturnType<typeof handoffInterruption> | undefined;
   try {
     scenario = await createMovieRollbackHandoffRoleFixture(
-      async (workflowId) => {
-        const actual = await environment.client.workflow
-          .getHandle(workflowId)
-          .describe();
-        return { status: actual.status.name, runId: actual.runId };
-      },
+      describeHandoffWorkflow(environment),
     );
     const fixture = scenario;
     const immutable = await fixture.immutable();
@@ -111,18 +109,7 @@ test("a real terminal owner hands its admitted caption WAL to a fresh outbox run
     });
     interruption = handoffInterruption(fixture);
     roles = await handoffRoles(environment, fixture, interruption);
-    const dispatch = () =>
-      fixture.dispatch(async (start) => {
-        if (start.workflowType !== "rollbackMovieEditionV1Workflow")
-          throw new Error(
-            "Unrelated outbox command remains for its own worker",
-          );
-        await environment.client.workflow.start(start.workflowType, {
-          workflowId: start.workflowId,
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          args: [start.input],
-        });
-      });
+    const dispatch = createRollbackWorkflowDispatcher(environment, fixture);
     const firstDispatch = await dispatch();
     expect(firstDispatch.dispatched).toBe(1);
     const original = environment.client.workflow.getHandle(
@@ -176,14 +163,11 @@ test("a real terminal owner hands its admitted caption WAL to a fresh outbox run
       command: null,
     });
     expect(await fixture.retryCommands()).toHaveLength(1);
-    const retryDispatch = await dispatch();
-    expect(retryDispatch.dispatched).toBe(1);
-    const replacement = environment.client.workflow.getHandle(
-      `media-operation-${queued.operationId}`,
+    const { replacement, closed } = await completeReplacementRollback(
+      environment,
+      dispatch,
+      queued.operationId,
     );
-    expect(await replacement.result()).toEqual({ status: "completed" });
-    const closed = await replacement.describe();
-    expect(closed.status.name).toBe("COMPLETED");
     expect(interruption.acknowledgements).toHaveLength(6);
     const completedRecords = await fixture.captionRecords();
     expect(completedRecords.records).toHaveLength(6);
@@ -199,27 +183,18 @@ test("a real terminal owner hands its admitted caption WAL to a fresh outbox run
         replacement: closed.runId,
       },
     );
-    for (const [name, handle] of [
-      ["stopped-original", original],
-      ["resumed-owner", replacement],
-    ] as const)
-      await verifyMovieHistory(await handle.fetchHistory(), {
-        node,
-        script,
-        directory,
-        name,
-        childEnvironment,
-      });
+    await verifyMovieHistories(
+      [
+        { name: "stopped-original", history: await original.fetchHistory() },
+        { name: "resumed-owner", history: await replacement.fetchHistory() },
+      ],
+      { node, script, directory, childEnvironment },
+    );
   } finally {
     interruption?.continueAdmission();
     interruption?.continueAck();
     await closeMovieRoleFixtureSequential({
-      stopActivities: async () => {
-        if (roles !== undefined) {
-          for (const worker of roles.workers) worker.shutdown();
-          await Promise.all(roles.running);
-        }
-      },
+      stopActivities: () => stopRoleWorkers(roles),
       workflow,
       fixture: scenario,
       environment,

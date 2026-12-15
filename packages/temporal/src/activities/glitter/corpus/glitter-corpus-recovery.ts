@@ -1,7 +1,5 @@
 import {
   CurrentMessageSchema,
-  GuildInventorySchema,
-  GuildSnapshotSchema,
   type ChannelStateManifest,
   type CurrentMessage,
   type GuildSnapshot,
@@ -22,8 +20,9 @@ import {
   type CorpusStore,
 } from "./glitter-corpus-store.ts";
 import {
-  LatestSnapshotPointerSchema,
+  loadLatestPointerSnapshot,
   readRequiredObject,
+  readSnapshotInventory,
   readVerifiedObject,
 } from "./glitter-corpus-storage.ts";
 
@@ -317,28 +316,12 @@ export async function verifyLatestGlitterCorpusSnapshot(): Promise<{
   const store = createCorpusStoreFromEnv();
   const pointerKey = `guilds/${guildId}/snapshots/latest.json`;
   const pointerBytes = await readRequiredObject({ store, key: pointerKey });
-  const pointer = LatestSnapshotPointerSchema.parse(
-    JSON.parse(new TextDecoder().decode(pointerBytes)),
-  );
-  if (pointer.guildId !== guildId) {
-    throw new Error(`latest corpus pointer belongs to ${pointer.guildId}`);
-  }
-  const snapshotBytes = await readVerifiedObject({
+  const { pointer, snapshot } = await loadLatestPointerSnapshot({
     store,
-    key: pointer.snapshotKey,
-    expectedSha256: pointer.snapshotSha256,
+    pointerBytes,
+    expectedGuildId: guildId,
   });
-  const snapshot = GuildSnapshotSchema.parse(
-    JSON.parse(new TextDecoder().decode(snapshotBytes)),
-  );
-  const inventoryBytes = await readVerifiedObject({
-    store,
-    key: snapshot.inventoryObject.key,
-    expectedSha256: snapshot.inventoryObject.sha256,
-  });
-  const inventory = GuildInventorySchema.parse(
-    JSON.parse(new TextDecoder().decode(inventoryBytes)),
-  );
+  const inventory = await readSnapshotInventory({ store, snapshot });
   const uniqueMessageCount = await verifyGlitterCorpusSnapshotGraph({
     snapshot,
     guildSlug: inventory.guildSlug,

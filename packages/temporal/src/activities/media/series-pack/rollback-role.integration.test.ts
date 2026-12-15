@@ -5,21 +5,22 @@ import { tmpdir } from "node:os";
 import type { Worker } from "@temporalio/worker";
 
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { z } from "zod";
 import { createPerEpisodeRollbackRoleFixtureV1 } from "@shepherdjerred/media/testing/per-episode-rollback-workflow";
 
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
-  mediaWorkflowWorkerScript,
-  movieWorkflowChildEnvironment,
   createMovieRoleEnvironment,
   closeMovieRoleFixture,
   pinnedMovieRuntimes,
-  startMovieWorkflowWorker,
+  startPinnedMovieWorkflowWorker,
 } from "#activities/media/testing/role-worker.ts";
 import { replaySeriesPackRoleHistories } from "./replay.ts";
 import { seriesPackRoleFailureEvidence } from "./failure-evidence.ts";
-import { assertSeriesPackRollbackActivities } from "./rollback-role-assertions.ts";
+import {
+  assertInitialSeriesPackEvidence,
+  assertSeriesPackBindingsUpdated,
+  assertSeriesPackRollbackActivities,
+} from "./rollback-role-assertions.ts";
 import { seriesPackRoleResult } from "./result.ts";
 
 type Fixture = Awaited<
@@ -42,7 +43,7 @@ let prepared:
       directory: string;
       node: string;
       script: string;
-      childEnvironment: ReturnType<typeof movieWorkflowChildEnvironment>;
+      childEnvironment: { PATH: string };
     }
   | undefined;
 
@@ -73,17 +74,14 @@ beforeAll(async () => {
   fixture = await createPerEpisodeRollbackRoleFixtureV1();
   const scenario = fixture;
   const before = await scenario.evidence();
-  expect(before.attempts).toEqual([]);
-  expect(before.personalRequests).toBe(0);
-  const script = mediaWorkflowWorkerScript;
-  const childEnvironment = movieWorkflowChildEnvironment();
-  workflow = await startMovieWorkflowWorker({
+  assertInitialSeriesPackEvidence(before);
+  const startedWorker = await startPinnedMovieWorkflowWorker({
     node,
-    script,
     address: environment.address,
     directory,
-    childEnvironment,
   });
+  workflow = startedWorker.workflow;
+  const { script, childEnvironment } = startedWorker;
   await startAcquisitionRoleTestWorkers(
     environment,
     scenario,
@@ -160,33 +158,7 @@ test("a genuine twenty-four-file outbox acquisition crosses actual Node/Network/
     expect(after.hashes).toEqual(before.hashes);
     expect(after.rejected).toHaveLength(24);
     expect(after.rejected.every((asset) => asset.version === 1)).toBe(true);
-    expect(after.bindings).toHaveLength(24);
-    expect(
-      new Set(
-        after.bindings.map(
-          (binding) =>
-            z
-              .object({
-                hierarchy: z.object({
-                  season: z.object({ ratingKey: z.string() }),
-                }),
-              })
-              .parse(binding.evidence?.evidence).hierarchy.season.ratingKey,
-        ),
-      ).size,
-    ).toBe(2);
-    for (const binding of after.bindings) {
-      const prior = before.bindings.find(
-        (row) => row.mediaId === binding.mediaId,
-      );
-      if (prior === undefined)
-        throw new Error("Actual initial Plex binding missing");
-      expect(binding.revision).toBe(prior.revision + 1);
-    }
-    expect(after.sourceHash).toBe(before.sourceHash);
-    expect(after.receipts).toEqual(before.receipts);
-    expect(after.personalRequests).toBe(0);
-    expect(after.adds).toBe(1);
+    assertSeriesPackBindingsUpdated(after, before, 24, 2);
     const acquisitionHistory = await environment.client.workflow
       .getHandle(`media-acquire-${attempt.id}`)
       .fetchHistory();

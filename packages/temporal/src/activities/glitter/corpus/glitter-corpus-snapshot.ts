@@ -22,11 +22,12 @@ import {
 } from "./glitter-corpus-io.ts";
 import { createCorpusStoreFromEnv } from "./glitter-corpus-store.ts";
 import {
-  LatestSnapshotPointerSchema,
+  loadLatestPointerSnapshot,
   publishLatestSnapshotPointer,
   putImmutableObject,
   readObject,
   readRequiredObject,
+  readSnapshotInventory,
   readVerifiedObject,
 } from "./glitter-corpus-storage.ts";
 import { verifyGlitterCorpusSnapshotGraph } from "./glitter-corpus-recovery.ts";
@@ -60,20 +61,11 @@ export async function restoreGlitterCorpusSnapshotMetrics(): Promise<void> {
   if (pointerBytes === undefined) {
     return;
   }
-  const pointer = LatestSnapshotPointerSchema.parse(
-    JSON.parse(new TextDecoder().decode(pointerBytes)),
-  );
-  if (pointer.guildId !== guildId) {
-    throw new Error(`latest corpus pointer belongs to ${pointer.guildId}`);
-  }
-  const snapshotBytes = await readVerifiedObject({
+  const { snapshot } = await loadLatestPointerSnapshot({
     store,
-    key: pointer.snapshotKey,
-    expectedSha256: pointer.snapshotSha256,
+    pointerBytes,
+    expectedGuildId: guildId,
   });
-  const snapshot = GuildSnapshotSchema.parse(
-    JSON.parse(new TextDecoder().decode(snapshotBytes)),
-  );
   glitterCorpusSnapshotMessages.set(snapshot.uniqueMessageCount);
   glitterCorpusLastSnapshotTimestampSeconds.set(
     Date.parse(snapshot.createdAt) / 1000,
@@ -176,25 +168,8 @@ export async function loadGlitterCorpusDailyBaseline(): Promise<DailyBaseline> {
   const store = createCorpusStoreFromEnv();
   const pointerKey = `guilds/${config.guildId}/snapshots/latest.json`;
   const pointerBytes = await readRequiredObject({ store, key: pointerKey });
-  const pointer = LatestSnapshotPointerSchema.parse(
-    JSON.parse(new TextDecoder().decode(pointerBytes)),
-  );
-  const snapshotBytes = await readVerifiedObject({
-    store,
-    key: pointer.snapshotKey,
-    expectedSha256: pointer.snapshotSha256,
-  });
-  const snapshot = GuildSnapshotSchema.parse(
-    JSON.parse(new TextDecoder().decode(snapshotBytes)),
-  );
-  const inventoryBytes = await readVerifiedObject({
-    store,
-    key: snapshot.inventoryObject.key,
-    expectedSha256: snapshot.inventoryObject.sha256,
-  });
-  const inventory = GuildInventorySchema.parse(
-    JSON.parse(new TextDecoder().decode(inventoryBytes)),
-  );
+  const { snapshot } = await loadLatestPointerSnapshot({ store, pointerBytes });
+  const inventory = await readSnapshotInventory({ store, snapshot });
   const states: DailyBaseline["states"] = {};
   for (const object of snapshot.channelManifestObjects) {
     const manifest = await loadStateManifest(store, object.key);

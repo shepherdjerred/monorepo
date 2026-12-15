@@ -7,7 +7,11 @@ import type { WorkflowHandle } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
-import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+import {
+  recordMediaFinalize,
+  recordMediaFinish,
+  runMediaWorkflowWithReplay,
+} from "#workflows/media/testing/workflow-test-helpers.test-support.ts";
 
 const current = new URL("acquisition.ts", import.meta.url).pathname;
 const historical = new URL(
@@ -130,50 +134,28 @@ async function scenario(mode: Mode, workflowsPath = current) {
             : { status: "available", reason: null },
         );
       },
-      finalizeMovieAcquisitionV4: () => {
-        calls.push("finalize");
-        return Promise.resolve();
-      },
-      finishMediaOperation: (value: {
-        status: string;
-        reason: string | null;
-      }) => {
-        calls.push(`finish:${value.status}:${String(value.reason)}`);
-        return Promise.resolve();
-      },
+      finalizeMovieAcquisitionV4: recordMediaFinalize(calls),
+      finishMediaOperation: recordMediaFinish(calls),
     },
   });
-  const workflow = await Worker.create({
-    connection: environment.nativeConnection,
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowBundle: await workflowBundleFor(workflowsPath),
+  const { result } = await runMediaWorkflowWithReplay({
+    environment,
+    workflowsPath,
+    replayWorkflowsPath: current,
+    workflowName: "acquireMovieEditionV4Workflow",
+    args: [{ ...input, submitted: true }],
+    activityWorkers: [files, network],
+    drive: async (workflow, handle) => {
+      const cancellation = cancelRollback(mode, started.promise, handle);
+      const outcome: unknown = await workflow.runUntil(
+        completion(mode, handle),
+      );
+      await cancellation;
+      return outcome;
+    },
+    assertHistory: assertScopedMovieActivityBudgets,
   });
-  const running = [files.run(), network.run()];
-  try {
-    const handle = await environment.client.workflow.start(
-      "acquireMovieEditionV4Workflow",
-      {
-        workflowId: crypto.randomUUID(),
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        args: [{ ...input, submitted: true }],
-      },
-    );
-    const cancellation = cancelRollback(mode, started.promise, handle);
-    const result: unknown = await workflow.runUntil(completion(mode, handle));
-    await cancellation;
-    const history = await handle.fetchHistory();
-    assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory(
-      { workflowBundle: await workflowBundleFor(current) },
-      history,
-    );
-    return { result, calls };
-  } finally {
-    files.shutdown();
-    network.shutdown();
-    await Promise.all(running);
-    await environment.teardown();
-  }
+  return { result, calls };
 }
 
 test.each([

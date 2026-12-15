@@ -17,11 +17,10 @@ import {
   type AgentTaskWireResultPayloadV2,
 } from "./agent-task.ts";
 
-function normalizeAgentTaskFollowUp(
-  followUp: AgentTaskWireResultPayload["followUp"],
-): AgentTaskFollowUp | undefined {
-  if (followUp === null) return undefined;
-  return AgentTaskFollowUpSchema.parse({
+function stripNullFollowUpFields(
+  followUp: NonNullable<AgentTaskWireResultPayload["followUp"]>,
+) {
+  return {
     title: followUp.title,
     prompt: followUp.prompt,
     ...(followUp.provider === null ? {} : { provider: followUp.provider }),
@@ -32,25 +31,21 @@ function normalizeAgentTaskFollowUp(
     ...(followUp.agentTimeoutMinutes === null
       ? {}
       : { agentTimeoutMinutes: followUp.agentTimeoutMinutes }),
-  });
+  };
+}
+
+function normalizeAgentTaskFollowUp(
+  followUp: AgentTaskWireResultPayload["followUp"],
+): AgentTaskFollowUp | undefined {
+  if (followUp === null) return undefined;
+  return AgentTaskFollowUpSchema.parse(stripNullFollowUpFields(followUp));
 }
 
 function normalizeAgentTaskFollowUpV2(
   followUp: AgentTaskWireResultPayloadV2["followUp"],
 ): AgentTaskFollowUpV2 | undefined {
   if (followUp === null) return undefined;
-  return AgentTaskFollowUpV2Schema.parse({
-    title: followUp.title,
-    prompt: followUp.prompt,
-    ...(followUp.provider === null ? {} : { provider: followUp.provider }),
-    ...(followUp.runAt === null ? {} : { runAt: followUp.runAt }),
-    ...(followUp.cron === null ? {} : { cron: followUp.cron }),
-    ...(followUp.model === null ? {} : { model: followUp.model }),
-    ...(followUp.maxTurns === null ? {} : { maxTurns: followUp.maxTurns }),
-    ...(followUp.agentTimeoutMinutes === null
-      ? {}
-      : { agentTimeoutMinutes: followUp.agentTimeoutMinutes }),
-  });
+  return AgentTaskFollowUpV2Schema.parse(stripNullFollowUpFields(followUp));
 }
 
 function normalizeCodexV2(

@@ -1,12 +1,8 @@
-import { createMediaActivityTestWorker } from "#activities/media/testing/activity-workers.ts";
-
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
-import type { HandoffScenario } from "./rollback-handoff.test-support.ts";
 import {
-  createRequestedMovieRollbackFileWorkerActivitiesV1,
-  createRequestedMovieRollbackNetworkWorkerActivitiesV1,
-} from "./manual-rollback.ts";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
+  createHandoffRoleWorkers,
+  type HandoffScenario,
+} from "./rollback-handoff.test-support.ts";
 
 type Stop = {
   operationId: string;
@@ -70,32 +66,12 @@ export async function repeatedHandoffRoles(
   scenario: HandoffScenario,
   interruption: ReturnType<typeof repeatedOwnerInterruption>,
 ) {
-  const actual = createRequestedMovieRollbackFileWorkerActivitiesV1(() =>
-    Promise.resolve({ movie: scenario.fileMovie }),
-  );
-  const files = await createMediaActivityTestWorker(environment, {
-    namespace: "default",
-    taskQueue: TASK_QUEUES.MEDIA_FILES,
-    activities: {
-      ...actual,
-      rollbackRequestedMoviePublicationV1: (
-        input: Parameters<typeof actual.rollbackRequestedMoviePublicationV1>[0],
-      ) =>
-        interruption.physical(input.operationId, () =>
-          actual.rollbackRequestedMoviePublicationV1(input),
-        ),
-    },
-  });
-  const network = await createMediaActivityTestWorker(environment, {
-    namespace: "default",
-    taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-    activities: {
-      ...createRequestedMovieRollbackNetworkWorkerActivitiesV1(() =>
-        Promise.resolve({ movie: scenario.movie }),
+  return createHandoffRoleWorkers(environment, scenario, (actual) => ({
+    rollbackRequestedMoviePublicationV1: (
+      input: Parameters<typeof actual.rollbackRequestedMoviePublicationV1>[0],
+    ) =>
+      interruption.physical(input.operationId, () =>
+        actual.rollbackRequestedMoviePublicationV1(input),
       ),
-      finishMediaOperation: scenario.finishMediaOperation,
-    },
-  });
-  const workers = [files, network];
-  return { workers, running: workers.map((worker) => worker.run()) };
+  }));
 }

@@ -7,7 +7,7 @@ import {
   createMovieNetworkWorkerActivitiesV4,
   createMovieFileWorkerActivitiesV4,
 } from "#activities/media/movie-editions.ts";
-import { movieRollbackSdkEnvironment } from "./rollback-sdk.test-support.ts";
+import { createMovieRollbackSdk } from "./rollback-sdk.test-support.ts";
 import { movieRollbackVideos } from "@shepherdjerred/media/testing/movie-rollback-workflow";
 
 let videos: {
@@ -29,20 +29,7 @@ for (const kind of ["library", "restored"] as const) {
   test(`actual ${kind} A remains its literal origin after B rejection, native inverse and fresh SDK Plex rebind`, async () => {
     const f = await createMovieRollbackOriginFixture(kind, videos[kind]);
     closers.push(f.close);
-    const runId = crypto.randomUUID();
-    const sdk = (activityId: string) =>
-      movieRollbackSdkEnvironment({
-        workflowExecution: {
-          workflowId: `media-acquire-${f.input.attemptId}`,
-          runId,
-        },
-        activityId,
-        scheduledTimestampMs: Date.now(),
-        currentAttemptScheduledTimestampMs: Date.now(),
-        startToCloseTimeoutMs: 120_000,
-        scheduleToCloseTimeoutMs: 180_000,
-        heartbeatTimeoutMs: 30_000,
-      });
+    const sdk = createMovieRollbackSdk(`media-acquire-${f.input.attemptId}`);
     const failures: { name: string; message: string; paid: number }[] = [];
     const rejected = createMovieNetworkWorkerActivitiesV4(() =>
       Promise.resolve({
