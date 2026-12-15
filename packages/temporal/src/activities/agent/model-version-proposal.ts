@@ -99,8 +99,7 @@ export function validateVersionReport(
 
 export function actionableVersionFindings(report: ScanReport): Finding[] {
   return report.findings.filter(
-    ({ kind }) =>
-      kind !== "historical" && kind !== "pinned" && kind !== "unresolved-usage",
+    ({ kind }) => kind !== "historical" && kind !== "pinned",
   );
 }
 
@@ -210,11 +209,55 @@ async function applyReportEdits(
 
 function markdownText(value: string): string {
   return value
+    .slice(0, 2048)
     .replaceAll(/[\r\n]/gu, " ")
-    .replaceAll(/[&<>\u{60}]/gu, (char) => `&#${String(char.codePointAt(0))};`);
+    .replaceAll(
+      /[&<>\u{60}\\[\]()!*_{}#|~]/gu,
+      (char) => `&#${String(char.codePointAt(0))};`,
+    );
 }
 
-function proposalBody(
+export function modelVersionReviewEvidence(
+  revision: string,
+  findings: Finding[],
+): string {
+  const bounded = findings
+    .slice(0, 100)
+    .map((finding) =>
+      Object.fromEntries(
+        Object.entries(finding).map(([key, value]) => [
+          key,
+          typeof value === "string" ? value.slice(0, 512) : value,
+        ]),
+      ),
+    );
+  const serialize = () =>
+    `${JSON.stringify(
+      {
+        revision,
+        totalFindings: findings.length,
+        exportedFindings: bounded.length,
+        truncated:
+          bounded.length !== findings.length ||
+          findings.some((finding) =>
+            Object.values(finding).some(
+              (value) => typeof value === "string" && value.length > 512,
+            ),
+          ),
+        findings: bounded,
+      },
+      null,
+      2,
+    )}\n`;
+  let output = serialize();
+  while (Buffer.byteLength(output) > 256 * 1024) {
+    bounded.pop();
+    output = serialize();
+  }
+  return output;
+}
+
+export function proposalBody(
   findings: Finding[],
   report: ScanReport,
   reviewFile: boolean,
@@ -240,7 +283,7 @@ function proposalBody(
     ...firstFindings,
     ...(reviewFile
       ? [
-          `See \`${REVIEW_FILE}\` for the full findings. Remove it from the draft before marking it ready.`,
+          `See \`${REVIEW_FILE}\` for bounded findings and any truncation metadata. Remove it from the draft before marking it ready.`,
         ]
       : []),
     "",
@@ -323,7 +366,7 @@ export async function proposeModelVersions(
             "--head",
             branch,
             "--state",
-            "all",
+            "open",
             "--limit",
             "1",
             "--json",
@@ -338,7 +381,7 @@ export async function proposeModelVersions(
         ),
       ),
     )[0];
-    if (existing !== undefined)
+    if (existing?.state === "OPEN")
       return { ...summary, outcome: "proposal-exists", prUrl: existing.url };
 
     await applyReportEdits(repoDir, report.edits, signal);
@@ -370,7 +413,7 @@ export async function proposeModelVersions(
     if (reviewFile) {
       await writeFile(
         nodePath.join(repoDir, REVIEW_FILE),
-        `${JSON.stringify({ revision, findings }, null, 2)}\n`,
+        modelVersionReviewEvidence(revision, findings),
         {
           // This path exists only on draft branches. Refuse to overwrite a future tracked file.
           flag: "wx",

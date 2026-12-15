@@ -248,7 +248,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "30 minutes",
+    workflowExecutionTimeout: "90 minutes",
     memo: "Weekly LLM catalog pricing cross-check and model version scan with separate PR proposals",
   },
   {

@@ -9,9 +9,10 @@ const { refreshLlmCatalog } = proxyActivities<LlmCatalogRefreshActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
   // Long: clones the monorepo, installs the catalog package, runs the
   // deterministic upstream cross-check, and opens a PR on drift. Heartbeats
-  // fire every 10s so worker death surfaces in <60s. 20 min leaves room for a
-  // retry inside the 30-min workflowExecutionTimeout.
-  startToCloseTimeout: "20 minutes",
+  // fire every 10s so worker death surfaces in <60s. Pricing and version
+  // proposals each need clone/install/check time. Two 40-minute attempts and
+  // the 2-minute retry interval fit inside the 90-minute schedule envelope.
+  startToCloseTimeout: "40 minutes",
   heartbeatTimeout: "60 seconds",
   retry: {
     maximumAttempts: 2,
