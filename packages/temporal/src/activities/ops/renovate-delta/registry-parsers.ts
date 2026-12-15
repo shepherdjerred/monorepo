@@ -88,17 +88,30 @@ export function parseDockerImageRef(
       registryUrl: `https://gallery.ecr.aws/${path.slice("public.ecr.aws/".length)}`,
     };
   }
+  const explicitDockerIo = /^(?:index\.)?docker\.io\//iu.test(path);
   const stripped = path.replace(/^(?:index\.)?docker\.io\//iu, "");
   if ((stripped.split("/")[0] ?? "").includes(".")) return {};
-  if (stripped.startsWith("library/") || !stripped.includes("/")) {
+  if (stripped.startsWith("library/")) {
     return {
       registryLabel: "Docker Hub",
       registryUrl: `https://hub.docker.com/_/${stripped.replace(/^library\//iu, "")}`,
     };
   }
+  if (!stripped.includes("/")) {
+    return explicitDockerIo
+      ? {
+          registryLabel: "Docker Hub",
+          registryUrl: `https://hub.docker.com/_/${stripped}`,
+        }
+      : {};
+  }
   return {
-    registryLabel: "Docker Hub",
-    registryUrl: `https://hub.docker.com/r/${stripped}`,
+    ...(explicitDockerIo
+      ? {
+          registryLabel: "Docker Hub",
+          registryUrl: `https://hub.docker.com/r/${stripped}`,
+        }
+      : {}),
     inferredRepo: parseSlug(stripped),
   };
 }

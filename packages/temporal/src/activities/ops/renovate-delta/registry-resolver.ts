@@ -255,8 +255,17 @@ function resolveDirectGithubRepo(
       };
     }
   }
-  return candidate.ecosystem === "github-tags" ||
-    candidate.ecosystem === "github-releases"
+  const hasGitShaDigests =
+    candidate.currentDigest !== undefined &&
+    candidate.currentDigest !== null &&
+    candidate.targetDigest !== undefined &&
+    candidate.targetDigest !== null &&
+    /^[a-f0-9]{40}$/u.test(candidate.currentDigest) &&
+    /^[a-f0-9]{40}$/u.test(candidate.targetDigest);
+  return hasGitShaDigests ||
+    candidate.ecosystem === "github-tags" ||
+    candidate.ecosystem === "github-releases" ||
+    candidate.ecosystem === "git-refs"
     ? splitOwnerRepo(candidate.lookupName ?? candidate.packageName)
     : undefined;
 }
@@ -315,7 +324,9 @@ function buildResolvedInfo(
     githubRepo === undefined
       ? ctx.links
       : ctx.links.filter(
-          (link) => !link.url.startsWith("https://www.npmjs.com/package/"),
+          (link) =>
+            !link.url.startsWith("https://www.npmjs.com/package/") &&
+            !link.url.startsWith("https://npmjs.com/package/"),
         );
   return {
     githubRepo,

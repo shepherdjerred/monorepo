@@ -6,12 +6,18 @@ import type {
   RenovateEvidenceSource,
   RenovateLink,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { graphemePrefix } from "@shepherdjerred/text";
 import { fetchChangelogFileEvidence } from "./changelog-file-fetcher.ts";
 import {
-  fetchGithubCompareStep,
-  fetchGithubReleasesStep,
-  MAX_EVIDENCE_CHARS,
+  collectGithubRepoStep,
+  fetchCustomSourceEvidence,
+  tryRegistryEmbeddedNotes,
+} from "./custom-sources.ts";
+import {
+  buildFallbackLinks,
+  filterAndVerifyBestLinks,
+  isNpmPackageUrl,
+} from "./link-verification.ts";
+import {
   sameVersion,
   type ChangelogClient,
   type ChangelogLookupCache,
@@ -90,7 +96,10 @@ export function dedupeRenovateLinks(
       byKey.set(key, { ...link, url: safe });
     }
   }
-  return [...byKey.values()]
+  const all = [...byKey.values()];
+  const nonNpm = all.filter((link) => !isNpmPackageUrl(link.url));
+  const preferred = nonNpm.length > 0 ? nonNpm : all;
+  return preferred
     .toSorted(
       (left, right) =>
         Number(right.primary === true) - Number(left.primary === true) ||
@@ -105,33 +114,6 @@ function isDigestOnly(candidate: ResolvedRenovateCandidate): boolean {
     candidate.effectiveFromVersion !== null &&
     sameVersion(candidate.effectiveFromVersion, candidate.targetVersion)
   );
-}
-
-function buildFallbackLinks(
-  candidate: ResolvedRenovateCandidate,
-  registry: ResolvedRegistryInfo,
-): RenovateLink[] {
-  const links: RenovateLink[] = [...(registry.bestLinks ?? [])];
-  if (registry.githubRepo !== undefined) {
-    links.push({
-      kind: "repo",
-      label: `${registry.githubRepo.owner}/${registry.githubRepo.name}`,
-      url: `https://github.com/${registry.githubRepo.owner}/${registry.githubRepo.name}`,
-    });
-  }
-  const changelog = sanitizeHttpsUrl(
-    registry.changelogUrl ?? candidate.changelogUrl,
-  );
-  if (changelog !== undefined) {
-    links.push({ kind: "changelog", label: "Changelog", url: changelog });
-  }
-  const homepage = sanitizeHttpsUrl(
-    registry.homepageUrl ?? candidate.sourceUrl,
-  );
-  if (homepage !== undefined) {
-    links.push({ kind: "docs", label: "Upstream homepage", url: homepage });
-  }
-  return links;
 }
 
 function shouldFetchChangelogFile(
@@ -178,6 +160,7 @@ async function tryChangelogFileStep(input: {
   readonly current: GithubEvidenceSlice | undefined;
   readonly attempts: RenovateAttempt[];
   readonly links: RenovateLink[];
+  readonly preverifiedUrls: Set<string>;
 }): Promise<GithubEvidenceSlice | undefined> {
   const { current, registry, candidate } = input;
   if (!shouldFetchChangelogFile(current, registry, candidate)) return current;
@@ -199,6 +182,7 @@ async function tryChangelogFileStep(input: {
   if (found === undefined) return current;
   input.attempts.push(...found.attempts);
   input.links.push({ kind: "changelog", label: found.label, url: found.url });
+  input.preverifiedUrls.add(found.url);
   if (current?.complete === true && !found.complete) {
     return current;
   }
@@ -218,41 +202,6 @@ async function tryChangelogFileStep(input: {
     intermediateReleaseCount: found.matchedVersions.length,
     complete: found.complete,
     reason,
-  };
-}
-
-function tryRegistryEmbeddedNotes(
-  registry: ResolvedRegistryInfo,
-  current: GithubEvidenceSlice | undefined,
-  checkedAt: string,
-  attempts: RenovateAttempt[],
-): GithubEvidenceSlice | undefined {
-  if (
-    current !== undefined ||
-    registry.embeddedNotes === undefined ||
-    registry.embeddedNotes.trim() === ""
-  ) {
-    return current;
-  }
-  attempts.push({
-    source: "registry-metadata",
-    ...(registry.registryUrl === undefined
-      ? {}
-      : { url: registry.registryUrl }),
-    outcome: "hit",
-    detail: "Extracted release notes from registry package metadata",
-    checkedAt,
-  });
-  return {
-    evidenceSource: "registry-metadata",
-    text: graphemePrefix(registry.embeddedNotes.trim(), MAX_EVIDENCE_CHARS),
-    compareUrl: undefined,
-    releaseUrls: sanitizeHttpsUrls(
-      registry.registryUrl === undefined ? [] : [registry.registryUrl],
-    ),
-    intermediateReleaseCount: 1,
-    complete: true,
-    reason: "notes-found",
   };
 }
 
@@ -286,6 +235,7 @@ async function applyOfficialNotesStep(input: {
   readonly now: Date;
   readonly links: RenovateLink[];
   readonly attempts: RenovateAttempt[];
+  readonly preverifiedUrls: Set<string>;
 }): Promise<{
   readonly evidence: GithubEvidenceSlice | undefined;
   readonly officialAnnouncementText: string | undefined;
@@ -305,8 +255,12 @@ async function applyOfficialNotesStep(input: {
   input.attempts.push(...official.attempts);
   if (official.primaryLink !== undefined) {
     input.links.push({ ...official.primaryLink, primary: true });
+    input.preverifiedUrls.add(official.primaryLink.url);
   }
-  input.links.push(...official.extraLinks);
+  for (const extra of official.extraLinks) {
+    input.links.push(extra);
+    input.preverifiedUrls.add(extra.url);
+  }
   const article = official.articleText?.trim();
   if (article === undefined || article === "") {
     return { evidence: input.evidence, officialAnnouncementText: undefined };
@@ -349,6 +303,8 @@ export async function fetchCandidateChangelogEvidence(input: {
   });
   const attempts: RenovateAttempt[] = [...(registry.attempts ?? [])];
   const links: RenovateLink[] = buildFallbackLinks(candidate, registry);
+  const preverifiedUrls = new Set<string>();
+  const verifyHttp = input.enableOfficialNotesDiscovery !== false;
 
   if (isDigestOnly(candidate) && candidate.ecosystem === "docker") {
     attempts.push({
@@ -357,54 +313,62 @@ export async function fetchCandidateChangelogEvidence(input: {
       detail: `Same-version Docker digest rebuild for ${candidate.targetVersion}; tag release notes intentionally not reused`,
       checkedAt,
     });
+    const verifiedLinks = await filterAndVerifyBestLinks({
+      links: dedupeRenovateLinks(links),
+      preverifiedUrls,
+      fetchImpl: input.fetchImpl,
+      verifyHttp,
+    });
     return {
       evidenceSource: "none",
       text: "",
       compareUrl: undefined,
-      releaseUrls: sanitizeHttpsUrls(links.map((l) => l.url)),
+      releaseUrls: sanitizeHttpsUrls(verifiedLinks.map((l) => l.url)),
       intermediateReleaseCount: undefined,
       complete: false,
       reason: "digest-only",
-      bestLinks: dedupeRenovateLinks(links),
+      bestLinks: verifiedLinks,
       attempts: attempts.slice(0, MAX_ATTEMPTS),
       noisyEvidence: false,
     };
   }
 
   let evidence: GithubEvidenceSlice | undefined;
+  let officialAnnouncementText: string | undefined;
   let unresolvedReferences: readonly string[] = [];
   let failureReason: RenovateEnrichmentReason =
     registry.githubRepo === undefined
       ? "no-source-resolved"
       : "no-github-releases";
 
-  if (registry.githubRepo !== undefined) {
-    const releaseStep = await fetchGithubReleasesStep({
+  const customSource = await fetchCustomSourceEvidence({
+    candidate,
+    fetchImpl: input.fetchImpl,
+    checkedAt,
+    attempts,
+  });
+  if (customSource !== undefined) {
+    evidence = customSource.evidence;
+    officialAnnouncementText = customSource.officialAnnouncementText;
+    for (const link of customSource.links) {
+      links.push(link);
+      preverifiedUrls.add(link.url);
+    }
+  } else if (registry.githubRepo !== undefined) {
+    const gh = await collectGithubRepoStep({
       github: input.github,
       repo: registry.githubRepo,
       candidate,
       releaseCache: input.releaseCache,
+      tagCache: input.tagCache,
       checkedAt,
       attempts,
+      links,
+      preverifiedUrls,
     });
-    links.push(...releaseStep.links);
-    evidence = releaseStep.evidence;
-    unresolvedReferences = releaseStep.unresolvedReferences ?? [];
-    if (releaseStep.failureReason !== undefined) {
-      failureReason = releaseStep.failureReason;
-    }
-    if (evidence?.complete !== true) {
-      evidence = await fetchGithubCompareStep({
-        github: input.github,
-        repo: registry.githubRepo,
-        candidate,
-        tagCache: input.tagCache,
-        releases: evidence,
-        checkedAt,
-        attempts,
-        links,
-      });
-    }
+    evidence = gh.evidence;
+    unresolvedReferences = gh.unresolvedReferences;
+    failureReason = gh.failureReason ?? failureReason;
   }
 
   evidence = await tryChangelogFileStep({
@@ -416,11 +380,11 @@ export async function fetchCandidateChangelogEvidence(input: {
     current: evidence,
     attempts,
     links,
+    preverifiedUrls,
   });
   evidence = tryRegistryEmbeddedNotes(registry, evidence, checkedAt, attempts);
 
-  let officialAnnouncementText: string | undefined;
-  if (input.enableOfficialNotesDiscovery !== false) {
+  if (verifyHttp && officialAnnouncementText === undefined) {
     const official = await applyOfficialNotesStep({
       candidate,
       registry,
@@ -430,12 +394,18 @@ export async function fetchCandidateChangelogEvidence(input: {
       now,
       links,
       attempts,
+      preverifiedUrls,
     });
     evidence = official.evidence;
     officialAnnouncementText = official.officialAnnouncementText;
   }
 
-  const finalLinks = dedupeRenovateLinks(links);
+  const finalLinks = await filterAndVerifyBestLinks({
+    links: dedupeRenovateLinks(links),
+    preverifiedUrls,
+    fetchImpl: input.fetchImpl,
+    verifyHttp,
+  });
   const finalAttempts = attempts.slice(0, MAX_ATTEMPTS);
   if (evidence === undefined) {
     const fallbackUrls = [
