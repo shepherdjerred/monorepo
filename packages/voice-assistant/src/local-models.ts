@@ -247,6 +247,72 @@ function vadConfig(assets: AssetPaths) {
   };
 }
 
+type SherpaSpotter<TStream> = {
+  isReady: (stream: TStream) => boolean;
+  decode: (stream: TStream) => void;
+  getResult: (stream: TStream) => { keyword: string };
+  reset: (stream: TStream) => void;
+};
+
+type SherpaVad = {
+  acceptWaveform: (samples: Float32Array) => void;
+  isDetected: () => boolean;
+  isEmpty: () => boolean;
+  flush: () => void;
+  reset: () => void;
+};
+
+function wrapKeywordStream<TStream>(
+  spotter: SherpaSpotter<TStream>,
+  stream: TStream,
+  acceptWaveform: (stream: TStream, samples: Float32Array) => void,
+  closeStream: (stream: TStream) => void,
+): KeywordDetector {
+  return {
+    accept: (samples) => {
+      acceptWaveform(stream, samples);
+      while (spotter.isReady(stream)) spotter.decode(stream);
+      const result = spotter.getResult(stream);
+      if (result.keyword.length === 0) return null;
+      spotter.reset(stream);
+      return {
+        detector: "sherpa",
+        phrase: result.keyword,
+        score: null,
+        fragmentEndSeconds: fragmentEndSeconds(result),
+      };
+    },
+    reset: () => {
+      spotter.reset(stream);
+    },
+    close: () => {
+      closeStream(stream);
+    },
+  };
+}
+
+function wrapVad<TVad extends SherpaVad>(
+  vad: TVad,
+  closeVad: (vad: TVad) => void,
+): VoiceActivityDetector {
+  return {
+    accept: (samples) => {
+      vad.acceptWaveform(samples);
+    },
+    isSpeechActive: () => vad.isDetected(),
+    hasCompletedSpeech: () => !vad.isEmpty(),
+    flush: () => {
+      vad.flush();
+    },
+    reset: () => {
+      vad.reset();
+    },
+    close: () => {
+      closeVad(vad);
+    },
+  };
+}
+
 async function createNativeModels(
   assets: AssetPaths,
   verifier: WakePhraseVerifier,
@@ -268,49 +334,21 @@ async function createNativeModels(
   const spotter = new KeywordSpotter(kwsConfig);
   return {
     runtime: "native",
-    createKeywordDetector: () => {
-      const stream = spotter.createStream();
-      return {
-        accept: (samples) => {
+    createKeywordDetector: () =>
+      wrapKeywordStream(
+        spotter,
+        spotter.createStream(),
+        (stream, samples) => {
           stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
-          while (spotter.isReady(stream)) spotter.decode(stream);
-          const result = spotter.getResult(stream);
-          if (result.keyword.length === 0) return null;
-          spotter.reset(stream);
-          return {
-            detector: "sherpa",
-            phrase: result.keyword,
-            score: null,
-            fragmentEndSeconds: fragmentEndSeconds(result),
-          };
         },
-        reset: () => {
-          spotter.reset(stream);
-        },
-        close: () => {
+        () => {
           // No native stream disposal API; the small stream's NAPI finalizer reclaims it at GC.
         },
-      };
-    },
-    createVad: () => {
-      const vad = new Vad(vadConfig(assets), 30);
-      return {
-        accept: (samples) => {
-          vad.acceptWaveform(samples);
-        },
-        isSpeechActive: () => vad.isDetected(),
-        hasCompletedSpeech: () => !vad.isEmpty(),
-        flush: () => {
-          vad.flush();
-        },
-        reset: () => {
-          vad.reset();
-        },
-        close: () => {
-          vad.clear();
-        },
-      };
-    },
+      ),
+    createVad: () =>
+      wrapVad(new Vad(vadConfig(assets), 30), (vad) => {
+        vad.clear();
+      }),
     verifyWakePhrase: verifier.verify,
     close: verifier.close,
   };
@@ -335,49 +373,24 @@ async function createWasmModels(
   });
   return {
     runtime: "wasm",
-    createKeywordDetector: () => {
-      const stream = spotter.createStream();
-      return {
-        accept: (samples) => {
+    createKeywordDetector: () =>
+      wrapKeywordStream(
+        spotter,
+        spotter.createStream(),
+        (stream, samples) => {
           stream.acceptWaveform(SAMPLE_RATE, samples);
-          while (spotter.isReady(stream)) spotter.decode(stream);
-          const result = spotter.getResult(stream);
-          if (result.keyword.length === 0) return null;
-          spotter.reset(stream);
-          return {
-            detector: "sherpa",
-            phrase: result.keyword,
-            score: null,
-            fragmentEndSeconds: fragmentEndSeconds(result),
-          };
         },
-        reset: () => {
-          spotter.reset(stream);
-        },
-        close: () => {
+        (stream) => {
           stream.free();
         },
-      };
-    },
-    createVad: () => {
-      const vad = createVad({ ...vadConfig(assets), bufferSizeInSeconds: 30 });
-      return {
-        accept: (samples) => {
-          vad.acceptWaveform(samples);
-        },
-        isSpeechActive: () => vad.isDetected(),
-        hasCompletedSpeech: () => !vad.isEmpty(),
-        flush: () => {
-          vad.flush();
-        },
-        reset: () => {
-          vad.reset();
-        },
-        close: () => {
+      ),
+    createVad: () =>
+      wrapVad(
+        createVad({ ...vadConfig(assets), bufferSizeInSeconds: 30 }),
+        (vad) => {
           vad.free();
         },
-      };
-    },
+      ),
     verifyWakePhrase: verifier.verify,
     close: async () => {
       spotter.free();

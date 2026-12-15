@@ -2,10 +2,7 @@ import { expect, test } from "vitest";
 import { ControllerTelemetry } from "@shepherdjerred/pr-fleet-controller/src/runtime/telemetry.ts";
 import { settleWorkerFailure } from "@shepherdjerred/pr-fleet-controller/src/controller/worker-settlement.ts";
 import { WorktreeHeadChangedError } from "@shepherdjerred/pr-fleet-controller/src/workers/inherited-wip.ts";
-import type {
-  FleetObserver,
-  FleetTelemetry,
-} from "@shepherdjerred/pr-fleet-controller/src/domain/ports.ts";
+import type { FleetTelemetry } from "@shepherdjerred/pr-fleet-controller/src/domain/ports.ts";
 import type {
   RunEventCorrelation,
   RunEventKind,
@@ -13,12 +10,11 @@ import type {
 import {
   OperatorInputRequestSchema,
   PrStateSchema,
-  type FleetSnapshot,
   type WorkerResult,
 } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { FleetStore } from "@shepherdjerred/pr-fleet-controller/src/domain/state.ts";
 import { abortWorkerForOperatorInput } from "@shepherdjerred/pr-fleet-controller/src/workers/wip-tools.ts";
-import { evidence, identity } from "./fixtures.ts";
+import { evidence, identity, RecordingObserver } from "./fixtures.ts";
 
 class TestTelemetry implements FleetTelemetry {
   readonly runId = "worker-settlement-test";
@@ -35,21 +31,6 @@ class TestTelemetry implements FleetTelemetry {
     _correlation: RunEventCorrelation = {},
   ): void {
     this.kinds.push(kind);
-  }
-}
-
-class TestObserver implements FleetObserver {
-  readonly changes: string[] = [];
-  readonly snapshots: FleetSnapshot[] = [];
-  readonly masterText: string[] = [];
-  onSnapshot(snapshot: FleetSnapshot): void {
-    this.snapshots.push(snapshot);
-  }
-  onChange(change: string): void {
-    this.changes.push(change);
-  }
-  onMasterText(text: string): void {
-    this.masterText.push(text);
   }
 }
 
@@ -155,7 +136,7 @@ test("a persisted question survives worker failure while other PRs continue", ()
   store.requestLease(state, "setup");
   store.requestLease(state, "heavy");
   store.requestLease(state, "stack-write");
-  const observer = new TestObserver();
+  const observer = new RecordingObserver();
   const fleetTelemetry = new TestTelemetry();
 
   abortWorkerForOperatorInput(store, pr.number);
@@ -215,7 +196,7 @@ test("a changed worktree HEAD refreshes instead of pausing the PR", () => {
   );
   store.workerControllers.set(pr.number, new AbortController());
   store.requestLease(state, "heavy");
-  const observer = new TestObserver();
+  const observer = new RecordingObserver();
 
   expect(
     settleWorkerFailure({

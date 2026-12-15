@@ -36,6 +36,7 @@ import {
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
+import { generateTestClip } from "./generate-clip.ts";
 
 /**
  * End-to-end test, run manually with real credentials (`bun run e2e`). Exercises BOTH Discord
@@ -59,38 +60,12 @@ const CLIP_DURATION_SECONDS = 30;
 const RESUME_TOLERANCE_SECONDS = 5;
 
 async function generateClip(ffmpegPath: string): Promise<void> {
-  const proc = Bun.spawn(
-    [
-      ffmpegPath,
-      "-y",
-      "-f",
-      "lavfi",
-      "-i",
-      `testsrc=duration=${String(CLIP_DURATION_SECONDS)}:size=1280x720:rate=30`,
-      "-f",
-      "lavfi",
-      "-i",
-      `sine=frequency=440:duration=${String(CLIP_DURATION_SECONDS)}`,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-c:a",
-      "aac",
-      "-shortest",
-      TEST_CLIP,
-    ],
-    { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
-  );
-  const [stderr, code] = await Promise.all([
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(
-      `ffmpeg test-clip generation failed (code ${String(code)}): ${stderr.trim()}`,
-    );
-  }
+  await generateTestClip({
+    ffmpegPath,
+    outputPath: TEST_CLIP,
+    durationSeconds: CLIP_DURATION_SECONDS,
+    label: "test-clip",
+  });
 }
 
 type Session = {

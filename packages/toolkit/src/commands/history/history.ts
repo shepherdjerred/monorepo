@@ -106,14 +106,23 @@ function sourceLabels() {
   );
 }
 
-async function searchCommand(args: string[]): Promise<void> {
-  const { values, positionals } = parseCommon(args);
-  const query = positionals.join(" ").trim();
-  if (query.length === 0) {
-    throw new Error(
-      "Search query is required. Usage: toolkit history search <query>",
-    );
-  }
+type CommonHistoryQueryValues = ReturnType<typeof parseCommon>["values"];
+
+async function readHistoryQuery(
+  values: CommonHistoryQueryValues,
+  queryPage: (
+    index: Parameters<Parameters<typeof withReadOnlyIndex>[0]>[0],
+    page: {
+      since: ReturnType<typeof parseSince>;
+      source: HistorySourceName | null;
+      limit: number;
+      offset: number;
+      excludedRuntimes: ReturnType<typeof currentHistoryRuntimes>;
+    },
+  ) => ReturnType<
+    Parameters<Parameters<typeof withReadOnlyIndex>[0]>[0]["recent"]
+  >,
+) {
   const source = parseSource(values.source);
   const since = parseSince(values.since);
   const limit = parseLimit(values.limit);
@@ -129,7 +138,7 @@ async function searchCommand(args: string[]): Promise<void> {
     index.readSnapshot(() => ({
       results: collectHistoryResults(
         (offset, pageLimit) =>
-          index.search(query, {
+          queryPage(index, {
             since,
             source,
             limit: pageLimit,
@@ -147,6 +156,20 @@ async function searchCommand(args: string[]): Promise<void> {
       ),
       statuses: index.statuses(sourceLabels()),
     })),
+  );
+  return { source, indexed };
+}
+
+async function searchCommand(args: string[]): Promise<void> {
+  const { values, positionals } = parseCommon(args);
+  const query = positionals.join(" ").trim();
+  if (query.length === 0) {
+    throw new Error(
+      "Search query is required. Usage: toolkit history search <query>",
+    );
+  }
+  const { source, indexed } = await readHistoryQuery(values, (index, page) =>
+    index.search(query, page),
   );
   const enriched = values["include-excerpts"]
     ? await addExcerpts(indexed.results, query)
@@ -169,39 +192,8 @@ async function searchCommand(args: string[]): Promise<void> {
 
 async function recentCommand(args: string[]): Promise<void> {
   const { values } = parseCommon(args);
-  const source = parseSource(values.source);
-  const since = parseSince(values.since);
-  const limit = parseLimit(values.limit);
-  const runtimes = currentHistoryRuntimes();
-  const resultOptions = {
-    includeCurrent: values["include-current"],
-    includeDuplicates: values["include-duplicates"],
-    currentRuntimes: runtimes,
-    limit,
-  };
-  const excludedRuntimes = values["include-current"] ? [] : runtimes;
-  const indexed = await withReadOnlyIndex((index) =>
-    index.readSnapshot(() => ({
-      results: collectHistoryResults(
-        (offset, pageLimit) =>
-          index.recent({
-            since,
-            source,
-            limit: pageLimit,
-            offset,
-            excludedRuntimes,
-          }),
-        (openingPromptHash) =>
-          index.recent({
-            since,
-            source,
-            openingPromptHash,
-            excludedRuntimes,
-          }),
-        resultOptions,
-      ),
-      statuses: index.statuses(sourceLabels()),
-    })),
+  const { source, indexed } = await readHistoryQuery(values, (index, page) =>
+    index.recent(page),
   );
   const warnings = sourceWarnings(indexed.statuses, source);
   if (values.json) {

@@ -10,6 +10,7 @@ import {
   type VoiceAudioInput,
   type WakeCandidateEvidence,
 } from "@shepherdjerred/voice-assistant";
+import { createMarkerLocalVoiceModels } from "@shepherdjerred/voice-assistant/testing.ts";
 
 function audio(userId: string, marker: number): VoiceAudioInput {
   return { userId, opus: new Uint8Array([marker]) };
@@ -25,47 +26,7 @@ const TEST_PORTS = {
 } as const;
 
 function fakeModels(wakeOn: number, vadEndsOn: number): LocalVoiceModels {
-  return {
-    runtime: "native",
-    createKeywordDetector: () => ({
-      accept: (samples) =>
-        samples[0] === wakeOn
-          ? {
-              detector: "sherpa",
-              phrase: "HEY",
-              score: null,
-              fragmentEndSeconds: null,
-            }
-          : null,
-      reset: () => {
-        /* fake has no retained keyword state */
-      },
-      close: () => {
-        /* fake has no native handle */
-      },
-    }),
-    createVad: () => {
-      let completed = false;
-      return {
-        accept: (samples) => {
-          if (samples[0] === vadEndsOn) completed = true;
-        },
-        isSpeechActive: () => true,
-        hasCompletedSpeech: () => completed,
-        flush: () => {
-          /* fake completes synchronously */
-        },
-        reset: () => {
-          /* fake has no retained VAD state */
-        },
-        close: () => {
-          /* fake has no native handle */
-        },
-      };
-    },
-    verifyWakePhrase: () => Promise.resolve({ accepted: true, score: 0.9 }),
-    close: () => Promise.resolve(),
-  };
+  return createMarkerLocalVoiceModels({ wakeOn, vadEndsOn });
 }
 
 function recordingAttempt() {
@@ -350,25 +311,8 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
     let completed = false;
     const lifecycle = new VoiceAudioLifecycle({
       ...TEST_PORTS,
-      models: {
-        runtime: "native",
-        createKeywordDetector: () => ({
-          accept: (samples) =>
-            samples[0] === 2
-              ? {
-                  detector: "sherpa",
-                  phrase: "HEY",
-                  score: null,
-                  fragmentEndSeconds: null,
-                }
-              : null,
-          reset: () => {
-            /* fake has no retained keyword state */
-          },
-          close: () => {
-            /* fake has no native handle */
-          },
-        }),
+      models: createMarkerLocalVoiceModels({
+        wakeOn: 2,
         createVad: () => ({
           accept: (samples) => {
             const marker = samples[0] ?? 0;
@@ -389,9 +333,7 @@ describe("VoiceAudioLifecycle endpointing and cleanup", () => {
             /* fake has no native handle */
           },
         }),
-        verifyWakePhrase: () => Promise.resolve({ accepted: true, score: 0.9 }),
-        close: () => Promise.resolve(),
-      },
+      }),
       preRollMs: 1200,
       maxUtteranceMs: 15_000,
       verificationDelayMs: 0,

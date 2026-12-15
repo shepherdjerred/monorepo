@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import path from "node:path";
-import type { Config } from "#src/config/schema.ts";
 import { DISCORD_MESSAGE_LIMIT } from "./discord-message.ts";
 import { GoalManager } from "./goal-manager.ts";
 import {
@@ -13,40 +12,11 @@ import type {
   GoalProcess,
   GoalProcessSpawner,
 } from "./goal-types.ts";
-
-async function createRuntimeDirectory(): Promise<string> {
-  const directory = path.join(
-    Bun.env.TMPDIR ?? "/tmp",
-    `pokemon-goal-${crypto.randomUUID()}`,
-  );
-  await Bun.write(path.join(directory, ".keep"), "", { createPath: true });
-  return directory;
-}
-
-function makeGoalConfig(runtimeDirectory: string): Config["game"]["goal"] {
-  return {
-    enabled: true,
-    model: "gpt-5.6-sol",
-    reasoning_effort: "medium",
-    runtime_directory: runtimeDirectory,
-    screenshot_dir: "screenshots",
-    state_path: "goal-state.json",
-    memory_dir: "goal-memory",
-    control_host: "127.0.0.1",
-    control_port: 8082,
-    max_runtime_minutes: 30,
-    lock_minutes: 5,
-    progress_update_interval_seconds: 60,
-    // Long real-clock floor so the interval timer never fires in tests that
-    // don't exercise it; interval tests override with a sub-second value.
-    update_interval_seconds: 600,
-    command_limits: {
-      max_quantity_per_action: 60,
-      chord_max_commands: 32,
-      chord_max_total: 200,
-    },
-  };
-}
+import {
+  createGoalRuntimeDirectory as createRuntimeDirectory,
+  makeGoalTestConfig as makeGoalConfig,
+  waitForCondition,
+} from "./test-fixtures/goal-test-helpers.ts";
 
 function makeProcess(): GoalProcess & {
   finish: (exitCode: number) => void;
@@ -861,18 +831,6 @@ describe("GoalManager history", () => {
     ).toBe(true);
   });
 });
-
-async function waitForCondition(
-  poll: () => boolean,
-  timeoutMs: number,
-): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (poll()) return;
-    await Bun.sleep(10);
-  }
-  throw new Error("waitForCondition timeout");
-}
 
 describe("GoalManager interval status updates", () => {
   const originalCodexAccessToken = Bun.env.CODEX_ACCESS_TOKEN;

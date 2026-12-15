@@ -19,7 +19,11 @@ import {
   readRunSummary,
 } from "#bundle/run-recorder.ts";
 import { validateProgressEvent } from "#runtime/progress-events.ts";
-import { verifyCorrelationGraph } from "./replay-correlation.ts";
+import {
+  lifecycleKey,
+  verifyCorrelationGraph,
+  type LifecycleCategory,
+} from "./replay-correlation.ts";
 import {
   verifyOperatorQuestionState,
   type OperatorQuestionReplay,
@@ -160,47 +164,9 @@ export function inspectRunSummary(
   return RunSummarySchema.parse(hideBodies(json));
 }
 
-function lifecycleKey(
-  event: RecordedRunEvent,
-  category:
-    | "run"
-    | "shutdown"
-    | "ticks"
-    | "commands"
-    | "tools"
-    | "workers"
-    | "modelTurns",
-): string | null {
-  switch (category) {
-    case "run":
-    case "shutdown":
-      return event.runId;
-    case "ticks":
-      return event.correlation.tickId ?? null;
-    case "commands":
-      return event.correlation.commandId ?? null;
-    case "tools":
-      return event.correlation.toolCallId ?? null;
-    case "workers":
-      return event.correlation.prNumber === undefined ||
-        event.correlation.generation === undefined
-        ? null
-        : `${String(event.correlation.prNumber)}:${String(event.correlation.generation)}`;
-    case "modelTurns":
-      return event.correlation.modelTurnId ?? null;
-  }
-}
-
 function replayLifecycle(
   events: RecordedRunEvent[],
-  category:
-    | "run"
-    | "shutdown"
-    | "ticks"
-    | "commands"
-    | "tools"
-    | "workers"
-    | "modelTurns",
+  category: LifecycleCategory,
   kinds: {
     started: string;
     completed: string;

@@ -9,6 +9,7 @@ import {
   createRunRecorder,
   emptyFleetSnapshot as snapshot,
   evidence,
+  finalizeAndReplay,
   identity,
   TemporaryDirectoryOwner,
 } from "./fixtures.ts";
@@ -166,17 +167,8 @@ describe("operator question replay", () => {
     const recorder = await createRecorder();
     recorder.record("run.started", { phase: "startup" });
     recorder.record("operator.question.asked", { request }, correlation);
-    recorder.record("shutdown.started", { activeWorkers: 0 });
-    recorder.record("shutdown.completed", { snapshot });
-    await recorder.finalize("completed", snapshot);
-
-    const bundle = await loadRunBundle(recorder.paths.runDirectory);
-    expect(() =>
-      replayRunBundle(bundle, {
-        currentControllerVersion: "0.1.0",
-        allowVersionMismatch: false,
-      }),
-    ).toThrow(/do not match the final fleet snapshot/);
+    const replay = await finalizeAndReplay(recorder, snapshot);
+    expect(replay).toThrow(/do not match the final fleet snapshot/);
   });
 
   test("rejects an answer-time head lookup after its question closes", async () => {
@@ -193,17 +185,8 @@ describe("operator question replay", () => {
       { operation: "listOpenPrs", prs: [identity(42, { headSha })] },
       { prNumber: request.pr, headSha: request.headSha },
     );
-    recorder.record("shutdown.started", { activeWorkers: 0 });
-    recorder.record("shutdown.completed", { snapshot });
-    await recorder.finalize("completed", snapshot);
-
-    const bundle = await loadRunBundle(recorder.paths.runDirectory);
-    expect(() =>
-      replayRunBundle(bundle, {
-        currentControllerVersion: "0.1.0",
-        allowVersionMismatch: false,
-      }),
-    ).toThrow(/inactive tick/);
+    const replay = await finalizeAndReplay(recorder, snapshot);
+    expect(replay).toThrow(/inactive tick/);
   });
 });
 

@@ -14,6 +14,7 @@ import type {
   MerchantKnowledge,
 } from "../knowledge/types.ts";
 import { formatCategoryDefinitions } from "../knowledge/definitions.ts";
+import { formatTransactionSummary } from "./prompt.ts";
 import { createTier3Tools } from "./tools.ts";
 import type { ToolContext } from "./tools.ts";
 import {
@@ -36,10 +37,7 @@ function buildTier3Prompt(
   enriched: EnrichedTransaction,
 ): string {
   const txn = enriched.transaction;
-  const sign = txn.amount < 0 ? "-" : "+";
-  const amount = `${sign}$${Math.abs(txn.amount).toFixed(2)}`;
-  const bankDesc = txn.plaidName === "" ? "" : ` | bank: "${txn.plaidName}"`;
-  const acct = ` | acct: ${txn.account.displayName}`;
+  const summary = formatTransactionSummary(txn);
   const notes = txn.notes === "" ? "" : ` | notes: "${txn.notes}"`;
   const recurring = txn.isRecurring ? " | recurring" : "";
 
@@ -48,7 +46,7 @@ function buildTier3Prompt(
   return `Classify this transaction. It has a cryptic or unknown merchant name, so use the available tools to research it.
 
 Transaction:
-  ${txn.date} | ${amount} | ${txn.merchant.name}${bankDesc}${acct}${notes}${recurring}
+  ${summary}${notes}${recurring}
   Current category: ${txn.category.name}
 
 Available categories:

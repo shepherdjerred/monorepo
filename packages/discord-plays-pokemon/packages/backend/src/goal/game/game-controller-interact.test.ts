@@ -3,9 +3,9 @@ import type {
   CardinalDirection,
   EngineMapTile,
 } from "#src/emulator/engine-observation.ts";
-import type { CommandInput } from "#src/game/command/command-input.ts";
 import { GameController, type GameControlPort } from "./game-controller.ts";
 import type { GameObservationV2 } from "./game-observation.ts";
+import { StubGameControlPort } from "./test-control-port.ts";
 
 type ObservationInput = Readonly<{
   frame?: number;
@@ -87,37 +87,7 @@ function observation(input: ObservationInput = {}): GameObservationV2 {
   };
 }
 
-class InteractionPort implements GameControlPort {
-  readonly presses: CommandInput[] = [];
-  private current: GameObservationV2;
-  private readonly afterPress: GameObservationV2[];
-
-  constructor(
-    initial: GameObservationV2,
-    afterPress: readonly GameObservationV2[] = [],
-  ) {
-    this.current = initial;
-    this.afterPress = [...afterPress];
-  }
-
-  observe(): GameObservationV2 {
-    return this.current;
-  }
-
-  renderFrame(): Uint8Array {
-    return new Uint8Array(4);
-  }
-
-  async press(command: CommandInput): Promise<void> {
-    this.presses.push(command);
-    const next = this.afterPress.shift();
-    if (next !== undefined) this.current = next;
-  }
-
-  async waitFrames(frames: number): Promise<void> {
-    await Promise.resolve(frames);
-  }
-
+class InteractionPort extends StubGameControlPort implements GameControlPort {
   readMapTile(x: number, y: number): EngineMapTile {
     return {
       x,

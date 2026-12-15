@@ -768,6 +768,21 @@ describe("CommandHandler transport selection", () => {
   });
 });
 
+async function runImmediateSubtitlesCommand(
+  handlerOptions: Parameters<typeof makeHandler>[0],
+  interactionOptions: Omit<Parameters<typeof fakeInteraction>[0], "sub"> = {},
+): Promise<string | undefined> {
+  const h = makeHandler(handlerOptions);
+  const { interaction, replies, state } = fakeInteraction({
+    sub: "subtitles",
+    ...interactionOptions,
+  });
+  await h.handler.run(interaction);
+  expect(state.deferred).toBe(false);
+  expect(h.events).toHaveLength(0);
+  return replies[0];
+}
+
 describe("CommandHandler subtitles command (track picker)", () => {
   test("defers, lists candidates, presents the menu, and dispatches the pick", async () => {
     const h = makeHandler({
@@ -845,26 +860,18 @@ describe("CommandHandler subtitles command (track picker)", () => {
   });
 
   test("reports nothing playing when idle (no defer, no candidate lookup)", async () => {
-    const h = makeHandler({ view: EMPTY_VIEW });
-    const { interaction, replies, state } = fakeInteraction({
-      sub: "subtitles",
-    });
-    await h.handler.run(interaction);
-    expect(state.deferred).toBe(false);
-    expect(h.events).toHaveLength(0);
-    expect(replies[0]).toBe("Nothing is playing.");
+    expect(await runImmediateSubtitlesCommand({ view: EMPTY_VIEW })).toBe(
+      "Nothing is playing.",
+    );
   });
 
   test("denies a non-requester non-admin", async () => {
-    const h = makeHandler({ view: viewWithCurrent(OTHER) });
-    const { interaction, replies, state } = fakeInteraction({
-      sub: "subtitles",
-      userId: REQUESTER,
-    });
-    await h.handler.run(interaction);
-    expect(state.deferred).toBe(false);
-    expect(h.events).toHaveLength(0);
-    expect(replies[0]).toContain("Only the requester or an admin");
+    expect(
+      await runImmediateSubtitlesCommand(
+        { view: viewWithCurrent(OTHER) },
+        { userId: REQUESTER },
+      ),
+    ).toContain("Only the requester or an admin");
   });
 
   test("replies immediately with no candidates found and skips the menu", async () => {
@@ -902,19 +909,16 @@ describe("CommandHandler subtitles command (track picker)", () => {
   });
 
   test("rejects a second concurrent picker for the same session", async () => {
-    const h = makeHandler({
-      view: viewWithCurrent(REQUESTER),
-      subtitleCandidates: [SIDECAR_CANDIDATE],
-      subtitleMenuAlreadyPending: true,
-    });
-    const { interaction, replies, state } = fakeInteraction({
-      sub: "subtitles",
-      userId: REQUESTER,
-    });
-    await h.handler.run(interaction);
-    expect(state.deferred).toBe(false);
-    expect(h.events).toHaveLength(0);
-    expect(replies[0]).toContain("A subtitle picker is already open");
+    expect(
+      await runImmediateSubtitlesCommand(
+        {
+          view: viewWithCurrent(REQUESTER),
+          subtitleCandidates: [SIDECAR_CANDIDATE],
+          subtitleMenuAlreadyPending: true,
+        },
+        { userId: REQUESTER },
+      ),
+    ).toContain("A subtitle picker is already open");
   });
 
   test("picking Off dispatches an off trackRef", async () => {

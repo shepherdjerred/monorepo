@@ -24,6 +24,7 @@
 import { Emulator } from "#src/emulator/emulator.ts";
 import type { DrainResult } from "#src/emulator/audio/m4a-driver.ts";
 import { encodeWav } from "#src/emulator/audio/wav.ts";
+import { findFirstAudibleFrameIndex } from "#src/emulator/audio/analysis.ts";
 import { logger } from "#src/logger.ts";
 
 function argValue(flag: string): string | undefined {
@@ -180,17 +181,10 @@ if (UPDATE_BASELINE) {
   // but well above the all-zero pre-init state.
   const SILENCE_THRESHOLD_F32 = 0.03;
   const samplesPerFrame = collected[0]?.frames ?? nativeRate / 60;
-  const firstNoisyFrame = collected.findIndex((r) => {
-    let peak = 0;
-    const fr = r.pcm.length / 8;
-    for (let i = 0; i < fr; i++) {
-      const l = Math.abs(r.pcm.readFloatLE(i * 8));
-      const rr = Math.abs(r.pcm.readFloatLE(i * 8 + 4));
-      if (l > peak) peak = l;
-      if (rr > peak) peak = rr;
-    }
-    return peak > SILENCE_THRESHOLD_F32;
-  });
+  const firstNoisyFrame = findFirstAudibleFrameIndex(
+    collected,
+    SILENCE_THRESHOLD_F32,
+  );
   const startFrame = firstNoisyFrame === -1 ? 0 : firstNoisyFrame;
   const trimmedFrames = collected.slice(startFrame);
   const trimmedPcm = Buffer.concat(trimmedFrames.map((r) => r.pcm));

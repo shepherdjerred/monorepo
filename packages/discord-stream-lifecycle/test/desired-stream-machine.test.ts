@@ -1,78 +1,33 @@
 import { describe, expect, test } from "vitest";
-import { encoderFixture } from "./fixtures/encoder.ts";
 import { createActor, waitFor } from "xstate";
 import { createDesiredStreamMachine } from "@shepherdjerred/discord-stream-lifecycle";
-import type {
-  EncoderHandles,
-  RawGoLiveDeps,
-} from "@shepherdjerred/discord-stream-lifecycle/types";
+import {
+  deferred,
+  makeStreamMachineHarness,
+  type StreamMachineHarness,
+} from "./fixtures/machine-harness.ts";
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((res) => {
-    resolve = res;
-  });
-  return { promise, resolve };
-}
-
-type Harness = {
-  deps: RawGoLiveDeps;
-  encoder: EncoderHandles;
-  joinTargets: string[];
-  gates: {
-    join: Deferred<true>;
-    run: Deferred<true>;
-    leave: Deferred<true>;
-  };
-};
-
-function makeHarness(): Harness {
-  const encoder = encoderFixture();
-  const gates = {
-    join: deferred<true>(),
-    run: deferred<true>(),
-    leave: deferred<true>(),
-  };
-  gates.join.resolve(true);
-  gates.leave.resolve(true);
-  const joinTargets: string[] = [];
-  const deps: RawGoLiveDeps = {
-    joinVoice: async (input) => {
-      joinTargets.push(input.target.channelId);
-      await gates.join.promise;
-    },
-    prepareEncoder: () => Promise.resolve(encoder),
-    runStream: async () => {
-      await gates.run.promise;
-    },
-    leaveVoice: async () => {
-      await gates.leave.promise;
-    },
-    retryDelayMs: 10,
-  };
-
-  return { deps, encoder, joinTargets, gates };
-}
-
-function createHarnessActor(h: Harness) {
+function createHarnessActor(h: StreamMachineHarness) {
   return createActor(createDesiredStreamMachine(h.deps), {
     input: { voiceTarget: { guildId: "guild-1", channelId: "channel-1" } },
   });
 }
 
+async function startDesiredStream(options: { holdLeave?: boolean } = {}) {
+  const h = makeStreamMachineHarness({ retryDelayMs: 10 });
+  if (options.holdLeave) {
+    h.gates.leave = deferred<true>();
+  }
+  const actor = createHarnessActor(h);
+  actor.start();
+  actor.send({ type: "SET_DESIRED", desired: true });
+  await waitFor(actor, (s) => s.context.frameSink !== null);
+  return { h, actor };
+}
+
 describe("desired stream machine", () => {
   test("desired=true brings stream up and desired=false takes it down", async () => {
-    const h = makeHarness();
-    const actor = createHarnessActor(h);
-    actor.start();
-
-    actor.send({ type: "SET_DESIRED", desired: true });
-    await waitFor(actor, (s) => s.context.frameSink !== null);
+    const { h, actor } = await startDesiredStream();
     expect(actor.getSnapshot().context.frameSink).toBe(h.encoder.sink);
 
     actor.send({ type: "SET_DESIRED", desired: false });
@@ -82,7 +37,7 @@ describe("desired stream machine", () => {
   });
 
   test("flapping while joining converges to final desired=true", async () => {
-    const h = makeHarness();
+    const h = makeStreamMachineHarness({ retryDelayMs: 10 });
     h.gates.join = deferred<true>();
     const actor = createHarnessActor(h);
     actor.start();
@@ -100,13 +55,7 @@ describe("desired stream machine", () => {
   });
 
   test("START during teardown converges back to streaming", async () => {
-    const h = makeHarness();
-    h.gates.leave = deferred<true>();
-    const actor = createHarnessActor(h);
-    actor.start();
-
-    actor.send({ type: "SET_DESIRED", desired: true });
-    await waitFor(actor, (s) => s.context.frameSink !== null);
+    const { h, actor } = await startDesiredStream({ holdLeave: true });
 
     actor.send({ type: "SET_DESIRED", desired: false });
     await waitFor(actor, (s) => s.context.frameSink === null);
@@ -120,14 +69,21 @@ describe("desired stream machine", () => {
     actor.stop();
   });
 
-  test("VOICE_TARGET_MOVED forwarded during teardown rejoins the new channel", async () => {
-    const h = makeHarness();
-    h.gates.leave = deferred<true>();
-    const actor = createHarnessActor(h);
-    actor.start();
+  test("a settle while undesired stays down (no spurious restart)", async () => {
+    const { actor } = await startDesiredStream();
 
-    actor.send({ type: "SET_DESIRED", desired: true });
-    await waitFor(actor, (s) => s.context.frameSink !== null);
+    actor.send({ type: "SET_DESIRED", desired: false });
+    await waitFor(actor, (s) => s.context.frameSink === null);
+
+    // Give the machine room to (incorrectly) restart, then assert it didn't.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(actor.getSnapshot().context.frameSink).toBeNull();
+    expect(actor.getSnapshot().context.desired).toBe(false);
+    actor.stop();
+  });
+
+  test("VOICE_TARGET_MOVED forwarded during teardown rejoins the new channel", async () => {
+    const { h, actor } = await startDesiredStream({ holdLeave: true });
     expect(h.joinTargets).toEqual(["channel-1"]);
 
     // Begin teardown (leave gated open), then move the target while the child is stopping.
@@ -150,12 +106,7 @@ describe("desired stream machine", () => {
   });
 
   test("external detach terminates and clears desired state", async () => {
-    const h = makeHarness();
-    const actor = createHarnessActor(h);
-    actor.start();
-
-    actor.send({ type: "SET_DESIRED", desired: true });
-    await waitFor(actor, (s) => s.context.frameSink !== null);
+    const { actor } = await startDesiredStream();
     actor.send({ type: "STREAMER_VOICE_DETACHED", reason: "kicked" });
 
     await waitFor(actor, (s) => s.context.teardownReason === "voiceDetached");

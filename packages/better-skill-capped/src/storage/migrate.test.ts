@@ -1,24 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { StringStore } from "#src/lib/safe-storage";
+import { createMemoryStorage as fakeStorage } from "#src/lib/test-storage";
 import { migrateStorage } from "./migrate.ts";
 import { parseStoredBookmarks, parseStoredWatchStatuses } from "./schemas.ts";
 import { BOOKMARKS_KEY, WATCH_STATUS_KEY, legacyBackupKey } from "./keys.ts";
-
-function fakeStorage(
-  initial: Record<string, string> = {},
-): StringStore & { dump: () => Record<string, string> } {
-  const map = new Map(Object.entries(initial));
-  return {
-    getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => {
-      map.set(key, value);
-    },
-    removeItem: (key) => {
-      map.delete(key);
-    },
-    dump: () => Object.fromEntries(map),
-  };
-}
 
 function readJson(storage: StringStore, key: string): unknown {
   const raw = storage.getItem(key);

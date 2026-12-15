@@ -84,3 +84,39 @@ export const streamVideoConfigFields = {
   // against ffmpeg's own default. VAAPI path only.
   encoder_async_depth: z.number().int().min(1).max(64).default(1),
 };
+
+export const WebConfigSchema = z.strictObject({
+  enabled: z.boolean(),
+  cors: z.boolean(),
+  port: z
+    .number()
+    .nonnegative()
+    .min(1024, "Ports below 1024 are reserved")
+    .max(49_151, "Ports above 49151 are reserved"),
+  assets: z.string(),
+  api: z.strictObject({
+    enabled: z.boolean(),
+  }),
+});
+
+type StreamVideoSettings = {
+  readonly canvas_height: number;
+  readonly frame_rate: number;
+  readonly bitrate_kbps: number;
+  readonly bitrate_max_kbps: number;
+  readonly hardware_acceleration: boolean;
+  readonly vaapi_device: string;
+};
+
+export function resolveStreamVideoOptions(video: StreamVideoSettings) {
+  return {
+    canvasHeight: video.canvas_height,
+    frameRate: video.frame_rate,
+    bitrateKbps: video.bitrate_kbps,
+    bitrateMaxKbps: video.bitrate_max_kbps,
+    hardwareAcceleration:
+      Bun.env["STREAM_HARDWARE_ACCELERATION"] === "true" ||
+      video.hardware_acceleration,
+    vaapiDevice: Bun.env["VAAPI_DEVICE"] ?? video.vaapi_device,
+  };
+}

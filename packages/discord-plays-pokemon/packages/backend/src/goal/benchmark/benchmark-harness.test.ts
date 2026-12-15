@@ -498,7 +498,7 @@ describe("summarizeCodexJsonl", () => {
   });
 
   test("derives movement loops and stops from structured action outcomes", () => {
-    const commands = [
+    const telemetry = summarizeCommandExecutions([
       {
         id: "move-out",
         command: "pokemonctl move east --tiles 1",
@@ -529,7 +529,22 @@ describe("summarizeCodexJsonl", () => {
           after: { mapGroup: 0, mapNum: 16, x: 10, y: 8 },
         },
       },
-    ].map(({ id, command, output }) => ({
+    ]);
+    expect(telemetry.movementActions).toBe(3);
+    expect(telemetry.movementStops).toBe(1);
+    expect(telemetry.repeatedPositionLoops).toBe(2);
+  });
+});
+
+function summarizeCommandExecutions(
+  entries: readonly {
+    id: string;
+    command: string | readonly unknown[];
+    output: unknown;
+  }[],
+) {
+  const lines = entries.map(({ id, command, output }) =>
+    JSON.stringify({
       type: "item.completed",
       item: {
         id,
@@ -538,20 +553,14 @@ describe("summarizeCodexJsonl", () => {
         aggregated_output: JSON.stringify(output),
         exit_code: 0,
       },
-    }));
-
-    const telemetry = summarizeCodexJsonl(
-      commands.map((line) => JSON.stringify(line)).join("\n"),
-    );
-    expect(telemetry.movementActions).toBe(3);
-    expect(telemetry.movementStops).toBe(1);
-    expect(telemetry.repeatedPositionLoops).toBe(2);
-  });
-});
+    }),
+  );
+  return summarizeCodexJsonl(lines.join("\n"));
+}
 
 describe("summarizeCodexJsonl movement filtering", () => {
   test("counts only directional field controls as movement", () => {
-    const commands = [
+    const telemetry = summarizeCommandExecutions([
       {
         id: "battle-confirm",
         command: ["pokemonctl", "tap", "a"],
@@ -647,20 +656,7 @@ describe("summarizeCodexJsonl movement filtering", () => {
           after: actionObservation("overworld", 11),
         },
       },
-    ].map(({ id, command, output }) => ({
-      type: "item.completed",
-      item: {
-        id,
-        type: "command_execution",
-        command,
-        aggregated_output: JSON.stringify(output),
-        exit_code: 0,
-      },
-    }));
-
-    const telemetry = summarizeCodexJsonl(
-      commands.map((line) => JSON.stringify(line)).join("\n"),
-    );
+    ]);
     expect(telemetry.toolCalls).toBe(8);
     expect(telemetry.movementActions).toBe(3);
     expect(telemetry.movementStops).toBe(1);

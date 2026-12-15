@@ -3,12 +3,18 @@ import type { EngineMapTopologyV1 } from "#src/emulator/engine-map-topology.ts";
 import type { ActionOutcomeV1 } from "./game-action-outcome.ts";
 import {
   competingAutomaticWarpEdges,
-  coordinateKey,
   mapMatchesTopology,
   movementEdgeKey,
   occupiedTiles,
   reachedSelectedSameMapWarpLanding,
 } from "./game-exit-navigation-blocks.ts";
+import {
+  bfsFirstStep,
+  CARDINAL_DIRECTIONS,
+  coordinateKey,
+  directionDelta,
+  nextCoordinate,
+} from "./game-navigation-grid.ts";
 import type { GameObservationV2 } from "./game-observation.ts";
 import type {
   ExitNavigationOutcomeV1,
@@ -36,38 +42,6 @@ type ExitNavigationOptions = Readonly<{
 }>;
 
 const ELEVATION_TRANSITION = 0;
-const DIRECTIONS: readonly Readonly<{
-  direction: CardinalDirection;
-  dx: number;
-  dy: number;
-}>[] = [
-  { direction: "north", dx: 0, dy: -1 },
-  { direction: "south", dx: 0, dy: 1 },
-  { direction: "west", dx: -1, dy: 0 },
-  { direction: "east", dx: 1, dy: 0 },
-];
-
-function delta(direction: CardinalDirection): Readonly<{
-  dx: number;
-  dy: number;
-}> {
-  const value = DIRECTIONS.find(
-    (candidate) => candidate.direction === direction,
-  );
-  if (value === undefined) {
-    throw new RangeError(`unknown cardinal direction: ${direction}`);
-  }
-  return value;
-}
-
-function nextCoordinate(
-  x: number,
-  y: number,
-  direction: CardinalDirection,
-): Readonly<{ x: number; y: number }> {
-  const movement = delta(direction);
-  return { x: x + movement.dx, y: y + movement.dy };
-}
 
 function inBounds(
   topology: EngineMapTopologyV1,
@@ -132,7 +106,7 @@ function warpActivations(
     throw new Error("map warp trigger falls outside topology bounds");
   }
   if (warp.activation !== "step") {
-    const movement = delta(warp.activation);
+    const movement = directionDelta(warp.activation);
     const approach = {
       x: warp.trigger.x - movement.dx,
       y: warp.trigger.y - movement.dy,
@@ -142,7 +116,7 @@ function warpActivations(
       : [];
   }
   const activations: ExitActivation[] = [];
-  for (const candidate of DIRECTIONS) {
+  for (const candidate of CARDINAL_DIRECTIONS) {
     const approach = {
       x: warp.trigger.x - candidate.dx,
       y: warp.trigger.y - candidate.dy,
@@ -240,33 +214,15 @@ function findPathStep(options: PathStepOptions): ExitPathStep | null {
   if (currentActivation !== undefined) {
     return { direction: null, activation: currentActivation };
   }
-  const queue: { x: number; y: number }[] = [options.start];
-  const firstStep = new Map<string, CardinalDirection>();
-  const visited = new Set<string>([startKey]);
-  let cursor = 0;
-  while (cursor < queue.length) {
-    const current = queue[cursor];
-    cursor += 1;
-    if (current === undefined) break;
-    const currentKey = coordinateKey(current.x, current.y);
-    for (const candidate of DIRECTIONS) {
-      const next = {
-        x: current.x + candidate.dx,
-        y: current.y + candidate.dy,
-      };
-      if (!isTraversableNeighbor(options, current, next, visited)) continue;
-      const key = coordinateKey(next.x, next.y);
-      visited.add(key);
-      const initial = firstStep.get(currentKey) ?? candidate.direction;
-      firstStep.set(key, initial);
-      const activation = activationByPosition.get(key);
-      if (activation !== undefined) {
-        return { direction: initial, activation };
-      }
-      queue.push(next);
-    }
-  }
-  return null;
+  const found = bfsFirstStep({
+    start: options.start,
+    isTraversable: (current, next, visited) =>
+      isTraversableNeighbor(options, current, next, visited),
+    matchGoal: (key) => activationByPosition.get(key),
+  });
+  return found === null
+    ? null
+    : { direction: found.direction, activation: found.goal };
 }
 
 type PreparedExitNavigation =

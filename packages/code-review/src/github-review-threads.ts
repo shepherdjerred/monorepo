@@ -173,21 +173,10 @@ export function parseReviewPage(payload: unknown): {
   hasNextPage: boolean;
   endCursor: string | null;
 } {
-  const payloadRecord = asRecord(payload);
-  const data =
-    payloadRecord === null ? null : recordField(payloadRecord, "data");
-  const repository = data === null ? null : recordField(data, "repository");
-  const pullRequest =
-    repository === null ? null : recordField(repository, "pullRequest");
-  if (pullRequest === null) {
-    throw new Error(
-      "GitHub GraphQL response did not include repository.pullRequest",
-    );
-  }
-  const reviews = recordField(pullRequest, "reviews");
-  if (reviews === null) {
-    throw new Error("GitHub GraphQL response did not include reviews");
-  }
+  const { connection: reviews } = extractPullRequestConnection(
+    payload,
+    "reviews",
+  );
   const parsed = arrayField(reviews, "nodes").flatMap((rawReview) => {
     const review = asRecord(rawReview);
     if (review === null) return [];
@@ -258,9 +247,9 @@ export function reviewListingPageInfo(payload: unknown): {
   };
 }
 
-function listingPullRequest(
+function extractPullRequestRecord(
   payload: unknown,
-  connection: string,
+  connection?: string,
 ): Record<string, unknown> {
   const payloadRecord = asRecord(payload);
   const data =
@@ -269,11 +258,34 @@ function listingPullRequest(
   const pullRequest =
     repository === null ? null : recordField(repository, "pullRequest");
   if (pullRequest === null) {
+    const suffix = connection === undefined ? "" : ` for ${connection}`;
     throw new Error(
-      `GitHub GraphQL response did not include repository.pullRequest for ${connection}`,
+      `GitHub GraphQL response did not include repository.pullRequest${suffix}`,
     );
   }
   return pullRequest;
+}
+
+function extractPullRequestConnection(
+  payload: unknown,
+  fieldName: string,
+): {
+  pullRequest: Record<string, unknown>;
+  connection: Record<string, unknown>;
+} {
+  const pullRequest = extractPullRequestRecord(payload);
+  const connection = recordField(pullRequest, fieldName);
+  if (connection === null) {
+    throw new Error(`GitHub GraphQL response did not include ${fieldName}`);
+  }
+  return { pullRequest, connection };
+}
+
+function listingPullRequest(
+  payload: unknown,
+  connection: string,
+): Record<string, unknown> {
+  return extractPullRequestRecord(payload, connection);
 }
 
 function parsePullRequestReviewRef(
@@ -361,21 +373,8 @@ export function parseThreadPage(
   hasNextPage: boolean;
   endCursor: string | null;
 } {
-  const payloadRecord = asRecord(payload);
-  const data =
-    payloadRecord === null ? null : recordField(payloadRecord, "data");
-  const repository = data === null ? null : recordField(data, "repository");
-  const pullRequest =
-    repository === null ? null : recordField(repository, "pullRequest");
-  if (pullRequest === null) {
-    throw new Error(
-      "GitHub GraphQL response did not include repository.pullRequest",
-    );
-  }
-  const reviewThreads = recordField(pullRequest, "reviewThreads");
-  if (reviewThreads === null) {
-    throw new Error("GitHub GraphQL response did not include reviewThreads");
-  }
+  const { pullRequest, connection: reviewThreads } =
+    extractPullRequestConnection(payload, "reviewThreads");
 
   const threads: ParsedReviewThread[] = [];
   for (const rawNode of arrayField(reviewThreads, "nodes")) {

@@ -17,6 +17,7 @@ import {
   GuildIdSchema,
   UserIdSchema,
 } from "@shepherdjerred/streambot/types/ids.ts";
+import { generateTestClip } from "./generate-clip.ts";
 
 const TEST_CLIP = "/tmp/streambot-voice-recovery-e2e.mp4";
 const TEST_SIDECAR = "/tmp/streambot-voice-recovery-e2e.en.srt";
@@ -60,38 +61,12 @@ function createSingleUserbotPool(
 }
 
 async function generateClip(ffmpegPath: string): Promise<void> {
-  const proc = Bun.spawn(
-    [
-      ffmpegPath,
-      "-y",
-      "-f",
-      "lavfi",
-      "-i",
-      `testsrc=duration=${String(CLIP_DURATION_SECONDS)}:size=1280x720:rate=30`,
-      "-f",
-      "lavfi",
-      "-i",
-      `sine=frequency=440:duration=${String(CLIP_DURATION_SECONDS)}`,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-c:a",
-      "aac",
-      "-shortest",
-      TEST_CLIP,
-    ],
-    { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
-  );
-  const [stderr, code] = await Promise.all([
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(
-      `ffmpeg live E2E fixture generation failed (code ${String(code)}): ${stderr.trim()}`,
-    );
-  }
+  await generateTestClip({
+    ffmpegPath,
+    outputPath: TEST_CLIP,
+    durationSeconds: CLIP_DURATION_SECONDS,
+    label: "live E2E fixture",
+  });
   await Bun.write(
     TEST_SIDECAR,
     "1\n00:00:00,000 --> 00:00:07,500\nstreambot EOF and 4014 recovery E2E\n",

@@ -1,10 +1,11 @@
 import type { Emulator } from "#src/emulator/emulator.ts";
 import type {
-  BattleMenu,
   CardinalDirection,
   CollisionObservation,
+  EngineBattleBase,
   EngineFacing,
   EnginePhase,
+  EngineReadiness,
 } from "#src/emulator/engine-observation.ts";
 import { BADGES } from "#src/game/events/data/badges.ts";
 import { speciesName } from "#src/game/events/generated/species.ts";
@@ -38,63 +39,45 @@ export type GameObservationV2 = Readonly<{
     dialogInputReady: boolean;
     menuOrTransitionActive: boolean;
   }>;
-  readiness: Readonly<{
-    observationValid: boolean;
-    inputReady: boolean;
-    playerStable: boolean;
-    controlsLocked: boolean;
-    scriptActive: boolean;
-    dialogVisible: boolean;
-    dialogInputReady: boolean;
-    paletteFading: boolean;
-  }>;
-  battle: Readonly<{
-    typeFlags: number;
-    controllerExecFlags: number;
-    battlersCount: number;
-    inputBattler: number | null;
-    activeBattler: number;
-    menu: BattleMenu;
-    actionCursor: number;
-    moveCursor: number;
-    targetBattler: number | null;
-    currentMove: number;
-    chosenMove: number;
-    switchAllowed: boolean;
-    moves: readonly Readonly<{
-      slot: number;
-      moveId: number;
-      move: string;
-      currentPp: number;
-      maxPp: number;
-      usable: boolean;
-    }>[];
-    bag: Readonly<{
-      state: "list" | "use-confirm";
-      pocket: number;
-      position: number;
-      itemId: number;
-      item: string;
-    }> | null;
-    party: Readonly<{
-      inputReady: boolean;
-      slot: number;
-      layout: number;
-      action: number;
-    }> | null;
-    battlers: readonly Readonly<{
-      battler: number;
-      side: "player" | "opponent";
-      position: number;
-      active: boolean;
-      speciesId: number;
-      species: string;
-      hp: number;
-      maxHp: number;
-      partyIndex: number;
-      status: number;
-    }>[];
-  }> | null;
+  readiness: EngineReadiness;
+  battle:
+    | (EngineBattleBase &
+        Readonly<{
+          moves: readonly Readonly<{
+            slot: number;
+            moveId: number;
+            move: string;
+            currentPp: number;
+            maxPp: number;
+            usable: boolean;
+          }>[];
+          bag: Readonly<{
+            state: "list" | "use-confirm";
+            pocket: number;
+            position: number;
+            itemId: number;
+            item: string;
+          }> | null;
+          party: Readonly<{
+            inputReady: boolean;
+            slot: number;
+            layout: number;
+            action: number;
+          }> | null;
+          battlers: readonly Readonly<{
+            battler: number;
+            side: "player" | "opponent";
+            position: number;
+            active: boolean;
+            speciesId: number;
+            species: string;
+            hp: number;
+            maxHp: number;
+            partyIndex: number;
+            status: number;
+          }>[];
+        }>)
+    | null;
   world: Readonly<{
     map: string;
     mapGroup: number;

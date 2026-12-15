@@ -40,6 +40,7 @@ import {
   type EngineMapTopologyExports,
   type EngineMapTopologyV1,
 } from "./engine-map-topology.ts";
+import { requireIntegerExport0, requireVoidExport } from "./wasm-exports.ts";
 import {
   AtomicFlashPersistence,
   requireFlashImage,
@@ -57,41 +58,6 @@ type WasmExports = {
   mapTopology: EngineMapTopologyExports;
   checkpointSave: () => number;
 };
-
-function requireFunction(
-  exports: Bun.WebAssembly.Exports,
-  name: string,
-): () => void {
-  const value = exports[name];
-  if (typeof value !== "function") {
-    throw new TypeError(
-      `wasm module is missing required function export: ${name}`,
-    );
-  }
-  // Reflect.apply lets us invoke the validated export without a type assertion.
-  return () => {
-    Reflect.apply(value, undefined, []);
-  };
-}
-
-function requireNumberFunction(
-  exports: Bun.WebAssembly.Exports,
-  name: string,
-): () => number {
-  const value = exports[name];
-  if (typeof value !== "function") {
-    throw new TypeError(
-      `wasm module is missing required function export: ${name}`,
-    );
-  }
-  return () => {
-    const result: unknown = Reflect.apply(value, undefined, []);
-    if (typeof result !== "number" || !Number.isInteger(result)) {
-      throw new TypeError(`wasm export ${name} did not return an integer`);
-    }
-    return result;
-  };
-}
 
 function requireMemory(exports: Bun.WebAssembly.Exports): WebAssembly.Memory {
   const value = exports["memory"];
@@ -172,16 +138,16 @@ export class Emulator {
     this.rawExports = instance.exports;
     this.exports = {
       memory,
-      agbMain: requireFunction(instance.exports, "AgbMain"),
-      runFrame: requireFunction(instance.exports, "WasmRunFrame"),
-      readObservation: requireNumberFunction(
+      agbMain: requireVoidExport(instance.exports, "AgbMain"),
+      runFrame: requireVoidExport(instance.exports, "WasmRunFrame"),
+      readObservation: requireIntegerExport0(
         instance.exports,
         "WasmReadObservation",
       ),
       readMapTile: bindEngineMapTileExport(instance.exports),
       battleEligibility: bindEngineBattleEligibilityExports(instance.exports),
       mapTopology: bindEngineMapTopologyExports(instance.exports),
-      checkpointSave: requireNumberFunction(
+      checkpointSave: requireIntegerExport0(
         instance.exports,
         "WasmCheckpointSave",
       ),

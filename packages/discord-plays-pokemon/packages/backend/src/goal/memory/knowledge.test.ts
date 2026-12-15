@@ -282,73 +282,38 @@ describe("knowledge passage matching", () => {
     );
   });
 
-  test("ranks complete term coverage above the maximum proximity bonus", () => {
-    const base = new KnowledgeBase([
-      {
+  test.each([
+    {
+      name: "the maximum proximity bonus",
+      partial: {
         id: "world:partial",
-        domain: "world",
         title: "Partial evidence",
-        aliases: [],
-        tags: [],
         body: "Alpha beta are adjacent.",
-        sources: [testSource],
       },
-      {
-        id: "world:complete",
-        domain: "world",
-        title: "Complete evidence",
-        aliases: [],
-        tags: [],
-        body: `Alpha ${"intervening details ".repeat(40)}beta ${"more intervening details ".repeat(40)}gamma.`,
-        sources: [testSource],
-      },
-    ]);
-
-    expect(
-      base
-        .search("alpha beta gamma", { domain: "world", limit: 2 })
-        .map((result) => result.id),
-    ).toEqual(["world:complete", "world:partial"]);
-  });
-
-  test("ranks complete term coverage above an exact-title metadata bonus", () => {
-    const base = new KnowledgeBase([
-      {
+    },
+    {
+      name: "an exact-title metadata bonus",
+      partial: {
         id: "world:alpha-title",
-        domain: "world",
         title: "Alpha",
-        aliases: [],
-        tags: [],
         body: "Alpha beta are adjacent.",
-        sources: [testSource],
       },
-      {
-        id: "world:complete",
-        domain: "world",
-        title: "Complete evidence",
-        aliases: [],
-        tags: [],
-        body: `Alpha ${"intervening details ".repeat(40)}beta ${"more intervening details ".repeat(40)}gamma.`,
-        sources: [testSource],
+    },
+    {
+      name: "repeated occurrence frequency",
+      partial: {
+        id: "world:repeated",
+        title: "Repeated partial evidence",
+        body: "Alpha beta. ".repeat(10),
       },
-    ]);
-
-    expect(
-      base
-        .search("alpha beta gamma", { domain: "world", limit: 2 })
-        .map((result) => result.id),
-    ).toEqual(["world:complete", "world:alpha-title"]);
-  });
-
-  test("ranks complete term coverage above repeated occurrence frequency", () => {
+    },
+  ])("ranks complete term coverage above $name", ({ partial }) => {
     const base = new KnowledgeBase([
       {
-        id: "world:repeated",
+        ...partial,
         domain: "world",
-        title: "Repeated partial evidence",
         aliases: [],
         tags: [],
-        body: "Alpha beta. ".repeat(10),
         sources: [testSource],
       },
       {
@@ -366,7 +331,7 @@ describe("knowledge passage matching", () => {
       base
         .search("alpha beta gamma", { domain: "world", limit: 2 })
         .map((result) => result.id),
-    ).toEqual(["world:complete", "world:repeated"]);
+    ).toEqual(["world:complete", partial.id]);
   });
 
   test("keeps the later matched term visible when the window is wide", () => {

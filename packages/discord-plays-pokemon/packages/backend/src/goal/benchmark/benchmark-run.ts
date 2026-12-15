@@ -252,6 +252,51 @@ export async function runBenchmarkOnce(
   await Bun.write(inputSavePath, input.sourceSaveBytes, { createPath: true });
   await Bun.write(runSavePath, input.sourceSaveBytes);
   const controlPort = args.controlPort + (run - 1) * args.portStride;
+  const buildResultBase = (params: {
+    outcome: ReturnType<typeof validRunOutcome>;
+    providerFailure: ReturnType<typeof classifyCodexProviderFailure>;
+    finalSaveSha256: string | null;
+    codexThreadId: string | null;
+    traceIdentifier: string | null;
+    codexJsonlSha256: string | null;
+  }) => ({
+    schemaVersion: 1,
+    run,
+    status: resultStatus(params.outcome),
+    outcome: params.outcome,
+    providerFailure: params.providerFailure,
+    configuration: {
+      goal: args.goal,
+      model: args.model,
+      reasoningEffort: args.reasoning,
+      runtimeMinutes: args.runtimeMinutes,
+      controlHost: args.controlHost,
+      controlPort,
+      implementationRoot: implementation.packageRoot,
+    },
+    provenance: {
+      inputSaveSha256: input.provenance.inputSaveSha256,
+      finalSaveSha256: params.finalSaveSha256,
+      wasmSha256: input.provenance.wasmSha256,
+      targetPinnedWasmCommit: input.provenance.targetPinnedWasmCommit,
+      wasmIdentity: {
+        kind: "external-file-sha256",
+        targetPinVerification: "not-verified",
+      },
+      targetCommit: input.provenance.targetCommit,
+      runnerCommit: input.provenance.runnerCommit,
+      runnerWorkingTreeDirty: input.provenance.runnerWorkingTreeDirty,
+      workerSourceSha256: input.provenance.workerSourceSha256,
+      evaluatorSourceSha256: input.provenance.evaluatorSourceSha256,
+      saveOracleSourceSha256: input.provenance.saveOracleSourceSha256,
+      codexVersion: input.provenance.codexVersion,
+      bunVersion: input.provenance.bunVersion,
+      codexThreadId: params.codexThreadId,
+      traceIdentifier: params.traceIdentifier,
+      codexJsonlSha256: params.codexJsonlSha256,
+    },
+  });
+
   const workerConfigPath = path.join(runDirectory, "worker-config.json");
   await writeBenchmarkJson(workerConfigPath, {
     schemaVersion: 1,
@@ -330,41 +375,14 @@ export async function runBenchmarkOnce(
     });
     const outcome = validRunOutcome(providerFailure, evaluation);
     await writeBenchmarkJson(resultPath, {
-      schemaVersion: 1,
-      run,
-      status: resultStatus(outcome),
-      outcome,
-      providerFailure,
-      configuration: {
-        goal: args.goal,
-        model: args.model,
-        reasoningEffort: args.reasoning,
-        runtimeMinutes: args.runtimeMinutes,
-        controlHost: args.controlHost,
-        controlPort,
-        implementationRoot: implementation.packageRoot,
-      },
-      provenance: {
-        inputSaveSha256: input.provenance.inputSaveSha256,
+      ...buildResultBase({
+        outcome,
+        providerFailure,
         finalSaveSha256,
-        wasmSha256: input.provenance.wasmSha256,
-        targetPinnedWasmCommit: input.provenance.targetPinnedWasmCommit,
-        wasmIdentity: {
-          kind: "external-file-sha256",
-          targetPinVerification: "not-verified",
-        },
-        targetCommit: input.provenance.targetCommit,
-        runnerCommit: input.provenance.runnerCommit,
-        runnerWorkingTreeDirty: input.provenance.runnerWorkingTreeDirty,
-        workerSourceSha256: input.provenance.workerSourceSha256,
-        evaluatorSourceSha256: input.provenance.evaluatorSourceSha256,
-        saveOracleSourceSha256: input.provenance.saveOracleSourceSha256,
-        codexVersion: input.provenance.codexVersion,
-        bunVersion: input.provenance.bunVersion,
         codexThreadId: telemetryInput.raw.codexThreadId,
         traceIdentifier: workerResult.goalState.id,
         codexJsonlSha256: telemetryInput.jsonlSha256,
-      },
+      }),
       lifecycle: {
         startedAt: workerResult.goalState.startedAt,
         finishedAt,
@@ -425,41 +443,14 @@ export async function runBenchmarkOnce(
     const cost = benchmarkTelemetryCost(args.model, telemetryInput.raw);
     const outcome = harnessRunOutcome(providerFailure);
     await writeBenchmarkJson(resultPath, {
-      schemaVersion: 1,
-      run,
-      status: resultStatus(outcome),
-      outcome,
-      providerFailure,
-      configuration: {
-        goal: args.goal,
-        model: args.model,
-        reasoningEffort: args.reasoning,
-        runtimeMinutes: args.runtimeMinutes,
-        controlHost: args.controlHost,
-        controlPort,
-        implementationRoot: implementation.packageRoot,
-      },
-      provenance: {
-        inputSaveSha256: input.provenance.inputSaveSha256,
+      ...buildResultBase({
+        outcome,
+        providerFailure,
         finalSaveSha256,
-        wasmSha256: input.provenance.wasmSha256,
-        targetPinnedWasmCommit: input.provenance.targetPinnedWasmCommit,
-        wasmIdentity: {
-          kind: "external-file-sha256",
-          targetPinVerification: "not-verified",
-        },
-        targetCommit: input.provenance.targetCommit,
-        runnerCommit: input.provenance.runnerCommit,
-        runnerWorkingTreeDirty: input.provenance.runnerWorkingTreeDirty,
-        workerSourceSha256: input.provenance.workerSourceSha256,
-        evaluatorSourceSha256: input.provenance.evaluatorSourceSha256,
-        saveOracleSourceSha256: input.provenance.saveOracleSourceSha256,
-        codexVersion: input.provenance.codexVersion,
-        bunVersion: input.provenance.bunVersion,
         codexThreadId: telemetryInput.raw.codexThreadId,
         traceIdentifier: null,
         codexJsonlSha256: telemetryInput.jsonlSha256,
-      },
+      }),
       lifecycle: harnessErrorLifecycle({
         startedAt: harnessStartedAt,
         finishedAt: new Date().toISOString(),

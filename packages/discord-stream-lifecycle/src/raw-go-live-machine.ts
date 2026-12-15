@@ -41,6 +41,39 @@ function terminalError(event: RawGoLiveEvent): string | null {
     : null;
 }
 
+function terminalTransitions<Target extends "terminated" | "stopping">(
+  target: Target,
+) {
+  const transition = {
+    target,
+    actions: "markTerminalTeardown" as const,
+  };
+  return {
+    STREAMER_VOICE_DETACHED: transition,
+    GUILD_REMOVED: transition,
+    CHANNEL_DELETED: transition,
+    PRODUCER_FAILED: transition,
+    SHUTDOWN: transition,
+  };
+}
+
+const TERMINAL_TO_TERMINATED = terminalTransitions("terminated");
+
+const ACTIVE_TEARDOWN_TRANSITIONS = {
+  STOP: { target: "stopping" as const, actions: "markUserStop" as const },
+  VOICE_TARGET_MOVED: {
+    target: "stopping" as const,
+    actions: "moveVoiceTarget" as const,
+  },
+  ...terminalTransitions("stopping"),
+};
+
+const STOPPING_SETTLE_TRANSITIONS = [
+  { guard: "isTerminalTeardown" as const, target: "terminated" as const },
+  { guard: "hasError" as const, target: "failed" as const },
+  { target: "idle" as const },
+];
+
 export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
   const machineTypes: {
     context: RawGoLiveContext;
@@ -166,26 +199,7 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
         on: {
           START: "joining",
           VOICE_TARGET_MOVED: { actions: "moveVoiceTarget" },
-          STREAMER_VOICE_DETACHED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          GUILD_REMOVED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          CHANNEL_DELETED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          PRODUCER_FAILED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          SHUTDOWN: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
+          ...TERMINAL_TO_TERMINATED,
         },
       },
       joining: {
@@ -201,30 +215,7 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
             }),
           },
         },
-        on: {
-          STOP: { target: "stopping", actions: "markUserStop" },
-          VOICE_TARGET_MOVED: {
-            target: "stopping",
-            actions: "moveVoiceTarget",
-          },
-          STREAMER_VOICE_DETACHED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          GUILD_REMOVED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          CHANNEL_DELETED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          PRODUCER_FAILED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          SHUTDOWN: { target: "stopping", actions: "markTerminalTeardown" },
-        },
+        on: ACTIVE_TEARDOWN_TRANSITIONS,
       },
       preparing: {
         invoke: {
@@ -244,30 +235,7 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
             }),
           },
         },
-        on: {
-          STOP: { target: "stopping", actions: "markUserStop" },
-          VOICE_TARGET_MOVED: {
-            target: "stopping",
-            actions: "moveVoiceTarget",
-          },
-          STREAMER_VOICE_DETACHED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          GUILD_REMOVED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          CHANNEL_DELETED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          PRODUCER_FAILED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          SHUTDOWN: { target: "stopping", actions: "markTerminalTeardown" },
-        },
+        on: ACTIVE_TEARDOWN_TRANSITIONS,
       },
       streaming: {
         entry: assign({ retries: 0, lastError: null, teardownReason: null }),
@@ -293,30 +261,7 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
             }),
           },
         },
-        on: {
-          STOP: { target: "stopping", actions: "markUserStop" },
-          VOICE_TARGET_MOVED: {
-            target: "stopping",
-            actions: "moveVoiceTarget",
-          },
-          STREAMER_VOICE_DETACHED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          GUILD_REMOVED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          CHANNEL_DELETED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          PRODUCER_FAILED: {
-            target: "stopping",
-            actions: "markTerminalTeardown",
-          },
-          SHUTDOWN: { target: "stopping", actions: "markTerminalTeardown" },
-        },
+        on: ACTIVE_TEARDOWN_TRANSITIONS,
       },
       stopping: {
         entry: [
@@ -331,16 +276,8 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
           input: ({ context }) => ({
             playing: context.encoder?.playing ?? null,
           }),
-          onDone: [
-            { guard: "isTerminalTeardown", target: "terminated" },
-            { guard: "hasError", target: "failed" },
-            { target: "idle" },
-          ],
-          onError: [
-            { guard: "isTerminalTeardown", target: "terminated" },
-            { guard: "hasError", target: "failed" },
-            { target: "idle" },
-          ],
+          onDone: STOPPING_SETTLE_TRANSITIONS,
+          onError: STOPPING_SETTLE_TRANSITIONS,
         },
         on: {
           // Keep the voice target current during teardown without clobbering the in-flight
@@ -364,26 +301,7 @@ export function createRawGoLiveMachine(deps: RawGoLiveDeps) {
           START: [{ guard: "canRetry", target: "joining" }, { target: "idle" }],
           STOP: "idle",
           VOICE_TARGET_MOVED: { target: "idle", actions: "moveVoiceTarget" },
-          STREAMER_VOICE_DETACHED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          GUILD_REMOVED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          CHANNEL_DELETED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          PRODUCER_FAILED: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
-          SHUTDOWN: {
-            target: "terminated",
-            actions: "markTerminalTeardown",
-          },
+          ...TERMINAL_TO_TERMINATED,
         },
         after: {
           retryDelay: [

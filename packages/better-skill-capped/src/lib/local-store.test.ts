@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import type { StringStore } from "./safe-storage.ts";
 import { createLocalStore } from "./local-store.ts";
+import { createMemoryStorage as fakeStorage } from "./test-storage.ts";
 
 const EntrySchema = z.strictObject({ id: z.string() });
 
@@ -13,22 +14,6 @@ function parseEntries(raw: unknown): { id: string }[] {
     const result = EntrySchema.safeParse(element);
     return result.success ? [result.data] : [];
   });
-}
-
-function fakeStorage(
-  initial: Record<string, string> = {},
-): StringStore & { dump: () => Record<string, string> } {
-  const map = new Map(Object.entries(initial));
-  return {
-    getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => {
-      map.set(key, value);
-    },
-    removeItem: (key) => {
-      map.delete(key);
-    },
-    dump: () => Object.fromEntries(map),
-  };
 }
 
 function makeStore(storage: StringStore) {

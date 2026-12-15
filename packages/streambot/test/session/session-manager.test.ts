@@ -468,19 +468,8 @@ describe("SessionManager", () => {
   });
 
   test("resumeAll drops a persisted session no userbot can serve", async () => {
-    const config = await makeConfig();
-    const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
-    await saveState(file, persistedWithQueue());
-    const { manager } = makeManager(config, {
-      acquire: () => null,
-      release: () => {
-        /* unused */
-      },
-      canServe: () => false, // no member userbot exists for this guild
-    });
-
-    await manager.resumeAll();
-    expect(await Bun.file(file).exists()).toBe(false);
+    // no member userbot exists for this guild
+    expect(await resumeWithUnavailablePool(false)).toBe(false);
   });
 
   test("resumeAll forces restored items to video while the rollout flag is off", async () => {
@@ -505,21 +494,25 @@ describe("SessionManager", () => {
   });
 
   test("resumeAll keeps a persisted session when a member userbot is merely busy", async () => {
-    const config = await makeConfig();
-    const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
-    await saveState(file, persistedWithQueue());
-    const { manager } = makeManager(config, {
-      acquire: () => null, // all member userbots currently busy
-      release: () => {
-        /* unused */
-      },
-      canServe: () => true,
-    });
-
-    await manager.resumeAll();
-    expect(await Bun.file(file).exists()).toBe(true);
+    // all member userbots currently busy
+    expect(await resumeWithUnavailablePool(true)).toBe(true);
   });
 });
+
+async function resumeWithUnavailablePool(canServe: boolean): Promise<boolean> {
+  const config = await makeConfig();
+  const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
+  await saveState(file, persistedWithQueue());
+  const { manager } = makeManager(config, {
+    acquire: () => null,
+    release: () => {
+      /* unused */
+    },
+    canServe: () => canServe,
+  });
+  await manager.resumeAll();
+  return await Bun.file(file).exists();
+}
 
 /** A persisted state with one queued item (so resumeAll has something to resume). */
 function persistedWithQueue(): PersistedState {
@@ -572,23 +565,50 @@ async function startStreaming(
   await waitUntil(() => harness.cards.posts.length > 0);
 }
 
+/** Start a streaming session with fast reconnect knobs and return the active fake streamer. */
+async function startReconnectStream(
+  overrides: Partial<Config["reconnect"]> = {},
+) {
+  const harness = await sessionHarness(1, await makeReconnectConfig(overrides));
+  await startStreaming(harness);
+  const streamer = harness.pool.streamers[0];
+  if (streamer === undefined) throw new Error("missing fake streamer");
+  return { ...harness, streamer };
+}
+
+/** Trigger a voice close on the active streamer and wait for CHANNEL_A teardown. */
+async function triggerVoiceCloseAndAwaitTeardown(
+  harness: Awaited<ReturnType<typeof startReconnectStream>>,
+  close: { code: number; deliberate: boolean },
+): Promise<void> {
+  harness.streamer.triggerVoiceClose({ ...close, atMs: Date.now() });
+  await waitUntil(() => harness.manager.getExisting(GUILD, CHANNEL_A) === null);
+}
+
+/** Assert persisted state is deleted and the session stays down without re-acquiring. */
+async function expectStayedDownWithoutState(
+  harness: Awaited<ReturnType<typeof startReconnectStream>>,
+): Promise<void> {
+  const file = stateFilePath(harness.config.state.dir, GUILD, CHANNEL_A);
+  await waitForAsync(async () => !(await Bun.file(file).exists()));
+  await sleep(1500);
+  expect(harness.manager.getExisting(GUILD, CHANNEL_A)).toBeNull();
+  expect(harness.pool.acquireCount()).toBe(1);
+  await harness.manager.destroyAll();
+}
+
 describe("SessionManager voice-loss recovery", () => {
   test("transient close: state survives teardown and the session auto-resumes at position", async () => {
-    const harness = await sessionHarness(1, await makeReconnectConfig());
-    const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
+    const harness = await startReconnectStream();
+    const { config, pool, manager, announced, streamer } = harness;
 
-    const streamer = pool.streamers[0];
-    if (streamer === undefined) throw new Error("missing fake streamer");
     streamer.positionSeconds.value = 123;
-    streamer.triggerVoiceClose({
+    await triggerVoiceCloseAndAwaitTeardown(harness, {
       code: 4006,
       deliberate: false,
-      atMs: Date.now(),
     });
 
     // The session tears down with a visible reason, keeping the state file.
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
     const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
     expect(await Bun.file(file).exists()).toBe(true);
     await waitUntil(() =>
@@ -614,42 +634,25 @@ describe("SessionManager voice-loss recovery", () => {
   });
 
   test("deliberate close (fresh 4014): stays down, deletes state, announces the kick", async () => {
-    const harness = await sessionHarness(1, await makeReconnectConfig());
-    const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
-
-    pool.streamers[0]?.triggerVoiceClose({
+    const harness = await startReconnectStream();
+    await triggerVoiceCloseAndAwaitTeardown(harness, {
       code: 4014,
       deliberate: true,
-      atMs: Date.now(),
     });
-
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
     await waitUntil(() =>
-      announced.some((a) =>
+      harness.announced.some((a) =>
         a.message.includes(
           "streamer was disconnected from voice (close code 4014)",
         ),
       ),
     );
-    const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
-    await waitForAsync(async () => !(await Bun.file(file).exists()));
-
     // Long enough for the (not-scheduled) reconnect delay to have elapsed.
-    await sleep(1500);
-    expect(manager.getExisting(GUILD, CHANNEL_A)).toBeNull();
-    expect(pool.acquireCount()).toBe(1);
-
-    await manager.destroyAll();
+    await expectStayedDownWithoutState(harness);
   });
 
   test("a late 4014 reclassifies a gateway-first detach before reconnect", async () => {
-    const harness = await sessionHarness(1, await makeReconnectConfig());
-    const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
-
-    const streamer = pool.streamers[0];
-    if (streamer === undefined) throw new Error("missing fake streamer");
+    const harness = await startReconnectStream();
+    const { config, pool, manager, announced, streamer } = harness;
     streamer.positionSeconds.value = 123;
 
     // The command gateway wins the race and initially has no close code, so recovery preserves
@@ -688,9 +691,8 @@ describe("SessionManager voice-loss recovery", () => {
 
 describe("SessionManager incident-scoped voice recovery", () => {
   test("a late 4014 stays bound to its incident after the userbot is reused", async () => {
-    const harness = await sessionHarness(1, await makeReconnectConfig());
-    const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
+    const harness = await startReconnectStream();
+    const { config, pool, manager, announced, streamer } = harness;
 
     manager.notifyStreamerDetached({
       guildId: GUILD,
@@ -713,8 +715,6 @@ describe("SessionManager incident-scoped voice recovery", () => {
     });
     await waitUntil(() => manager.getExisting(GUILD, CHANNEL_B) !== null);
 
-    const streamer = pool.streamers[0];
-    if (streamer === undefined) throw new Error("missing fake streamer");
     streamer.triggerVoiceCloseForConnection(0, {
       code: 4014,
       deliberate: true,
@@ -742,46 +742,26 @@ describe("SessionManager incident-scoped voice recovery", () => {
 
 describe("SessionManager voice recovery policy", () => {
   test("reconnect disabled: transient close stays down like today, but announces the reason", async () => {
-    const harness = await sessionHarness(
-      1,
-      await makeReconnectConfig({ enabled: false }),
-    );
-    const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
-
-    pool.streamers[0]?.triggerVoiceClose({
+    const harness = await startReconnectStream({ enabled: false });
+    await triggerVoiceCloseAndAwaitTeardown(harness, {
       code: 4006,
       deliberate: false,
-      atMs: Date.now(),
     });
-
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
-    const stopped = announced.find((a) =>
+    const stopped = harness.announced.find((a) =>
       a.message.includes("voice connection dropped (close code 4006)"),
     );
     expect(stopped).toBeDefined();
     expect((stopped?.message ?? "").includes("reconnecting")).toBe(false);
-    const file = stateFilePath(config.state.dir, GUILD, CHANNEL_A);
-    await waitForAsync(async () => !(await Bun.file(file).exists()));
-
-    await sleep(1500);
-    expect(manager.getExisting(GUILD, CHANNEL_A)).toBeNull();
-    expect(pool.acquireCount()).toBe(1);
-
-    await manager.destroyAll();
+    await expectStayedDownWithoutState(harness);
   });
 
   test("manual re-play during the reconnect window wins; the timer no-ops", async () => {
-    const harness = await sessionHarness(1, await makeReconnectConfig());
+    const harness = await startReconnectStream();
     const { pool, manager } = harness;
-    await startStreaming(harness);
-
-    pool.streamers[0]?.triggerVoiceClose({
+    await triggerVoiceCloseAndAwaitTeardown(harness, {
       code: 4006,
       deliberate: false,
-      atMs: Date.now(),
     });
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
 
     // User re-plays before the reconnect timer fires.
     const handle = manager.ensureForPlay({
@@ -805,19 +785,12 @@ describe("SessionManager voice recovery policy", () => {
   });
 
   test("saturated pool: waits (without burning the reconnect budget) then resumes when a userbot frees", async () => {
-    const harness = await sessionHarness(
-      1,
-      await makeReconnectConfig({ maxAttempts: 2 }),
-    );
+    const harness = await startReconnectStream({ maxAttempts: 2 });
     const { config, pool, manager, announced } = harness;
-    await startStreaming(harness);
-
-    pool.streamers[0]?.triggerVoiceClose({
+    await triggerVoiceCloseAndAwaitTeardown(harness, {
       code: 4006,
       deliberate: false,
-      atMs: Date.now(),
     });
-    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
     // Steal the released userbot so every reconnect attempt finds the pool saturated (a member
     // userbot exists — canServe true — but it is busy serving another stream).
     const stolen = pool.provider.acquire(GUILD);

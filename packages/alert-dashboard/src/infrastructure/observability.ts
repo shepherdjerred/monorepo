@@ -48,10 +48,13 @@ export async function withSpan<T>(
     try {
       return await operation(span);
     } catch (error) {
-      span.recordException(
-        error instanceof Error ? error : new Error(String(error)),
-      );
-      span.setStatus({ code: SpanStatusCode.ERROR });
+      const exception =
+        error instanceof Error ? error : new Error(String(error));
+      span.recordException(exception);
+      span.setStatus({
+        code: SpanStatusCode.ERROR,
+        message: exception.message,
+      });
       throw error;
     } finally {
       span.end();

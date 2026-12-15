@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkMergeConflicts } from "#lib/git/conflicts.ts";
+import { gitThrough, realGitRunner } from "./tend/real-git.ts";
 
 const temporaryDirectories: string[] = [];
 
@@ -12,23 +13,9 @@ afterEach(async () => {
   }
 });
 
-async function git(cwd: string, args: readonly string[]): Promise<string> {
-  const child = Bun.spawn(["git", ...args], {
-    cwd,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${stderr}`);
-  }
-  return stdout.trim();
-}
+const runGit = gitThrough(realGitRunner());
+const git = (cwd: string, args: readonly string[]): Promise<string> =>
+  runGit(cwd, ...args);
 
 describe("independent merge-tree", () => {
   test("checks the fetched PR head against current origin/main", async () => {

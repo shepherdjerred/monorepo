@@ -1,35 +1,34 @@
 import { parsePartyMon, PARTY_MON_SIZE } from "./pokemon-struct.ts";
 
-// Mirror of the parser's permutation table (Growth/Attacks/EVs/Misc position
-// per personality % 24), used by the encoder helper below. Pinned here so the
-// test is not merely a tautology against the parser — these rows are the
-// documented Gen-3 substruct orders.
-const POSITIONS: readonly (readonly [number, number, number, number])[] = [
-  [0, 1, 2, 3],
-  [0, 1, 3, 2],
-  [0, 2, 1, 3],
-  [0, 3, 1, 2],
-  [0, 2, 3, 1],
-  [0, 3, 2, 1],
-  [1, 0, 2, 3],
-  [1, 0, 3, 2],
-  [2, 0, 1, 3],
-  [3, 0, 1, 2],
-  [2, 0, 3, 1],
-  [3, 0, 2, 1],
-  [1, 2, 0, 3],
-  [1, 3, 0, 2],
-  [2, 1, 0, 3],
-  [3, 1, 0, 2],
-  [2, 3, 0, 1],
-  [3, 2, 0, 1],
-  [1, 2, 3, 0],
-  [1, 3, 2, 0],
-  [2, 1, 3, 0],
-  [3, 1, 2, 0],
-  [2, 3, 1, 0],
-  [3, 2, 1, 0],
-];
+// Documented Gen-3 substruct permutation strings per personality % 24
+// (G = Growth, A = Attacks, E = EVs, M = Misc). Pinned independently from the
+// parser's numeric lookup table so the test is not a tautology.
+const SUBSTRUCT_ORDERS = [
+  "GAEM",
+  "GAME",
+  "GEAM",
+  "GEMA",
+  "GMAE",
+  "GMEA",
+  "AGEM",
+  "AGME",
+  "AEGM",
+  "AEMG",
+  "AMGE",
+  "AMEG",
+  "EGAM",
+  "EGMA",
+  "EAGM",
+  "EAMG",
+  "EMGA",
+  "EMAG",
+  "MGAE",
+  "MGEA",
+  "MAGE",
+  "MAEG",
+  "MEGA",
+  "MEAG",
+] as const;
 
 type MonFields = {
   personality: number;
@@ -60,9 +59,10 @@ function buildMon(fields: MonFields, corrupt = false): Uint8Array {
 
   // Decrypted 48-byte substruct region: Growth substruct holds species @0.
   const sub = new DataView(new ArrayBuffer(48));
-  const positions = POSITIONS[fields.personality % 24];
-  if (positions === undefined) throw new Error("bad personality");
-  sub.setUint16(positions[0] * 12, fields.species, true);
+  const order = SUBSTRUCT_ORDERS[fields.personality % 24];
+  if (order === undefined) throw new Error("bad personality");
+  const growthSlot = order.indexOf("G");
+  sub.setUint16(growthSlot * 12, fields.species, true);
 
   let checksum = 0;
   for (let i = 0; i < 24; i++) {

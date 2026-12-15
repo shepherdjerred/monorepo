@@ -28,7 +28,10 @@ import {
   createRunRecorder,
   emptyFleetSnapshot as snapshot,
   evidence,
+  finalizeCompletedRun,
   identity,
+  recordCompletedStartupTick,
+  recordLateCommandAfterShutdown,
   TemporaryDirectoryOwner,
 } from "./fixtures.ts";
 
@@ -176,29 +179,8 @@ async function runCliInterruptedDuringCheckout(): Promise<{
 async function recordSuccessfulEmptyRun(recorder: RunRecorder): Promise<void> {
   const tickId = recorder.newId("tick");
   recorder.record("run.started", { model: "openai/gpt-5.6-terra" });
-  recorder.record("tick.started", { trigger: "startup" }, { tickId });
-  recorder.record("fleet.snapshot", { snapshot }, { tickId });
-  recorder.record(
-    "tick.completed",
-    {
-      report: {
-        trigger: "startup",
-        snapshot,
-        changes: [],
-        nextHeartbeatSeconds: 600,
-      },
-    },
-    { tickId },
-  );
-  recorder.record("shutdown.started", { activeWorkers: 0 });
-  recorder.record("shutdown.completed", { snapshot });
-  await recorder.finalize("completed", snapshot);
-}
-
-async function finalizeCompletedRun(recorder: RunRecorder): Promise<void> {
-  recorder.record("shutdown.started", { activeWorkers: 0 });
-  recorder.record("shutdown.completed", { snapshot });
-  await recorder.finalize("completed", snapshot);
+  recordCompletedStartupTick(recorder, tickId, snapshot);
+  await finalizeCompletedRun(recorder, snapshot);
 }
 
 function recordWorkerStartup(
@@ -980,20 +962,7 @@ describe("worker tick ancestry replay", () => {
       generation: 3,
     };
     recorder.record("run.started", { scenario: "late-worker-dispatch" });
-    recorder.record("tick.started", { trigger: "startup" }, { tickId });
-    recorder.record("fleet.snapshot", { snapshot }, { tickId });
-    recorder.record(
-      "tick.completed",
-      {
-        report: {
-          trigger: "startup",
-          snapshot,
-          changes: [],
-          nextHeartbeatSeconds: 600,
-        },
-      },
-      { tickId },
-    );
+    recordCompletedStartupTick(recorder, tickId, snapshot);
     recorder.record(
       "worker.started",
       { runtimeAgent: "pr-42-g3" },
@@ -1051,20 +1020,7 @@ describe("tick snapshot replay", () => {
     const recorder = await createRecorder();
     const tickId = recorder.newId("tick");
     recorder.record("run.started", { scenario: "reused-tick" });
-    recorder.record("tick.started", { trigger: "startup" }, { tickId });
-    recorder.record("fleet.snapshot", { snapshot }, { tickId });
-    recorder.record(
-      "tick.completed",
-      {
-        report: {
-          trigger: "startup",
-          snapshot,
-          changes: [],
-          nextHeartbeatSeconds: 600,
-        },
-      },
-      { tickId },
-    );
+    recordCompletedStartupTick(recorder, tickId, snapshot);
     recorder.record("tick.started", { trigger: "user" }, { tickId });
     recorder.record(
       "tick.completed",
@@ -1232,20 +1188,7 @@ describe("run bundle lifecycle replay", () => {
 describe("shutdown boundary replay", () => {
   test("rejects controller events recorded after shutdown completes", async () => {
     const recorder = await createRecorder();
-    const commandId = recorder.newId("command");
-    recorder.record("run.started", { scenario: "late-command" });
-    recorder.record("shutdown.started", { activeWorkers: 0 });
-    recorder.record("shutdown.completed", { snapshot });
-    recorder.record(
-      "command.started",
-      { executable: "git", args: ["status"] },
-      { commandId },
-    );
-    recorder.record(
-      "command.completed",
-      { executable: "git", exitCode: 0 },
-      { commandId },
-    );
+    recordLateCommandAfterShutdown(recorder, "late-command", snapshot);
     await recorder.finalize("completed", snapshot);
     const bundle = await loadRunBundle(recorder.paths.runDirectory);
 

@@ -54,21 +54,38 @@ export function bindEngineMapTileExport(
   };
 }
 
+export type EngineReadiness = Readonly<{
+  observationValid: boolean;
+  inputReady: boolean;
+  playerStable: boolean;
+  controlsLocked: boolean;
+  scriptActive: boolean;
+  dialogVisible: boolean;
+  dialogInputReady: boolean;
+  paletteFading: boolean;
+}>;
+
+export type EngineBattleBase = Readonly<{
+  typeFlags: number;
+  controllerExecFlags: number;
+  battlersCount: number;
+  inputBattler: number | null;
+  activeBattler: number;
+  menu: BattleMenu;
+  actionCursor: number;
+  moveCursor: number;
+  targetBattler: number | null;
+  currentMove: number;
+  chosenMove: number;
+  switchAllowed: boolean;
+}>;
+
 export type EngineObservationV5 = Readonly<{
   version: 5;
   size: 144;
   frame: number;
   phase: EnginePhase;
-  readiness: Readonly<{
-    observationValid: boolean;
-    inputReady: boolean;
-    playerStable: boolean;
-    controlsLocked: boolean;
-    scriptActive: boolean;
-    dialogVisible: boolean;
-    dialogInputReady: boolean;
-    paletteFading: boolean;
-  }>;
+  readiness: EngineReadiness;
   world: Readonly<{
     mapGroup: number;
     mapNum: number;
@@ -83,50 +100,41 @@ export type EngineObservationV5 = Readonly<{
     currentMetatileBehavior: number;
     collision: Readonly<Record<CardinalDirection, CollisionObservation>>;
   }> | null;
-  battle: Readonly<{
-    typeFlags: number;
-    controllerExecFlags: number;
-    battlersCount: number;
-    inputBattler: number | null;
-    activeBattler: number;
-    menu: BattleMenu;
-    actionCursor: number;
-    moveCursor: number;
-    targetBattler: number | null;
-    currentMove: number;
-    chosenMove: number;
-    switchAllowed: boolean;
-    moves: readonly Readonly<{
-      slot: number;
-      moveId: number;
-      currentPp: number;
-      maxPp: number;
-      usable: boolean;
-    }>[];
-    bag: Readonly<{
-      state: "list" | "use-confirm";
-      pocket: number;
-      position: number;
-      itemId: number;
-    }> | null;
-    party: Readonly<{
-      inputReady: boolean;
-      slot: number;
-      layout: number;
-      action: number;
-    }> | null;
-    battlers: readonly Readonly<{
-      battler: number;
-      side: "player" | "opponent";
-      position: number;
-      active: boolean;
-      speciesId: number;
-      hp: number;
-      maxHp: number;
-      partyIndex: number;
-      status: number;
-    }>[];
-  }> | null;
+  battle:
+    | (EngineBattleBase &
+        Readonly<{
+          moves: readonly Readonly<{
+            slot: number;
+            moveId: number;
+            currentPp: number;
+            maxPp: number;
+            usable: boolean;
+          }>[];
+          bag: Readonly<{
+            state: "list" | "use-confirm";
+            pocket: number;
+            position: number;
+            itemId: number;
+          }> | null;
+          party: Readonly<{
+            inputReady: boolean;
+            slot: number;
+            layout: number;
+            action: number;
+          }> | null;
+          battlers: readonly Readonly<{
+            battler: number;
+            side: "player" | "opponent";
+            position: number;
+            active: boolean;
+            speciesId: number;
+            hp: number;
+            maxHp: number;
+            partyIndex: number;
+            status: number;
+          }>[];
+        }>)
+    | null;
 }>;
 
 const OBSERVATION_VALID = 1;

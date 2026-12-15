@@ -13,18 +13,14 @@ import { sendPaginatedReply } from "@shepherdjerred/streambot/discord/pagination
 import { sendSubtitleMenu } from "@shepherdjerred/streambot/discord/subtitle-menu.ts";
 import { toUserId } from "@shepherdjerred/streambot/types/ids.ts";
 
-/** Adapt a real slash-command interaction. Every reply is ephemeral; public output is separate. */
-export function adaptCommandInteraction(
-  interaction: ChatInputCommandInteraction,
-): CommandInteraction {
+function sharedInteractionReplies(
+  interaction: ChatInputCommandInteraction | MessageComponentInteraction,
+): Pick<
+  CommandInteraction,
+  "userId" | "reply" | "defer" | "editReply" | "replySelectMenu"
+> {
   return {
     userId: toUserId(interaction.user.id),
-    subcommand: () => interaction.options.getSubcommand(),
-    subcommandGroup: () => interaction.options.getSubcommandGroup(false),
-    getString: (name) => interaction.options.getString(name),
-    getInteger: (name) => interaction.options.getInteger(name),
-    getStringRequired: (name) => interaction.options.getString(name, true),
-    getIntegerRequired: (name) => interaction.options.getInteger(name, true),
     reply: async (content) => {
       await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     },
@@ -34,10 +30,25 @@ export function adaptCommandInteraction(
     editReply: async (content) => {
       await interaction.editReply(content);
     },
+    replySelectMenu: (candidates) => sendSubtitleMenu(interaction, candidates),
+  };
+}
+
+/** Adapt a real slash-command interaction. Every reply is ephemeral; public output is separate. */
+export function adaptCommandInteraction(
+  interaction: ChatInputCommandInteraction,
+): CommandInteraction {
+  return {
+    ...sharedInteractionReplies(interaction),
+    subcommand: () => interaction.options.getSubcommand(),
+    subcommandGroup: () => interaction.options.getSubcommandGroup(false),
+    getString: (name) => interaction.options.getString(name),
+    getInteger: (name) => interaction.options.getInteger(name),
+    getStringRequired: (name) => interaction.options.getString(name, true),
+    getIntegerRequired: (name) => interaction.options.getInteger(name, true),
     replyPaginated: async (payload) => {
       await sendPaginatedReply(interaction, payload);
     },
-    replySelectMenu: (candidates) => sendSubtitleMenu(interaction, candidates),
   };
 }
 
@@ -56,24 +67,14 @@ export function adaptCardInteraction(
   subcommand: string,
 ): CommandInteraction {
   return {
-    userId: toUserId(interaction.user.id),
+    ...sharedInteractionReplies(interaction),
     subcommand: () => subcommand,
     subcommandGroup: () => null,
     getString: () => null,
     getInteger: () => null,
     getStringRequired: (name) => unavailableOption(name),
     getIntegerRequired: (name) => unavailableOption(name),
-    reply: async (content) => {
-      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
-    },
-    defer: async () => {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    },
-    editReply: async (content) => {
-      await interaction.editReply(content);
-    },
     replyPaginated: () =>
       Promise.reject(new Error("player card replies are never paginated")),
-    replySelectMenu: (candidates) => sendSubtitleMenu(interaction, candidates),
   };
 }

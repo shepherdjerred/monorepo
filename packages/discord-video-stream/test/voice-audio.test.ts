@@ -304,7 +304,18 @@ describe("bidirectional voice policy", () => {
     expect(receiveStates).toEqual([{ ready: false }]);
   });
 
-  test("reports receive readiness across protocol setup and teardown", async () => {
+  test.each([
+    {
+      name: "reports receive readiness across protocol setup and teardown",
+      receiveAudio: true,
+      expectedStates: [{ ready: false }, { ready: true }, { ready: false }],
+    },
+    {
+      name: "never reports receive readiness when audio receive is disabled",
+      receiveAudio: false,
+      expectedStates: [{ ready: false }],
+    },
+  ])("$name", async ({ receiveAudio, expectedStates }) => {
     const states: VoiceReceiveStateObservation[] = [];
     const connection = new VoiceConnection(
       new Streamer(new Client()),
@@ -313,7 +324,7 @@ describe("bidirectional voice policy", () => {
       "channel-1",
       () => {},
       {
-        receiveAudio: true,
+        receiveAudio,
         receiveObserver: {
           onReceiveState: (observation) => states.push(observation),
         },
@@ -327,33 +338,7 @@ describe("bidirectional voice policy", () => {
       sdp: "c=IN IP4 127.0.0.1\na=rtcp:5000\na=ice-ufrag:test\na=ice-pwd:test\na=fingerprint:sha-256 test\na=candidate:test",
     });
     connection.stop();
-    expect(states).toEqual([{ ready: false }, { ready: true }, { ready: false }]);
-  });
-
-  test("never reports receive readiness when audio receive is disabled", async () => {
-    const states: VoiceReceiveStateObservation[] = [];
-    const connection = new VoiceConnection(
-      new Streamer(new Client()),
-      "guild-1",
-      "bot-1",
-      "channel-1",
-      () => {},
-      {
-        receiveAudio: false,
-        receiveObserver: {
-          onReceiveState: (observation) => states.push(observation),
-        },
-      },
-    );
-    await connection.handleProtocolAck({
-      audio_codec: "opus",
-      video_codec: "H264",
-      media_session_id: "media-session",
-      dave_protocol_version: 0,
-      sdp: "c=IN IP4 127.0.0.1\na=rtcp:5000\na=ice-ufrag:test\na=ice-pwd:test\na=fingerprint:sha-256 test\na=candidate:test",
-    });
-    connection.stop();
-    expect(states).toEqual([{ ready: false }]);
+    expect(states).toEqual(expectedStates);
   });
 
   test("replaces an active observer and replays bounded receive state", async () => {

@@ -1,3 +1,4 @@
+import { createAlertmanagerWebhookSchema } from "@shepherdjerred/incidents/alertmanager";
 import { z } from "zod";
 
 import { InstantTextSchema } from "#shared/time";
@@ -62,19 +63,9 @@ export const AlertmanagerWebhookAlertSchema = z.object({
   fingerprint: AlertFingerprintSchema,
 });
 
-export const AlertmanagerWebhookSchema = z.object({
-  version: z.literal("4"),
-  groupKey: z.string(),
-  truncatedAlerts: z.number().int().nonnegative(),
-  status: z.enum(["firing", "resolved"]),
-  receiver: z.string(),
-  groupLabels: LabelMapSchema,
-  commonLabels: LabelMapSchema,
-  commonAnnotations: LabelMapSchema,
-  externalURL: z.url(),
-  notification_reason: z.string().optional(),
-  alerts: z.array(AlertmanagerWebhookAlertSchema),
-});
+export const AlertmanagerWebhookSchema = createAlertmanagerWebhookSchema(
+  AlertmanagerWebhookAlertSchema,
+);
 
 export const AlertmanagerSnapshotAlertSchema = z.object({
   annotations: LabelMapSchema,

@@ -10,7 +10,6 @@ import type {
   CommandRequest,
   CommandResult,
   FleetEnvironment,
-  FleetObserver,
   FleetScheduler,
   FleetTelemetry,
   WorkerRunner,
@@ -20,7 +19,6 @@ import type {
   RunEventKind,
 } from "@shepherdjerred/pr-fleet-controller/src/domain/run-events.ts";
 import type {
-  FleetSnapshot,
   PrIdentity,
   PrState,
   ReadinessEvidence,
@@ -29,7 +27,7 @@ import type {
 } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { OperatorInputRequestSchema } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { FleetStore } from "@shepherdjerred/pr-fleet-controller/src/domain/state.ts";
-import { evidence, identity } from "./fixtures.ts";
+import { evidence, identity, RecordingObserver } from "./fixtures.ts";
 
 function cleanWorktreeContext(pr: PrIdentity): WorktreeContext {
   return {
@@ -288,24 +286,6 @@ class ControllableRunner implements WorkerRunner {
 
 async function flushMicrotasks(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 5));
-}
-
-class RecordingObserver implements FleetObserver {
-  readonly snapshots: FleetSnapshot[] = [];
-  readonly changes: string[] = [];
-  readonly masterText: string[] = [];
-
-  onSnapshot(snapshot: FleetSnapshot): void {
-    this.snapshots.push(snapshot);
-  }
-
-  onChange(change: string): void {
-    this.changes.push(change);
-  }
-
-  onMasterText(text: string): void {
-    this.masterText.push(text);
-  }
 }
 
 class RecordingScheduler implements FleetScheduler {

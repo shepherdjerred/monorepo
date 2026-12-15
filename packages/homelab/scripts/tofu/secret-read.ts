@@ -13,22 +13,35 @@ import {
   type CredentialTarget,
 } from "./application-secrets.ts";
 
-export function resolveItemTargetValue(
-  items: readonly OpItem[],
+type TargetFieldCandidate = {
+  id: string;
+  label?: string | undefined;
+  section?: { id: string } | undefined;
+};
+
+function matchingTargetFields<Field extends TargetFieldCandidate>(
+  fields: readonly Field[] | undefined,
   target: CredentialTarget,
-): string | undefined {
-  const item = resolveAuditItem(items, target.vault_item_id);
-  if (item === undefined) return undefined;
+): Field[] {
   const labelOnly =
     target.vault_section_id === undefined &&
     target.vault_field_id === undefined;
-  const matches = (item.fields ?? []).filter(
+  return (fields ?? []).filter(
     (field) =>
       target.vault_field === (field.label ?? field.id) &&
       (labelOnly || field.section?.id === target.vault_section_id) &&
       (target.vault_field_id === undefined ||
         field.id === target.vault_field_id),
   );
+}
+
+export function resolveItemTargetValue(
+  items: readonly OpItem[],
+  target: CredentialTarget,
+): string | undefined {
+  const item = resolveAuditItem(items, target.vault_item_id);
+  if (item === undefined) return undefined;
+  const matches = matchingTargetFields(item.fields, target);
   const value = matches.length === 1 ? matches[0]?.value : undefined;
   if (value === undefined || value === "") return undefined;
   return target.vault_json_path === undefined
@@ -258,16 +271,7 @@ export function applyTargetUpdateToTemplate(
 ): boolean {
   if (nextValue.length === 0)
     throw new Error("Refusing to write an empty credential value.");
-  const labelOnly =
-    target.vault_section_id === undefined &&
-    target.vault_field_id === undefined;
-  const matches = (item.fields ?? []).filter(
-    (field) =>
-      target.vault_field === (field.label ?? field.id) &&
-      (labelOnly || field.section?.id === target.vault_section_id) &&
-      (target.vault_field_id === undefined ||
-        field.id === target.vault_field_id),
-  );
+  const matches = matchingTargetFields(item.fields, target);
   if (matches.length !== 1 || matches[0] === undefined) {
     throw new Error("Target field is missing or ambiguous in 1Password item.");
   }

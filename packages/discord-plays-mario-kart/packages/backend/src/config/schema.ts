@@ -6,6 +6,7 @@ import {
   notificationsConfigFields,
   streamConfigFields,
   streamVideoConfigFields,
+  WebConfigSchema,
 } from "@shepherdjerred/discord-plays-core/config/game-config.ts";
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -72,19 +73,7 @@ export const ConfigSchema = z.strictObject({
       output_fps: z.union([z.literal(30), z.literal(60)]).default(30),
     })
     .prefault({}),
-  web: z.strictObject({
-    enabled: z.boolean(),
-    cors: z.boolean(),
-    port: z
-      .number()
-      .nonnegative()
-      .min(1024, "Ports below 1024 are reserved")
-      .max(49_151, "Ports above 49151 are reserved"),
-    assets: z.string(),
-    api: z.strictObject({
-      enabled: z.boolean(),
-    }),
-  }),
+  web: WebConfigSchema,
   // Race-result leaderboards + per-player name burn-in. The whole block has a
   // default so existing config.toml files (1Password) keep validating before
   // the `[leaderboard]` section is added.

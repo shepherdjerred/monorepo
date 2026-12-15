@@ -35,13 +35,25 @@ const TERMINAL_CORRELATION_FIELDS = [
   "commandId",
 ] as const;
 
-type LifecycleCategory = "commands" | "tools" | "workers" | "modelTurns";
+export type LifecycleCategory =
+  | "run"
+  | "shutdown"
+  | "ticks"
+  | "commands"
+  | "tools"
+  | "workers"
+  | "modelTurns";
 
-function lifecycleKey(
+export function lifecycleKey(
   event: RecordedRunEvent,
   category: LifecycleCategory,
 ): string | null {
   switch (category) {
+    case "run":
+    case "shutdown":
+      return event.runId;
+    case "ticks":
+      return event.correlation.tickId ?? null;
     case "commands":
       return event.correlation.commandId ?? null;
     case "tools":

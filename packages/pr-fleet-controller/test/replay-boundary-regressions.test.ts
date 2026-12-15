@@ -13,6 +13,8 @@ import {
   emptyFleetSnapshot as snapshot,
   evidence,
   identity,
+  recordCompletedStartupTick,
+  recordLateCommandAfterShutdown,
   TemporaryDirectoryOwner,
 } from "./fixtures.ts";
 
@@ -30,6 +32,51 @@ const replayOptions = {
   currentControllerVersion: "0.1.0",
   allowVersionMismatch: false,
 };
+
+async function startFailedTickDrain(prNumber: number, scenario: string) {
+  const recorder = await createRecorder();
+  const pr = identity(prNumber);
+  const tickId = recorder.newId("tick");
+  const firstCommandId = recorder.newId("command");
+  const correlation = {
+    tickId,
+    prNumber: pr.number,
+    headSha: pr.headSha,
+  };
+  recorder.record("run.started", { scenario });
+  recorder.record("tick.started", { trigger: "heartbeat" }, { tickId });
+  recorder.record(
+    "command.started",
+    { executable: "git", args: ["fetch"] },
+    { ...correlation, commandId: firstCommandId },
+  );
+  recorder.record("tick.failed", { error: "another PR moved" }, { tickId });
+  return { recorder, pr, tickId, firstCommandId, correlation };
+}
+
+async function expectLateDrainCommandRejected(
+  recorder: Awaited<ReturnType<typeof createRecorder>>,
+  tickId: string,
+  correlation: { tickId: string; prNumber: number; headSha: string },
+): Promise<void> {
+  const lateCommandId = recorder.newId("command");
+  recorder.record(
+    "command.started",
+    { executable: "git", args: ["status", "--short"] },
+    { ...correlation, commandId: lateCommandId },
+  );
+  recorder.record(
+    "command.completed",
+    { executable: "git", exitCode: 0 },
+    { ...correlation, commandId: lateCommandId },
+  );
+  await recorder.finalize("failed", null, new Error("synthetic tick failure"));
+  const bundle = await loadRunBundle(recorder.paths.runDirectory);
+
+  expect(() => replayRunBundle(bundle, replayOptions)).toThrow(
+    `command.started references a nonexistent or inactive tick: ${tickId}`,
+  );
+}
 
 test("resolved controller provenance is bound into the event chain", async () => {
   const recorder = await createRecorder();
@@ -203,24 +250,9 @@ describe("tick command ancestry replay", () => {
   });
 
   test("accepts commands and evidence draining an active PR lane after tick failure", async () => {
-    const recorder = await createRecorder();
-    const pr = identity(42);
-    const tickId = recorder.newId("tick");
-    const firstCommandId = recorder.newId("command");
+    const { recorder, pr, firstCommandId, correlation } =
+      await startFailedTickDrain(42, "failed-tick-drain");
     const secondCommandId = recorder.newId("command");
-    const correlation = {
-      tickId,
-      prNumber: pr.number,
-      headSha: pr.headSha,
-    };
-    recorder.record("run.started", { scenario: "failed-tick-drain" });
-    recorder.record("tick.started", { trigger: "heartbeat" }, { tickId });
-    recorder.record(
-      "command.started",
-      { executable: "git", args: ["fetch"] },
-      { ...correlation, commandId: firstCommandId },
-    );
-    recorder.record("tick.failed", { error: "another PR moved" }, { tickId });
     recorder.record(
       "command.completed",
       { executable: "git", exitCode: 0 },
@@ -253,24 +285,8 @@ describe("tick command ancestry replay", () => {
 });
 
 test("replay rejects new failed-tick lane work after evidence refresh completes", async () => {
-  const recorder = await createRecorder();
-  const pr = identity(43);
-  const tickId = recorder.newId("tick");
-  const firstCommandId = recorder.newId("command");
-  const lateCommandId = recorder.newId("command");
-  const correlation = {
-    tickId,
-    prNumber: pr.number,
-    headSha: pr.headSha,
-  };
-  recorder.record("run.started", { scenario: "closed-failed-tick-drain" });
-  recorder.record("tick.started", { trigger: "heartbeat" }, { tickId });
-  recorder.record(
-    "command.started",
-    { executable: "git", args: ["fetch"] },
-    { ...correlation, commandId: firstCommandId },
-  );
-  recorder.record("tick.failed", { error: "another PR moved" }, { tickId });
+  const { recorder, pr, tickId, firstCommandId, correlation } =
+    await startFailedTickDrain(43, "closed-failed-tick-drain");
   recorder.record(
     "command.completed",
     { executable: "git", exitCode: 0 },
@@ -281,43 +297,12 @@ test("replay rejects new failed-tick lane work after evidence refresh completes"
     { operation: "refreshEvidence", evidence: evidence(pr) },
     correlation,
   );
-  recorder.record(
-    "command.started",
-    { executable: "git", args: ["status", "--short"] },
-    { ...correlation, commandId: lateCommandId },
-  );
-  recorder.record(
-    "command.completed",
-    { executable: "git", exitCode: 0 },
-    { ...correlation, commandId: lateCommandId },
-  );
-  await recorder.finalize("failed", null, new Error("synthetic tick failure"));
-  const bundle = await loadRunBundle(recorder.paths.runDirectory);
-
-  expect(() => replayRunBundle(bundle, replayOptions)).toThrow(
-    `command.started references a nonexistent or inactive tick: ${tickId}`,
-  );
+  await expectLateDrainCommandRejected(recorder, tickId, correlation);
 });
 
 test("replay rejects new failed-tick lane work after evidence refresh fails", async () => {
-  const recorder = await createRecorder();
-  const pr = identity(44);
-  const tickId = recorder.newId("tick");
-  const firstCommandId = recorder.newId("command");
-  const lateCommandId = recorder.newId("command");
-  const correlation = {
-    tickId,
-    prNumber: pr.number,
-    headSha: pr.headSha,
-  };
-  recorder.record("run.started", { scenario: "failed-refresh-drain" });
-  recorder.record("tick.started", { trigger: "heartbeat" }, { tickId });
-  recorder.record(
-    "command.started",
-    { executable: "git", args: ["fetch"] },
-    { ...correlation, commandId: firstCommandId },
-  );
-  recorder.record("tick.failed", { error: "another PR moved" }, { tickId });
+  const { recorder, tickId, firstCommandId, correlation } =
+    await startFailedTickDrain(44, "failed-refresh-drain");
   recorder.record(
     "command.failed",
     { executable: "git", error: "fetch failed" },
@@ -328,22 +313,7 @@ test("replay rejects new failed-tick lane work after evidence refresh fails", as
     { operation: "refreshEvidence", error: "fetch failed" },
     correlation,
   );
-  recorder.record(
-    "command.started",
-    { executable: "git", args: ["status", "--short"] },
-    { ...correlation, commandId: lateCommandId },
-  );
-  recorder.record(
-    "command.completed",
-    { executable: "git", exitCode: 0 },
-    { ...correlation, commandId: lateCommandId },
-  );
-  await recorder.finalize("failed", null, new Error("synthetic tick failure"));
-  const bundle = await loadRunBundle(recorder.paths.runDirectory);
-
-  expect(() => replayRunBundle(bundle, replayOptions)).toThrow(
-    `command.started references a nonexistent or inactive tick: ${tickId}`,
-  );
+  await expectLateDrainCommandRejected(recorder, tickId, correlation);
 });
 
 describe("completed tick command ancestry replay", () => {
@@ -499,20 +469,7 @@ describe("queued tick ancestry replay", () => {
     const recorder = await createRecorder();
     const tickId = recorder.newId("tick");
     recorder.record("run.started", { scenario: "late-queued-tick" });
-    recorder.record("tick.started", { trigger: "startup" }, { tickId });
-    recorder.record("fleet.snapshot", { snapshot }, { tickId });
-    recorder.record(
-      "tick.completed",
-      {
-        report: {
-          trigger: "startup",
-          snapshot,
-          changes: [],
-          nextHeartbeatSeconds: 600,
-        },
-      },
-      { tickId },
-    );
+    recordCompletedStartupTick(recorder, tickId, snapshot);
     recorder.record(
       "tick.queued",
       { trigger: "user", snapshot },
@@ -585,20 +542,7 @@ describe("snapshot ancestry replay", () => {
 
 test("failed runs still enforce the completed-shutdown boundary", async () => {
   const recorder = await createRecorder();
-  const commandId = recorder.newId("command");
-  recorder.record("run.started", { scenario: "late-command-failed-run" });
-  recorder.record("shutdown.started", { activeWorkers: 0 });
-  recorder.record("shutdown.completed", { snapshot });
-  recorder.record(
-    "command.started",
-    { executable: "git", args: ["status"] },
-    { commandId },
-  );
-  recorder.record(
-    "command.completed",
-    { executable: "git", exitCode: 0 },
-    { commandId },
-  );
+  recordLateCommandAfterShutdown(recorder, "late-command-failed-run", snapshot);
   await recorder.finalize(
     "failed",
     snapshot,
