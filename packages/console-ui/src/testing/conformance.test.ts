@@ -140,14 +140,6 @@ describe("scanModule", () => {
 });
 
 describe("scanIndexHtml", () => {
-  test("checks the two background colours for the selected palette", () => {
-    const page = `<html data-palette="violet">
-      <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f8fa" />
-      <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17171a" />`;
-    expect(scanIndexHtml(page)).toBe(0);
-    expect(scanIndexHtml(page.replace("violet", "default"))).toBe(2);
-  });
-
   test("wants light and dark theme-color metas equal to the bg token", () => {
     expect(
       scanIndexHtml(`

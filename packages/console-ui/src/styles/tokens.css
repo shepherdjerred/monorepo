@@ -79,27 +79,6 @@
     --ui-shadow-overlay: 0 24px 60px rgb(0 0 0 / 0.28);
   }
 
-  :root[data-palette="violet"] {
-    --ui-bg: #f8f8fa;
-    --ui-panel: #ffffff;
-    --ui-head: #f5f5f8;
-    --ui-hover: #f5f5f8;
-    --ui-side-hover: #efeff4;
-    --ui-active: #f0ebfc;
-    --ui-ink: #27272e;
-    --ui-ink-2: #484852;
-    --ui-muted: #62626f;
-    --ui-faint: #686875;
-    --ui-line: #e9e9ee;
-    --ui-line-soft: #eeeef2;
-    --ui-btn-edge: #dedee6;
-    --ui-track: #e9e9ee;
-    --ui-accent: #6946c8;
-    --ui-on-accent: #ffffff;
-    --ui-accent-edge: #704dcc;
-    --ui-on-fill: #ffffff;
-  }
-
   /* Touch screens keep 28px controls but give them 44px hit areas. */
   @media (pointer: coarse) {
     :root {
@@ -151,26 +130,6 @@
     --ui-shadow-menu: 0 6px 24px rgb(0 0 0 / 0.45);
     --ui-shadow-overlay: 0 24px 60px rgb(0 0 0 / 0.6);
   }
-  :root[data-palette="violet"][data-theme="dark"] {
-    --ui-bg: #17171a;
-    --ui-panel: #1b1b1f;
-    --ui-head: #17171a;
-    --ui-hover: #242429;
-    --ui-side-hover: #242429;
-    --ui-active: #302840;
-    --ui-ink: #ececf1;
-    --ui-ink-2: #cacad3;
-    --ui-muted: #a3a3b0;
-    --ui-faint: #9a9aa7;
-    --ui-line: #303037;
-    --ui-line-soft: #2b2b31;
-    --ui-btn-edge: #393941;
-    --ui-track: #303037;
-    --ui-accent: #ae96f3;
-    --ui-on-accent: #17171a;
-    --ui-accent-edge: #7451cf;
-    --ui-on-fill: #ffffff;
-  }
 
   /* The same dark values: CSS cannot join a selector and a media query in one rule. */
   @media (prefers-color-scheme: dark) {
@@ -211,26 +170,6 @@
       --ui-backdrop: rgb(0 0 0 / 0.6);
       --ui-shadow-menu: 0 6px 24px rgb(0 0 0 / 0.45);
       --ui-shadow-overlay: 0 24px 60px rgb(0 0 0 / 0.6);
-    }
-    :root[data-palette="violet"]:not([data-theme="light"]) {
-      --ui-bg: #17171a;
-      --ui-panel: #1b1b1f;
-      --ui-head: #17171a;
-      --ui-hover: #242429;
-      --ui-side-hover: #242429;
-      --ui-active: #302840;
-      --ui-ink: #ececf1;
-      --ui-ink-2: #cacad3;
-      --ui-muted: #a3a3b0;
-      --ui-faint: #9a9aa7;
-      --ui-line: #303037;
-      --ui-line-soft: #2b2b31;
-      --ui-btn-edge: #393941;
-      --ui-track: #303037;
-      --ui-accent: #ae96f3;
-      --ui-on-accent: #17171a;
-      --ui-accent-edge: #7451cf;
-      --ui-on-fill: #ffffff;
     }
   }
 }

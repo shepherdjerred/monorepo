@@ -1,6 +1,6 @@
 /*
  * The board is Tracker's own widget, drawn only with console-ui tokens and
- * pieces: columns sit on the page, their heading is a StatusGlyph and a
+ * pieces: columns are --ui-head wells whose heading is a StatusGlyph and a
  * .ui-count, cards are --ui-panel with the panel line. It starts under the
  * same full-bleed rule as the list.
  */
@@ -19,9 +19,10 @@
   flex: 0 0 280px;
   min-width: 280px;
   padding: 0 var(--ui-space-2) var(--ui-space-2);
+  background: var(--ui-head);
   border-radius: var(--ui-radius-lg);
   scroll-snap-align: start;
-  border: 1px solid transparent;
+  border: 1px solid var(--ui-line);
 }
 .board-column[data-over] {
   border-color: var(--ui-accent);
@@ -45,7 +46,7 @@
   padding: var(--ui-space-3);
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-ink) 5%, transparent);
+  box-shadow: none;
   border-radius: var(--ui-radius-md);
   margin-bottom: var(--ui-space-2);
 }

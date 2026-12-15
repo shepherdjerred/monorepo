@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { paletteTokens } from "@shepherdjerred/console-ui/tokens.ts";
+import { tokens } from "@shepherdjerred/console-ui/tokens.ts";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -132,11 +132,10 @@ function themeColor(
   meta: ThemeColorMeta,
   preference: ThemePreference,
   resolved: ResolvedTheme,
-  palette: string | undefined,
 ): string {
   const scheme = meta.media.includes("dark") ? "dark" : "light";
   const follows = preference === "system" && meta.media.includes(scheme);
-  return paletteTokens(palette)[follows ? scheme : resolved].bg;
+  return tokens[follows ? scheme : resolved].bg;
 }
 
 /**
@@ -173,12 +172,7 @@ export function createThemeStore(
     else environment.root.dataset["theme"] = preference;
     const resolved = getResolvedTheme();
     for (const meta of environment.themeColorMetas?.() ?? []) {
-      meta.content = themeColor(
-        meta,
-        preference,
-        resolved,
-        environment.root.dataset["palette"],
-      );
+      meta.content = themeColor(meta, preference, resolved);
     }
   }
 

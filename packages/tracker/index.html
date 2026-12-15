@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-palette="violet">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -10,17 +10,17 @@
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
-      content="#f8f8fa"
+      content="#ecede6"
     />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: dark)"
-      content="#17171a"
+      content="#111210"
     />
     <title>Tracker</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237451cf'/%3E%3Cpath d='M8 9h16v4h-6v12h-4V13H8z' fill='white'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23176b4d'/%3E%3Cpath d='M8 9h16v4h-6v12h-4V13H8z' fill='white'/%3E%3C/svg%3E"
     />
     <script>
       // Apply the saved theme before first paint. The console-ui theme store
@@ -35,7 +35,7 @@
           localStorage.getItem("tracker.theme");
         if (theme === "light" || theme === "dark") {
           document.documentElement.dataset.theme = theme;
-          const color = theme === "dark" ? "#17171a" : "#f8f8fa";
+          const color = theme === "dark" ? "#111210" : "#ecede6";
           for (const meta of document.querySelectorAll(
             'meta[name="theme-color"]',
           ))

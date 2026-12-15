@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import tokensJson from "@shepherdjerred/console-ui/tokens.json" with { type: "json" };
 import {
   SEVERITIES,
   tokens,
@@ -76,23 +75,11 @@ const THEMES: readonly ThemeName[] = ["light", "dark"];
 
 describe("token contrast", () => {
   describe.each(THEMES)("%s", (theme) => {
-    const palette = { ...tokens[theme], ...tokensJson.violet[theme] };
-    test("violet buttons and current navigation meet 4.5:1", () => {
-      expect(
-        contrast(palette["on-fill"], palette["accent-edge"]),
-      ).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(palette.accent, palette.active)).toBeGreaterThanOrEqual(
-        4.5,
-      );
-    });
     test.each(TEXT_PAIRS)(
       "$foreground on $background meets 4.5:1",
       ({ foreground, background }) => {
         expect(
           contrast(tokens[theme][foreground], tokens[theme][background]),
-        ).toBeGreaterThanOrEqual(4.5);
-        expect(
-          contrast(palette[foreground], palette[background]),
         ).toBeGreaterThanOrEqual(4.5);
       },
     );
@@ -101,9 +88,6 @@ describe("token contrast", () => {
       ({ foreground, background }) => {
         expect(
           contrast(tokens[theme][foreground], tokens[theme][background]),
-        ).toBeGreaterThanOrEqual(3);
-        expect(
-          contrast(palette[foreground], palette[background]),
         ).toBeGreaterThanOrEqual(3);
       },
     );

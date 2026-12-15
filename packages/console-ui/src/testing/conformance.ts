@@ -9,7 +9,7 @@ import {
   subjectOf,
   topLevelLayerNames,
 } from "@shepherdjerred/console-ui/testing/css.ts";
-import { paletteTokens } from "@shepherdjerred/console-ui/tokens.ts";
+import { tokens } from "@shepherdjerred/console-ui/tokens.ts";
 
 /**
  * The per-app scan (check 2). An app's test calls `checkConformance` with
@@ -276,8 +276,6 @@ function attribute(tag: string, name: string): string | undefined {
 
 /** Light and dark `theme-color` metas must carry the `bg` token. */
 export function scanIndexHtml(html: string): number {
-  const root = /<html\b[^>]*>/i.exec(html)?.[0] ?? "";
-  const tokens = paletteTokens(attribute(root, "data-palette"));
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)]
     .map((match) => match[0])
     .filter((tag) => attribute(tag, "name") === "theme-color");

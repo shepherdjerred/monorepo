@@ -100,16 +100,9 @@ const componentSheets = [
   ...new Bun.Glob("**/*.css").scanSync({
     cwd: path.join(styles, "components"),
   }),
-]
-  .map((name) => name.split(path.sep).join("/"))
-  .toSorted((a, b) => a.localeCompare(b));
+].toSorted((a, b) => a.localeCompare(b));
 
 describe("the shared stylesheet", () => {
-  test("the opt-in violet styles use the same vocabulary", async () => {
-    const css = await Bun.file(path.join(styles, "violet.css")).text();
-    expect(vocabularyFindings(css)).toEqual([]);
-  });
-
   test("is split into one file per piece", () => {
     expect(componentSheets.length).toBeGreaterThan(15);
   });

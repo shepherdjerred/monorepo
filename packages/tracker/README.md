@@ -123,8 +123,8 @@ the page changes at once.
 
 ## Look and shell
 
-Tracker uses Hub's `@shepherdjerred/console-ui` with its violet palette,
-system fonts and flat controls. The shared `ConsoleShell` draws the app
+The browser client uses `@shepherdjerred/console-ui`, the shared look of Hub,
+Delivery and the other consoles. Its `ConsoleShell` draws the frame: app
 switcher, the search button that opens Tracker's palette, the Workspace,
 Views, Teams and Projects groups, and a footer with identity, settings,
 shortcuts and the theme row. At 900px and below the same navigation moves
