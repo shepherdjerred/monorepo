@@ -19,9 +19,9 @@ const mainPush = {
   status: "running",
   finished: 0,
 };
-/** A component entry the bundled catalog has never seen (the #5603 shape). */
-const trustManager = {
-  name: "trust-manager",
+/** Reproduce the #5603 shape even after trust-manager joins the bundled catalog. */
+const fixtureChart = {
+  name: "revision-catalog-fixture-chart",
   category: "upstream",
   artifactType: "helm-chart",
   management: {
@@ -35,7 +35,7 @@ const trustManager = {
 };
 const catalogAtRevision = {
   ...rawCatalog,
-  entries: [...rawCatalog.entries, trustManager],
+  entries: [...rawCatalog.entries, fixtureChart],
 };
 
 /** Woodpecker and GitHub as one transport, recording every read. */
@@ -75,7 +75,7 @@ describe("the version catalog at an acquisition's own main revision", () => {
   test("is read at the exact main push the acquisition names, including a component the bundle lacks", async () => {
     const { reads, fetch } = upstream();
     const entries = await reader(fetch)(acquiring);
-    expect(entries.map((entry) => entry.name)).toContain("trust-manager");
+    expect(entries.map((entry) => entry.name)).toContain(fixtureChart.name);
     expect(entries.every((entry) => entry.component === true)).toBe(true);
     expect(reads).toEqual([
       { url: PIPELINE_URL, authorization: "Bearer test-only-credential" },
@@ -130,7 +130,7 @@ describe("the version catalog at an acquisition's own main revision", () => {
       catalog: () =>
         Response.json({
           ...catalogAtRevision,
-          entries: [{ ...trustManager, component: "staged" }],
+          entries: [{ ...fixtureChart, component: "staged" }],
         }),
     });
     await expect(reader(unknownField.fetch)(acquiring)).rejects.toMatchObject({

@@ -21,11 +21,13 @@ const context = useDeliveryFixture();
 const REVISION = "e".repeat(40);
 const PIPELINE = { repositoryId: 1, pipelineNumber: 21_709 };
 const CHARTS = "https://charts.jetstack.io/";
-const ARCHIVE = `${CHARTS}charts/trust-manager-v0.26.0.tgz`;
-const chart = new TextEncoder().encode("trust-manager v0.26.0 chart fixture");
+const CHART_NAME = "revision-catalog-fixture-chart";
+const COMPONENT = `chart:${CHART_NAME}` as const;
+const ARCHIVE = `${CHARTS}charts/${CHART_NAME}-v0.26.0.tgz`;
+const chart = new TextEncoder().encode(`${CHART_NAME} v0.26.0 chart fixture`);
 const digest = `sha256:${createHash("sha256").update(chart).digest("hex")}`;
-const trustManager = {
-  name: "trust-manager",
+const fixtureChart = {
+  name: CHART_NAME,
   category: "upstream",
   artifactType: "helm-chart",
   management: {
@@ -40,18 +42,18 @@ const trustManager = {
 const origin = {
   kind: "upstream" as const,
   repository: CHARTS,
-  name: "trust-manager",
+  name: CHART_NAME,
   version: "v0.26.0",
   checksum: digest,
 };
 const acquisition: AcquireUpstreamArtifact = {
-  requestId: `ci/1/21709/acquire/arcade/trust-manager/v0.26.0`,
+  requestId: `ci/1/21709/acquire/arcade/${CHART_NAME}/v0.26.0`,
   serviceId: "arcade",
   sourceRevision: REVISION,
   pipeline: PIPELINE,
   artifact: {
-    id: `upstream/arcade/trust-manager/v0.26.0/${digest.slice(7)}`,
-    component: "chart:trust-manager",
+    id: `upstream/arcade/${CHART_NAME}/v0.26.0/${digest.slice(7)}`,
+    component: COMPONENT,
     kind: "chart",
     uri: ARCHIVE,
     version: "v0.26.0",
@@ -61,9 +63,7 @@ const acquisition: AcquireUpstreamArtifact = {
 };
 
 beforeEach(async () => {
-  await declareAcquisitions(context.cluster.database, "arcade", [
-    "chart:trust-manager",
-  ]);
+  await declareAcquisitions(context.cluster.database, "arcade", [COMPONENT]);
 });
 
 /** The upstream chart repository: an index attesting the pin, and its archive. */
@@ -73,9 +73,9 @@ function upstream(url: string | URL) {
     return Promise.resolve(
       Response.json({
         entries: {
-          "trust-manager": [
+          [CHART_NAME]: [
             {
-              name: "trust-manager",
+              name: CHART_NAME,
               version: "v0.26.0",
               digest: digest.slice(7),
               urls: [ARCHIVE],
@@ -116,7 +116,7 @@ function mainRevision(): RevisionCatalogReader {
         return Promise.resolve(
           Response.json({
             ...rawCatalog,
-            entries: [...rawCatalog.entries, trustManager],
+            entries: [...rawCatalog.entries, fixtureChart],
           }),
         );
       return Promise.reject(new Error(`Unexpected read ${url}`));
@@ -149,9 +149,9 @@ function api(revisionCatalog?: RevisionCatalogReader) {
 }
 
 test("a component new on main is refused by the bundled catalog, as on main #21709", async () => {
-  expect(
-    catalogComponents.some((entry) => entry.name === "trust-manager"),
-  ).toBe(false);
+  expect(catalogComponents.some((entry) => entry.name === CHART_NAME)).toBe(
+    false,
+  );
   await expect(
     api().acquireUpstreamArtifact(acquisition),
   ).rejects.toMatchObject({
@@ -168,7 +168,7 @@ test("a component new on main is acquired against the catalog at its acquiring m
   expect(acquired.status).toBe("verified");
   expect(acquired.artifact).toMatchObject({
     serviceId: "arcade",
-    component: "chart:trust-manager",
+    component: COMPONENT,
     uri: ARCHIVE,
     digest,
   });
@@ -183,7 +183,7 @@ test("a component new on main is acquired against the catalog at its acquiring m
 test("the revision's catalog is still the allowlist: an entry it lacks or an origin it does not name is refused", async () => {
   // Declared in the catalog document, so only the version catalog refuses it.
   await declareAcquisitions(context.cluster.database, "arcade", [
-    "chart:trust-manager",
+    COMPONENT,
     "chart:not-in-any-catalog",
   ]);
   const client = api(mainRevision());
@@ -217,6 +217,11 @@ test("the revision's catalog is still the allowlist: an entry it lacks or an ori
         },
       },
     }),
-  ).rejects.toMatchObject({ code: "INVALID" });
+  ).rejects.toMatchObject({
+    status: 400,
+    code: "INVALID",
+    message:
+      "Chart acquisition must match the catalog component's repository and name",
+  });
   expect(await context.cluster.database.build.count()).toBe(builds);
 });
