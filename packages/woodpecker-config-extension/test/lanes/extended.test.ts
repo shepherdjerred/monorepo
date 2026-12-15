@@ -399,7 +399,7 @@ describe("nightly coverage steps", () => {
       `run-with-diagnostics.ts ${BROWSER_COVERAGE_STEP_KEY} --`,
     );
     expect(browserCoverage.commands[1]).toContain(
-      "bun --no-install run verify:browser-coverage -- --output-logs=errors-only --summarize",
+      "bun --no-install scripts/verify-browser-coverage.ts --output-logs=errors-only --summarize",
     );
     expect(browserCoverage.environment).toMatchObject({
       CI_COLLECT_COVERAGE: "1",

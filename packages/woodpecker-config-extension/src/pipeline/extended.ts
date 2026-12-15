@@ -207,7 +207,7 @@ export function extendedSteps(
       // Read-only remote cache: reuse `^build` and `generate` artifacts while
       // running all `test:browser` suites uncached with Istanbul coverage.
       'export TURBO_CACHE="remote:r"',
-      "bun --no-install run verify:browser-coverage -- --output-logs=errors-only --summarize",
+      "bun --no-install scripts/verify-browser-coverage.ts --output-logs=errors-only --summarize",
     ]),
     environment: {
       ...TURBO_REMOTE_CACHE_ENVIRONMENT,
