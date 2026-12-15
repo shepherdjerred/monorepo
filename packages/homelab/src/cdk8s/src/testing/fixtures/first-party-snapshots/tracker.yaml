@@ -161,6 +161,8 @@ spec:
               value: tracker/prod
             - name: FLAGS_URL
               value: http://flags.flags.svc.cluster.local:7361
+            - name: FLAGS_TRANSPORT
+              value: trpc
             - name: BUGSINK_DSN
               value: http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
