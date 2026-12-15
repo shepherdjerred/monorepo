@@ -40,10 +40,13 @@ test("issue columns align across filled and empty rows, and hidden columns recla
     const childRow = page.locator(`li[data-row-issue="${child}"]`);
     await expect(parentRow).toHaveCSS("height", "48px");
     await expect(childRow).toHaveCSS("height", "48px");
-    await expect(parentRow.locator(".effort-pill")).toHaveCSS(
-      "grid-column-start",
-      "effort",
-    );
+    const effort = picker(page, "effort", parent);
+    await expect(effort).toHaveCSS("grid-column-start", "effort");
+    await expect(effort).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(effort).toHaveText("M");
+    await effort.click();
+    await page.getByRole("option", { name: "XL", exact: true }).click();
+    await expect(effort).toHaveText("XL");
     const project = parentRow.locator(".row-project-name");
     await expect(project).toBeVisible();
     expect(

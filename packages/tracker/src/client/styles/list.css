@@ -23,6 +23,18 @@
   color: var(--ui-muted);
   font-size: var(--ui-text-md);
 }
+/* Leave room for the wrapped filter bar on phones. */
+@media (width <= 600px) {
+  .view-heading {
+    padding-block: var(--ui-space-4) 0;
+  }
+  .view-title {
+    font-size: var(--ui-text-lg);
+  }
+  .view-tagline {
+    margin-top: 2px;
+  }
+}
 /* List / board: two icon links in one 28px control. */
 .view-toggle {
   display: flex;
@@ -133,7 +145,7 @@
   grid-template-columns:
     [select] var(--row-select, 24px) [priority] 36px [status] 30px
     [main] minmax(0, 1fr) [children] var(--row-children, 48px)
-    [labels] var(--row-labels, 132px) [effort] var(--row-effort, 52px)
+    [labels] var(--row-labels, 132px) [effort] var(--row-effort, 42px)
     [project] var(--row-project, 120px) [votes] var(--row-votes, 44px)
     [due] var(--row-due, 90px) [date] var(--row-date, 64px)
     [assignee] var(--row-assignee, 32px);
@@ -151,7 +163,7 @@
     [data-picker="state"],
     .sub-issue-badge,
     .row-labels,
-    .effort-pill,
+    [data-picker="effort"],
     .row-project,
     .row-votes,
     .row-due,
@@ -178,7 +190,7 @@
 .issue-row > .row-labels {
   grid-column: labels;
 }
-.issue-row > .effort-pill {
+.issue-row > [data-picker="effort"] {
   grid-column: effort;
 }
 .issue-row > .row-project {
@@ -462,7 +474,13 @@
     padding: 0 var(--ui-space-4) 0 10px;
   }
   .issue-row
-    > :is(.row-check, .sub-issue-badge, .effort-pill, .row-due, .row-date) {
+    > :is(
+      .row-check,
+      .sub-issue-badge,
+      [data-picker="effort"],
+      .row-due,
+      .row-date
+    ) {
     display: none;
   }
   .issue-list-frame[data-selecting="true"] .row-check {
