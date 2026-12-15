@@ -52,23 +52,9 @@ async function populateScoutTemplate(
   const seedPrisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: templateUrl }),
   });
+  const { upsertAllSeasons } = await import("#src/database/season-seeder.ts");
   try {
-    for (const season of Object.values(SEASONS)) {
-      await seedPrisma.season.upsert({
-        where: { id: season.id },
-        update: {
-          displayName: season.displayName,
-          startDate: season.startDate,
-          endDate: season.endDate,
-        },
-        create: {
-          id: season.id,
-          displayName: season.displayName,
-          startDate: season.startDate,
-          endDate: season.endDate,
-        },
-      });
-    }
+    await upsertAllSeasons(seedPrisma);
     await seedPrisma.$executeRawUnsafe(
       "CREATE TABLE _template_meta (hash text NOT NULL)",
     );

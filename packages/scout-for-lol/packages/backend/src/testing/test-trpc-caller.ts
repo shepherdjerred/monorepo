@@ -1,5 +1,6 @@
 import {
   DiscordGuildIdSchema,
+  type DiscordChannelId,
   type DiscordGuildId,
   type DiscordAccountId,
 } from "@scout-for-lol/domain/identity/discord.ts";
@@ -339,4 +340,80 @@ export async function createOfflineTrpcHarness(
     setGuildMembers,
     setGuildOwner,
   };
+}
+
+export async function seedOfflineUser(
+  prisma: Awaited<ReturnType<typeof createOfflineTrpcHarness>>["prisma"],
+  discordId: DiscordAccountId,
+  discordUsername: string,
+): Promise<void> {
+  await prisma.user.create({
+    data: {
+      discordId,
+      discordUsername,
+      discordAvatar: null,
+      discordAccessToken: null,
+      discordRefreshToken: null,
+      tokenExpiresAt: null,
+    },
+  });
+}
+
+export async function seedServerPermissions(
+  prisma: Awaited<ReturnType<typeof createOfflineTrpcHarness>>["prisma"],
+  guildId: DiscordGuildId,
+  member: DiscordAccountId,
+  keys: readonly string[],
+): Promise<void> {
+  await prisma.serverPermission.deleteMany({});
+  if (keys.length === 0) return;
+  await prisma.serverPermission.createMany({
+    data: keys.map((permission) => ({
+      serverId: guildId,
+      discordUserId: member,
+      permission,
+      grantedBy: member,
+      grantedAt: new Date(),
+    })),
+  });
+}
+
+export async function seedPlayerSubscription(
+  prisma: Awaited<ReturnType<typeof createOfflineTrpcHarness>>["prisma"],
+  params: {
+    alias: string;
+    guildId: DiscordGuildId;
+    channelId: DiscordChannelId;
+    actorDiscordId: DiscordAccountId;
+  },
+) {
+  const now = new Date();
+  const player = await prisma.player.create({
+    data: {
+      alias: params.alias,
+      serverId: params.guildId,
+      creatorDiscordId: params.actorDiscordId,
+      createdTime: now,
+      updatedTime: now,
+    },
+  });
+  await prisma.subscription.create({
+    data: {
+      playerId: player.id,
+      channelId: params.channelId,
+      serverId: params.guildId,
+      creatorDiscordId: params.actorDiscordId,
+      createdTime: now,
+      updatedTime: now,
+    },
+  });
+  return player;
+}
+
+export async function resetSubscriptionTables(
+  prisma: Awaited<ReturnType<typeof createOfflineTrpcHarness>>["prisma"],
+): Promise<void> {
+  await prisma.auditLog.deleteMany();
+  await prisma.subscription.deleteMany();
+  await prisma.player.deleteMany();
 }

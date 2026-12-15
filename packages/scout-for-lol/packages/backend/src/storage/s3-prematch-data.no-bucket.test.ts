@@ -3,22 +3,7 @@ import { getMetrics } from "#src/metrics/index.ts";
 import { savePrematchDataToS3 } from "#src/storage/s3.ts";
 import { rawCurrentGameInfoFixture } from "#src/testing/report-lake/raw-capture-fixtures.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
-
-function getCounterValue(
-  metrics: string,
-  metricName: string,
-  status: string,
-): number {
-  const line = metrics
-    .split("\n")
-    .find(
-      (entry) =>
-        entry.startsWith(`${metricName}{`) &&
-        entry.includes(`status="${status}"`),
-    );
-
-  return line === undefined ? 0 : Number(line.slice(line.lastIndexOf(" ") + 1));
-}
+import { getMetricCounterValue as getCounterValue } from "#src/storage/s3-test-helpers.ts";
 
 describe("savePrematchDataToS3 without S3 bucket", () => {
   beforeEach(() => {

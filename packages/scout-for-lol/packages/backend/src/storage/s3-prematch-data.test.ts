@@ -9,24 +9,9 @@ import {
 } from "#src/metrics/index.ts";
 import { savePrematchDataToS3 } from "#src/storage/s3.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
+import { getMetricCounterValue as getCounterValue } from "#src/storage/s3-test-helpers.ts";
 
 const s3Mock = mockClient(S3Client);
-
-function getCounterValue(
-  metrics: string,
-  metricName: string,
-  status: string,
-): number {
-  const line = metrics
-    .split("\n")
-    .find(
-      (entry) =>
-        entry.startsWith(`${metricName}{`) &&
-        entry.includes(`status="${status}"`),
-    );
-
-  return line === undefined ? 0 : Number(line.slice(line.lastIndexOf(" ") + 1));
-}
 
 function getHistogramCount(metrics: string, metricName: string): number {
   const line = metrics

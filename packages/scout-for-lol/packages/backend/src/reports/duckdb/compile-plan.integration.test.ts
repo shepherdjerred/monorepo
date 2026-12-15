@@ -10,10 +10,6 @@ import type {
   ScoutQlOutput,
   ScoutQlPlan,
 } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
-import type {
-  ScoutQlPredicate,
-  ScoutQlScalarExpr,
-} from "@scout-for-lol/data/model/scoutql/parse/expression.ts";
 import {
   compileGroupFactsProjection,
   type PlanQueryInput,
@@ -29,6 +25,9 @@ import { writeTestLake } from "#src/testing/report-lake/test-report-lake.ts";
 import {
   CountSchema,
   RowSchema,
+  col,
+  eq,
+  killsBucketExpr,
   number_,
   runPlan,
 } from "#src/testing/run-compiled-plan.ts";
@@ -198,22 +197,6 @@ beforeAll(async () => {
   });
   lakeFiles = await resolveLakeFiles(lakeDir);
 });
-
-function col(column: string): ScoutQlScalarExpr {
-  return { kind: "column", column };
-}
-
-function eq(
-  column: string,
-  value: number | string | boolean,
-): ScoutQlPredicate {
-  return {
-    kind: "compare",
-    op: "=",
-    left: col(column),
-    right: { kind: "literal", value },
-  };
-}
 
 function countOutput(name: string): ScoutQlOutput {
   return {
@@ -416,23 +399,7 @@ describe("groupings end-to-end", () => {
   });
 
   test("numeric bucket histogram grouping emits typed bucket keys", async () => {
-    const bucket: ScoutQlScalarExpr = {
-      kind: "arithmetic",
-      op: "*",
-      left: {
-        kind: "scalar-call",
-        func: "floor",
-        args: [
-          {
-            kind: "arithmetic",
-            op: "/",
-            left: col("kills"),
-            right: { kind: "literal", value: 5 },
-          },
-        ],
-      },
-      right: { kind: "literal", value: 5 },
-    };
+    const bucket = killsBucketExpr();
     const { rows } = await run(
       makeInput({
         plan: makePlan({

@@ -221,6 +221,39 @@ describe("addParticipant - INVITED status", () => {
 // addParticipant - duplicate prevention
 // ============================================================================
 
+async function expectThrowsContaining(
+  action: () => Promise<unknown>,
+  expected: string,
+): Promise<void> {
+  let error: unknown = null;
+  try {
+    await action();
+  } catch (error_) {
+    error = error_;
+  }
+  expect(error).not.toBeNull();
+  const errorResult = ErrorSchema.safeParse(error);
+  if (errorResult.success) {
+    expect(errorResult.data.message).toContain(expected);
+  }
+}
+
+async function createJoinedThenLeftParticipant() {
+  const { competitionId } = await createTestCompetition();
+  const { playerId } = await createTestPlayer(
+    "TestPlayer",
+    testAccountId("111111111111111111"),
+  );
+  await addParticipant({
+    prisma,
+    competitionId,
+    playerId,
+    status: "JOINED",
+  });
+  await removeParticipant(prisma, competitionId, playerId);
+  return { competitionId, playerId };
+}
+
 describe("addParticipant - duplicate prevention", () => {
   test("throws error when adding same participant twice", async () => {
     const { competitionId } = await createTestCompetition();
@@ -236,57 +269,31 @@ describe("addParticipant - duplicate prevention", () => {
       status: "JOINED",
     });
 
-    let error: unknown = null;
-    try {
-      await addParticipant({
-        prisma,
-        competitionId: competitionId,
-        playerId: playerId,
-        status: "JOINED",
-      });
-    } catch (error_) {
-      error = error_;
-    }
-
-    expect(error).not.toBeNull();
-    const errorResult = ErrorSchema.safeParse(error);
-    if (errorResult.success) {
-      expect(errorResult.data.message).toContain("already a participant");
-    }
+    await expectThrowsContaining(
+      () =>
+        addParticipant({
+          prisma,
+          competitionId,
+          playerId,
+          status: "JOINED",
+        }),
+      "already a participant",
+    );
   });
 
   test("throws error when player has already left", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
+    const { competitionId, playerId } = await createJoinedThenLeftParticipant();
+
+    await expectThrowsContaining(
+      () =>
+        addParticipant({
+          prisma,
+          competitionId,
+          playerId,
+          status: "JOINED",
+        }),
+      "Cannot rejoin",
     );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-    await removeParticipant(prisma, competitionId, playerId);
-
-    let error: unknown = null;
-    try {
-      await addParticipant({
-        prisma,
-        competitionId: competitionId,
-        playerId: playerId,
-        status: "JOINED",
-      });
-    } catch (error_) {
-      error = error_;
-    }
-
-    expect(error).not.toBeNull();
-    const errorResult = ErrorSchema.safeParse(error);
-    if (errorResult.success) {
-      expect(errorResult.data.message).toContain("Cannot rejoin");
-    }
   });
 });
 
@@ -312,23 +319,16 @@ describe("addParticipant - max participants", () => {
       testAccountId("444444444444444444"),
     );
 
-    let error: unknown = null;
-    try {
-      await addParticipant({
-        prisma,
-        competitionId: competitionId,
-        playerId: playerId,
-        status: "JOINED",
-      });
-    } catch (error_) {
-      error = error_;
-    }
-
-    expect(error).not.toBeNull();
-    const errorResult = ErrorSchema.safeParse(error);
-    if (errorResult.success) {
-      expect(errorResult.data.message).toContain("maximum participants");
-    }
+    await expectThrowsContaining(
+      () =>
+        addParticipant({
+          prisma,
+          competitionId,
+          playerId,
+          status: "JOINED",
+        }),
+      "maximum participants",
+    );
   });
 
   test("LEFT participants don't count towards limit", async () => {
@@ -433,47 +433,19 @@ describe("removeParticipant", () => {
       testAccountId("111111111111111111"),
     );
 
-    let error: unknown = null;
-    try {
-      await removeParticipant(prisma, competitionId, playerId);
-    } catch (error_) {
-      error = error_;
-    }
-
-    expect(error).not.toBeNull();
-    const errorResult = ErrorSchema.safeParse(error);
-    if (errorResult.success) {
-      expect(errorResult.data.message).toContain("not found");
-    }
+    await expectThrowsContaining(
+      () => removeParticipant(prisma, competitionId, playerId),
+      "not found",
+    );
   });
 
   test("throws error when already left", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
+    const { competitionId, playerId } = await createJoinedThenLeftParticipant();
+
+    await expectThrowsContaining(
+      () => removeParticipant(prisma, competitionId, playerId),
+      "already left",
     );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-    await removeParticipant(prisma, competitionId, playerId);
-
-    let error: unknown = null;
-    try {
-      await removeParticipant(prisma, competitionId, playerId);
-    } catch (error_) {
-      error = error_;
-    }
-
-    expect(error).not.toBeNull();
-    const errorResult = ErrorSchema.safeParse(error);
-    if (errorResult.success) {
-      expect(errorResult.data.message).toContain("already left");
-    }
   });
 });
 

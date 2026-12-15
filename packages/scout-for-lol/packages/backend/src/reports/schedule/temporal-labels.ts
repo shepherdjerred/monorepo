@@ -1,18 +1,7 @@
+import { calendarDateInTimeZone } from "@scout-for-lol/data";
+
 export function localCalendarDate(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-  const year = values.get("year");
-  const month = values.get("month");
-  const day = values.get("day");
-  if (year === undefined || month === undefined || day === undefined) {
-    throw new Error(`Could not format temporal range in ${timezone}.`);
-  }
-  return `${year}-${month}-${day}`;
+  return calendarDateInTimeZone(date, timezone);
 }
 
 export function comparePatchLabels(left: string, right: string): number {

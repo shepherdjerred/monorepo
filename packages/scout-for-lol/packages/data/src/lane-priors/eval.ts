@@ -4,6 +4,7 @@ import type { RawMatch } from "#src/league/raw-match.schema.ts";
 import { LaneSchema, parseLane, type Lane } from "#src/model/riot/lane.ts";
 import { inferStandardLanes } from "#src/lane-priors/inference.ts";
 import {
+  LaneCountsSchema,
   LanePriorArtifactSchema,
   type LaneInferenceParticipant,
   type LanePriorArtifact,
@@ -21,14 +22,6 @@ export const LanePriorEvalExampleSchema = z.strictObject({
 });
 
 export type LanePriorEvalExample = z.infer<typeof LanePriorEvalExampleSchema>;
-
-const LaneConfusionRowSchema = z.strictObject({
-  top: z.number().int().nonnegative(),
-  jungle: z.number().int().nonnegative(),
-  middle: z.number().int().nonnegative(),
-  adc: z.number().int().nonnegative(),
-  support: z.number().int().nonnegative(),
-});
 
 export const LanePriorEvalReportSchema = z.strictObject({
   generatedAt: z.iso.datetime({ offset: true }),
@@ -60,7 +53,7 @@ export const LanePriorEvalReportSchema = z.strictObject({
       accuracy: z.number().min(0).max(1),
     }),
   ),
-  confusionMatrix: z.record(LaneSchema, LaneConfusionRowSchema),
+  confusionMatrix: z.record(LaneSchema, LaneCountsSchema),
   worstExamples: z.array(LanePriorEvalExampleSchema),
 });
 

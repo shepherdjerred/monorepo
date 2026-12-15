@@ -105,6 +105,18 @@ export async function analyzeCompetition(
       rankCriterion,
     });
   }
+  const runCompetitionQuery = (query: string) =>
+    executeCompiledReportQuery(
+      {
+        prisma: params.prisma,
+        scope: guildScope(params.competition.serverId),
+        sourceCompetitionId: params.competition.id,
+        now: params.now,
+        rangeOverride: range,
+      },
+      compileScoutQl(query),
+    );
+
   if (rankCriterion) {
     const filtered = historyAroundRange(params.history, range);
     const standings =
@@ -112,21 +124,12 @@ export async function analyzeCompetition(
         ? officialStandings
         : rankPeriodStandings(params.competition, filtered);
     if (preset !== "criterion_score") {
-      const visualizationResult = await executeCompiledReportQuery(
-        {
-          prisma: params.prisma,
-          scope: guildScope(params.competition.serverId),
-          sourceCompetitionId: params.competition.id,
-          now: params.now,
-          rangeOverride: range,
-        },
-        compileScoutQl(
-          temporalPresetQuery({
-            preset,
-            competitionId: params.competition.id,
-            analysis,
-          }),
-        ),
+      const visualizationResult = await runCompetitionQuery(
+        temporalPresetQuery({
+          preset,
+          competitionId: params.competition.id,
+          analysis,
+        }),
       );
       return {
         preset,
@@ -163,40 +166,22 @@ export async function analyzeCompetition(
   const standingsResult =
     params.mode === "official"
       ? null
-      : await executeCompiledReportQuery(
-          {
-            prisma: params.prisma,
-            scope: guildScope(params.competition.serverId),
-            sourceCompetitionId: params.competition.id,
-            now: params.now,
-            rangeOverride: range,
-          },
-          compileScoutQl(
-            competitionCriterionQuery(
-              params.competition.criteria,
-              params.competition.id,
-              params.competition.gameVariant,
-            ),
+      : await runCompetitionQuery(
+          competitionCriterionQuery(
+            params.competition.criteria,
+            params.competition.id,
+            params.competition.gameVariant,
           ),
         );
   const visualizationResult =
     preset === "criterion_score"
       ? requireStandingsResult(standingsResult)
-      : await executeCompiledReportQuery(
-          {
-            prisma: params.prisma,
-            scope: guildScope(params.competition.serverId),
-            sourceCompetitionId: params.competition.id,
-            now: params.now,
-            rangeOverride: range,
-          },
-          compileScoutQl(
-            temporalPresetQuery({
-              preset,
-              competitionId: params.competition.id,
-              analysis,
-            }),
-          ),
+      : await runCompetitionQuery(
+          temporalPresetQuery({
+            preset,
+            competitionId: params.competition.id,
+            analysis,
+          }),
         );
   return {
     preset,

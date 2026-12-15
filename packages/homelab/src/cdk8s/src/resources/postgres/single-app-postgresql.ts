@@ -8,7 +8,10 @@ import {
   NVME_STORAGE_CLASS,
   NVME_STORAGE_CLASS_LZ4,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
-import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/zfs-wal-parameters.ts";
+import {
+  backedUpPostgresMetadata,
+  singleInstancePostgresParameters,
+} from "./single-instance-defaults.ts";
 
 /**
  * Existing `createSingleAppPostgreSQL` clusters provisioned on the uncompressed
@@ -57,43 +60,13 @@ export function createSingleAppPostgreSQL(
 ) {
   const database = singleAppDatabaseName(app);
   return new Postgresql(chart, `${app}-postgresql`, {
-    metadata: {
-      name: `${app}-postgresql`,
-      labels: {
-        // Velero selects PVCs to back up by this label. The postgres-operator copies
-        // it onto the pgdata PVC via inherited_labels (postgres-operator.ts).
-        "velero.io/backup": "enabled",
-        "velero.io/exclude-from-backup": "false",
-      },
-      annotations: {
-        // Prevent ArgoCD from deleting this resource during sync - data loss protection
-        "argocd.argoproj.io/sync-options": "Delete=false",
-      },
-    },
+    metadata: backedUpPostgresMetadata(`${app}-postgresql`),
     spec: {
       numberOfInstances: 1, // Single node setup for homelab
       teamId: "homelab",
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
-        parameters: {
-          max_connections: "100",
-          shared_buffers: "128MB",
-          effective_cache_size: "512MB",
-          maintenance_work_mem: "32MB",
-          checkpoint_completion_target: "0.9",
-          wal_buffers: "8MB",
-          default_statistics_target: "100",
-          random_page_cost: "1.1",
-          effective_io_concurrency: "200",
-          work_mem: "4MB",
-          min_wal_size: "128MB",
-          // Shared ZFS WAL settings; see zfs-wal-parameters.ts.
-          ...ZFS_WAL_PARAMETERS,
-          log_statement: "none",
-          log_min_duration_statement: "1000",
-          // Must match pg_hba auth method — prevents hash format mismatch after cluster restore
-          password_encryption: "scram-sha-256",
-        },
+        parameters: singleInstancePostgresParameters("128MB"),
       },
       volume: {
         // 32Gi: Postgres block churn makes the retained Velero ZFS snapshots

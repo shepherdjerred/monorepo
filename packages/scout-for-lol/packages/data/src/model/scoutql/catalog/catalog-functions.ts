@@ -1,3 +1,5 @@
+import { editDistance } from "#src/model/core/edit-distance.ts";
+
 // ── ScoutQL function registry ────────────────────────────────────────────────
 // Every callable name the language accepts, with the metadata the editor
 // services need (signature help, hover docs, completion snippets) and the
@@ -389,30 +391,6 @@ export function scoutQlFunction(name: string): ScoutQlFunctionInfo | undefined {
 }
 
 // ── Did-you-mean (Levenshtein) ───────────────────────────────────────────────
-// Same edit-distance heuristic as the champion resolver (threshold scales with
-// the misspelling's length); reimplemented here so the language layer never
-// imports legacy report-query modules.
-
-function editDistance(left: string, right: string): number {
-  const previous = Array.from(
-    { length: right.length + 1 },
-    (_, index) => index,
-  );
-  for (let leftIndex = 1; leftIndex <= left.length; leftIndex++) {
-    const current = [leftIndex];
-    for (let rightIndex = 1; rightIndex <= right.length; rightIndex++) {
-      const substitutionCost =
-        left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
-      current[rightIndex] = Math.min(
-        (current[rightIndex - 1] ?? 0) + 1,
-        (previous[rightIndex] ?? 0) + 1,
-        (previous[rightIndex - 1] ?? 0) + substitutionCost,
-      );
-    }
-    previous.splice(0, previous.length, ...current);
-  }
-  return previous[right.length] ?? 0;
-}
 
 /**
  * Closest candidate by edit distance, or undefined when nothing is close

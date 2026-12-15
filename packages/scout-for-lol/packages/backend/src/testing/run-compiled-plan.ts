@@ -107,6 +107,41 @@ export function avgOf(arg: ScoutQlScalarExpr): ScoutQlOutput {
   };
 }
 
+export function sumKillsOutput(): ScoutQlOutput {
+  return {
+    name: "kills",
+    expr: {
+      kind: "aggregate",
+      func: "sum",
+      arg: col("kills"),
+      distinct: false,
+    },
+    displayKind: "count",
+    additive: true,
+    evidence: { kind: "sample" },
+  };
+}
+
+export function killsBucketExpr(width = 5): ScoutQlScalarExpr {
+  return {
+    kind: "arithmetic",
+    op: "*",
+    left: {
+      kind: "scalar-call",
+      func: "floor",
+      args: [
+        {
+          kind: "arithmetic",
+          op: "/",
+          left: col("kills"),
+          right: { kind: "literal", value: width },
+        },
+      ],
+    },
+    right: { kind: "literal", value: width },
+  };
+}
+
 /** A global-scope, all-time query of one source, open to per-test overrides. */
 export function sourceInput(
   files: LakeFiles,

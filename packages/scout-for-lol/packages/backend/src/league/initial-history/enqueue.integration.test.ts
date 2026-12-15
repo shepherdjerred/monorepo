@@ -294,37 +294,7 @@ describe("initial history enqueue recovery", () => {
   });
 
   test("resumes a recent partial snapshot after delete and re-add", async () => {
-    const now = new Date("2026-08-23T12:00:00.000Z");
-    await prisma.initialMatchHistoryImport.create({
-      data: {
-        puuid,
-        region: "AMERICA_NORTH",
-        phase: "complete",
-        matchIdsJson: JSON.stringify(["NA1_2", "NA1_1"]),
-        snapshotAt: new Date(now.getTime() - 60 * 60 * 1000),
-        nextMatchIndex: 1,
-        newestMatchId: "NA1_2",
-        nextAttemptAt: now,
-        requestedAt: now,
-        completedAt: now,
-        errorCode: "untracked",
-      },
-    });
-
-    await prisma.$transaction((tx) =>
-      enqueueInitialMatchHistoryImport({
-        puuid,
-        region: "AMERICA_NORTH",
-        db: tx,
-        requestedAt: now,
-      }),
-    );
-
-    expect(
-      await prisma.initialMatchHistoryImport.findUniqueOrThrow({
-        where: { puuid },
-      }),
-    ).toMatchObject({
+    expect(await reEnqueueUntrackedSnapshot(1)).toMatchObject({
       phase: "matches",
       nextMatchIndex: 1,
       newestMatchId: "NA1_2",
@@ -333,37 +303,7 @@ describe("initial history enqueue recovery", () => {
   });
 
   test("re-enters cursor handoff when every snapshot match was stored before removal", async () => {
-    const now = new Date("2026-08-23T12:00:00.000Z");
-    await prisma.initialMatchHistoryImport.create({
-      data: {
-        puuid,
-        region: "AMERICA_NORTH",
-        phase: "complete",
-        matchIdsJson: JSON.stringify(["NA1_2", "NA1_1"]),
-        snapshotAt: new Date(now.getTime() - 60 * 60 * 1000),
-        nextMatchIndex: 2,
-        newestMatchId: "NA1_2",
-        nextAttemptAt: now,
-        requestedAt: now,
-        completedAt: now,
-        errorCode: "untracked",
-      },
-    });
-
-    await prisma.$transaction((tx) =>
-      enqueueInitialMatchHistoryImport({
-        puuid,
-        region: "AMERICA_NORTH",
-        db: tx,
-        requestedAt: now,
-      }),
-    );
-
-    expect(
-      await prisma.initialMatchHistoryImport.findUniqueOrThrow({
-        where: { puuid },
-      }),
-    ).toMatchObject({
+    expect(await reEnqueueUntrackedSnapshot(2)).toMatchObject({
       phase: "matches",
       nextMatchIndex: 2,
       cursorHandedOffAt: null,
@@ -371,3 +311,35 @@ describe("initial history enqueue recovery", () => {
     });
   });
 });
+
+async function reEnqueueUntrackedSnapshot(nextMatchIndex: number) {
+  const now = new Date("2026-08-23T12:00:00.000Z");
+  await prisma.initialMatchHistoryImport.create({
+    data: {
+      puuid,
+      region: "AMERICA_NORTH",
+      phase: "complete",
+      matchIdsJson: JSON.stringify(["NA1_2", "NA1_1"]),
+      snapshotAt: new Date(now.getTime() - 60 * 60 * 1000),
+      nextMatchIndex,
+      newestMatchId: "NA1_2",
+      nextAttemptAt: now,
+      requestedAt: now,
+      completedAt: now,
+      errorCode: "untracked",
+    },
+  });
+
+  await prisma.$transaction((tx) =>
+    enqueueInitialMatchHistoryImport({
+      puuid,
+      region: "AMERICA_NORTH",
+      db: tx,
+      requestedAt: now,
+    }),
+  );
+
+  return prisma.initialMatchHistoryImport.findUniqueOrThrow({
+    where: { puuid },
+  });
+}

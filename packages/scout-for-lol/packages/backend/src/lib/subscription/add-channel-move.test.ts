@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { addSubscriptionChannel } from "#src/lib/subscription/add-channel.ts";
 import { moveSubscription } from "#src/lib/subscription/move.ts";
-import type { DiscordChannelId, PlayerId } from "@scout-for-lol/data";
 import {
+  createPlayerAdminFixtures,
   createTestDatabase,
   deleteIfExists,
 } from "#src/testing/test-database.ts";
@@ -15,6 +15,11 @@ import {
 const { prisma } = createTestDatabase("subscription-channel-ops");
 const guildId = testGuildId("8801");
 const actorDiscordId = testAccountId("8802");
+const { createPlayer, createSubscription } = createPlayerAdminFixtures(
+  prisma,
+  guildId,
+  actorDiscordId,
+);
 
 beforeEach(async () => {
   await deleteIfExists(() => prisma.subscription.deleteMany());
@@ -138,34 +143,3 @@ describe("moveSubscription", () => {
     ).resolves.toEqual({ kind: "already-subscribed-in-to-channel" });
   });
 });
-
-async function createPlayer(alias: string) {
-  const now = new Date();
-  return prisma.player.create({
-    data: {
-      alias,
-      discordId: null,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}
-
-async function createSubscription(
-  playerId: PlayerId,
-  channelId: DiscordChannelId,
-) {
-  const now = new Date();
-  return prisma.subscription.create({
-    data: {
-      playerId,
-      channelId,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-}

@@ -108,3 +108,19 @@ export function currentUtcDatePath(now = new Date()): string {
     String(now.getUTCDate()).padStart(2, "0"),
   ].join("/");
 }
+
+export function getMetricCounterValue(
+  metrics: string,
+  metricName: string,
+  status: string,
+): number {
+  const line = metrics
+    .split("\n")
+    .find(
+      (entry) =>
+        entry.startsWith(`${metricName}{`) &&
+        entry.includes(`status="${status}"`),
+    );
+
+  return line === undefined ? 0 : Number(line.slice(line.lastIndexOf(" ") + 1));
+}

@@ -153,21 +153,7 @@ describe("calculateLeaderboard integration tests", () => {
 
   test("should return empty leaderboard for competition with no participants", async () => {
     // Create active competition with dates
-    const dates = getActiveCompetitionDates();
-    const competition = await createCompetition(prisma, {
-      serverId: testGuildId("000000"),
-      ownerId: testAccountId("10000000100"),
-      channelId: testChannelId("1000000001"),
-      title: "Test Competition",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 10,
-      dates: {
-        type: "FIXED_DATES",
-        ...dates,
-      },
-      criteria: mostSoloGamesCriteria,
-    });
+    const competition = await createActiveSoloGamesCompetition();
 
     // No participants added
 
@@ -176,6 +162,24 @@ describe("calculateLeaderboard integration tests", () => {
     expect(leaderboard).toHaveLength(0);
   });
 });
+
+async function createActiveSoloGamesCompetition() {
+  const dates = getActiveCompetitionDates();
+  return createCompetition(prisma, {
+    serverId: testGuildId("000000"),
+    ownerId: testAccountId("10000000100"),
+    channelId: testChannelId("1000000001"),
+    title: "Test Competition",
+    description: "Test",
+    visibility: "OPEN",
+    maxParticipants: 10,
+    dates: {
+      type: "FIXED_DATES",
+      ...dates,
+    },
+    criteria: mostSoloGamesCriteria,
+  });
+}
 
 describe("calculateLeaderboard integration tests - Scoring", () => {
   test("should calculate leaderboard with participants but no matches", async () => {
@@ -540,21 +544,7 @@ describe("calculateLeaderboard integration tests - Filters", () => {
     );
 
     // Create competition
-    const dates = getActiveCompetitionDates();
-    const competition = await createCompetition(prisma, {
-      serverId: testGuildId("000000"),
-      ownerId: testAccountId("10000000100"),
-      channelId: testChannelId("1000000001"),
-      title: "Test Competition",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 10,
-      dates: {
-        type: "FIXED_DATES",
-        ...dates,
-      },
-      criteria: mostSoloGamesCriteria,
-    });
+    const competition = await createActiveSoloGamesCompetition();
 
     // Add participants with different statuses
     await addParticipant({

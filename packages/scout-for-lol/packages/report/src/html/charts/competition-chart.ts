@@ -146,6 +146,30 @@ function titleBlock(props: CompetitionChartProps) {
   } as const;
 }
 
+function valueAxisChrome(
+  valueSuffix: string | undefined,
+  showAxisLine = false,
+) {
+  return {
+    axisLine: {
+      ...(showAxisLine ? { show: true } : {}),
+      lineStyle: { color: palette.gold[5], width: 1.5 },
+    },
+    axisTick: { lineStyle: { color: palette.gold[5] } },
+    axisLabel: {
+      color: palette.grey[1],
+      fontSize: 22,
+      fontFamily: BODY_FONT,
+      ...(valueSuffix === undefined || valueSuffix === ""
+        ? {}
+        : { formatter: `{value}${valueSuffix}` }),
+    },
+    splitLine: {
+      lineStyle: { color: palette.grey[5], type: "dashed" as const },
+    },
+  };
+}
+
 function buildLineOption(
   props: Extract<CompetitionChartProps, { chartType: "line" }>,
 ): echarts.EChartsOption {
@@ -241,20 +265,7 @@ function buildLineOption(
         fontWeight: 700,
       },
       scale: true,
-      axisLine: {
-        show: true,
-        lineStyle: { color: palette.gold[5], width: 1.5 },
-      },
-      axisTick: { lineStyle: { color: palette.gold[5] } },
-      axisLabel: {
-        color: palette.grey[1],
-        fontSize: 22,
-        fontFamily: BODY_FONT,
-        ...(props.valueSuffix === undefined || props.valueSuffix === ""
-          ? {}
-          : { formatter: `{value}${props.valueSuffix}` }),
-      },
-      splitLine: { lineStyle: { color: palette.grey[5], type: "dashed" } },
+      ...valueAxisChrome(props.valueSuffix, true),
     },
     series: props.series.map((s, index) => {
       const seriesColor =
@@ -325,19 +336,7 @@ function buildBarOption(
         fontFamily: TITLE_FONT,
         fontWeight: 700,
       },
-      axisLine: { lineStyle: { color: palette.gold[5], width: 1.5 } },
-      axisTick: { lineStyle: { color: palette.gold[5] } },
-      axisLabel: {
-        color: palette.grey[1],
-        fontSize: 22,
-        fontFamily: BODY_FONT,
-        ...(props.valueSuffix === undefined || props.valueSuffix === ""
-          ? {}
-          : { formatter: `{value}${props.valueSuffix}` }),
-      },
-      splitLine: {
-        lineStyle: { color: palette.grey[5], type: "dashed" },
-      },
+      ...valueAxisChrome(props.valueSuffix),
     },
     yAxis: {
       type: "category",

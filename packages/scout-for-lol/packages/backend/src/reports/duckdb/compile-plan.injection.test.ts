@@ -26,6 +26,7 @@ import {
   TEST_LAKE_FILES,
   paramValues,
 } from "#src/testing/report-lake/test-lake-files.ts";
+import { sumKillsOutput } from "#src/testing/run-compiled-plan.ts";
 
 /**
  * Injection fuzz for the plan compiler.
@@ -218,20 +219,7 @@ describe("hostile strings in every literal position", () => {
             left: col("champion"),
             right: lit(hostile),
           },
-          outputs: [
-            {
-              name: "kills",
-              expr: {
-                kind: "aggregate",
-                func: "sum",
-                arg: col("kills"),
-                distinct: false,
-              },
-              displayKind: "count",
-              additive: true,
-              evidence: { kind: "sample" },
-            },
-          ],
+          outputs: [sumKillsOutput()],
           groupings: [{ kind: "group", size: 2, name: "group" }],
         }),
       }),

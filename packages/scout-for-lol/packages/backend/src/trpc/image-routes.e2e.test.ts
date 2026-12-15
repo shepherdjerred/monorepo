@@ -18,7 +18,11 @@ import {
   DiscordGuildIdSchema,
   permissionKey,
 } from "@scout-for-lol/data";
-import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
+import {
+  createOfflineTrpcHarness,
+  seedOfflineUser,
+  seedServerPermissions,
+} from "#src/testing/test-trpc-caller.ts";
 import * as leaderboardImageModule from "#src/storage/s3-leaderboard-image.ts";
 import * as reportRunModule from "#src/storage/s3-report-run.ts";
 
@@ -58,31 +62,12 @@ async function get(path: string): Promise<Response | null> {
 }
 
 async function seedGrants(...keys: string[]): Promise<void> {
-  await trpc.prisma.serverPermission.deleteMany({});
-  if (keys.length === 0) return;
-  await trpc.prisma.serverPermission.createMany({
-    data: keys.map((permission) => ({
-      serverId: guildId,
-      discordUserId: member,
-      permission,
-      grantedBy: member,
-      grantedAt: new Date(),
-    })),
-  });
+  await seedServerPermissions(trpc.prisma, guildId, member, keys);
 }
 
 beforeAll(async () => {
   const now = new Date();
-  await trpc.prisma.user.create({
-    data: {
-      discordId: member,
-      discordUsername: "img-e2e",
-      discordAvatar: null,
-      discordAccessToken: null,
-      discordRefreshToken: null,
-      tokenExpiresAt: null,
-    },
-  });
+  await seedOfflineUser(trpc.prisma, member, "img-e2e");
   const competition = await trpc.prisma.competition.create({
     data: {
       serverId: guildId,

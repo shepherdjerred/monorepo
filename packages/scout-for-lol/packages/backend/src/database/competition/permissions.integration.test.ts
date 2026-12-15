@@ -359,33 +359,27 @@ describe("canCreateCompetition - granted permission", () => {
 // canCreateCompetition - Rate Limit Integration
 // ============================================================================
 
+async function checkRateLimitedGrant() {
+  const serverId = testGuildId("123456789012345678");
+  const userId = testAccountId("987654321098765432");
+
+  await grantPermission(prisma, {
+    serverId,
+    userId,
+    permission: "CREATE_COMPETITION",
+    grantedBy: testAccountId("12300000000"),
+  });
+
+  recordCreation(serverId, userId);
+
+  const permissions = new PermissionsBitField(PermissionFlagsBits.SendMessages);
+
+  return canCreateCompetition(prisma, serverId, userId, permissions);
+}
+
 describe("canCreateCompetition - rate limit", () => {
   test("user with grant but rate limited is denied", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const userId = testAccountId("987654321098765432");
-
-    // Grant permission
-    await grantPermission(prisma, {
-      serverId,
-      userId,
-      permission: "CREATE_COMPETITION",
-      grantedBy: testAccountId("12300000000"),
-    });
-
-    // Record creation to trigger rate limit
-    recordCreation(serverId, userId);
-
-    // Non-admin permissions
-    const permissions = new PermissionsBitField(
-      PermissionFlagsBits.SendMessages,
-    );
-
-    const result = await canCreateCompetition(
-      prisma,
-      serverId,
-      userId,
-      permissions,
-    );
+    const result = await checkRateLimitedGrant();
 
     expect(result.allowed).toBe(false);
     expect(result.reason).toContain("Rate limited");
@@ -393,28 +387,7 @@ describe("canCreateCompetition - rate limit", () => {
   });
 
   test("rate limit error message shows time remaining", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const userId = testAccountId("987654321098765432");
-
-    await grantPermission(prisma, {
-      serverId,
-      userId,
-      permission: "CREATE_COMPETITION",
-      grantedBy: testAccountId("12300000000"),
-    });
-
-    recordCreation(serverId, userId);
-
-    const permissions = new PermissionsBitField(
-      PermissionFlagsBits.SendMessages,
-    );
-
-    const result = await canCreateCompetition(
-      prisma,
-      serverId,
-      userId,
-      permissions,
-    );
+    const result = await checkRateLimitedGrant();
 
     expect(result.reason).toMatch(/Try again in \d+ minute/);
   });

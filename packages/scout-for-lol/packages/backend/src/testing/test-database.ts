@@ -1,3 +1,10 @@
+import type {
+  DiscordAccountId,
+  DiscordChannelId,
+  DiscordGuildId,
+  LeaguePuuid,
+  PlayerId,
+} from "@scout-for-lol/data";
 import { PrismaClient } from "#generated/prisma/client/index.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
@@ -127,4 +134,65 @@ export async function testDatabaseModule(
   const actual: Record<string, unknown> =
     await import("#src/database/index.ts");
   return { ...actual, prisma };
+}
+
+export async function resetPlayerAdminTables(
+  prisma: ExtendedPrismaClient,
+): Promise<void> {
+  await deleteIfExists(() => prisma.auditLog.deleteMany());
+  await deleteIfExists(() => prisma.subscription.deleteMany());
+  await deleteIfExists(() => prisma.account.deleteMany());
+  await deleteIfExists(() => prisma.competitionParticipant.deleteMany());
+  await deleteIfExists(() => prisma.competitionSnapshot.deleteMany());
+  await deleteIfExists(() => prisma.player.deleteMany());
+}
+
+export function createPlayerAdminFixtures(
+  prisma: ExtendedPrismaClient,
+  serverId: DiscordGuildId,
+  creatorDiscordId: DiscordAccountId,
+) {
+  return {
+    createPlayer: (alias: string) => {
+      const now = new Date();
+      return prisma.player.create({
+        data: {
+          alias,
+          discordId: null,
+          serverId,
+          creatorDiscordId,
+          createdTime: now,
+          updatedTime: now,
+        },
+      });
+    },
+    createAccount: (playerId: PlayerId, puuid: LeaguePuuid) => {
+      const now = new Date();
+      return prisma.account.create({
+        data: {
+          alias: "account",
+          puuid,
+          region: "AMERICA_NORTH",
+          playerId,
+          serverId,
+          creatorDiscordId,
+          createdTime: now,
+          updatedTime: now,
+        },
+      });
+    },
+    createSubscription: (playerId: PlayerId, channelId: DiscordChannelId) => {
+      const now = new Date();
+      return prisma.subscription.create({
+        data: {
+          playerId,
+          channelId,
+          serverId,
+          creatorDiscordId,
+          createdTime: now,
+          updatedTime: now,
+        },
+      });
+    },
+  };
 }

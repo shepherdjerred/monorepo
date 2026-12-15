@@ -189,26 +189,7 @@ describe("saveReportRunVisualization", () => {
 
 describe("loadReportRunVisualization", () => {
   test("loads the persisted artifact key instead of deriving one", async () => {
-    const snapshot = VisualizationSnapshotSchema.parse({
-      version: 1,
-      generatedAt: "2026-08-08T00:00:00.000Z",
-      kind: "TABLE",
-      title: null,
-      temporal: null,
-      bucket: null,
-      display: {
-        theme: null,
-        palette: null,
-        smooth: false,
-        stack: "none",
-        rollingWindow: null,
-        cumulative: false,
-        sparkline: false,
-      },
-      series: [],
-      annotations: [],
-      trends: [],
-    });
+    const snapshot = sampleSnapshot();
     const key = "reports/version-2/custom-visualization.json";
     s3Mock.on(GetObjectCommand).callsFake(() => ({
       Body: {

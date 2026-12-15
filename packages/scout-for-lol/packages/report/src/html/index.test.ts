@@ -1,6 +1,8 @@
 import {
+  type Champion,
   type CompletedMatch,
   DiscordAccountIdSchema,
+  getExampleMatch,
   LeaguePuuidSchema,
 } from "@scout-for-lol/data";
 import {
@@ -8,253 +10,66 @@ import {
   standardReportHeight,
   svgToPng,
 } from "#src/html/index.tsx";
+import { hashSvg } from "#src/html/shared/test-fixtures.ts";
 import { expect, test, vi } from "vitest";
 
 // Each case performs a full Satori + resvg render. Whole-repo verification
 // deliberately runs packages concurrently, so cold renders need CI headroom.
 vi.setConfig({ testTimeout: 30_000 });
 
-function hashSvg(svg: string): string {
-  const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(svg);
-  return hasher.digest("hex");
-}
-
-function createChampion(params: {
-  riotIdGameName: string;
-  championName: string;
-  kills: number;
-  deaths: number;
-  assists: number;
-  items: number[];
-  spells: number[];
-  lane?: "top" | "jungle" | "middle" | "adc" | "support";
-  creepScore: number;
-  visionScore: number;
-  damage: number;
-  gold: number;
-  level: number;
-}) {
-  return {
-    riotIdGameName: params.riotIdGameName,
-    championName: params.championName,
-    kills: params.kills,
-    deaths: params.deaths,
-    assists: params.assists,
-    items: params.items,
-    spells: params.spells,
-    runes: [
-      // Keystone + 3 primary runes (Dark Harvest + domination tree)
-      {
-        id: 8128,
-        name: "Dark Harvest",
-        description:
-          "Damaging a champion below 50% health deals adaptive damage",
-      },
-      {
-        id: 8126,
-        name: "Cheap Shot",
-        description:
-          "Deal bonus true damage to champions with impaired movement",
-      },
-      {
-        id: 8138,
-        name: "Eyeball Collection",
-        description: "Collect eyeballs for champion takedowns",
-      },
-      {
-        id: 8135,
-        name: "Treasure Hunter",
-        description: "Gain gold for unique champion takedowns",
-      },
-      // 2 secondary runes (from another tree)
-      {
-        id: 8345,
-        name: "Biscuit Delivery",
-        description: "Gain a biscuit every 2 min",
-      },
-      {
-        id: 8347,
-        name: "Cosmic Insight",
-        description: "Gain CDR for summoner spells and items",
-      },
-    ],
-    lane: params.lane,
-    creepScore: params.creepScore,
-    visionScore: params.visionScore,
-    damage: params.damage,
-    gold: params.gold,
-    level: params.level,
-  };
-}
-
-function getBlueTeam() {
-  return [
-    createChampion({
-      riotIdGameName: "Mr Spaghetti",
-      championName: "Aatrox",
-      kills: 8,
-      deaths: 9,
-      assists: 4,
-      items: [1031, 0, 3047, 3814, 6691, 6694, 3364],
-      spells: [4, 12],
-      lane: "top",
-      creepScore: 180,
-      visionScore: 19,
-      damage: 18_645,
-      gold: 12_053,
-      level: 16,
-    }),
-    createChampion({
-      riotIdGameName: "zainji",
-      championName: "Nocturne",
-      kills: 9,
-      deaths: 8,
-      assists: 10,
-      items: [1031, 6631, 3133, 3156, 3047, 3071, 3363],
-      spells: [4, 11],
-      lane: "jungle",
-      creepScore: 188,
-      visionScore: 21,
-      damage: 22_737,
-      gold: 13_930,
-      level: 15,
-    }),
-    createChampion({
-      riotIdGameName: "Neeeeeeelson",
-      championName: "Akali",
-      kills: 8,
-      deaths: 2,
-      assists: 11,
-      items: [3089, 3111, 3152, 2055, 1082, 4645, 3364],
-      spells: [12, 4],
-      lane: "middle",
-      creepScore: 215,
-      visionScore: 27,
-      damage: 23_266,
-      gold: 12_686,
-      level: 16,
-    }),
-    createChampion({
-      riotIdGameName: "aaronchou",
-      championName: "Zeri",
-      kills: 7,
-      deaths: 10,
-      assists: 9,
-      items: [1055, 3006, 3095, 6675, 3046, 3035, 3363],
-      spells: [7, 4],
-      lane: "adc",
-      creepScore: 202,
-      visionScore: 16,
-      damage: 25_720,
-      gold: 12_583,
-      level: 14,
-    }),
-    createChampion({
-      riotIdGameName: "hellorandom",
-      championName: "Lulu",
-      kills: 1,
-      deaths: 4,
-      assists: 18,
-      items: [3853, 3222, 2055, 3158, 3012, 6620, 3364],
-      spells: [14, 4],
-      lane: "support",
-      creepScore: 23,
-      visionScore: 42,
-      damage: 8947,
-      gold: 7665,
-      level: 13,
-    }),
-  ];
-}
-
-function getRedTeam() {
-  return [
-    createChampion({
-      riotIdGameName: "how2smo",
-      championName: "Garen",
-      kills: 16,
-      deaths: 7,
-      assists: 1,
-      items: [3078, 3181, 3046, 3071, 3035, 3006, 3340],
-      spells: [14, 4],
-      lane: "top",
-      creepScore: 219,
-      visionScore: 25,
-      damage: 29_663,
-      gold: 17_426,
-      level: 18,
-    }),
-    createChampion({
-      riotIdGameName: "Oroulerd",
-      championName: "Zac",
-      kills: 0,
-      deaths: 7,
-      assists: 10,
-      items: [6665, 2055, 3047, 1033, 3068, 0, 3364],
-      spells: [11, 4],
-      lane: "jungle",
-      creepScore: 134,
-      visionScore: 32,
-      damage: 10_916,
-      gold: 9051,
-      level: 14,
-    }),
-    createChampion({
-      riotIdGameName: "suggsyman",
-      championName: "Viktor",
-      kills: 4,
-      deaths: 7,
-      assists: 4,
-      items: [1056, 6653, 3020, 4645, 3135, 0, 3340],
-      spells: [12, 4],
-      lane: "middle",
-      creepScore: 193,
-      visionScore: 21,
-      damage: 15_943,
-      gold: 11_613,
-      level: 15,
-    }),
-    createChampion({
-      riotIdGameName: "zombie villager",
-      championName: "Yasuo",
-      kills: 9,
-      deaths: 7,
-      assists: 8,
-      items: [3026, 3031, 0, 6672, 6673, 3006, 3363],
-      spells: [3, 4],
-      lane: "adc",
-      creepScore: 247,
-      visionScore: 23,
-      damage: 24_510,
-      gold: 15_965,
-      level: 16,
-    }),
-    createChampion({
-      riotIdGameName: "sjerred",
-      championName: "Xerath",
-      kills: 4,
-      deaths: 5,
-      assists: 15,
-      items: [3853, 4645, 6653, 1052, 3020, 1058, 3364],
-      spells: [12, 4],
-      lane: "support",
-      creepScore: 38,
-      visionScore: 67,
-      damage: 24_395,
-      gold: 10_759,
-      level: 14,
-    }),
-  ];
-}
+const TEST_RUNES = [
+  // Keystone + 3 primary runes (Dark Harvest + domination tree)
+  {
+    id: 8128,
+    name: "Dark Harvest",
+    description: "Damaging a champion below 50% health deals adaptive damage",
+  },
+  {
+    id: 8126,
+    name: "Cheap Shot",
+    description: "Deal bonus true damage to champions with impaired movement",
+  },
+  {
+    id: 8138,
+    name: "Eyeball Collection",
+    description: "Collect eyeballs for champion takedowns",
+  },
+  {
+    id: 8135,
+    name: "Treasure Hunter",
+    description: "Gain gold for unique champion takedowns",
+  },
+  // 2 secondary runes (from another tree)
+  {
+    id: 8345,
+    name: "Biscuit Delivery",
+    description: "Gain a biscuit every 2 min",
+  },
+  {
+    id: 8347,
+    name: "Cosmic Insight",
+    description: "Gain CDR for summoner spells and items",
+  },
+];
 
 function getMatch(): CompletedMatch {
-  const blueTeam = getBlueTeam();
-  const redTeam = getRedTeam();
+  const example = getExampleMatch("unranked");
+  if (example.queueType === "arena") {
+    throw new Error("Expected CompletedMatch from getExampleMatch('unranked')");
+  }
+  const blueTeam = example.teams.blue.map((champion) => ({
+    ...champion,
+    runes: [...TEST_RUNES],
+  }));
+  const redTeam = example.teams.red.map((champion) => ({
+    ...champion,
+    runes: [...TEST_RUNES],
+  }));
   const playerChampion = blueTeam[0];
   const laneOpponent = redTeam[0];
+  const basePlayer = example.players[0];
 
-  if (!playerChampion || !laneOpponent) {
+  if (!playerChampion || !laneOpponent || !basePlayer) {
     throw new Error("Teams must have at least one player");
   }
 
@@ -263,52 +78,31 @@ function getMatch(): CompletedMatch {
     // Ranked solo/flex routes to the new ranked-banner / ranked-square
     // designs, which have their own integration tests under
     // ranked-banner/ and ranked-square/.
-    queueType: "draft pick",
+    ...example,
     players: [
       {
-        playerConfig: {
-          alias: "name",
-          league: {
-            leagueAccount: {
-              puuid: LeaguePuuidSchema.parse(
-                "XtEsV464OFaO3c0_q9REa6wYF0HpC2LK4laLnyM7WhfAVeuDz9biieJ5ZRD049AUCBjLjyBeeezTaw",
-              ),
-              region: "AMERICA_NORTH",
-            },
-          },
-          discordAccount: {
-            id: DiscordAccountIdSchema.parse("12345678901234567"),
-          },
-        },
-        rankBeforeMatch: {
-          division: 4,
-          tier: "gold",
-          lp: 90,
-          wins: 10,
-          losses: 20,
-        },
-        rankAfterMatch: {
-          division: 3,
-          tier: "gold",
-          lp: 0,
-          wins: 50,
-          losses: 30,
-        },
-        wins: 10,
-        losses: 20,
+        ...basePlayer,
         champion: playerChampion,
-        outcome: "Defeat",
-        team: "blue",
-        lane: "top" as const,
         laneOpponent,
       },
     ],
-    durationInSeconds: 1851,
     teams: {
       blue: blueTeam,
       red: redTeam,
     },
   };
+}
+
+function zeroOutChampion(player: Champion): void {
+  player.kills = 0;
+  player.deaths = 0;
+  player.assists = 0;
+  player.items = [0, 0, 0, 0, 0, 0, 0];
+  player.creepScore = 0;
+  player.visionScore = 0;
+  player.damage = 0;
+  player.gold = 0;
+  player.level = 0;
 }
 
 test("sanity check", async () => {
@@ -369,38 +163,14 @@ test("all fields zeroed out test", async () => {
     player.wins = 0;
     player.losses = 0;
 
-    player.champion.kills = 0;
-    player.champion.deaths = 0;
-    player.champion.assists = 0;
-    player.champion.items = [0, 0, 0, 0, 0, 0, 0];
-    player.champion.creepScore = 0;
-    player.champion.visionScore = 0;
-    player.champion.damage = 0;
-    player.champion.gold = 0;
-    player.champion.level = 0;
+    zeroOutChampion(player.champion);
   });
-  matchZeroedOut.teams.blue.forEach((player) => {
-    player.kills = 0;
-    player.deaths = 0;
-    player.assists = 0;
-    player.items = [0, 0, 0, 0, 0, 0, 0];
-    player.creepScore = 0;
-    player.visionScore = 0;
-    player.damage = 0;
-    player.gold = 0;
-    player.level = 0;
-  });
-  matchZeroedOut.teams.red.forEach((player) => {
-    player.kills = 0;
-    player.deaths = 0;
-    player.assists = 0;
-    player.items = [0, 0, 0, 0, 0, 0, 0];
-    player.creepScore = 0;
-    player.visionScore = 0;
-    player.damage = 0;
-    player.gold = 0;
-    player.level = 0;
-  });
+  for (const player of [
+    ...matchZeroedOut.teams.blue,
+    ...matchZeroedOut.teams.red,
+  ]) {
+    zeroOutChampion(player);
+  }
 
   const svg = await matchToSvg(matchZeroedOut);
   const png = await svgToPng(svg);
@@ -743,41 +513,11 @@ test("multiple players with promotion and demotion test", async () => {
     },
     wins: 30,
     losses: 35,
-    champion: {
-      riotIdGameName: "zainji",
-      championName: "Nocturne",
-      kills: 9,
-      deaths: 8,
-      assists: 10,
-      items: [1031, 6631, 3133, 3156, 3047, 3071, 3363],
-      spells: [4, 11],
-      runes: [],
-      lane: "jungle",
-      creepScore: 188,
-      visionScore: 21,
-      damage: 22_737,
-      gold: 13_930,
-      level: 15,
-    },
+    champion: { ...match.teams.blue[1]!, runes: [] },
     outcome: "Defeat",
     team: "blue",
     lane: "jungle",
-    laneOpponent: {
-      riotIdGameName: "Oroulerd",
-      championName: "Zac",
-      kills: 0,
-      deaths: 7,
-      assists: 10,
-      items: [6665, 2055, 3047, 1033, 3068, 0, 3364],
-      spells: [11, 4],
-      runes: [],
-      lane: "jungle",
-      creepScore: 134,
-      visionScore: 32,
-      damage: 10_916,
-      gold: 9051,
-      level: 14,
-    },
+    laneOpponent: { ...match.teams.red[1]!, runes: [] },
   });
 
   // Third player (mid) - no rank before (first tracked game in this queue)
@@ -806,41 +546,11 @@ test("multiple players with promotion and demotion test", async () => {
     },
     wins: 5,
     losses: 5,
-    champion: {
-      riotIdGameName: "Neeeeeeelson",
-      championName: "Akali",
-      kills: 8,
-      deaths: 2,
-      assists: 11,
-      items: [3089, 3111, 3152, 2055, 1082, 4645, 3364],
-      spells: [12, 4],
-      runes: [],
-      lane: "middle",
-      creepScore: 215,
-      visionScore: 27,
-      damage: 23_266,
-      gold: 12_686,
-      level: 16,
-    },
+    champion: { ...match.teams.blue[2]!, runes: [] },
     outcome: "Victory",
     team: "blue",
     lane: "middle",
-    laneOpponent: {
-      riotIdGameName: "suggsyman",
-      championName: "Viktor",
-      kills: 4,
-      deaths: 7,
-      assists: 4,
-      items: [1056, 6653, 3020, 4645, 3135, 0, 3340],
-      spells: [12, 4],
-      runes: [],
-      lane: "middle",
-      creepScore: 193,
-      visionScore: 21,
-      damage: 15_943,
-      gold: 11_613,
-      level: 15,
-    },
+    laneOpponent: { ...match.teams.red[2]!, runes: [] },
   });
 
   const svg = await matchToSvg(match);

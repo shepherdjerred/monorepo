@@ -17,12 +17,10 @@ import {
   formatRankedLabel,
   resolveMentionCount,
 } from "#src/reports/mention-format.ts";
-import {
-  chartSeries,
-  columnDisplay,
-} from "#src/reports/report-chart-values.ts";
+import { columnDisplay } from "#src/reports/report-chart-values.ts";
 import { renderLegacyAnalyticsImage } from "#src/reports/output-analytics.ts";
 import {
+  cartesianSeriesOptions,
   chartBase,
   chartRows,
   requireFirst,
@@ -315,13 +313,7 @@ function renderBarChart(
   const data = analyticsChartToImage({
     ...chartBase(render, title),
     chartType: "bar",
-    categories: rows.map((row) => row.label),
-    series: chartSeries(plan, rows, columns),
-    yAxisLabel: render.options.yAxisLabel ?? display.label,
-    valueSuffix: display.percent ? "%" : "",
-    ...(render.options.xAxisLabel === undefined
-      ? {}
-      : { xAxisLabel: render.options.xAxisLabel }),
+    ...cartesianSeriesOptions({ plan, rows, columns, display, render }),
     ...(render.options.orientation === undefined
       ? {}
       : { orientation: render.options.orientation }),
@@ -340,13 +332,7 @@ function renderLineChart(
   const data = analyticsChartToImage({
     ...chartBase(render, title),
     chartType: "line",
-    categories: rows.map((row) => row.label),
-    series: chartSeries(plan, rows, columns),
-    yAxisLabel: render.options.yAxisLabel ?? display.label,
-    valueSuffix: display.percent ? "%" : "",
-    ...(render.options.xAxisLabel === undefined
-      ? {}
-      : { xAxisLabel: render.options.xAxisLabel }),
+    ...cartesianSeriesOptions({ plan, rows, columns, display, render }),
     ...(render.options.smooth === undefined
       ? {}
       : { smooth: render.options.smooth }),

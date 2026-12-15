@@ -8,9 +8,15 @@ import {
   VERIFIED_ROOT_RELEASE_ANNOTATION,
 } from "@shepherdjerred/ops-model/argocd-release-receipt.ts";
 import {
+  operationForRootSyncRequest,
+  RootSyncRequestSchema,
   runArgocdCommand,
-  SyncInfoEntrySchema,
+  serveAppsReleaseRoutes,
+  serveFakeArgo,
+  stagedAdmissionPolicy,
+  StagedRepositoryApplication,
   SyncRequestSchema,
+  WorkerApplicationResource,
 } from "./argocd-script-support.ts";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dir, "../../..");
@@ -237,48 +243,6 @@ function runRootFinalization(origin: string) {
   );
 }
 
-const RootSyncRequestSchema = z.object({
-  infos: z.array(SyncInfoEntrySchema),
-  prune: z.boolean(),
-  revision: z.string().optional(),
-  source: z
-    .object({
-      chart: z.string(),
-      repoURL: z.string(),
-      targetRevision: z.string(),
-    })
-    .optional(),
-  syncOptions: z.array(z.string()).optional(),
-});
-
-function operationForRootSyncRequest(
-  request: unknown,
-): Record<string, unknown> {
-  const syncRequest = RootSyncRequestSchema.parse(request);
-  return {
-    info: syncRequest.infos,
-    initiatedBy: { username: "woodpecker" },
-    sync: {
-      prune: syncRequest.prune,
-      ...(syncRequest.revision === undefined
-        ? {}
-        : { revision: syncRequest.revision }),
-      ...(syncRequest.source === undefined
-        ? {}
-        : { source: syncRequest.source }),
-      ...(syncRequest.syncOptions === undefined
-        ? {}
-        : { syncOptions: syncRequest.syncOptions }),
-    },
-  };
-}
-
-const WorkerApplicationResource = {
-  group: "argoproj.io",
-  kind: "Application",
-  name: "worker",
-};
-
 const RootApplicationResource = {
   group: "argoproj.io",
   kind: "Application",
@@ -303,31 +267,7 @@ const StagedRootApplication = JSON.stringify({
   },
 });
 
-const StagedRepositoryApplication = JSON.stringify({
-  apiVersion: "argoproj.io/v1alpha1",
-  kind: "Application",
-  metadata: { name: "worker" },
-  spec: {
-    source: {
-      repoURL: "https://charts.tailnet-1a49.ts.net",
-      chart: "worker",
-      targetRevision: "2.0.0-43",
-    },
-    syncPolicy: {
-      automated: { enabled: false, prune: true, selfHeal: true },
-    },
-  },
-});
-
-const StagedAdmissionPolicy = JSON.stringify({
-  apiVersion: "admissionregistration.k8s.io/v1",
-  kind: "ValidatingAdmissionPolicy",
-  metadata: {
-    name: "pvc-backup-policy.sjer.red",
-    annotations: { "argocd.argoproj.io/sync-wave": "1" },
-  },
-  spec: { failurePolicy: "Fail" },
-});
+const StagedAdmissionPolicy = stagedAdmissionPolicy();
 
 const StagedExternalApplication = JSON.stringify({
   apiVersion: "argoproj.io/v1alpha1",
@@ -529,90 +469,69 @@ test.each([false, true])(
         sync: { prune: true, revision: "2.0.0-43", resources: [removedRule] },
       };
     }
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      async fetch(request) {
-        const url = new URL(request.url);
-        if (url.pathname === "/api/charts/apps") {
-          return Response.json([
-            {
-              version: "2.0.0-43",
-              urls: ["charts/apps-2.0.0-43.tgz"],
-              digest: "a".repeat(64),
+    const server = serveFakeArgo(async (request, url) => {
+      const releaseRoute = serveAppsReleaseRoutes(request, url, {
+        version: "2.0.0-43",
+        manifests: [
+          StagedRootApplication,
+          StagedRepositoryApplication,
+          StagedExternalApplication,
+          StagedAdmissionPolicy,
+        ],
+        onManifestsRequest(revision) {
+          expect(revision).toBe("2.0.0-43");
+        },
+      });
+      if (releaseRoute !== null) return releaseRoute;
+      if (
+        request.method === "GET" &&
+        url.pathname === `/api/v1/applications/${removedApplication}`
+      ) {
+        return Response.json({
+          metadata: {
+            annotations: {
+              "ci.sjer.red/application-lifecycle": "cascade",
             },
-          ]);
-        }
-        if (
-          request.method === "GET" &&
-          url.pathname === "/api/v1/applications/apps/manifests"
-        ) {
-          expect(url.searchParams.get("revision")).toBe("2.0.0-43");
-          return Response.json({
-            manifests: [
-              StagedRootApplication,
-              StagedRepositoryApplication,
-              StagedExternalApplication,
-              StagedAdmissionPolicy,
-            ],
-          });
-        }
-        if (
-          request.method === "GET" &&
-          url.pathname === `/api/v1/applications/${removedApplication}`
-        ) {
-          return Response.json({
-            metadata: {
-              annotations: {
-                "ci.sjer.red/application-lifecycle": "cascade",
-              },
-              finalizers: ["resources-finalizer.argocd.argoproj.io"],
-            },
-          });
-        }
-        if (
-          request.method === "POST" &&
-          url.pathname === "/api/v1/applications/apps/sync"
-        ) {
-          activeRequest = await request.json();
-          syncBodies.push(activeRequest);
-          requestedOperation = buildSyncOperation(activeRequest);
-          return Response.json({ operation: requestedOperation });
-        }
-        if (
-          request.method === "DELETE" &&
-          url.pathname === "/api/v1/applications/apps/operation"
-        ) {
-          deleteRequests += 1;
-          if (isSelectedPruneRequest(activeRequest)) removedRulePruned = true;
-          activeRequest = undefined;
-          requestedOperation = undefined;
-          return Response.json({});
-        }
-        if (
-          request.method === "GET" &&
-          url.pathname === "/api/v1/applications/apps"
-        ) {
-          return rootPruneObservation({
-            activeRequest,
-            requestedOperation,
-            removedRulePruned,
-            removedRule,
-            removedApplication,
-            reads,
-          });
-        }
-        return new Response("not found", { status: 404 });
-      },
+            finalizers: ["resources-finalizer.argocd.argoproj.io"],
+          },
+        });
+      }
+      if (
+        request.method === "POST" &&
+        url.pathname === "/api/v1/applications/apps/sync"
+      ) {
+        activeRequest = await request.json();
+        syncBodies.push(activeRequest);
+        requestedOperation = buildSyncOperation(activeRequest);
+        return Response.json({ operation: requestedOperation });
+      }
+      if (
+        request.method === "DELETE" &&
+        url.pathname === "/api/v1/applications/apps/operation"
+      ) {
+        deleteRequests += 1;
+        if (isSelectedPruneRequest(activeRequest)) removedRulePruned = true;
+        activeRequest = undefined;
+        requestedOperation = undefined;
+        return Response.json({});
+      }
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v1/applications/apps"
+      ) {
+        return rootPruneObservation({
+          activeRequest,
+          requestedOperation,
+          removedRulePruned,
+          removedRule,
+          removedApplication,
+          reads,
+        });
+      }
+      return new Response("not found", { status: 404 });
     });
 
-    try {
-      const { exitCode, stdout, stderr } = await runRootFinalization(
-        server.url.origin,
-      );
-
-      expect(exitCode).toBe(0);
-      expect(stderr).toBe("");
+    await runCleanRootFinalization(server, (stdout) => {
       expect(stdout).toContain("finalize-root-release: apps at 2.0.0-43");
       expect(stdout).toContain("syncing exact root batch 1/3 (2 resources)");
       expect(stdout).toContain("syncing exact root batch 2/3 (1 resources)");
@@ -674,11 +593,25 @@ test.each([false, true])(
         .parse(syncBodies.at(-1));
       expect(rawPruneRequest["resources"]).toBeUndefined();
       expect(rawPruneRequest["manifests"]).toBeUndefined();
-    } finally {
-      await server.stop(true);
-    }
+    });
   },
 );
+
+async function runCleanRootFinalization(
+  server: ReturnType<typeof serveFakeArgo>,
+  assert: (stdout: string) => void,
+): Promise<void> {
+  try {
+    const { exitCode, stdout, stderr } = await runRootFinalization(
+      server.url.origin,
+    );
+    expect(exitCode).toBe(0);
+    expect(stderr).toBe("");
+    assert(stdout);
+  } finally {
+    await server.stop(true);
+  }
+}
 
 // A cluster-scoped selector has two equally valid spellings on the wire: Argo
 // may omit `namespace` or send it empty. Both name the same target, so adoption
@@ -706,101 +639,76 @@ for (const clusterScoped of [
       operationForSyncRequest(activeBatchRequest);
     let deleteRequests = 0;
     let syncPosts = 0;
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      async fetch(request) {
-        const url = new URL(request.url);
-        if (url.pathname === "/api/charts/apps") {
-          return Response.json([
-            {
-              version: "2.0.0-43",
-              urls: ["charts/apps-2.0.0-43.tgz"],
-              digest: "a".repeat(64),
-            },
-          ]);
+    const server = serveFakeArgo(async (request, url) => {
+      const releaseRoute = serveAppsReleaseRoutes(request, url, {
+        version: "2.0.0-43",
+        manifests: [
+          StagedRootApplication,
+          StagedRepositoryApplication,
+          StagedExternalApplication,
+          StagedAdmissionPolicy,
+        ],
+      });
+      if (releaseRoute !== null) return releaseRoute;
+      if (
+        request.method === "POST" &&
+        url.pathname === "/api/v1/applications/apps/sync"
+      ) {
+        syncPosts += 1;
+        activeRequest = await request.json();
+        requestedOperation = operationForRootSyncRequest(activeRequest);
+        return Response.json({ operation: requestedOperation });
+      }
+      if (
+        request.method === "DELETE" &&
+        url.pathname === "/api/v1/applications/apps/operation"
+      ) {
+        deleteRequests += 1;
+        activeRequest = undefined;
+        requestedOperation = undefined;
+        return Response.json({});
+      }
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v1/applications/apps"
+      ) {
+        if (activeRequest === undefined || requestedOperation === undefined) {
+          return Response.json({ status: { resources: [] } });
         }
-        if (
-          request.method === "GET" &&
-          url.pathname === "/api/v1/applications/apps/manifests"
-        ) {
-          return Response.json({
-            manifests: [
-              StagedRootApplication,
-              StagedRepositoryApplication,
-              StagedExternalApplication,
-              StagedAdmissionPolicy,
-            ],
-          });
-        }
-        if (
-          request.method === "POST" &&
-          url.pathname === "/api/v1/applications/apps/sync"
-        ) {
-          syncPosts += 1;
-          activeRequest = await request.json();
-          requestedOperation = operationForRootSyncRequest(activeRequest);
-          return Response.json({ operation: requestedOperation });
-        }
-        if (
-          request.method === "DELETE" &&
-          url.pathname === "/api/v1/applications/apps/operation"
-        ) {
-          deleteRequests += 1;
-          activeRequest = undefined;
-          requestedOperation = undefined;
-          return Response.json({});
-        }
-        if (
-          request.method === "GET" &&
-          url.pathname === "/api/v1/applications/apps"
-        ) {
-          if (activeRequest === undefined || requestedOperation === undefined) {
-            return Response.json({ status: { resources: [] } });
-          }
-          const manifestRequest = SyncRequestSchema.safeParse(activeRequest);
-          return Response.json({
-            operation: requestedOperation,
-            status: {
-              resources: [],
-              operationState: {
-                phase: "Running",
-                startedAt: new Date().toISOString(),
-                operation: requestedOperation,
-                syncResult: {
-                  revision: "2.0.0-43",
-                  resources: manifestRequest.success
-                    ? manifestRequest.data.resources.map((resource) => ({
-                        ...resource,
-                        status: "Synced",
-                      }))
-                    : [
-                        { ...RootApplicationResource, status: "Synced" },
-                        { ...WorkerApplicationResource, status: "Synced" },
-                      ],
-                },
+        const manifestRequest = SyncRequestSchema.safeParse(activeRequest);
+        return Response.json({
+          operation: requestedOperation,
+          status: {
+            resources: [],
+            operationState: {
+              phase: "Running",
+              startedAt: new Date().toISOString(),
+              operation: requestedOperation,
+              syncResult: {
+                revision: "2.0.0-43",
+                resources: manifestRequest.success
+                  ? manifestRequest.data.resources.map((resource) => ({
+                      ...resource,
+                      status: "Synced",
+                    }))
+                  : [
+                      { ...RootApplicationResource, status: "Synced" },
+                      { ...WorkerApplicationResource, status: "Synced" },
+                    ],
               },
             },
-          });
-        }
-        return new Response("not found", { status: 404 });
-      },
+          },
+        });
+      }
+      return new Response("not found", { status: 404 });
     });
 
-    try {
-      const { exitCode, stdout, stderr } = await runRootFinalization(
-        server.url.origin,
-      );
-
-      expect(exitCode).toBe(0);
-      expect(stderr).toBe("");
+    await runCleanRootFinalization(server, (stdout) => {
       expect(stdout).toContain("adopting exact root batch 3/3 (1 resources)");
       expect(stdout).not.toContain("syncing exact root batch 1/2");
       expect(syncPosts).toBe(1);
       expect(deleteRequests).toBe(2);
-    } finally {
-      await server.stop(true);
-    }
+    });
   });
 }
 
@@ -826,90 +734,75 @@ test("root release finalization adopts the exact active prune without another PO
   let live = true;
   let deleteRequests = 0;
   let syncPosts = 0;
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps") {
-        return Response.json([
-          {
-            version: "2.0.0-43",
-            urls: ["charts/apps-2.0.0-43.tgz"],
-            digest: "a".repeat(64),
+  const server = serveFakeArgo(async (request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-43",
+      manifests: [StagedRootApplication],
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    if (
+      request.method === "POST" &&
+      url.pathname === "/api/v1/applications/apps/sync"
+    ) {
+      syncPosts += 1;
+      return Response.json({});
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/api/v1/applications/${postPruneCandidate}`
+    ) {
+      return Response.json({
+        metadata: {
+          annotations: {
+            "ci.sjer.red/application-lifecycle": "cascade",
           },
-        ]);
+          finalizers: ["resources-finalizer.argocd.argoproj.io"],
+        },
+      });
+    }
+    if (
+      request.method === "DELETE" &&
+      url.pathname === "/api/v1/applications/apps/operation"
+    ) {
+      deleteRequests += 1;
+      live = false;
+      return Response.json({});
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/api/v1/applications/apps"
+    ) {
+      if (!live) {
+        return Response.json({ status: { resources: [] } });
       }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      ) {
-        return Response.json({ manifests: [StagedRootApplication] });
-      }
-      if (
-        request.method === "POST" &&
-        url.pathname === "/api/v1/applications/apps/sync"
-      ) {
-        syncPosts += 1;
-        return Response.json({});
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === `/api/v1/applications/${postPruneCandidate}`
-      ) {
-        return Response.json({
-          metadata: {
-            annotations: {
-              "ci.sjer.red/application-lifecycle": "cascade",
+      const currentOperation = marked ? activeOperation : unmarkedOperation;
+      return Response.json({
+        operation: currentOperation,
+        spec: {
+          source: RootApplicationSource,
+          syncPolicy: { syncOptions: ["CreateNamespace=true"] },
+        },
+        status: {
+          resources: [
+            {
+              group: "argoproj.io",
+              kind: "Application",
+              name: postPruneCandidate,
             },
-            finalizers: ["resources-finalizer.argocd.argoproj.io"],
-          },
-        });
-      }
-      if (
-        request.method === "DELETE" &&
-        url.pathname === "/api/v1/applications/apps/operation"
-      ) {
-        deleteRequests += 1;
-        live = false;
-        return Response.json({});
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps"
-      ) {
-        if (!live) {
-          return Response.json({ status: { resources: [] } });
-        }
-        const currentOperation = marked ? activeOperation : unmarkedOperation;
-        return Response.json({
-          operation: currentOperation,
-          spec: {
-            source: RootApplicationSource,
-            syncPolicy: { syncOptions: ["CreateNamespace=true"] },
-          },
-          status: {
-            resources: [
-              {
-                group: "argoproj.io",
-                kind: "Application",
-                name: postPruneCandidate,
-              },
-            ],
-            operationState: {
-              phase: "Running",
-              startedAt: new Date().toISOString(),
-              operation: currentOperation,
-              syncResult: {
-                revision: "2.0.0-43",
-                resources: [{ ...RootApplicationResource, status: "Synced" }],
-              },
+          ],
+          operationState: {
+            phase: "Running",
+            startedAt: new Date().toISOString(),
+            operation: currentOperation,
+            syncResult: {
+              revision: "2.0.0-43",
+              resources: [{ ...RootApplicationResource, status: "Synced" }],
             },
           },
-        });
-      }
-      return new Response("not found", { status: 404 });
-    },
+        },
+      });
+    }
+    return new Response("not found", { status: 404 });
   });
 
   try {
@@ -970,78 +863,63 @@ test("release-root resumes at a live later phase instead of restaging", async ()
       },
     },
   });
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps") {
-        return Response.json([
-          {
-            version: "2.0.0-43",
-            urls: ["charts/apps-2.0.0-43.tgz"],
-            digest: "a".repeat(64),
-          },
-        ]);
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      ) {
-        return Response.json({ manifests: [StagedRootApplication] });
-      }
-      if (request.method === "GET" && url.pathname === "/api/v1/applications") {
-        return Response.json({ items: [] });
-      }
-      if (
-        request.method === "POST" &&
-        url.pathname === "/api/v1/applications/apps/sync"
-      ) {
-        syncPosts += 1;
-        return Response.json({});
-      }
-      if (
-        request.method === "DELETE" &&
-        url.pathname === "/api/v1/applications/apps/operation"
-      ) {
-        deleteRequests += 1;
-        live = false;
-        finishedAt = new Date().toISOString();
-        return Response.json({});
-      }
-      if (
-        request.method === "PATCH" &&
-        url.pathname === "/api/v1/applications/apps"
-      ) {
-        const body = z
-          .object({ patchType: z.literal("json"), patch: z.string() })
-          .parse(await request.json());
-        const patch = z
-          .array(
-            z.object({ op: z.string(), path: z.string(), value: z.unknown() }),
-          )
-          .parse(JSON.parse(body.patch));
-        expect(patch[0]).toEqual({
-          op: "test",
-          path: "/metadata/resourceVersion",
-          value: "42",
-        });
-        const receipt = patch.find(
-          (entry) =>
-            entry.path ===
-            "/metadata/annotations/ops.sjer.red~1verified-root-release",
-        );
-        annotations = {
-          [VERIFIED_ROOT_RELEASE_ANNOTATION]: z.string().parse(receipt?.value),
-        };
-        receiptPatches += 1;
-        return Response.json(observedApplication());
-      }
-      return request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps"
-        ? Response.json(observedApplication())
-        : new Response("not found", { status: 404 });
-    },
+  const server = serveFakeArgo(async (request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-43",
+      manifests: [StagedRootApplication],
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    if (request.method === "GET" && url.pathname === "/api/v1/applications") {
+      return Response.json({ items: [] });
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === "/api/v1/applications/apps/sync"
+    ) {
+      syncPosts += 1;
+      return Response.json({});
+    }
+    if (
+      request.method === "DELETE" &&
+      url.pathname === "/api/v1/applications/apps/operation"
+    ) {
+      deleteRequests += 1;
+      live = false;
+      finishedAt = new Date().toISOString();
+      return Response.json({});
+    }
+    if (
+      request.method === "PATCH" &&
+      url.pathname === "/api/v1/applications/apps"
+    ) {
+      const body = z
+        .object({ patchType: z.literal("json"), patch: z.string() })
+        .parse(await request.json());
+      const patch = z
+        .array(
+          z.object({ op: z.string(), path: z.string(), value: z.unknown() }),
+        )
+        .parse(JSON.parse(body.patch));
+      expect(patch[0]).toEqual({
+        op: "test",
+        path: "/metadata/resourceVersion",
+        value: "42",
+      });
+      const receipt = patch.find(
+        (entry) =>
+          entry.path ===
+          "/metadata/annotations/ops.sjer.red~1verified-root-release",
+      );
+      annotations = {
+        [VERIFIED_ROOT_RELEASE_ANNOTATION]: z.string().parse(receipt?.value),
+      };
+      receiptPatches += 1;
+      return Response.json(observedApplication());
+    }
+    return request.method === "GET" &&
+      url.pathname === "/api/v1/applications/apps"
+      ? Response.json(observedApplication())
+      : new Response("not found", { status: 404 });
   });
   const directory = await mkdtemp(path.join(tmpdir(), "argocd-resume-"));
   const expectedPath = path.join(directory, "expected.json");
@@ -1126,38 +1004,25 @@ test("a corrected forward root request may stage after a different terminal inte
     },
   };
   const posts: unknown[] = [];
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps")
-        return Response.json([
-          {
-            version: "2.0.0-43",
-            urls: ["charts/apps-2.0.0-43.tgz"],
-            digest: "a".repeat(64),
-          },
-        ]);
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      )
-        return Response.json({ manifests: [StagedRootApplication] });
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps"
-      )
-        return Response.json(root);
-      if (
-        request.method === "POST" &&
-        url.pathname === "/api/v1/applications/apps/sync"
-      ) {
-        posts.push(await request.json());
-        return new Response("forward-stage-admitted", { status: 503 });
-      }
-      return new Response("not found", { status: 404 });
-    },
+  const server = serveFakeArgo(async (request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-43",
+      manifests: [StagedRootApplication],
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    if (
+      request.method === "GET" &&
+      url.pathname === "/api/v1/applications/apps"
+    )
+      return Response.json(root);
+    if (
+      request.method === "POST" &&
+      url.pathname === "/api/v1/applications/apps/sync"
+    ) {
+      posts.push(await request.json());
+      return new Response("forward-stage-admitted", { status: 503 });
+    }
+    return new Response("not found", { status: 404 });
   });
   const directory = await mkdtemp(path.join(tmpdir(), "argocd-forward-root-"));
   const expected = path.join(directory, "expected.json");
@@ -1222,58 +1087,41 @@ test("root release finalization refuses a batch selecting another namespace", as
     },
   };
   let syncPosts = 0;
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch(request) {
-      const url = new URL(request.url);
-      if (url.pathname === "/api/charts/apps") {
-        return Response.json([
-          {
-            version: "2.0.0-43",
-            urls: ["charts/apps-2.0.0-43.tgz"],
-            digest: "a".repeat(64),
+  const server = serveFakeArgo((request, url) => {
+    const releaseRoute = serveAppsReleaseRoutes(request, url, {
+      version: "2.0.0-43",
+      manifests: [
+        StagedRootApplication,
+        StagedRepositoryApplication,
+        StagedExternalApplication,
+        StagedAdmissionPolicy,
+      ],
+    });
+    if (releaseRoute !== null) return releaseRoute;
+    if (
+      request.method === "POST" &&
+      url.pathname === "/api/v1/applications/apps/sync"
+    ) {
+      syncPosts += 1;
+      return Response.json({});
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/api/v1/applications/apps"
+    ) {
+      return Response.json({
+        operation: activeOperation,
+        status: {
+          resources: [],
+          operationState: {
+            phase: "Running",
+            startedAt: new Date().toISOString(),
+            operation: activeOperation,
           },
-        ]);
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps/manifests"
-      ) {
-        return Response.json({
-          manifests: [
-            StagedRootApplication,
-            StagedRepositoryApplication,
-            StagedExternalApplication,
-            StagedAdmissionPolicy,
-          ],
-        });
-      }
-      if (
-        request.method === "POST" &&
-        url.pathname === "/api/v1/applications/apps/sync"
-      ) {
-        syncPosts += 1;
-        return Response.json({});
-      }
-      if (
-        request.method === "GET" &&
-        url.pathname === "/api/v1/applications/apps"
-      ) {
-        return Response.json({
-          operation: activeOperation,
-          status: {
-            resources: [],
-            operationState: {
-              phase: "Running",
-              startedAt: new Date().toISOString(),
-              operation: activeOperation,
-            },
-          },
-        });
-      }
-      return new Response("not found", { status: 404 });
-    },
+        },
+      });
+    }
+    return new Response("not found", { status: 404 });
   });
 
   try {

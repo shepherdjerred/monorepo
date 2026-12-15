@@ -1,6 +1,10 @@
 import { test, expect, vi } from "vitest";
 import { matchToSvg, svgToPng } from "#src/html/index.tsx";
-import { rankedFixture } from "#src/html/shared/test-fixtures.ts";
+import {
+  hashSvg,
+  rankedFixture,
+  writeSnapshotOutputs,
+} from "#src/html/shared/test-fixtures.ts";
 
 // Each square render is a full 4760x4760 satori pass. Under the repository's
 // parallel verification load, a cold render can take about 40 seconds, so give
@@ -9,15 +13,8 @@ import { rankedFixture } from "#src/html/shared/test-fixtures.ts";
 // next test's committed hash.
 vi.setConfig({ testTimeout: 120_000 });
 
-function hashSvg(svg: string): string {
-  const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(svg);
-  return hasher.digest("hex");
-}
-
 async function writeOutputs(name: string, svg: string, png: Uint8Array) {
-  await Bun.write(new URL(`__snapshots__/${name}.svg`, import.meta.url), svg);
-  await Bun.write(new URL(`__snapshots__/${name}.png`, import.meta.url), png);
+  await writeSnapshotOutputs(import.meta.url, name, svg, png);
 }
 
 test("square — solo victory with public champion name", async () => {

@@ -1,3 +1,7 @@
+import {
+  mulberry32,
+  mutateText,
+} from "#src/model/scoutql/parse/fuzz-test-utils.ts";
 import { describe, expect, test } from "vitest";
 import { REPORT_QUERY_MAX_LENGTH } from "#src/model/reports/report.ts";
 import {
@@ -104,18 +108,6 @@ describe("prefix truncation recovery", () => {
   });
 });
 
-// mulberry32 — tiny seeded PRNG so the fuzz corpus is reproducible.
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d_2b_79_f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
-
 describe("never-throws fuzz", () => {
   const alphabet = "'\"()*,%::<>=!#-. \nSELECTWHEREandor0123456789";
 
@@ -123,26 +115,7 @@ describe("never-throws fuzz", () => {
     const random = mulberry32(0xc0_ff_ee);
     for (const sample of SAMPLES) {
       for (let round = 0; round < 200; round++) {
-        let mutated = sample;
-        const operations = 1 + Math.floor(random() * 3);
-        for (let op = 0; op < operations; op++) {
-          const at = Math.floor(random() * (mutated.length + 1));
-          const to = Math.min(mutated.length, at + Math.floor(random() * 24));
-          const roll = random();
-          if (roll < 0.4) {
-            mutated = mutated.slice(0, at) + mutated.slice(to);
-          } else if (roll < 0.7) {
-            mutated =
-              mutated.slice(0, at) +
-              mutated.slice(at, to) +
-              mutated.slice(at, to) +
-              mutated.slice(to);
-          } else {
-            const char =
-              alphabet[Math.floor(random() * alphabet.length)] ?? "?";
-            mutated = mutated.slice(0, at) + char + mutated.slice(at);
-          }
-        }
+        const mutated = mutateText(sample, alphabet, random);
         const result = parseScoutQl(mutated);
         expect(Array.isArray(result.diagnostics)).toBe(true);
         expect(result.ast.span.start).toBe(0);

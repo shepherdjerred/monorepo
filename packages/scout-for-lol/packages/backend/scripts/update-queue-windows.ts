@@ -6,6 +6,7 @@ import {
   type QueueWindowEdit,
   type QueueWindowWarning,
 } from "@scout-for-lol/data/index.ts";
+import { optionalFlagValue, requiredFlagValue } from "./cli-flags.ts";
 import { collectQueueActivity } from "./s3/queue-activity-s3.ts";
 // riot-patch.ts is a data-package script (not part of the package's src export
 // surface), so it is referenced by path. This CLI is not in the ESLint `src`
@@ -27,29 +28,6 @@ const QUEUE_WINDOWS_PATH = new URL(
   "../../data/src/model/competitions/queue-windows.json",
   import.meta.url,
 ).pathname;
-
-function optionalFlagValue(
-  args: readonly string[],
-  flag: string,
-): string | undefined {
-  const index = args.indexOf(flag);
-  if (index === -1) {
-    return undefined;
-  }
-  const value = args[index + 1];
-  if (value === undefined || value.startsWith("--")) {
-    throw new Error(`Missing value for ${flag}`);
-  }
-  return value;
-}
-
-function requiredFlagValue(args: readonly string[], flag: string): string {
-  const value = optionalFlagValue(args, flag);
-  if (value === undefined) {
-    throw new Error(`Missing required flag ${flag}`);
-  }
-  return value;
-}
 
 const CliConfigSchema = z.strictObject({
   bucket: z.string().min(1),

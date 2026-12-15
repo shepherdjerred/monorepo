@@ -6,6 +6,7 @@ import {
 import type { CompletedMatch } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
+import { QueueHeader } from "#src/html/shared/queue-header.tsx";
 import { Splash } from "#src/html/shared/splash.tsx";
 import { GradeDiamond } from "#src/html/shared/grade-diamond.tsx";
 import { PlayerCard } from "#src/html/ranked-square/player-card.tsx";
@@ -16,11 +17,7 @@ import {
   gradeFromKda,
   heroPlayer,
 } from "#src/html/shared/grade.ts";
-import {
-  formatDuration,
-  queueLabel,
-  winningTeamOf,
-} from "#src/html/shared/format.ts";
+import { formatDuration, winningTeamOf } from "#src/html/shared/format.ts";
 import { splitSquad } from "#src/html/shared/squad-layout.ts";
 
 export const SQUARE_WIDTH = 4760;
@@ -196,21 +193,7 @@ export function RankedSquareReport({ match }: { match: CompletedMatch }) {
             position: "relative",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "2rem",
-              fontSize: "3rem",
-              letterSpacing: "0.4rem",
-              color: palette.gold[1],
-            }}
-          >
-            <span style={{ color: palette.gold[4], display: "flex" }}>◆</span>
-            <span style={{ display: "flex" }}>
-              {queueLabel(match.queueType)}
-            </span>
-          </div>
+          <QueueHeader queueType={match.queueType} />
           {rankAfter && (
             <div
               style={{

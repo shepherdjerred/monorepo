@@ -5,6 +5,7 @@ import {
 } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font, fontForText } from "@scout-for-lol/design-system/satori/fonts";
+import { QueueHeader } from "#src/html/shared/queue-header.tsx";
 import { Splash } from "#src/html/shared/splash.tsx";
 import { TierPill } from "#src/html/shared/tier-pill.tsx";
 import { GradeDiamond } from "#src/html/shared/grade-diamond.tsx";
@@ -15,11 +16,7 @@ import {
   heroPlayer,
 } from "#src/html/shared/grade.ts";
 import { SquadRow } from "#src/html/ranked-banner/squad-row.tsx";
-import {
-  formatDuration,
-  queueLabel,
-  winningTeamOf,
-} from "#src/html/shared/format.ts";
+import { winningTeamOf } from "#src/html/shared/format.ts";
 import { splitSquad } from "#src/html/shared/squad-layout.ts";
 
 export const BANNER_WIDTH = 4760;
@@ -153,25 +150,10 @@ export function RankedBannerReport({ match }: { match: CompletedMatch }) {
             width: "100%",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "2rem",
-              fontSize: "3rem",
-              letterSpacing: "0.4rem",
-              color: palette.gold[1],
-            }}
-          >
-            <span style={{ color: palette.gold[4], display: "flex" }}>◆</span>
-            <span style={{ display: "flex" }}>
-              {queueLabel(match.queueType)}
-            </span>
-            <span style={{ display: "flex", color: palette.grey[1] }}>·</span>
-            <span style={{ display: "flex", color: palette.grey[1] }}>
-              {formatDuration(match.durationInSeconds)}
-            </span>
-          </div>
+          <QueueHeader
+            queueType={match.queueType}
+            durationInSeconds={match.durationInSeconds}
+          />
           {rankAfter && (
             <TierPill
               oldRank={hero.rankBeforeMatch}

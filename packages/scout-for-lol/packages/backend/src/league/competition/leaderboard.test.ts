@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { z } from "zod";
 import { PlayerIdSchema, type PlayerId, type Rank } from "@scout-for-lol/data";
 import type { LeaderboardEntry } from "#src/league/competition/processors/types.ts";
+import {
+  assignRanks,
+  scoresAreEqual,
+} from "#src/league/competition/leaderboard-ranking.ts";
 
 // ============================================================================
 // Test Helpers
@@ -27,83 +30,6 @@ function createRankEntry(playerId: PlayerId, rank: Rank): LeaderboardEntry {
     playerName: `Player${playerId.toString()}`,
     score: rank,
   };
-}
-
-/**
- * Helper to assign ranks to entries (mirrors the actual implementation)
- */
-function assignRanks(
-  entries: LeaderboardEntry[],
-): (LeaderboardEntry & { rank: number })[] {
-  if (entries.length === 0) {
-    return [];
-  }
-
-  const ranked: (LeaderboardEntry & { rank: number })[] = [];
-  let currentRank = 1;
-
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    if (!entry) {
-      continue;
-    } // Skip if undefined
-
-    // Check for ties with previous entry
-    if (i > 0) {
-      const previousEntry = entries[i - 1];
-      if (previousEntry && !scoresAreEqual(entry.score, previousEntry.score)) {
-        // Not a tie - update rank to current position
-        currentRank = i + 1;
-      }
-      // If it's a tie, keep the same rank
-    }
-
-    ranked.push({
-      playerId: entry.playerId,
-      playerName: entry.playerName,
-      score: entry.score,
-      ...(entry.metadata !== undefined && { metadata: entry.metadata }),
-      rank: currentRank,
-    });
-  }
-
-  return ranked;
-}
-
-/**
- * Check if two scores are equal (mirrors the actual implementation)
- * Uses simplified equality check for Rank objects
- */
-function scoresAreEqual(a: number | Rank, b: number | Rank): boolean {
-  const aNumResult = z.number().safeParse(a);
-  const bNumResult = z.number().safeParse(b);
-
-  // Both are numbers
-  if (aNumResult.success && bNumResult.success) {
-    return aNumResult.data === bNumResult.data;
-  }
-
-  const RankSchema = z.object({
-    tier: z.string(),
-    division: z.number(),
-    lp: z.number(),
-    wins: z.number(),
-    losses: z.number(),
-  });
-
-  const aRankResult = RankSchema.safeParse(a);
-  const bRankResult = RankSchema.safeParse(b);
-
-  // Both are Rank objects
-  // For simplicity in tests, compare tier, division, and LP. Mixed types are
-  // never equal.
-  return (
-    aRankResult.success &&
-    bRankResult.success &&
-    aRankResult.data.tier === bRankResult.data.tier &&
-    aRankResult.data.division === bRankResult.data.division &&
-    aRankResult.data.lp === bRankResult.data.lp
-  );
 }
 
 // ============================================================================
@@ -269,70 +195,38 @@ describe("Leaderboard Ranking Logic - Rank Scores", () => {
       expect(ranked[3]).toMatchObject({ rank: 4 }); // Skip rank 3
     });
 
-    test("should differentiate between same tier but different divisions", () => {
-      const entries = [
-        createRankEntry(PlayerIdSchema.parse(1), {
+    test.each([
+      {
+        name: "should differentiate between same tier but different divisions",
+        ranks: [
+          { division: 1 as const, lp: 0 },
+          { division: 2 as const, lp: 0 },
+          { division: 3 as const, lp: 0 },
+        ],
+      },
+      {
+        name: "should differentiate between same tier/division but different LP",
+        ranks: [
+          { division: 2 as const, lp: 90 },
+          { division: 2 as const, lp: 50 },
+          { division: 2 as const, lp: 10 },
+        ],
+      },
+    ])("$name", ({ ranks }) => {
+      const entries = ranks.map(({ division, lp }, idx) =>
+        createRankEntry(PlayerIdSchema.parse(idx + 1), {
           tier: "gold",
-          division: 1,
-          lp: 0,
+          division,
+          lp,
           wins: 50,
           losses: 50,
         }),
-        createRankEntry(PlayerIdSchema.parse(2), {
-          tier: "gold",
-          division: 2,
-          lp: 0,
-          wins: 50,
-          losses: 50,
-        }),
-        createRankEntry(PlayerIdSchema.parse(3), {
-          tier: "gold",
-          division: 3,
-          lp: 0,
-          wins: 50,
-          losses: 50,
-        }),
-      ];
+      );
 
       const ranked = assignRanks(entries);
 
       expect(ranked).toHaveLength(3);
-      expect(ranked[0]).toMatchObject({ rank: 1 }); // G1 > G2
-      expect(ranked[1]).toMatchObject({ rank: 2 }); // G2 > G3
-      expect(ranked[2]).toMatchObject({ rank: 3 });
-    });
-
-    test("should differentiate between same tier/division but different LP", () => {
-      const entries = [
-        createRankEntry(PlayerIdSchema.parse(1), {
-          tier: "gold",
-          division: 2,
-          lp: 90,
-          wins: 50,
-          losses: 50,
-        }),
-        createRankEntry(PlayerIdSchema.parse(2), {
-          tier: "gold",
-          division: 2,
-          lp: 50,
-          wins: 50,
-          losses: 50,
-        }),
-        createRankEntry(PlayerIdSchema.parse(3), {
-          tier: "gold",
-          division: 2,
-          lp: 10,
-          wins: 50,
-          losses: 50,
-        }),
-      ];
-
-      const ranked = assignRanks(entries);
-
-      expect(ranked).toHaveLength(3);
-      expect(ranked[0]).toMatchObject({ rank: 1 }); // 90 LP
-      expect(ranked[1]).toMatchObject({ rank: 2 }); // 50 LP
-      expect(ranked[2]).toMatchObject({ rank: 3 }); // 10 LP
+      expect(ranked.map((entry) => entry.rank)).toEqual([1, 2, 3]);
     });
   });
 });

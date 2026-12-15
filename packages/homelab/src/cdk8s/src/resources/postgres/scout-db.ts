@@ -4,7 +4,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do.ts";
 import type { Chart } from "cdk8s";
 import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
-import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/zfs-wal-parameters.ts";
+import {
+  backedUpPostgresMetadata,
+  singleInstancePostgresParameters,
+} from "./single-instance-defaults.ts";
 
 /**
  * Per-stage Scout application database (the backend migrated off SQLite).
@@ -14,39 +17,13 @@ import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/
 export function createScoutPostgreSQLDatabase(chart: Chart, stage: Stage) {
   const name = `scout-${stage}-postgresql`;
   return new Postgresql(chart, name, {
-    metadata: {
-      name,
-      labels: {
-        "velero.io/backup": "enabled",
-        "velero.io/exclude-from-backup": "false",
-      },
-      annotations: {
-        "argocd.argoproj.io/sync-options": "Delete=false",
-      },
-    },
+    metadata: backedUpPostgresMetadata(name),
     spec: {
       numberOfInstances: 1,
       teamId: "homelab",
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
-        parameters: {
-          max_connections: "100",
-          shared_buffers: "128MB",
-          effective_cache_size: "512MB",
-          maintenance_work_mem: "32MB",
-          checkpoint_completion_target: "0.9",
-          wal_buffers: "8MB",
-          default_statistics_target: "100",
-          random_page_cost: "1.1",
-          effective_io_concurrency: "200",
-          work_mem: "4MB",
-          min_wal_size: "512MB",
-          // Shared ZFS WAL settings; see zfs-wal-parameters.ts.
-          ...ZFS_WAL_PARAMETERS,
-          log_statement: "none",
-          log_min_duration_statement: "1000",
-          password_encryption: "scram-sha-256",
-        },
+        parameters: singleInstancePostgresParameters("512MB"),
       },
       volume: {
         // The whole legacy SQLite DB was ~6Mi at cutover; 16Gi matches the

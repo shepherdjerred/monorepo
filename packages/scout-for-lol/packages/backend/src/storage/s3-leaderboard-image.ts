@@ -1,15 +1,13 @@
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import configuration from "#src/configuration.ts";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
 import { validateS3Metadata } from "#src/storage/s3-metadata.ts";
-import { z } from "zod";
-
-// Mirrors the not-found shape handled in s3-leaderboard.ts.
-const AwsS3NotFoundErrorSchema = z.object({
-  name: z.enum(["NoSuchKey", "NotFound"]),
-});
+import {
+  generateLeaderboardSnapshotKey,
+  loadS3BufferOrNull,
+} from "#src/storage/s3-helpers.ts";
 
 const logger = createLogger("storage-s3-leaderboard-image");
 
@@ -32,11 +30,7 @@ function generateSnapshotLeaderboardImageKey(
   competitionId: number,
   date: Date,
 ): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-
-  return `leaderboards/competition-${competitionId.toString()}/snapshots/${year.toString()}-${month}-${day}.png`;
+  return generateLeaderboardSnapshotKey(competitionId, date, "png");
 }
 
 /**
@@ -108,37 +102,19 @@ export async function saveLeaderboardImage(
 export async function loadLeaderboardImage(
   competitionId: number,
 ): Promise<Buffer | null> {
-  const bucket = configuration.s3BucketName;
-  if (bucket === undefined) {
-    return null;
-  }
-
-  const key = generateCurrentLeaderboardImageKey(competitionId);
-  try {
-    const client = createS3Client();
-    const response = await client.send(
-      new GetObjectCommand({ Bucket: bucket, Key: key }),
-    );
-    if (!response.Body) {
-      return null;
-    }
-    const bytes = await response.Body.transformToByteArray();
-    return Buffer.from(bytes);
-  } catch (error) {
-    const notFoundResult = AwsS3NotFoundErrorSchema.safeParse(error);
-    if (notFoundResult.success) {
-      return null;
-    }
-    logger.error(
-      `[S3LeaderboardImage] ❌ Error loading leaderboard chart for competition ${competitionId.toString()}:`,
-      error,
-    );
-    Sentry.captureException(error, {
-      tags: {
-        source: "s3-leaderboard-image-load",
-        competitionId: competitionId.toString(),
-      },
-    });
-    return null;
-  }
+  return loadS3BufferOrNull({
+    key: generateCurrentLeaderboardImageKey(competitionId),
+    onError: (error) => {
+      logger.error(
+        `[S3LeaderboardImage] ❌ Error loading leaderboard chart for competition ${competitionId.toString()}:`,
+        error,
+      );
+      Sentry.captureException(error, {
+        tags: {
+          source: "s3-leaderboard-image-load",
+          competitionId: competitionId.toString(),
+        },
+      });
+    },
+  });
 }

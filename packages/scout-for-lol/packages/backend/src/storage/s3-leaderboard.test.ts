@@ -64,27 +64,33 @@ function mockGetObjectBody(content: string) {
 // Zod Schema Validation Tests
 // ============================================================================
 
+function makeTwoPlayerLeaderboard(
+  secondScore: CachedLeaderboard["entries"][number]["score"],
+): CachedLeaderboard {
+  return {
+    version: "v1",
+    competitionId: CompetitionIdSchema.parse(123),
+    calculatedAt: new Date().toISOString(),
+    entries: [
+      {
+        playerId: PlayerIdSchema.parse(1),
+        playerName: "Player1",
+        score: 100,
+        rank: 1,
+      },
+      {
+        playerId: PlayerIdSchema.parse(2),
+        playerName: "Player2",
+        score: secondScore,
+        rank: 2,
+      },
+    ],
+  };
+}
+
 describe("CachedLeaderboard Schema Validation", () => {
   test("validates correct cached leaderboard with numeric scores", () => {
-    const validLeaderboard: CachedLeaderboard = {
-      version: "v1",
-      competitionId: CompetitionIdSchema.parse(123),
-      calculatedAt: new Date().toISOString(),
-      entries: [
-        {
-          playerId: PlayerIdSchema.parse(1),
-          playerName: "Player1",
-          score: 100,
-          rank: 1,
-        },
-        {
-          playerId: PlayerIdSchema.parse(2),
-          playerName: "Player2",
-          score: 80,
-          rank: 2,
-        },
-      ],
-    };
+    const validLeaderboard = makeTwoPlayerLeaderboard(80);
 
     const result = CachedLeaderboardSchema.safeParse(validLeaderboard);
     expect(result.success).toBe(true);
@@ -250,32 +256,14 @@ describe("CachedLeaderboard Schema Validation", () => {
   });
 
   test("handles mixed score types in different entries", () => {
-    const validLeaderboard: CachedLeaderboard = {
-      version: "v1",
-      competitionId: CompetitionIdSchema.parse(123),
-      calculatedAt: new Date().toISOString(),
-      entries: [
-        {
-          playerId: PlayerIdSchema.parse(1),
-          playerName: "Player1",
-          score: 100, // Numeric score
-          rank: 1,
-        },
-        {
-          playerId: PlayerIdSchema.parse(2),
-          playerName: "Player2",
-          score: {
-            // Rank score
-            tier: "gold",
-            division: 3,
-            lp: 50,
-            wins: 30,
-            losses: 25,
-          },
-          rank: 2,
-        },
-      ],
-    };
+    const validLeaderboard = makeTwoPlayerLeaderboard({
+      // Rank score
+      tier: "gold",
+      division: 3,
+      lp: 50,
+      wins: 30,
+      losses: 25,
+    });
 
     const result = CachedLeaderboardSchema.safeParse(validLeaderboard);
     expect(result.success).toBe(true);

@@ -308,25 +308,8 @@ describe("temporal visualization buckets", () => {
   });
 
   test("orients heatmap snapshots using the configured dimensions", () => {
-    const plan = compileScoutQl(
-      `SELECT COUNT(*) AS games FROM match_participants WHERE ${BOUND} ` +
-        "GROUP BY champion, queue " +
-        "RENDER heatmap WITH (x = queue, series = champion, value = games)",
-    );
-    const snapshot = buildVisualizationSnapshot(
-      result(plan, [
-        row({
-          label: "Ahri • solo",
-          keys: ["Ahri", "solo"],
-          values: [games(3)],
-        }),
-        row({
-          label: "Garen • flex",
-          keys: ["Garen", "flex"],
-          values: [games(2)],
-        }),
-      ]),
-      NOW,
+    const snapshot = buildChampionQueueSnapshot(
+      "RENDER heatmap WITH (x = queue, series = champion, value = games)",
     );
     expect(snapshot.series.map((series) => series.label)).toEqual([
       "solo",
@@ -339,25 +322,8 @@ describe("temporal visualization buckets", () => {
   });
 
   test("applies x and series encodings to categorical snapshots", () => {
-    const plan = compileScoutQl(
-      `SELECT COUNT(*) AS games FROM match_participants WHERE ${BOUND} ` +
-        "GROUP BY champion, queue " +
-        "RENDER bar_chart WITH (x = champion, series = queue, y = games)",
-    );
-    const snapshot = buildVisualizationSnapshot(
-      result(plan, [
-        row({
-          label: "Ahri • solo",
-          keys: ["Ahri", "solo"],
-          values: [games(3)],
-        }),
-        row({
-          label: "Garen • flex",
-          keys: ["Garen", "flex"],
-          values: [games(2)],
-        }),
-      ]),
-      NOW,
+    const snapshot = buildChampionQueueSnapshot(
+      "RENDER bar_chart WITH (x = champion, series = queue, y = games)",
     );
     expect(snapshot.series.map((series) => series.label)).toEqual([
       "solo — games",
@@ -459,3 +425,25 @@ describe("distribution snapshot shapes the renderer enforces", () => {
     ]);
   });
 });
+
+function buildChampionQueueSnapshot(renderClause: string) {
+  const plan = compileScoutQl(
+    `SELECT COUNT(*) AS games FROM match_participants WHERE ${BOUND} ` +
+      `GROUP BY champion, queue ${renderClause}`,
+  );
+  return buildVisualizationSnapshot(
+    result(plan, [
+      row({
+        label: "Ahri • solo",
+        keys: ["Ahri", "solo"],
+        values: [games(3)],
+      }),
+      row({
+        label: "Garen • flex",
+        keys: ["Garen", "flex"],
+        values: [games(2)],
+      }),
+    ]),
+    NOW,
+  );
+}

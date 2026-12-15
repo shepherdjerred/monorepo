@@ -1,9 +1,9 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import * as common from "@grafana/grafana-foundation-sdk/common";
 import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
-import * as stat from "@grafana/grafana-foundation-sdk/stat";
 import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
 import { exportDashboardWithHelmEscaping } from "@shepherdjerred/homelab/cdk8s/grafana/dashboard-export.ts";
+import { createStatPanel } from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 import { addPreMatchRow } from "./scout-dashboard-prematch-panels.ts";
 import { addScoutClientRow } from "./scout-dashboard-client-panels.ts";
 import { addApiAndCompetitionRows } from "./scout-dashboard-api-competition-rows.ts";
@@ -48,28 +48,6 @@ export function createScoutDashboard() {
   for (const variable of scoutDashboardVariables()) {
     builder.withVariable(variable);
   }
-
-  const createStatPanel = (options: {
-    title: string;
-    query: string;
-    legend: string;
-    gridPos: { x: number; y: number; w: number; h: number };
-    unit?: string;
-    graphMode?: common.BigValueGraphMode;
-  }) => {
-    return new stat.PanelBuilder()
-      .title(options.title)
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(options.query)
-          .legendFormat(options.legend),
-      )
-      .unit(options.unit ?? "short")
-      .colorMode(common.BigValueColorMode.Value)
-      .graphMode(options.graphMode ?? common.BigValueGraphMode.Area)
-      .gridPos(options.gridPos);
-  };
 
   // Row 1: Overview Stats
   builder.withRow(
@@ -142,31 +120,21 @@ export function createScoutDashboard() {
   // and shows a disconnected bot while the gateway is connected. See
   // `buildGatewayOwnerFilter`.
   builder.withPanel(
-    new stat.PanelBuilder()
-      .title("Connection Status")
-      .description(
+    createStatPanel({
+      title: "Connection Status",
+      description:
         "1 = Connected, 0 = Disconnected. Reads only the runtime role that owns the Discord gateway; pods without a shard report 0 by design and are excluded regardless of the Runtime role selection.",
-      )
-      .datasource(prometheusDatasource)
-      .withTarget(
-        new prometheus.DataqueryBuilder()
-          .expr(
-            `min by (environment) (discord_connection_status{${buildGatewayOwnerFilter()}})`,
-          )
-          .legendFormat("{{environment}}"),
-      )
-      .unit("short")
-      .colorMode(common.BigValueColorMode.Value)
-      .graphMode(common.BigValueGraphMode.None)
-      .thresholds(
-        new dashboard.ThresholdsConfigBuilder()
-          .mode(dashboard.ThresholdsMode.Absolute)
-          .steps([
-            { value: 0, color: "red" },
-            { value: 1, color: "green" },
-          ]),
-      )
-      .gridPos({ x: 20, y: 1, w: 4, h: 4 }),
+      datasource: prometheusDatasource,
+      query: `min by (environment) (discord_connection_status{${buildGatewayOwnerFilter()}})`,
+      legend: "{{environment}}",
+      unit: "short",
+      graphMode: common.BigValueGraphMode.None,
+      thresholds: [
+        { value: 0, color: "red" },
+        { value: 1, color: "green" },
+      ],
+      gridPos: { x: 20, y: 1, w: 4, h: 4 },
+    }),
   );
 
   // Row 2: Discord Metrics

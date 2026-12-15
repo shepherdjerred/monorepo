@@ -40,6 +40,10 @@ import {
   DELIVERY_ENVIRONMENT_ANNOTATION,
   TRANSITION_ROOT_IGNORE_EXPRESSIONS,
 } from "homelab/src/delivery-ownership.ts";
+import {
+  KubernetesManifestSchema,
+  KubernetesMetadataSchema,
+} from "./testing/synth-manifests.ts";
 
 /**
  * The cutover window turns transition rendering on with a one-line change.
@@ -51,14 +55,9 @@ vi.mock("./release-configuration.ts", async (importOriginal) => ({
   transitionRendering: () => true,
 }));
 
-const ManifestSchema = z.looseObject({
+const ManifestSchema = KubernetesManifestSchema.extend({
   apiVersion: z.string(),
-  kind: z.string(),
-  metadata: z.looseObject({
-    name: z.string(),
-    namespace: z.string().optional(),
-    labels: z.record(z.string(), z.string()).optional(),
-    annotations: z.record(z.string(), z.string()).optional(),
+  metadata: KubernetesMetadataSchema.extend({
     finalizers: z.array(z.string()).optional(),
   }),
   spec: z.unknown().optional(),

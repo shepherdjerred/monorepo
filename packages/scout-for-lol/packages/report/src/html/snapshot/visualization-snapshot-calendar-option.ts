@@ -1,4 +1,8 @@
-import { evidenceGames, type VisualizationSnapshot } from "@scout-for-lol/data";
+import {
+  calendarDateInTimeZone,
+  evidenceGames,
+  type VisualizationSnapshot,
+} from "@scout-for-lol/data";
 import type * as echarts from "echarts";
 import { calendarTooltipText } from "#src/html/visualization-calendar-tooltip.ts";
 import {
@@ -89,29 +93,12 @@ function emptyCalendarRange(
   const generatedAt = new Date(snapshot.generatedAt);
   if (temporal?.window.kind === "relative") {
     return [
-      calendarDateInTimezone(
+      calendarDateInTimeZone(
         new Date(generatedAt.getTime() - temporal.window.days * 86_400_000),
         temporal.timezone,
       ),
-      calendarDateInTimezone(generatedAt, temporal.timezone),
+      calendarDateInTimeZone(generatedAt, temporal.timezone),
     ];
   }
   return generatedAt.getUTCFullYear().toString();
-}
-
-function calendarDateInTimezone(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-  const year = values.get("year");
-  const month = values.get("month");
-  const day = values.get("day");
-  if (year === undefined || month === undefined || day === undefined) {
-    throw new Error(`Could not format calendar range in ${timezone}.`);
-  }
-  return `${year}-${month}-${day}`;
 }

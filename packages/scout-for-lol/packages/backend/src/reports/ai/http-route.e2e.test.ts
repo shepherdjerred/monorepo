@@ -24,7 +24,11 @@ import {
   DiscordGuildIdSchema,
   permissionKey,
 } from "@scout-for-lol/data";
-import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
+import {
+  createOfflineTrpcHarness,
+  seedOfflineUser,
+  seedServerPermissions,
+} from "#src/testing/test-trpc-caller.ts";
 import configuration, {
   resetConfigurationForTests,
 } from "#src/configuration.ts";
@@ -62,30 +66,11 @@ async function post(): Promise<Response | null> {
 }
 
 async function seedGrants(...keys: string[]): Promise<void> {
-  await trpc.prisma.serverPermission.deleteMany({});
-  if (keys.length === 0) return;
-  await trpc.prisma.serverPermission.createMany({
-    data: keys.map((permission) => ({
-      serverId: guildId,
-      discordUserId: member,
-      permission,
-      grantedBy: member,
-      grantedAt: new Date(),
-    })),
-  });
+  await seedServerPermissions(trpc.prisma, guildId, member, keys);
 }
 
 beforeAll(async () => {
-  await trpc.prisma.user.create({
-    data: {
-      discordId: member,
-      discordUsername: "ai-e2e",
-      discordAvatar: null,
-      discordAccessToken: null,
-      discordRefreshToken: null,
-      tokenExpiresAt: null,
-    },
-  });
+  await seedOfflineUser(trpc.prisma, member, "ai-e2e");
   const { jwt } = await signSession({ discordId: member });
   cookie = `scout_session=${jwt}; scout_csrf=csrf`;
 });

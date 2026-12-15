@@ -4,7 +4,11 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
-import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
+import {
+  createOfflineTrpcHarness,
+  resetSubscriptionTables,
+  seedPlayerSubscription,
+} from "#src/testing/test-trpc-caller.ts";
 
 // Offline tRPC harness: real router + audit writes, no Discord OAuth, no real
 // Discord backing. See src/testing/test-trpc-caller.ts.
@@ -16,33 +20,16 @@ const channelId = DiscordChannelIdSchema.parse("200000000000000002");
 const actorDiscordId = DiscordAccountIdSchema.parse("300000000000000002");
 
 async function seedSubscription(alias: string) {
-  const now = new Date();
-  const player = await testPrisma.player.create({
-    data: {
-      alias,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
+  return seedPlayerSubscription(testPrisma, {
+    alias,
+    guildId,
+    channelId,
+    actorDiscordId,
   });
-  await testPrisma.subscription.create({
-    data: {
-      playerId: player.id,
-      channelId,
-      serverId: guildId,
-      creatorDiscordId: actorDiscordId,
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-  return player;
 }
 
 beforeEach(async () => {
-  await testPrisma.auditLog.deleteMany();
-  await testPrisma.subscription.deleteMany();
-  await testPrisma.player.deleteMany();
+  await resetSubscriptionTables(testPrisma);
 });
 
 afterAll(async () => {

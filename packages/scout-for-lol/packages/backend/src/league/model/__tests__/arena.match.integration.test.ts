@@ -87,55 +87,63 @@ function makeArenaMatchDto({
   };
 }
 
+async function buildSinglePlayerArenaMatch(
+  dtoOptions?: Parameters<typeof makeArenaMatchDto>[0],
+) {
+  const dto = makeArenaMatchDto(dtoOptions);
+  const first = dto.info.participants[0];
+  if (!first) {
+    throw new Error("participants should not be empty in test dto");
+  }
+  const puuid = LeaguePuuidSchema.parse(first.puuid);
+  const player: Player = {
+    config: {
+      alias: "Test",
+      league: { leagueAccount: { puuid, region: "PBE" } },
+      discordAccount: undefined,
+    },
+    ranks: {},
+  };
+  const arenaMatch = await toArenaMatch([player], dto);
+  return ArenaMatchSchema.parse(arenaMatch);
+}
+
 describe("arena match integration", () => {
-  it("builds valid legacy 8x2 arena subteams and players from RawMatch", async () => {
-    const dto = makeArenaMatchDto();
-    const subteams = toArenaSubteams(dto.info.participants);
-    const players = await Promise.all(
-      dto.info.participants.map((p) => participantToArenaChampion(p)),
-    );
+  it.each([
+    {
+      label: "legacy 8x2",
+      options: undefined,
+      teamCount: 8,
+      teamSize: 2,
+      playerCount: 16,
+    },
+    {
+      label: "current 6x3",
+      options: { teamCount: 6, teamSize: 3 },
+      teamCount: 6,
+      teamSize: 3,
+      playerCount: 18,
+    },
+  ])(
+    "builds valid $label arena subteams and players from RawMatch",
+    async ({ options, teamCount, teamSize, playerCount }) => {
+      const dto = makeArenaMatchDto(options);
+      const subteams = toArenaSubteams(dto.info.participants);
+      const players = await Promise.all(
+        dto.info.participants.map((p) => participantToArenaChampion(p)),
+      );
 
-    // Validate subteams against schema and basic expectations
-    subteams.forEach((st) => {
-      const parsed = ArenaTeamSchema.parse(st);
-      expect(parsed.players.length).toBe(2);
-    });
-    expect(subteams.length).toBe(8);
-    expect(players.length).toBe(16);
-  });
-
-  it("builds valid current 6x3 arena subteams and players from RawMatch", async () => {
-    const dto = makeArenaMatchDto({ teamCount: 6, teamSize: 3 });
-    const subteams = toArenaSubteams(dto.info.participants);
-    const players = await Promise.all(
-      dto.info.participants.map((p) => participantToArenaChampion(p)),
-    );
-
-    subteams.forEach((st) => {
-      const parsed = ArenaTeamSchema.parse(st);
-      expect(parsed.players.length).toBe(3);
-    });
-    expect(subteams.length).toBe(6);
-    expect(players.length).toBe(18);
-  });
+      subteams.forEach((st) => {
+        const parsed = ArenaTeamSchema.parse(st);
+        expect(parsed.players.length).toBe(teamSize);
+      });
+      expect(subteams.length).toBe(teamCount);
+      expect(players.length).toBe(playerCount);
+    },
+  );
 
   it("builds full ArenaMatch via toArenaMatch", async () => {
-    const dto = makeArenaMatchDto();
-    const first = dto.info.participants[0];
-    if (!first) {
-      throw new Error("participants should not be empty in test dto");
-    }
-    const puuid = LeaguePuuidSchema.parse(first.puuid);
-    const player: Player = {
-      config: {
-        alias: "Test",
-        league: { leagueAccount: { puuid, region: "PBE" } },
-        discordAccount: undefined,
-      },
-      ranks: {},
-    };
-    const arenaMatch = await toArenaMatch([player], dto);
-    const parsed = ArenaMatchSchema.parse(arenaMatch);
+    const parsed = await buildSinglePlayerArenaMatch();
     expect(parsed.queueType).toBe("arena");
     expect(parsed.teams.length).toBe(8);
     expect(parsed.players.length).toBe(1);
@@ -149,22 +157,11 @@ describe("arena match integration", () => {
   });
 
   it("builds full 3v3 ArenaMatch from CHERRY custom-shaped payload", async () => {
-    const dto = makeArenaMatchDto({ teamCount: 6, teamSize: 3, queueId: 0 });
-    const first = dto.info.participants[0];
-    if (!first) {
-      throw new Error("participants should not be empty in test dto");
-    }
-    const puuid = LeaguePuuidSchema.parse(first.puuid);
-    const player: Player = {
-      config: {
-        alias: "Test",
-        league: { leagueAccount: { puuid, region: "PBE" } },
-        discordAccount: undefined,
-      },
-      ranks: {},
-    };
-    const arenaMatch = await toArenaMatch([player], dto);
-    const parsed = ArenaMatchSchema.parse(arenaMatch);
+    const parsed = await buildSinglePlayerArenaMatch({
+      teamCount: 6,
+      teamSize: 3,
+      queueId: 0,
+    });
     expect(parsed.queueType).toBe("arena");
     expect(parsed.teams.length).toBe(6);
     expect(parsed.teams[0]?.players.length).toBe(3);

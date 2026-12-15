@@ -237,10 +237,10 @@ function formatKpi(snapshot: VisualizationSnapshot): string {
     : `${description}\n\n${escapeMarkdown(truncateNativeCell(subtitle))}`;
 }
 
-function formatList(
+function prepareNativeRowSlice(
   snapshot: VisualizationSnapshot,
   preview: ReportAiPreviewSummary | null,
-): string {
+) {
   const source = nativeRowSource(snapshot, preview);
   const allRows = source.rows;
   const rows = allRows.slice(0, MAX_NATIVE_ROWS);
@@ -251,10 +251,14 @@ function formatList(
     source.snapshotRows,
     snapshot,
   );
-  const lines = rows.map((row) => {
-    const values = formatRowValues(snapshot, row, source.preview).join(", ");
-    return `- ${escapeMarkdown(truncateNativeCell(row.label))}: ${values}`;
-  });
+  return { source, rows, extra, previewNotice };
+}
+
+function appendOverflowNotice(
+  lines: string[],
+  extra: number,
+  previewNotice: string | null,
+): string {
   if (extra > 0) {
     lines.push(`_…and ${extra.toString()} more_`);
   } else if (previewNotice !== null) {
@@ -263,19 +267,28 @@ function formatList(
   return lines.join("\n");
 }
 
+function formatList(
+  snapshot: VisualizationSnapshot,
+  preview: ReportAiPreviewSummary | null,
+): string {
+  const { source, rows, extra, previewNotice } = prepareNativeRowSlice(
+    snapshot,
+    preview,
+  );
+  const lines = rows.map((row) => {
+    const values = formatRowValues(snapshot, row, source.preview).join(", ");
+    return `- ${escapeMarkdown(truncateNativeCell(row.label))}: ${values}`;
+  });
+  return appendOverflowNotice(lines, extra, previewNotice);
+}
+
 function formatLeaderboard(
   snapshot: VisualizationSnapshot,
   preview: ReportAiPreviewSummary | null,
 ): string {
-  const source = nativeRowSource(snapshot, preview);
-  const allRows = source.rows;
-  const rows = allRows.slice(0, MAX_NATIVE_ROWS);
-  const extra = allRows.length - rows.length;
-  const previewNotice = previewOverflowNotice(
-    source.preview,
-    allRows,
-    source.snapshotRows,
+  const { source, rows, extra, previewNotice } = prepareNativeRowSlice(
     snapshot,
+    preview,
   );
   const lines = rows.map((row, index) => {
     const values = formatRowValues(snapshot, row, source.preview).join(" · ");
@@ -283,27 +296,16 @@ function formatLeaderboard(
       truncateNativeCell(row.label),
     )} — ${values}`;
   });
-  if (extra > 0) {
-    lines.push(`_…and ${extra.toString()} more_`);
-  } else if (previewNotice !== null) {
-    lines.push(previewNotice);
-  }
-  return lines.join("\n");
+  return appendOverflowNotice(lines, extra, previewNotice);
 }
 
 function formatTable(
   snapshot: VisualizationSnapshot,
   preview: ReportAiPreviewSummary | null,
 ): string {
-  const source = nativeRowSource(snapshot, preview);
-  const allRows = source.rows;
-  const rows = allRows.slice(0, MAX_NATIVE_ROWS);
-  const extra = allRows.length - rows.length;
-  const previewNotice = previewOverflowNotice(
-    source.preview,
-    allRows,
-    source.snapshotRows,
+  const { source, rows, extra, previewNotice } = prepareNativeRowSlice(
     snapshot,
+    preview,
   );
   const headers =
     source.preview === null

@@ -1,7 +1,9 @@
 import { z } from "zod";
+import {
+  generatedShowcaseAssetFields,
+  ShowcaseStateSchema,
+} from "@scout-for-lol/data/model/core/showcase.ts";
 import rawShowcaseAssets from "./generated/scout-showcase-assets.json";
-
-const ShowcaseStateSchema = z.enum(["prematch", "postmatch"]);
 
 const BaseScoutShowcaseAssetSchema = z.strictObject({
   id: z.string().min(1),
@@ -15,18 +17,7 @@ const BaseScoutShowcaseAssetSchema = z.strictObject({
 });
 
 export const GeneratedScoutShowcaseAssetSchema =
-  BaseScoutShowcaseAssetSchema.extend({
-    kind: z.enum([
-      "s3-image",
-      "discord-screenshot",
-      "competition-graph",
-      "report-graph",
-    ]),
-    status: z.literal("generated"),
-    fileName: z.string().min(1),
-    src: z.string().min(1),
-    byteLength: z.number().int().positive(),
-  });
+  BaseScoutShowcaseAssetSchema.extend(generatedShowcaseAssetFields);
 
 const UnsupportedScoutShowcaseAssetSchema = BaseScoutShowcaseAssetSchema.extend(
   {

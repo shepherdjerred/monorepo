@@ -159,42 +159,20 @@ describe("player identity resolution", () => {
   });
 
   test("an alias resolves to every account and every past name", async () => {
-    const found = await resolvePlayerIdentities({
-      query: "Aaron",
-      guildIds: [serverId],
-      lakeDir,
-    });
-
-    expect(found).toHaveLength(1);
-    expect(found[0]?.displayName).toBe("Aaron");
-    expect(found[0]?.puuids.toSorted()).toEqual(
-      [AARON_MAIN, AARON_SMURF].toSorted(),
-    );
-    expect(found[0]?.riotIds.toSorted()).toEqual([
+    const aaron = await expectResolvesToAaron("Aaron");
+    expect(aaron?.riotIds.toSorted()).toEqual([
       "DarkinBunnygirl#NA1",
       "EddieChavez#NA1",
       "GexIsAngry#NA1",
       "SharedName#ONE",
       "SharedName#TWO",
     ]);
-    expect(found[0]?.riotIds[0]).toBe("EddieChavez#NA1");
-    expect(found[0]?.lastSeen).toContain("2026-05-02");
-    expect(found[0]?.games).toBe(5);
+    expect(aaron?.riotIds[0]).toBe("EddieChavez#NA1");
+    expect(aaron?.lastSeen).toContain("2026-05-02");
   });
 
   test("an account alias expands to every account owned by the player", async () => {
-    const found = await resolvePlayerIdentities({
-      query: "Old Aaron",
-      guildIds: [serverId],
-      lakeDir,
-    });
-
-    expect(found).toHaveLength(1);
-    expect(found[0]?.displayName).toBe("Aaron");
-    expect(found[0]?.puuids.toSorted()).toEqual(
-      [AARON_MAIN, AARON_SMURF].toSorted(),
-    );
-    expect(found[0]?.games).toBe(5);
+    await expectResolvesToAaron("Old Aaron");
   });
 
   test("two matching accounts owned by one player resolve once", async () => {
@@ -439,3 +417,18 @@ test("player('…') also works in guild scope", async () => {
   );
   expect(total).toBe(5);
 });
+
+async function expectResolvesToAaron(query: string) {
+  const found = await resolvePlayerIdentities({
+    query,
+    guildIds: [serverId],
+    lakeDir,
+  });
+  expect(found).toHaveLength(1);
+  expect(found[0]?.displayName).toBe("Aaron");
+  expect(found[0]?.puuids.toSorted()).toEqual(
+    [AARON_MAIN, AARON_SMURF].toSorted(),
+  );
+  expect(found[0]?.games).toBe(5);
+  return found[0];
+}

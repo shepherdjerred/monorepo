@@ -35,26 +35,31 @@ function formatLeaderboardPlayerName(entry: RankedLeaderboardEntry): string {
  * - User's position if viewing user is specified and outside top 10
  * - Footer with criteria description and last updated time
  */
+function createCompetitionHeaderEmbed(competition: CompetitionWithCriteria) {
+  const status = getCompetitionStatus(competition);
+  const embed = new EmbedBuilder()
+    .setTitle(`🏆 ${competition.title}`)
+    .setColor(getStatusColor(status));
+
+  if (competition.description) {
+    embed.setDescription(competition.description);
+  }
+
+  embed.addFields({
+    name: "Status",
+    value: getStatusText(status, competition),
+    inline: true,
+  });
+
+  return { embed, status };
+}
+
 export function generateLeaderboardEmbed(
   competition: CompetitionWithCriteria,
   leaderboard: RankedLeaderboardEntry[],
   viewingUserId?: string,
 ): EmbedBuilder {
-  const status = getCompetitionStatus(competition);
-  const color = getStatusColor(status);
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${competition.title}`)
-    .setColor(color);
-
-  // Add description if present
-  if (competition.description) {
-    embed.setDescription(competition.description);
-  }
-
-  // Add status field with time information
-  const statusText = getStatusText(status, competition);
-  embed.addFields({ name: "Status", value: statusText, inline: true });
+  const { embed, status } = createCompetitionHeaderEmbed(competition);
 
   // Add participant count
   embed.addFields({
@@ -163,19 +168,7 @@ export function generateLeaderboardEmbed(
 export function generateCompetitionDetailsEmbed(
   competition: CompetitionWithCriteria,
 ): EmbedBuilder {
-  const status = getCompetitionStatus(competition);
-  const color = getStatusColor(status);
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${competition.title}`)
-    .setColor(color);
-
-  if (competition.description) {
-    embed.setDescription(competition.description);
-  }
-
-  const statusText = getStatusText(status, competition);
-  embed.addFields({ name: "Status", value: statusText, inline: true });
+  const { embed } = createCompetitionHeaderEmbed(competition);
 
   embed.addFields({
     name: "Owner",

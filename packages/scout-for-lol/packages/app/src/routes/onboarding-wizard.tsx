@@ -196,18 +196,26 @@ export function OnboardingWizard() {
         onSkip={skip}
       />
     ))
-    .with("subscribe-self", () =>
-      requireGuild((gid) => (
+    .with("subscribe-self", "subscribe-more", (step) => {
+      const isSelf = step === "subscribe-self";
+      return requireGuild((gid) => (
         <OnboardingSubscribeStep
           key={state.step}
-          mode="self"
+          mode={isSelf ? "self" : "more"}
           guildId={gid}
           channels={channels}
-          username={meQuery.data?.user?.username ?? ""}
-          discordId={meQuery.data?.user?.discordId ?? ""}
-          existingSubs={[]}
-          self={null}
-          onSelfAdded={setSelf}
+          username={isSelf ? (meQuery.data?.user?.username ?? "") : ""}
+          discordId={isSelf ? (meQuery.data?.user?.discordId ?? "") : ""}
+          existingSubs={
+            isSelf
+              ? []
+              : subs.map((s) => ({
+                  alias: s.player.alias,
+                  channelId: s.channelId,
+                }))
+          }
+          self={isSelf ? null : self}
+          {...(isSelf ? { onSelfAdded: setSelf } : {})}
           onAdded={() => {
             void queryClient.invalidateQueries({
               queryKey: trpc.subscription.list.pathKey(),
@@ -221,37 +229,8 @@ export function OnboardingWizard() {
           }}
           onSkip={skip}
         />
-      )),
-    )
-    .with("subscribe-more", () =>
-      requireGuild((gid) => (
-        <OnboardingSubscribeStep
-          key={state.step}
-          mode="more"
-          guildId={gid}
-          channels={channels}
-          username=""
-          discordId=""
-          existingSubs={subs.map((s) => ({
-            alias: s.player.alias,
-            channelId: s.channelId,
-          }))}
-          self={self}
-          onAdded={() => {
-            void queryClient.invalidateQueries({
-              queryKey: trpc.subscription.list.pathKey(),
-            });
-          }}
-          onContinue={() => {
-            dispatch({ type: "next" });
-          }}
-          onBack={() => {
-            dispatch({ type: "back" });
-          }}
-          onSkip={skip}
-        />
-      )),
-    )
+      ));
+    })
     .with("done", () => (
       <OnboardingDoneStep
         subCount={subs.length}

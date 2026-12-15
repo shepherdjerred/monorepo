@@ -1,9 +1,16 @@
 import { Testing, type Chart } from "cdk8s";
 import { z } from "zod";
 
-const Manifest = z.looseObject({
+export const KubernetesMetadataSchema = z.looseObject({
+  name: z.string(),
+  namespace: z.string().optional(),
+  labels: z.record(z.string(), z.string()).optional(),
+  annotations: z.record(z.string(), z.string()).optional(),
+});
+
+export const KubernetesManifestSchema = z.looseObject({
   kind: z.string(),
-  metadata: z.looseObject({ name: z.string() }),
+  metadata: KubernetesMetadataSchema,
 });
 
 /**
@@ -11,7 +18,9 @@ const Manifest = z.looseObject({
  * their `Kind/name` identities, and a lookup by kind.
  */
 export function synthManifests(chart: Chart) {
-  const manifests = z.array(Manifest).parse(Testing.synth(chart));
+  const manifests = z
+    .array(KubernetesManifestSchema)
+    .parse(Testing.synth(chart));
   return {
     manifests,
     identities: manifests.map(

@@ -232,21 +232,43 @@ describe("getCompetitionById", () => {
 // getCompetitionsByServer
 // ============================================================================
 
+async function seedSeasonCompetitions(count: number) {
+  for (let i = 0; i < count; i++) {
+    await createCompetition(prisma, {
+      serverId: testGuildId("123456789012345678"),
+      ownerId: testAccountId("987654321098765432"),
+      channelId: testChannelId("111222333444555666"),
+      title: `Competition ${i.toString()}`,
+      description: "Test",
+      visibility: "OPEN",
+      maxParticipants: 50,
+      dates: { type: "SEASON", seasonId: "2025_SEASON_3_ACT_1" },
+      criteria: mostSoloGamesCriteria,
+    });
+  }
+}
+
+async function createActiveFixedCompetition(now: Date) {
+  return createCompetition(prisma, {
+    serverId: testGuildId("123456789012345678"),
+    ownerId: testAccountId("987654321098765432"),
+    channelId: testChannelId("111222333444555666"),
+    title: "Active",
+    description: "Test",
+    visibility: "OPEN",
+    maxParticipants: 50,
+    dates: {
+      type: "FIXED_DATES",
+      startDate: now,
+      endDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+    },
+    criteria: mostSoloGamesCriteria,
+  });
+}
+
 describe("getCompetitionsByServer", () => {
   test("returns all competitions for a server", async () => {
-    for (let i = 0; i < 3; i++) {
-      await createCompetition(prisma, {
-        serverId: testGuildId("123456789012345678"),
-        ownerId: testAccountId("987654321098765432"),
-        channelId: testChannelId("111222333444555666"),
-        title: `Competition ${i.toString()}`,
-        description: "Test",
-        visibility: "OPEN",
-        maxParticipants: 50,
-        dates: { type: "SEASON", seasonId: "2025_SEASON_3_ACT_1" },
-        criteria: mostSoloGamesCriteria,
-      });
-    }
+    await seedSeasonCompetitions(3);
 
     const competitions = await getCompetitionsByServer(
       prisma,
@@ -256,19 +278,7 @@ describe("getCompetitionsByServer", () => {
   });
 
   test("paginates with a cursor and never repeats rows", async () => {
-    for (let i = 0; i < 3; i++) {
-      await createCompetition(prisma, {
-        serverId: testGuildId("123456789012345678"),
-        ownerId: testAccountId("987654321098765432"),
-        channelId: testChannelId("111222333444555666"),
-        title: `Competition ${i.toString()}`,
-        description: "Test",
-        visibility: "OPEN",
-        maxParticipants: 50,
-        dates: { type: "SEASON", seasonId: "2025_SEASON_3_ACT_1" },
-        criteria: mostSoloGamesCriteria,
-      });
-    }
+    await seedSeasonCompetitions(3);
 
     const first = await getCompetitionsByServerPaginated(
       prisma,
@@ -297,21 +307,7 @@ describe("getCompetitionsByServer", () => {
     const now = new Date();
 
     // Active competition
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Active",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: {
-        type: "FIXED_DATES",
-        startDate: now,
-        endDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-      },
-      criteria: mostSoloGamesCriteria,
-    });
+    await createActiveFixedCompetition(now);
 
     // Ended competition
     await createCompetition(prisma, {
@@ -499,21 +495,7 @@ describe("getActiveCompetitions", () => {
   test("excludes cancelled competitions", async () => {
     const now = new Date();
 
-    const created = await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Active",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: {
-        type: "FIXED_DATES",
-        startDate: now,
-        endDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-      },
-      criteria: mostSoloGamesCriteria,
-    });
+    const created = await createActiveFixedCompetition(now);
 
     await cancelCompetition(prisma, created.id);
 
