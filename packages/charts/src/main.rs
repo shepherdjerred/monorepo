@@ -48,15 +48,8 @@ fn init_tracing() {
         .with(filter)
         .with(tracing_subscriber::fmt::layer().with_target(false))
         .with(
-            sentry::integrations::tracing::layer()
-                .event_filter(|metadata| {
-                    if *metadata.level() == tracing::Level::ERROR {
-                        sentry::integrations::tracing::EventFilter::Event
-                    } else {
-                        sentry::integrations::tracing::EventFilter::Ignore
-                    }
-                })
-                .span_filter(|_| false),
+            sentry::integrations::tracing::ErrorLayer::new()
+                .with_filter(tracing_subscriber::filter::LevelFilter::ERROR),
         )
         .try_init();
 }

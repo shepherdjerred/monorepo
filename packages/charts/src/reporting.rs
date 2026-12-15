@@ -1,6 +1,3 @@
-use std::borrow::Cow;
-use std::sync::Arc;
-
 fn scrub(mut event: sentry::protocol::Event<'static>) -> Option<sentry::protocol::Event<'static>> {
     event.user = None;
     event.request = None;
@@ -43,15 +40,11 @@ pub fn start() -> Option<sentry::ClientInitGuard> {
     }
     Some(sentry::init((
         dsn,
-        sentry::ClientOptions {
-            environment: Some(Cow::Owned(
-                std::env::var("ENVIRONMENT").unwrap_or_else(|_| "production".to_owned()),
-            )),
-            release: std::env::var("VERSION").ok().map(Cow::Owned),
-            send_default_pii: false,
-            before_send: Some(Arc::new(scrub)),
-            ..Default::default()
-        },
+        sentry::ClientOptions::new()
+            .environment(std::env::var("ENVIRONMENT").unwrap_or_else(|_| "production".to_owned()))
+            .maybe_release(std::env::var("VERSION").ok())
+            .send_default_pii(false)
+            .before_send(scrub),
     )))
 }
 
