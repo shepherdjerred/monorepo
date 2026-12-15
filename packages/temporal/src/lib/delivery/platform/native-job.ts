@@ -15,7 +15,11 @@ import {
 } from "#shared/delivery-job.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { controlPlaneJobInput } from "./control-plane.ts";
-import { tofuJobInputFor, tofuJobRequestInput } from "./tofu-input.ts";
+import {
+  TofuSnapshotSchema,
+  tofuJobInputFor,
+  tofuJobRequestInput,
+} from "./tofu-input.ts";
 
 export function platformNativeEvidence(
   native: DeliveryJobReceipt,
@@ -65,7 +69,9 @@ async function frozenJobInput(
     throw new Error(
       "Native platform source differs from its frozen mutation intent",
     );
-  return tofuJobRequestInput(tofuJobInputFor(current, snapshot));
+  return tofuJobRequestInput(
+    tofuJobInputFor(current, TofuSnapshotSchema.parse(snapshot)),
+  );
 }
 
 /** A Job may start before the create response reaches its Activity: checkpoint its own native identity first. */

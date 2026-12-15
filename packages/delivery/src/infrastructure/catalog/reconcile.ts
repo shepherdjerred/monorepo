@@ -52,6 +52,7 @@ export const V1_CATALOG_MIGRATION: CatalogMigration = {
     "freshrss/prod",
     "phoenix/prod",
     "bugsink/prod",
+    "tofu-posthog/prod",
   ],
 };
 type Lifecycle = "active" | "retired" | "removed";

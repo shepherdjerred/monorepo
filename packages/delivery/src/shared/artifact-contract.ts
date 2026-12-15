@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  StoredTofuStackSchema,
+  TofuStackSchema,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 
 export const IdentifierSchema = z
   .string()
@@ -8,11 +11,11 @@ export const IdentifierSchema = z
   .regex(/^[a-z0-9][\w.:/-]*$/i);
 const Digest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 const Source = z.string().regex(/^[a-f0-9]{40}$/);
-export const PlatformChangesSchema = z
+export const StoredPlatformChangesSchema = z
   .object({
     root: z.boolean(),
     rootArtifacts: z.record(IdentifierSchema, IdentifierSchema),
-    tofuStacks: z.array(TofuStackSchema).max(18),
+    tofuStacks: z.array(StoredTofuStackSchema).max(18),
     sites: z
       .array(
         z
@@ -42,6 +45,9 @@ export const PlatformChangesSchema = z
         message: "Platform target and site identities must be unique",
       });
   });
+export const PlatformChangesSchema = StoredPlatformChangesSchema.safeExtend({
+  tofuStacks: z.array(TofuStackSchema).max(18),
+});
 const Https = z
   .url()
   .refine(
@@ -221,7 +227,7 @@ export const BuildSummarySchema = z.object({
   ciUrl: z.url().nullable(),
   status: z.enum(["pending", "verified", "failed"]),
   qualificationReason: z.string().nullable(),
-  platformChanges: PlatformChangesSchema.nullable().default(null),
+  platformChanges: StoredPlatformChangesSchema.nullable().default(null),
   createdAt: z.iso.datetime(),
 });
 export const FindQualifiedArtifactSchema = z

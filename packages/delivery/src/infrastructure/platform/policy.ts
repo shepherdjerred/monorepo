@@ -5,11 +5,11 @@ import {
 } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { DeliveryError } from "#domain/error.ts";
-import {
-  PlatformChangesSchema,
-  type PipelineDefinition,
-  type RegisterEnvironment,
+import type {
+  PipelineDefinition,
+  RegisterEnvironment,
 } from "#shared/contract.ts";
+import { StoredPlatformChangesSchema } from "#shared/artifact-contract.ts";
 import { PlatformSourceSchema } from "#shared/platform-contract.ts";
 import { required, fingerprint } from "#infrastructure/delivery-records.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
@@ -95,7 +95,7 @@ export async function platformSource(
   const changes =
     build.platformChanges === null
       ? null
-      : PlatformChangesSchema.parse(build.platformChanges);
+      : StoredPlatformChangesSchema.parse(build.platformChanges);
   return { source, changes };
 }
 

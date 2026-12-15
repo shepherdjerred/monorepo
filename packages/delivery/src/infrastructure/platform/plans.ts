@@ -2,6 +2,7 @@ import {
   PLAN_APPROVAL_STAGE_KEY,
   stepStageKey,
 } from "#shared/model/stage-keys.ts";
+import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
 import {
   PipelineRevisionSchema,
@@ -62,7 +63,7 @@ export async function modelTofuSource(
   );
   const archive = await artifact(tx, entry.artifactId);
   return {
-    stack: recipe.stack,
+    stack: TofuStackSchema.parse(recipe.stack),
     sourceBuildId: archive.buildId,
     sourceRevision: archive.sourceRevision,
   };

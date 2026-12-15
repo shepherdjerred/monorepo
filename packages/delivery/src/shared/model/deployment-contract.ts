@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { IdentifierSchema } from "#shared/artifact-contract.ts";
 import { WorkerPoolSnapshotSchema } from "#shared/worker-contract.ts";
-import { PlatformReleaseSnapshotSchema } from "#shared/platform-contract.ts";
+import { StoredPlatformReleaseSnapshotSchema } from "#shared/platform-contract.ts";
 import { ControlPlaneUpgradeSnapshotSchema } from "#shared/control-plane-contract.ts";
 import { ForumBaselineSnapshotSchema } from "#shared/forum-contract.ts";
 import { MonitorStateSchema } from "#shared/model/monitor-contract.ts";
@@ -25,7 +25,8 @@ export const DeploymentSchema = z.object({
   pipelineRevisionId: IdentifierSchema,
   configurationId: IdentifierSchema,
   workerSnapshot: WorkerPoolSnapshotSchema.nullable().default(null),
-  platformSnapshot: PlatformReleaseSnapshotSchema.nullable().default(null),
+  platformSnapshot:
+    StoredPlatformReleaseSnapshotSchema.nullable().default(null),
   controlPlaneSnapshot:
     ControlPlaneUpgradeSnapshotSchema.nullable().default(null),
   forumBaselineSnapshot: ForumBaselineSnapshotSchema.nullable().default(null),

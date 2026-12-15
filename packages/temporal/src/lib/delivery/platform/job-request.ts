@@ -1,7 +1,11 @@
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import type { DeliveryJobRequest } from "#shared/delivery-job.ts";
 import { controlPlaneJobInput } from "./control-plane.ts";
-import { tofuJobInputFor, tofuJobRequestInput } from "./tofu-input.ts";
+import {
+  TofuSnapshotSchema,
+  tofuJobInputFor,
+  tofuJobRequestInput,
+} from "./tofu-input.ts";
 
 /** Stable immutable input also reconstructs the exact expected native Job during recovery. */
 export function platformExecutionJob(
@@ -34,6 +38,8 @@ export function platformExecutionJob(
     recipe: snapshot.kind,
     runnerImage: pipeline.runnerImage,
     sourceRevision: snapshot.source.sourceRevision,
-    input: tofuJobRequestInput(tofuJobInputFor(detail, snapshot)),
+    input: tofuJobRequestInput(
+      tofuJobInputFor(detail, TofuSnapshotSchema.parse(snapshot)),
+    ),
   };
 }

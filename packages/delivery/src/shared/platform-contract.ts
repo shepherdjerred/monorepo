@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  RetiredTofuStackSchema,
+  StoredTofuStackSchema,
+  TofuStackSchema,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import {
   ArtifactVersionSchema,
   IdentifierSchema,
@@ -21,6 +25,9 @@ export const TofuPipelineSchema = z
     runnerImage: RunnerImage,
   })
   .strict();
+export const RetiredTofuPipelineSchema = TofuPipelineSchema.extend({
+  stack: RetiredTofuStackSchema,
+});
 export const PlatformSourceSchema = z
   .object({
     id: IdentifierSchema,
@@ -93,13 +100,17 @@ export function validSavedPlanWindow(plan: {
   const lifetime = Date.parse(plan.expiresAt) - Date.parse(plan.createdAt);
   return lifetime > 0 && lifetime <= 24 * 60 * 60 * 1000;
 }
-export const TofuPlanReceiptSchema = SavedPlanFieldsSchema.extend({
+export const StoredTofuPlanReceiptSchema = SavedPlanFieldsSchema.extend({
+  stack: StoredTofuStackSchema,
   schema: z.literal("delivery-tofu-plan/v1"),
   deploymentId: IdentifierSchema,
 }).refine(
   validSavedPlanWindow,
   "A saved plan expires within 24 hours of creation",
 );
+export const TofuPlanReceiptSchema = StoredTofuPlanReceiptSchema.safeExtend({
+  stack: TofuStackSchema,
+});
 const base64Bytes = (size: number) =>
   z
     .base64()
@@ -133,6 +144,18 @@ const SnapshotFields = {
   prerequisites: z.array(PlatformPrerequisiteSnapshotSchema).max(120),
   policyFingerprint: Hash,
 };
+const TofuPlanSnapshotSchema = z.strictObject({
+  kind: z.literal("tofu-plan"),
+  ...SnapshotFields,
+  stack: TofuStackSchema,
+});
+const TofuApplySnapshotSchema = z.strictObject({
+  kind: z.literal("tofu-apply"),
+  ...SnapshotFields,
+  stack: TofuStackSchema,
+  planDeploymentId: IdentifierSchema,
+  plan: TofuPlanReceiptSchema,
+});
 export const PlatformReleaseSnapshotSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -149,22 +172,18 @@ export const PlatformReleaseSnapshotSchema = z.discriminatedUnion("kind", [
         .max(200),
     })
     .strict(),
-  z
-    .object({
-      kind: z.literal("tofu-plan"),
-      ...SnapshotFields,
-      stack: TofuStackSchema,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("tofu-apply"),
-      ...SnapshotFields,
-      stack: TofuStackSchema,
-      planDeploymentId: IdentifierSchema,
-      plan: TofuPlanReceiptSchema,
-    })
-    .strict(),
+  TofuPlanSnapshotSchema,
+  TofuApplySnapshotSchema,
+]);
+export const StoredPlatformReleaseSnapshotSchema = z.union([
+  PlatformReleaseSnapshotSchema,
+  TofuPlanSnapshotSchema.extend({ stack: RetiredTofuStackSchema }),
+  TofuApplySnapshotSchema.extend({
+    stack: RetiredTofuStackSchema,
+    plan: StoredTofuPlanReceiptSchema.safeExtend({
+      stack: RetiredTofuStackSchema,
+    }),
+  }),
 ]);
 const RequestFields = {
   requestId: IdentifierSchema,

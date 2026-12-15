@@ -1,5 +1,5 @@
 import { Fact, Facts } from "#client/components/facts.tsx";
-import type { PlatformReleaseSnapshot } from "#shared/contract.ts";
+import type { Deployment } from "#shared/contract.ts";
 import { Deadline } from "#client/components/moment.tsx";
 import { Notice } from "#client/components/notices.tsx";
 import { Disclosure } from "@shepherdjerred/console-ui";
@@ -7,7 +7,7 @@ import { Disclosure } from "@shepherdjerred/console-ui";
 export function FrozenPlatform({
   snapshot,
 }: {
-  snapshot: PlatformReleaseSnapshot;
+  snapshot: NonNullable<Deployment["platformSnapshot"]>;
 }) {
   return (
     <section aria-label="Frozen platform release">

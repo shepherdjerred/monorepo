@@ -1,4 +1,5 @@
 import { DeliveryError } from "#domain/error.ts";
+import { isRetiredTofuRecipe } from "#shared/model/record-contract.ts";
 import { WorkerPoolSnapshotSchema } from "#shared/contract.ts";
 import type {
   ExecutorIdentity,
@@ -128,6 +129,8 @@ async function admitQueued(
       "Executor concurrency bound is reached; the deployment stays queued",
     );
   const definition = await admissionDefinition(tx, row.pipelineRevisionId);
+  if (isRetiredTofuRecipe(definition))
+    return rejectStale(tx, input, "This OpenTofu stack is retired");
   const { instances, shared } = admissionTargets(definition, env.application);
   const admissionSnapshot = await inspectQueuedAdmission(tx, row, {
     promotionSourceEnvironmentId: env.promotionSourceEnvironmentId,

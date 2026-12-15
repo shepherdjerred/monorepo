@@ -21,6 +21,9 @@ export const TofuStackSchema = z.enum([
   "tailscale",
 ]);
 export type TofuStack = z.infer<typeof TofuStackSchema>;
+// Persisted Delivery records outlive a retired stack's source and policy.
+export const RetiredTofuStackSchema = z.literal("posthog");
+export const StoredTofuStackSchema = TofuStackSchema.or(RetiredTofuStackSchema);
 export const PlatformPrerequisiteSchema = z.enum([
   "root",
   "tofu:seaweedfs",

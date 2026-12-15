@@ -12,11 +12,8 @@ import {
   RecoveryIntentKindSchema,
   RecoveryIntentV2Schema,
 } from "#shared/recovery-intent.ts";
-import {
-  DeploymentDetailSchema,
-  DeploymentSchema,
-  TofuPlanReceiptSchema,
-} from "#shared/contract.ts";
+import { DeploymentDetailSchema, DeploymentSchema } from "#shared/contract.ts";
+import { StoredTofuPlanReceiptSchema } from "#shared/platform-contract.ts";
 import { ApprovalV2Schema } from "./approval-contract.ts";
 import { MonitorStateSchema } from "./monitor-contract.ts";
 import type { RecipeKind } from "./recipe-contract.ts";
@@ -96,7 +93,7 @@ export const DeploymentDetailV2Schema = DeploymentDetailSchema.extend({
    * digest, expiry, state serial and change summary. The encrypted plan stays
    * with the executor.
    */
-  savedPlan: TofuPlanReceiptSchema.nullable().default(null),
+  savedPlan: StoredTofuPlanReceiptSchema.nullable().default(null),
   /**
    * The release the environment accepts now: the deployment that accepted
    * it, when that deployment was requested, and its set revision's number.

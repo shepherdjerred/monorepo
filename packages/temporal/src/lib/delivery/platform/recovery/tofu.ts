@@ -33,7 +33,10 @@ import {
   modelTofuDesiredState,
   modelTofuSource,
 } from "#lib/delivery/model/tofu.ts";
-import { tofuStackOptions } from "#lib/delivery/platform/tofu-input.ts";
+import {
+  TofuSnapshotSchema,
+  tofuStackOptions,
+} from "#lib/delivery/platform/tofu-input.ts";
 import type { DeliveryJobReceipt } from "#shared/delivery-job.ts";
 import {
   isUnappliedModelTofuDeployment,
@@ -244,7 +247,10 @@ async function modelRecoveryTarget(
 async function recoverySource(context: PlatformRecoveryContext) {
   const snapshot = context.deployment.deployment.platformSnapshot;
   if (snapshot?.kind === "tofu-plan" || snapshot?.kind === "tofu-apply")
-    return { target: legacyTofuTarget(snapshot), options: {} };
+    return {
+      target: legacyTofuTarget(TofuSnapshotSchema.parse(snapshot)),
+      options: {},
+    };
   if (snapshot !== null)
     throw new Error("Recovery has no frozen OpenTofu source");
   const recipe = requireModelRecipe(context.deployment);

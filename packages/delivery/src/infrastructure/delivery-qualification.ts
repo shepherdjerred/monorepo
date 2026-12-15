@@ -1,6 +1,7 @@
 import { DeliveryError } from "#domain/error.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { BuildSummarySchema, PlatformChangesSchema } from "#shared/contract.ts";
+import { BuildSummarySchema } from "#shared/contract.ts";
+import { StoredPlatformChangesSchema } from "#shared/artifact-contract.ts";
 import type { Principal } from "#shared/contract.ts";
 import { lock, required, audit } from "./delivery-records.ts";
 import type { Delivery } from "./delivery.ts";
@@ -27,7 +28,7 @@ function platformReferenceIds(build: BuildRow) {
   const changes =
     build.platformChanges === null
       ? undefined
-      : PlatformChangesSchema.parse(build.platformChanges);
+      : StoredPlatformChangesSchema.parse(build.platformChanges);
   return [
     ...Object.values(changes?.rootArtifacts ?? {}),
     ...(changes?.sites ?? []).map((site) => site.artifactId),

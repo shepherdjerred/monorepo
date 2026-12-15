@@ -8,6 +8,7 @@ import {
   type Environment,
 } from "#shared/contract.ts";
 import { CreateDeploymentV2Schema } from "#shared/deployment-request-contract.ts";
+import { isRetiredTofuRecipe } from "#shared/model/record-contract.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import {
   configurationRevision,
@@ -79,8 +80,10 @@ export async function adoptionSelection(
   };
 }
 
-/** Pre-cutover platform pipelines run only through their typed requests. */
-export function refuseLegacyPlatform(selection: FrozenSelection) {
+/** Retired recipes are history. Pre-cutover platform pipelines require a typed request. */
+export function requireRunnableRecipe(selection: FrozenSelection) {
+  if (isRetiredTofuRecipe(selection.pipeline.definition))
+    throw new DeliveryError("INVALID", "This OpenTofu stack is retired");
   if (legacyPlatformRecipe(selection.pipeline))
     throw new DeliveryError(
       "INVALID",

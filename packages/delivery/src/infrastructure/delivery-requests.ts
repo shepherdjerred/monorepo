@@ -37,7 +37,7 @@ import {
   type DeploymentRequest,
   type ParsedRequest,
   parseDeploymentRequest,
-  refuseLegacyPlatform,
+  requireRunnableRecipe,
   requireEligibleOrOverride,
   requireIdleEnvironment,
   restoredWorkerSnapshot,
@@ -162,7 +162,7 @@ export async function createDeployment(
         : await adoptionSelection(tx, parsed.adoption, env);
     if (parsed.model !== null)
       requireKindForRecipe(parsed.model.kind, selection.pipeline);
-    refuseLegacyPlatform(selection);
+    requireRunnableRecipe(selection);
     const override = requireEligibleOrOverride(input, selection);
     const { pipeline, versionSet: selected, configuration } = selection;
     // A rollback restores its selection exactly, even one composed for the

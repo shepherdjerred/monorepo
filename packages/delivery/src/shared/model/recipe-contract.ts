@@ -4,9 +4,12 @@ import {
   ArchiveComponentNameSchema,
   ChartComponentNameSchema,
   ImageComponentNameSchema,
-  ServiceIdSchema,
 } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
-import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  RetiredTofuStackSchema,
+  StoredTofuStackSchema,
+  TofuStackSchema,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import { IdentifierSchema } from "#shared/artifact-contract.ts";
 import { MonitorSchema } from "./monitor-contract.ts";
 import { StaticSitePolicySchema } from "#shared/static-site-contract.ts";
@@ -19,6 +22,7 @@ import {
   sharedArchiveRelease,
 } from "./step-order.ts";
 import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
+import { RunnerReferenceSchema, stepFields } from "./recipe-target.ts";
 
 /**
  * Recipe (model 4.7): an immutable, target-typed description of how one
@@ -26,19 +30,6 @@ import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
  * are bound by component reference (A5, C2), never by digest literal.
  * `recipe-adapter.ts` maps v1 pipeline definitions onto these shapes.
  */
-
-/** A lock instance a step acts on (T1): `<scope>:<name>`. */
-export const TargetInstanceSchema = z
-  .string()
-  .regex(
-    /^(?:application|bucket|stack|channel|worker-pool):[a-z0-9][\w.:/@-]*$/u,
-  );
-/** A component of another service that the recipe binds by reference (A5). */
-export const RunnerReferenceSchema = z.strictObject({
-  service: ServiceIdSchema,
-  component: ImageComponentNameSchema,
-});
-export type RunnerReference = z.infer<typeof RunnerReferenceSchema>;
 
 const KubernetesNameSchema = z
   .string()
@@ -219,10 +210,6 @@ export function renderArtifactParameter(
   }
 }
 
-const stepFields = {
-  instance: TargetInstanceSchema,
-  pointOfNoReturn: z.boolean().default(false),
-};
 export const StaticSiteStepPolicySchema = StaticSitePolicySchema.extend({
   archiveComponent: ArchiveComponentNameSchema,
 });
@@ -435,10 +422,10 @@ export const StaticSiteRecipeSchema = StaticSiteStepPolicySchema.extend({
 });
 
 export const TofuStepKindSchema = z.enum(["plan", "approve", "apply"]);
-export const TofuRecipeSchema = z
+const StoredTofuRecipeSchema = z
   .strictObject({
     kind: z.literal("tofu"),
-    stack: TofuStackSchema,
+    stack: StoredTofuStackSchema,
     archiveComponent: ArchiveComponentNameSchema,
     runner: RunnerReferenceSchema,
     steps: z
@@ -465,6 +452,12 @@ export const TofuRecipeSchema = z
       }
     }
   });
+export const TofuRecipeSchema = StoredTofuRecipeSchema.safeExtend({
+  stack: TofuStackSchema,
+});
+export const RetiredTofuRecipeSchema = StoredTofuRecipeSchema.safeExtend({
+  stack: RetiredTofuStackSchema,
+});
 
 export const ChannelStoreSchema = z.enum([
   "npm",

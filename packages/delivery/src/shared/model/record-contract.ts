@@ -1,7 +1,12 @@
 import { z } from "zod";
+import { RetiredTofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { IdentifierSchema } from "#shared/artifact-contract.ts";
 import { PipelineDefinitionSchema } from "#shared/pipeline-contract.ts";
-import { RecipeDefinitionSchema } from "./recipe-contract.ts";
+import { RetiredTofuPipelineSchema } from "#shared/platform-contract.ts";
+import {
+  RecipeDefinitionSchema,
+  RetiredTofuRecipeSchema,
+} from "./recipe-contract.ts";
 
 /** An immutable configuration revision as the record stores it (model 4.8). */
 export const ConfigurationRevisionSchema = z.object({
@@ -27,7 +32,12 @@ export type ExecutorIdentity = z.infer<typeof ExecutorIdentitySchema>;
  */
 export const PipelineRevisionSchema = z.object({
   id: IdentifierSchema,
-  definition: z.union([PipelineDefinitionSchema, RecipeDefinitionSchema]),
+  definition: z.union([
+    PipelineDefinitionSchema,
+    RecipeDefinitionSchema,
+    RetiredTofuPipelineSchema,
+    RetiredTofuRecipeSchema,
+  ]),
   createdAt: z.iso.datetime(),
 });
 /**
@@ -42,3 +52,10 @@ export const LegacyPipelineRevisionSchema = PipelineRevisionSchema.extend({
 export type StoredRecipeDefinition = z.infer<
   typeof PipelineRevisionSchema
 >["definition"];
+
+export function isRetiredTofuRecipe(definition: StoredRecipeDefinition) {
+  return (
+    definition.kind === "tofu" &&
+    RetiredTofuStackSchema.safeParse(definition.stack).success
+  );
+}

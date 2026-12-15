@@ -2,8 +2,8 @@ import {
   artifactParameterComponent,
   stepComponents,
   type RecipeDefinition,
-  type RunnerReference,
 } from "./recipe-contract.ts";
+import type { RunnerReference } from "./recipe-target.ts";
 
 /**
  * What a recipe binds (model 4.7): its components for P3 checks against the

@@ -10,7 +10,7 @@ import {
   type DeliveryJobArchive,
 } from "#shared/delivery-job.ts";
 
-const TofuSnapshotSchema = PlatformReleaseSnapshotSchema.refine(
+export const TofuSnapshotSchema = PlatformReleaseSnapshotSchema.refine(
   (snapshot) => snapshot.kind !== "root-release",
   "Tofu Jobs accept only plan and apply snapshots",
 );

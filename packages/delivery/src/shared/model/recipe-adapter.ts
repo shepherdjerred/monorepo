@@ -7,9 +7,9 @@ import {
   type RecipeDefinition,
   RecipeDefinitionSchema,
   referenceParameters,
-  type RunnerReference,
   type TofuStepKindSchema,
 } from "./recipe-contract.ts";
+import type { RunnerReference } from "./recipe-target.ts";
 
 type PipelineDefinition = z.infer<typeof PipelineDefinitionSchema>;
 type Probe = z.infer<typeof ProbeSchema>;

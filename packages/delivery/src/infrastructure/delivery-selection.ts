@@ -1,6 +1,9 @@
 import { DeliveryError } from "#domain/error.ts";
 import { PipelineRevisionSchema, type Principal } from "#shared/contract.ts";
-import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
+import {
+  isRetiredTofuRecipe,
+  type StoredRecipeDefinition,
+} from "#shared/model/record-contract.ts";
 import { audit, lock, wire } from "./delivery-records.ts";
 import type { Delivery } from "./delivery.ts";
 import { id, automaticTarget, type Transaction } from "./delivery-data.ts";
@@ -38,7 +41,8 @@ async function reconcileEnvironment(
       }),
     ),
   );
-  if (specializedPipeline(definition)) return null;
+  if (isRetiredTofuRecipe(definition) || specializedPipeline(definition))
+    return null;
   if (row.activeDeploymentId !== null) return null;
   // An alarmed selection holds the environment until the monitor's
   // rollback or an operator acts (W2, D2).

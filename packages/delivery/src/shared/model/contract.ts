@@ -8,6 +8,7 @@ import * as deploymentRequests from "#shared/deployment-request-contract.ts";
 import * as monitors from "./monitor-contract.ts";
 import * as adapter from "./recipe-adapter.ts";
 import * as recipes from "./recipe-contract.ts";
+import * as targets from "./recipe-target.ts";
 import * as bindings from "./recipe-bindings.ts";
 import * as recovery from "#shared/recovery-intent.ts";
 import * as selections from "./selection-contract.ts";
@@ -50,13 +51,13 @@ export const TofuStepKindSchema = recipes.TofuStepKindSchema;
 export const ChannelStoreSchema = recipes.ChannelStoreSchema;
 export const OracleSchema = recipes.OracleSchema;
 export const ProbeSchema = recipes.ProbeSchema;
-export const RunnerReferenceSchema = recipes.RunnerReferenceSchema;
-export const TargetInstanceSchema = recipes.TargetInstanceSchema;
+export const RunnerReferenceSchema = targets.RunnerReferenceSchema;
+export const TargetInstanceSchema = targets.TargetInstanceSchema;
 export type RecipeDefinition = recipes.RecipeDefinition;
 export type RecipeKind = recipes.RecipeKind;
 export type ApplicationBody = recipes.ApplicationBody;
 export type KubernetesStep = recipes.KubernetesStep;
-export type RunnerReference = recipes.RunnerReference;
+export type RunnerReference = targets.RunnerReference;
 export function recipeFromPipeline(
   definition: Parameters<typeof adapter.recipeFromPipeline>[0],
 ): RecipeDefinition {

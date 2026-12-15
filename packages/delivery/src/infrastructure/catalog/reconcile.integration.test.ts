@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { serviceLineage } from "#shared/model/catalog-contract.ts";
+import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
 import { catalogDocument } from "#testing/catalog-fixture.ts";
 import { arcadePipeline } from "#testing/model-fixture.ts";
 import { useCatalogCluster } from "#testing/catalog-cluster.ts";
-import { testOperator, testPublisher } from "#testing/seed.ts";
+import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
+import { registerTestService } from "#testing/services.ts";
 import { V1_CATALOG_MIGRATION, type CatalogMigration } from "./reconcile.ts";
 import { reconcileSummary } from "./result.ts";
 
@@ -920,5 +922,105 @@ describe("catalog reconcile of v1 environments", () => {
       context.delivery.reconcileCatalog({ services: [] }, testOperator),
     ).rejects.toMatchObject({ code: "INVALID" });
     expect(await context.cluster.database.pipeline.count()).toBe(0);
+  });
+});
+
+describe("catalog retirement of a removed OpenTofu stack", () => {
+  test("reads an accepted PostHog recipe during dispatch and retires it without rewriting history", async () => {
+    const db = context.cluster.database;
+    const serviceId = "tofu-posthog";
+    const environmentId = "tofu-posthog/prod";
+    const revisionId = "tofu-posthog/prod/1";
+    await registerTestService(db, serviceId);
+    const recipe = await db.pipeline.create({
+      data: {
+        id: revisionId,
+        definition: {
+          kind: "tofu",
+          stack: "posthog",
+          archiveComponent: "archive:tofu-posthog",
+          runner: { service: "ci", component: "image:ci-base" },
+          steps: ["plan", "apply"].map((kind) => ({
+            kind,
+            instance: "stack:posthog",
+            pointOfNoReturn: false,
+          })),
+          sharedLock: "platform",
+        },
+      },
+    });
+    expect(RecipeDefinitionSchema.safeParse(recipe.definition).success).toBe(
+      false,
+    );
+    await db.configuration.create({ data: { id: revisionId, content: {} } });
+    await db.environment.create({
+      data: {
+        id: environmentId,
+        serviceId,
+        name: "prod",
+        pipelineRevisionId: revisionId,
+        declaredConfigurationId: revisionId,
+        automatic: true,
+      },
+    });
+    const set = await db.versionSet.create({
+      data: {
+        id: "posthog-set",
+        serviceId,
+        revision: 1,
+        lineage: "0".repeat(64),
+      },
+    });
+    const accepted = await db.deployment.create({
+      data: {
+        id: "posthog-accepted",
+        requestId: "posthog/accepted",
+        environmentId,
+        serviceId,
+        versionSetRevisionId: set.id,
+        pipelineRevisionId: revisionId,
+        configurationId: revisionId,
+        catalogRevision: "test-catalog",
+        expectedGeneration: 0,
+        kind: "deploy",
+        status: "succeeded",
+        requestedBy: testOperator.id,
+        finishedAt: new Date(),
+        monitorState: "unmonitored",
+      },
+    });
+    await db.environment.update({
+      where: { id: environmentId },
+      data: {
+        acceptedDeploymentId: accepted.id,
+        acceptedVersionSetRevisionId: set.id,
+      },
+    });
+    expect(
+      await context.delivery.reconcile([environmentId], testExecutor),
+    ).toEqual({ deployments: [] });
+    expect(await context.delivery.selfHealing()).toEqual([]);
+    await expect(
+      context.delivery.createDeployment(
+        {
+          requestId: "posthog/new",
+          environmentId,
+          versionSetRevisionId: set.id,
+          expectedGeneration: 0,
+          kind: "deploy",
+        },
+        testOperator,
+      ),
+    ).rejects.toThrow("This OpenTofu stack is retired");
+
+    const result = await context.delivery.reconcileCatalog(
+      await catalogDocument(),
+      testOperator,
+    );
+    expect(result.refused).toEqual([]);
+    expect(result.environments.retired).toContain(environmentId);
+    expect(result.services.retired).toContain(serviceId);
+    const history = await context.delivery.detail(accepted.id);
+    expect(history.pipeline.definition).toEqual(recipe.definition);
   });
 });

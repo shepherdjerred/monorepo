@@ -1,12 +1,15 @@
-import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  TofuStackSchema,
+  tofuStackPolicy,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
 import {
-  type PlatformChangesSchema,
   PlatformReleaseSnapshotSchema,
   type CreatePlatformDeployment,
   type PlatformReleaseSnapshot,
   type PipelineDefinition,
 } from "#shared/contract.ts";
+import type { StoredPlatformChangesSchema } from "#shared/artifact-contract.ts";
 import {
   TofuPlanReceiptSchema,
   type PlatformPrerequisiteSnapshotSchema,
@@ -23,7 +26,7 @@ import {
 
 type Prerequisite = z.infer<typeof PlatformPrerequisiteSnapshotSchema>;
 function prerequisites(
-  changes: z.infer<typeof PlatformChangesSchema> | null,
+  changes: z.infer<typeof StoredPlatformChangesSchema> | null,
   selected: readonly string[],
   sourceBuildId: string,
 ): Prerequisite[] {
@@ -39,7 +42,9 @@ function prerequisites(
         "INVALID",
         `Platform source must include prerequisite ${dependency} in its reviewed operation closure`,
       );
-    return [{ kind: "tofu", sourceBuildId, stack: match }];
+    return [
+      { kind: "tofu", sourceBuildId, stack: TofuStackSchema.parse(match) },
+    ];
   });
 }
 
