@@ -116,9 +116,9 @@ function stormForumCompactSpool(
             if ($keepIdx === null || $keepIdx < $minRetainedPrefix) {
                 return;
             }
-            $newestAt = max(array_column($records, 'occurred_at'));
+            $cursorAt = $records[$keepIdx]['occurred_at'];
             $retainFrom = $keepIdx;
-            while ($retainFrom > 0 && $records[$retainFrom - 1]['occurred_at'] >= $newestAt - $windowSeconds) {
+            while ($retainFrom > 0 && $records[$retainFrom - 1]['occurred_at'] >= $cursorAt - $windowSeconds) {
                 $retainFrom--;
             }
             if ($retainFrom <= 0) {

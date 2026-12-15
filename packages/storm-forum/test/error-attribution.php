@@ -415,6 +415,77 @@ namespace {
         $check(count($compacted) < 210, 'Spool compaction did not trim old records');
         $check(in_array($keep['id'], array_column($compacted, 'id'), true), 'Spool compaction dropped the cursor anchor record');
 
+        // 8b. Spool compaction retains the deduplication window relative to the acknowledged cursor even when backlog extends far ahead.
+        unlink($spoolPath);
+        for ($n = 0; $n < 204; $n++) {
+            ErrorBoundary::record(
+                'Storm\\Forum\\Listener::publicPage',
+                new \RuntimeException('old'),
+                '/app/forum/src/addons/Storm/Forum/Listener.php',
+                15,
+                1000 + $n,
+            );
+        }
+        // Record 204 (t=1204): acknowledged direct Portal failure.
+        ErrorBoundary::record(
+            'Storm\\Forum\\Pub\\Controller\\Portal::actionIndex',
+            new \RuntimeException('direct'),
+            '/app/forum/src/addons/Storm/Forum/Pub/Controller/Portal.php',
+            28,
+            1204,
+        );
+        // Record 205 (t=1205): acknowledged cursor on another entrypoint.
+        ErrorBoundary::record(
+            'Storm\\Forum\\Listener::publicPage',
+            new \RuntimeException('cursor'),
+            '/app/forum/src/addons/Storm/Forum/Listener.php',
+            15,
+            1205,
+        );
+        // Record 206 (t=1206): pending wrapped Portal failure at the same line.
+        ErrorBoundary::record(
+            'Storm\\Forum\\Pub\\Controller\\Portal::actionIndex',
+            new \RuntimeException('wrapped'),
+            '/app/forum/src/addons/Storm/Forum/Pub/Controller/Portal.php',
+            28,
+            1206,
+        );
+        // Record 207 (t=2000): newer backlog far ahead of the cursor.
+        ErrorBoundary::record(
+            'Storm\\Forum\\Listener::publicPage',
+            new \RuntimeException('backlog'),
+            '/app/forum/src/addons/Storm/Forum/Listener.php',
+            15,
+            2000,
+        );
+        $backlogRecords = stormForumReadSpool($spoolPath);
+        $cursorRec = $backlogRecords[205];
+        $backlogDb = new class {
+            public function fetchOne(string $sql, array $params = []): mixed
+            {
+                if (str_contains($sql, 'MAX(error_id)')) return 2;
+                return hash('sha256', '2:1204:src/addons/Storm/Forum/Pub/Controller/Portal.php:28');
+            }
+            public function fetchAll(string $sql, array $params = []): array
+            {
+                if (str_contains($sql, 'filename LIKE ?')) return [];
+                return $params[0] === 'src/addons/Storm/Forum/Pub/Controller/Portal.php'
+                    ? [['error_id' => 2, 'exception_date' => 1204]]
+                    : [];
+            }
+        };
+        $backlogBatch = stormForumReportableErrorsBatch(
+            $backlogDb,
+            2,
+            $cursorRec['id'],
+            stormForumBoundaryAnchor($cursorRec),
+            $spoolPath,
+            2010,
+            2,
+        );
+        $check(count($backlogBatch['errors']) === 2, 'Compaction dropped pre-cursor deduplication history and swallowed pending wrapped error');
+        $check($backlogBatch['errors'][0]['boundary_id'] === $backlogRecords[206]['id'], 'Expected pending wrapped Portal error at t=1206');
+
         // 9. Corrupt spool lines fail loudly.
         file_put_contents($spoolPath, "{\"bad\":true}\n", FILE_APPEND);
         $failedOnCorrupt = false;
