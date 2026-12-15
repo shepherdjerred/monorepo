@@ -217,6 +217,16 @@ function requireExistingStyleCard(
   return existingCard;
 }
 
+function throwGlitterContextRefreshError(error: unknown): never {
+  const budget = providerBudgetFailure(error);
+  if (budget !== undefined) {
+    glitterContextRefreshRunsTotal.inc({ outcome: "provider-budget-deferred" });
+    throw deferredProviderBudget(budget);
+  }
+  glitterContextRefreshRunsTotal.inc({ outcome: "failed" });
+  throw error;
+}
+
 export type GlitterContextRefreshActivities =
   typeof glitterContextRefreshActivities;
 
@@ -495,15 +505,7 @@ export const glitterContextRefreshActivities = {
         prUrl,
       };
     } catch (error: unknown) {
-      const budget = providerBudgetFailure(error);
-      if (budget !== undefined) {
-        glitterContextRefreshRunsTotal.inc({
-          outcome: "provider-budget-deferred",
-        });
-        throw deferredProviderBudget(budget);
-      }
-      glitterContextRefreshRunsTotal.inc({ outcome: "failed" });
-      throw error;
+      throwGlitterContextRefreshError(error);
     } finally {
       clearInterval(heartbeat);
       await rm(tempDir, { recursive: true, force: true });
