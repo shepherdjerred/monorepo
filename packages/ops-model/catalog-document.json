@@ -5536,6 +5536,11 @@
     },
     {
       "dependent": "scout-for-lol/beta",
+      "prerequisite": "cert-manager/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "scout-for-lol/beta",
       "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
@@ -5572,6 +5577,11 @@
     {
       "dependent": "scout-for-lol/prod",
       "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "scout-for-lol/prod",
+      "prerequisite": "cert-manager/prod",
       "rule": "any-accepted"
     },
     {
