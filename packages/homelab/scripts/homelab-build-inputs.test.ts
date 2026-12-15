@@ -7,6 +7,7 @@ const packageRoot = path.resolve(import.meta.dirname, "..");
 const repositoryRoot = path.resolve(packageRoot, "..", "..");
 /** A nested workspace with its own task hashes. */
 const nestedWorkspace = "src/cdk8s/";
+const sourceReadBatchSize = 64;
 
 /**
  * homelab's transit build task hashes only scripts/** and top-level src
@@ -79,32 +80,49 @@ async function dependentDirectories(): Promise<string[]> {
 
 async function listTypeScriptFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
+  const files: string[] = [];
+  const subdirectories: string[] = [];
+  for (const entry of entries) {
+    if (entry.name === "node_modules" || entry.name === "dist") continue;
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      subdirectories.push(fullPath);
+    } else if (entry.isFile() && /\.tsx?$/u.test(entry.name)) {
+      files.push(fullPath);
+    }
+  }
   const nested = await Promise.all(
-    entries.map(async (entry) => {
-      if (entry.name === "node_modules" || entry.name === "dist") return [];
-      const fullPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) return listTypeScriptFiles(fullPath);
-      return entry.isFile() && /\.tsx?$/u.test(entry.name) ? [fullPath] : [];
-    }),
+    subdirectories.map((subdirectory) => listTypeScriptFiles(subdirectory)),
   );
-  return nested.flat();
+  return [...files, ...nested.flat()];
 }
 
 /** The homelab modules a dependent workspace imports directly. */
-async function importedModules(directory: string): Promise<string[]> {
-  const modules: string[] = [];
-  for (const fullPath of await listTypeScriptFiles(directory)) {
-    const text = await Bun.file(fullPath).text();
-    if (!text.includes("homelab/")) continue;
-    for (const specifier of specifiers(text)) {
-      if (SELF.test(specifier)) {
-        modules.push(
-          await resolve(path.join(packageRoot, specifier.replace(SELF, ""))),
-        );
+async function importedModules(
+  directories: readonly string[],
+): Promise<string[]> {
+  const filesByDirectory = await Promise.all(
+    directories.map((directory) => listTypeScriptFiles(directory)),
+  );
+  const files = filesByDirectory.flat();
+  const modulePaths = new Set<string>();
+  // Limit in-flight reads while scanning thousands of files, including generated bindings.
+  for (let start = 0; start < files.length; start += sourceReadBatchSize) {
+    const texts = await Promise.all(
+      files
+        .slice(start, start + sourceReadBatchSize)
+        .map((file) => Bun.file(file).text()),
+    );
+    for (const text of texts) {
+      if (!text.includes("homelab/")) continue;
+      for (const specifier of specifiers(text)) {
+        if (SELF.test(specifier)) {
+          modulePaths.add(path.join(packageRoot, specifier.replace(SELF, "")));
+        }
       }
     }
   }
-  return modules;
+  return Promise.all([...modulePaths].map((modulePath) => resolve(modulePath)));
 }
 
 /** The homelab modules one module imports, resolved to files. */
@@ -147,10 +165,7 @@ describe("homelab build inputs", () => {
   it("cover every homelab module its dependents load", async () => {
     const dependents = await dependentDirectories();
     expect(dependents.length).toBeGreaterThan(0);
-    const imported = await Promise.all(
-      dependents.map((directory) => importedModules(directory)),
-    );
-    const pending = imported.flat();
+    const pending = await importedModules(dependents);
     expect(pending.length).toBeGreaterThan(0);
 
     const visited = new Set<string>();
