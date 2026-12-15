@@ -13,6 +13,7 @@ import {
   computeSplits,
 } from "./llm.ts";
 import { formatCategoryDefinitions } from "../knowledge/definitions.ts";
+import { formatTransactionSummary } from "./prompt.ts";
 import { log } from "../logger.ts";
 import {
   buildTier2CheckpointBatch,
@@ -208,15 +209,11 @@ function buildTier2Prompt(
   const txnList = batch
     .map((enriched, idx) => {
       const txn = enriched.transaction;
-      const sign = txn.amount < 0 ? "-" : "+";
-      const amount = `${sign}$${Math.abs(txn.amount).toFixed(2)}`;
-      const bankDesc =
-        txn.plaidName === "" ? "" : ` | bank: "${txn.plaidName}"`;
-      const acct = ` | acct: ${txn.account.displayName}`;
+      const summary = formatTransactionSummary(txn);
       const current = ` | current: ${txn.category.name}`;
       const enrichmentCtx = formatEnrichmentContext(enriched.enrichment);
 
-      return `  [#${String(idx)}] ${txn.date} | ${amount} | ${txn.merchant.name}${bankDesc}${acct}${current}${enrichmentCtx}`;
+      return `  [#${String(idx)}] ${summary}${current}${enrichmentCtx}`;
     })
     .join("\n");
 

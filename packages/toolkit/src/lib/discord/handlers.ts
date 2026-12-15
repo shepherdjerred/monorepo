@@ -52,36 +52,28 @@ export function mapMessageMentions(
   };
 }
 
-export function mapBotMessage(message: BotMessage): IpcMessage {
-  return {
-    id: message.id,
-    channelId: message.channelId,
-    authorId: message.author.id,
-    authorTag: message.author.tag,
-    authorIsBot: message.author.bot,
-    content: message.content,
-    createdAt: message.createdAt.toISOString(),
-    embeds: message.embeds.map((embed) => ({
-      title: embed.title,
-      description: embed.description,
-      fields: embed.fields.map((field) => ({
-        name: field.name,
-        value: field.value,
-      })),
-    })),
-    attachments: [...message.attachments.values()].map((attachment) => ({
-      name: attachment.name,
-      url: attachment.url,
-    })),
-    ...mapMessageMentions(
-      message.mentions.users.keys(),
-      message.mentions.roles.keys(),
-      message.mentions.everyone,
-    ),
+type DiscordMessageLike = {
+  id: string;
+  channelId: string;
+  author: { id: string; tag: string; bot: boolean };
+  content: string;
+  createdAt: Date;
+  embeds: readonly {
+    title?: string | null;
+    description?: string | null;
+    fields: readonly { name: string; value: string }[];
+  }[];
+  attachments: {
+    values: () => IterableIterator<{ name?: string | null; url: string }>;
   };
-}
+  mentions: {
+    users: { keys: () => IterableIterator<string> };
+    roles: { keys: () => IterableIterator<string> };
+    everyone: boolean;
+  };
+};
 
-export function mapUserMessage(message: UserMessage): IpcMessage {
+function mapDiscordMessage(message: DiscordMessageLike): IpcMessage {
   return {
     id: message.id,
     channelId: message.channelId,
@@ -108,6 +100,14 @@ export function mapUserMessage(message: UserMessage): IpcMessage {
       message.mentions.everyone,
     ),
   };
+}
+
+export function mapBotMessage(message: BotMessage): IpcMessage {
+  return mapDiscordMessage(message);
+}
+
+export function mapUserMessage(message: UserMessage): IpcMessage {
+  return mapDiscordMessage(message);
 }
 
 export function identities(ctx: DaemonContext): StatusResponse["identities"] {

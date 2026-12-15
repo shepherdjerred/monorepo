@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { CommandInput } from "#src/game/command/command-input.ts";
 import { GameBattleControl } from "./game-battle-control.ts";
 import { requireBattleItemSelection } from "./game-battle-control-rules.ts";
 import type { GameObservationV2 } from "./game-observation.ts";
+import { StubGameControlPort } from "./test-control-port.ts";
 import { handlePokemonctlBattle } from "#src/goal/control/pokemonctl-battle.ts";
 
 type BattleState = NonNullable<GameObservationV2["battle"]>;
@@ -173,10 +173,7 @@ function observation(input: BattleInput): GameObservationV2 {
   };
 }
 
-class BattlePort {
-  readonly presses: CommandInput[] = [];
-  private current: GameObservationV2;
-  private readonly afterPress: GameObservationV2[];
+class BattlePort extends StubGameControlPort {
   private readonly itemApplicable: boolean;
   private readonly directItemApplicable: boolean;
   private readonly runAllowed: boolean;
@@ -186,29 +183,10 @@ class BattlePort {
     afterPress: readonly GameObservationV2[],
     options: BattlePortOptions = {},
   ) {
-    this.current = initial;
-    this.afterPress = [...afterPress];
+    super(initial, afterPress);
     this.itemApplicable = options.partyItemApplicable ?? true;
     this.directItemApplicable = options.directItemApplicable ?? true;
     this.runAllowed = options.runAllowed ?? true;
-  }
-
-  observe(): GameObservationV2 {
-    return this.current;
-  }
-
-  renderFrame(): Uint8Array {
-    return new Uint8Array(4);
-  }
-
-  async press(command: CommandInput): Promise<void> {
-    this.presses.push(command);
-    const next = this.afterPress.shift();
-    if (next !== undefined) this.current = next;
-  }
-
-  async waitFrames(frames: number): Promise<void> {
-    await Promise.resolve(frames);
   }
 
   readMapTile(): null {
@@ -226,6 +204,17 @@ class BattlePort {
   canRunFromBattle(): boolean {
     return this.runAllowed;
   }
+}
+
+async function expectAppliedMove(
+  port: BattlePort,
+  moveId: number,
+  expectedPresses: readonly string[],
+): Promise<void> {
+  const outcome = await new GameBattleControl(port).move({ moveId });
+  expect(outcome.status).toBe("applied");
+  expect(outcome.stopReason).toBe("completed");
+  expect(port.presses.map((press) => press.command)).toEqual(expectedPresses);
 }
 
 function expectEngineConfirmedReviveTarget(): void {
@@ -326,16 +315,7 @@ describe("GameBattleControl move actions", () => {
       observation({ frame: 18, actionCursor: 0 }),
     ]);
 
-    const outcome = await new GameBattleControl(port).move({ moveId: 33 });
-
-    expect(outcome.status).toBe("applied");
-    expect(outcome.stopReason).toBe("completed");
-    expect(port.presses.map((press) => press.command)).toEqual([
-      "left",
-      "a",
-      "up",
-      "a",
-    ]);
+    await expectAppliedMove(port, 33, ["left", "a", "up", "a"]);
   });
 
   test("uses the live later-turn move slot instead of stale prior order", async () => {
@@ -630,11 +610,7 @@ describe("GameBattleControl forced replacement settlement", () => {
       }),
     ]);
 
-    const outcome = await new GameBattleControl(port).move({ moveId: 33 });
-
-    expect(outcome.status).toBe("applied");
-    expect(outcome.stopReason).toBe("completed");
-    expect(port.presses.map((press) => press.command)).toEqual(["a", "a"]);
+    await expectAppliedMove(port, 33, ["a", "a"]);
   });
 
   test.each([
@@ -1072,62 +1048,51 @@ describe("GameBattleControl item actions", () => {
   });
 });
 
+function bagStep(
+  frame: number,
+  bag: NonNullable<BattleState["bag"]>,
+): GameObservationV2 {
+  return observation({
+    frame,
+    menu: "bag",
+    actionCursor: 1,
+    bag,
+    inventory: BALL_INVENTORY,
+  });
+}
+
 describe("GameBattleControl Bag navigation", () => {
   test("moves down from an earlier Bag entry and confirms selection", async () => {
     const inventory = BALL_INVENTORY;
     const port = new BattlePort(observation({ frame: 10, inventory }), [
       observation({ frame: 12, actionCursor: 1 }),
-      observation({
-        frame: 14,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "list",
-          pocket: 0,
-          position: 0,
-          itemId: 13,
-          item: "POTION",
-        },
-        inventory,
+      bagStep(14, {
+        state: "list",
+        pocket: 0,
+        position: 0,
+        itemId: 13,
+        item: "POTION",
       }),
-      observation({
-        frame: 16,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "list",
-          pocket: 1,
-          position: 0,
-          itemId: 3,
-          item: "GREAT BALL",
-        },
-        inventory,
+      bagStep(16, {
+        state: "list",
+        pocket: 1,
+        position: 0,
+        itemId: 3,
+        item: "GREAT BALL",
       }),
-      observation({
-        frame: 18,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "list",
-          pocket: 1,
-          position: 1,
-          itemId: 4,
-          item: "POKé BALL",
-        },
-        inventory,
+      bagStep(18, {
+        state: "list",
+        pocket: 1,
+        position: 1,
+        itemId: 4,
+        item: "POKé BALL",
       }),
-      observation({
-        frame: 20,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "use-confirm",
-          pocket: 1,
-          position: 1,
-          itemId: 4,
-          item: "POKé BALL",
-        },
-        inventory,
+      bagStep(20, {
+        state: "use-confirm",
+        pocket: 1,
+        position: 1,
+        itemId: 4,
+        item: "POKé BALL",
       }),
       observation({ frame: 22, actionCursor: 0, inventory }),
     ]);
@@ -1149,44 +1114,26 @@ describe("GameBattleControl Bag navigation", () => {
     const inventory = BALL_INVENTORY;
     const port = new BattlePort(observation({ frame: 10, inventory }), [
       observation({ frame: 12, actionCursor: 1, inventory }),
-      observation({
-        frame: 14,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "list",
-          pocket: 1,
-          position: 1,
-          itemId: 4,
-          item: "POKé BALL",
-        },
-        inventory,
+      bagStep(14, {
+        state: "list",
+        pocket: 1,
+        position: 1,
+        itemId: 4,
+        item: "POKé BALL",
       }),
-      observation({
-        frame: 16,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "list",
-          pocket: 1,
-          position: 0,
-          itemId: 3,
-          item: "GREAT BALL",
-        },
-        inventory,
+      bagStep(16, {
+        state: "list",
+        pocket: 1,
+        position: 0,
+        itemId: 3,
+        item: "GREAT BALL",
       }),
-      observation({
-        frame: 18,
-        menu: "bag",
-        actionCursor: 1,
-        bag: {
-          state: "use-confirm",
-          pocket: 1,
-          position: 0,
-          itemId: 3,
-          item: "GREAT BALL",
-        },
-        inventory,
+      bagStep(18, {
+        state: "use-confirm",
+        pocket: 1,
+        position: 0,
+        itemId: 3,
+        item: "GREAT BALL",
       }),
       observation({ frame: 20, actionCursor: 0, inventory }),
     ]);

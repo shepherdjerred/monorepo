@@ -415,22 +415,16 @@ function hasCooklangSyntax(body: string): boolean {
   return /@\w|#\w|~[\w{]/.test(body);
 }
 
-/** Parse a recipe with Cooklang markup. */
-function parseCooklangBody(
+function collectBodySections(
   body: string,
-): Omit<ParsedRecipe, "metadata" | "hasCooklangMarkup"> {
-  const ingredients: Ingredient[] = [];
-  const cookware: Cookware[] = [];
-  const timers: Timer[] = [];
+  parseLine: (trimmed: string, sectionName: string) => Step | null,
+): Section[] {
   const sections: Section[] = [];
   let currentSection: Section = { name: "", steps: [] };
 
   for (const line of body.split("\n")) {
     const trimmed = line.trim();
-
     if (!trimmed) continue;
-    if (trimmed.startsWith("--")) continue;
-    if (trimmed.startsWith("[-")) continue;
 
     const sectionName = parseSectionHeader(trimmed);
     if (sectionName != null) {
@@ -441,13 +435,33 @@ function parseCooklangBody(
       continue;
     }
 
-    const tokens = tokenizeCooklangLine(trimmed, ingredients, cookware, timers);
-    currentSection.steps.push({ tokens, raw: trimmed });
+    const step = parseLine(trimmed, currentSection.name);
+    if (step !== null) {
+      currentSection.steps.push(step);
+    }
   }
 
   if (currentSection.name !== "" || currentSection.steps.length > 0) {
     sections.push(currentSection);
   }
+
+  return sections;
+}
+
+/** Parse a recipe with Cooklang markup. */
+function parseCooklangBody(
+  body: string,
+): Omit<ParsedRecipe, "metadata" | "hasCooklangMarkup"> {
+  const ingredients: Ingredient[] = [];
+  const cookware: Cookware[] = [];
+  const timers: Timer[] = [];
+  const sections = collectBodySections(body, (trimmed) => {
+    if (trimmed.startsWith("--") || trimmed.startsWith("[-")) {
+      return null;
+    }
+    const tokens = tokenizeCooklangLine(trimmed, ingredients, cookware, timers);
+    return { tokens, raw: trimmed };
+  });
 
   return { ingredients, cookware, timers, sections };
 }
@@ -484,31 +498,11 @@ function parsePlainTextBody(
   const ingredients: Ingredient[] = [];
   const cookware: Cookware[] = [];
   const timers: Timer[] = [];
-  const sections: Section[] = [];
-  let currentSection: Section = { name: "", steps: [] };
-
-  for (const line of body.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    const sectionName = parseSectionHeader(trimmed);
-    if (sectionName != null) {
-      if (currentSection.name !== "" || currentSection.steps.length > 0) {
-        sections.push(currentSection);
-      }
-      currentSection = { name: sectionName, steps: [] };
-      continue;
-    }
-
-    const step = /ingredients/i.test(currentSection.name)
+  const sections = collectBodySections(body, (trimmed, sectionName) =>
+    /ingredients/i.test(sectionName)
       ? parsePlainTextIngredientStep(trimmed, ingredients)
-      : { tokens: [{ type: "text" as const, value: trimmed }], raw: trimmed };
-    currentSection.steps.push(step);
-  }
-
-  if (currentSection.name !== "" || currentSection.steps.length > 0) {
-    sections.push(currentSection);
-  }
+      : { tokens: [{ type: "text" as const, value: trimmed }], raw: trimmed },
+  );
 
   return { ingredients, cookware, timers, sections };
 }

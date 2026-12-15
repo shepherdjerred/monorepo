@@ -25,6 +25,7 @@ import {
   type LocalVoiceModels,
   type SpokenFeedbackClips,
 } from "@shepherdjerred/voice-assistant";
+import { createMarkerLocalVoiceModels } from "@shepherdjerred/voice-assistant/testing.ts";
 import { VoiceAssistantSession } from "@shepherdjerred/streambot/voice/voice-assistant-session.ts";
 import { DryRunVoiceCommandPort } from "@shepherdjerred/streambot/voice/local-voice-probe.ts";
 import {
@@ -91,47 +92,7 @@ function holdTeardownForTest(): () => void {
 }
 
 function markerModels(): LocalVoiceModels {
-  return {
-    runtime: "native",
-    createKeywordDetector: () => ({
-      accept: (samples) =>
-        samples[0] === 2
-          ? {
-              detector: "sherpa",
-              phrase: "HEY",
-              score: null,
-              fragmentEndSeconds: null,
-            }
-          : null,
-      reset: () => {
-        /* Stateless marker detector. */
-      },
-      close: () => {
-        /* No native handle. */
-      },
-    }),
-    createVad: () => {
-      let completed = false;
-      return {
-        accept: (samples) => {
-          if (samples[0] === 4) completed = true;
-        },
-        isSpeechActive: () => true,
-        hasCompletedSpeech: () => completed,
-        flush: () => {
-          /* Synchronous marker VAD. */
-        },
-        reset: () => {
-          /* Stateless marker VAD. */
-        },
-        close: () => {
-          /* No native handle. */
-        },
-      };
-    },
-    verifyWakePhrase: () => Promise.resolve({ accepted: true, score: 0.9 }),
-    close: () => Promise.resolve(),
-  };
+  return createMarkerLocalVoiceModels({ wakeOn: 2, vadEndsOn: 4 });
 }
 
 function markerDecoder() {
@@ -489,19 +450,10 @@ describe("custom Realtime transport", () => {
   });
 
   test("rejects a second mutation in the same wake", async () => {
-    const context = fixture();
-    const transport = new FakeRealtimeTransport([
+    const { context, transport } = await runTurnWithToolCalls([
       { name: "skip", arguments: "{}" },
       { name: "shuffle", arguments: "{}" },
     ]);
-    await runRealtimeVoiceTurn(context.config.voice, {
-      pcm16k: new Float32Array(1600),
-      activatedAtMs: Date.now(),
-      userId: USER,
-      service: context.service,
-      streamer: context.streamer,
-      createTransport: () => transport,
-    });
     expect(transport.functionOutputs).toHaveLength(2);
     expect(
       transport.functionOutputs.some((output) =>
@@ -512,8 +464,7 @@ describe("custom Realtime transport", () => {
   });
 
   test("a blocked source burns the wake even though it is a boundary denial", async () => {
-    const context = fixture();
-    const transport = new FakeRealtimeTransport([
+    const { context, transport } = await runTurnWithToolCalls([
       {
         name: "play",
         arguments: JSON.stringify({
@@ -525,14 +476,6 @@ describe("custom Realtime transport", () => {
       },
       { name: "skip", arguments: "{}" },
     ]);
-    await runRealtimeVoiceTurn(context.config.voice, {
-      pcm16k: new Float32Array(1600),
-      activatedAtMs: Date.now(),
-      userId: USER,
-      service: context.service,
-      streamer: context.streamer,
-      createTransport: () => transport,
-    });
     // The shame announce already fired publicly, so unlike an innocent boundary failure this
     // denial keeps the mutation gate claimed: the follow-up skip is refused and nothing runs.
     // (Output order is a fake-transport scheduling detail — play resolves async after skip.)
@@ -548,6 +491,22 @@ describe("custom Realtime transport", () => {
     expect(context.events).toHaveLength(0);
   });
 });
+
+async function runTurnWithToolCalls(
+  calls: readonly { name: string; arguments: string }[],
+) {
+  const context = fixture();
+  const transport = new FakeRealtimeTransport([...calls]);
+  await runRealtimeVoiceTurn(context.config.voice, {
+    pcm16k: new Float32Array(1600),
+    activatedAtMs: Date.now(),
+    userId: USER,
+    service: context.service,
+    streamer: context.streamer,
+    createTransport: () => transport,
+  });
+  return { context, transport };
+}
 
 describe("custom Realtime transport failure boundaries", () => {
   test("propagates errors, disconnects, timeouts, and interruption while always cleaning up", async () => {

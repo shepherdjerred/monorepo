@@ -291,3 +291,24 @@ export function bandEnergyRatio(
   }
   return total === 0 ? 0 : inBand / total;
 }
+
+/**
+ * Find the index of the first stereo Float32 PCM chunk whose peak sample
+ * exceeds `threshold` (or `-1` if every chunk is silent).
+ */
+export function findFirstAudibleFrameIndex(
+  chunks: readonly { readonly pcm: Buffer }[],
+  threshold: number,
+): number {
+  return chunks.findIndex((chunk) => {
+    let peak = 0;
+    const frameCount = chunk.pcm.length / 8;
+    for (let i = 0; i < frameCount; i++) {
+      const left = Math.abs(chunk.pcm.readFloatLE(i * 8));
+      const right = Math.abs(chunk.pcm.readFloatLE(i * 8 + 4));
+      if (left > peak) peak = left;
+      if (right > peak) peak = right;
+    }
+    return peak > threshold;
+  });
+}

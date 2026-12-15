@@ -1,3 +1,4 @@
+import type { FleetObserver } from "@shepherdjerred/pr-fleet-controller/src/domain/ports.ts";
 import {
   PrIdentitySchema,
   ReadinessEvidenceSchema,
@@ -6,9 +7,36 @@ import {
   type FleetSnapshot,
 } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { RunRecorder } from "@shepherdjerred/pr-fleet-controller/src/bundle/run-recorder.ts";
+import {
+  loadRunBundle,
+  replayRunBundle,
+} from "@shepherdjerred/pr-fleet-controller/src/replay/run-inspection.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+export const STANDARD_REPLAY_OPTIONS = {
+  currentControllerVersion: "0.1.0",
+  allowVersionMismatch: false,
+} as const;
+
+export class RecordingObserver implements FleetObserver {
+  readonly snapshots: FleetSnapshot[] = [];
+  readonly changes: string[] = [];
+  readonly masterText: string[] = [];
+
+  onSnapshot(snapshot: FleetSnapshot): void {
+    this.snapshots.push(snapshot);
+  }
+
+  onChange(change: string): void {
+    this.changes.push(change);
+  }
+
+  onMasterText(text: string): void {
+    this.masterText.push(text);
+  }
+}
 
 export const emptyFleetSnapshot: FleetSnapshot = {
   open: 0,
@@ -107,4 +135,98 @@ export function evidence(
     reviewFingerprint: null,
     ...overrides,
   });
+}
+
+export async function finalizeCompletedRun(
+  recorder: RunRecorder,
+  snapshot: FleetSnapshot = emptyFleetSnapshot,
+): Promise<void> {
+  recorder.record("shutdown.started", { activeWorkers: 0 });
+  recorder.record("shutdown.completed", { snapshot });
+  await recorder.finalize("completed", snapshot);
+}
+
+export async function finalizeAndReplay(
+  recorder: RunRecorder,
+  snapshot: FleetSnapshot = emptyFleetSnapshot,
+) {
+  await finalizeCompletedRun(recorder, snapshot);
+  const bundle = await loadRunBundle(recorder.paths.runDirectory);
+  return () => replayRunBundle(bundle, STANDARD_REPLAY_OPTIONS);
+}
+
+export function recordCompletedStartupTick(
+  recorder: RunRecorder,
+  tickId: string,
+  snapshot: FleetSnapshot = emptyFleetSnapshot,
+): void {
+  recorder.record("tick.started", { trigger: "startup" }, { tickId });
+  recorder.record("fleet.snapshot", { snapshot }, { tickId });
+  recorder.record(
+    "tick.completed",
+    {
+      report: {
+        trigger: "startup",
+        snapshot,
+        changes: [],
+        nextHeartbeatSeconds: 600,
+      },
+    },
+    { tickId },
+  );
+}
+
+export function recordLateCommandAfterShutdown(
+  recorder: RunRecorder,
+  scenario: string,
+  snapshot: FleetSnapshot = emptyFleetSnapshot,
+): void {
+  const commandId = recorder.newId("command");
+  recorder.record("run.started", { scenario });
+  recorder.record("shutdown.started", { activeWorkers: 0 });
+  recorder.record("shutdown.completed", { snapshot });
+  recorder.record(
+    "command.started",
+    { executable: "git", args: ["status"] },
+    { commandId },
+  );
+  recorder.record(
+    "command.completed",
+    { executable: "git", exitCode: 0 },
+    { commandId },
+  );
+}
+
+export function createGitWorktreeMustRun(options: {
+  pr: PrIdentity;
+  getLocalHead: () => string;
+  onReset?: (target: string) => void;
+  statusOutput?: string;
+}): (executable: string, args: string[]) => Promise<string> {
+  const { pr, getLocalHead, onReset, statusOutput } = options;
+  const pullRef = `refs/remotes/pull/${String(pr.number)}/head`;
+  return (executable: string, args: string[]): Promise<string> => {
+    if (executable === "git" && args[0] === "rev-parse") {
+      if (args[1] === "--abbrev-ref") {
+        return Promise.resolve(`${pr.headRefName}\n`);
+      }
+      if (args[1] === pullRef) {
+        return Promise.resolve(`${pr.headSha}\n`);
+      }
+      if (args[1] === "HEAD") {
+        return Promise.resolve(`${getLocalHead()}\n`);
+      }
+    }
+    if (
+      statusOutput !== undefined &&
+      executable === "git" &&
+      args[0] === "status"
+    ) {
+      return Promise.resolve(statusOutput);
+    }
+    if (executable === "git" && args[0] === "reset") {
+      onReset?.(args[2] ?? "");
+    }
+    return Promise.resolve("");
+  };
 }

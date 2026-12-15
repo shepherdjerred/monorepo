@@ -242,60 +242,33 @@ export function rewriteSPSVUI(buffer: Buffer) {
       writeBit(fixed_frame_rate_flag, 1);
     }
 
-    const nal_hrd_parameters_present_flag = readBit(1);
-    writeBit(nal_hrd_parameters_present_flag, 1);
-    if (nal_hrd_parameters_present_flag) {
+    const copyHrdParameters = () => {
       // hrd_parameters()
       const cpb_cnt_minus1 = readUE();
       writeUE(cpb_cnt_minus1);
-      const bit_rate_scale = readBit(4);
-      writeBit(bit_rate_scale, 4);
-      const cpb_size_scale = readBit(4);
-      writeBit(cpb_size_scale, 4);
+      writeBit(readBit(4), 4); // bit_rate_scale
+      writeBit(readBit(4), 4); // cpb_size_scale
       for (let i = 0; i <= cpb_cnt_minus1; i++) {
-        const bit_rate_value_minus1 = readUE();
-        writeUE(bit_rate_value_minus1);
-        const cpb_size_value_minus1 = readUE();
-        writeUE(cpb_size_value_minus1);
-        const cbr_flag = readBit(1);
-        writeBit(cbr_flag, 1);
+        writeUE(readUE()); // bit_rate_value_minus1
+        writeUE(readUE()); // cpb_size_value_minus1
+        writeBit(readBit(1), 1); // cbr_flag
       }
-      const initial_cpb_removal_delay_length_minus1 = readBit(5);
-      writeBit(initial_cpb_removal_delay_length_minus1, 5);
-      const cpb_removal_delay_length_minus1 = readBit(5);
-      writeBit(cpb_removal_delay_length_minus1, 5);
-      const dpb_output_delay_length_minus1 = readBit(5);
-      writeBit(dpb_output_delay_length_minus1, 5);
-      const time_offset_length = readBit(5);
-      writeBit(time_offset_length, 5);
+      writeBit(readBit(5), 5); // initial_cpb_removal_delay_length_minus1
+      writeBit(readBit(5), 5); // cpb_removal_delay_length_minus1
+      writeBit(readBit(5), 5); // dpb_output_delay_length_minus1
+      writeBit(readBit(5), 5); // time_offset_length
+    };
+
+    const nal_hrd_parameters_present_flag = readBit(1);
+    writeBit(nal_hrd_parameters_present_flag, 1);
+    if (nal_hrd_parameters_present_flag) {
+      copyHrdParameters();
     }
 
     const vcl_hrd_parameters_present_flag = readBit(1);
     writeBit(vcl_hrd_parameters_present_flag, 1);
     if (vcl_hrd_parameters_present_flag) {
-      // hrd_parameters()
-      const cpb_cnt_minus1 = readUE();
-      writeUE(cpb_cnt_minus1);
-      const bit_rate_scale = readBit(4);
-      writeBit(bit_rate_scale, 4);
-      const cpb_size_scale = readBit(4);
-      writeBit(cpb_size_scale, 4);
-      for (let i = 0; i <= cpb_cnt_minus1; i++) {
-        const bit_rate_value_minus1 = readUE();
-        writeUE(bit_rate_value_minus1);
-        const cpb_size_value_minus1 = readUE();
-        writeUE(cpb_size_value_minus1);
-        const cbr_flag = readBit(1);
-        writeBit(cbr_flag, 1);
-      }
-      const initial_cpb_removal_delay_length_minus1 = readBit(5);
-      writeBit(initial_cpb_removal_delay_length_minus1, 5);
-      const cpb_removal_delay_length_minus1 = readBit(5);
-      writeBit(cpb_removal_delay_length_minus1, 5);
-      const dpb_output_delay_length_minus1 = readBit(5);
-      writeBit(dpb_output_delay_length_minus1, 5);
-      const time_offset_length = readBit(5);
-      writeBit(time_offset_length, 5);
+      copyHrdParameters();
     }
 
     if (nal_hrd_parameters_present_flag || vcl_hrd_parameters_present_flag) {

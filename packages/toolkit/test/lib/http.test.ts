@@ -159,14 +159,18 @@ describe("createHttpClient auth headers", () => {
   });
 });
 
+function makeExampleClient() {
+  return createHttpClient({
+    baseUrl: "https://api.example.test",
+    auth: { scheme: "Bearer", token: "t" },
+    errorLabel: "Example API",
+  });
+}
+
 describe("createHttpClient parsing and errors", () => {
   it("parses a successful JSON body with the schema", async () => {
     installFetchMock(Response.json({ value: 42 }));
-    const client = createHttpClient({
-      baseUrl: "https://api.example.test",
-      auth: { scheme: "Bearer", token: "t" },
-      errorLabel: "Example API",
-    });
+    const client = makeExampleClient();
 
     const result = await client.get("/items", { schema: BodySchema });
 
@@ -175,11 +179,7 @@ describe("createHttpClient parsing and errors", () => {
 
   it("wraps a non-2xx response with the error label, status, and body", async () => {
     installFetchMock(new Response("boom", { status: 503 }));
-    const client = createHttpClient({
-      baseUrl: "https://api.example.test",
-      auth: { scheme: "Bearer", token: "t" },
-      errorLabel: "Example API",
-    });
+    const client = makeExampleClient();
 
     const result = await client.get("/items", { schema: BodySchema });
 
@@ -188,35 +188,28 @@ describe("createHttpClient parsing and errors", () => {
     expect(result.error).toBe("Example API error (503): boom");
   });
 
-  it("falls back to an error envelope when the body is not JSON", async () => {
-    installFetchMock(new Response("not json", { status: 200 }));
-    const client = createHttpClient({
-      baseUrl: "https://api.example.test",
-      auth: { scheme: "Bearer", token: "t" },
-      errorLabel: "Example API",
-    });
+  it.each([
+    {
+      label: "the body is not JSON",
+      makeResponse: () => new Response("not json", { status: 200 }),
+    },
+    {
+      label: "the schema does not match",
+      makeResponse: () => Response.json({ value: "not a number" }),
+    },
+  ])(
+    "falls back to an error envelope when $label",
+    async ({ makeResponse }) => {
+      installFetchMock(makeResponse());
+      const client = makeExampleClient();
 
-    const result = await client.get("/items", { schema: BodySchema });
+      const result = await client.get("/items", { schema: BodySchema });
 
-    expect(result.success).toBe(false);
-    expect(result.data).toBeUndefined();
-    expect(typeof result.error).toBe("string");
-  });
-
-  it("falls back to an error envelope when the schema does not match", async () => {
-    installFetchMock(Response.json({ value: "not a number" }));
-    const client = createHttpClient({
-      baseUrl: "https://api.example.test",
-      auth: { scheme: "Bearer", token: "t" },
-      errorLabel: "Example API",
-    });
-
-    const result = await client.get("/items", { schema: BodySchema });
-
-    expect(result.success).toBe(false);
-    expect(result.data).toBeUndefined();
-    expect(typeof result.error).toBe("string");
-  });
+      expect(result.success).toBe(false);
+      expect(result.data).toBeUndefined();
+      expect(typeof result.error).toBe("string");
+    },
+  );
 
   it("wraps a thrown options-factory error into the failure envelope instead of rejecting", async () => {
     const client = createHttpClient(() => {
@@ -239,11 +232,7 @@ describe("createHttpClient parsing and errors", () => {
       { preconnect: ORIGINAL_FETCH.preconnect },
     );
     globalThis.fetch = fetchMock;
-    const client = createHttpClient({
-      baseUrl: "https://api.example.test",
-      auth: { scheme: "Bearer", token: "t" },
-      errorLabel: "Example API",
-    });
+    const client = makeExampleClient();
 
     const result = await client.get("/items", { schema: BodySchema });
 

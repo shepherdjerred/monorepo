@@ -27,6 +27,7 @@ import { RaceTracker } from "#src/leaderboard/race-tracker.ts";
 import { NameOverlay } from "#src/overlay/name-overlay.ts";
 import { createLabelRenderer } from "#src/overlay/label-renderer.ts";
 import type { DriverFeedService } from "@shepherdjerred/discord-plays-core/driver-feed/service.ts";
+import { resolveStreamVideoOptions } from "@shepherdjerred/discord-plays-core/config/game-config.ts";
 import type { RuntimeConfig as Config } from "#src/config/schema.ts";
 import { logger } from "#src/logger.ts";
 
@@ -175,14 +176,7 @@ export class MarioKartGameDriver implements GameDriver<SelfbotPooledUserbot> {
       guildId: session.guildId,
       channelId: session.voiceChannelId,
       format,
-      canvasHeight: config.stream.video.canvas_height,
-      frameRate: config.stream.video.frame_rate,
-      bitrateKbps: config.stream.video.bitrate_kbps,
-      bitrateMaxKbps: config.stream.video.bitrate_max_kbps,
-      hardwareAcceleration:
-        Bun.env["STREAM_HARDWARE_ACCELERATION"] === "true" ||
-        config.stream.video.hardware_acceleration,
-      vaapiDevice: Bun.env["VAAPI_DEVICE"] ?? config.stream.video.vaapi_device,
+      ...resolveStreamVideoOptions(config.stream.video),
       encoderAsyncDepth: config.stream.video.encoder_async_depth,
       lowLatencyMux: config.stream.video.low_latency_mux,
       lowDelayAudio: config.stream.video.low_delay_audio,

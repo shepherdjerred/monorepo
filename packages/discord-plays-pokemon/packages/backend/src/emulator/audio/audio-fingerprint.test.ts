@@ -28,6 +28,7 @@ import {
   applyFilterbank,
   chromagram,
   cosineSimilarity,
+  findFirstAudibleFrameIndex,
   meanFrameCosine,
   melFilterbank,
   onsetCount,
@@ -86,17 +87,7 @@ async function captureClip(frames: number): Promise<{
     tick();
   });
   // Trim leading silence (intro logos before the title BGM kicks in).
-  const firstNoisy = drains.findIndex((r) => {
-    let peak = 0;
-    const fr = r.pcm.length / 8;
-    for (let i = 0; i < fr; i++) {
-      const l = Math.abs(r.pcm.readFloatLE(i * 8));
-      const rr = Math.abs(r.pcm.readFloatLE(i * 8 + 4));
-      if (l > peak) peak = l;
-      if (rr > peak) peak = rr;
-    }
-    return peak > SILENCE_THRESHOLD_F32;
-  });
+  const firstNoisy = findFirstAudibleFrameIndex(drains, SILENCE_THRESHOLD_F32);
   const start = firstNoisy === -1 ? 0 : firstNoisy;
   const trimmed = drains.slice(start);
   if (trimmed.length === 0) {

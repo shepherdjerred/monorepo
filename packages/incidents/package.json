@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./alertmanager": "./src/shared/alertmanager.ts",
     "./contract": "./src/shared/contract.ts",
     "./alert-rules": "./src/shared/alert-rules.ts",
     "./router": "./src/router.ts",

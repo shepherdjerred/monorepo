@@ -5,15 +5,25 @@ import { emptyEnrichmentStats } from "./enrichment/pipeline.ts";
 
 const defaultStats: EnrichmentStats = emptyEnrichmentStats();
 
+function captureDisplaySummary(
+  input: Parameters<typeof displaySummary>[0],
+): string[] {
+  const logs: string[] = [];
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => {
+    logs.push(args.join(" "));
+  };
+  try {
+    displaySummary(input);
+  } finally {
+    console.log = originalLog;
+  }
+  return logs;
+}
+
 describe("displaySummary", () => {
   test("counts changes by tier correctly", () => {
-    const logs: string[] = [];
-    const originalLog = console.log;
-    console.log = (...args: unknown[]) => {
-      logs.push(args.join(" "));
-    };
-
-    displaySummary({
+    const logs = captureDisplaySummary({
       totalTransactions: 100,
       tier1Changes: 5,
       tier2Changes: 10,
@@ -27,20 +37,12 @@ describe("displaySummary", () => {
       },
     });
 
-    console.log = originalLog;
-
     const changesLine = logs.find((l) => l.includes("Changes proposed"));
     expect(changesLine).toContain("17");
   });
 
   test("counts flagged for review", () => {
-    const logs: string[] = [];
-    const originalLog = console.log;
-    console.log = (...args: unknown[]) => {
-      logs.push(args.join(" "));
-    };
-
-    displaySummary({
+    const logs = captureDisplaySummary({
       totalTransactions: 100,
       tier1Changes: 0,
       tier2Changes: 0,
@@ -49,20 +51,12 @@ describe("displaySummary", () => {
       enrichmentStats: defaultStats,
     });
 
-    console.log = originalLog;
-
     const flagLine = logs.find((l) => l.includes("Flagged for review"));
     expect(flagLine).toContain("3");
   });
 
   test("shows tier distribution", () => {
-    const logs: string[] = [];
-    const originalLog = console.log;
-    console.log = (...args: unknown[]) => {
-      logs.push(args.join(" "));
-    };
-
-    displaySummary({
+    const logs = captureDisplaySummary({
       totalTransactions: 100,
       tier1Changes: 0,
       tier2Changes: 0,
@@ -75,8 +69,6 @@ describe("displaySummary", () => {
         tier3Count: 10,
       },
     });
-
-    console.log = originalLog;
 
     const distLine = logs.find((l) => l.includes("Tier distribution"));
     expect(distLine).toContain("30/60/10");

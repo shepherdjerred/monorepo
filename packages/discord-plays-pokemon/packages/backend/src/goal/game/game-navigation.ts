@@ -4,6 +4,11 @@ import type {
 } from "#src/emulator/engine-observation.ts";
 import type { ActionOutcomeV1 } from "./game-action-outcome.ts";
 import type { GameObservationV2 } from "./game-observation.ts";
+import {
+  bfsFirstStep,
+  coordinateKey,
+  nextCoordinate,
+} from "./game-navigation-grid.ts";
 
 export type NavigationStopReason =
   | "target-reached"
@@ -36,35 +41,6 @@ type NavigationOptions = Readonly<{
   maxSteps: number;
   searchRadius: number;
 }>;
-
-const DIRECTIONS: readonly Readonly<{
-  direction: CardinalDirection;
-  dx: number;
-  dy: number;
-}>[] = [
-  { direction: "north", dx: 0, dy: -1 },
-  { direction: "south", dx: 0, dy: 1 },
-  { direction: "west", dx: -1, dy: 0 },
-  { direction: "east", dx: 1, dy: 0 },
-];
-
-function coordinateKey(x: number, y: number): string {
-  return `${String(x)},${String(y)}`;
-}
-
-function nextCoordinate(
-  x: number,
-  y: number,
-  direction: CardinalDirection,
-): Readonly<{ x: number; y: number }> {
-  const delta = DIRECTIONS.find(
-    (candidate) => candidate.direction === direction,
-  );
-  if (delta === undefined) {
-    throw new Error(`unknown cardinal direction: ${direction}`);
-  }
-  return { x: x + delta.dx, y: y + delta.dy };
-}
 
 function mapChanged(
   before: GameObservationV2,
@@ -114,33 +90,14 @@ function isTileTraversable(
 }
 
 function findNextPathStep(options: PathStepSearch): CardinalDirection | null {
-  const startKey = coordinateKey(options.start.x, options.start.y);
   const targetKey = coordinateKey(options.target.x, options.target.y);
-  const queue: { x: number; y: number }[] = [
-    { x: options.start.x, y: options.start.y },
-  ];
-  const firstStep = new Map<string, CardinalDirection>();
-  const visited = new Set<string>([startKey]);
-  let cursor = 0;
-
-  while (cursor < queue.length) {
-    const current = queue[cursor];
-    cursor += 1;
-    if (current === undefined) break;
-    const currentKey = coordinateKey(current.x, current.y);
-    for (const candidate of DIRECTIONS) {
-      const x = current.x + candidate.dx;
-      const y = current.y + candidate.dy;
-      if (!isTileTraversable(options, x, y, visited)) continue;
-      const key = coordinateKey(x, y);
-      visited.add(key);
-      const initial = firstStep.get(currentKey) ?? candidate.direction;
-      firstStep.set(key, initial);
-      if (key === targetKey) return initial;
-      queue.push({ x, y });
-    }
-  }
-  return null;
+  const found = bfsFirstStep({
+    start: options.start,
+    isTraversable: (_current, next, visited) =>
+      isTileTraversable(options, next.x, next.y, visited),
+    matchGoal: (key) => (key === targetKey ? true : undefined),
+  });
+  return found?.direction ?? null;
 }
 
 function navigationResult(options: {

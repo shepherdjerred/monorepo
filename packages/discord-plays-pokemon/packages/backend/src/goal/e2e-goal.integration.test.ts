@@ -20,10 +20,14 @@ import {
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-base";
 import { trace } from "@opentelemetry/api";
-import type { Config } from "#src/config/schema.ts";
 import type { GameSnapshot } from "#src/game/events/types.ts";
 import { GoalManager } from "./goal-manager.ts";
 import type { GoalDiscordMessage, GoalProcessSpawner } from "./goal-types.ts";
+import {
+  createGoalRuntimeDirectory,
+  makeGoalTestConfig,
+  waitForCondition,
+} from "./test-fixtures/goal-test-helpers.ts";
 
 // Canned JSONL the stub codex emits. 2 turns, each with a tool call + agent
 // message + usage block.
@@ -65,14 +69,7 @@ afterEach(() => {
   }
 });
 
-async function createRuntimeDirectory(): Promise<string> {
-  const directory = path.join(
-    Bun.env.TMPDIR ?? "/tmp",
-    `e2e-goal-${crypto.randomUUID()}`,
-  );
-  await Bun.write(path.join(directory, ".keep"), "", { createPath: true });
-  return directory;
-}
+const createRuntimeDirectory = () => createGoalRuntimeDirectory("e2e-goal");
 
 function emerald1BadgeSnapshot(): GameSnapshot {
   return {
@@ -140,42 +137,12 @@ function makeStubSpawner(): SpawnerRecord {
   return { spawner, spawnedArgs: () => capturedArgs };
 }
 
-function makeGoalConfig(
-  runtimeDirectory: string,
-  controlPort: number,
-): Config["game"]["goal"] {
-  return {
-    enabled: true,
-    model: "gpt-5.6-sol",
-    reasoning_effort: "medium",
-    runtime_directory: runtimeDirectory,
-    screenshot_dir: "screenshots",
-    state_path: "goal-state.json",
-    memory_dir: "goal-memory",
-    control_host: "127.0.0.1",
+function makeGoalConfig(runtimeDirectory: string, controlPort: number) {
+  return makeGoalTestConfig(runtimeDirectory, {
     control_port: controlPort,
     max_runtime_minutes: 1,
     lock_minutes: 1,
-    progress_update_interval_seconds: 60,
-    update_interval_seconds: 600,
-    command_limits: {
-      max_quantity_per_action: 60,
-      chord_max_commands: 32,
-      chord_max_total: 200,
-    },
-  };
-}
-
-async function waitForCondition(
-  poll: () => boolean,
-  timeoutMs: number,
-): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (poll()) return;
-    await Bun.sleep(10);
-  }
-  throw new Error("waitForCondition timeout");
+  });
 }
 
 describe("e2e: /goal pipeline (T1–T7 integration)", () => {

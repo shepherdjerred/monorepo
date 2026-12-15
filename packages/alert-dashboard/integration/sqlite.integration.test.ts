@@ -581,24 +581,7 @@ describe("SQLite snapshot reconciliation", () => {
     });
     const minute = 60_000_000_000n;
     const start = nanoseconds("2026-08-08T18:00:00Z");
-    await repository.reconcileSnapshot({
-      alerts: [alert],
-      startedAtNs: start,
-      completedAtNs: start,
-      missingGraceNs: 5n * minute,
-    });
-    await repository.reconcileSnapshot({
-      alerts: [],
-      startedAtNs: start + minute,
-      completedAtNs: start + minute,
-      missingGraceNs: 5n * minute,
-    });
-    await repository.reconcileSnapshot({
-      alerts: [],
-      startedAtNs: start + 7n * minute,
-      completedAtNs: start + 7n * minute,
-      missingGraceNs: 5n * minute,
-    });
+    await reconcileSnapshotAbsence(alert, start);
     const alerts = await repository.listAlerts({ limit: 10 });
     expect(alerts.items[0]?.lifecycleState).toBe("resolved");
     expect(alerts.items[0]?.resolutionSource).toBe("reconciled");

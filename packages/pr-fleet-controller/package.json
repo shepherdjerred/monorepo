@@ -21,7 +21,8 @@
     "#exec/*": "./src/exec/*",
     "#controller/*": "./src/controller/*",
     "#watch/*": "./src/watch/*",
-    "#cli/*": "./src/cli/*"
+    "#cli/*": "./src/cli/*",
+    "#test-fixtures": "./test/fixtures.ts"
   },
   "scripts": {
     "start": "bun run src/cli/main.ts",

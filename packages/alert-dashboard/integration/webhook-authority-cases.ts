@@ -9,6 +9,7 @@ import {
   input,
   nanoseconds,
   prisma,
+  reconcileSnapshotAbsence,
   repository,
   webhook,
 } from "./sqlite-fixture.ts";
@@ -24,26 +25,8 @@ export async function matchesRefreshedResolution(): Promise<void> {
     labels: { alertname: "PromotedResolution", severity: "warning" },
     status: { inhibitedBy: [], silencedBy: [], state: "active" },
   });
-  const minute = 60_000_000_000n;
   const start = nanoseconds("2026-08-08T18:00:00Z");
-  await repository.reconcileSnapshot({
-    alerts: [alert],
-    startedAtNs: start,
-    completedAtNs: start,
-    missingGraceNs: 5n * minute,
-  });
-  await repository.reconcileSnapshot({
-    alerts: [],
-    startedAtNs: start + minute,
-    completedAtNs: start + minute,
-    missingGraceNs: 5n * minute,
-  });
-  await repository.reconcileSnapshot({
-    alerts: [],
-    startedAtNs: start + 7n * minute,
-    completedAtNs: start + 7n * minute,
-    missingGraceNs: 5n * minute,
-  });
+  await reconcileSnapshotAbsence(alert, start);
   const resolved = await repository.ingestWebhook(
     input(
       webhook(fingerprint, "resolved", "2026-08-08T18:10:00Z"),

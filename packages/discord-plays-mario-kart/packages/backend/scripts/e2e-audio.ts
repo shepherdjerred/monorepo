@@ -28,6 +28,10 @@
 // Exits non-zero on any failed assertion.
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
+import {
+  decodeNutAudioPcm,
+  probeOpusPacketCount,
+} from "@shepherdjerred/discord-plays-core/stream/audio-probe.ts";
 import { PassThrough } from "node:stream";
 import { prepareTestBroadcast } from "./lib/test-broadcast.ts";
 import { createAudioTransport } from "#src/stream/audio-transport.ts";
@@ -139,51 +143,19 @@ async function renderBroadcast(pcm: Buffer): Promise<string> {
 
 /** ffprobe the NUT: returns the opus audio stream's packet count (0 if none). */
 function audioPacketCount(nut: string): number {
-  const probe = spawnSync(
-    "ffprobe",
-    [
-      "-v",
-      "error",
-      "-select_streams",
-      "a",
-      "-show_entries",
-      "stream=codec_name,nb_read_packets",
-      "-count_packets",
-      "-of",
-      "csv=p=0",
-      nut,
-    ],
-    { encoding: "utf8" },
-  );
-  const line = probe.stdout.trim();
-  if (!line.includes("opus")) return 0;
-  const count = Number(line.split(",").at(-1));
-  return Number.isFinite(count) ? count : 0;
+  return probeOpusPacketCount(nut);
 }
 
 /** Decode the muxed audio back to PCM and return its RMS (proves it's non-silent). */
 function decodedAudioRms(nut: string): number {
-  const dec = spawnSync(
-    "ffmpeg",
-    [
-      "-v",
-      "error",
-      "-i",
-      nut,
-      "-map",
-      "0:a:0",
-      "-f",
-      "s16le",
-      "-ac",
-      String(AUDIO_CHANNELS),
-      "-ar",
-      String(AUDIO_SAMPLE_RATE),
-      "-",
-    ],
-    // 256 MiB; long PCM decodes easily exceed the default 1 MiB buffer.
-    { encoding: "buffer", maxBuffer: 256 * 1024 * 1024 /* bytes */ },
+  // 256 MiB; long PCM decodes easily exceed the default 1 MiB buffer.
+  return rms(
+    decodeNutAudioPcm(nut, {
+      channels: AUDIO_CHANNELS,
+      sampleRate: AUDIO_SAMPLE_RATE,
+      maxBuffer: 256 * 1024 * 1024,
+    }),
   );
-  return rms(Buffer.from(dec.stdout));
 }
 
 /** Wrap raw s16le stereo @ 44.1 kHz PCM in a WAV file (via ffmpeg, no manual header). */

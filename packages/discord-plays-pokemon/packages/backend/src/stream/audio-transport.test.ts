@@ -26,6 +26,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { prepareStream, Encoders } from "@shepherdjerred/discord-video-stream";
 import {
+  decodeNutAudioPcm,
+  probeOpusPacketCount,
+} from "@shepherdjerred/discord-plays-core/stream/audio-probe.ts";
+import {
   AUDIO_CHANNELS,
   AUDIO_SAMPLE_RATE,
   GBA_FPS,
@@ -150,50 +154,13 @@ async function renderBroadcast(pcm: Buffer): Promise<string> {
   return NUT_PATH;
 }
 
-function audioPacketCount(nut: string): number {
-  const probe = spawnSync(
-    "ffprobe",
-    [
-      "-v",
-      "error",
-      "-select_streams",
-      "a",
-      "-show_entries",
-      "stream=codec_name,nb_read_packets",
-      "-count_packets",
-      "-of",
-      "csv=p=0",
-      nut,
-    ],
-    { encoding: "utf8" },
-  );
-  const line = probe.stdout.trim();
-  if (!line.includes("opus")) return 0;
-  const count = Number(line.split(",").at(-1));
-  return Number.isFinite(count) ? count : 0;
-}
-
 function decodedRms(nut: string): number {
-  const dec = spawnSync(
-    "ffmpeg",
-    [
-      "-v",
-      "error",
-      "-i",
-      nut,
-      "-map",
-      "0:a:0",
-      "-f",
-      "s16le",
-      "-ac",
-      String(AUDIO_CHANNELS),
-      "-ar",
-      String(AUDIO_SAMPLE_RATE),
-      "-",
-    ],
-    { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 /* bytes */ },
+  return rmsS16(
+    decodeNutAudioPcm(nut, {
+      channels: AUDIO_CHANNELS,
+      sampleRate: AUDIO_SAMPLE_RATE,
+    }),
   );
-  return rmsS16(Buffer.from(dec.stdout));
 }
 
 function haveTools(): boolean {
@@ -216,7 +183,7 @@ describe.skipIf(SKIP)(
       const inputPcm = syntheticSine(1.5);
       const nut = await renderBroadcast(inputPcm);
 
-      const packets = audioPacketCount(nut);
+      const packets = probeOpusPacketCount(nut);
       expect(packets).toBeGreaterThan(0);
 
       const outRms = decodedRms(nut);

@@ -1,35 +1,27 @@
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { rm } from "node:fs/promises";
 import {
   loadRunBundle,
   replayRunBundle,
 } from "@shepherdjerred/pr-fleet-controller/src/replay/run-inspection.ts";
 import { RunRecorder } from "@shepherdjerred/pr-fleet-controller/src/bundle/run-recorder.ts";
 import { writeFileSinkSynchronously } from "@shepherdjerred/pr-fleet-controller/src/runtime/synchronous-file-sink.ts";
+import {
+  createRunRecorder,
+  emptyFleetSnapshot as snapshot,
+  finalizeAndReplay,
+  STANDARD_REPLAY_OPTIONS,
+  TemporaryDirectoryOwner,
+} from "#test-fixtures";
 
-let stateDirectory: string | undefined;
-const snapshot = {
-  open: 0,
-  green: 0,
-  active: 0,
-  queued: 0,
-  pending: 0,
-  waiting: 0,
-  paused: 0,
-  prs: [],
-};
+const temporaryDirectories = new TemporaryDirectoryOwner();
 
 afterEach(async () => {
-  if (stateDirectory !== undefined) {
-    await rm(stateDirectory, { recursive: true, force: true });
-    stateDirectory = undefined;
-  }
+  await temporaryDirectories.cleanup();
 });
 
 test("initialization capture failure restores replayable bootstrap provenance", async () => {
-  stateDirectory = await mkdtemp(path.join(tmpdir(), "pr-fleet-run-"));
+  const stateDirectory = await temporaryDirectories.create("pr-fleet-run-");
   let failInitialization = true;
   const recorder = await RunRecorder.create({
     stateDirectory,
@@ -90,19 +82,10 @@ test("initialization capture failure restores replayable bootstrap provenance", 
 });
 
 test("replay binds every mutable terminal summary field", async () => {
-  stateDirectory = await mkdtemp(path.join(tmpdir(), "pr-fleet-run-"));
-  const recorder = await RunRecorder.create({
-    stateDirectory,
-    controllerVersion: "0.1.0",
-    controllerCommit: "a".repeat(40),
-    controllerSourceDirty: false,
-    controllerSourceFingerprint: "b".repeat(64),
-    model: "openai/gpt-5.6-terra",
-    repository: "example/repository",
-    checkout: "/repo",
-    worktreeRoot: "/repo/worktrees",
-    maxWorkers: 2,
-  });
+  const recorder = await createRunRecorder(
+    temporaryDirectories,
+    "pr-fleet-run-",
+  );
   recorder.record("run.started", { phase: "startup" });
   await recorder.finalize("failed", null, new Error("provider failed"));
   const bundle = await loadRunBundle(recorder.paths.runDirectory);
@@ -117,28 +100,16 @@ test("replay binds every mutable terminal summary field", async () => {
 
   for (const summary of tamperedSummaries) {
     expect(() =>
-      replayRunBundle(
-        { ...bundle, summary },
-        { currentControllerVersion: "0.1.0", allowVersionMismatch: false },
-      ),
+      replayRunBundle({ ...bundle, summary }, STANDARD_REPLAY_OPTIONS),
     ).toThrow("Summary terminal metadata does not match the final run event");
   }
 });
 
 test("bundle loading verifies authoritative spans against terminal digest", async () => {
-  stateDirectory = await mkdtemp(path.join(tmpdir(), "pr-fleet-run-"));
-  const recorder = await RunRecorder.create({
-    stateDirectory,
-    controllerVersion: "0.1.0",
-    controllerCommit: "a".repeat(40),
-    controllerSourceDirty: false,
-    controllerSourceFingerprint: "b".repeat(64),
-    model: "openai/gpt-5.6-terra",
-    repository: "example/repository",
-    checkout: "/repo",
-    worktreeRoot: "/repo/worktrees",
-    maxWorkers: 2,
-  });
+  const recorder = await createRunRecorder(
+    temporaryDirectories,
+    "pr-fleet-run-",
+  );
   recorder.record("run.started", { phase: "startup" });
   await Bun.write(recorder.paths.spans, '{"kind":"span"}\n');
   recorder.requireTelemetryArtifact();
@@ -162,19 +133,10 @@ test("bundle loading verifies authoritative spans against terminal digest", asyn
 });
 
 test("replay reconciles emitted fleet changes with the tick report", async () => {
-  stateDirectory = await mkdtemp(path.join(tmpdir(), "pr-fleet-run-"));
-  const recorder = await RunRecorder.create({
-    stateDirectory,
-    controllerVersion: "0.1.0",
-    controllerCommit: "a".repeat(40),
-    controllerSourceDirty: false,
-    controllerSourceFingerprint: "b".repeat(64),
-    model: "openai/gpt-5.6-terra",
-    repository: "example/repository",
-    checkout: "/repo",
-    worktreeRoot: "/repo/worktrees",
-    maxWorkers: 2,
-  });
+  const recorder = await createRunRecorder(
+    temporaryDirectories,
+    "pr-fleet-run-",
+  );
   const tickId = recorder.newId("tick");
   recorder.record("run.started", { phase: "startup" });
   recorder.record("tick.started", { trigger: "startup" }, { tickId });
@@ -192,15 +154,8 @@ test("replay reconciles emitted fleet changes with the tick report", async () =>
     },
     { tickId },
   );
-  recorder.record("shutdown.started", { activeWorkers: 0 });
-  recorder.record("shutdown.completed", { snapshot });
-  await recorder.finalize("completed", snapshot);
-  const bundle = await loadRunBundle(recorder.paths.runDirectory);
-
-  expect(() =>
-    replayRunBundle(bundle, {
-      currentControllerVersion: "0.1.0",
-      allowVersionMismatch: false,
-    }),
-  ).toThrow(`Tick ${tickId} completed with changes not emitted by that tick`);
+  const replay = await finalizeAndReplay(recorder, snapshot);
+  expect(replay).toThrow(
+    `Tick ${tickId} completed with changes not emitted by that tick`,
+  );
 });

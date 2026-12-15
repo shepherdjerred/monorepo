@@ -1,200 +1,20 @@
 {
   "pairs": {
-    "packages/alert-dashboard/integration/sqlite.integration.test.ts|packages/alert-dashboard/integration/webhook-authority-cases.ts": {
-      "clones": 1,
-      "tokens": 134
-    },
-    "packages/alert-dashboard/src/infrastructure/observability.ts|packages/discord-plays-core/src/observability/tracing.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/alert-dashboard/src/shared/schema.ts|packages/incidents/src/shared/alertmanager.ts": {
-      "clones": 1,
-      "tokens": 109
-    },
-    "packages/better-skill-capped/src/lib/local-store.test.ts|packages/better-skill-capped/src/lib/safe-storage.test.ts": {
-      "clones": 1,
-      "tokens": 114
-    },
-    "packages/better-skill-capped/src/lib/local-store.test.ts|packages/better-skill-capped/src/storage/migrate.test.ts": {
-      "clones": 1,
-      "tokens": 116
-    },
-    "packages/code-review/src/github-review-threads.ts|packages/code-review/src/github-review-threads.ts": {
-      "clones": 1,
-      "tokens": 88
-    },
-    "packages/config/src/resolver.test.ts|packages/config/src/resolver.test.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/config/src/resolver.test.ts|packages/config/src/snapshot.test.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/cooklang-for-obsidian/src/cook-parser.ts|packages/cooklang-for-obsidian/src/cook-parser.ts": {
-      "clones": 1,
-      "tokens": 101
-    },
     "packages/delivery/src/infrastructure/delivery-records.ts|packages/media/src/domain/quality-guide/compile.ts": {
       "clones": 1,
       "tokens": 86
-    },
-    "packages/discord-plays-mario-kart/packages/backend/scripts/e2e-audio.ts|packages/discord-plays-pokemon/packages/backend/src/stream/audio-transport.test.ts": {
-      "clones": 1,
-      "tokens": 107
-    },
-    "packages/discord-plays-mario-kart/packages/backend/scripts/smoke.ts|packages/discord-plays-pokemon/packages/backend/scripts/smoke.ts": {
-      "clones": 2,
-      "tokens": 401
-    },
-    "packages/discord-plays-mario-kart/packages/backend/src/config/schema.ts|packages/discord-plays-pokemon/packages/backend/src/config/schema.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
-    "packages/discord-plays-mario-kart/packages/backend/src/database/index.ts|packages/starlight-karma-bot/src/db/index.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/discord-plays-mario-kart/packages/backend/src/leaderboard/race-watcher.test.ts|packages/discord-plays-mario-kart/packages/backend/src/leaderboard/race-watcher.test.ts": {
-      "clones": 3,
-      "tokens": 215
-    },
-    "packages/discord-plays-mario-kart/packages/backend/src/lifecycle/mario-kart-driver.ts|packages/discord-plays-pokemon/packages/backend/src/lifecycle/pokemon-driver.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/discord-plays-pokemon/packages/backend/scripts/audio-e2e.ts|packages/discord-plays-pokemon/packages/backend/src/emulator/audio/audio-fingerprint.test.ts": {
-      "clones": 1,
-      "tokens": 109
     },
     "packages/discord-plays-pokemon/packages/backend/scripts/goal-benchmark-worker.ts|packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-worker-boot-readiness.ts": {
       "clones": 2,
       "tokens": 235
     },
-    "packages/discord-plays-pokemon/packages/backend/src/config/schema.test.ts|packages/discord-plays-pokemon/packages/backend/src/config/schema.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/emulator/bios.ts|packages/discord-plays-pokemon/packages/backend/src/emulator/bios.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/emulator/emulator.ts|packages/discord-plays-pokemon/packages/backend/src/emulator/engine-map-topology.ts": {
-      "clones": 1,
-      "tokens": 102
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/emulator/engine-observation.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-observation.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/game/events/pokemon-struct.test.ts|packages/discord-plays-pokemon/packages/backend/src/game/events/pokemon-struct.ts": {
-      "clones": 1,
-      "tokens": 248
-    },
     "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-codex-telemetry.ts|packages/llm-observability/src/codex-trace.ts": {
       "clones": 1,
       "tokens": 111
     },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-evaluator.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/memory/catch-evidence.test.ts": {
-      "clones": 1,
-      "tokens": 195
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-harness.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-harness.test.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts|packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts": {
-      "clones": 1,
-      "tokens": 184
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts|packages/toolkit/test/lib/git-conflicts.test.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/control/goal-input-lease.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/goal-manager.test.ts": {
-      "clones": 1,
-      "tokens": 129
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/e2e-goal.integration.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/goal-manager.test.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/game/game-battle-control.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-battle-control.test.ts": {
-      "clones": 2,
-      "tokens": 143
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/game/game-battle-control.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-controller-interact.test.ts": {
-      "clones": 1,
-      "tokens": 98
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/game/game-controller.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-controller.test.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/game/game-exit-navigation-blocks.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-exit-navigation.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/game/game-exit-navigation.ts|packages/discord-plays-pokemon/packages/backend/src/goal/game/game-navigation.ts": {
-      "clones": 2,
-      "tokens": 173
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/goal/memory/knowledge.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/memory/knowledge.test.ts": {
-      "clones": 2,
-      "tokens": 210
-    },
     "packages/discord-plays-pokemon/packages/backend/src/goal/memory/knowledge.ts|packages/discord-plays-pokemon/scripts/knowledge/model.ts": {
       "clones": 1,
       "tokens": 83
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/stream/orchestrator-machine.test.ts|packages/discord-plays-pokemon/packages/backend/src/stream/orchestrator-machine.test.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/stream/orchestrator-machine.test.ts|packages/discord-plays-pokemon/packages/backend/src/stream/stream-machine.test.ts": {
-      "clones": 1,
-      "tokens": 103
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/stream/orchestrator-machine.test.ts|packages/discord-stream-lifecycle/test/desired-stream-machine.test.ts": {
-      "clones": 6,
-      "tokens": 739
-    },
-    "packages/discord-plays-pokemon/packages/backend/src/stream/stream-machine.test.ts|packages/discord-stream-lifecycle/test/raw-go-live-machine.test.ts": {
-      "clones": 7,
-      "tokens": 907
-    },
-    "packages/discord-plays-pokemon/scripts/generate-battle-data.ts|packages/discord-plays-pokemon/scripts/generate-battle-data.ts": {
-      "clones": 1,
-      "tokens": 112
-    },
-    "packages/discord-stream-lifecycle/src/raw-go-live-machine.ts|packages/discord-stream-lifecycle/src/raw-go-live-machine.ts": {
-      "clones": 3,
-      "tokens": 312
-    },
-    "packages/discord-stream-lifecycle/src/types.ts|packages/discord-stream-lifecycle/src/types.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/discord-stream-lifecycle/test/raw-go-live-machine.test.ts|packages/discord-stream-lifecycle/test/raw-go-live-machine.test.ts": {
-      "clones": 3,
-      "tokens": 250
-    },
-    "packages/discord-video-stream/src/client/processing/SPSVUIRewriter.ts|packages/discord-video-stream/src/client/processing/SPSVUIRewriter.ts": {
-      "clones": 1,
-      "tokens": 160
-    },
-    "packages/discord-video-stream/test/newApi.filters.test.ts|packages/discord-video-stream/test/newApi.filters.test.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/discord-video-stream/test/voice-audio.test.ts|packages/discord-video-stream/test/voice-audio.test.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/homelab/scripts/tofu/secret-read.ts|packages/homelab/scripts/tofu/secret-read.ts": {
-      "clones": 1,
-      "tokens": 80
     },
     "packages/homelab/src/cdk8s/grafana/scout/scout-dashboard-api-competition-rows.ts|packages/homelab/src/cdk8s/grafana/scout/scout-dashboard-api-competition-rows.ts": {
       "clones": 2,
@@ -328,21 +148,9 @@
       "clones": 1,
       "tokens": 78
     },
-    "packages/homelab/src/helm-types/src/cli.test.ts|packages/homelab/src/helm-types/src/cli.test.ts": {
-      "clones": 3,
-      "tokens": 222
-    },
-    "packages/homelab/src/helm-types/src/comment-parser.test.ts|packages/homelab/src/helm-types/src/yaml-comments.test.ts": {
-      "clones": 1,
-      "tokens": 237
-    },
     "packages/llm-observability/src/span-helpers.ts|packages/temporal/src/observability/tracing.ts": {
       "clones": 1,
       "tokens": 91
-    },
-    "packages/macos-ai-subscription-tracker/scripts/verify-app.ts|packages/macos-ai-subscription-tracker/scripts/verify-notarized-app.ts": {
-      "clones": 1,
-      "tokens": 192
     },
     "packages/media/e2e/system/request.ts|packages/media/src/testing/historical/movie-choice.ts": {
       "clones": 1,
@@ -1940,62 +1748,6 @@
       "clones": 1,
       "tokens": 70
     },
-    "packages/monarch/src/lib/classifier/prompt.test.ts|packages/monarch/src/lib/classifier/prompt.test.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/monarch/src/lib/classifier/tier2.ts|packages/monarch/src/lib/classifier/tier3.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/monarch/src/lib/display.test.ts|packages/monarch/src/lib/display.test.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/pr-fleet-controller/src/replay/replay-correlation.ts|packages/pr-fleet-controller/src/replay/run-inspection.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
-    "packages/pr-fleet-controller/src/runtime/telemetry.ts|packages/pr-fleet-controller/src/runtime/telemetry.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/pr-fleet-controller/test/controller-worker-settlement.test.ts|packages/pr-fleet-controller/test/controller.test.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
-    "packages/pr-fleet-controller/test/operator-question-replay.test.ts|packages/pr-fleet-controller/test/operator-question-replay.test.ts": {
-      "clones": 1,
-      "tokens": 74
-    },
-    "packages/pr-fleet-controller/test/operator-question-replay.test.ts|packages/pr-fleet-controller/test/operator/run-recorder-failure.test.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/pr-fleet-controller/test/operator-review-regressions.test.ts|packages/pr-fleet-controller/test/operator-review-regressions.test.ts": {
-      "clones": 2,
-      "tokens": 160
-    },
-    "packages/pr-fleet-controller/test/operator-review-regressions.test.ts|packages/pr-fleet-controller/test/worktree.test.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/pr-fleet-controller/test/operator/run-recorder-failure.test.ts|packages/pr-fleet-controller/test/operator/run-recorder-failure.test.ts": {
-      "clones": 2,
-      "tokens": 180
-    },
-    "packages/pr-fleet-controller/test/replay-boundary-regressions.test.ts|packages/pr-fleet-controller/test/replay-boundary-regressions.test.ts": {
-      "clones": 3,
-      "tokens": 284
-    },
-    "packages/pr-fleet-controller/test/replay-boundary-regressions.test.ts|packages/pr-fleet-controller/test/run-bundle.test.ts": {
-      "clones": 4,
-      "tokens": 300
-    },
-    "packages/pr-fleet-controller/test/worktree.test.ts|packages/pr-fleet-controller/test/worktree.test.ts": {
-      "clones": 1,
-      "tokens": 115
-    },
     "packages/scout-for-lol/packages/app/src/lib/explore/explore-run-analytics.test.ts|packages/scout-for-lol/packages/app/src/lib/explore/explore-run-markers.test.ts": {
       "clones": 1,
       "tokens": 147
@@ -2248,49 +2000,9 @@
       "clones": 1,
       "tokens": 125
     },
-    "packages/streambot/e2e/run.ts|packages/streambot/e2e/voice-recovery.ts": {
-      "clones": 1,
-      "tokens": 129
-    },
-    "packages/streambot/scripts/voice-harness-evaluate.ts|packages/streambot/scripts/voice-human-holdout-evaluate.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/streambot/src/discord/interaction-adapters.ts|packages/streambot/src/discord/interaction-adapters.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
     "packages/streambot/src/sports/schedule-server.ts|packages/temporal/src/activities/streambot-reconcile-request.ts": {
       "clones": 1,
       "tokens": 144
-    },
-    "packages/streambot/src/voice/debug-audio-recorder.ts|packages/voice-assistant/src/audio/wave-io.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/streambot/test/media/streamer/streamer-position.test.ts|packages/streambot/test/media/streamer/streamer-position.test.ts": {
-      "clones": 1,
-      "tokens": 104
-    },
-    "packages/streambot/test/session/command-handler.test.ts|packages/streambot/test/session/command-handler.test.ts": {
-      "clones": 1,
-      "tokens": 70
-    },
-    "packages/streambot/test/session/persistence.test.ts|packages/streambot/test/session/persistence.test.ts": {
-      "clones": 1,
-      "tokens": 71
-    },
-    "packages/streambot/test/session/session-manager.test.ts|packages/streambot/test/session/session-manager.test.ts": {
-      "clones": 4,
-      "tokens": 301
-    },
-    "packages/streambot/test/voice/realtime-transport.test.ts|packages/streambot/test/voice/realtime-transport.test.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/streambot/test/voice/realtime-transport.test.ts|packages/voice-assistant/test/voice-audio-lifecycle.test.ts": {
-      "clones": 2,
-      "tokens": 154
     },
     "packages/tasknotes-server/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
       "clones": 1,
@@ -2511,26 +2223,6 @@
     "packages/temporal/src/workflows/test-support.ts|packages/temporal/src/workflows/test-support.ts": {
       "clones": 1,
       "tokens": 76
-    },
-    "packages/toolkit/src/commands/history/history.ts|packages/toolkit/src/commands/history/history.ts": {
-      "clones": 1,
-      "tokens": 107
-    },
-    "packages/toolkit/src/lib/discord/handlers.ts|packages/toolkit/src/lib/discord/handlers.ts": {
-      "clones": 1,
-      "tokens": 77
-    },
-    "packages/toolkit/test/lib/git-conflicts.test.ts|scripts/lib/test-git.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/toolkit/test/lib/http.test.ts|packages/toolkit/test/lib/http.test.ts": {
-      "clones": 3,
-      "tokens": 235
-    },
-    "packages/voice-assistant/src/local-models.ts|packages/voice-assistant/src/local-models.ts": {
-      "clones": 2,
-      "tokens": 175
     }
   }
 }

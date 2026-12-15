@@ -160,26 +160,38 @@ function resolveItemSymbol(
   return symbol;
 }
 
+function parseDesignatedItemEntries(
+  source: string,
+  ids: ReadonlyMap<string, number>,
+) {
+  const entries = [...source.matchAll(/^\s*\[ITEM_\w+\]\s*=\s*$/gm)];
+  return entries.map((match, index) => {
+    const trimmed = match[0].trim();
+    const end = trimmed.indexOf("]");
+    if (end === -1) throw new Error(`invalid item designator ${trimmed}`);
+    const designatedSymbol = trimmed.slice(1, end);
+    const body = source.slice(match.index, entries[index + 1]?.index);
+    return {
+      symbol: resolveItemSymbol(designatedSymbol, body, ids),
+      designatedSymbol,
+      body,
+    };
+  });
+}
+
 export function parseItemNames(
   source: string,
   ids: Map<string, number>,
 ): Map<string, string> {
   const names = new Map<string, string>();
-  const entries = [...source.matchAll(/^\s*\[ITEM_\w+\]\s*=\s*$/gm)];
-  for (const [index, match] of entries.entries()) {
-    const trimmedDesignator = match[0].trim();
-    const closingBracket = trimmedDesignator.indexOf("]");
-    if (closingBracket === -1) {
-      throw new Error(`invalid item designator ${trimmedDesignator}`);
-    }
-    const designatedSymbol = trimmedDesignator.slice(1, closingBracket);
-    const nextEntry = entries[index + 1];
-    const body = source.slice(match.index, nextEntry?.index);
+  for (const { symbol, designatedSymbol, body } of parseDesignatedItemEntries(
+    source,
+    ids,
+  )) {
     const displayName = /\.name\s*=\s*_\("([^"]*)"\)/.exec(body)?.[1];
     if (displayName === undefined) {
       throw new Error(`item name missing for ${designatedSymbol}`);
     }
-    const symbol = resolveItemSymbol(designatedSymbol, body, ids);
     addUniqueName(names, symbol, displayName);
   }
   return names;
@@ -267,17 +279,7 @@ export function parseItemBattleUses(
   ids: ReadonlyMap<string, number>,
 ): ItemBattleUse[] {
   const uses = new Map<string, ItemBattleUse>();
-  const entries = [...source.matchAll(/^\s*\[ITEM_\w+\]\s*=\s*$/gm)];
-  for (const [index, match] of entries.entries()) {
-    const trimmedDesignator = match[0].trim();
-    const closingBracket = trimmedDesignator.indexOf("]");
-    if (closingBracket === -1) {
-      throw new Error(`invalid item designator ${trimmedDesignator}`);
-    }
-    const designatedSymbol = trimmedDesignator.slice(1, closingBracket);
-    const nextEntry = entries[index + 1];
-    const body = source.slice(match.index, nextEntry?.index);
-    const symbol = resolveItemSymbol(designatedSymbol, body, ids);
+  for (const { symbol, body } of parseDesignatedItemEntries(source, ids)) {
     if (uses.has(symbol)) {
       throw new Error(`duplicate battle item use for ${symbol}`);
     }

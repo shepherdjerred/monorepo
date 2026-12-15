@@ -1,5 +1,9 @@
 import type { MemoryReader } from "./memory.ts";
 import type { CardinalDirection } from "./engine-observation.ts";
+import {
+  requireIntegerExport0,
+  requireIntegerExport1,
+} from "./wasm-exports.ts";
 
 export const ENGINE_MAP_TOPOLOGY_VERSION = 1;
 export const ENGINE_MAP_TOPOLOGY_SIZE = 28;
@@ -93,54 +97,13 @@ const MAP_CONNECTION_HAS_SPAN = 1;
 const MAP_WARP_DYNAMIC_DESTINATION = 1;
 const MAP_WARP_DESTINATION_RESOLVED = 2;
 
-function requireIntegerFunction0(
-  exports: Bun.WebAssembly.Exports,
-  name: string,
-): () => number {
-  const value = exports[name];
-  if (typeof value !== "function") {
-    throw new TypeError(
-      `wasm module is missing required function export: ${name}`,
-    );
-  }
-  return () => {
-    const result: unknown = Reflect.apply(value, undefined, []);
-    if (typeof result !== "number" || !Number.isInteger(result)) {
-      throw new TypeError(`wasm export ${name} did not return an integer`);
-    }
-    return result;
-  };
-}
-
-function requireIntegerFunction1(
-  exports: Bun.WebAssembly.Exports,
-  name: string,
-): (argument: number) => number {
-  const value = exports[name];
-  if (typeof value !== "function") {
-    throw new TypeError(
-      `wasm module is missing required function export: ${name}`,
-    );
-  }
-  return (argument) => {
-    const result: unknown = Reflect.apply(value, undefined, [argument]);
-    if (typeof result !== "number" || !Number.isInteger(result)) {
-      throw new TypeError(`wasm export ${name} did not return an integer`);
-    }
-    return result;
-  };
-}
-
 export function bindEngineMapTopologyExports(
   exports: Bun.WebAssembly.Exports,
 ): EngineMapTopologyExports {
   return {
-    readMapTopology: requireIntegerFunction0(exports, "WasmReadMapTopology"),
-    readMapConnection: requireIntegerFunction1(
-      exports,
-      "WasmReadMapConnection",
-    ),
-    readMapWarp: requireIntegerFunction1(exports, "WasmReadMapWarp"),
+    readMapTopology: requireIntegerExport0(exports, "WasmReadMapTopology"),
+    readMapConnection: requireIntegerExport1(exports, "WasmReadMapConnection"),
+    readMapWarp: requireIntegerExport1(exports, "WasmReadMapWarp"),
   };
 }
 

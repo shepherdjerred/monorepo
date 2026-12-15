@@ -1,40 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import path from "node:path";
-import type { Config } from "#src/config/schema.ts";
 import { GoalManager } from "#src/goal/goal-manager.ts";
 import type { GoalProcess } from "#src/goal/goal-types.ts";
+import {
+  createGoalRuntimeDirectory,
+  makeGoalTestConfig as makeGoalConfig,
+} from "#src/goal/test-fixtures/goal-test-helpers.ts";
 
-async function createRuntimeDirectory(): Promise<string> {
-  const directory = path.join(
-    Bun.env.TMPDIR ?? "/tmp",
-    `pokemon-goal-lease-${crypto.randomUUID()}`,
-  );
-  await Bun.write(path.join(directory, ".keep"), "", { createPath: true });
-  return directory;
-}
-
-function makeGoalConfig(runtimeDirectory: string): Config["game"]["goal"] {
-  return {
-    enabled: true,
-    model: "gpt-5.6-sol",
-    reasoning_effort: "medium",
-    runtime_directory: runtimeDirectory,
-    screenshot_dir: "screenshots",
-    state_path: "goal-state.json",
-    memory_dir: "goal-memory",
-    control_host: "127.0.0.1",
-    control_port: 8082,
-    max_runtime_minutes: 30,
-    lock_minutes: 5,
-    progress_update_interval_seconds: 60,
-    update_interval_seconds: 600,
-    command_limits: {
-      max_quantity_per_action: 60,
-      chord_max_commands: 32,
-      chord_max_total: 200,
-    },
-  };
-}
+const createRuntimeDirectory = () =>
+  createGoalRuntimeDirectory("pokemon-goal-lease");
 
 function makeProcess(resolveOnKill = true): GoalProcess & {
   finish: (exitCode: number) => void;

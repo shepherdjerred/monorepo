@@ -8,24 +8,10 @@
  * the expected token error. Bugsink is disabled inside the smoke container so
  * that deliberate failure remains local to CI. A clean exit or timeout-kill
  * also counts.
- *
- * The config is written to a host temp file and bind-mounted at the path
- * getConfig() reads (inner-root/config.toml). Dependency-free: Bun.spawn +
- * Bun APIs + node:os only. Always removes the container; exits non-zero on failure.
  */
-import { tmpdir } from "node:os";
+import { runDockerSmokeTest } from "@shepherdjerred/discord-plays-core/smoke/docker-smoke.ts";
 
 const IMAGE = "discord-plays-mario-kart:dev";
-const CONTAINER = `smoke-dpmk-${String(process.pid)}`;
-const TIMEOUT_MS = 60_000;
-
-const EXPECTED_FAILURE_PATTERNS = [
-  "tokeninvalid",
-  "401",
-  "unauthorized",
-  "invalid token",
-  "used disallowed intents",
-];
 
 // Minimal config.toml that passes Zod validation but uses dummy tokens.
 // emulator disabled (no ROM available in CI); stream enabled so the selfbot
@@ -81,128 +67,40 @@ assets = "/tmp"
 enabled = false
 `;
 
-async function sh(
-  cmd: string[],
-): Promise<{ code: number; stdout: string; stderr: string }> {
-  const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  const code = await proc.exited;
-  return { code, stdout, stderr };
-}
-
-async function removeContainer(): Promise<void> {
-  await sh(["docker", "rm", "-f", CONTAINER]);
-}
-
-async function main(configPath: string): Promise<void> {
-  await removeContainer();
-
-  const installSmoke = await sh([
-    "docker",
-    "run",
-    "--rm",
-    "--user",
-    "1000:1000",
-    "--env",
-    "HOME=/tmp",
-    "--workdir",
-    "/app/packages/discord-plays-mario-kart/packages/backend",
-    IMAGE,
-    "bun",
-    "run",
-    "smoke:spaghetti-install",
-  ]);
-  if (installSmoke.code !== 0) {
-    throw new Error(
-      `SpaghettiKart install smoke failed:\n${installSmoke.stdout}\n${installSmoke.stderr}`,
-    );
-  }
-  const installSmokeOutput =
-    `${installSmoke.stdout}\n${installSmoke.stderr}`.trim();
-  if (installSmokeOutput.length > 0) {
-    console.error(installSmokeOutput);
-  }
-
-  // docker cp streams the config through the daemon API instead of a host
-  // bind mount — in CI the daemon is a dind sidecar that cannot see this
-  // container's filesystem, so a -v mount silently materializes as an empty
-  // directory and getConfig() fails.
-  const create = await sh([
-    "docker",
-    "create",
-    "--name",
-    CONTAINER,
-    "-e",
-    "BUGSINK_DSN=",
-    // Writable SQLite target for the `prisma db push` prelude (prod uses a PVC;
-    // here any writable path works).
-    "-e",
-    "DATABASE_PATH=/tmp/smoke-leaderboard.db",
-    IMAGE,
-  ]);
-  if (create.code !== 0) {
-    throw new Error(`docker create failed:\n${create.stderr}`);
-  }
-  const cp = await sh([
-    "docker",
-    "cp",
-    configPath,
-    // Lands in the inner-monorepo root, where getConfig() reads it.
-    `${CONTAINER}:/app/packages/discord-plays-mario-kart/config.toml`,
-  ]);
-  if (cp.code !== 0) {
-    throw new Error(`docker cp failed:\n${cp.stderr}`);
-  }
-
-  const proc = Bun.spawn(["docker", "start", "--attach", CONTAINER], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-
-  const timer = setTimeout(() => {
-    void sh(["docker", "stop", "-t", "2", CONTAINER]);
-  }, TIMEOUT_MS);
-
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  const code = await proc.exited;
-  clearTimeout(timer);
-
-  const combined = `${stdout}\n${stderr}`.toLowerCase();
-  const matched = EXPECTED_FAILURE_PATTERNS.find((p) => combined.includes(p));
-
-  if (matched !== undefined) {
-    console.error(
-      `Smoke test passed: reached Discord auth and failed as expected (matched "${matched}").`,
-    );
-    return;
-  }
-
-  if (code === 0 || code === 137 || code === 143) {
-    console.error(
-      `Smoke test passed: image booted cleanly (exit ${String(code)}).`,
-    );
-    return;
-  }
-
-  throw new Error(
-    `Smoke test failed: unexpected exit ${String(code)} with no expected auth error.\n\n` +
-      `stdout:\n${stdout}\n\nstderr:\n${stderr}`,
-  );
-}
-
-const dir = `${tmpdir()}/dpmk-smoke-${String(process.pid)}`;
-const configPath = `${dir}/config.toml`;
-await Bun.write(configPath, CONFIG_TOML);
-
-try {
-  await main(configPath);
-} finally {
-  await removeContainer();
-  Bun.spawnSync(["rm", "-rf", dir]);
-}
+await runDockerSmokeTest({
+  image: IMAGE,
+  containerPrefix: "smoke-dpmk",
+  configToml: CONFIG_TOML,
+  // Lands in the inner-monorepo root, where getConfig() reads it.
+  configDestPath: "/app/packages/discord-plays-mario-kart/config.toml",
+  // Writable SQLite target for the `prisma db push` prelude (prod uses a PVC;
+  // here any writable path works).
+  extraEnv: ["DATABASE_PATH=/tmp/smoke-leaderboard.db"],
+  preCheck: async (sh) => {
+    const installSmoke = await sh([
+      "docker",
+      "run",
+      "--rm",
+      "--user",
+      "1000:1000",
+      "--env",
+      "HOME=/tmp",
+      "--workdir",
+      "/app/packages/discord-plays-mario-kart/packages/backend",
+      IMAGE,
+      "bun",
+      "run",
+      "smoke:spaghetti-install",
+    ]);
+    if (installSmoke.code !== 0) {
+      throw new Error(
+        `SpaghettiKart install smoke failed:\n${installSmoke.stdout}\n${installSmoke.stderr}`,
+      );
+    }
+    const installSmokeOutput =
+      `${installSmoke.stdout}\n${installSmoke.stderr}`.trim();
+    if (installSmokeOutput.length > 0) {
+      console.error(installSmokeOutput);
+    }
+  },
+});

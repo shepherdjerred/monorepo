@@ -1,10 +1,8 @@
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import {
-  DiscordOpusEncoder,
-  type LocalVoiceModels,
-} from "@shepherdjerred/voice-assistant";
+import type { LocalVoiceModels } from "@shepherdjerred/voice-assistant";
+import { rawFileToDiscordOpusPackets } from "./voice-audio-packets.ts";
 import {
   initializeLocalVoiceModelsForRuntime,
   validateVoiceAssets,
@@ -121,41 +119,7 @@ async function rawFileToPackets(
   file: string,
   ffmpegPath: string,
 ): Promise<Uint8Array[]> {
-  const child = Bun.spawn(
-    [
-      ffmpegPath,
-      "-v",
-      "error",
-      "-i",
-      file,
-      "-af",
-      "apad=pad_dur=2",
-      "-f",
-      "s16le",
-      "-ac",
-      "1",
-      "-ar",
-      "24000",
-      "pipe:1",
-    ],
-    { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
-  );
-  const [pcmBuffer, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).arrayBuffer(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`Audio conversion failed for ${file}: ${stderr.trim()}`);
-  }
-  const pcm = new Uint8Array(pcmBuffer);
-  const encoder = new DiscordOpusEncoder();
-  try {
-    return [...encoder.encode(pcm), ...encoder.finish()];
-  } finally {
-    encoder.close();
-    pcm.fill(0);
-  }
+  return await rawFileToDiscordOpusPackets(file, ffmpegPath);
 }
 
 async function evaluateSingleTrial(

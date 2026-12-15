@@ -43,15 +43,21 @@ export type RawGoLiveInput = {
   readonly maxRetries?: number;
 };
 
-export type RawGoLiveEvent =
-  | { readonly type: "START" }
-  | { readonly type: "STOP" }
+export type DiscordTopologyEvent =
   | { readonly type: "VOICE_TARGET_MOVED"; readonly target: VoiceTarget }
   | { readonly type: "STREAMER_VOICE_DETACHED"; readonly reason?: string }
   | { readonly type: "GUILD_REMOVED"; readonly guildId: string }
-  | { readonly type: "CHANNEL_DELETED"; readonly channelId: string }
+  | { readonly type: "CHANNEL_DELETED"; readonly channelId: string };
+
+type SharedLifecycleEvent =
+  | DiscordTopologyEvent
   | { readonly type: "PRODUCER_FAILED"; readonly reason: string }
   | { readonly type: "SHUTDOWN" };
+
+export type RawGoLiveEvent =
+  | { readonly type: "START" }
+  | { readonly type: "STOP" }
+  | SharedLifecycleEvent;
 
 export type DesiredStreamContext = {
   readonly desired: boolean;
@@ -68,18 +74,7 @@ export type DesiredStreamInput = {
 
 export type DesiredStreamEvent =
   | { readonly type: "SET_DESIRED"; readonly desired: boolean }
-  | { readonly type: "VOICE_TARGET_MOVED"; readonly target: VoiceTarget }
-  | { readonly type: "STREAMER_VOICE_DETACHED"; readonly reason?: string }
-  | { readonly type: "GUILD_REMOVED"; readonly guildId: string }
-  | { readonly type: "CHANNEL_DELETED"; readonly channelId: string }
-  | { readonly type: "PRODUCER_FAILED"; readonly reason: string }
-  | { readonly type: "SHUTDOWN" };
-
-export type DiscordTopologyEvent =
-  | { readonly type: "VOICE_TARGET_MOVED"; readonly target: VoiceTarget }
-  | { readonly type: "STREAMER_VOICE_DETACHED"; readonly reason?: string }
-  | { readonly type: "GUILD_REMOVED"; readonly guildId: string }
-  | { readonly type: "CHANNEL_DELETED"; readonly channelId: string };
+  | SharedLifecycleEvent;
 
 export type ProducerHealthEvent =
   | { readonly type: "PRODUCER_HEALTHY" }

@@ -1,21 +1,6 @@
-import type { CardinalDirection } from "#src/emulator/engine-observation.ts";
 import type { EngineMapTopologyV1 } from "#src/emulator/engine-map-topology.ts";
 import type { GameObservationV2 } from "./game-observation.ts";
-
-const DIRECTION_OFFSETS: readonly Readonly<{
-  direction: CardinalDirection;
-  dx: number;
-  dy: number;
-}>[] = [
-  { direction: "north", dx: 0, dy: -1 },
-  { direction: "south", dx: 0, dy: 1 },
-  { direction: "west", dx: -1, dy: 0 },
-  { direction: "east", dx: 1, dy: 0 },
-];
-
-export function coordinateKey(x: number, y: number): string {
-  return `${String(x)},${String(y)}`;
-}
+import { CARDINAL_DIRECTIONS, coordinateKey } from "./game-navigation-grid.ts";
 
 export function movementEdgeKey(
   from: Readonly<{ x: number; y: number }>,
@@ -71,8 +56,8 @@ export function competingAutomaticWarpEdges(
     }
     const triggeringDirections =
       warp.activation === "step"
-        ? DIRECTION_OFFSETS
-        : DIRECTION_OFFSETS.filter(
+        ? CARDINAL_DIRECTIONS
+        : CARDINAL_DIRECTIONS.filter(
             (candidate) => candidate.direction === warp.activation,
           );
     if (triggeringDirections.length === 0) {

@@ -1,10 +1,8 @@
 import path from "node:path";
 import { rename, rm } from "node:fs/promises";
+import { encodePcm16MonoWaveBytes } from "@shepherdjerred/voice-assistant";
 
-const WAV_HEADER_BYTES = 44;
 const SAMPLE_RATE = 24_000;
-const CHANNEL_COUNT = 1;
-const BITS_PER_SAMPLE = 16;
 
 export type DebugAudioRecording = {
   readonly path: string;
@@ -12,39 +10,6 @@ export type DebugAudioRecording = {
   readonly peak: number;
   readonly rms: number;
 };
-
-function writeAscii(view: DataView, offset: number, text: string): void {
-  for (let index = 0; index < text.length; index += 1) {
-    const codePoint = text.codePointAt(index);
-    if (codePoint === undefined) throw new Error("Invalid WAV header text");
-    view.setUint8(offset + index, codePoint);
-  }
-}
-
-function createPcm16Wav(pcm: Uint8Array): Uint8Array {
-  if (pcm.byteLength % 2 !== 0) {
-    throw new Error("Debug microphone PCM must contain complete int16 samples");
-  }
-  const wav = new Uint8Array(WAV_HEADER_BYTES + pcm.byteLength);
-  const view = new DataView(wav.buffer);
-  const byteRate = SAMPLE_RATE * CHANNEL_COUNT * (BITS_PER_SAMPLE / 8);
-  const blockAlign = CHANNEL_COUNT * (BITS_PER_SAMPLE / 8);
-  writeAscii(view, 0, "RIFF");
-  view.setUint32(4, 36 + pcm.byteLength, true);
-  writeAscii(view, 8, "WAVE");
-  writeAscii(view, 12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, CHANNEL_COUNT, true);
-  view.setUint32(24, SAMPLE_RATE, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, BITS_PER_SAMPLE, true);
-  writeAscii(view, 36, "data");
-  view.setUint32(40, pcm.byteLength, true);
-  wav.set(pcm, WAV_HEADER_BYTES);
-  return wav;
-}
 
 /** Opt-in diagnostic recorder for the exact microphone PCM presented to the Opus encoder. */
 export class DebugAudioRecorder {
@@ -86,7 +51,7 @@ export class DebugAudioRecorder {
       pcm.set(chunk, offset);
       offset += chunk.byteLength;
     }
-    const wav = createPcm16Wav(pcm);
+    const wav = encodePcm16MonoWaveBytes(pcm, SAMPLE_RATE);
     const temporaryPath = `${outputPath}.tmp-${crypto.randomUUID()}`;
     try {
       await Bun.write(temporaryPath, wav, { createPath: true });

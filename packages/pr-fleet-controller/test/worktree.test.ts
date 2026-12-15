@@ -5,7 +5,7 @@ import type {
 } from "@shepherdjerred/pr-fleet-controller/src/domain/ports.ts";
 import type { PrIdentity } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { WorktreeManager } from "@shepherdjerred/pr-fleet-controller/src/environment/worktree.ts";
-import { identity } from "./fixtures.ts";
+import { createGitWorktreeMustRun, identity } from "./fixtures.ts";
 
 // Script a reuse of the worktree that is already ON this PR's branch, whose
 // local HEAD is `localHead` while the remote PR head equals `pr.headSha`.
@@ -17,27 +17,16 @@ function scriptWorktree(
   localHead: string,
   ancestorExit: number,
 ) {
-  const pullRef = `refs/remotes/pull/${String(pr.number)}/head`;
   const resets: string[] = [];
   let mergeBaseArgs: string[] | null = null;
 
-  const mustRun = (executable: string, args: string[]): Promise<string> => {
-    if (executable === "git" && args[0] === "rev-parse") {
-      if (args[1] === "--abbrev-ref") {
-        return Promise.resolve(`${pr.headRefName}\n`);
-      }
-      if (args[1] === pullRef) {
-        return Promise.resolve(`${pr.headSha}\n`);
-      }
-      if (args[1] === "HEAD") {
-        return Promise.resolve(`${localHead}\n`);
-      }
-    }
-    if (executable === "git" && args[0] === "reset") {
-      resets.push(args[2] ?? "");
-    }
-    return Promise.resolve("");
-  };
+  const mustRun = createGitWorktreeMustRun({
+    pr,
+    getLocalHead: () => localHead,
+    onReset: (target) => {
+      resets.push(target);
+    },
+  });
 
   const run = (request: CommandRequest): Promise<CommandResult> => {
     if (request.executable === "git" && request.args[0] === "merge-base") {
@@ -380,28 +369,15 @@ describe("assignWorktreeBranch adopts matching operator worktrees", () => {
     // with committed-but-unpushed work. Reusing it would let #submitBranch
     // force-push those commits under the fleet's PR.
     const localHead = "e".repeat(40);
-    const pullRef = `refs/remotes/pull/${String(pr.number)}/head`;
     const resets: string[] = [];
-    const mustRun = (executable: string, args: string[]): Promise<string> => {
-      if (executable === "git" && args[0] === "rev-parse") {
-        if (args[1] === "--abbrev-ref") {
-          return Promise.resolve(`${pr.headRefName}\n`);
-        }
-        if (args[1] === pullRef) {
-          return Promise.resolve(`${pr.headSha}\n`);
-        }
-        if (args[1] === "HEAD") {
-          return Promise.resolve(`${localHead}\n`);
-        }
-      }
-      if (executable === "git" && args[0] === "status") {
-        return Promise.resolve("");
-      }
-      if (executable === "git" && args[0] === "reset") {
-        resets.push(args[2] ?? "");
-      }
-      return Promise.resolve("");
-    };
+    const mustRun = createGitWorktreeMustRun({
+      pr,
+      getLocalHead: () => localHead,
+      statusOutput: "",
+      onReset: (target) => {
+        resets.push(target);
+      },
+    });
     const manager = new WorktreeManager({
       checkout: "/tmp/checkout",
       worktreeRoot: "/tmp/pr-fleet",

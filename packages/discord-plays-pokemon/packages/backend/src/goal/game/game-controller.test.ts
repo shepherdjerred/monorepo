@@ -891,24 +891,28 @@ describe("GameController navigation", () => {
   });
 });
 
+function eastConnectionTopology(endY: number) {
+  return mapTopology({
+    connections: [
+      {
+        version: 1,
+        size: 24,
+        index: 0,
+        direction: "east",
+        destination: { mapGroup: 0, mapNum: 1 },
+        offset: 0,
+        span: {
+          start: { x: 12, y: 9 },
+          end: { x: 12, y: endY },
+        },
+      },
+    ],
+  });
+}
+
 describe("GameController exit navigation", () => {
   test("navigates a selected connection and stops at the first map change", async () => {
-    const topology = mapTopology({
-      connections: [
-        {
-          version: 1,
-          size: 24,
-          index: 0,
-          direction: "east",
-          destination: { mapGroup: 0, mapNum: 1 },
-          offset: 0,
-          span: {
-            start: { x: 12, y: 9 },
-            end: { x: 12, y: 10 },
-          },
-        },
-      ],
-    });
+    const topology = eastConnectionTopology(10);
     const port = new FakeControlPort(
       observation({ x: 10, y: 9, facing: "east" }),
       [
@@ -1003,22 +1007,7 @@ describe("GameController exit navigation", () => {
 
 describe("GameController directed exit replanning", () => {
   test("retains a blocked directed edge while approaching its destination from another side", async () => {
-    const topology = mapTopology({
-      connections: [
-        {
-          version: 1,
-          size: 24,
-          index: 0,
-          direction: "east",
-          destination: { mapGroup: 0, mapNum: 1 },
-          offset: 0,
-          span: {
-            start: { x: 12, y: 9 },
-            end: { x: 12, y: 9 },
-          },
-        },
-      ],
-    });
+    const topology = eastConnectionTopology(9);
     const passable = new Set(["9,9", "10,9", "11,9", "12,9", "9,10", "10,10"]);
     const blocked = new Set<string>();
     for (let x = 7; x <= 12; x += 1) {

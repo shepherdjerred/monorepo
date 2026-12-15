@@ -169,17 +169,18 @@ describe("RaceWatcher — race recording", () => {
     expect(emitted[0]?.results.map((r) => r.player)).toEqual([JERRED, ALICE]);
   });
 
+  const twoHumansDone: PlayerOverride[] = [
+    { human: true, rank: 1, finished: true, raceTimeMs: 1000 },
+    { human: true, rank: 2, finished: true, raceTimeMs: 2000 },
+  ];
+
   test("quit to menu mid-race discards without emitting; next race still records", () => {
     const { watcher } = makeWatcher();
     feed(watcher, snap("racing", twoHumans));
     expect(feed(watcher, snap("menu", []), 6)).toEqual([]);
 
     feed(watcher, snap("racing", twoHumans));
-    const done: PlayerOverride[] = [
-      { human: true, rank: 1, finished: true, raceTimeMs: 1000 },
-      { human: true, rank: 2, finished: true, raceTimeMs: 2000 },
-    ];
-    expect(feed(watcher, snap("finished", done), 6)).toHaveLength(1);
+    expect(feed(watcher, snap("finished", twoHumansDone), 6)).toHaveLength(1);
   });
 
   test("transient flapping below confirmPolls never transitions", () => {
@@ -195,12 +196,8 @@ describe("RaceWatcher — race recording", () => {
   test("all-humans-finished emits even if the phase never reads finished", () => {
     const { watcher } = makeWatcher();
     feed(watcher, snap("racing", twoHumans));
-    const done: PlayerOverride[] = [
-      { human: true, rank: 1, finished: true, raceTimeMs: 1000 },
-      { human: true, rank: 2, finished: true, raceTimeMs: 2000 },
-    ];
     // raceState still "racing", but every roster human has crossed the line.
-    const emitted = feed(watcher, snap("racing", done), 1);
+    const emitted = feed(watcher, snap("racing", twoHumansDone), 1);
     expect(emitted).toHaveLength(1);
     expect(emitted[0]?.results.every((r) => r.finished)).toBe(true);
   });
@@ -224,15 +221,11 @@ describe("RaceWatcher — race recording", () => {
   test("sitting on the results screen never double-emits; re-arms after menu", () => {
     const { watcher } = makeWatcher();
     feed(watcher, snap("racing", twoHumans));
-    const done: PlayerOverride[] = [
-      { human: true, rank: 1, finished: true, raceTimeMs: 1000 },
-      { human: true, rank: 2, finished: true, raceTimeMs: 2000 },
-    ];
-    expect(feed(watcher, snap("finished", done), 50)).toHaveLength(1);
+    expect(feed(watcher, snap("finished", twoHumansDone), 50)).toHaveLength(1);
     expect(feed(watcher, snap("menu"), 6)).toEqual([]);
     // Back-to-back second race.
     feed(watcher, snap("racing", twoHumans));
-    expect(feed(watcher, snap("finished", done), 6)).toHaveLength(1);
+    expect(feed(watcher, snap("finished", twoHumansDone), 6)).toHaveLength(1);
   });
 });
 
@@ -255,30 +248,34 @@ describe("RaceWatcher — isRecordable filtering", () => {
     expect(feed(watcher, ceremony, 6)).toEqual([]);
   });
 
+  const soloWithGhostRacing: PlayerOverride[] = [
+    { human: true, rank: 1, characterId: 0 },
+    { human: false, rank: 2 }, // CPU / ghost
+    { present: false },
+    { present: false },
+  ];
+  const soloWithGhostDone: PlayerOverride[] = [
+    {
+      human: true,
+      rank: 1,
+      characterId: 0,
+      finished: true,
+      raceTimeMs: 75_500,
+    },
+    { human: false, rank: 2 },
+    { present: false },
+    { present: false },
+  ];
+
   test("time-trials are never recorded (excluded by isRecordable)", () => {
     const { watcher } = makeWatcher([JERRED]);
-    const tt: PlayerOverride[] = [
-      { human: true, rank: 1, characterId: 0 },
-      { human: false, rank: 2 }, // ghost
-      { present: false },
-      { present: false },
-    ];
-    feed(watcher, snap("racing", tt, { gameMode: "time-trials" }));
-    const done: PlayerOverride[] = [
-      {
-        human: true,
-        rank: 1,
-        characterId: 0,
-        finished: true,
-        raceTimeMs: 75_500,
-      },
-      { human: false, rank: 2 },
-      { present: false },
-      { present: false },
-    ];
+    feed(
+      watcher,
+      snap("racing", soloWithGhostRacing, { gameMode: "time-trials" }),
+    );
     const emitted = feed(
       watcher,
-      snap("finished", done, { gameMode: "time-trials" }),
+      snap("finished", soloWithGhostDone, { gameMode: "time-trials" }),
       6,
     );
     expect(emitted).toHaveLength(0);
@@ -286,26 +283,8 @@ describe("RaceWatcher — isRecordable filtering", () => {
 
   test("non-human ghost karts in slots 1+ are excluded from the versus roster", () => {
     const { watcher } = makeWatcher([JERRED]);
-    const withGhost: PlayerOverride[] = [
-      { human: true, rank: 1, characterId: 0 },
-      { human: false, rank: 2 }, // CPU / ghost
-      { present: false },
-      { present: false },
-    ];
-    feed(watcher, snap("racing", withGhost));
-    const done: PlayerOverride[] = [
-      {
-        human: true,
-        rank: 1,
-        characterId: 0,
-        finished: true,
-        raceTimeMs: 75_500,
-      },
-      { human: false, rank: 2 },
-      { present: false },
-      { present: false },
-    ];
-    const emitted = feed(watcher, snap("finished", done), 6);
+    feed(watcher, snap("racing", soloWithGhostRacing));
+    const emitted = feed(watcher, snap("finished", soloWithGhostDone), 6);
     expect(emitted).toHaveLength(1);
     expect(emitted[0]?.results).toHaveLength(1);
     expect(emitted[0]?.results[0]?.seat).toBe(0);

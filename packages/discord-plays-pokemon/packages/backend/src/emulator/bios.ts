@@ -71,11 +71,14 @@ export function createBios(): Bios {
     }
   }
 
+  function readCompressedSize(src: number): number {
+    return rd8(src + 1) | (rd8(src + 2) << 8) | (rd8(src + 3) << 16);
+  }
+
   function lz77(src: number, dst: number): void {
-    const size = rd8(src + 1) | (rd8(src + 2) << 8) | (rd8(src + 3) << 16);
     let s = src + 4;
     let d = dst;
-    const end = dst + size;
+    const end = dst + readCompressedSize(src);
     while (d < end) {
       const flags = rd8(s++);
       for (let bit = 7; bit >= 0 && d < end; bit--) {
@@ -94,10 +97,9 @@ export function createBios(): Bios {
   }
 
   function rl(src: number, dst: number): void {
-    const size = rd8(src + 1) | (rd8(src + 2) << 8) | (rd8(src + 3) << 16);
     let s = src + 4;
     let d = dst;
-    const end = dst + size;
+    const end = dst + readCompressedSize(src);
     while (d < end) {
       const flag = rd8(s++);
       if (flag & 0x80) {

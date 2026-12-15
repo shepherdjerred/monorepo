@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { GameSnapshot } from "#src/game/events/types.ts";
 import type { ParsedPartyMon } from "#src/game/events/pokemon-struct.ts";
+import {
+  makeTestMon as mon,
+  makeTestSnapshot as snapshot,
+} from "#src/goal/test-fixtures/snapshot-fixtures.ts";
 import { BenchmarkWorkerResultSchema } from "./benchmark-harness.ts";
 import {
   evaluateCatchBenchmark,
@@ -12,41 +15,6 @@ const STARTED_AT = "2026-07-28T10:00:00.000Z";
 const CAUGHT_AT = "2026-07-28T10:05:00.000Z";
 const FINISHED_AT = "2026-07-28T10:10:00.000Z";
 const EVIDENCE_CAPTURED_FRAME = 18_030;
-
-function mon(personality: number, species: number): ParsedPartyMon {
-  return {
-    personality,
-    otId: 7,
-    species,
-    level: 5,
-    hp: 20,
-    maxHp: 20,
-    isEgg: false,
-    nickname: `MON-${String(personality)}`,
-  };
-}
-
-function snapshot(
-  party: readonly ParsedPartyMon[],
-  ownedBits: readonly number[],
-): GameSnapshot {
-  const dexOwned = new Uint8Array(52);
-  for (const bit of ownedBits) {
-    const byteIndex = Math.floor(bit / 8);
-    const byte = dexOwned[byteIndex];
-    if (byte === undefined) {
-      throw new Error(`owned bit ${String(bit)} is out of range`);
-    }
-    dexOwned[byteIndex] = byte | (1 << (bit % 8));
-  }
-  return {
-    party,
-    badges: Array.from({ length: 8 }, () => false),
-    dexOwned,
-    caughtMonSpecies: 0,
-    caughtMonShiny: false,
-  };
-}
 
 const starter = mon(1, 277);
 const caught = mon(2, 288);

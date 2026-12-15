@@ -230,14 +230,22 @@ describe("schema validation of fields", () => {
   });
 });
 
+async function setupMovedChannelState(): Promise<{
+  dir: string;
+  from: string;
+  to: string;
+}> {
+  const dir = await tempDir();
+  const from = stateFilePath(dir, G, C);
+  const to = stateFilePath(dir, G, C2);
+  await saveState(from, makeState());
+  await moveState({ fromPath: from, toPath: to, guildId: G, channelId: C2 });
+  return { dir, from, to };
+}
+
 describe("moveState — session rekey to a new channel", () => {
   test("moves the snapshot to the new path and rewrites its channelId", async () => {
-    const dir = await tempDir();
-    const from = stateFilePath(dir, G, C);
-    const to = stateFilePath(dir, G, C2);
-    await saveState(from, makeState());
-
-    await moveState({ fromPath: from, toPath: to, guildId: G, channelId: C2 });
+    const { from, to } = await setupMovedChannelState();
 
     // The new path holds the snapshot, the old path is gone, and the file's channelId now matches the
     // new channel so buildResumeInput's channel check passes on resume (the bug being fixed: otherwise
@@ -250,12 +258,7 @@ describe("moveState — session rekey to a new channel", () => {
   });
 
   test("at no point is the snapshot absent from both paths (no crash window)", async () => {
-    const dir = await tempDir();
-    const from = stateFilePath(dir, G, C);
-    const to = stateFilePath(dir, G, C2);
-    await saveState(from, makeState());
-
-    await moveState({ fromPath: from, toPath: to, guildId: G, channelId: C2 });
+    const { dir, to } = await setupMovedChannelState();
 
     // Exactly one state file exists afterwards — the deleted source never preceded the new write.
     const entries = await readdir(dir);

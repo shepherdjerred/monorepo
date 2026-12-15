@@ -28,7 +28,7 @@ import {
   type InheritedWipEvidence,
 } from "@shepherdjerred/pr-fleet-controller/src/workers/inherited-wip.ts";
 import { boundedInheritedWipEvidence } from "@shepherdjerred/pr-fleet-controller/src/workers/wip-tools.ts";
-import { evidence, identity } from "./fixtures.ts";
+import { createGitWorktreeMustRun, evidence, identity } from "./fixtures.ts";
 
 const temporaryDirectories: string[] = [];
 
@@ -115,6 +115,64 @@ test("standalone dashboard CLI rejects control-socket injection", () => {
   ).toThrow(/control-socket/);
 });
 
+function makeOperatorPrState(
+  number: number,
+  worktreeOverrides: {
+    dirty?: boolean;
+    stagedPaths?: string[];
+  } = {},
+) {
+  const prIdentity = identity(number);
+  const dirty = worktreeOverrides.dirty ?? true;
+  const stagedPaths =
+    worktreeOverrides.stagedPaths ?? (dirty ? ["packages/example.ts"] : []);
+  return {
+    prIdentity,
+    pr: PrStateSchema.parse({
+      identity: prIdentity,
+      logicalOwner: `pr-${String(number)}`,
+      runtimeAgent: `pr-${String(number)}-g1`,
+      agentGeneration: 1,
+      model: "openai/gpt-5.6-terra",
+      status: "diagnosing",
+      classification: "actionable-red",
+      stackId: `pr-${String(number)}`,
+      worktree: `/tmp/worktrees/pr-${String(number)}`,
+      worktreeContext: {
+        ownership: "operator",
+        remoteHeadSha: prIdentity.headSha,
+        localHeadSha: prIdentity.headSha,
+        relation: "exact",
+        dirty,
+        stagedPaths,
+        unstagedPaths: [],
+      },
+      setupComplete: true,
+      evidence: evidence(prIdentity),
+      lastAgentReportAt: null,
+      lastProgressAt: "2026-08-08T20:00:00.000Z",
+      noProgressTicks: 0,
+      prodSentAt: null,
+      escalation: null,
+      priority: 0,
+    }),
+  };
+}
+
+function recordWipInspection(
+  store: FleetStore,
+  prIdentity: PrIdentity,
+  fingerprint: string,
+  complete: boolean,
+): void {
+  store.inheritedWipInspections.set(prIdentity.number, {
+    remoteHeadSha: prIdentity.headSha,
+    localHeadSha: prIdentity.headSha,
+    fingerprint,
+    complete,
+  });
+}
+
 describe("inherited WIP evidence regressions", () => {
   test("reports truncation instead of silently slicing inherited evidence", () => {
     const bounded = boundedInheritedWipEvidence(
@@ -135,35 +193,7 @@ describe("inherited WIP evidence regressions", () => {
   });
 
   test("requires a complete inspection matching the live inherited WIP", () => {
-    const prIdentity = identity(41);
-    const pr = PrStateSchema.parse({
-      identity: prIdentity,
-      logicalOwner: "pr-41",
-      runtimeAgent: "pr-41-g1",
-      agentGeneration: 1,
-      model: "openai/gpt-5.6-terra",
-      status: "diagnosing",
-      classification: "actionable-red",
-      stackId: "pr-41",
-      worktree: "/tmp/worktrees/pr-41",
-      worktreeContext: {
-        ownership: "operator",
-        remoteHeadSha: prIdentity.headSha,
-        localHeadSha: prIdentity.headSha,
-        relation: "exact",
-        dirty: true,
-        stagedPaths: ["packages/example.ts"],
-        unstagedPaths: [],
-      },
-      setupComplete: true,
-      evidence: evidence(prIdentity),
-      lastAgentReportAt: null,
-      lastProgressAt: "2026-08-08T20:00:00.000Z",
-      noProgressTicks: 0,
-      prodSentAt: null,
-      escalation: null,
-      priority: 0,
-    });
+    const { prIdentity, pr } = makeOperatorPrState(41);
     const store = new FleetStore(1);
     const inspectedEvidence: InheritedWipEvidence = {
       localHeadSha: prIdentity.headSha,
@@ -178,22 +208,17 @@ describe("inherited WIP evidence regressions", () => {
       hasWip: true,
       fingerprint: "fingerprint-a",
     };
-    store.inheritedWipInspections.set(prIdentity.number, {
-      remoteHeadSha: prIdentity.headSha,
-      localHeadSha: prIdentity.headSha,
-      fingerprint: inspectedEvidence.fingerprint,
-      complete: false,
-    });
+    recordWipInspection(
+      store,
+      prIdentity,
+      inspectedEvidence.fingerprint,
+      false,
+    );
     expect(() =>
       requireMatchingInheritedWipInspection(store, pr, inspectedEvidence),
     ).toThrow(/differs from the complete inspection/);
 
-    store.inheritedWipInspections.set(prIdentity.number, {
-      remoteHeadSha: prIdentity.headSha,
-      localHeadSha: prIdentity.headSha,
-      fingerprint: inspectedEvidence.fingerprint,
-      complete: true,
-    });
+    recordWipInspection(store, prIdentity, inspectedEvidence.fingerprint, true);
     expect(() =>
       requireMatchingInheritedWipInspection(store, pr, inspectedEvidence),
     ).not.toThrow();
@@ -201,12 +226,7 @@ describe("inherited WIP evidence regressions", () => {
     expect(() =>
       requireMatchingInheritedWipInspection(store, pr, inspectedEvidence),
     ).toThrow(/differs from the complete inspection/);
-    store.inheritedWipInspections.set(prIdentity.number, {
-      remoteHeadSha: prIdentity.headSha,
-      localHeadSha: prIdentity.headSha,
-      fingerprint: inspectedEvidence.fingerprint,
-      complete: true,
-    });
+    recordWipInspection(store, prIdentity, inspectedEvidence.fingerprint, true);
     expect(() =>
       requireMatchingInheritedWipInspection(store, pr, {
         ...inspectedEvidence,
@@ -216,35 +236,7 @@ describe("inherited WIP evidence regressions", () => {
   });
 
   test("permits a captured-clean operator worktree only while it stays clean", () => {
-    const prIdentity = identity(43);
-    const pr = PrStateSchema.parse({
-      identity: prIdentity,
-      logicalOwner: "pr-43",
-      runtimeAgent: "pr-43-g1",
-      agentGeneration: 1,
-      model: "openai/gpt-5.6-terra",
-      status: "diagnosing",
-      classification: "actionable-red",
-      stackId: "pr-43",
-      worktree: "/tmp/worktrees/pr-43",
-      worktreeContext: {
-        ownership: "operator",
-        remoteHeadSha: prIdentity.headSha,
-        localHeadSha: prIdentity.headSha,
-        relation: "exact",
-        dirty: false,
-        stagedPaths: [],
-        unstagedPaths: [],
-      },
-      setupComplete: true,
-      evidence: evidence(prIdentity),
-      lastAgentReportAt: null,
-      lastProgressAt: "2026-08-08T20:00:00.000Z",
-      noProgressTicks: 0,
-      prodSentAt: null,
-      escalation: null,
-      priority: 0,
-    });
+    const { prIdentity, pr } = makeOperatorPrState(43, { dirty: false });
     const store = new FleetStore(1);
     const cleanEvidence: InheritedWipEvidence = {
       localHeadSha: prIdentity.headSha,
@@ -273,70 +265,42 @@ describe("inherited WIP evidence regressions", () => {
       }),
     ).toThrow(/differs from the complete inspection/);
   });
-});
 
-test("permits only the exact controller-recorded worktree HEAD transition", () => {
-  const prIdentity = identity(42);
-  const pr = PrStateSchema.parse({
-    identity: prIdentity,
-    logicalOwner: "pr-42",
-    runtimeAgent: "pr-42-g1",
-    agentGeneration: 1,
-    model: "openai/gpt-5.6-terra",
-    status: "diagnosing",
-    classification: "actionable-red",
-    stackId: "pr-42",
-    worktree: "/tmp/worktrees/pr-42",
-    worktreeContext: {
-      ownership: "operator",
+  test("permits only the exact controller-recorded worktree HEAD transition", () => {
+    const { prIdentity, pr } = makeOperatorPrState(42);
+    const store = new FleetStore(1);
+    const controllerHead = "c".repeat(40);
+    const inspected: InheritedWipEvidence = {
+      localHeadSha: controllerHead,
+      status: "M  packages/example.ts\n",
+      statusComplete: true,
+      stagedDiff: "staged patch",
+      stagedDiffComplete: true,
+      unstagedDiff: "",
+      unstagedDiffComplete: true,
+      untrackedPaths: [],
+      untrackedPathsComplete: true,
+      hasWip: true,
+      fingerprint: "controller-transition",
+    };
+    store.recordControlledWorktreeHead(pr, controllerHead, "restack");
+    store.inheritedWipInspections.set(prIdentity.number, {
       remoteHeadSha: prIdentity.headSha,
-      localHeadSha: prIdentity.headSha,
-      relation: "exact",
-      dirty: true,
-      stagedPaths: ["packages/example.ts"],
-      unstagedPaths: [],
-    },
-    setupComplete: true,
-    evidence: evidence(prIdentity),
-    lastAgentReportAt: null,
-    lastProgressAt: "2026-08-08T20:00:00.000Z",
-    noProgressTicks: 0,
-    prodSentAt: null,
-    escalation: null,
-    priority: 0,
-  });
-  const store = new FleetStore(1);
-  const controllerHead = "c".repeat(40);
-  const inspected: InheritedWipEvidence = {
-    localHeadSha: controllerHead,
-    status: "M  packages/example.ts\n",
-    statusComplete: true,
-    stagedDiff: "staged patch",
-    stagedDiffComplete: true,
-    unstagedDiff: "",
-    unstagedDiffComplete: true,
-    untrackedPaths: [],
-    untrackedPathsComplete: true,
-    hasWip: true,
-    fingerprint: "controller-transition",
-  };
-  store.recordControlledWorktreeHead(pr, controllerHead, "restack");
-  store.inheritedWipInspections.set(prIdentity.number, {
-    remoteHeadSha: prIdentity.headSha,
-    localHeadSha: controllerHead,
-    fingerprint: inspected.fingerprint,
-    complete: true,
-  });
+      localHeadSha: controllerHead,
+      fingerprint: inspected.fingerprint,
+      complete: true,
+    });
 
-  expect(() =>
-    requireMatchingInheritedWipInspection(store, pr, inspected),
-  ).not.toThrow();
-  expect(() =>
-    requireMatchingInheritedWipInspection(store, pr, {
-      ...inspected,
-      localHeadSha: "d".repeat(40),
-    }),
-  ).toThrow(/HEAD changed/);
+    expect(() =>
+      requireMatchingInheritedWipInspection(store, pr, inspected),
+    ).not.toThrow();
+    expect(() =>
+      requireMatchingInheritedWipInspection(store, pr, {
+        ...inspected,
+        localHeadSha: "d".repeat(40),
+      }),
+    ).toThrow(/HEAD changed/);
+  });
 });
 
 async function createRecorder(): Promise<RunRecorder> {
@@ -443,24 +407,16 @@ test("replay verifies the waiting aggregate against PR states", async () => {
 function scriptedBehindWorktree(worktree: string, pr: PrIdentity) {
   let localHead = "d".repeat(40);
   const resets: string[] = [];
-  const mustRun = (executable: string, args: string[]): Promise<string> => {
-    if (executable === "git" && args[0] === "rev-parse") {
-      if (args[1] === "--abbrev-ref") {
-        return Promise.resolve(`${pr.headRefName}\n`);
+  const mustRun = createGitWorktreeMustRun({
+    pr,
+    getLocalHead: () => localHead,
+    onReset: (target) => {
+      if (target !== "") {
+        localHead = target;
       }
-      if (args[1] === `refs/remotes/pull/${String(pr.number)}/head`) {
-        return Promise.resolve(`${pr.headSha}\n`);
-      }
-      if (args[1] === "HEAD") {
-        return Promise.resolve(`${localHead}\n`);
-      }
-    }
-    if (executable === "git" && args[0] === "reset") {
-      localHead = args[2] ?? localHead;
       resets.push(localHead);
-    }
-    return Promise.resolve("");
-  };
+    },
+  });
   const run = (command: CommandRequest): Promise<CommandResult> => {
     const localIsAncestor =
       command.executable === "git" &&

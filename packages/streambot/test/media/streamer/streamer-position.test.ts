@@ -106,13 +106,15 @@ async function startPositionRun(options: {
   startErrors?: (Error | undefined)[];
   seekErrors?: (Error | undefined)[];
   seekGates?: (Promise<void> | undefined)[];
+  factory?: PlayerFactory;
 }) {
   const clock = options.clock ?? { ms: 1000 };
-  const { factory, segments } = makeFakeFactory(
+  const fake = makeFakeFactory(
     options.startErrors,
     options.seekErrors,
     options.seekGates,
   );
+  const factory = options.factory ?? fake.factory;
   const streamer = new StreambotStreamer(
     USER_TOKEN,
     loadConfig(
@@ -135,7 +137,7 @@ async function startPositionRun(options: {
     new AbortController().signal,
   );
   await flush();
-  return { clock, segments, streamer, run };
+  return { clock, segments: fake.segments, streamer, run };
 }
 
 describe("StreambotStreamer position tracking", () => {
@@ -255,40 +257,25 @@ describe("StreambotStreamer position tracking", () => {
 
 describe("StreambotStreamer overlapping seeks", () => {
   test("an older completion cannot overwrite the newer seek's rollback anchor", async () => {
-    const clock = { ms: 1000 };
     const firstAttach = createVoidDeferred();
     const secondAttach = createVoidDeferred();
     const finished = createVoidDeferred();
     let seekCount = 0;
-    const factory: PlayerFactory = () => ({
-      start: () => Promise.resolve(),
-      seek: async () => {
-        const attach = seekCount === 0 ? firstAttach : secondAttach;
-        seekCount += 1;
-        await attach.promise;
-      },
-      setVolume: () => Promise.resolve(true),
-      stop: finished.resolve,
-      finished: finished.promise,
-      position: 0,
+    const { clock, streamer, run } = await startPositionRun({
+      hardwareEnabled: false,
+      factory: () => ({
+        start: () => Promise.resolve(),
+        seek: async () => {
+          const attach = seekCount === 0 ? firstAttach : secondAttach;
+          seekCount += 1;
+          await attach.promise;
+        },
+        setVolume: () => Promise.resolve(true),
+        stop: finished.resolve,
+        finished: finished.promise,
+        position: 0,
+      }),
     });
-    const streamer = new StreambotStreamer(
-      USER_TOKEN,
-      loadConfig(env({ STREAM_HARDWARE_ACCELERATION: "false" })),
-      () => clock.ms,
-      factory,
-    );
-    const run = streamer.runStream(
-      {
-        voice: VOICE,
-        resolved: RESOLVED,
-        volume: 100,
-        seekSeconds: 30,
-        pipelineMode: "sw",
-      },
-      new AbortController().signal,
-    );
-    await flush();
 
     clock.ms = 6000;
     const firstSeek = streamer.seek(120);
@@ -389,36 +376,22 @@ describe("StreambotStreamer seek rollback", () => {
 
 describe("StreambotStreamer seek failure lifecycle", () => {
   test("a fatal replacement failure leaves the clock stopped after playback exits", async () => {
-    const clock = { ms: 1000 };
     const finished = createVoidDeferred();
     const replacementError = new Error("replacement attach failed");
-    const factory: PlayerFactory = () => ({
-      start: () => Promise.resolve(),
-      seek: () => {
-        finished.reject(replacementError);
-        return Promise.reject(replacementError);
-      },
-      setVolume: () => Promise.resolve(true),
-      stop: finished.resolve,
-      finished: finished.promise,
-      position: 0,
+    const { clock, streamer, run } = await startPositionRun({
+      hardwareEnabled: false,
+      factory: () => ({
+        start: () => Promise.resolve(),
+        seek: () => {
+          finished.reject(replacementError);
+          return Promise.reject(replacementError);
+        },
+        setVolume: () => Promise.resolve(true),
+        stop: finished.resolve,
+        finished: finished.promise,
+        position: 0,
+      }),
     });
-    const streamer = new StreambotStreamer(
-      USER_TOKEN,
-      loadConfig(env({ STREAM_HARDWARE_ACCELERATION: "false" })),
-      () => clock.ms,
-      factory,
-    );
-    const run = streamer.runStream(
-      {
-        voice: VOICE,
-        resolved: RESOLVED,
-        volume: 100,
-        seekSeconds: 30,
-        pipelineMode: "sw",
-      },
-      new AbortController().signal,
-    );
     const runFailure = (async (): Promise<unknown> => {
       try {
         await run;
@@ -427,7 +400,6 @@ describe("StreambotStreamer seek failure lifecycle", () => {
         return error;
       }
     })();
-    await flush();
 
     clock.ms = 6000;
     await expect(streamer.seek(120)).rejects.toThrow(

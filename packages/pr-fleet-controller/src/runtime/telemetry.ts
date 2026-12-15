@@ -229,6 +229,22 @@ export class ControllerTelemetry {
     );
   }
 
+  #workerCorrelation(
+    prNumber: number,
+    state: PrState | undefined,
+    tickId: string | undefined,
+  ): RunEventCorrelation {
+    const tick = tickId === undefined ? {} : { tickId };
+    return state === undefined
+      ? { prNumber, ...tick }
+      : {
+          ...tick,
+          prNumber,
+          headSha: state.identity.headSha,
+          generation: state.agentGeneration,
+        };
+  }
+
   workerCancelled(
     prNumber: number,
     state: PrState | undefined,
@@ -238,14 +254,7 @@ export class ControllerTelemetry {
     this.#record(
       "worker.cancelled",
       { reason: error instanceof Error ? error.message : String(error) },
-      state === undefined
-        ? { prNumber, ...(tickId === undefined ? {} : { tickId }) }
-        : {
-            ...(tickId === undefined ? {} : { tickId }),
-            prNumber,
-            headSha: state.identity.headSha,
-            generation: state.agentGeneration,
-          },
+      this.#workerCorrelation(prNumber, state, tickId),
     );
   }
 
@@ -258,14 +267,7 @@ export class ControllerTelemetry {
     this.#record(
       "worker.failed",
       { error: error instanceof Error ? error.message : String(error) },
-      state === undefined
-        ? { prNumber, ...(tickId === undefined ? {} : { tickId }) }
-        : {
-            ...(tickId === undefined ? {} : { tickId }),
-            prNumber,
-            headSha: state.identity.headSha,
-            generation: state.agentGeneration,
-          },
+      this.#workerCorrelation(prNumber, state, tickId),
     );
   }
 

@@ -43,6 +43,20 @@ const mockTxn = {
   tags: [],
 };
 
+function buildEmptyWeekPrompt(): string {
+  const window: WeekWindow = {
+    previous: undefined,
+    current: {
+      weekKey: "2026-W08",
+      startDate: "2026-02-16",
+      endDate: "2026-02-22",
+      transactions: [],
+    },
+    next: undefined,
+  };
+  return buildWeekPrompt(mockCategories, window, new Map(), new Map());
+}
+
 describe("buildCategoryList", () => {
   test("formats categories with group names", () => {
     const result = buildCategoryList(mockCategories);
@@ -208,45 +222,13 @@ describe("buildWeekPrompt", () => {
   });
 
   test("includes all categories", () => {
-    const window: WeekWindow = {
-      previous: undefined,
-      current: {
-        weekKey: "2026-W08",
-        startDate: "2026-02-16",
-        endDate: "2026-02-22",
-        transactions: [],
-      },
-      next: undefined,
-    };
-
-    const prompt = buildWeekPrompt(
-      mockCategories,
-      window,
-      new Map(),
-      new Map(),
-    );
+    const prompt = buildEmptyWeekPrompt();
     expect(prompt).toContain("Groceries");
     expect(prompt).toContain("Electronics");
   });
 
   test("includes JSON response format", () => {
-    const window: WeekWindow = {
-      previous: undefined,
-      current: {
-        weekKey: "2026-W08",
-        startDate: "2026-02-16",
-        endDate: "2026-02-22",
-        transactions: [],
-      },
-      next: undefined,
-    };
-
-    const prompt = buildWeekPrompt(
-      mockCategories,
-      window,
-      new Map(),
-      new Map(),
-    );
+    const prompt = buildEmptyWeekPrompt();
     expect(prompt).toContain("transactionIndex");
     expect(prompt).toContain("categoryId");
     expect(prompt).toContain("confidence");

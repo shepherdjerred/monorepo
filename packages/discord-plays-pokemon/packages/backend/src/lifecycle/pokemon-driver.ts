@@ -29,6 +29,7 @@ import type { GameEvent } from "#src/game/events/types.ts";
 import { InputLog } from "#src/game/input-log.ts";
 import { float32ToS16le } from "#src/emulator/audio/pcm-s16.ts";
 import type { DriverFeedService } from "@shepherdjerred/discord-plays-core/driver-feed/service.ts";
+import { resolveStreamVideoOptions } from "@shepherdjerred/discord-plays-core/config/game-config.ts";
 import { readGameSnapshot } from "#src/game/events/snapshot.ts";
 import { readSpatialSnapshot } from "#src/game/spatial/spatial-snapshot.ts";
 import {
@@ -195,15 +196,7 @@ export class PokemonGameDriver implements GameDriver<SelfbotPooledUserbot> {
         selfbotClient: session.userbotEntry.userbot.client,
         guildId: session.guildId,
         channelId: session.voiceChannelId,
-        canvasHeight: config.stream.video.canvas_height,
-        frameRate: config.stream.video.frame_rate,
-        bitrateKbps: config.stream.video.bitrate_kbps,
-        bitrateMaxKbps: config.stream.video.bitrate_max_kbps,
-        hardwareAcceleration:
-          Bun.env["STREAM_HARDWARE_ACCELERATION"] === "true" ||
-          config.stream.video.hardware_acceleration,
-        vaapiDevice:
-          Bun.env["VAAPI_DEVICE"] ?? config.stream.video.vaapi_device,
+        ...resolveStreamVideoOptions(config.stream.video),
       });
       parts.streamer = streamer;
       await streamer.login();

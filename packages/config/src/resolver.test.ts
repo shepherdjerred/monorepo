@@ -5,6 +5,7 @@ import {
   formatConfigDump,
 } from "@shepherdjerred/config/index.ts";
 import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
+import { createInvalidPortResolver } from "./test-helpers.ts";
 import type { ConfigKeyDefinition } from "@shepherdjerred/config/definition.ts";
 import type {
   ConfigKeyNames,
@@ -231,16 +232,7 @@ describe("absence vs. answer", () => {
   test("a present-but-invalid value throws instead of falling through", async () => {
     // A source with an opinion it cannot express is a configuration bug.
     // Deferring to a lower layer would mask it.
-    const resolver = defineConfig({
-      definition: {
-        port: {
-          schema: z.coerce.number().int().positive(),
-          sources: ["env", "default"],
-          default: 8080,
-        },
-      } as const,
-      sources: { env: createEnvSource({ PORT: "not-a-number" }) },
-    });
+    const resolver = createInvalidPortResolver();
     await expect(resolver.get("port")).rejects.toThrow(/failed validation/);
   });
 });
@@ -487,16 +479,7 @@ describe("startup dump", () => {
   });
 
   test("fails when describe resolves an invalid value", async () => {
-    const resolver = defineConfig({
-      definition: {
-        port: {
-          schema: z.coerce.number().int().positive(),
-          sources: ["env", "default"],
-          default: 8080,
-        },
-      } as const,
-      sources: { env: createEnvSource({ PORT: "not-a-number" }) },
-    });
+    const resolver = createInvalidPortResolver();
     await expect(resolver.describe()).rejects.toThrow(/Invalid input/);
   });
 });

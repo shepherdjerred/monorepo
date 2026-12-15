@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { defineConfig } from "@shepherdjerred/config/index.ts";
 import { createConfigSnapshot } from "@shepherdjerred/config/snapshot.ts";
-import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
+import { createInvalidPortResolver } from "./test-helpers.ts";
 
 const DEFINITION = {
   allowlist: {
@@ -90,17 +90,8 @@ describe("config snapshot", () => {
   });
 
   test("refresh never throws, so a poller cannot crash the process", async () => {
-    const resolver = defineConfig({
-      definition: {
-        port: {
-          schema: z.coerce.number().int().positive(),
-          sources: ["env", "default"],
-          default: 8080,
-        },
-      } as const,
-      // An invalid present value makes the resolver throw.
-      sources: { env: createEnvSource({ PORT: "not-a-number" }) },
-    });
+    // An invalid present value makes the resolver throw.
+    const resolver = createInvalidPortResolver();
     const failures: string[] = [];
     const snapshot = track(
       createConfigSnapshot({

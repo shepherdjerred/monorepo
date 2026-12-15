@@ -11,6 +11,22 @@ describe("CLI", () => {
   const CLI_PATH = `${import.meta.dir}/cli.ts`;
   const TEST_OUTPUT = `${import.meta.dir}/../temp/test-output.ts`;
 
+  function runCli(...args: string[]): {
+    stdout: string;
+    stderr: string;
+    exitCode: number;
+  } {
+    const proc = Bun.spawnSync(["bun", CLI_PATH, ...args], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    return {
+      stdout: proc.stdout.toString(),
+      stderr: proc.stderr.toString(),
+      exitCode: proc.exitCode,
+    };
+  }
+
   beforeEach(async () => {
     // Clean up any existing test output
     try {
@@ -29,14 +45,8 @@ describe("CLI", () => {
     }
   });
 
-  test("should show help message", async () => {
-    const proc = Bun.spawn(["bun", CLI_PATH, "--help"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stdout = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
+  test("should show help message", () => {
+    const { stdout, exitCode } = runCli("--help");
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("helm-types");
@@ -45,14 +55,8 @@ describe("CLI", () => {
     expect(stdout).toContain("EXAMPLES:");
   });
 
-  test("should show error for missing required arguments", async () => {
-    const proc = Bun.spawn(["bun", CLI_PATH], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stderr = await new Response(proc.stderr).text();
-    const exitCode = await proc.exited;
+  test("should show error for missing required arguments", () => {
+    const { stderr, exitCode } = runCli();
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("Missing required arguments");
@@ -61,119 +65,54 @@ describe("CLI", () => {
     expect(stderr).toContain("--version");
   });
 
-  test("should show error for missing --name", async () => {
-    const proc = Bun.spawn(
-      [
-        "bun",
-        CLI_PATH,
-        "--repo",
-        "https://example.com/charts",
-        "--version",
-        "1.0.0",
-      ],
-      {
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-
-    const stderr = await new Response(proc.stderr).text();
-    const exitCode = await proc.exited;
+  test.each([
+    {
+      label: "--name",
+      args: ["--repo", "https://example.com/charts", "--version", "1.0.0"],
+    },
+    {
+      label: "--repo",
+      args: ["--name", "test-chart", "--version", "1.0.0"],
+    },
+    {
+      label: "--version",
+      args: ["--name", "test-chart", "--repo", "https://example.com/charts"],
+    },
+  ])("should show error for missing $label", ({ args }) => {
+    const { stderr, exitCode } = runCli(...args);
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("Missing required arguments");
   });
 
-  test("should show error for missing --repo", async () => {
-    const proc = Bun.spawn(
-      ["bun", CLI_PATH, "--name", "test-chart", "--version", "1.0.0"],
-      {
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-
-    const stderr = await new Response(proc.stderr).text();
-    const exitCode = await proc.exited;
-
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("Missing required arguments");
-  });
-
-  test("should show error for missing --version", async () => {
-    const proc = Bun.spawn(
-      [
-        "bun",
-        CLI_PATH,
-        "--name",
-        "test-chart",
-        "--repo",
-        "https://example.com/charts",
-      ],
-      {
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-
-    const stderr = await new Response(proc.stderr).text();
-    const exitCode = await proc.exited;
-
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("Missing required arguments");
-  });
-
-  test("should accept short-form arguments", async () => {
-    const proc = Bun.spawn(["bun", CLI_PATH, "-h"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stdout = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
+  test("should accept short-form arguments", () => {
+    const { stdout, exitCode } = runCli("-h");
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("helm-types");
   });
 
-  test("should reject invalid arguments", async () => {
-    const proc = Bun.spawn(
-      [
-        "bun",
-        CLI_PATH,
-        "--invalid-arg",
-        "value",
-        "--name",
-        "test",
-        "--repo",
-        "url",
-        "--version",
-        "1.0.0",
-      ],
-      {
-        stdout: "pipe",
-        stderr: "pipe",
-      },
+  test("should reject invalid arguments", () => {
+    const { stderr, exitCode } = runCli(
+      "--invalid-arg",
+      "value",
+      "--name",
+      "test",
+      "--repo",
+      "url",
+      "--version",
+      "1.0.0",
     );
-
-    const stderr = await new Response(proc.stderr).text();
-    const exitCode = await proc.exited;
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("Error");
   });
 
-  test("should use chart name as default for chartName", async () => {
+  test("should use chart name as default for chartName", () => {
     // We can't test a full chart fetch without a real helm repo,
     // but we can test that the CLI parses arguments correctly
     // by checking help text formatting
-    const proc = Bun.spawn(["bun", CLI_PATH, "--help"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stdout = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
+    const { stdout, exitCode } = runCli("--help");
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("--chart, -c");
@@ -226,28 +165,16 @@ describe("CLI", () => {
     expect(code).toContain('"image.repository"?: string');
   });
 
-  test("should support custom interface name", async () => {
-    const proc = Bun.spawn(["bun", CLI_PATH, "--help"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stdout = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
+  test("should support custom interface name", () => {
+    const { stdout, exitCode } = runCli("--help");
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("--interface");
     expect(stdout).toContain("Interface name");
   });
 
-  test("should support output file option", async () => {
-    const proc = Bun.spawn(["bun", CLI_PATH, "--help"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    const stdout = await new Response(proc.stdout).text();
-    const exitCode = await proc.exited;
+  test("should support output file option", () => {
+    const { stdout, exitCode } = runCli("--help");
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("--output");

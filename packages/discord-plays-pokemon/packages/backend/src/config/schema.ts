@@ -6,6 +6,7 @@ import {
   notificationsConfigFields,
   streamConfigFields,
   streamVideoConfigFields,
+  WebConfigSchema,
 } from "@shepherdjerred/discord-plays-core/config/game-config.ts";
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -51,32 +52,9 @@ const GoalConfigSchema = z
         chord_max_commands: z.number().int().positive().default(32),
         chord_max_total: z.number().int().positive().default(200),
       })
-      .default({
-        max_quantity_per_action: 60,
-        chord_max_commands: 32,
-        chord_max_total: 200,
-      }),
+      .prefault({}),
   })
-  .default({
-    enabled: false,
-    model: "gpt-6.1-sol",
-    reasoning_effort: "medium",
-    runtime_directory: ".",
-    screenshot_dir: "goal-screenshots",
-    state_path: "goal-state.json",
-    memory_dir: "goal-memory",
-    control_host: "127.0.0.1",
-    control_port: 8082,
-    max_runtime_minutes: 30,
-    lock_minutes: 5,
-    progress_update_interval_seconds: 60,
-    update_interval_seconds: 90,
-    command_limits: {
-      max_quantity_per_action: 60,
-      chord_max_commands: 32,
-      chord_max_total: 200,
-    },
-  });
+  .prefault({});
 
 export const ConfigSchema = z.strictObject({
   ...gameConfigRootFields,
@@ -154,19 +132,7 @@ export const ConfigSchema = z.strictObject({
       }),
     }),
   }),
-  web: z.strictObject({
-    enabled: z.boolean(),
-    cors: z.boolean(),
-    port: z
-      .number()
-      .nonnegative()
-      .min(1024, "Ports below 1024 are reserved")
-      .max(49_151, "Ports above 49151 are reserved"),
-    assets: z.string(),
-    api: z.strictObject({
-      enabled: z.boolean(),
-    }),
-  }),
+  web: WebConfigSchema,
 });
 
 /** Game-session settings when the command bot and stream account are owned elsewhere. */

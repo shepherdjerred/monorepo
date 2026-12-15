@@ -5,28 +5,15 @@ import { PrismaLibSql } from "@prisma/adapter-libsql";
 // `createPrisma()` is called per `/play` session, so this MUST cache in production
 // too — otherwise every `/play`->`/stop` cycle would leak a libSQL engine connection
 // (PR #1251 P1 fix). The hot-reload (`bun --watch`) benefit is the secondary motivator.
-const PRISMA_KEY = "__dpmk_prisma__";
+const PRISMA_KEY = Symbol.for("dpmk.prisma");
 
 function getGlobalPrisma(): PrismaClient | undefined {
-  if (PRISMA_KEY in globalThis) {
-    const value: unknown = Object.getOwnPropertyDescriptor(
-      globalThis,
-      PRISMA_KEY,
-    )?.value;
-    if (value instanceof PrismaClient) {
-      return value;
-    }
-  }
-  return undefined;
+  const value: unknown = Reflect.get(globalThis, PRISMA_KEY);
+  return value instanceof PrismaClient ? value : undefined;
 }
 
 function setGlobalPrisma(client: PrismaClient): void {
-  Object.defineProperty(globalThis, PRISMA_KEY, {
-    value: client,
-    writable: true,
-    configurable: true,
-    enumerable: false,
-  });
+  Reflect.set(globalThis, PRISMA_KEY, client);
 }
 
 export function databaseUrl(configDbPath: string): string {

@@ -44,6 +44,14 @@ type FormatTxnContext = {
   classifyIndex: number | undefined;
 };
 
+export function formatTransactionSummary(txn: MonarchTransaction): string {
+  const sign = txn.amount < 0 ? "-" : "+";
+  const amount = `${sign}$${Math.abs(txn.amount).toFixed(2)}`;
+  const bankDesc = txn.plaidName === "" ? "" : ` | bank: "${txn.plaidName}"`;
+  const acct = ` | acct: ${txn.account.displayName}`;
+  return `${txn.date} | ${amount} | ${txn.merchant.name}${bankDesc}${acct}`;
+}
+
 function formatWeekTransaction(
   txn: MonarchTransaction,
   ctx: FormatTxnContext,
@@ -53,7 +61,6 @@ function formatWeekTransaction(
   const amount = `${sign}$${Math.abs(txn.amount).toFixed(2)}`;
   const merchant = txn.merchant.name;
   const bankDesc = txn.plaidName === "" ? "" : ` | bank: "${txn.plaidName}"`;
-  const acct = ` | acct: ${txn.account.displayName}`;
 
   const resolved = resolvedMap.get(txn.id);
   if (resolved) {
@@ -64,7 +71,7 @@ function formatWeekTransaction(
 
   if (isCurrentWeek && classifyIndex !== undefined) {
     const current = ` | current: ${txn.category.name}`;
-    return `  [CLASSIFY #${String(classifyIndex)}] ${txn.date} | ${amount} | ${merchant}${bankDesc}${acct}${current}`;
+    return `  [CLASSIFY #${String(classifyIndex)}] ${formatTransactionSummary(txn)}${current}`;
   }
 
   // Context week — show category (from previous results if available, otherwise Monarch's)
