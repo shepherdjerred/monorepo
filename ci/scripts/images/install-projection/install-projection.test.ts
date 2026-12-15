@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   isRecord,
   parseJsonc,
-} from "../../selectors/select-image-targets-lockfile.ts";
+} from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   OPTIONAL_PEER_ANCHOR_DIR,
   printLockfile,

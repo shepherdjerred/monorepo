@@ -32,7 +32,7 @@ import {
   isRecord,
   parseJsonc,
   parseLockfile,
-} from "../../selectors/select-image-targets-lockfile.ts";
+} from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 
 export type InstallProjection = {
   /** The projected root `package.json`. */

@@ -34,7 +34,7 @@ import path from "node:path";
 import {
   isRecord,
   parseJsonc,
-} from "../../selectors/select-image-targets-lockfile.ts";
+} from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import { loadWorkspaces } from "../../selectors/select-image-targets-workspaces.ts";
 import {
   compareInstalls,

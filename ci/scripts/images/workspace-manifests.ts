@@ -24,7 +24,7 @@ import {
   OPTIONAL_PEER_ANCHOR_DIR,
   projectInstallInputs,
 } from "./install-projection/install-projection.ts";
-import { isRecord } from "../selectors/select-image-targets-lockfile.ts";
+import { isRecord } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   dependencyClosure,
   loadWorkspaces,
