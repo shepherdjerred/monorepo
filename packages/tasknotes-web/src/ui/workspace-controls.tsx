@@ -1,8 +1,70 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { formatMonthDay, type CivilDay } from "#workspace/civil-day.ts";
-import { Icon } from "./icons.tsx";
+import { Icon, type IconName } from "./icons.tsx";
 import { WorkspaceLink } from "./sidebar.tsx";
-import type { WorkspaceView } from "#workspace/workspace.ts";
+import type { Destination, WorkspaceView } from "#workspace/workspace.ts";
+
+export function focusCompose(): void {
+  document.querySelector<HTMLInputElement>("#quick-add-field")?.focus();
+}
+
+export function focusSearch(): void {
+  const search = [
+    ...document.querySelectorAll<HTMLInputElement>("input[type=search]"),
+  ].find((field) => field.offsetParent !== null);
+  search?.focus();
+}
+
+export function sectionIcon(destination: Destination): IconName {
+  if (destination.kind === "project") return "folder";
+  if (destination.kind === "label") return "tag";
+  if (destination.kind === "filter") return "filter";
+  switch (destination.section) {
+    case "inbox":
+      return "tray";
+    case "today":
+      return "star";
+    case "upcoming":
+      return "calendar";
+    case "completed":
+      return "check";
+  }
+}
+
+export function useWorkspaceShortcuts(props: {
+  canWrite: boolean;
+  onCapture: () => void;
+  onOpenSearch: () => void;
+}) {
+  const { canWrite, onCapture, onOpenSearch } = props;
+  useEffect(() => {
+    function workspaceKeyboard(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (document.querySelector("dialog:modal") !== null) return;
+      const key = event.key.toLowerCase();
+      if (key === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        onOpenSearch();
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.matches("input, textarea, select"))
+      )
+        return;
+      if (canWrite && key === "q") {
+        event.preventDefault();
+        onCapture();
+      }
+    }
+    document.addEventListener("keydown", workspaceKeyboard);
+    return () => {
+      document.removeEventListener("keydown", workspaceKeyboard);
+    };
+  }, [canWrite, onCapture, onOpenSearch]);
+}
 
 export function WeekStrip(props: {
   view: WorkspaceView;

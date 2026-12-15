@@ -39,7 +39,7 @@ export function WorkspaceSettings(props: {
               });
             }}
           />
-          Play a sound when completing a task
+          Play feedback sounds for task actions
         </label>
       </section>
       {props.connection}
@@ -66,6 +66,10 @@ export function WorkspaceSettings(props: {
             <kbd>Esc</kbd>
           </dt>
           <dd>Close task or dialog</dd>
+          <dt>
+            <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Z</kbd>
+          </dt>
+          <dd>Undo last action</dd>
         </dl>
       </section>
     </div>

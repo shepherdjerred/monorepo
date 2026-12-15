@@ -3,7 +3,7 @@
   "defaults": {
     "sounds": true,
     "mobileHaptics": true,
-    "desktopHaptics": false
+    "desktopHaptics": true
   },
   "delivery": {
     "identity": ["engineSessionID", "profileID", "mutationID"],

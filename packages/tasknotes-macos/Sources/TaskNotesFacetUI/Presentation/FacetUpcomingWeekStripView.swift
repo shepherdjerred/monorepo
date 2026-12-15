@@ -31,6 +31,7 @@ internal struct FacetUpcomingWeekStripView: View {
                             return
                         }
                         store.upcomingSelectedDayOffset += drag.translation.width < 0 ? 7 : -7
+                        store.feedback.triggerSelection()
                     })
             }
         }
@@ -59,9 +60,12 @@ internal struct FacetUpcomingWeekStripView: View {
         HStack {
             weekButton(-1)
             if store.upcomingSelectedDayOffset != 0 {
-                Button("Today") { store.upcomingSelectedDate = nil }
-                    .accessibilityLabel("Return to today")
-                    .buttonStyle(.borderless)
+                Button("Today") {
+                    store.upcomingSelectedDate = nil
+                    store.feedback.triggerSelection()
+                }
+                .accessibilityLabel("Return to today")
+                .buttonStyle(.borderless)
             }
             weekButton(1)
         }
@@ -72,7 +76,10 @@ internal struct FacetUpcomingWeekStripView: View {
             ForEach(store.upcomingWeekSlots) { slot in
                 let selected = store.upcomingSelectedDayOffset == slot.offset
                 Button {
-                    store.upcomingSelectedDayOffset = slot.offset
+                    if store.upcomingSelectedDayOffset != slot.offset {
+                        store.upcomingSelectedDayOffset = slot.offset
+                        store.feedback.triggerSelection()
+                    }
                 } label: {
                     VStack(spacing: 4) {
                         Text(slot.weekdayShort)
@@ -127,6 +134,7 @@ internal struct FacetUpcomingWeekStripView: View {
     private func weekButton(_ direction: Int) -> some View {
         Button {
             store.upcomingSelectedDayOffset += direction * 7
+            store.feedback.triggerSelection()
         } label: {
             Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
                 .frame(width: 44, height: 44)

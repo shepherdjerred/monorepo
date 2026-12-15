@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using TaskNotes.Protocol;
+using TaskNotes.Windows.Host;
 using ProtocolTask = TaskNotes.Protocol.Task;
 using Task = System.Threading.Tasks.Task;
 
@@ -109,7 +110,7 @@ internal static class ProtocolTestFactory
             Id: id,
             UserId: UserId,
             Name: name,
-            Color: "#808080",
+            Color: FacetDesignTokens.FindSwatch("charcoal")!.Color.Hex,
             ParentId: null,
             ChildOrder: 0,
             IsInbox: isInbox,

@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { formatMonthDay, type CivilDay } from "#workspace/civil-day.ts";
-import { Icon, type IconName } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 import {
   MobileTabBar,
   SearchForm,
@@ -19,7 +19,18 @@ import {
 } from "./sidebar.tsx";
 import type { WorkspaceData } from "#sync/sync.ts";
 import { QuickAdd, TaskList } from "./task-list.tsx";
-import { WeekStrip, WorkspaceTools } from "./workspace-controls.tsx";
+import {
+  focusTaskTarget,
+  nextFocusAfterRemovingRows,
+} from "./task-list-focus.ts";
+import {
+  focusCompose,
+  focusSearch,
+  sectionIcon,
+  useWorkspaceShortcuts,
+  WeekStrip,
+  WorkspaceTools,
+} from "./workspace-controls.tsx";
 import {
   activeLabels,
   activeProjects,
@@ -79,95 +90,38 @@ type WorkspaceScreenProps = {
   groupActions?: (group: TaskGroup) => ReactNode;
 };
 
-function focusCompose(): void {
-  document.querySelector<HTMLInputElement>("#quick-add-field")?.focus();
-}
-
-function focusSearch(): void {
-  const search = [
-    ...document.querySelectorAll<HTMLInputElement>("input[type=search]"),
-  ].find((field) => field.offsetParent !== null);
-  search?.focus();
-}
-
-function sectionIcon(destination: Destination): IconName {
-  if (destination.kind === "project") return "folder";
-  if (destination.kind === "label") return "tag";
-  if (destination.kind === "filter") return "filter";
-  switch (destination.section) {
-    case "inbox":
-      return "tray";
-    case "today":
-      return "star";
-    case "upcoming":
-      return "calendar";
-    case "completed":
-      return "check";
-  }
-}
-
 type NavState = Parameters<typeof SidebarNav>[0];
 type FooterState = Parameters<typeof WorkspaceFooter>[0];
 
 function useInspectorFocus(
   focusKey: string | null,
   activeId: string | null,
+  visibleTaskIds: readonly string[],
   headingRef: RefObject<HTMLHeadingElement | null>,
 ) {
   const detailRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const previousFocusKey = useRef<string | null>(null);
   const previousTaskId = useRef<string | null>(null);
+  const previousIds = useRef<readonly string[]>(visibleTaskIds);
 
   useEffect(() => {
     if (focusKey !== null && focusKey !== previousFocusKey.current) {
       detailRef.current?.focus({ preventScroll: true });
     } else if (focusKey === null && previousTaskId.current !== null) {
-      const previousLink = listRef.current?.querySelector<HTMLElement>(
-        `[data-task-link="${CSS.escape(previousTaskId.current)}"]`,
+      const next = nextFocusAfterRemovingRows(
+        { kind: "title", taskId: previousTaskId.current },
+        previousIds.current,
+        visibleTaskIds,
       );
-      (previousLink ?? headingRef.current)?.focus({ preventScroll: true });
+      focusTaskTarget(listRef.current, next, headingRef.current);
     }
     previousFocusKey.current = focusKey;
     previousTaskId.current = activeId;
-  }, [activeId, focusKey, headingRef]);
+    previousIds.current = visibleTaskIds;
+  }, [activeId, focusKey, headingRef, visibleTaskIds]);
 
   return { detailRef, listRef };
-}
-
-function useWorkspaceShortcuts(props: {
-  canWrite: boolean;
-  onCapture: () => void;
-  onOpenSearch: () => void;
-}) {
-  const { canWrite, onCapture, onOpenSearch } = props;
-  useEffect(() => {
-    function workspaceKeyboard(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.isComposing) return;
-      if (document.querySelector("dialog:modal") !== null) return;
-      const key = event.key.toLowerCase();
-      if (key === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        onOpenSearch();
-        return;
-      }
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (
-        event.target instanceof HTMLElement &&
-        (event.target.isContentEditable ||
-          event.target.matches("input, textarea, select"))
-      )
-        return;
-      if (canWrite && key === "q") {
-        event.preventDefault();
-        onCapture();
-      }
-    }
-    document.addEventListener("keydown", workspaceKeyboard);
-    return () => {
-      document.removeEventListener("keydown", workspaceKeyboard);
-    };
-  }, [canWrite, onCapture, onOpenSearch]);
 }
 
 function WorkspaceListHeader(props: {
@@ -233,6 +187,7 @@ function WorkspaceListHeader(props: {
 function WorkspaceTaskList(props: {
   screen: WorkspaceScreenProps;
   canWrite: boolean;
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const { screen } = props;
   const hasGroupCapture =
@@ -252,6 +207,7 @@ function WorkspaceTaskList(props: {
         canWrite={props.canWrite}
         timeZone={screen.timeZone}
         today={screen.today}
+        headingRef={props.headingRef}
         taskHref={screen.taskHref}
         groupActions={screen.groupActions}
         onToggle={screen.onToggle}
@@ -327,7 +283,11 @@ function WorkspacePanel(props: {
           </div>
         ) : (
           (screen.listBody ?? (
-            <WorkspaceTaskList screen={screen} canWrite={canWrite} />
+            <WorkspaceTaskList
+              screen={screen}
+              canWrite={canWrite}
+              headingRef={props.headingRef}
+            />
           ))
         )}
       </div>
@@ -417,9 +377,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     error: props.error,
     onSignOut: props.onSignOut,
   };
+  const visibleTaskIds = useMemo(
+    () =>
+      props.view.groups.flatMap((group) => group.tasks.map((task) => task.id)),
+    [props.view.groups],
+  );
   const { detailRef, listRef } = useInspectorFocus(
     focusKey,
     activeId,
+    visibleTaskIds,
     headingRef,
   );
   useWorkspaceShortcuts({ canWrite, onCapture, onOpenSearch });

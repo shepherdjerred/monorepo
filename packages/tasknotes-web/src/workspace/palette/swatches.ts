@@ -1,19 +1,18 @@
-const NATIVE_SWATCHES: Record<string, string> = {
-  charcoal: "#808085",
-  berry_red: "#b8245e",
-  red: "#db4036",
-  orange: "#f28526",
-  yellow: "#ebba14",
-  green: "#29a654",
-  teal: "#149ea3",
-  blue: "#2973e0",
-  grape: "#874dd9",
-  magenta: "#e05299",
-  salmon: "#f5827a",
-  grey: "#9499a1",
+import palette from "@shepherdjerred/facet-protocol/presentation/palette.json";
+
+export type PaletteSwatch = {
+  readonly name: string;
+  readonly label: string;
+  readonly hex: string;
 };
 
-const NAMED_COLORS: Record<string, string> = {
+export const PALETTE_SWATCHES: readonly PaletteSwatch[] = palette.swatches;
+
+const NATIVE_SWATCHES: Readonly<Record<string, string>> = Object.fromEntries(
+  PALETTE_SWATCHES.map((swatch) => [swatch.name, swatch.hex]),
+);
+
+const NAMED_COLORS: Readonly<Record<string, string>> = {
   black: "#000000",
   silver: "#c0c0c0",
   gray: "#808080",

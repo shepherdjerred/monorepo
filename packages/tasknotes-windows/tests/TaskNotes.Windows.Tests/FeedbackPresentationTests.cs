@@ -121,9 +121,9 @@ public sealed class FeedbackPresentationTests
         Assert.IsFalse(scene.Capture().IsCurrent);
     }
 
-    /// <summary>Producer-time spacing cannot allow queued dispatcher attempts to overlap or replay.</summary>
+    /// <summary>Rapid distinct receipts overlap cleanly up to the voice-pool limit while duplicate receipts stay deduplicated.</summary>
     [TestMethod]
-    public void DurationGateClaimsAtPlaybackAndDropsOverlap()
+    public void PolyphonicVoicePoolAllowsRapidDistinctReceiptsAndDeduplicatesDuplicates()
     {
         var time = new Clock();
         var policy = new FeedbackPolicy(
@@ -132,16 +132,39 @@ public sealed class FeedbackPresentationTests
             Resource("FeedbackSchema.json"),
             time
         );
-        Assert.IsNotNull(policy.Observe(Outcome("first"), "p", true, true));
-        time.Advance(500);
-        Assert.IsNotNull(policy.Observe(Outcome("second"), "p", true, true));
+        Assert.IsNotNull(
+            policy.Observe(Outcome("first") with { Event = "completed" }, "p", true, true)
+        );
+        Assert.IsNotNull(
+            policy.Observe(Outcome("second") with { Event = "completed" }, "p", true, true)
+        );
+        Assert.IsNotNull(
+            policy.Observe(Outcome("third") with { Event = "completed" }, "p", true, true)
+        );
+        Assert.IsNull(
+            policy.Observe(Outcome("second") with { Event = "completed" }, "p", true, true)
+        );
+
+        // Three rapid consecutive completions claim three polyphonic voices cleanly.
         Assert.IsTrue(policy.TryBeginPlayback("complete"));
-        Assert.IsFalse(policy.TryBeginPlayback("create"));
-        time.Advance(175);
-        Assert.IsFalse(policy.TryBeginPlayback("delete"));
+        time.Advance(40);
+        Assert.IsTrue(policy.TryBeginPlayback("complete"));
+        time.Advance(40);
+        Assert.IsTrue(policy.TryBeginPlayback("complete"));
+
+        // A fourth simultaneous completion while all three voices are busy is gated.
+        Assert.IsFalse(policy.TryBeginPlayback("complete"));
+
+        // Distinct cues have independent voice pools and never starve each other.
+        Assert.IsTrue(policy.TryBeginPlayback("create"));
+        Assert.IsTrue(policy.TryBeginPlayback("delete"));
+
+        // Once the earliest complete voice finishes (176ms after t=0; currently at t=80ms -> advance 95ms -> 175ms still busy, +1ms -> free).
+        time.Advance(95);
+        Assert.IsFalse(policy.TryBeginPlayback("complete"));
         time.Advance(1);
+        Assert.IsTrue(policy.TryBeginPlayback("complete"));
         Assert.IsTrue(policy.TryBeginPlayback("reverse"));
-        Assert.IsNull(policy.Observe(Outcome("second"), "p", true, true));
     }
 
     /// <summary>Six seconds of confirmation pause while focused; lost ownership never returns.</summary>

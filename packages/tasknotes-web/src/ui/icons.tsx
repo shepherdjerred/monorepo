@@ -22,20 +22,20 @@ const ICONS = {
   repeat:
     "M17 2l4 4-4 4m4-4H7a4 4 0 0 0-4 4m4 12-4-4 4-4m-4 4h14a4 4 0 0 0 4-4",
   waveform: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
+  close: "M6 6l12 12M18 6 6 18",
 } as const;
 
 export type IconName = keyof typeof ICONS | "plus-circle";
 
 export function FacetMark() {
   return (
-    <svg className="facet-mark" viewBox="0 0 36 36" aria-hidden="true">
+    <svg className="facet-mark" viewBox="0 0 100 100" aria-hidden="true">
       <path
-        className="facet-mark-base"
-        d="M18 3.5 30.5 11v14L18 32.5 5.5 25V11z"
+        className="facet-mark-body"
+        d="M50 8 L86 30 L74 84 L26 84 L14 30 Z"
       />
-      <path className="facet-mark-top" d="M18 3.5 30.5 11 18 18.5 5.5 11z" />
-      <path className="facet-mark-side" d="M18 18.5 30.5 11v14L18 32.5z" />
-      <path className="facet-mark-check" d="m12.5 16.5 4.2 6.1 7.2-8.1" />
+      <path className="facet-mark-facet" d="M50 8 L86 30 L50 46 Z" />
+      <path className="facet-mark-check" d="M34 54 L46 66 L70 38" />
     </svg>
   );
 }

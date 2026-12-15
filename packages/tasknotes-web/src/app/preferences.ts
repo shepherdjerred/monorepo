@@ -10,16 +10,19 @@ const PreferenceSchema = z.object({
 export type Preferences = z.infer<typeof PreferenceSchema>;
 
 const appearanceKey = "facet.web.preferences";
-const defaults: Preferences = { theme: "system", sound: false };
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: "system",
+  sound: true,
+};
 
 function readPreferences(): Preferences {
   try {
     const raw = globalThis.localStorage.getItem(appearanceKey);
-    if (raw === null) return defaults;
+    if (raw === null) return DEFAULT_PREFERENCES;
     const decoded = PreferenceSchema.safeParse(JSON.parse(raw));
-    return decoded.success ? decoded.data : defaults;
+    return decoded.success ? decoded.data : DEFAULT_PREFERENCES;
   } catch {
-    return defaults;
+    return DEFAULT_PREFERENCES;
   }
 }
 

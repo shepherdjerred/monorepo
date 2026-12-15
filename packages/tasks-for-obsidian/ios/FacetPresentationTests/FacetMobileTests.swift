@@ -18,8 +18,12 @@ struct FacetMobileTests {
             environment.colorScheme = .dark
             return (light, brand.resolve(in: environment))
         }.value
-        #expect(abs(light.red - 0.77) < 0.01)
-        #expect(abs(dark.red - 1) < 0.01)
+        #expect(abs(Double(light.red) - FacetDesignTokens.light.brand.red) < 0.01)
+        #expect(abs(Double(light.green) - FacetDesignTokens.light.brand.green) < 0.01)
+        #expect(abs(Double(light.blue) - FacetDesignTokens.light.brand.blue) < 0.01)
+        #expect(abs(Double(dark.red) - FacetDesignTokens.dark.brand.red) < 0.01)
+        #expect(abs(Double(dark.green) - FacetDesignTokens.dark.brand.green) < 0.01)
+        #expect(abs(Double(dark.blue) - FacetDesignTokens.dark.brand.blue) < 0.01)
         #expect(dark.green > light.green)
     }
 
@@ -39,7 +43,7 @@ struct FacetMobileTests {
             isIsolatedLaunch: true
         )
 
-        let project = store.createProject(name: "Mobile", color: "indigo", isFavorite: true)
+        let project = store.createProject(name: "Mobile", color: "moss", isFavorite: true)
         let created = store.createQuickTask(rawInput: "Ship iOS cutover today #Mobile p1")
         #expect(created?.title == "Ship iOS cutover")
         #expect(created?.project_id == project.id)

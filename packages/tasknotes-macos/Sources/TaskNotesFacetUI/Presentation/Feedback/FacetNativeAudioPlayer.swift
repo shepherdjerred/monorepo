@@ -9,7 +9,7 @@ internal final class FacetAudioPermission: Sendable {
         var generation: UInt64 = 0
         var scenes: [UUID: UUID] = [:]
     }
-    struct Owner: Sendable {
+    struct Owner: Sendable, Equatable {
         let id: UUID
         let activation: UUID
     }
@@ -27,52 +27,137 @@ internal final class FacetAudioPermission: Sendable {
     }
 }
 
-/// Audio hardware activation and player teardown never run on the UI actor.
+nonisolated internal protocol FacetAudioVoice: AnyObject {
+    var isPlaying: Bool { get }
+    var currentTime: TimeInterval { get set }
+    @discardableResult func prepareToPlay() -> Bool
+    @discardableResult func play() -> Bool
+    func stop()
+}
+
+nonisolated private final class FacetAVAudioVoice: FacetAudioVoice {
+    private let player: AVAudioPlayer
+
+    init(contentsOf url: URL) throws {
+        player = try AVAudioPlayer(contentsOf: url)
+    }
+
+    var isPlaying: Bool { player.isPlaying }
+
+    var currentTime: TimeInterval {
+        get { player.currentTime }
+        set { player.currentTime = newValue }
+    }
+
+    @discardableResult
+    func prepareToPlay() -> Bool {
+        player.prepareToPlay()
+    }
+
+    @discardableResult
+    func play() -> Bool {
+        player.play()
+    }
+
+    func stop() {
+        player.stop()
+    }
+}
+
+/// Audio hardware activation and polyphonic player pools never run on the UI actor.
 internal actor FacetNativeAudioPlayer {
-    private var players: [String: AVAudioPlayer] = [:]
+    typealias VoiceFactory = @Sendable (URL) throws -> sending any FacetAudioVoice
+
+    private let maxVoicesPerCue: Int
+    private let voiceFactory: VoiceFactory
+    private var voicePools: [String: [any FacetAudioVoice]] = [:]
+    private var nextRestartIndex: [String: Int] = [:]
     private var playerGeneration: UInt64 = 0
 
-    func preload(_ urls: [String: URL], generation: UInt64, permission: FacetAudioPermission)
-        throws
-    {
+    init(
+        maxVoicesPerCue: Int = 4,
+        voiceFactory: @escaping VoiceFactory = { url in try FacetAVAudioVoice(contentsOf: url) }
+    ) {
+        self.maxVoicesPerCue = max(1, maxVoicesPerCue)
+        self.voiceFactory = voiceFactory
+    }
+
+    func preload(
+        _ urls: [String: URL],
+        generation: UInt64,
+        permission: FacetAudioPermission
+    ) throws {
         guard permission.allows(generation) else { return }
         try configure()
-        for (sound, url) in urls where players[sound] == nil {
+        for (sound, url) in urls where voicePools[sound]?.isEmpty ?? true {
             guard permission.allows(generation) else { return }
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.prepareToPlay()
-            players[sound] = player
+            let voice = try voiceFactory(url)
+            voice.prepareToPlay()
+            voicePools[sound] = [voice]
         }
         playerGeneration = generation
     }
 
     func play(
-        _ sound: String, url: URL, generation: UInt64, permission: FacetAudioPermission,
+        _ sound: String,
+        url: URL,
+        generation: UInt64,
+        permission: FacetAudioPermission,
         owner: FacetAudioPermission.Owner? = nil
-    )
-        throws -> Bool
-    {
-        guard permission.allows(generation, owner: owner),
-            !players.values.contains(where: \.isPlaying)
-        else {
+    ) throws -> Bool {
+        guard permission.allows(generation, owner: owner) else {
             return false
         }
         try preload([sound: url], generation: generation, permission: permission)
         // Preparation can block on hardware. A scene/preference change during
         // that operation consumes this cue instead of playing it afterwards.
-        guard permission.allows(generation, owner: owner), let player = players[sound] else {
+        guard permission.allows(generation, owner: owner) else {
             return false
         }
-        player.currentTime = 0
-        guard player.play() else { throw FacetContractError.unsupportedResponse }
+        let voice = try acquireVoice(for: sound, url: url)
+        guard permission.allows(generation, owner: owner) else {
+            return false
+        }
+        voice.currentTime = 0
+        guard voice.play() else { throw FacetContractError.unsupportedResponse }
         playerGeneration = generation
         return true
     }
 
     func stop(before generation: UInt64) {
         guard playerGeneration < generation else { return }
-        for player in players.values { player.stop() }
-        players.removeAll()
+        for pool in voicePools.values {
+            for voice in pool {
+                voice.stop()
+            }
+        }
+        voicePools.removeAll()
+        nextRestartIndex.removeAll()
+    }
+
+    func preloadedCueNames() -> Set<String> {
+        Set(voicePools.keys)
+    }
+
+    func voiceCount(for sound: String) -> Int {
+        voicePools[sound]?.count ?? 0
+    }
+
+    private func acquireVoice(for sound: String, url: URL) throws -> any FacetAudioVoice {
+        var pool = voicePools[sound] ?? []
+        if let idle = pool.first(where: { !$0.isPlaying }) {
+            return idle
+        }
+        if pool.count < maxVoicesPerCue {
+            let voice = try voiceFactory(url)
+            voice.prepareToPlay()
+            pool.append(voice)
+            voicePools[sound] = pool
+            return voice
+        }
+        let index = nextRestartIndex[sound, default: 0] % pool.count
+        nextRestartIndex[sound] = (index + 1) % pool.count
+        return pool[index]
     }
 
     private func configure() throws {

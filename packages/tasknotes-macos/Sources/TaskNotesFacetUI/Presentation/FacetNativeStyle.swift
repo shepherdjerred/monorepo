@@ -21,93 +21,88 @@ internal enum FacetNativeStyle {
     static let mobileCaptureDiameter: CGFloat = 56
     static let mobileCapturePadding: CGFloat = 20
     static let mobileCaptureClearance: CGFloat = 20
+    static let priorityTintOpacity: Double = FacetDesignTokens.priorityTintOpacity
+
+    static var checkboxSize: CGFloat {
+        #if os(iOS)
+            CGFloat(tokens.mobile.checkboxSize)
+        #else
+            18
+        #endif
+    }
 
     static var mobileListBottomMargin: CGFloat {
         mobileCaptureDiameter + mobileCapturePadding + mobileCaptureClearance
     }
 
-    static var brand: Color {
+    static func color(_ rgb: FacetDesignTokens.RGBColor) -> Color {
+        Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: rgb.alpha)
+    }
+
+    static func adaptive(
+        light: FacetDesignTokens.RGBColor,
+        dark: FacetDesignTokens.RGBColor
+    ) -> Color {
         #if os(iOS)
             Color(
                 uiColor: UIColor { @Sendable traits in
-                    traits.userInterfaceStyle == .dark
-                        ? UIColor(red: 1, green: 0.43, blue: 0.37, alpha: 1)
-                        : UIColor(red: 0.77, green: 0.19, blue: 0.15, alpha: 1)
+                    let rgb = traits.userInterfaceStyle == .dark ? dark : light
+                    return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: rgb.alpha)
                 })
         #else
             Color(
                 nsColor: NSColor(name: nil) { @Sendable appearance in
-                    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                        ? NSColor(srgbRed: 1, green: 0.43, blue: 0.37, alpha: 1)
-                        : NSColor(srgbRed: 0.77, green: 0.19, blue: 0.15, alpha: 1)
+                    let rgb =
+                        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+                    return NSColor(
+                        srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: rgb.alpha)
                 })
         #endif
     }
 
-    static let actionFill = Color(.sRGB, red: 0.77, green: 0.19, blue: 0.15, opacity: 1)
+    static var brand: Color {
+        adaptive(light: FacetDesignTokens.light.brand, dark: FacetDesignTokens.dark.brand)
+    }
 
-    static let colorSwatches: [FacetColorSwatch] = [
+    static var actionFill: Color {
+        adaptive(
+            light: FacetDesignTokens.light.brandAction,
+            dark: FacetDesignTokens.dark.brandAction
+        )
+    }
+
+    static var brandPill: Color {
+        adaptive(light: FacetDesignTokens.light.brandPill, dark: FacetDesignTokens.dark.brandPill)
+    }
+
+    static var success: Color {
+        adaptive(
+            light: FacetDesignTokens.light.semantic.success,
+            dark: FacetDesignTokens.dark.semantic.success
+        )
+    }
+
+    static var warning: Color {
+        adaptive(
+            light: FacetDesignTokens.light.semantic.warning,
+            dark: FacetDesignTokens.dark.semantic.warning
+        )
+    }
+
+    static var error: Color {
+        adaptive(
+            light: FacetDesignTokens.light.semantic.error,
+            dark: FacetDesignTokens.dark.semantic.error
+        )
+    }
+
+    static let colorSwatches: [FacetColorSwatch] = FacetDesignTokens.swatches.map { swatch in
         FacetColorSwatch(
-            name: "charcoal",
-            label: "Charcoal",
-            color: Color(.sRGB, red: 0.50, green: 0.50, blue: 0.52, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "berry_red",
-            label: "Berry Red",
-            color: Color(.sRGB, red: 0.72, green: 0.14, blue: 0.37, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "red",
-            label: "Red",
-            color: Color(.sRGB, red: 0.86, green: 0.25, blue: 0.21, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "orange",
-            label: "Orange",
-            color: Color(.sRGB, red: 0.95, green: 0.52, blue: 0.15, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "yellow",
-            label: "Yellow",
-            color: Color(.sRGB, red: 0.92, green: 0.73, blue: 0.08, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "green",
-            label: "Green",
-            color: Color(.sRGB, red: 0.16, green: 0.65, blue: 0.33, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "teal",
-            label: "Teal",
-            color: Color(.sRGB, red: 0.08, green: 0.62, blue: 0.64, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "blue",
-            label: "Blue",
-            color: Color(.sRGB, red: 0.16, green: 0.45, blue: 0.88, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "grape",
-            label: "Grape",
-            color: Color(.sRGB, red: 0.53, green: 0.30, blue: 0.85, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "magenta",
-            label: "Magenta",
-            color: Color(.sRGB, red: 0.88, green: 0.32, blue: 0.60, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "salmon",
-            label: "Salmon",
-            color: Color(.sRGB, red: 0.96, green: 0.51, blue: 0.48, opacity: 1)
-        ),
-        FacetColorSwatch(
-            name: "grey",
-            label: "Grey",
-            color: Color(.sRGB, red: 0.58, green: 0.60, blue: 0.63, opacity: 1)
-        ),
-    ]
+            name: swatch.name,
+            label: swatch.label,
+            color: color(swatch.color)
+        )
+    }
 
     static func swatchColor(_ rawName: String?) -> Color {
         guard let rawName, !rawName.isEmpty else {
@@ -131,11 +126,59 @@ internal enum FacetNativeStyle {
 
     static func priorityColor(_ priority: Priority) -> Color {
         switch priority {
-        case .p1: .red
-        case .p2: .orange
-        case .p3: .blue
-        case .p4: .secondary
+        case .p1:
+            adaptive(
+                light: FacetDesignTokens.light.priority.p1,
+                dark: FacetDesignTokens.dark.priority.p1
+            )
+        case .p2:
+            adaptive(
+                light: FacetDesignTokens.light.priority.p2,
+                dark: FacetDesignTokens.dark.priority.p2
+            )
+        case .p3:
+            adaptive(
+                light: FacetDesignTokens.light.priority.p3,
+                dark: FacetDesignTokens.dark.priority.p3
+            )
+        case .p4:
+            adaptive(
+                light: FacetDesignTokens.light.priority.p4,
+                dark: FacetDesignTokens.dark.priority.p4
+            )
         }
+    }
+
+    static func checkboxCheckedColor(for priority: Priority) -> Color {
+        priority == .p4 ? brand : priorityColor(priority)
+    }
+
+    static func dueDateColor(_ tier: FacetDueDateTier) -> Color {
+        adaptive(
+            light: tier.color(in: FacetDesignTokens.light),
+            dark: tier.color(in: FacetDesignTokens.dark)
+        )
+    }
+
+    static func dueDateColor(
+        for civil: String,
+        calendar: ViewerCalendar,
+        completed: Bool = false
+    ) -> Color {
+        dueDateColor(
+            FacetDueDateTier.classify(dueCivil: civil, calendar: calendar, completed: completed)
+        )
+    }
+
+    static func dueBadgeLabel(for civil: String, calendar: ViewerCalendar) -> String {
+        if civil == calendar.today { return "Today" }
+        if civil == calendar.addingDays(1) { return "Tomorrow" }
+        if civil == calendar.addingDays(-1) { return "Yesterday" }
+        let zone = calendar.timeZone
+        guard let date = ViewerCalendar.date(fromCivil: civil, timeZone: zone) else { return civil }
+        let style = Date.FormatStyle(timeZone: zone).month(.abbreviated).day()
+        return date.formatted(
+            civil.prefix(4) == calendar.today.prefix(4) ? style : style.year())
     }
 
     static func priorityTitle(_ priority: Priority) -> String {
@@ -153,6 +196,27 @@ internal enum FacetNativeStyle {
         case .p2: "Priority 2"
         case .p3: "Priority 3"
         case .p4: "Priority 4"
+        }
+    }
+}
+
+/// Strict-concurrency-safe slide+fade transition that degrades to opacity-only under Reduce Motion.
+internal struct FacetSlideFadeTransition: Transition {
+    let edge: Edge
+    let reducedMotion: Bool
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .opacity(phase.isIdentity ? 1 : 0)
+            .offset(y: reducedMotion ? 0 : verticalOffset(for: phase))
+    }
+
+    private func verticalOffset(for phase: TransitionPhase) -> CGFloat {
+        guard !phase.isIdentity else { return 0 }
+        switch edge {
+        case .top: return -8
+        case .bottom: return 14
+        case .leading, .trailing: return 0
         }
     }
 }

@@ -58,13 +58,13 @@ internal struct FacetKanbanBoardView: View {
         .frame(width: 280)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
-            isTargeted ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.06),
+            isTargeted ? FacetNativeStyle.brand.opacity(0.10) : Color.secondary.opacity(0.06),
             in: .rect(cornerRadius: 12)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(
-                    isTargeted ? Color.accentColor : Color.secondary.opacity(0.15),
+                    isTargeted ? FacetNativeStyle.brand : Color.secondary.opacity(0.15),
                     lineWidth: isTargeted ? 2 : 1
                 )
         )
@@ -73,7 +73,11 @@ internal struct FacetKanbanBoardView: View {
             store.moveTaskOnBoard(taskId: firstId, to: column.target)
             return true
         } isTargeted: { hovering in
-            targetedColumnId = hovering ? column.id : nil
+            if hovering && targetedColumnId != column.id {
+                store.feedback.triggerSelection()
+            }
+            targetedColumnId =
+                hovering ? column.id : (targetedColumnId == column.id ? nil : targetedColumnId)
         }
         .accessibilityIdentifier(AccessibilityIdentifier.Board.column(column.id))
     }
@@ -176,6 +180,19 @@ private struct FacetKanbanCardView: View {
     let store: FacetStore
     let onSelect: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+
+    private var isChecked: Bool {
+        store.completionRow(for: task.id).map { !$0.previous.completed } ?? task.completed
+    }
+
+    private var checkboxAccessibilityLabel: String {
+        let action = isChecked ? "Reopen \(task.title)" : "Complete \(task.title)"
+        guard task.priority != .p4 else { return action }
+        return "\(action), \(FacetNativeStyle.priorityFullTitle(task.priority))"
+    }
+
     var body: some View {
         let isSelected = store.selectedTaskId == task.id
         let dueCivil = store.calendar.effectiveCivilDay(
@@ -186,14 +203,12 @@ private struct FacetKanbanCardView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
                 Button {
-                    store.toggleTaskCompletion(task)
+                    store.toggleTaskCompletion(task, animateListRemoval: !reducedMotion)
                 } label: {
-                    Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(
-                            task.completed ? .green : FacetNativeStyle.priorityColor(task.priority)
-                        )
+                    FacetPriorityCheckboxView(priority: task.priority, isChecked: isChecked)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(checkboxAccessibilityLabel)
 
                 Button(action: onSelect) {
                     Text(task.title)
@@ -213,7 +228,7 @@ private struct FacetKanbanCardView: View {
             }
 
             HStack(spacing: 6) {
-                if task.priority != .p4 {
+                if differentiateWithoutColor && task.priority != .p4 {
                     Text(FacetNativeStyle.priorityTitle(task.priority))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(FacetNativeStyle.priorityColor(task.priority))
@@ -221,10 +236,18 @@ private struct FacetKanbanCardView: View {
                 if let dueCivil {
                     HStack(spacing: 3) {
                         Image(systemName: task.is_recurring ? "repeat" : "calendar")
-                        Text(dueCivil == store.calendar.today ? "Today" : dueCivil)
+                        Text(
+                            FacetNativeStyle.dueBadgeLabel(for: dueCivil, calendar: store.calendar)
+                        )
                     }
                     .font(.caption2)
-                    .foregroundStyle(dueCivil < store.calendar.today ? .red : .secondary)
+                    .foregroundStyle(
+                        FacetNativeStyle.dueDateColor(
+                            for: dueCivil,
+                            calendar: store.calendar,
+                            completed: task.completed
+                        )
+                    )
                 }
                 Spacer()
                 if let proj = store.project(for: task.project_id), !proj.is_inbox {
@@ -240,7 +263,7 @@ private struct FacetKanbanCardView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(
-                    isSelected ? Color.accentColor : Color.secondary.opacity(0.18),
+                    isSelected ? FacetNativeStyle.brand : Color.secondary.opacity(0.18),
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )
@@ -248,7 +271,7 @@ private struct FacetKanbanCardView: View {
         .contextMenu {
             Button("Edit Details…", action: onSelect)
             Button(task.completed ? "Reopen" : "Complete") {
-                store.toggleTaskCompletion(task)
+                store.toggleTaskCompletion(task, animateListRemoval: !reducedMotion)
             }
             Menu("Move to") {
                 ForEach(allColumns) { destinationColumn in

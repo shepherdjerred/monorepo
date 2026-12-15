@@ -46,12 +46,12 @@ export async function paletteOutputs(
   const palette = {
     schemaVersion: 1,
     license: "GPL-3.0-only",
-    provenance: "first-party-procedural-integer-synthesis",
+    provenance: "first-party-procedural-synthesis",
     sampleRate,
     channels: 1,
     bitsPerSample: 16,
     maximumMilliseconds: 220,
-    maximumPeakDbFS: -9,
+    maximumPeakDbFS: -5,
     cues,
   };
   const encode = async (value: unknown): Promise<Uint8Array> => {
@@ -80,13 +80,22 @@ export async function paletteOutputs(
   };
   output.set("audio/palette.json", await encode(palette));
   const policy: unknown = await Bun.file(`${directory}/feedback.json`).json();
+  const feedbackSchema = constantSchema(policy);
+  const defaultsSchema = feedbackSchema["properties"] as
+    | Record<string, Record<string, Record<string, unknown>>>
+    | undefined;
+  if (defaultsSchema?.["defaults"]?.["properties"]?.["desktopHaptics"]) {
+    defaultsSchema["defaults"]["properties"]["desktopHaptics"] = {
+      type: "boolean",
+    };
+  }
   output.set(
     "feedback.schema.json",
     await encode({
       title: "Facet native feedback and procedural palette",
       $ref: "#/$defs/feedback",
       $defs: {
-        feedback: constantSchema(policy),
+        feedback: feedbackSchema,
         palette: constantSchema(palette),
       },
     }),

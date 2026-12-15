@@ -40,7 +40,8 @@
                 AutomationProperties.AutomationId="TaskNotes.Settings.Save"
                 AutomationProperties.Name="Save server settings and synchronize"
                 Click="Save_Click"
-                Content="Save &amp; synchronize" />
+                Content="Save &amp; synchronize"
+                Style="{StaticResource AccentButtonStyle}" />
             <TextBlock
                 x:Name="ConnectionStatusText"
                 AutomationProperties.AutomationId="TaskNotes.Settings.Status"
