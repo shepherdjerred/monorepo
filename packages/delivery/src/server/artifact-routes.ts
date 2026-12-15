@@ -19,9 +19,9 @@ export function registerArtifactRoutes(
   delivery: Delivery,
   options: {
     repositoryId: number;
-    transport?: UpstreamFetch;
+    transport: UpstreamFetch | undefined;
     /** The version catalog at an acquisition's own main revision (AI-396). */
-    catalogAt?: RevisionCatalogReader;
+    catalogAt: RevisionCatalogReader | undefined;
     qualifyBuild: (
       input: QualificationRequest,
     ) => Promise<RetainableQualificationOutcome>;

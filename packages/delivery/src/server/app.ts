@@ -254,12 +254,8 @@ export function createApp(options: Options) {
     recordRetainableQualification: (outcome) => {
       retainableQualifications.record(outcome);
     },
-    ...(options.upstreamFetch === undefined
-      ? {}
-      : { transport: options.upstreamFetch }),
-    ...(options.revisionCatalog === undefined
-      ? {}
-      : { catalogAt: options.revisionCatalog }),
+    transport: options.upstreamFetch,
+    catalogAt: options.revisionCatalog,
   });
   app.get("/api/v1/identity", (c) => c.json(c.get("principal")));
   app.get("/api/v1/overview", async (c) => c.json(await delivery.overview()));
