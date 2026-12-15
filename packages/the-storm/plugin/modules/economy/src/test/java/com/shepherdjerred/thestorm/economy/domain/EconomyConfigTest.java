@@ -20,7 +20,7 @@ final class EconomyConfigTest {
   private static final Currency CREDIT = new Currency("Credit", "Credits", "RC");
   private static final Currency TOKEN = new Currency("Festival Token", "Festival Tokens", "FT");
   private static final Map<String, Currency> ALL =
-      Map.of("crystals", CRYSTAL, "rwf_credits", CREDIT, "festival_tokens", TOKEN);
+      Map.of("crystals", CRYSTAL, "snd_credits", CREDIT, "festival_tokens", TOKEN);
 
   private static final String VALID =
       """
@@ -29,7 +29,7 @@ final class EconomyConfigTest {
           singular: crystal
           plural: crystals
           symbol: CR
-        rwf_credits:
+        snd_credits:
           singular: Credit
           plural: Credits
           symbol: RC
@@ -46,8 +46,8 @@ final class EconomyConfigTest {
     var config = ConfigFiles.load(SHIPPED, EconomyConfig.class);
     assertThat(config).isEqualTo(new EconomyConfig(ALL, 100, 10));
     assertThat(config.startingCrystals()).isEqualTo(Money.crystals(100));
-    assertThat(config.format().currency(CurrencyId.RWF_CREDITS)).isEqualTo(CREDIT);
-    assertThat(config.format().symbol(Money.rwfCredits(3))).isEqualTo("3 RC");
+    assertThat(config.format().currency(CurrencyId.SND_CREDITS)).isEqualTo(CREDIT);
+    assertThat(config.format().symbol(Money.sndCredits(3))).isEqualTo("3 RC");
     assertThat(config.format().words(Money.festivalTokens(5))).isEqualTo("5 Festival Tokens");
   }
 
@@ -78,13 +78,13 @@ final class EconomyConfigTest {
   void everyCurrencyMustBeListedAndNoOther() {
     assertThatThrownBy(() -> new EconomyConfig(Map.of("crystals", CRYSTAL), 500, 10))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("rwf_credits");
+        .hasMessageContaining("snd_credits");
     assertThatThrownBy(() ->
             new EconomyConfig(
                 Map.of(
                     "crystals",
                     CRYSTAL,
-                    "rwf_credits",
+                    "snd_credits",
                     CREDIT,
                     "festival_tokens",
                     TOKEN,

@@ -15,7 +15,7 @@ const LobbyIdsSchema = z.array(z.uuid()).nonempty();
 
 function lobbyIds(logs: string): string[] {
   return LobbyIdsSchema.parse(
-    [...logs.matchAll(/rwf: owned lobby rwf_lobby uuid=([a-f0-9-]{36})/gu)].map(
+    [...logs.matchAll(/snd: owned lobby rwf_lobby uuid=([a-f0-9-]{36})/gu)].map(
       (match) => match[1],
     ),
   );

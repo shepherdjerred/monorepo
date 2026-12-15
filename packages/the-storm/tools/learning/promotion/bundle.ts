@@ -46,7 +46,7 @@ export async function prepareBundle(request: Request) {
   const regressions = await collectRegressions(snapshot, request, candidate);
   const contractFile = path.join(
     root,
-    "plugin/modules/rwfbots/src/main/resources/rwf-actor-promotion.json",
+    "plugin/modules/sndbots/src/main/resources/rwf-actor-promotion.json",
   );
   const contractSha = await snapshot.add(contractFile);
   for (const file of [
@@ -111,7 +111,7 @@ export async function promote(request: Request) {
     "gradle",
     "-p",
     path.join(root, "plugin"),
-    ":rwfbots:actorPromotion",
+    ":sndbots:actorPromotion",
     `-PactorPromotionDirectory=${request.output}`,
     `-PactorPromotionSource=${request.model}`,
     "--console=plain",

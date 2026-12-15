@@ -40,7 +40,7 @@ test("admits the owned catalog and rejects map-set or scenario identity changes"
   expect(() => validateCatalogIds(registered.slice(1), registered)).toThrow(
     "registry",
   );
-  const directory = path.join(source, "rwf/maps/training-yard");
+  const directory = path.join(source, "snd/maps/training-yard");
   const map = MapContent.parse(
     Bun.YAML.parse(await Bun.file(path.join(directory, "map.yml")).text()),
   );

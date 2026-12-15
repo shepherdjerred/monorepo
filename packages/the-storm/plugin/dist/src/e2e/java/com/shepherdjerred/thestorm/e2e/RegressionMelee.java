@@ -1,11 +1,11 @@
 package com.shepherdjerred.thestorm.e2e;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.BotActions;
-import com.shepherdjerred.thestorm.rwf.app.CombatantActions;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.snd.app.BotActions;
+import com.shepherdjerred.thestorm.snd.app.CombatantActions;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;

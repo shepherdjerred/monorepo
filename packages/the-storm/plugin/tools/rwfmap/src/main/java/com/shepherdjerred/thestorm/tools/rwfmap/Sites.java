@@ -1,10 +1,10 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
-import com.shepherdjerred.thestorm.rwf.domain.map.BombOwner;
-import com.shepherdjerred.thestorm.rwf.domain.map.MapDefinition;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
+import com.shepherdjerred.thestorm.snd.domain.map.BombOwner;
+import com.shepherdjerred.thestorm.snd.domain.map.MapDefinition;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Optional;

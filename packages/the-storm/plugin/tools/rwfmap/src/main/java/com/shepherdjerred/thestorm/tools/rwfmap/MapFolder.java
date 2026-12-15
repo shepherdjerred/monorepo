@@ -1,17 +1,17 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
-import com.shepherdjerred.thestorm.rwf.adapter.content.MapFile;
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicReader;
-import com.shepherdjerred.thestorm.rwf.domain.map.MapDefinition;
+import com.shepherdjerred.thestorm.snd.adapter.content.MapFile;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicReader;
+import com.shepherdjerred.thestorm.snd.domain.map.MapDefinition;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * One {@code rwf/maps/<id>/} folder as the tool reads it: the definition from {@code map.yml} and
+ * One {@code snd/maps/<id>/} folder as the tool reads it: the definition from {@code map.yml} and
  * the terrain from {@code blocks.schem}, cross-checked the way rwf does at enable (folder name,
  * declared hash, region size) but without a server.
  *
@@ -23,7 +23,7 @@ public record MapFolder(Path folder, MapDefinition definition, Schematic schemat
 
   public static final String MAP_FILE = "map.yml";
   public static final String BLOCKS_FILE = "blocks.schem";
-  public static final String NAV_FILE = "nav.rwfnav";
+  public static final String NAV_FILE = "nav.sndnav";
   public static final String SUMMARY_FILE = "nav.summary.json";
 
   /** Reads and cross-checks {@code folder}, or throws naming the first problem. */

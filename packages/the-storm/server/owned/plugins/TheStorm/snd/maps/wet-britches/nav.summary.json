@@ -1,0 +1,2806 @@
+{
+  "mapId": "wet-britches",
+  "formatVersion": 3,
+  "generatorVersion": 5,
+  "movementModelVersion": 4,
+  "costUnit": "server-ticks",
+  "damageUnit": "health-points",
+  "blocksSha256": "52e73c1af78178b4393d05a6b00cdb3ee2eb31a6863211406615fc14d86bd396",
+  "classificationSha256": "3250eff6ca9f08cdeaf778897525b16c491513136ea9fca0aead4a7057f689d9",
+  "bounds": {
+    "origin": { "x": 2048, "y": 0, "z": 6144 },
+    "sizeX": 101,
+    "sizeY": 23,
+    "sizeZ": 41
+  },
+  "palette": [
+    {
+      "state": "minecraft:air",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 82509
+    },
+    {
+      "state": "minecraft:dirt",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 4550
+    },
+    {
+      "state": "minecraft:grass_block[snowy=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 3152
+    },
+    {
+      "state": "minecraft:water[level=8]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 12
+    },
+    {
+      "state": "minecraft:oak_slab[type=bottom,waterlogged=false]",
+      "shape": "SLAB_BOTTOM",
+      "blocksSight": true,
+      "blocks": 624
+    },
+    {
+      "state": "minecraft:water[level=0]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 315
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 84
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:wall_torch[facing=east]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 16
+    },
+    {
+      "state": "minecraft:oak_door[facing=west,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:wall_torch[facing=west]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 16
+    },
+    {
+      "state": "minecraft:red_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 35
+    },
+    {
+      "state": "minecraft:blue_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 35
+    },
+    {
+      "state": "minecraft:oak_door[facing=west,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_planks",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 3268
+    },
+    {
+      "state": "minecraft:oak_slab[type=top,waterlogged=false]",
+      "shape": "SLAB_TOP",
+      "blocksSight": true,
+      "blocks": 192
+    },
+    {
+      "state": "minecraft:ladder[facing=east,waterlogged=false]",
+      "shape": "LADDER",
+      "blocksSight": false,
+      "blocks": 22
+    },
+    {
+      "state": "minecraft:ladder[facing=west,waterlogged=false]",
+      "shape": "LADDER",
+      "blocksSight": false,
+      "blocks": 22
+    },
+    {
+      "state": "minecraft:cobweb",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 144
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_slab[type=double,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 57
+    },
+    {
+      "state": "minecraft:wall_torch[facing=south]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:wall_torch[facing=north]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:tnt[unstable=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:torch",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 15
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 15
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 15
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 15
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 24
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=true,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 14
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=inner_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=inner_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=inner_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=top,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    }
+  ],
+  "cells": {
+    "total": 95243,
+    "walkable": 4654,
+    "fluidIntervals": 315,
+    "retainedFluidPortals": 327
+  },
+  "edges": {
+    "total": 56882,
+    "damaging": 2854,
+    "maximumRawDamage": 13,
+    "CLIMB": 72,
+    "DROP": 4709,
+    "JUMP": 637,
+    "LEAP": 25778,
+    "SWIM": 2274,
+    "WALK": 23412
+  },
+  "regions": 254,
+  "coverPoints": 1487,
+  "chokepoints": 137,
+  "routes": {
+    "count": 408,
+    "spawnToBomb": [
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 16.0,
+        "nodes": 3
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 389.58139181137085,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 408.54343700408936,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 431.0024127960205,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 25.182371139526367,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 33.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 36.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 389.58139181137085,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 408.1945996284485,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 432.7099027633667,
+        "nodes": 48
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 20.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 20.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 401.9657163619995,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 423.05874013900757,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 403.54343700408936,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 418.7637629508972,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 33.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 35.65116262435913,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 403.54343700408936,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 427.7099027633667,
+        "nodes": 48
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 36.95348834991455,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 402.3145537376404,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 421.9133906364441,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 22.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 397.3145537376404,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 418.40757751464844,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 18.0,
+        "nodes": 3
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 21.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 409.46143770217896,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 18.604650497436523,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 380.23255443573,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 418.40757751464844,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 20.531208515167236,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 27.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 380.23255443573,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 418.36106538772583,
+        "nodes": 48
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 31.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 35.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 380.23255443573,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 409.46143770217896,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 27.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 31.0,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 35.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 418.40757751464844,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 35.65116262435913,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 39.95348834991455,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 397.66339111328125,
+        "nodes": 48
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 417.26222801208496,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 24.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 396.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 415.33566999435425,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 21.0,
+        "nodes": 3
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 406.69032096862793,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 24.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 375.58139181137085,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 416.4810194969177,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 29.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 25.182371139526367,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 375.58139181137085,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 413.7099027633667,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 26.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 31.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 375.58139181137085,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 407.53487968444824,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 31.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 38.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 415.6364607810974,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 29.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 35.95348787307739,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 40.30232572555542,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 396.1211576461792,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 416.4810194969177,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 27.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 28.604650497436523,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 36.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 374.78334522247314,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 393.2680416107178,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 413.13218212127686,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 25.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 391.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 412.783344745636,
+        "nodes": 47
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 22.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 27.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 370.9302291870117,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 389.54343700408936,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 410.9852981567383,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 31.155441284179688,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 33.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 370.9302291870117,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 389.54343700408936,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 409.05874013900757,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "red-1",
+        "length": 28.604650497436523,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "red-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "red-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "blue-1",
+        "length": 370.9302291870117,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "blue-1",
+        "length": 389.54343700408936,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-25",
+        "to": "blue-1",
+        "length": 402.0391583442688,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "red-1",
+        "length": 30.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "red-1",
+        "length": 33.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "red-1",
+        "length": 42.60465049743652,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "blue-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "blue-1",
+        "length": 391.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-26",
+        "to": "blue-1",
+        "length": 403.8372049331665,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "red-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "red-1",
+        "length": 37.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "red-1",
+        "length": 35.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "blue-1",
+        "length": 374.78334522247314,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "blue-1",
+        "length": 393.2680416107178,
+        "nodes": 51
+      },
+      {
+        "from": "red-spawn-27",
+        "to": "blue-1",
+        "length": 404.1860423088074,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "red-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "red-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "red-1",
+        "length": 40.10892915725708,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "blue-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "blue-1",
+        "length": 395.9657163619995,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-28",
+        "to": "blue-1",
+        "length": 417.4345073699951,
+        "nodes": 48
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "red-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "red-1",
+        "length": 30.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "red-1",
+        "length": 38.18237113952637,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "blue-1",
+        "length": 368.2056245803833,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "blue-1",
+        "length": 388.61687898635864,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-29",
+        "to": "blue-1",
+        "length": 409.05874013900757,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "red-1",
+        "length": 26.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "red-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "red-1",
+        "length": 39.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "blue-1",
+        "length": 366.2790665626526,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "blue-1",
+        "length": 384.8922743797302,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-30",
+        "to": "blue-1",
+        "length": 409.05874013900757,
+        "nodes": 46
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "red-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "red-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "red-1",
+        "length": 42.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "blue-1",
+        "length": 366.2790665626526,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "blue-1",
+        "length": 384.8922743797302,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-31",
+        "to": "blue-1",
+        "length": 404.40757751464844,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "red-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "red-1",
+        "length": 35.95348787307739,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "red-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "blue-1",
+        "length": 366.2790665626526,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "blue-1",
+        "length": 384.8922743797302,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-32",
+        "to": "blue-1",
+        "length": 400.1126003265381,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "red-1",
+        "length": 35.18237113952637,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "red-1",
+        "length": 37.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "red-1",
+        "length": 44.531208515167236,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "blue-1",
+        "length": 368.2056245803833,
+        "nodes": 44
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "blue-1",
+        "length": 388.61687898635864,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-33",
+        "to": "blue-1",
+        "length": 400.1126003265381,
+        "nodes": 49
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "red-1",
+        "length": 37.10892915725708,
+        "nodes": 7
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "red-1",
+        "length": 39.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "red-1",
+        "length": 49.18237113952637,
+        "nodes": 8
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "blue-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "blue-1",
+        "length": 395.9657163619995,
+        "nodes": 50
+      },
+      {
+        "from": "red-spawn-34",
+        "to": "blue-1",
+        "length": 408.48836755752563,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 373.132182598114,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 395.9657163619995,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 417.4345073699951,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 40.10892915725708,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 368.4810199737549,
+        "nodes": 43
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 388.61687898635864,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 409.05874013900757,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 30.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 38.18237113952637,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 366.55446195602417,
+        "nodes": 43
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 384.8922743797302,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 409.05874013900757,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 26.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 39.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 366.2790665626526,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 385.1676697731018,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 395.46143770217896,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 42.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 366.2790665626526,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 385.1676697731018,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 400.1126003265381,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 35.95348787307739,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 368.2056245803833,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 388.8922743797302,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 400.1126003265381,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 35.18237113952637,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 37.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 44.531208515167236,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 396.2411117553711,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 408.48836755752563,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 37.10892915725708,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 39.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 49.18237113952637,
+        "nodes": 8
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 375.0587406158447,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 393.2680416107178,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 413.13218212127686,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 27.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 28.604650497436523,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 36.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 373.132182598114,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 391.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 412.783344745636,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 25.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 371.2056245803833,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 389.54343700408936,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 410.9852981567383,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 22.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 27.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 370.9302291870117,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 389.81883239746094,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 400.1126003265381,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 31.155441284179688,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 33.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 370.9302291870117,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 389.81883239746094,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 402.0391583442688,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 28.604650497436523,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 35.80660390853882,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 372.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 391.74539041519165,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 403.8372049331665,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 30.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 33.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 42.60465049743652,
+        "nodes": 7
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 374.78334522247314,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 393.54343700408936,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 404.1860423088074,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 37.880045890808105,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 35.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 396.3965530395508,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 407.53487968444824,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 24.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 32.45776653289795,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 394.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 406.69032096862793,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 21.0,
+        "nodes": 3
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 28.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 375.85678720474243,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 416.4810194969177,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 24.577720642089844,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 33.531208515167236,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 375.58139181137085,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 394.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 404.7637629508972,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 29.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 25.182371139526367,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 375.58139181137085,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 394.46999502182007,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 407.53487968444824,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 26.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 31.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 375.90329933166504,
+        "nodes": 43
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 394.1945996284485,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 415.6364607810974,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 31.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 38.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 375.62790393829346,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 396.74539041519165,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 406.0872049331665,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 29.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 35.95348787307739,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 40.30232572555542,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 397.93878650665283,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 408.0137629508972,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 22.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 399.1211576461792,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 409.46143770217896,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 18.0,
+        "nodes": 3
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 21.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 380.50794982910156,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 418.40757751464844,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 18.604650497436523,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 22.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 380.23255443573,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 399.1211576461792,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 409.41492557525635,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 20.531208515167236,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 27.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "red-1",
+        "length": 380.23255443573,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "red-1",
+        "length": 399.1211576461792,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "red-1",
+        "length": 409.46143770217896,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "blue-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "blue-1",
+        "length": 31.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-26",
+        "to": "blue-1",
+        "length": 35.30232524871826,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "red-1",
+        "length": 380.55446195602417,
+        "nodes": 44
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "red-1",
+        "length": 398.8457622528076,
+        "nodes": 52
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "red-1",
+        "length": 418.40757751464844,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "blue-1",
+        "length": 27.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "blue-1",
+        "length": 31.0,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-27",
+        "to": "blue-1",
+        "length": 35.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "red-1",
+        "length": 380.2790665626526,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "red-1",
+        "length": 397.58994913101196,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "red-1",
+        "length": 409.46143770217896,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "blue-1",
+        "length": 35.65116262435913,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-28",
+        "to": "blue-1",
+        "length": 39.95348834991455,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "red-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "red-1",
+        "length": 402.58994913101196,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "red-1",
+        "length": 414.91922092437744,
+        "nodes": 52
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "blue-1",
+        "length": 19.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "blue-1",
+        "length": 20.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-29",
+        "to": "blue-1",
+        "length": 20.65116262435913,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "red-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "red-1",
+        "length": 403.81883239746094,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "red-1",
+        "length": 418.7637629508972,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "blue-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "blue-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-30",
+        "to": "blue-1",
+        "length": 23.953487873077393,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "red-1",
+        "length": 385.2056245803833,
+        "nodes": 45
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "red-1",
+        "length": 403.54343700408936,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "red-1",
+        "length": 427.7099027633667,
+        "nodes": 48
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "blue-1",
+        "length": 23.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "blue-1",
+        "length": 33.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-31",
+        "to": "blue-1",
+        "length": 35.65116262435913,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "red-1",
+        "length": 384.9302291870117,
+        "nodes": 46
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "red-1",
+        "length": 402.2411117553711,
+        "nodes": 49
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "red-1",
+        "length": 414.1126003265381,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "blue-1",
+        "length": 25.880045890808105,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "blue-1",
+        "length": 32.228883266448975,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-32",
+        "to": "blue-1",
+        "length": 36.95348834991455,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "red-1",
+        "length": 389.58139181137085,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "red-1",
+        "length": 408.46999502182007,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "red-1",
+        "length": 423.7637629508972,
+        "nodes": 51
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "blue-1",
+        "length": 16.0,
+        "nodes": 3
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "blue-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-33",
+        "to": "blue-1",
+        "length": 17.30232524871826,
+        "nodes": 4
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "red-1",
+        "length": 389.58139181137085,
+        "nodes": 47
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "red-1",
+        "length": 408.81883239746094,
+        "nodes": 50
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "red-1",
+        "length": 424.5703835487366,
+        "nodes": 53
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "blue-1",
+        "length": 25.182371139526367,
+        "nodes": 6
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "blue-1",
+        "length": 33.65116310119629,
+        "nodes": 5
+      },
+      {
+        "from": "blue-spawn-34",
+        "to": "blue-1",
+        "length": 36.880045890808105,
+        "nodes": 6
+      }
+    ]
+  },
+  "distanceFields": 70,
+  "problems": [],
+  "bytes": 611133
+}

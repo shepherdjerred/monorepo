@@ -138,13 +138,13 @@ winning team, the players on it and how long the match lasted, or everyone
 still in the match after a draw. Rounds with only bots and rounds an admin stops
 are not posted.
 
-In that channel, `/rwf-stats <player>` shows a player's matches, wins, losses,
+In that channel, `/snd-stats <player>` shows a player's matches, wins, losses,
 kills and deaths, and `/status` shows who is online and which games are
 running.
 
 ## Rewards
 
-Search and Destroy pays in its own currency, Red Warfare Credits (RC), not
+Search and Destroy pays in its own currency, Search and Destroy credits (RC), not
 Crystals. A win pays 10 Credits and a loss pays 4, and each kill adds 1 more,
 up to 5 a round. The payout shrinks as the share of bots in the round rises,
 down to 60% when you are the only player, so a win alone against bots pays
@@ -156,7 +156,7 @@ it is being played, even after you have died. If you never turn your head
 during the round you count as away (AFK): you earn nothing and lose 2
 Credits, though never more than you hold.
 
-`/balance` shows your Credits next to your Crystals, and `/baltop rwf_credits`
+`/balance` shows your Credits next to your Crystals, and `/baltop snd_credits`
 lists the players with the most Credits.
 
 ## Recordings
@@ -188,9 +188,9 @@ join it.
 | `/snd leave`                  | Leave the game or stop watching, back to survival  |
 | `/snd kit <name>`             | Choose your kit for the next round                 |
 | `/snd kits`                   | Open the kit menu                                  |
-| `/snd buy <kit>`              | Buy a kit with Red Warfare Credits                 |
+| `/snd buy <kit>`              | Buy a kit with Search and Destroy credits          |
 | `/snd rotation`               | This week's free kits and when they change         |
-| `/snd credits`                | Your Red Warfare Credits                           |
+| `/snd credits`                | Your Search and Destroy credits                    |
 | `/snd who`                    | List the players in the round and mark bots        |
 | `/snd vote <map>`             | Vote for the next map                              |
 | `/snd time`                   | How long until the round starts or how long in     |

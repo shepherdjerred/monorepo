@@ -47,7 +47,7 @@ export const yard = {
 } as const;
 
 /**
- * The lobby (rwf/lobby/lobby.yml), in its own world: its region and the spawn
+ * The lobby (snd/lobby/lobby.yml), in its own world: its region and the spawn
  * on the plaza. It overlaps the yard's coordinates, so which world a player
  * stands in is asked of the server (`standsIn`).
  */

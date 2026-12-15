@@ -14,7 +14,7 @@ final checks run against the live server.
 
 ## 1. Prepare the map world and declare the owned lobby
 
-Read the `worlds` section of `server/owned/plugins/TheStorm/rwf.yml` under
+Read the `worlds` section of `server/owned/plugins/TheStorm/snd.yml` under
 [the owned plugin configuration](packages/the-storm/server/owned/plugins/TheStorm/):
 `worlds.maps` names the existing map world; it must be loaded before RWF enables.
 Keep an existing map world and its saved terrain. Create it with the command
@@ -82,28 +82,28 @@ after the change no longer link the same player.
 ## 3. Ship the map
 
 Place each map under
-`server/owned/plugins/TheStorm/rwf/maps/<id>/` with two files: `map.yml`
+`server/owned/plugins/TheStorm/snd/maps/<id>/` with two files: `map.yml`
 (teams, spawns, bomb sites and rules) and `blocks.schem` (the terrain). The
 `<id>` is the map id that recordings name, so keep it stable once a map has
 been played. The image delivers the whole owned directory on every boot, so
 nothing is copied to the volume by hand.
 
 The lobby ships the same way from
-`server/owned/plugins/TheStorm/rwf/lobby/` (`lobby.yml`, `blocks.schem` and its
+`server/owned/plugins/TheStorm/snd/lobby/` (`lobby.yml`, `blocks.schem` and its
 nav files). The module pastes it at `0,64,0` in the lobby world, so maps never
 share its space. Maps share the map world, so place new maps so their regions
 do not overlap one another; the module refuses to enable if two do.
 
 Ordinary drafts also apply `experience.maps` and `experience.kits` in
-[rwf.yml](packages/the-storm/server/owned/plugins/TheStorm/rwf.yml). Keep the
+[snd.yml](packages/the-storm/server/owned/plugins/TheStorm/snd.yml). Keep the
 TSMC pools limited to imported Red Warfare maps and ported kits. Storm-authored
 content remains shipped for development and test fixtures without entering
 ordinary matches. Changed pools take effect on the next map draft after the
 module restarts, as wired by
-[RwfPaper](packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/paper/RwfPaper.java)
+[SndPaper](packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndPaper.java)
 and
-[BotPopulation](packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/paper/BotPopulation.java).
-[Admin overrides remain in memory only](packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/paper/ExperienceCommands.java).
+[BotPopulation](packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/BotPopulation.java).
+[Admin overrides remain in memory only](packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/ExperienceCommands.java).
 
 ## 4. Enable the modules
 
@@ -125,7 +125,7 @@ bun run check-flag-inventory -- --deployment minecraft/tsmc
 ```
 
 After changing the kit gate, disconnect and reconnect, complete a successful
-`/rwf join`, then verify the kits. Start a new match before checking changed
+`/snd join`, then verify the kits. Start a new match before checking changed
 match features. Verify bot chat, learning and archival independently using
 their entries in the reference.
 
@@ -138,14 +138,14 @@ command and its failure modes.
 
 ## 6. Verify the first round
 
-1. Run `/rwf admin status` as an operator and confirm it reports the ready
+1. Run `/snd admin status` as an operator and confirm it reports the ready
    lobby, the playable maps, the match features read from the flags and zero
    humans. This guide was written from
    the module contract, not a live server, so if the command is missing,
    check the rwf command registration under
    [the plugin modules](packages/the-storm/plugin/modules/) for its current
    name.
-2. Join as a human with `/rwf join`. You must land on the lobby's plaza in
+2. Join as a human with `/snd join`. You must land on the lobby's plaza in
    the lobby world, with the rules, the match board, the vote podiums, the
    leaderboards and a kit alcove per kit around you and a countdown bar at the
    top of the screen. The lobby must fill with bots and start a round with you
@@ -159,7 +159,7 @@ command and its failure modes.
    kubectl -n minecraft-tsmc top pod minecraft-tsmc-0
    ```
 
-4. Leave with `/rwf leave` and confirm your survival inventory, XP, health
+4. Leave with `/snd leave` and confirm your survival inventory, XP, health
    and effects came back.
 
 ## Related

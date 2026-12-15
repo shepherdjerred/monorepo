@@ -2,8 +2,8 @@ package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.google.gson.Gson;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicReader;
-import com.shepherdjerred.thestorm.rwf.adapter.content.SchematicWriter;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicReader;
+import com.shepherdjerred.thestorm.snd.adapter.content.SchematicWriter;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.io.BuiltInClipboardFormat;

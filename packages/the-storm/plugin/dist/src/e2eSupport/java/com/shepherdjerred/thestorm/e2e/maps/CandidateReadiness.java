@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwf.domain.match.MatchSnapshot;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
 import java.util.Optional;
 
 /** Observes candidate terrain completion without closing the ordinary lobby ballot. */

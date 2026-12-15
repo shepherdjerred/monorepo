@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.world.TraversalState;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TraversalState;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;

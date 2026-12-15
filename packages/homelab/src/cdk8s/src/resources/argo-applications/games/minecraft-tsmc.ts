@@ -301,7 +301,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
     // Sized for the Search and Destroy world: up to 100 ticking Citizens bot
     // players share this server with survival. The rwfbots load profile
-    // (packages/the-storm/plugin/modules/rwfbots/LOAD.md) found 100 bots add
+    // (packages/the-storm/plugin/modules/sndbots/LOAD.md) found 100 bots add
     // under one core and that 6 CPUs tick no faster than 4, since the tick is
     // one main thread: survival's earlier 2 cores plus one for the bots. The
     // 8G heap also needs native-memory headroom while loading and upgrading

@@ -18,7 +18,7 @@ final class MoneyFormatTest {
           Map.of(
               CurrencyId.CRYSTALS,
               new Currency("crystal", "crystals", "CR"),
-              CurrencyId.RWF_CREDITS,
+              CurrencyId.SND_CREDITS,
               new Currency("Credit", "Credits", "RC"),
               CurrencyId.FESTIVAL_TOKENS,
               new Currency("Festival Token", "Festival Tokens", "FT")));
@@ -50,10 +50,10 @@ final class MoneyFormatTest {
 
   @Test
   void eachCurrencyUsesItsOwnNames() {
-    assertThat(FORMAT.words(Money.rwfCredits(1))).isEqualTo("1 Credit");
-    assertThat(FORMAT.words(Money.rwfCredits(3))).isEqualTo("3 Credits");
-    assertThat(FORMAT.symbol(Money.rwfCredits(3000))).isEqualTo("3,000 RC");
-    assertThat(FORMAT.currency(CurrencyId.RWF_CREDITS).plural()).isEqualTo("Credits");
+    assertThat(FORMAT.words(Money.sndCredits(1))).isEqualTo("1 Credit");
+    assertThat(FORMAT.words(Money.sndCredits(3))).isEqualTo("3 Credits");
+    assertThat(FORMAT.symbol(Money.sndCredits(3000))).isEqualTo("3,000 RC");
+    assertThat(FORMAT.currency(CurrencyId.SND_CREDITS).plural()).isEqualTo("Credits");
     assertThat(FORMAT.words(Money.festivalTokens(2))).isEqualTo("2 Festival Tokens");
     assertThat(FORMAT.symbol(Money.festivalTokens(2))).isEqualTo("2 FT");
   }
@@ -63,7 +63,7 @@ final class MoneyFormatTest {
     assertThatThrownBy(() ->
             new MoneyFormat(Map.of(CurrencyId.CRYSTALS, new Currency("crystal", "crystals", "CR"))))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("rwf_credits");
+        .hasMessageContaining("snd_credits");
   }
 
   @Test

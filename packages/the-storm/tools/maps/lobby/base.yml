@@ -1,5 +1,5 @@
 # The Search and Destroy lobby: a military war-room base in its own world
-# (rwf.yml worlds.lobby), where every player and bot waits before a match.
+# (snd.yml worlds.lobby), where every player and bot waits before a match.
 # Owned by the repository; the plugin never writes it. Every key is required
 # and unknown keys are errors.
 #

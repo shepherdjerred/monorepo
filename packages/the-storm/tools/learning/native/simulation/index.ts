@@ -14,7 +14,7 @@ const save = (file: string, value: unknown) =>
 try {
   await buildCaptureInputs();
   await simulationGradle(
-    [":rwfbots:simulationCaptureInputs"],
+    [":sndbots:simulationCaptureInputs"],
     path.join(output, "build.log"),
   );
   const inputs = {
@@ -30,7 +30,7 @@ try {
   });
   const journal = path.join(output, "simulation.jsonl");
   await simulationGradle(
-    [":rwfbots:simulationCapture", `-PsimulationCaptureFile=${journal}`],
+    [":sndbots:simulationCapture", `-PsimulationCaptureFile=${journal}`],
     path.join(output, "capture.log"),
   );
   const current = {

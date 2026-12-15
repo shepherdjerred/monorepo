@@ -1,11 +1,11 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Cuboid;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockClassification;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockShape;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Cuboid;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockClassification;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;

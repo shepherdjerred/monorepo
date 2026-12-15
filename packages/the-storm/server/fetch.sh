@@ -7,7 +7,7 @@
 #
 # `plugins` produces <out>/paper/<file>, <out>/paper-defaults/<file> and
 # <out>/plugins/<file>. `nav` produces <out>/<path> for every baked rwf
-# navigation mesh the manifest names (lobby/nav.rwfnav, maps/<id>/nav.rwfnav):
+# navigation mesh the manifest names (lobby/nav.sndnav, maps/<id>/nav.sndnav):
 # the meshes are not in Git, so the bucket object named by its sha256 is the
 # only source, and one that is missing or altered fails the build here.
 set -euo pipefail
@@ -38,7 +38,7 @@ case $kind in
     ;;
   nav)
     # The object keeps the mesh's extension: the public site serves no path without one.
-    each '{baseUrl} + .objects[] | {url: "\(.baseUrl)/\(.sha256).rwfnav", sha256, file: .path}' .
+    each '{baseUrl} + .objects[] | {url: "\(.baseUrl)/\(.sha256).sndnav", sha256, file: .path}' .
     ;;
   *)
     echo "usage: fetch.sh plugins|nav <manifest> <out-dir>" >&2

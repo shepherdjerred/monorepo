@@ -164,7 +164,7 @@ discord and world need external services), and `TheStormMechanicsE2E.jar`, which
 mechanics module and builds its bridge and super-push fixtures at x 400-415.
 
 The repository-owned TheStorm directory carries files Git does not hold: the
-rwf bots' baked navigation meshes, named by sha256 in `rwf/nav-manifest.json`.
+Search and Destroy bots' baked navigation meshes, named by sha256 in `snd/nav-manifest.json`.
 Staging checks each one against the manifest and, when any is absent or
 different, runs The Storm's `maps:fetch-nav` before copying. A mesh the store
 cannot serve stops sandbox creation.

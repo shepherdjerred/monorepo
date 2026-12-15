@@ -31,9 +31,9 @@ test("private proof enables actual host and candidate features before the first 
     expect(configured.previous).toEqual([]);
     expect(configured.appliesBeforeBoot).toBe(true);
     expect(await setRwfFeatures(brain.port, [])).toEqual([
-      "the-storm-rwf-match-flow-enabled",
-      "the-storm-rwf-host-settings-enabled",
-      "the-storm-rwf-candidate-visits-enabled",
+      "the-storm-snd-match-flow-enabled",
+      "the-storm-snd-host-settings-enabled",
+      "the-storm-snd-candidate-visits-enabled",
     ]);
   } finally {
     await brain.stop();

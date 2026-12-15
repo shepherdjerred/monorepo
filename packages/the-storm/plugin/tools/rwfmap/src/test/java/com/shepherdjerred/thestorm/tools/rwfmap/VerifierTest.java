@@ -2,8 +2,8 @@ package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

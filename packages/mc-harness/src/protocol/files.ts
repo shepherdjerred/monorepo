@@ -9,10 +9,10 @@ import { z } from "zod";
 /** Every server image (itzg, the-storm-server) keeps its state here. */
 export const DATA_ROOT = "/data";
 
-/** rwf match recordings, `<dir>/yyyy/MM/dd/<matchId>.rwfrec.gz` (owned rwf.yml). */
+/** rwf match recordings, `<dir>/yyyy/MM/dd/<matchId>.rwfrec.gz` (owned snd.yml). */
 export const RWF_RECORDINGS_DIR = "plugins/TheStorm/rwf-recordings";
 export const RWF_RECORDING_SUFFIX = ".rwfrec.gz";
-/** rwfbots decision traces, `<dir>/<matchId>.gz` (owned rwfbots.yml). */
+/** rwfbots decision traces, `<dir>/<matchId>.gz` (owned sndbots.yml). */
 export const RWF_TRACES_DIR = "plugins/TheStorm/rwfbots-traces";
 export const RWF_TRACE_SUFFIX = ".gz";
 

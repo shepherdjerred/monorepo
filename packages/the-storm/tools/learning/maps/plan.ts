@@ -68,7 +68,7 @@ export async function trainingMaps(
   content: string,
   diagnostic: boolean,
 ): Promise<TrainingMaps> {
-  const folder = path.join(content, "rwf/maps");
+  const folder = path.join(content, "snd/maps");
   const entries = await readdir(folder, { withFileTypes: true });
   const ids = entries
     .filter((entry) => entry.isDirectory())

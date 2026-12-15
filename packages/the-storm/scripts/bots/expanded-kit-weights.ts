@@ -1,5 +1,5 @@
 /**
- * Writes `rwfbots/kit-weights.yml`: every personality's weights over the kits
+ * Writes `sndbots/kit-weights.yml`: every personality's weights over the kits
  * added after the personalities were authored (`EXPANDED_KITS`). Personality
  * files keep the weights they were authored with and are never rewritten for
  * new kits; the plugin adds these beside them as it loads the personalities.
@@ -28,7 +28,7 @@ const BOTS = path.join(
   "owned",
   "plugins",
   "TheStorm",
-  "rwfbots",
+  "sndbots",
 );
 
 const PersonalityHead = z.object({

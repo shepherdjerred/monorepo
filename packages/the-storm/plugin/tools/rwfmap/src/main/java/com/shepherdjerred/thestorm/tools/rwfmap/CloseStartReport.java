@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;

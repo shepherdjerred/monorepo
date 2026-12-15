@@ -1,10 +1,10 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -114,7 +114,7 @@ public final class HealthAudit {
   private static Site site(
       NavArtifact nav,
       String spawn,
-      com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites.Site bomb,
+      com.shepherdjerred.thestorm.sndbots.domain.map.NavSites.Site bomb,
       int[] damage) {
     var canonical =
         nav.approachNode(bomb)

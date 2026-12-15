@@ -10,7 +10,7 @@ plugins/TheStorm/arena/arenas
 plugins/TheStorm/deaths
 plugins/TheStorm/npcs
 plugins/TheStorm/quests
-plugins/TheStorm/rwfbots
-plugins/TheStorm/rwf
+plugins/TheStorm/sndbots/personalities
+plugins/TheStorm/snd
 plugins/TheStorm/shops
 plugins/BlueMap/maps

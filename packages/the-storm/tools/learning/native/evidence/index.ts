@@ -26,7 +26,7 @@ async function currentInputs() {
     simulation_classpath: {
       file: path.join(
         root,
-        "plugin/modules/rwfbots/build/simulation-classpath.json",
+        "plugin/modules/sndbots/build/simulation-classpath.json",
       ),
       sha256: simulation.classpath_sha256,
     },
@@ -35,7 +35,7 @@ async function currentInputs() {
 try {
   await buildCaptureInputs();
   await simulationGradle(
-    [":rwfbots:simulationCaptureInputs"],
+    [":sndbots:simulationCaptureInputs"],
     path.join(output, "build.log"),
   );
   const inputs = await currentInputs();

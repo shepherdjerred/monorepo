@@ -2381,93 +2381,11 @@
         "count": 1
       }
     ],
-    "the-storm-rwf-bomb-effects-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-candidate-visits-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/tools/maps/combat/settings.ts",
-        "kind": "array-element",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-carry-over-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-death-feed-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-rwf-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfGate.java",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndGate.java",
         "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-host-settings-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/tools/maps/combat/settings.ts",
-        "kind": "array-element",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-killstreaks-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfKillstreaksGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-kits-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfKitsGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-match-flow-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/tools/maps/combat/settings.ts",
-        "kind": "array-element",
         "count": 1
       }
     ],
@@ -2485,34 +2403,10 @@
         "count": 1
       }
     ],
-    "the-storm-rwf-spectator-tools-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-stats-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwf-team-chat-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote/FlagsRwfFeatures.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-rwfbots-bonding-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwfbots/src/main/java/com/shepherdjerred/thestorm/rwfbots/adapter/remote/FlagsBondingGate.java",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsBondingGate.java",
         "kind": "java",
         "count": 1
       }
@@ -2520,7 +2414,7 @@
     "the-storm-rwfbots-chat-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwfbots/src/main/java/com/shepherdjerred/thestorm/rwfbots/adapter/remote/FlagsChatGate.java",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsChatGate.java",
         "kind": "java",
         "count": 1
       }
@@ -2528,7 +2422,7 @@
     "the-storm-rwfbots-learning-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/rwfbots/src/main/java/com/shepherdjerred/thestorm/rwfbots/adapter/remote/FlagsLearningGate.java",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsLearningGate.java",
         "kind": "java",
         "count": 1
       }
@@ -2569,6 +2463,144 @@
       {
         "package": "@shepherdjerred/the-storm",
         "file": "packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/LaunchFlights.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-bomb-effects-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-candidate-visits-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/tools/maps/combat/settings.ts",
+        "kind": "array-element",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-carry-over-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-death-feed-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-host-settings-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/tools/maps/combat/settings.ts",
+        "kind": "array-element",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-killstreaks-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndKillstreaksGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-kits-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndKitsGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-match-flow-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/tools/maps/combat/settings.ts",
+        "kind": "array-element",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-spectator-tools-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-stats-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-team-chat-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-sndbots-bonding-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsBondingGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-sndbots-chat-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsChatGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-sndbots-learning-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsLearningGate.java",
         "kind": "java",
         "count": 1
       }
@@ -2811,20 +2843,16 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "the-storm-snd-bomb-effects-enabled",
-    "the-storm-snd-candidate-visits-enabled",
-    "the-storm-snd-carry-over-enabled",
-    "the-storm-snd-death-feed-enabled",
-    "the-storm-snd-enabled",
-    "the-storm-snd-host-settings-enabled",
-    "the-storm-snd-killstreaks-enabled",
-    "the-storm-snd-kits-enabled",
-    "the-storm-snd-match-flow-enabled",
-    "the-storm-snd-spectator-tools-enabled",
-    "the-storm-snd-stats-enabled",
-    "the-storm-snd-team-chat-enabled",
-    "the-storm-sndbots-bonding-enabled",
-    "the-storm-sndbots-chat-enabled",
-    "the-storm-sndbots-learning-enabled"
+    "the-storm-rwf-bomb-effects-enabled",
+    "the-storm-rwf-candidate-visits-enabled",
+    "the-storm-rwf-carry-over-enabled",
+    "the-storm-rwf-death-feed-enabled",
+    "the-storm-rwf-host-settings-enabled",
+    "the-storm-rwf-killstreaks-enabled",
+    "the-storm-rwf-kits-enabled",
+    "the-storm-rwf-match-flow-enabled",
+    "the-storm-rwf-spectator-tools-enabled",
+    "the-storm-rwf-stats-enabled",
+    "the-storm-rwf-team-chat-enabled"
   ]
 }

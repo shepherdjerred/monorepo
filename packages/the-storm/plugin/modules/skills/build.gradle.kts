@@ -7,7 +7,7 @@ dependencies {
   implementation(project(":economy"))
   implementation(project(":mobs"))
   implementation(project(":quests"))
-  implementation(project(":rwf"))
+  implementation(project(":snd"))
   implementation(project(":shards"))
   implementation(project(":spells"))
   implementation(project(":towns"))

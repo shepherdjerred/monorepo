@@ -2,18 +2,18 @@ package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
-import com.shepherdjerred.thestorm.rwf.adapter.content.MapFile;
-import com.shepherdjerred.thestorm.rwf.app.BattleSoundLog;
-import com.shepherdjerred.thestorm.rwf.app.BotActions;
-import com.shepherdjerred.thestorm.rwf.app.CombatantActions;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.IdMap;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.StimulusCollector;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.TraversalCosts;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.FallRisk;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantView;
+import com.shepherdjerred.thestorm.snd.adapter.content.MapFile;
+import com.shepherdjerred.thestorm.snd.app.BattleSoundLog;
+import com.shepherdjerred.thestorm.snd.app.BotActions;
+import com.shepherdjerred.thestorm.snd.app.CombatantActions;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.IdMap;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.StimulusCollector;
+import com.shepherdjerred.thestorm.sndbots.domain.map.TraversalCosts;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.FallRisk;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -383,7 +383,7 @@ public final class HealthFixtures implements BasicCommand, Listener, AutoCloseab
                     .getDataFolder()
                     .toPath()
                     .getParent()
-                    .resolve("TheStorm/rwf/maps/training-yard/map.yml"),
+                    .resolve("TheStorm/snd/maps/training-yard/map.yml"),
                 MapFile.class)
             .toDefinition();
     course =
@@ -595,7 +595,7 @@ public final class HealthFixtures implements BasicCommand, Listener, AutoCloseab
     course = Optional.empty();
   }
 
-  private static List<Double> point(com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3 value) {
+  private static List<Double> point(com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3 value) {
     return List.of(value.x(), value.y(), value.z());
   }
 

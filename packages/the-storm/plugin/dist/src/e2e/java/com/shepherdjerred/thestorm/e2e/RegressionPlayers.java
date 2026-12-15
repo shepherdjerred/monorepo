@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.e2e;
 
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
 import java.util.Comparator;
 import java.util.UUID;
 import org.bukkit.entity.Player;

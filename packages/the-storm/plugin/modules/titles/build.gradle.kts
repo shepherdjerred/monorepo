@@ -12,7 +12,7 @@ dependencies {
   // LuckPerms is on the server; its recalculation events recheck permission titles.
   compileOnly(libs.findLibrary("luckperms-api").get())
   testImplementation(libs.findLibrary("luckperms-api").get())
-  implementation(project(":rwf"))
+  implementation(project(":snd"))
   implementation(project(":shops"))
 }
 

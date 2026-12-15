@@ -1,9 +1,9 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.ExperienceSettings;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
+import com.shepherdjerred.thestorm.snd.app.ExperienceSettings;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -45,9 +45,9 @@ public final class AuthoredCombatFixtures implements BasicCommand, Listener, Aut
               Map.entry("Profile", AuthoredCombatSettings.Profile.class),
               Map.entry("Effective", AuthoredCombatSettings.Effective.class),
               Map.entry(
-                  "Levers", com.shepherdjerred.thestorm.rwfbots.domain.difficulty.Levers.class),
+                  "Levers", com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers.class),
               Map.entry(
-                  "Style", com.shepherdjerred.thestorm.rwfbots.domain.personality.Style.class)));
+                  "Style", com.shepherdjerred.thestorm.sndbots.domain.personality.Style.class)));
   private final JavaPlugin plugin;
   private final String mapsWorld;
   private final List<Frame> frames = new ArrayList<>();
@@ -132,8 +132,8 @@ public final class AuthoredCombatFixtures implements BasicCommand, Listener, Aut
     this.plugin = plugin;
     mapsWorld =
         com.shepherdjerred.thestorm.core.config.ConfigFiles.load(
-                plugin.getDataFolder().getParentFile().toPath().resolve("TheStorm/rwf.yml"),
-                com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig.class)
+                plugin.getDataFolder().getParentFile().toPath().resolve("TheStorm/snd.yml"),
+                com.shepherdjerred.thestorm.snd.adapter.content.SndConfig.class)
             .worlds()
             .maps();
   }

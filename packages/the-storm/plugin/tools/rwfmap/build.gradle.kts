@@ -1,8 +1,8 @@
 // rwfmap: the offline map analysis for Search and Destroy bots. It bakes every
-// rwf map (map.yml + blocks.schem) into the nav.rwfnav artifact rwfbots loads
+// rwf map (map.yml + blocks.schem) into the nav.sndnav artifact rwfbots loads
 // and verifies the shipped artifacts byte for byte when verifyRwfMaps is run.
-// It also bakes the lobby (rwf/lobby) and verifies it the same way.
-// The artifacts are not in Git: rwf/nav-manifest.json names each one by sha256,
+// It also bakes the lobby (snd/lobby) and verifies it the same way.
+// The artifacts are not in Git: snd/nav-manifest.json names each one by sha256,
 // a bake records it there, and fetchRwfNavs materialises what the manifest names.
 // It is a tool, not a gameplay module: dist never
 // shades it and the architecture project never puts it on its classpath.
@@ -17,20 +17,20 @@ fun lib(alias: String) = libs.findLibrary(alias).get()
 
 dependencies {
   implementation(project(":core"))
-  implementation(project(":rwf"))
-  implementation(project(":rwfbots"))
+  implementation(project(":snd"))
+  implementation(project(":sndbots"))
   // rwf's content adapter mentions Paper's BlockData in signatures the tool never
   // calls; the compiler still needs the class to read those files. Nothing from
   // Paper is on the tool's runtime classpath.
   compileOnly(lib("paper-api"))
 }
 
-val mainClassName = "com.shepherdjerred.thestorm.tools.rwfmap.RwfMap"
+val mainClassName = "com.shepherdjerred.thestorm.tools.rwfmap.SndMap"
 
 application { mainClass = mainClassName }
 
 /** The shipped rwf content: nav-manifest.json, the lobby and every map. */
-val rwfRoot = rootProject.file("../server/owned/plugins/TheStorm/rwf")
+val rwfRoot = rootProject.file("../server/owned/plugins/TheStorm/snd")
 
 /** The maps the server ships, each in its own `<id>/` folder. */
 val mapsRoot = rwfRoot.resolve("maps")
@@ -42,7 +42,7 @@ val mapFolders =
     (mapsRoot.listFiles { file -> file.isDirectory } ?: emptyArray()).sortedBy { it.name }
 
 // A bake changes one artifact's bytes, so each bake ends by recording that artifact and no other:
-// a nav.rwfnav left on disk by another branch is stale, never a reason to rewrite its entry.
+// a nav.sndnav left on disk by another branch is stale, never a reason to rewrite its entry.
 // The recorders share one file, so they run one at a time, in this order.
 val navManifestWriters = mutableListOf<TaskProvider<JavaExec>>()
 
@@ -60,12 +60,12 @@ fun registerNavManifestWriter(name: String, artifact: String): TaskProvider<Java
   return writer
 }
 
-// Everything that reads a shipped nav.rwfnav depends on this task: the files are ignored by Git
+// Everything that reads a shipped nav.sndnav depends on this task: the files are ignored by Git
 // and exist in a checkout only once fetched. A missing or altered object fails the build.
 val fetchRwfNavs =
     tasks.register<JavaExec>("fetchRwfNavs") {
       group = "rwf"
-      description = "Fetches every nav.rwfnav that nav-manifest.json names, verified by sha256."
+      description = "Fetches every nav.sndnav that nav-manifest.json names, verified by sha256."
       classpath = sourceSets.main.get().runtimeClasspath
       mainClass = mainClassName
       args("fetch", rwfRoot.absolutePath)
@@ -74,7 +74,7 @@ val fetchRwfNavs =
           .withPropertyName("navManifest")
           .withPathSensitivity(PathSensitivity.NONE)
       outputs
-          .files((mapFolders + lobbyFolder).map { it.resolve("nav.rwfnav") })
+          .files((mapFolders + lobbyFolder).map { it.resolve("nav.sndnav") })
           .withPropertyName("navFiles")
     }
 
@@ -84,7 +84,7 @@ fun taskSuffix(mapId: String) =
 val bakeRwfMaps =
     tasks.register("bakeRwfMaps") {
       group = "rwf"
-      description = "Bakes nav.rwfnav and nav.summary.json for every shipped rwf map."
+      description = "Bakes nav.sndnav and nav.summary.json for every shipped rwf map."
     }
 
 val verifyRwfMaps =
@@ -95,7 +95,7 @@ val verifyRwfMaps =
 
 mapFolders.forEach { folder ->
   val suffix = taskSuffix(folder.name)
-  val writer = registerNavManifestWriter("writeRwfNavManifest$suffix", "maps/${folder.name}/nav.rwfnav")
+  val writer = registerNavManifestWriter("writeRwfNavManifest$suffix", "maps/${folder.name}/nav.sndnav")
   val bake =
       tasks.register<JavaExec>("bakeRwfMap$suffix") {
         group = "rwf"
@@ -104,7 +104,7 @@ mapFolders.forEach { folder ->
         mainClass = mainClassName
         args("bake", folder.absolutePath)
         inputs.files(folder.resolve("map.yml"), folder.resolve("blocks.schem"))
-        outputs.files(folder.resolve("nav.rwfnav"), folder.resolve("nav.summary.json"))
+        outputs.files(folder.resolve("nav.sndnav"), folder.resolve("nav.summary.json"))
         finalizedBy(writer)
       }
   val verify =
@@ -133,7 +133,7 @@ mapFolders.forEach { folder ->
   fetchRwfNavs { mustRunAfter(bake) }
 }
 
-val lobbyWriter = registerNavManifestWriter("writeRwfNavManifestLobby", "lobby/nav.rwfnav")
+val lobbyWriter = registerNavManifestWriter("writeRwfNavManifestLobby", "lobby/nav.sndnav")
 
 val bakeRwfLobby =
     tasks.register<JavaExec>("bakeRwfLobby") {
@@ -143,7 +143,7 @@ val bakeRwfLobby =
       mainClass = mainClassName
       args("bake-lobby", lobbyFolder.absolutePath)
       inputs.files(lobbyFolder.resolve("lobby.yml"), lobbyFolder.resolve("blocks.schem"))
-      outputs.files(lobbyFolder.resolve("nav.rwfnav"), lobbyFolder.resolve("nav.summary.json"))
+      outputs.files(lobbyFolder.resolve("nav.sndnav"), lobbyFolder.resolve("nav.summary.json"))
       finalizedBy(lobbyWriter)
     }
 
@@ -168,8 +168,8 @@ bakeRwfMaps { dependsOn(bakeRwfLobby) }
 
 // These suites declare the shipped terrain/navigation as inputs. When an operator explicitly
 // requests a rebake and tests in one invocation, finish generation before reading those inputs.
-listOf(":rwf", ":rwfbots").forEach { consumer ->
-  rootProject.project(consumer).tasks.named("test") {
+listOf(":snd", ":sndbots").forEach { consumer ->
+  rootProject.project(consumer).tasks.matching { it.name == "test" }.configureEach {
     mustRunAfter(bakeRwfMaps, bakeRwfLobby)
     navManifestWriters.forEach { writer -> mustRunAfter(writer) }
   }

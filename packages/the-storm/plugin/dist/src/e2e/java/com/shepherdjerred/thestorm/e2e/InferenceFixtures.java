@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.e2e;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwfbots.app.learning.BatchedInference;
-import com.shepherdjerred.thestorm.rwfbots.app.learning.DiagnosticInference;
+import com.shepherdjerred.thestorm.sndbots.app.learning.BatchedInference;
+import com.shepherdjerred.thestorm.sndbots.app.learning.DiagnosticInference;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;

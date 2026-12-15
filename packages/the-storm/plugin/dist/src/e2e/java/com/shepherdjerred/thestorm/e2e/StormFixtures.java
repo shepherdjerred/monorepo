@@ -106,7 +106,7 @@ public final class StormFixtures extends JavaPlugin implements Listener {
     if (enabled(modules, "seasonal", prepared)) {
       seasonalFixtures();
     }
-    if (enabled(modules, "rwf", prepared)) {
+    if (enabled(modules, "snd", prepared)) {
       rwfWorld();
     }
     if (enabled(modules, "creative", prepared)) {
@@ -515,13 +515,13 @@ public final class StormFixtures extends JavaPlugin implements Listener {
   }
 
   /**
-   * The two worlds rwf.yml names, as an operator would provision them through Multiverse: flat and
+   * The two worlds snd.yml names, as an operator would provision them through Multiverse: flat and
    * empty, loaded before TheStorm enables so the module can seal them and paste the lobby and maps.
    */
   private void rwfWorld() {
-    var worlds = section(yaml("rwf.yml"), "worlds");
+    var worlds = section(yaml("snd.yml"), "worlds");
     // The restored map world is a prerequisite. RWF itself must provision its absent lobby.
-    var name = Objects.requireNonNull(worlds.getString("maps"), "rwf.yml worlds.maps");
+    var name = Objects.requireNonNull(worlds.getString("maps"), "snd.yml worlds.maps");
     Objects.requireNonNull(
         new WorldCreator(name)
             .type(WorldType.FLAT)

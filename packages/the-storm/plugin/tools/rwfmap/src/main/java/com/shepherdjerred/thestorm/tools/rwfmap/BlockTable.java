@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockShape;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.StairQuarters;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
+import com.shepherdjerred.thestorm.sndbots.domain.map.StairQuarters;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;

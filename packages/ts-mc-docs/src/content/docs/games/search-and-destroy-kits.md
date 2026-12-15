@@ -16,7 +16,7 @@ last played.
 
 Every kit carries the Bomb Fuse in the first hotbar slot. When the full kit
 selection is available, six kits are free: Trooper, Longbow, Shortbow, Rewind,
-Medic and Teleporter. The others are bought once with Red Warfare Credits and
+Medic and Teleporter. The others are bought once with Search and Destroy credits and
 are yours for good. Until the full selection reaches you, the menu offers the
 first four kits.
 
@@ -52,7 +52,7 @@ The ordinary match pool contains these 24 kits ported from Red Warfare. The in-g
 ### Buying kits
 
 Buy a kit by clicking it in the kit menu and confirming, or with
-`/snd buy <kit>`. Kits cost Red Warfare Credits, earned by playing (see
+`/snd buy <kit>`. Kits cost Search and Destroy credits, earned by playing (see
 [Rewards](/games/search-and-destroy-match/#rewards)); `/snd credits` shows how many you have. A kit you have bought is
 yours for good.
 

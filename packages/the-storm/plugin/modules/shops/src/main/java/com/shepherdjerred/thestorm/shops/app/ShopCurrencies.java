@@ -31,7 +31,7 @@ public final class ShopCurrencies {
     return switch (currency) {
       case CRYSTALS -> ShopCurrency.CRYSTALS;
       case FESTIVAL_TOKENS -> ShopCurrency.FESTIVAL_TOKENS;
-      case RWF_CREDITS ->
+      case SND_CREDITS ->
           throw new IllegalArgumentException("shops never trade in " + currency.key());
     };
   }

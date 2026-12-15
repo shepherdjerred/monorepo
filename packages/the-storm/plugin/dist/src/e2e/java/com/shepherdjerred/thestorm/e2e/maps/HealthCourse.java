@@ -1,10 +1,10 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Cuboid;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Hop;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Waypoint;
+import com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Cuboid;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;

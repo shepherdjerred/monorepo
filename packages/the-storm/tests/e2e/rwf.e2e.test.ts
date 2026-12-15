@@ -1393,7 +1393,7 @@ describe("The nuke and a second paid match", () => {
           throw new Error("nobody lost the first match");
         }
         const taken = await rcon.command(
-          `eco take ${idle.bot.username} 3 rwf_credits`,
+          `eco take ${idle.bot.username} 3 snd_credits`,
         );
         expect(taken).not.toMatch(/unknown|error/iu);
         first.earned.set(idle.bot.username, 1);

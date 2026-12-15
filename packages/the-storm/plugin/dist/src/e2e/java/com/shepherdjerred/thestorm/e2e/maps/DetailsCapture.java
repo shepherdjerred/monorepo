@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwf.adapter.content.details.MapDetails;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos;
+import com.shepherdjerred.thestorm.snd.adapter.content.details.MapDetails;
+import com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos;
 import java.util.Base64;
 import java.util.List;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;

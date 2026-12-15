@@ -41,7 +41,7 @@ export const STORM_PATHS = {
  * from before the manifest existed still has the meshes as ordinary files.
  */
 export const STORM_NAV_ASSETS = {
-  manifest: path.join(STORM_PATHS.ownedConfigDir, "rwf", "nav-manifest.json"),
+  manifest: path.join(STORM_PATHS.ownedConfigDir, "snd", "nav-manifest.json"),
   fetch: ["bun", "run", "--cwd", STORM, "maps:fetch-nav"],
 } as const;
 

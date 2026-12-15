@@ -134,7 +134,7 @@ async function healedFixture() {
   const evidence = healingFixture();
   const directory = path.join(
     root,
-    "server/owned/plugins/TheStorm/rwfbots/personalities",
+    "server/owned/plugins/TheStorm/sndbots/personalities",
   );
   const personalities = [];
   const listing = await readdir(directory);
@@ -192,11 +192,11 @@ async function abortedFixture(directory: string) {
   await mkdir(path.dirname(database), { recursive: true });
   await querySqlite(
     database,
-    "CREATE TABLE rwf_match (id TEXT, winner TEXT, humans INTEGER, bots INTEGER, recording_file TEXT, recording_bytes INTEGER, dropped_frames INTEGER)",
+    "CREATE TABLE snd_match (id TEXT, winner TEXT, humans INTEGER, bots INTEGER, recording_file TEXT, recording_bytes INTEGER, dropped_frames INTEGER)",
   );
   await querySqlite(
     database,
-    "CREATE TABLE rwf_match_player (match_id TEXT, player TEXT, result TEXT, credits_owed INTEGER, payout_status TEXT, credits_paid INTEGER)",
+    "CREATE TABLE snd_match_player (match_id TEXT, player TEXT, result TEXT, credits_owed INTEGER, payout_status TEXT, credits_paid INTEGER)",
   );
   const match = evidence.settlement.matches[0],
     player = evidence.settlement.players[0];
@@ -204,11 +204,11 @@ async function abortedFixture(directory: string) {
     throw new Error("Fixture abort settlement missing");
   await querySqlite(
     database,
-    `INSERT INTO rwf_match VALUES ('${match.id}', NULL, 1, 7, '${match.recording_file}', 120, 0)`,
+    `INSERT INTO snd_match VALUES ('${match.id}', NULL, 1, 7, '${match.recording_file}', 120, 0)`,
   );
   await querySqlite(
     database,
-    `INSERT INTO rwf_match_player VALUES ('${match.id}', '${player.player}', 'STOPPED', 0, 'NONE', 0)`,
+    `INSERT INTO snd_match_player VALUES ('${match.id}', '${player.player}', 'STOPPED', 0, 'NONE', 0)`,
   );
   return {
     evidence,

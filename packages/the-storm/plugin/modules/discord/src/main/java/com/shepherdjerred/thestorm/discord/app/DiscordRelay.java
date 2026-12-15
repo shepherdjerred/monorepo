@@ -556,7 +556,7 @@ public final class DiscordRelay {
   }
 
   /** Posts a human-involved Search and Destroy kill or death. */
-  public void onRwfDeath(RwfDeathEvent death) {
+  public void onRwfDeath(SndDeathEvent death) {
     post(config.messages().rwfDeathTemplate().render(Map.of("message", formatRwfDeath(death))));
   }
 
@@ -625,7 +625,7 @@ public final class DiscordRelay {
                     "team", DiscordText.forDiscord(team))));
   }
 
-  private static String formatRwfDeath(RwfDeathEvent death) {
+  private static String formatRwfDeath(SndDeathEvent death) {
     var out = new StringBuilder();
     var matcher = DEATH_TOKEN.matcher(death.template());
     var cursor = 0;
@@ -670,7 +670,7 @@ public final class DiscordRelay {
   }
 
   /** Posts a Search and Destroy result. */
-  public void onRwfMatchEnded(RwfMatchResult result) {
+  public void onRwfMatchEnded(SndMatchResult result) {
     var map = DiscordText.forDiscord(result.map());
     var length = MatchLength.format(result.length());
     var text =

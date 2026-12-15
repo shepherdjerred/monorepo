@@ -56,11 +56,11 @@ async function abort(
   const rows = AbortSettlement.parse({
     matches: await querySqlite(
       settlement.database,
-      `SELECT id, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM rwf_match WHERE id = '${match}'`,
+      `SELECT id, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM snd_match WHERE id = '${match}'`,
     ),
     players: await querySqlite(
       settlement.database,
-      `SELECT player, result, credits_owed, payout_status, credits_paid FROM rwf_match_player WHERE match_id = '${match}' ORDER BY player`,
+      `SELECT player, result, credits_owed, payout_status, credits_paid FROM snd_match_player WHERE match_id = '${match}' ORDER BY player`,
     ),
   });
   equal(
@@ -93,7 +93,7 @@ async function healing(
   for (const personality of identity.personalities) {
     const file = path.join(
       root,
-      "server/owned/plugins/TheStorm/rwfbots/personalities",
+      "server/owned/plugins/TheStorm/sndbots/personalities",
       `${personality.id}.yml`,
     );
     await original.snapshot.add(file, personality.sha256);

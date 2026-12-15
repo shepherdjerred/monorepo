@@ -29,8 +29,8 @@ import org.junit.jupiter.api.io.TempDir;
  */
 final class NavFetchTest {
 
-  private static final String LOBBY = "lobby/nav.rwfnav";
-  private static final String YARD = "maps/training-yard/nav.rwfnav";
+  private static final String LOBBY = "lobby/nav.sndnav";
+  private static final String YARD = "maps/training-yard/nav.sndnav";
 
   @TempDir Path temp;
 
@@ -123,7 +123,7 @@ final class NavFetchTest {
 
     assertThatThrownBy(() -> fetcher().fetch(rwf))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("%s.rwfnav returned HTTP 404", lobby.sha256())
+        .hasMessageContaining("%s.sndnav returned HTTP 404", lobby.sha256())
         .hasMessageContaining("maps:publish-nav");
     assertThat(rwf.resolve(LOBBY)).doesNotExist();
     assertThat(requests).hasValue(1);
@@ -163,7 +163,7 @@ final class NavFetchTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("could not be downloaded in 3 attempts")
         .hasRootCauseMessage(
-            "http://127.0.0.1:%s/nav/%s.rwfnav returned HTTP 503",
+            "http://127.0.0.1:%s/nav/%s.sndnav returned HTTP 503",
             server.getAddress().getPort(), lobby.sha256());
     assertThat(rwf.resolve(LOBBY)).doesNotExist();
   }
@@ -185,13 +185,13 @@ final class NavFetchTest {
 
   @Test
   void anEntryForAFolderThatDoesNotExistFails() throws IOException {
-    var gone = entry("maps/removed-map/nav.rwfnav", "mesh");
+    var gone = entry("maps/removed-map/nav.sndnav", "mesh");
     publish(gone, "mesh");
     manifest(gone);
 
     assertThatThrownBy(() -> fetcher().fetch(rwf))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("maps/removed-map/nav.rwfnav")
+        .hasMessageContaining("maps/removed-map/nav.sndnav")
         .hasMessageContaining("is not a folder");
     assertThat(rwf.resolve("maps/removed-map")).doesNotExist();
   }

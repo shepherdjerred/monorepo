@@ -3,9 +3,9 @@ package com.shepherdjerred.thestorm.stats.app;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
-import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
-import com.shepherdjerred.thestorm.rwfbots.app.RwfBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
+import com.shepherdjerred.thestorm.sndbots.app.SndBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import java.nio.charset.StandardCharsets;
@@ -143,14 +143,14 @@ public final class StatsBackfillCoordinator {
     var botsFuture =
         ports.rwfBotsAnalytics().isEmpty()
             ? CompletableFuture.completedFuture(
-                List.<RwfBotsAnalyticsRead.BotPersonalitySummary>of())
+                List.<SndBotsAnalyticsRead.BotPersonalitySummary>of())
             : safe(
                 ports.rwfBotsAnalytics().orElseThrow().topPersonalities(BOTS_LIMIT),
                 List.of(),
                 "rwf bot personalities");
     var mapsFuture =
         ports.rwfAnalytics().isEmpty()
-            ? CompletableFuture.completedFuture(List.<RwfAnalyticsRead.MapSummaryRow>of())
+            ? CompletableFuture.completedFuture(List.<SndAnalyticsRead.MapSummaryRow>of())
             : safe(ports.rwfAnalytics().orElseThrow().mapSummaries(), List.of(), "rwf maps");
 
     var contextFuture = namesFuture.thenCombine(townsFuture, DomainNames::new);
@@ -283,7 +283,7 @@ public final class StatsBackfillCoordinator {
     }
     return safe(
             ports.rwfAnalytics().orElseThrow().recentMatches(RECENT_RWF_MATCHES_LIMIT),
-            List.<RwfAnalyticsRead.MatchSummary>of(),
+            List.<SndAnalyticsRead.MatchSummary>of(),
             "recent rwf matches")
         .thenApply(matches -> {
           if (stopped.get()) {
@@ -296,8 +296,8 @@ public final class StatsBackfillCoordinator {
             if (summary.endReason() == null) {
               continue;
             }
-            var wire = RwfMatchMapper.toWireEvent(summary);
-            var eventId = RwfMatchMapper.deterministicEventId(summary.matchId());
+            var wire = SndMatchMapper.toWireEvent(summary);
+            var eventId = SndMatchMapper.deterministicEventId(summary.matchId());
             service.recordEvent(eventId, summary.endedAt(), wire);
             queued++;
           }
@@ -556,7 +556,7 @@ public final class StatsBackfillCoordinator {
   }
 
   private static List<StatsWire.RwfBotSnapshot> toRwfBots(
-      List<RwfBotsAnalyticsRead.BotPersonalitySummary> bots) {
+      List<SndBotsAnalyticsRead.BotPersonalitySummary> bots) {
     return bots.stream()
         .map(b ->
             new StatsWire.RwfBotSnapshot(
@@ -574,7 +574,7 @@ public final class StatsBackfillCoordinator {
   }
 
   private static List<StatsWire.RwfMapSnapshot> toRwfMaps(
-      List<RwfAnalyticsRead.MapSummaryRow> maps) {
+      List<SndAnalyticsRead.MapSummaryRow> maps) {
     return maps.stream()
         .map(m ->
             new StatsWire.RwfMapSnapshot(
@@ -636,9 +636,9 @@ public final class StatsBackfillCoordinator {
 
   private record GatesAndBots(
       List<StargateStatsRead.NetworkSummary> gates,
-      List<RwfBotsAnalyticsRead.BotPersonalitySummary> bots) {}
+      List<SndBotsAnalyticsRead.BotPersonalitySummary> bots) {}
 
-  private record DomainPartB(GatesAndBots gb, List<RwfAnalyticsRead.MapSummaryRow> maps) {}
+  private record DomainPartB(GatesAndBots gb, List<SndAnalyticsRead.MapSummaryRow> maps) {}
 
   private record DiscoveredPlayers(List<UUID> orderedUuids, Map<UUID, String> names) {}
 

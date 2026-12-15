@@ -13,10 +13,10 @@ export const ownedContent = path.join(
 );
 
 /**
- * Names every baked `nav.rwfnav` by SHA-256. The meshes are not in Git: they
+ * Names every baked `nav.sndnav` by SHA-256. The meshes are not in Git: they
  * live in the asset bucket under that hash and are fetched into the checkout.
  */
-export const navManifestFile = path.join(ownedContent, "rwf/nav-manifest.json");
+export const navManifestFile = path.join(ownedContent, "snd/nav-manifest.json");
 
 /** The Gradle task behind `bun run maps:fetch-nav`, run from the package root. */
 const fetchNavCommand = [
@@ -50,7 +50,7 @@ export async function ensureNavMeshes(
 export async function navSha256(mapId: string): Promise<string> {
   const manifest = await readAssetManifest(navManifestFile);
   const entry = manifest.objects.find(
-    (object) => object.path === `maps/${mapId}/nav.rwfnav`,
+    (object) => object.path === `maps/${mapId}/nav.sndnav`,
   );
   if (entry === undefined)
     throw new Error(`nav-manifest.json has no mesh for map ${mapId}`);

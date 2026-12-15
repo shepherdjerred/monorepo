@@ -93,21 +93,21 @@ it("evaluates credentialless /v1/evaluate requests and rejects credentialed call
       }),
     ).toEqual({ enabled: true });
     expect(
-      await evaluate("the-storm-rwf-enabled", { user: player, world: "rwf" }),
+      await evaluate("the-storm-snd-enabled", { user: player, world: "rwf" }),
     ).toEqual({ enabled: true });
     await setRwfDenied(brain.port, [player]);
     expect(
-      await evaluate("the-storm-rwf-enabled", { user: player, world: "rwf" }),
+      await evaluate("the-storm-snd-enabled", { user: player, world: "rwf" }),
     ).toEqual({ enabled: false });
     await setRwfKits(brain.port, [player], []);
     expect(
-      await evaluate("the-storm-rwf-kits-enabled", {
+      await evaluate("the-storm-snd-kits-enabled", {
         user: player,
         world: "rwf",
       }),
     ).toEqual({ enabled: true });
     expect(
-      await evaluate("the-storm-rwf-killstreaks-enabled", {
+      await evaluate("the-storm-snd-killstreaks-enabled", {
         user: player,
         world: "rwf",
       }),

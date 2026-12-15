@@ -79,7 +79,7 @@ Then, in game:
   2. /snd spectate           watch from the spectator point
   3. /snd spectate next      follow the next living fighter (repeat to cycle)
   /snd leave                 stop watching and get your belongings back
-  /rwfbots debug             the bots' plans and the governor
+  /sndbots debug             the bots' plans and the governor
 
 Press Ctrl-C to stop the server and remove the container.`);
 

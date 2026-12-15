@@ -12,10 +12,10 @@ import { closeScenario } from "#learning/maps/close-starts.ts";
 import { removeShops } from "./shops.ts";
 
 const root = path.resolve(import.meta.dir, "../../..");
-const maps = path.join(root, "server/owned/plugins/TheStorm/rwf/maps");
+const maps = path.join(root, "server/owned/plugins/TheStorm/snd/maps");
 const registryFile = path.join(
   root,
-  "plugin/modules/rwfbots/src/main/resources/rwf-map-scenarios.json",
+  "plugin/modules/sndbots/src/main/resources/rwf-map-scenarios.json",
 );
 const trainingFile = path.join(
   root,

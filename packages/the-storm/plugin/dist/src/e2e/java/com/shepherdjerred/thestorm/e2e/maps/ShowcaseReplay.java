@@ -1,25 +1,25 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.BotRoster;
-import com.shepherdjerred.thestorm.rwf.app.ExperienceSettings;
-import com.shepherdjerred.thestorm.rwf.app.MatchEvents;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.ShowcaseControl;
-import com.shepherdjerred.thestorm.rwf.app.TacticalCasting;
-import com.shepherdjerred.thestorm.rwf.app.map.MapLoading;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwf.app.view.Point;
-import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
-import com.shepherdjerred.thestorm.rwfbots.app.Director;
-import com.shepherdjerred.thestorm.rwfbots.app.MatchCompetence;
-import com.shepherdjerred.thestorm.rwfbots.domain.director.Rating;
-import com.shepherdjerred.thestorm.rwfbots.domain.director.SkillScale;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexInput;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Kit;
+import com.shepherdjerred.thestorm.snd.app.BotRoster;
+import com.shepherdjerred.thestorm.snd.app.ExperienceSettings;
+import com.shepherdjerred.thestorm.snd.app.MatchEvents;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.ShowcaseControl;
+import com.shepherdjerred.thestorm.snd.app.TacticalCasting;
+import com.shepherdjerred.thestorm.snd.app.map.MapLoading;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.snd.app.view.Point;
+import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.sndbots.app.Director;
+import com.shepherdjerred.thestorm.sndbots.app.MatchCompetence;
+import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
+import com.shepherdjerred.thestorm.sndbots.domain.director.SkillScale;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -238,7 +238,7 @@ final class ShowcaseReplay implements CombatHarness.Controller {
       var player =
           roster
               .entity(
-                  new com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId.Bot(
+                  new com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId.Bot(
                       personality, fighter.uuid()))
               .orElseThrow();
       var identity =

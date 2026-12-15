@@ -12,11 +12,11 @@ import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
-import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
-import com.shepherdjerred.thestorm.rwfbots.app.RwfBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
+import com.shepherdjerred.thestorm.sndbots.app.SndBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import com.shepherdjerred.thestorm.tracks.app.TrackStatsRead;
@@ -41,9 +41,9 @@ public record StatsAnalyticsPorts(
     Optional<ArenaCatalog> arenaCatalog,
     Optional<ArenaRecords> arenaRecords,
     Optional<ArenaStatsRead> arenaStats,
-    Optional<com.shepherdjerred.thestorm.rwf.app.store.StatsStore> rwfStats,
-    Optional<RwfAnalyticsRead> rwfAnalytics,
-    Optional<RwfBotsAnalyticsRead> rwfBotsAnalytics,
+    Optional<com.shepherdjerred.thestorm.snd.app.store.StatsStore> rwfStats,
+    Optional<SndAnalyticsRead> rwfAnalytics,
+    Optional<SndBotsAnalyticsRead> rwfBotsAnalytics,
     Optional<DiscordLinkRead> discordLink,
     Optional<QolStatsRead> qolStats,
     Optional<HomeStore> homeStore) {
@@ -64,9 +64,9 @@ public record StatsAnalyticsPorts(
         services.find(ArenaCatalog.class),
         services.find(ArenaRecords.class),
         services.find(ArenaStatsRead.class),
-        services.find(com.shepherdjerred.thestorm.rwf.app.store.StatsStore.class),
-        services.find(RwfAnalyticsRead.class),
-        services.find(RwfBotsAnalyticsRead.class),
+        services.find(com.shepherdjerred.thestorm.snd.app.store.StatsStore.class),
+        services.find(SndAnalyticsRead.class),
+        services.find(SndBotsAnalyticsRead.class),
         services.find(DiscordLinkRead.class),
         services.find(QolStatsRead.class),
         services.find(HomeStore.class));

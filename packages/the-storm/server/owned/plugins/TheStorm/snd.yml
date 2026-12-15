@@ -1,0 +1,184 @@
+# Red Warfare Search and Destroy. Owned by the repository; the plugin never
+# writes it. Every key is required, unknown keys are errors, durations are
+# ISO-8601 (PT90S, PT10M).
+#
+# Kits live in snd/kits.yml, maps in snd/maps/<id>/ (map.yml + blocks.schem)
+# and the lobby room players wait in before a match in snd/lobby/.
+
+# The two worlds Search and Destroy runs in: the lobby players wait in, and the
+# maps matches are fought on. The map world must already be provisioned and
+# loaded. RWF owns the dedicated lobby: it creates empty void terrain on first
+# startup and loads the same saved world on later starts, before gameplay.
+# The module seals both worlds; only the authored lobby room is repaired.
+worlds:
+  lobby: rwf_lobby
+  maps: rwf
+  lobbyProvisioning: owned-void
+
+# Where a player stands when no map places them elsewhere; once a map is
+# chosen its own spectator point is used.
+spectator: { x: 31.5, y: 76.0, z: 31.5, yaw: 0.0, pitch: 45.0 }
+
+experience:
+  difficulty: hard
+  style: varied
+  variety: high
+  # Empty pools admit every otherwise available map and kit. These pools keep
+  # TSMC on imported Red Warfare maps and ported kits; authored content still
+  # ships for development and testing. Commands override in memory only.
+  maps:
+    - apex-expanse
+    - battle-scarred
+    - beanstalk
+    - cloned-balance
+    - cloned-beanstalks
+    - cors-path
+    - fairylands
+    - fancy-castles
+    - fjords
+    - floating-isles
+    - flying-ships
+    - gardens
+    - grove-wars
+    - hemispheres
+    - main-street
+    - miner-dispute
+    - modified-tropicals
+    - mountains
+    - perfect-balance
+    - pirate-island
+    - rival-castles
+    - rotated-hemispheres
+    - the-harshest-harvest
+    - the-lost-kingdom
+    - the-red-sand-seas
+    - tropical-resort
+    - valley
+    - village-skirmish
+    - warlords-castles
+    - warzone
+    - wet-britches
+  kits:
+    - trooper
+    - berserker
+    - demolitions
+    - dwarf
+    - explosive
+    - ghost
+    - juggernaut
+    - longbow
+    - medic
+    - pyro
+    - rewind
+    - shortbow
+    - spy
+    - teleporter
+    - vampire
+    - venom
+    - warper
+    - ninja
+    - frost
+    - skinner
+    - wraith
+    - bleeder
+    - equality
+    - sacrificial
+match:
+  # A match counts down and starts only with at least this many humans.
+  minHumans: 1
+  # Red Warfare's lobby (LobbyManager#getMinPlayers): it wants 4 players
+  # before counting down, one fewer for every 15 s it has waited, never under
+  # 2. Bots count: once a human is in and the map is loaded, drafted bots walk
+  # in over the next 15 s.
+  minPlayers: 4
+  absoluteMinPlayers: 2
+  relaxEvery: PT15S
+  # Fixed target when automaticSizing is false, and the default showcase
+  # count. Without the rwfbots module matches are humans only.
+  targetCombatants: 8
+  # Ordinary play uses the map's large preset. Fixed targets remain available
+  # for duel/training profiles; admin size overrides last until module restart.
+  automaticSizing: true
+  # The most combatants in a match: the largest automatic preset (apex-expanse
+  # and the other biggest maps, 72 grown by half). 101 (one human, 100 bots)
+  # held the bots' governor at level 0 and the added tick p95 under 8 ms on the
+  # production pod's 4 CPUs in the load profile (plugin/modules/sndbots/LOAD.md);
+  # 108 rests on the parallel engine's capacity runs (bun run test:capacity),
+  # and the governor drafts fewer bots next match if the server falls behind.
+  maxCombatants: 108
+  # From enough humans to going live, as Red Warfare had it.
+  countdown: PT90S
+  # How long the result is shown before the map resets.
+  endLinger: PT15S
+  # A live match with no humans left is stopped, unpaid, after this long.
+  noHumansAbort: PT30S
+  # With the match flow flag on (the-storm-snd-match-flow-enabled): the lobby
+  # votes between three maps, the vote closes this long before the countdown
+  # ends so the chosen map loads meanwhile, everyone flies over the map for
+  # previewLength, then stands frozen at their spawn for freezeLength. With the
+  # flag off the next map is drawn at random and the match goes live when the
+  # countdown ends.
+  voteLead: PT20S
+  previewLength: PT30S
+  freezeLength: PT5S
+
+# The ported Red Warfare constants this build plays by. They are pinned: the
+# module refuses to start if a value here disagrees with the code, so this
+# file always documents the rules in force.
+rules:
+  fuseSeconds: 60
+  craterRadius: 6
+  poisonTimer: PT10M
+  poisonGrace: PT1M
+  attackSpeedModifier: 200.0
+  steakHealth: 8.0
+  hunger: false
+
+# Paid in Search and Destroy credits (the economy's snd_credits, shown as RC), never
+# crystals, and with no daily cap. Bots earn nothing. A suicide or a quit
+# while the match is live forfeits the reward. A player earns win or lose,
+# plus kill for each kill up to killCap, and that total is scaled by the
+# share of combatants who were human: botFloor of it when every other
+# combatant is a bot, all of it in a full human match.
+rewards:
+  # Red Warfare paid 3 for a win, 1 for a loss and nothing per kill; these are
+  # raised so a kit takes a few dozen matches, not hundreds.
+  win: 10
+  lose: 4
+  kill: 1
+  killCap: 5
+  # Taken instead of any pay from a player who never looked around while alive
+  # in the live match, as Red Warfare did; never scaled, and a balance never
+  # goes below zero.
+  afkPenalty: 2
+  # The share of a payout when every other combatant is a bot.
+  botFloor: 0.6
+  # Matches shorter than this pay, and charge, nobody.
+  minMatchLength: PT1M
+
+recording:
+  # Every match is recorded under pseudonyms (positions, actions, results)
+  # for review and bot training; players are told so on entry. Turn this off
+  # to record nothing.
+  enabled: true
+  # Under plugins/TheStorm, as <directory>/yyyy/MM/dd/<matchId>.rwfrec.gz.
+  directory: rwf-recordings
+  retentionDays: 30
+  # 2 GiB.
+  maxBytes: 2147483648
+  # The environment variable holding the pseudonym salt. Required when
+  # recording is enabled; enabling fails loudly without it.
+  saltEnv: RWF_RECORDING_SALT
+
+loadtest:
+  # Whether /snd admin loadtest <n> may fill the lobby with bots. Off in
+  # production.
+  enabled: false
+
+# Maps kept out of the rotation until someone fixes them, with the reason.
+# They still ship under snd/maps and are verified like every other map, but
+# no match is played on them. Every id must name a map, and at least one map
+# must stay in the rotation.
+quarantine:
+  saigon: "BOMB_UNREACHABLE: the map conversion found a bomb no team can reach"
+  wonderland: "BOMB_UNREACHABLE: the map conversion found a bomb no team can reach"
