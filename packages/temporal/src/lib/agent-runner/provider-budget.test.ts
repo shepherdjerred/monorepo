@@ -21,7 +21,10 @@ test("OpenAI spend-limit responses leave the SDK retry loop after one request", 
             message: "provider-private detail",
           },
         },
-        { status: 429 },
+        {
+          status: 429,
+          headers: { "retry-after": "Fri, 20 Nov 2026 15:00:00 GMT" },
+        },
       );
     }),
   });
@@ -33,6 +36,7 @@ test("OpenAI spend-limit responses leave the SDK retry loop after one request", 
   expect(result).toMatchObject({
     code: "project_spend_limit_exceeded",
     message: "OpenAI budget unavailable (project_spend_limit_exceeded)",
+    retryAt: "2026-11-20T15:00:00.000Z",
   });
   expect(requests).toBe(1);
 });

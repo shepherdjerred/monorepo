@@ -18,6 +18,7 @@ import {
 } from "#activities/agent/synthesis-runtime.ts";
 import {
   providerBudgetFailure,
+  providerRetryAt,
   rejectOpenAiBudgetResponses,
 } from "#lib/agent-runner/provider-budget.ts";
 import { assertRedditPostIdentity, RedditListingPostSchema } from "./model.ts";
@@ -434,16 +435,7 @@ export class DecisionRateLimit extends DecisionHttpError {
 }
 
 function decisionHttpError(status: number, error: DecisionApiError) {
-  const header = error.retryAfter;
-  const seconds =
-    header === undefined || header.trim() === "" ? Number.NaN : Number(header);
-  const deadline =
-    Number.isFinite(seconds) && seconds >= 0
-      ? Date.now() + seconds * 1000
-      : Date.parse(header ?? "");
-  const retryDate = new Date(deadline);
-  const retryAt =
-    retryDate.getUTCFullYear() <= 9999 ? retryDate.toISOString() : null;
+  const retryAt = providerRetryAt(error.retryAfter);
   return status === 429
     ? new DecisionRateLimit(retryAt, error.quotaExhausted)
     : new DecisionHttpError(status, retryAt);

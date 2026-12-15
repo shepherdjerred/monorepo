@@ -1,6 +1,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promotionConfig } from "#config/promotion.ts";
+import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import {
   DEFAULT_REDDIT_OUTREACH_SETTINGS,
@@ -517,6 +518,39 @@ describe("Reddit outreach dataset persistence", () => {
 });
 
 describe("Reddit Decisions backoff", () => {
+  it.each([
+    { retryAt: null, deferUntil: "2026-11-20T09:00:00.000Z" },
+    {
+      retryAt: "2026-11-20T12:00:00.000Z",
+      deferUntil: "2026-11-20T12:00:00.000Z",
+    },
+  ])(
+    "defers later sweeps until $deferUntil after a typed provider budget stop",
+    async ({ retryAt, deferUntil }) => {
+      browserFixture([listing("eligible")]);
+      const budget = new ProviderBudgetExceeded(
+        "project_spend_limit_exceeded",
+        retryAt,
+      );
+      vi.mocked(screenRedditBatch).mockRejectedValueOnce(budget);
+      expect(await runSweep()).toMatchObject({
+        stopReason: "provider-budget",
+        failureCategory: "decisions",
+        failures: [{ reason: budget.message }],
+        deferUntil,
+      });
+
+      expect(
+        await runSweep(false, undefined, "during-budget-backoff"),
+      ).toMatchObject({
+        deferUntil,
+        inspected: 0,
+      });
+      expect(createRedditOutreachBrowser).toHaveBeenCalledTimes(1);
+      expect(screenRedditBatch).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([
     { retryAt: null, quota: false, expected: "03:30" },
     { retryAt: "2026-11-20T02:00:00.000Z", quota: false, expected: "03:30" },

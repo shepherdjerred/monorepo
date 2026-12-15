@@ -39,18 +39,20 @@ export function redditThreadReadBlockedReason(error: unknown) {
 
 async function recordDecisionsBackoff(
   store: PromotionStore,
-  error: DecisionHttpError,
+  {
+    retryAt,
+    quotaExhausted,
+  }: { retryAt: string | null; quotaExhausted: boolean },
 ) {
   const now = Date.now();
-  const requested = error.retryAt === null ? 0 : Date.parse(error.retryAt);
+  const requested = retryAt === null ? 0 : Date.parse(retryAt);
   // Quota exhaustion requires a budget change or rollover. Probe only on a
   // later sweep, even if the provider supplied a short rate-limit deadline.
-  const deadline =
-    error instanceof DecisionRateLimit && error.quotaExhausted
-      ? Math.max(now + DECISIONS_QUOTA_MS, requested)
-      : requested > now
-        ? requested
-        : now + DECISIONS_RATE_LIMIT_MS;
+  const deadline = quotaExhausted
+    ? Math.max(now + DECISIONS_QUOTA_MS, requested)
+    : requested > now
+      ? requested
+      : now + DECISIONS_RATE_LIMIT_MS;
   const until = new Date(deadline).toISOString();
   for (let attempt = 0; attempt < 5; attempt++) {
     const prior = await readRedditDecisionsBackoff(store);
@@ -131,12 +133,20 @@ export async function recordSweepStop(
       code: budget.code,
     });
     summary.stopReason = "provider-budget";
+    summary.deferUntil = await recordDecisionsBackoff(store, {
+      retryAt: budget.retryAt,
+      quotaExhausted: true,
+    });
     recordSweepFailure(summary, "sweep", budget, "decisions");
     return;
   }
   if (error instanceof DecisionHttpError && error.status === 429) {
     summary.stopReason = "decisions-rate-limit";
-    summary.deferUntil = await recordDecisionsBackoff(store, error);
+    summary.deferUntil = await recordDecisionsBackoff(store, {
+      retryAt: error.retryAt,
+      quotaExhausted:
+        error instanceof DecisionRateLimit && error.quotaExhausted,
+    });
   } else {
     summary.stopReason = "blocked";
   }

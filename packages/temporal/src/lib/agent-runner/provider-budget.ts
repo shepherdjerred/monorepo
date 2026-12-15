@@ -10,10 +10,24 @@ export const OPENAI_BUDGET_CODES = [
 type OpenAiBudgetCode = (typeof OPENAI_BUDGET_CODES)[number];
 
 export class ProviderBudgetExceeded extends Error {
-  constructor(readonly code: OpenAiBudgetCode) {
+  constructor(
+    readonly code: OpenAiBudgetCode,
+    readonly retryAt: string | null = null,
+  ) {
     super(`OpenAI budget unavailable (${code})`);
     this.name = "ProviderBudgetExceeded";
   }
+}
+
+export function providerRetryAt(header: string | null | undefined) {
+  const value = header?.trim() ?? "";
+  const seconds = value === "" ? Number.NaN : Number(value);
+  const deadline =
+    Number.isFinite(seconds) && seconds >= 0
+      ? Date.now() + seconds * 1000
+      : Date.parse(header ?? "");
+  const retryDate = new Date(deadline);
+  return retryDate.getUTCFullYear() <= 9999 ? retryDate.toISOString() : null;
 }
 
 function codeIn(value: unknown): OpenAiBudgetCode | undefined {
@@ -69,7 +83,11 @@ export function rejectOpenAiBudgetResponses(fetcher: BudgetFetch): BudgetFetch {
     const code =
       codeIn("code" in body ? body.code : undefined) ??
       codeIn("type" in body ? body.type : undefined);
-    if (code !== undefined) throw new ProviderBudgetExceeded(code);
+    if (code !== undefined)
+      throw new ProviderBudgetExceeded(
+        code,
+        providerRetryAt(response.headers.get("retry-after")),
+      );
     return response;
   };
 }
