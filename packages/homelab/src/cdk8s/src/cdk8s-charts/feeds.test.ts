@@ -99,6 +99,12 @@ describe("feeds cdk8s chart", () => {
       "/var/lib/feeds/feeds.sqlite",
       "--cutover",
     ]);
+    expect(pod.initContainers[1]).toMatchObject({
+      resources: {
+        requests: { memory: "1024Mi" },
+        limits: { memory: "1536Mi" },
+      },
+    });
     expect(deployment.spec.strategy).toEqual({ type: "Recreate" });
     expect(pod.initContainers[0]?.command).toEqual([
       "bunx",
