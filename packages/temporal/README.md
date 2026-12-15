@@ -86,9 +86,12 @@ refused.
 
 Any other Application's owned sync prunes such a policy in its destination
 namespace when it is the only obsolete resource
-(`network-policy/enforcement-staging-sync-prune.ts`). The rule re-reads the
-obsolete inventory and the Application inside the proof and requires both
-unchanged. Because it runs for every release, it never refuses one: another
+(`network-policy/enforcement-staging-sync-prune.ts`). Cached inventory only
+rules out non-candidates. The rule hard-refreshes candidate Applications before
+proving the obsolete inventory, then re-reads the inventory and Application
+inside the proof and requires both unchanged. An omitted v1 namespace comes
+from the verified Application destination. Because it runs for every release,
+it never refuses one: another
 obsolete object, a failed proof, or a changed Application leaves the policy
 prune-pending and the sync unpruned.
 

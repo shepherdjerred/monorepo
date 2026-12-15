@@ -113,6 +113,36 @@ function argo(input: {
 }
 
 describe("enforcementStagingSyncPrunes", () => {
+  it("uses the owned Application destination when a v1 selection omits namespace", async () => {
+    const policy = stagingPolicy();
+    const { read } = argo({
+      obsolete: [managed(policy)],
+      live: { [policy.metadata.name]: policy },
+    });
+    await expect(
+      enforcementStagingSyncPrunes({ ...release, namespace: undefined }, read),
+    ).resolves.toBe(true);
+  });
+
+  it("refuses unrelated obsolete resources revealed by a hard refresh", async () => {
+    const policy = stagingPolicy();
+    let refreshed = false;
+    const { read } = argo({
+      obsolete: [managed(policy), managed(configMap)],
+      live: { [policy.metadata.name]: policy },
+    });
+    const refreshingRead = async (path: string) => {
+      if (path.endsWith("?refresh=hard")) refreshed = true;
+      if (!refreshed && path.endsWith("/managed-resources"))
+        return { items: [managed(policy)] };
+      return await read(path);
+    };
+    await expect(
+      enforcementStagingSyncPrunes(release, refreshingRead),
+    ).resolves.toBe(false);
+    expect(refreshed).toBe(true);
+  });
+
   it("prunes when the only obsolete resource is a proven retired staging policy", async () => {
     const policy = stagingPolicy();
     const { read, calls } = argo({
@@ -122,7 +152,10 @@ describe("enforcementStagingSyncPrunes", () => {
     await expect(enforcementStagingSyncPrunes(release, read)).resolves.toBe(
       true,
     );
-    expect(calls.filter((path) => path === APPLICATION)).toHaveLength(2);
+    expect(calls[0]).toBe(`${APPLICATION}/managed-resources`);
+    expect(
+      calls.filter((path) => path === `${APPLICATION}?refresh=hard`),
+    ).toHaveLength(2);
   });
 
   it("does not prune a staging policy beside any other obsolete resource", async () => {
@@ -178,7 +211,11 @@ describe("enforcementStagingSyncPrunes", () => {
     const { read } = argo({
       obsolete: [managed(policy)],
       live: { [policy.metadata.name]: policy },
-      applications: [application(), application("replacement-uid")],
+      applications: [
+        application(),
+        application(),
+        application("replacement-uid"),
+      ],
     });
     await expect(enforcementStagingSyncPrunes(release, read)).resolves.toBe(
       false,

@@ -16,7 +16,12 @@ type ArgoRead = (path: string) => Promise<unknown>;
 
 const Application = z.object({
   metadata: z.object({ uid: z.string().min(1) }),
-  spec: z.object({ source: z.unknown() }).loose(),
+  spec: z
+    .object({
+      source: z.unknown(),
+      destination: z.object({ namespace: z.string().min(1) }),
+    })
+    .loose(),
 });
 
 function identity(resource: ManagedResource): string {
@@ -59,9 +64,10 @@ async function proveStagingOnlyPrune(
   read: ArgoRead,
 ): Promise<boolean> {
   const app = encodeURIComponent(release.application);
-  const before = await read(app);
+  const before = await read(`${app}?refresh=hard`);
   const frozen = Application.parse(before);
   if (
+    frozen.spec.destination.namespace !== release.namespace ||
     canonicalJson(release.source(before)) !== canonicalJson(frozen.spec.source)
   )
     return false;
@@ -123,11 +129,28 @@ export async function enforcementStagingSyncPrunes(
   release: RetiredRouteRelease,
   read: ArgoRead,
 ): Promise<boolean> {
-  const { namespace } = release;
-  if (namespace === undefined) return false;
   try {
+    const app = encodeURIComponent(release.application);
+    // Cached inventory may rule a release out, but can never authorize prune.
+    const cached = await obsoleteResources(app, read);
+    const candidateNamespace = release.namespace ?? cached[0]?.namespace;
+    if (
+      candidateNamespace === undefined ||
+      candidateNamespace === "" ||
+      onlyStagingPolicies(cached, candidateNamespace) === null
+    )
+      return false;
+    const current = await read(`${app}?refresh=hard`);
+    const observed = Application.parse(current);
+    if (
+      canonicalJson(release.source(current)) !==
+      canonicalJson(observed.spec.source)
+    )
+      return false;
+    const namespace = release.namespace ?? observed.spec.destination.namespace;
+    if (namespace !== observed.spec.destination.namespace) return false;
     const candidates = onlyStagingPolicies(
-      await obsoleteResources(encodeURIComponent(release.application), read),
+      await obsoleteResources(app, read),
       namespace,
     );
     return candidates === null
