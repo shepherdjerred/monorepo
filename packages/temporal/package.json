@@ -103,7 +103,6 @@
     "fast-xml-parser": "5.12.1",
     "fast-xml-validator": "1.4.2",
     "fflate": "^0.8.3",
-    "firebase": "^13.0.0",
     "homelab": "workspace:*",
     "hono": "^4.12.18",
     "marked": "^18.0.3",

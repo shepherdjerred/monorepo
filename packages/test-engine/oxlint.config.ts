@@ -9,10 +9,5 @@ export default recommended({
       files: ["prisma.config.ts", "vite.config.ts"],
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
-    {
-      // TanStack Router declaration merging requires `interface Register`.
-      files: ["src/client/routes.tsx"],
-      rules: { "@typescript-eslint/consistent-type-definitions": "off" },
-    },
   ],
 });

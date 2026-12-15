@@ -45,20 +45,6 @@ const EXCLUDED_FILES = [
   "Cargo.toml",
   "clippy.toml",
   ".quality-baseline.json",
-  // Intentional: vite/client ImportMetaEnv declaration merging requires
-  // `interface` (same suppression as better-skill-capped's vite-env.d.ts,
-  // which predates this check; both are in the quality-ratchet baseline).
-  "packages/scout-for-lol/packages/app/src/vite-env.d.ts",
-  // Intentional: TanStack Router's Register declaration merging requires
-  // `interface`; a type alias cannot merge across modules.
-  "packages/better-skill-capped/src/router.tsx",
-  // Same TanStack Router Register declaration merge in Delivery's client.
-  "packages/delivery/src/client/router.tsx",
-  // Intentional: Bun cannot close a spawned child's extra pipe fd, so toolkit's
-  // /dev/fd/3 handoff (talosconfig without a file) must use node:fs closeSync.
-  "packages/toolkit/src/lib/spawn-forwarding.ts",
-  // Intentional: public Firebase web API key (same as better-skill-capped fetcher)
-  "packages/temporal/src/activities/fetcher.ts",
   // Intentional: ha-codegen emits `/* eslint-disable */` into the generated HA schema header
   "packages/home-assistant/src/codegen/emit.ts",
   // Intentional: committed stub for the generated HA schema; gets overwritten by ha-codegen
@@ -104,13 +90,6 @@ const EXCLUDED_FILES = [
   // GIT_CONFIG_GLOBAL http.https://github.com/.extraheader Basic header using
   // the literal "x-access-token" username so PATs never enter git argv or URLs.
   "packages/temporal/src/activities/repo/git-backup-git.ts",
-  // Intentional: 1Password op:// vault/item locators in the toolkit credential
-  // broker tests. Locators name vaults/items; no secret value appears here
-  // (values resolve at runtime via `op read` / Keychain).
-  "packages/toolkit/test/lib/credentials.test.ts",
-  // Intentional: the Brim sync archive's age public recipient. A public key
-  // trips the entropy-based no-secrets rule; the file holds only that value.
-  "packages/toolkit/src/lib/brim/sync/recipient.ts",
 ];
 
 type Finding = {

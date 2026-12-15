@@ -1,17 +1,6 @@
 {
-  "eslint-disable": {
-    "packages/better-skill-capped/src/router.tsx": 1,
-    "packages/better-skill-capped/src/vite-env.d.ts": 1,
-    "packages/delivery/src/client/router.tsx": 1,
-    "packages/scout-for-lol/packages/app/src/vite-env.d.ts": 1,
-    "packages/temporal/src/activities/fetcher.ts": 1,
-    "packages/toolkit/src/lib/brim/sync/recipient.ts": 1,
-    "packages/toolkit/test/lib/credentials.test.ts": 1,
-    "packages/toolkit/src/lib/spawn-forwarding.ts": 1
-  },
-  "ts-suppressions": {
-    "packages/home-assistant/test/typed-client.test-d.ts": 7
-  },
+  "eslint-disable": {},
+  "ts-suppressions": {},
   "rust-allow": {},
   "prettier-ignore": {},
   "test-skips": {},

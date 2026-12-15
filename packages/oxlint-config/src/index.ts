@@ -189,6 +189,14 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
       files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
       rules: typescriptFileDisabledCoreRules,
     },
+    {
+      // Ambient declaration files legitimately require `interface` for
+      // declaration merging (e.g., ImportMetaEnv, TanStack Router Register).
+      files: ["**/*.d.ts"],
+      rules: {
+        "typescript/consistent-type-definitions": "off",
+      },
+    },
   ];
 
   if (react) {

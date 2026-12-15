@@ -71,3 +71,31 @@ test("detects banned oxlint-suppressions.json and eslint-suppressions.json files
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("exempts compile-time .test-d.ts type tests from ts-suppressions while catching .ts files", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "quality-ratchet-testd-"));
+  try {
+    const directive = ["// ", "@ts", "-expect-error negative\n"].join("");
+    for (const file of [
+      "packages/demo/test/client.test-d.ts",
+      "packages/demo/src/client.ts",
+    ]) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), directive);
+    }
+    const matches = await grepSuppressions(
+      {
+        key: "ts-suppressions",
+        pattern: String.raw`^\s*//\s*@ts-(expect-error|ignore|nocheck)`,
+        searchPaths: ["packages/"],
+        includes: ["*.ts", "*.tsx", "!*.test-d.ts"],
+        excludeDirs: QUALITY_RATCHET_EXCLUDED_DIRECTORIES,
+        excludePathPatterns: ["/generated/"],
+      },
+      root,
+    );
+    expect([...matches.keys()]).toEqual(["packages/demo/src/client.ts"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

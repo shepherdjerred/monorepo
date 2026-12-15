@@ -13,12 +13,3 @@ export const router = createRouter({
     Sentry.captureException(error);
   },
 });
-
-declare module "@tanstack/react-router" {
-  // TanStack Router discovers the app's route tree through declaration
-  // merging, which only works with an interface — a type alias cannot merge.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires `interface`
-  interface Register {
-    router: typeof router;
-  }
-}
