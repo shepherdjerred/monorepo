@@ -52,6 +52,41 @@ const TerminalFactsSchema = z.object({
 
 export type HerdrTerminalFacts = z.infer<typeof TerminalFactsSchema>;
 
+const INTERACTIVE_SHELLS = new Set([
+  "bash",
+  "dash",
+  "fish",
+  "ksh",
+  "nu",
+  "powershell",
+  "pwsh",
+  "sh",
+  "zsh",
+]);
+
+function programName(program: string | null | undefined): string {
+  return (program?.split(/[\\/]/u).at(-1) ?? "")
+    .toLowerCase()
+    .replaceAll(/^-|\.exe$/gu, "");
+}
+
+export function isShellProgram(program: string | null | undefined): boolean {
+  return INTERACTIVE_SHELLS.has(programName(program));
+}
+
+function isBareInteractiveShell(facts: HerdrTerminalFacts): boolean {
+  const [program, ...args] = facts.argv;
+  return (
+    facts.state === "live" &&
+    facts.status == null &&
+    facts.pid != null &&
+    facts.pid === facts.foreground?.pid &&
+    isShellProgram(program) &&
+    programName(program) === programName(facts.foreground.argv?.[0]) &&
+    args.every((arg) => /^(?:-[il]{1,2}|--login|--interactive)$/u.test(arg))
+  );
+}
+
 const TerminalListReplySchema = z.object({
   id: z.literal(1),
   result: z.object({ terminals: z.array(TerminalFactsSchema) }),
@@ -104,10 +139,11 @@ const LsSchema = z.looseObject({
   machines: z
     .array(z.looseObject({ name: z.string(), state: z.string().optional() }))
     .optional(),
-  terminals: z.array(TerminalSchema).optional(),
+  terminals: z.array(TerminalSchema),
 });
 const GetSchema = z.looseObject({
   address: z.string(),
+  state: z.string().optional(),
   cwd: z.string().nullish(),
   labels: z.record(z.string(), z.string()).nullish(),
   status: z
@@ -119,6 +155,9 @@ const GetSchema = z.looseObject({
   foreground: z
     .looseObject({ cwd: z.string().nullish(), name: z.string().nullish() })
     .nullish(),
+});
+const TerminalNotFoundSchema = z.object({
+  error: z.object({ kind: z.literal("not_found") }),
 });
 
 export type HerdrTerminal = {
@@ -159,7 +198,11 @@ function statusOf(status: z.infer<typeof TerminalSchema>["status"]): {
 export class HerdrClient {
   constructor(private readonly run: AgentCommandRunner = defaultAgentRunner) {}
 
-  async list(): Promise<{ machines: string[]; terminals: HerdrTerminal[] }> {
+  async list(): Promise<{
+    machines: string[];
+    connectedMachines?: string[];
+    terminals: HerdrTerminal[];
+  }> {
     let result: { exitCode: number; stdout: string; stderr: string };
     try {
       result = await this.run(["hc", "ls", "--json"]);
@@ -182,7 +225,10 @@ export class HerdrClient {
     }
     return {
       machines: (parsed.machines ?? []).map((m) => m.name),
-      terminals: (parsed.terminals ?? []).map((t) => {
+      connectedMachines: (parsed.machines ?? [])
+        .filter((machine) => machine.state === "connected")
+        .map((machine) => machine.name),
+      terminals: parsed.terminals.map((t) => {
         const { app, state } = statusOf(t.status);
         return {
           address: t.address,
@@ -195,6 +241,33 @@ export class HerdrClient {
         };
       }),
     };
+  }
+
+  async bareShells(): Promise<Set<string>> {
+    const facts = await listTerminalFacts(this.run);
+    return new Set(
+      facts
+        .filter((terminal) => isBareInteractiveShell(terminal))
+        .map((terminal) => terminal.address),
+    );
+  }
+
+  async terminalEnded(address: string): Promise<boolean> {
+    try {
+      const result = await this.run(["hc", "get", address, "--json"], {
+        timeoutMs: 3000,
+      });
+      if (result.exitCode === 0) {
+        const terminal = GetSchema.parse(JSON.parse(result.stdout));
+        return terminal.address === address && terminal.state === "finished";
+      }
+      return (
+        result.exitCode === 3 &&
+        TerminalNotFoundSchema.safeParse(JSON.parse(result.stderr)).success
+      );
+    } catch {
+      return false;
+    }
   }
 
   async get(address: string): Promise<{

@@ -13,14 +13,42 @@ import type {
   ListWorktreesInput,
   RegisterAgentOutput,
   UpsertPlanInput,
+  HeartbeatBatchInput,
 } from "#shared/contract.ts";
-import { mergeAgentMetadata } from "#domain/snapshot.ts";
+import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
+import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import { buildInitialAgentFields } from "#infrastructure/agent-fields.ts";
 import type { StoredAgent } from "#infrastructure/in-memory-search.ts";
 
 export function unchangedRegistration(agent: AgentRecord): RegisterAgentOutput {
   return { agent, created: false, snapshotRecorded: false, linksUpserted: 0 };
+}
+
+export function endAgentFromVanishedTerminal(
+  agent: StoredAgent,
+  vanished: NonNullable<HeartbeatBatchInput["vanishedTerminals"]>[number],
+  batchTime: Date,
+): ReturnType<typeof extractMaterialState> | null {
+  const { recoveredAgentKey } = vanished;
+  if (
+    agent.herdrCoreId !== vanished.herdrCoreId ||
+    agent.hcTerminal !== vanished.hcTerminal ||
+    !isLiveAgentStatus(agent.status) ||
+    (recoveredAgentKey !== undefined &&
+      (agent.key !== recoveredAgentKey || agent.lastHeartbeatAt >= batchTime))
+  ) {
+    return null;
+  }
+  const previous = extractMaterialState(agent);
+  agent.status = "ended";
+  agent.endedAt = batchTime;
+  agent.exitReason =
+    recoveredAgentKey === undefined
+      ? (vanished.reason ?? "terminal_vanished")
+      : RECOVERED_SHELL_EXIT_REASON;
+  agent.updatedAt = batchTime;
+  return previous;
 }
 
 export function buildNewStoredAgent(options: {

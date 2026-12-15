@@ -1,4 +1,8 @@
-import { LIVE_AGENT_STATUSES } from "#domain/staleness.ts";
+import {
+  LIVE_AGENT_STATUSES,
+  predatesShellRecovery,
+} from "#domain/staleness.ts";
+import { RECOVERED_SHELL_EXIT_REASON } from "@shepherdjerred/agent-identity/registry-contract";
 import type {
   AgentEnvelope,
   AgentKey,
@@ -80,11 +84,29 @@ export async function upsertAgentInTx(
     existing = result.row;
   }
 
+  if (predatesShellRecovery(existing, options.observedAt)) {
+    return { row: existing, created: false, snapshotRecorded: false };
+  }
+
   const previous = materialFromRow(existing);
-  const updatedRow = await tx.agent.update({
-    where: { id: existing.id },
+  const [updatedRow] = await tx.agent.updateManyAndReturn({
+    where: {
+      id: existing.id,
+      OR: [
+        { exitReason: null },
+        { exitReason: { not: RECOVERED_SHELL_EXIT_REASON } },
+        { endedAt: null },
+        { endedAt: { lte: options.observedAt } },
+      ],
+    },
     data: buildUpdateAgentData(existing, { ...options, lastActivityAt }),
   });
+  if (updatedRow === undefined) {
+    const row = await tx.agent.findUniqueOrThrow({
+      where: { id: existing.id },
+    });
+    return { row, created: false, snapshotRecorded: false };
+  }
   const snapshotRecorded = await recordSnapshotIfChangedInTx(tx, {
     previous,
     row: updatedRow,
@@ -304,20 +326,27 @@ export async function markVanishedTerminalsInTx(
   let snapshots = 0;
 
   for (const vanished of vanishedTerminals) {
-    const liveAgents = await tx.agent.findMany({
-      where: {
-        herdrCoreId: vanished.herdrCoreId,
-        hcTerminal: vanished.hcTerminal,
-        status: { in: [...LIVE_AGENT_STATUSES] },
-      },
-    });
+    const { recoveredAgentKey } = vanished;
+    const where = {
+      herdrCoreId: vanished.herdrCoreId,
+      hcTerminal: vanished.hcTerminal,
+      status: { in: [...LIVE_AGENT_STATUSES] },
+      ...(recoveredAgentKey === undefined
+        ? {}
+        : { key: recoveredAgentKey, lastHeartbeatAt: { lt: batchTime } }),
+    };
+    const liveAgents = await tx.agent.findMany({ where });
+    const exitReason =
+      recoveredAgentKey === undefined
+        ? (vanished.reason ?? "terminal_vanished")
+        : RECOVERED_SHELL_EXIT_REASON;
     for (const agent of liveAgents) {
       const previous = materialFromRow(agent);
-      const exitReason = vanished.reason ?? "terminal_vanished";
-      const updated = await tx.agent.update({
-        where: { id: agent.id },
+      const [updated] = await tx.agent.updateManyAndReturn({
+        where: { ...where, id: agent.id },
         data: { status: "ended", endedAt: batchTime, exitReason },
       });
+      if (updated === undefined) continue;
       if (
         await recordSnapshotIfChangedInTx(tx, {
           previous,
@@ -331,27 +360,30 @@ export async function markVanishedTerminalsInTx(
       endedKeys.push(updated.key);
     }
 
-    const pWhere = {
-      coreId_terminalId: {
-        coreId: vanished.herdrCoreId,
-        terminalId: vanished.hcTerminal,
-      },
-    };
-    const existingPriority = await tx.herdrPriority.findUnique({
-      where: pWhere,
-    });
-    if (existingPriority !== null && !existingPriority.ended) {
-      await tx.herdrPriority.update({
-        where: pWhere,
-        data: {
-          priority: null,
-          ended: true,
-          revision: existingPriority.revision + 1,
-          updatedAt: batchTime,
-          origin: "user",
-        },
-      });
+    if (recoveredAgentKey === undefined) {
+      await endVanishedTerminalPriority(tx, vanished, batchTime);
     }
   }
   return { endedKeys, snapshots };
+}
+
+async function endVanishedTerminalPriority(
+  tx: Tx,
+  vanished: { readonly herdrCoreId: string; readonly hcTerminal: string },
+  batchTime: Date,
+) {
+  await tx.herdrPriority.updateMany({
+    where: {
+      coreId: vanished.herdrCoreId,
+      terminalId: vanished.hcTerminal,
+      ended: false,
+    },
+    data: {
+      priority: null,
+      ended: true,
+      revision: { increment: 1 },
+      updatedAt: batchTime,
+      origin: "user",
+    },
+  });
 }

@@ -36,7 +36,7 @@ import {
   detectMaterialChanges,
   extractMaterialState,
 } from "#domain/snapshot.ts";
-import { isAgentStale, isLiveAgentStatus } from "#domain/staleness.ts";
+import { isAgentStale, predatesShellRecovery } from "#domain/staleness.ts";
 import { InMemoryBrimStore } from "#infrastructure/in-memory-brim.ts";
 import {
   buildInMemoryAgentProfile,
@@ -48,6 +48,7 @@ import {
   buildNewStoredAgent,
   buildPlanRecord,
   buildWorktreeRecord,
+  endAgentFromVanishedTerminal,
   filterInMemoryPlans,
   filterInMemoryWorktrees,
   markInMemoryWorktreeRemoved,
@@ -134,6 +135,9 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         ),
       };
     }
+    if (predatesShellRecovery(existing, options.observedAt)) {
+      return { stored: existing, created: false, snapshotRecorded: false };
+    }
     const previous = extractMaterialState(existing);
     applyAgentUpdate(existing, { ...options, lastActivityAt });
     return {
@@ -197,18 +201,8 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     const endedKeys: AgentKey[] = [];
     let snapshots = 0;
     for (const agent of this.#agentsByKey.values()) {
-      if (
-        agent.herdrCoreId !== vanished.herdrCoreId ||
-        agent.hcTerminal !== vanished.hcTerminal ||
-        !isLiveAgentStatus(agent.status)
-      ) {
-        continue;
-      }
-      const previous = extractMaterialState(agent);
-      agent.status = "ended";
-      agent.endedAt = batchTime;
-      agent.exitReason = vanished.reason ?? "terminal_vanished";
-      agent.updatedAt = batchTime;
+      const previous = endAgentFromVanishedTerminal(agent, vanished, batchTime);
+      if (previous === null) continue;
       if (
         this.#recordSnapshotIfChanged(agent, previous, batchTime, {
           exitReason: agent.exitReason,
@@ -218,11 +212,13 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       }
       endedKeys.push(agent.key);
     }
-    this.#brim.markTerminalEnded(
-      vanished.herdrCoreId,
-      vanished.hcTerminal,
-      batchTime,
-    );
+    if (vanished.recoveredAgentKey === undefined) {
+      this.#brim.markTerminalEnded(
+        vanished.herdrCoreId,
+        vanished.hcTerminal,
+        batchTime,
+      );
+    }
     return { endedKeys, snapshots };
   }
   registerAgent(

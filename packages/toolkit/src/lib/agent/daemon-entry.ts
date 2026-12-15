@@ -117,12 +117,18 @@ export function matchSessionForTerminal(
   );
   if (byAddress !== undefined) return byAddress;
   const byBare = sessions.find(
-    (s) => s.hcTerminal !== undefined && s.hcTerminal === terminal.bare,
+    (s) =>
+      s.hcAddress === undefined &&
+      s.hcTerminal === terminal.bare &&
+      (terminal.machine === null || s.herdrCoreId === terminal.machine),
   );
   if (byBare !== undefined) return byBare;
   if (terminal.cwd === null) return undefined;
   const byCwd = sessions.filter(
-    (s) => s.cwd === terminal.cwd || s.worktree === terminal.cwd,
+    (s) =>
+      s.hcAddress === undefined &&
+      s.hcTerminal === undefined &&
+      (s.cwd === terminal.cwd || s.worktree === terminal.cwd),
   );
   return byCwd.length <= 1
     ? byCwd[0]
