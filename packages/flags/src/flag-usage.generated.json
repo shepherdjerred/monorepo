@@ -1657,14 +1657,6 @@
         "count": 1
       }
     ],
-    "streambot-assistant-v2-enabled": [
-      {
-        "package": "@shepherdjerred/streambot",
-        "file": "packages/streambot/src/config/media-features.ts",
-        "kind": "call-argument",
-        "count": 1
-      }
-    ],
     "streambot-audio-dialog-downmix-enabled": [
       {
         "package": "@shepherdjerred/streambot",
@@ -2581,14 +2573,6 @@
         "count": 1
       }
     ],
-    "tracker-writes-enabled": [
-      {
-        "package": "@shepherdjerred/tracker",
-        "file": "packages/tracker/src/infrastructure/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "voice_assistant_enabled": [
       {
         "package": "@scout-for-lol/backend",
@@ -2743,6 +2727,7 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
+    "streambot-assistant-v2-enabled",
     "the-storm-snd-bomb-effects-enabled",
     "the-storm-snd-candidate-visits-enabled",
     "the-storm-snd-carry-over-enabled",
@@ -2758,6 +2743,7 @@
     "the-storm-sndbots-bonding-enabled",
     "the-storm-sndbots-chat-enabled",
     "the-storm-sndbots-learning-enabled",
+    "tracker-writes-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }

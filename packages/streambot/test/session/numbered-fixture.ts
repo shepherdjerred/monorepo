@@ -182,7 +182,6 @@ export async function harness(
         }),
       featureGate: {
         numberedChannels: () => Promise.resolve(true),
-        assistantV2: () => Promise.resolve(false),
         history: () => Promise.resolve(false),
         musicOverVoice: () => Promise.resolve(false),
       },

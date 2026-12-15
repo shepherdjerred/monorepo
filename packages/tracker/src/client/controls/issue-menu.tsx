@@ -147,7 +147,6 @@ function MenuItems({
 }) {
   const selection = useSelection(scope);
   const [only] = issues;
-  const disabled = !bootstrap.writesEnabled;
   const anchor = () =>
     document.querySelector<HTMLElement>(
       `a[data-issue-row="${CSS.escape(targets[0] ?? "")}"]`,
@@ -160,23 +159,17 @@ function MenuItems({
           ? `${only?.identifier ?? ""} · ${only?.title ?? ""}`
           : `${String(issues.length)} issues`}
       </div>
-      {!disabled && (
-        <PropertyMenus issues={issues} bootstrap={bootstrap} anchor={anchor} />
-      )}
-      {!disabled && (
-        <>
-          <MenuItem
-            icon={UserRoundCheck}
-            {...keysOf("i")}
-            onSelect={() => {
-              assignToMe(targets);
-            }}
-          >
-            Assign to me
-          </MenuItem>
-          <HierarchyItems issues={issues} targets={targets} />
-        </>
-      )}
+      <PropertyMenus issues={issues} bootstrap={bootstrap} anchor={anchor} />
+      <MenuItem
+        icon={UserRoundCheck}
+        {...keysOf("i")}
+        onSelect={() => {
+          assignToMe(targets);
+        }}
+      >
+        Assign to me
+      </MenuItem>
+      <HierarchyItems issues={issues} targets={targets} />
       {only !== undefined && issues.length === 1 && (
         <MenuItem
           icon={SquareCheck}
@@ -193,31 +186,26 @@ function MenuItems({
       )}
       <MenuSeparator />
       <CopyItems issues={issues} targets={targets} />
-      {!disabled && (
-        <>
-          <MenuSeparator />
-          <MenuItem
-            icon={Archive}
-            onSelect={() => {
-              toggleArchived(targets);
-            }}
-          >
-            {issues.length > 0 &&
-            issues.every((issue) => issue.archivedAt !== null)
-              ? "Unarchive"
-              : "Archive"}
-          </MenuItem>
-          <MenuItem
-            icon={Trash2}
-            danger
-            onSelect={() => {
-              confirmDelete(targets);
-            }}
-          >
-            Delete…
-          </MenuItem>
-        </>
-      )}
+      <MenuSeparator />
+      <MenuItem
+        icon={Archive}
+        onSelect={() => {
+          toggleArchived(targets);
+        }}
+      >
+        {issues.length > 0 && issues.every((issue) => issue.archivedAt !== null)
+          ? "Unarchive"
+          : "Archive"}
+      </MenuItem>
+      <MenuItem
+        icon={Trash2}
+        danger
+        onSelect={() => {
+          confirmDelete(targets);
+        }}
+      >
+        Delete…
+      </MenuItem>
     </>
   );
 }

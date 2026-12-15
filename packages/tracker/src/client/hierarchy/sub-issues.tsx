@@ -124,12 +124,10 @@ function ChildRow({
   child,
   parent,
   bootstrap,
-  disabled,
 }: {
   child: Child;
   parent: IssueDetailData;
   bootstrap: BootstrapData;
-  disabled: boolean;
 }) {
   const saving = pending(child);
   return (
@@ -143,7 +141,7 @@ function ChildRow({
         label={`Status of ${saving ? child.title : child.identifier}`}
         value={child.state.name}
         options={stateOptions(teamStates(bootstrap, parent.teamId))}
-        disabled={disabled || saving}
+        disabled={saving}
         onValueChange={(stateName) => {
           void (async () => {
             await ensureIssue(child.identifier);
@@ -168,7 +166,7 @@ function ChildRow({
         className="sub-issue-remove"
         label={`Remove ${child.identifier} from ${parent.identifier}`}
         title="Remove from parent"
-        disabled={disabled || saving}
+        disabled={saving}
         onClick={() => {
           void (async () => {
             await ensureIssue(child.identifier);
@@ -243,11 +241,9 @@ function AddSubIssue({ parent }: { parent: IssueDetailData }) {
 export function SubIssues({
   issue,
   bootstrap,
-  disabled,
 }: {
   issue: IssueDetailData;
   bootstrap: BootstrapData;
-  disabled: boolean;
 }) {
   const [adopting, setAdopting] = useState(false);
   const [target, setTarget] = useState("");
@@ -316,16 +312,14 @@ export function SubIssues({
               )}
             </>
           )}
-          {!disabled && (
-            <Button
-              aria-expanded={adopting}
-              onClick={() => {
-                setAdopting(!adopting);
-              }}
-            >
-              Add existing…
-            </Button>
-          )}
+          <Button
+            aria-expanded={adopting}
+            onClick={() => {
+              setAdopting(!adopting);
+            }}
+          >
+            Add existing…
+          </Button>
         </>
       }
     >
@@ -357,12 +351,11 @@ export function SubIssues({
               child={child}
               parent={issue}
               bootstrap={bootstrap}
-              disabled={disabled}
             />
           ))}
         </ul>
       )}
-      {!disabled && issue.archivedAt === null && <AddSubIssue parent={issue} />}
+      {issue.archivedAt === null && <AddSubIssue parent={issue} />}
     </Section>
   );
 }

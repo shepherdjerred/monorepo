@@ -96,7 +96,7 @@ test("a snapshot captures the queue and revision after asynchronous feature chec
   const active = fixture;
   vi.spyOn(
     fixture.playback.deps.featureGate,
-    "assistantV2",
+    "musicOverVoice",
   ).mockImplementationOnce(() => {
     active.handle.dispatch({
       type: "ADD",

@@ -17,6 +17,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { formatTaskStatus } from "#src/reconcile-autonomy.ts";
+import { justinFeatureFlagEnvironment } from "#src/host/autonomy-policy.ts";
 
 const USAGE = `justin-principal-engineer
 
@@ -143,10 +144,7 @@ async function main(args: readonly string[]): Promise<void> {
 
 try {
   await initFeatureFlags({
-    environment: {
-      ...Bun.env,
-      FEATURE_FLAGS_MODE: Bun.env["FEATURE_FLAGS_MODE"] ?? "disabled",
-    },
+    environment: justinFeatureFlagEnvironment(Bun.env),
   });
   await main(process.argv.slice(2));
 } catch (error) {

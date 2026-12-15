@@ -35,7 +35,6 @@ function createGatedService(options: {
   const events: PlaybackEvent[] = [];
   const lookups: string[] = [];
   const featureGate: MediaFeatureGate = {
-    assistantV2: () => Promise.resolve(true),
     history: () => Promise.resolve(false),
     musicOverVoice: () => {
       lookups.push("musicOverVoice");
@@ -98,9 +97,6 @@ describe("music-over-voice rollout gate", () => {
     const { service, lookups } = createGatedService({ musicOverVoice: false });
     await service.resolveMediaMode(USER, "music");
     expect(lookups).toEqual(["musicOverVoice"]);
-    // A gate that also disabled assistantV2 or history would leave every test here green while
-    // silently breaking two unrelated features.
-    expect(await service.isAssistantV2Enabled(USER)).toBe(true);
   });
 
   test("play() stamps the resolved mode onto the dispatched source", async () => {

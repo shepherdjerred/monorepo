@@ -292,18 +292,6 @@ export async function handleCompetitionEnds(
  * This function is called by the cron job
  */
 export async function runLifecycleCheck(): Promise<void> {
-  // Deploy-time escape hatch: when running the Season backfill we want the
-  // cron paused so it doesn't fire retroactive end notifications between
-  // the FK migration and the backfill script. Set
-  // `DISABLE_COMPETITION_LIFECYCLE_CRON=1` in the env for the bot process
-  // during that window.
-  if (Bun.env["DISABLE_COMPETITION_LIFECYCLE_CRON"] === "1") {
-    logger.info(
-      "[CompetitionLifecycle] Skipping run — DISABLE_COMPETITION_LIFECYCLE_CRON=1",
-    );
-    return;
-  }
-
   logger.info("[CompetitionLifecycle] Running lifecycle check");
 
   const now = new Date();

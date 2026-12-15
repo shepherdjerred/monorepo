@@ -14,14 +14,12 @@ import { parseEffort } from "./property-options.tsx";
  */
 type RowProps = {
   issue: Issue;
-  disabled: boolean;
   onFocus: () => void;
 };
 
 export function RowStatus({
   issue,
   options,
-  disabled,
   onFocus,
 }: RowProps & { options: readonly PickerOption[] }) {
   return (
@@ -30,7 +28,6 @@ export function RowStatus({
       label={`Status of ${issue.identifier}`}
       value={issue.state.name}
       options={options}
-      disabled={disabled}
       tabIndex={-1}
       data={{ picker: "state", issue: issue.identifier }}
       onFocus={onFocus}
@@ -44,7 +41,6 @@ export function RowStatus({
 export function RowPriority({
   issue,
   options,
-  disabled,
   onFocus,
 }: RowProps & { options: readonly PickerOption[] }) {
   return (
@@ -53,7 +49,6 @@ export function RowPriority({
       label={`Priority of ${issue.identifier}: ${priorities[issue.priority] ?? "No priority"}`}
       value={String(issue.priority)}
       options={options}
-      disabled={disabled}
       tabIndex={-1}
       data={{ picker: "priority", issue: issue.identifier }}
       onFocus={onFocus}
@@ -70,7 +65,6 @@ export function RowPriority({
 export function RowEffort({
   issue,
   options,
-  disabled,
   onFocus,
 }: RowProps & { options: readonly PickerOption[] }) {
   if (issue.effort === null) {
@@ -84,7 +78,6 @@ export function RowEffort({
         label={`Effort of ${issue.identifier}: ${effortLabels[issue.effort]}`}
         value={issue.effort}
         options={options.map(({ value, label }) => ({ value, label }))}
-        disabled={disabled}
         tabIndex={-1}
         data={{ picker: "effort", issue: issue.identifier }}
         onFocus={onFocus}
@@ -99,14 +92,13 @@ export function RowEffort({
   );
 }
 
-export function RowAssignee({ issue, disabled, onFocus }: RowProps) {
+export function RowAssignee({ issue, onFocus }: RowProps) {
   const name = issue.assignee?.name ?? "Unassigned";
   return (
     <button
       type="button"
       className="row-control row-assignee"
       tabIndex={-1}
-      disabled={disabled}
       aria-haspopup="dialog"
       aria-label={`Assignee of ${issue.identifier}: ${name}`}
       title={name}
@@ -128,7 +120,6 @@ export function RowAssignee({ issue, disabled, onFocus }: RowProps) {
 
 export function RowLabels({
   issue,
-  disabled,
   onFocus,
   limit,
 }: RowProps & { limit: number }) {
@@ -139,7 +130,6 @@ export function RowLabels({
       type="button"
       className={`row-control row-labels ${issue.labels.length === 0 ? "is-empty" : ""}`}
       tabIndex={-1}
-      disabled={disabled}
       aria-haspopup="dialog"
       data-picker="labels"
       data-issue={issue.identifier}

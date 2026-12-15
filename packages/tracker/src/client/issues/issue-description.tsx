@@ -9,13 +9,7 @@ import { useDraft } from "#client/data/use-draft.ts";
 import { editIssue } from "#client/data/mutations.ts";
 import { Markdown, MarkdownEditor } from "#client/ui/markdown.tsx";
 
-export function IssueDescription({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+export function IssueDescription({ issue }: { issue: IssueDetailData }) {
   const draft = useDraft(`description:${issue.identifier}`, issue.description, {
     kind: "description",
     subject: issue.identifier,
@@ -50,7 +44,6 @@ export function IssueDescription({
         <Markdown body={issue.description || "_No description yet._"} />
         <Button
           id="edit-description"
-          disabled={disabled}
           onClick={() => {
             draft.reset(issue.description);
             setEditing(true);
@@ -91,7 +84,7 @@ export function IssueDescription({
         >
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={disabled}>
+        <Button type="submit" variant="primary">
           Save description
         </Button>
       </div>

@@ -489,7 +489,6 @@ describe("SessionManager", () => {
     await saveState(file, persistedWithQueue());
     const pool = fakePool(1);
     const { manager } = makeManager(config, pool.provider, {
-      assistantV2: () => Promise.resolve(true),
       history: () => Promise.resolve(false),
       musicOverVoice: () => Promise.resolve(false),
     });

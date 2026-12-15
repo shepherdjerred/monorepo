@@ -72,11 +72,9 @@ function timelineItemIso(item: TimelineItem): string {
 export function IssueTimeline({
   issue,
   events,
-  disabled,
 }: {
   issue: IssueDetailData;
   events: readonly EventData[];
-  disabled: boolean;
 }) {
   const comments: TimelineItem[] = issue.comments.map((comment) => ({
     id: comment.id,
@@ -84,13 +82,7 @@ export function IssueTimeline({
     icon: MessageSquare,
     iconLabel: "Comment",
     title: `${comment.author.name} commented${comment.editedAt === null ? "" : " · edited"}`,
-    detail: (
-      <Comment
-        identifier={issue.identifier}
-        comment={comment}
-        disabled={disabled}
-      />
-    ),
+    detail: <Comment identifier={issue.identifier} comment={comment} />,
   }));
   // A comment's own "created" event is the comment itself.
   const changes = eventItems(

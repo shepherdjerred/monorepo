@@ -87,9 +87,7 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
           },
     discord: {
       botToken: env["BOT_TOKEN"],
-      // Pool of userbot tokens (comma-separated). `TOKEN` is accepted as a single-token fallback for
-      // backward compatibility with the pre-pool deployment.
-      userTokens: list(env["USER_TOKENS"]) ?? list(env["TOKEN"]),
+      userTokens: list(env["USER_TOKENS"]),
       adminIds: list(env["ADMIN_IDS"]),
       peerUserbotIds: list(env["PEER_USERBOT_IDS"]),
     },

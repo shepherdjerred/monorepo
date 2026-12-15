@@ -213,20 +213,6 @@ export class WebPlayback {
         "listen_disabled",
         "Listening in the voice channel is not enabled in this server. Choose Watch instead.",
       );
-    if (
-      (["pause", "resume"].includes(input.action) ||
-        (input.action === "play" && input.placement === "now")) &&
-      !(await this.deps.featureGate.assistantV2({
-        guildId,
-        channelId,
-        userId,
-      }))
-    )
-      throw new WebError(
-        403,
-        "feature_disabled",
-        "This playback control is not enabled in this server.",
-      );
     let handle = this.deps.sessions.getExisting(
       guildId,
       channelId,

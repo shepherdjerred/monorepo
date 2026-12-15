@@ -47,7 +47,6 @@ const app = createApp({
   collaboration: new Collaboration(database, unit, agents),
   catalog: new Catalog(unit),
   attachments: new Attachments(database, unit, store),
-  writesEnabled: () => behavior.value("writesEnabled"),
   attachmentMaxBytes: () => behavior.value("attachmentMaxBytes"),
   liveUpdatesEnabled: () => behavior.value("liveUpdatesEnabled"),
   changes,

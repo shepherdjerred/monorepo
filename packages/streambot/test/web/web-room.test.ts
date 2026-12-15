@@ -314,15 +314,14 @@ describe("capabilities and the legacy snapshot", () => {
       lolEsports: false,
     });
     fixture.setSportsEnabled(false);
-    fixture.setAdvanced(false);
     fixture.setRadioEnabled(false);
     fixture.setTvEnabled(false);
     fixture.setPlexEnabled(true);
     const closed = await room();
     expect(closed.capabilities).toMatchObject({
       sports: false,
-      pause: false,
-      playNow: false,
+      pause: true,
+      playNow: true,
       radio: false,
       tv: false,
       plexPosters: true,

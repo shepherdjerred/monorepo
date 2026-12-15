@@ -26,12 +26,10 @@ import { ScopeChips } from "./forum-row.tsx";
  */
 export function ThreadEngagementBar({
   post,
-  writable,
   onEdit,
   onStateAction,
 }: {
   post: PostDetail;
-  writable: boolean;
   onEdit: () => void;
   onStateAction: (mode: "resolve" | "reopen") => void;
 }) {
@@ -86,14 +84,13 @@ export function ThreadEngagementBar({
       <UpvoteButton
         voted={post.viewerVoted}
         count={post.voteCount}
-        disabled={!writable || vote.isPending}
+        disabled={vote.isPending}
         onToggle={() => {
           vote.mutate();
         }}
       />
       <EmojiReactionBar
         reactions={post.reactions}
-        writable={writable}
         disabled={react.isPending}
         onToggle={(emoji, remove) => {
           react.mutate({ emoji, remove });
@@ -101,7 +98,7 @@ export function ThreadEngagementBar({
       />
       <Button
         aria-pressed={isSubscribed}
-        disabled={!writable || subscribe.isPending}
+        disabled={subscribe.isPending}
         onClick={() => {
           subscribe.mutate(isSubscribed ? null : "subscribed");
         }}
@@ -111,7 +108,7 @@ export function ThreadEngagementBar({
       </Button>
       <Button
         aria-pressed={isMuted}
-        disabled={!writable || subscribe.isPending}
+        disabled={subscribe.isPending}
         onClick={() => {
           subscribe.mutate(isMuted ? null : "muted");
         }}
@@ -121,7 +118,7 @@ export function ThreadEngagementBar({
       </Button>
       <Button
         aria-pressed={post.pinnedAt !== null}
-        disabled={!writable || pin.isPending}
+        disabled={pin.isPending}
         onClick={() => {
           pin.mutate();
         }}
@@ -129,31 +126,29 @@ export function ThreadEngagementBar({
         <Pin aria-hidden="true" />
         {post.pinnedAt === null ? "Pin" : "Pinned"}
       </Button>
-      {writable && (
-        <div className="ui-toolbar-end forum-thread-actions-end">
-          <Button onClick={onEdit}>
-            <Pencil aria-hidden="true" />
-            Edit post
+      <div className="ui-toolbar-end forum-thread-actions-end">
+        <Button onClick={onEdit}>
+          <Pencil aria-hidden="true" />
+          Edit post
+        </Button>
+        {post.state === "open" ? (
+          <Button
+            onClick={() => {
+              onStateAction("resolve");
+            }}
+          >
+            Resolve
           </Button>
-          {post.state === "open" ? (
-            <Button
-              onClick={() => {
-                onStateAction("resolve");
-              }}
-            >
-              Resolve
-            </Button>
-          ) : (
-            <Button
-              onClick={() => {
-                onStateAction("reopen");
-              }}
-            >
-              Reopen
-            </Button>
-          )}
-        </div>
-      )}
+        ) : (
+          <Button
+            onClick={() => {
+              onStateAction("reopen");
+            }}
+          >
+            Reopen
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -164,14 +159,12 @@ const noProject = "__none__";
 export function ThreadPropertiesRail({
   post,
   bootstrap,
-  writable,
   onHandoff,
   onLinkIssue,
   onPromote,
 }: {
   post: PostDetail;
   bootstrap: BootstrapData;
-  writable: boolean;
   onHandoff: () => void;
   onLinkIssue: () => void;
   onPromote: (target: PromoteTarget) => void;
@@ -232,19 +225,17 @@ export function ThreadPropertiesRail({
         ) : (
           <ActorChip actor={post.owner} />
         )}
-        {writable && (
-          <div className="forum-rail-buttons">
-            <Button
-              disabled={claim.isPending || post.owner?.key === actor.key}
-              onClick={() => {
-                claim.mutate();
-              }}
-            >
-              Claim
-            </Button>
-            <Button onClick={onHandoff}>Handoff…</Button>
-          </div>
-        )}
+        <div className="forum-rail-buttons">
+          <Button
+            disabled={claim.isPending || post.owner?.key === actor.key}
+            onClick={() => {
+              claim.mutate();
+            }}
+          >
+            Claim
+          </Button>
+          <Button onClick={onHandoff}>Handoff…</Button>
+        </div>
       </div>
     ),
   };
@@ -254,7 +245,7 @@ export function ThreadPropertiesRail({
       <Select
         label="Project"
         fill
-        disabled={!writable || updateProject.isPending}
+        disabled={updateProject.isPending}
         value={post.project?.slug ?? noProject}
         onValueChange={(value) => {
           updateProject.mutate(value === noProject ? null : value);
@@ -299,32 +290,28 @@ export function ThreadPropertiesRail({
                   <span className="identifier">{issue.identifier}</span>
                   <span className="ui-truncate">{issue.title}</span>
                 </MorphLink>
-                {writable && (
-                  <IconButton
-                    icon={Trash2}
-                    label={`Remove link to ${issue.identifier}`}
-                    disabled={unlinkIssue.isPending}
-                    onClick={() => {
-                      unlinkIssue.mutate(issue.identifier);
-                    }}
-                  />
-                )}
+                <IconButton
+                  icon={Trash2}
+                  label={`Remove link to ${issue.identifier}`}
+                  disabled={unlinkIssue.isPending}
+                  onClick={() => {
+                    unlinkIssue.mutate(issue.identifier);
+                  }}
+                />
               </li>
             ))}
           </ul>
         )}
-        {writable && (
-          <div className="forum-rail-buttons">
-            <Button onClick={onLinkIssue}>+ Link issue</Button>
-            <Button
-              onClick={() => {
-                onPromote({ sourceBody: post.body });
-              }}
-            >
-              Promote to issue…
-            </Button>
-          </div>
-        )}
+        <div className="forum-rail-buttons">
+          <Button onClick={onLinkIssue}>+ Link issue</Button>
+          <Button
+            onClick={() => {
+              onPromote({ sourceBody: post.body });
+            }}
+          >
+            Promote to issue…
+          </Button>
+        </div>
       </div>
     ),
   };

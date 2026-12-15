@@ -32,12 +32,10 @@ export function DueDate({
  */
 export function RowDue({
   issue,
-  disabled,
   onFocus,
   open,
 }: {
   issue: Issue;
-  disabled: boolean;
   onFocus: () => void;
   open: (anchor: HTMLElement) => void;
 }) {
@@ -49,7 +47,6 @@ export function RowDue({
       type="button"
       className="row-control row-due"
       tabIndex={-1}
-      disabled={disabled}
       aria-haspopup="dialog"
       data-picker="due"
       data-issue={issue.identifier}

@@ -75,16 +75,12 @@ async function denyDisabledSessionStart(input: {
     channelId: input.channelId,
     userId: input.interaction.user.id,
   };
-  const assistantDisabled =
-    input.subcommand === "join" && !(await gate.assistantV2(scope));
   const historyDisabled =
     HISTORY_START_SUBCOMMANDS.has(input.subcommand) &&
     !(await gate.history(scope));
-  if (!assistantDisabled && !historyDisabled) return false;
+  if (!historyDisabled) return false;
   await input.interaction.reply({
-    content: assistantDisabled
-      ? "The Streambot assistant beta is not enabled here."
-      : "Playback history is not available.",
+    content: "Playback history is not available.",
     flags: MessageFlags.Ephemeral,
   });
   return true;

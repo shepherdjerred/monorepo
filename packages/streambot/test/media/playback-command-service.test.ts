@@ -157,7 +157,6 @@ describe("PlaybackCommandService", () => {
         guildId: "100000000000000004",
         channelId: "100000000000000005",
         featureGate: {
-          assistantV2: async () => false,
           history: async () => false,
           musicOverVoice: async () => false,
           sportsStreaming: async () => true,
@@ -201,7 +200,6 @@ describe("PlaybackCommandService", () => {
           guildId: "100000000000000004",
           channelId: "100000000000000005",
           featureGate: {
-            assistantV2: async () => false,
             history: async () => false,
             musicOverVoice: async () => false,
             sportsStreaming: async () => true,

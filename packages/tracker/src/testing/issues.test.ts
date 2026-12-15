@@ -391,21 +391,13 @@ it("rejects actorless mutations, pauses writes, and round-trips safe attachments
     collaboration: new Collaboration(suite.database, unit),
     catalog: new Catalog(unit),
     requestId: "test",
-    writesEnabled: async () => false,
     forum: new Forum(suite.database, unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: async () => false,
   };
-  const caller = appRouter.createCaller(context);
-  await expect(
-    caller.issues.create(
-      CreateIssueSchema.parse({ actor, teamKey: "AI", title: "Paused" }),
-    ),
-  ).rejects.toThrow("paused");
   const app = createApp({
     ...context,
     attachments,
-    writesEnabled: async () => true,
     attachmentMaxBytes: async () => 1000,
     changes: createChangeHub(suite.url),
   });
@@ -461,7 +453,6 @@ it("caches hashed assets forever and revalidates the page that names them", asyn
       attachments: new Attachments(suite.database, unit, memoryObjectStore()),
       collaboration: new Collaboration(suite.database, unit),
       catalog: new Catalog(unit),
-      writesEnabled: async () => true,
       attachmentMaxBytes: async () => 1000,
       forum: new Forum(suite.database, unit),
       forumEnabled: async () => true,
@@ -636,7 +627,6 @@ it("promotes and demotes unpinned issues across the 8-vote and 25-vote threshold
     collaboration: new Collaboration(suite.database, unit),
     catalog: new Catalog(unit),
     requestId: "vote-thresholds",
-    writesEnabled: async () => true,
     forum: new Forum(suite.database, unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: async () => false,

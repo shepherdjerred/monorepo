@@ -183,7 +183,6 @@ it("rejects malformed and mismatched cursors as a bad request", async () => {
       memoryObjectStore(),
     ),
     requestId: "cursors",
-    writesEnabled: () => Promise.resolve(true),
     forum: new Forum(suite.database, suite.unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: () => Promise.resolve(false),
