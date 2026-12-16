@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   LAKE_STAGES,
@@ -11,7 +12,9 @@ import {
   parseDevLakePullArgs,
 } from "./dev-lake-pull-plan.ts";
 
-const ENVIRONMENT = { XDG_DATA_HOME: "/data-home", HOME: "/home/someone" };
+const DATA_HOME = path.resolve("/data-home");
+const HOME_DIR = path.resolve("/home/someone");
+const ENVIRONMENT = { XDG_DATA_HOME: DATA_HOME, HOME: HOME_DIR };
 
 function options(args: readonly string[]) {
   const result = parseDevLakePullArgs(args, ENVIRONMENT);
@@ -39,22 +42,48 @@ describe("LAKE_STAGES", () => {
 describe("defaultLakeDestination", () => {
   test("puts each stage's lake under its own dataset directory", () => {
     expect(defaultLakeDestination("beta", ENVIRONMENT)).toBe(
-      "/data-home/scout-for-lol/stage-dataset/beta/report-lake",
+      path.join(
+        DATA_HOME,
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "report-lake",
+      ),
     );
     expect(defaultLakeDestination("prod", ENVIRONMENT)).toBe(
-      "/data-home/scout-for-lol/stage-dataset/prod/report-lake",
+      path.join(
+        DATA_HOME,
+        "scout-for-lol",
+        "stage-dataset",
+        "prod",
+        "report-lake",
+      ),
     );
   });
 
   test("falls back to ~/.local/share", () => {
-    expect(defaultLakeDestination("beta", { HOME: "/home/someone" })).toBe(
-      "/home/someone/.local/share/scout-for-lol/stage-dataset/beta/report-lake",
+    expect(defaultLakeDestination("beta", { HOME: HOME_DIR })).toBe(
+      path.join(
+        HOME_DIR,
+        ".local",
+        "share",
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "report-lake",
+      ),
     );
   });
 
   test("keeps the pin beside the lake it describes", () => {
     expect(datasetPinPath("beta", ENVIRONMENT)).toBe(
-      "/data-home/scout-for-lol/stage-dataset/beta/dataset.json",
+      path.join(
+        DATA_HOME,
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "dataset.json",
+      ),
     );
   });
 });
@@ -62,12 +91,16 @@ describe("defaultLakeDestination", () => {
 describe("lakeDestinationIssues", () => {
   test("accepts a normal dataset lake path", () => {
     expect(
-      lakeDestinationIssues("/data-home/scout-for-lol/beta/report-lake"),
+      lakeDestinationIssues(
+        path.join(DATA_HOME, "scout-for-lol", "beta", "report-lake"),
+      ),
     ).toEqual([]);
   });
 
   test("refuses the filesystem root", () => {
-    expect(lakeDestinationIssues("/").length).toBeGreaterThan(0);
+    expect(
+      lakeDestinationIssues(path.parse(process.cwd()).root).length,
+    ).toBeGreaterThan(0);
   });
 
   test("refuses a relative path", () => {
@@ -77,15 +110,30 @@ describe("lakeDestinationIssues", () => {
   });
 
   test("refuses a suspiciously shallow path", () => {
-    expect(lakeDestinationIssues("/report-lake")).toEqual([
+    expect(lakeDestinationIssues(path.resolve("/report-lake"))).toEqual([
       expect.stringContaining("suspiciously shallow"),
     ]);
+  });
+
+  test("refuses a shallow path directly under a drive or filesystem root", () => {
+    const shallowRootPath = path.join(
+      path.parse(process.cwd()).root,
+      "report-lake",
+    );
+    expect(lakeDestinationIssues(shallowRootPath)).toEqual([
+      expect.stringContaining("suspiciously shallow"),
+    ]);
+    if (process.platform === "win32") {
+      expect(lakeDestinationIssues(String.raw`C:\report-lake`)).toEqual([
+        expect.stringContaining("suspiciously shallow"),
+      ]);
+    }
   });
 
   test("refuses a directory that was never a lake", () => {
     // The copy deletes its destination, so a mistyped flag must not be able to
     // point at something else entirely.
-    expect(lakeDestinationIssues("/home/someone/Documents")).toEqual([
+    expect(lakeDestinationIssues(path.join(HOME_DIR, "Documents"))).toEqual([
       expect.stringContaining("must be named report-lake"),
     ]);
   });
@@ -95,7 +143,13 @@ describe("parseDevLakePullArgs", () => {
   test("defaults to beta", () => {
     expect(options([]).stage).toBe("beta");
     expect(options([]).destination).toBe(
-      "/data-home/scout-for-lol/stage-dataset/beta/report-lake",
+      path.join(
+        DATA_HOME,
+        "scout-for-lol",
+        "stage-dataset",
+        "beta",
+        "report-lake",
+      ),
     );
   });
 
@@ -115,7 +169,7 @@ describe("parseDevLakePullArgs", () => {
   });
 
   test("refuses a dangerous destination rather than deleting it", () => {
-    expect(() => options(["--destination", "/home/someone"])).toThrow(
+    expect(() => options(["--destination", HOME_DIR])).toThrow(
       /Refusing to use this destination/,
     );
   });

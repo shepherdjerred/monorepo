@@ -123,7 +123,12 @@ export function lakeDestinationIssues(destination: string): readonly string[] {
   if (resolved === path.parse(resolved).root) {
     issues.push("destination must not be the filesystem root");
   }
-  if (resolved.split(path.sep).filter(Boolean).length < 2) {
+  if (
+    path
+      .relative(path.parse(resolved).root, resolved)
+      .split(path.sep)
+      .filter(Boolean).length < 2
+  ) {
     issues.push(`destination is suspiciously shallow: ${resolved}`);
   }
   if (path.basename(resolved) !== "report-lake") {
