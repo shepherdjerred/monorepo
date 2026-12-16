@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { withPreparedStatements } from "#lib/history/sqlite.ts";
 import {
   historyMessageRole,
   INDEXED_MESSAGE_PARSE_LIMIT,
@@ -146,46 +147,52 @@ function conductorMessages(
   const messages = new Map<string, HistoryMessage[]>(
     sessionIds.map((sessionId) => [sessionId, []]),
   );
-  const readMessage = database.prepare(
-    `SELECT role, content, full_message, created_at
-       FROM session_messages WHERE id = ?`,
-  );
-  const readBoundedMessage = database.prepare(BOUNDED_MESSAGE_SQL);
-  for (const batch of batches(sessionIds)) {
-    const messageRows = rows(
-      database,
-      `SELECT id, session_id, length(COALESCE(content, full_message, '')) AS content_length
-         FROM session_messages
-        WHERE session_id IN (${placeholders(batch.length)})
-        ORDER BY session_id, created_at, id`,
-      RowSchema,
-      batch,
-    );
-    for (const metadata of messageRows) {
-      const sessionId = String(rowValue(metadata, "session_id"));
-      const contentLength = Number(rowValue(metadata, "content_length"));
-      const messageId = String(rowValue(metadata, "id"));
-      const bounded =
-        Number.isFinite(maxCharacters) && contentLength > maxCharacters * 4;
-      const row = RowSchema.parse(
-        bounded
-          ? readBoundedMessage.get(
-              messageId,
-              maxCharacters,
-              maxCharacters,
-              maxCharacters,
-            )
-          : readMessage.get(messageId),
-      );
-      const entries = parseConductorMessageRow(row, maxCharacters);
-      if (entries.length === 0) {
-        continue;
+  withPreparedStatements(
+    () => ({
+      readMessage: database.prepare(
+        `SELECT role, content, full_message, created_at
+           FROM session_messages WHERE id = ?`,
+      ),
+      readBoundedMessage: database.prepare(BOUNDED_MESSAGE_SQL),
+    }),
+    ({ readMessage, readBoundedMessage }) => {
+      for (const batch of batches(sessionIds)) {
+        const messageRows = rows(
+          database,
+          `SELECT id, session_id, length(COALESCE(content, full_message, '')) AS content_length
+             FROM session_messages
+            WHERE session_id IN (${placeholders(batch.length)})
+            ORDER BY session_id, created_at, id`,
+          RowSchema,
+          batch,
+        );
+        for (const metadata of messageRows) {
+          const sessionId = String(rowValue(metadata, "session_id"));
+          const contentLength = Number(rowValue(metadata, "content_length"));
+          const messageId = String(rowValue(metadata, "id"));
+          const bounded =
+            Number.isFinite(maxCharacters) && contentLength > maxCharacters * 4;
+          const row = RowSchema.parse(
+            bounded
+              ? readBoundedMessage.get(
+                  messageId,
+                  maxCharacters,
+                  maxCharacters,
+                  maxCharacters,
+                )
+              : readMessage.get(messageId),
+          );
+          const entries = parseConductorMessageRow(row, maxCharacters);
+          if (entries.length === 0) {
+            continue;
+          }
+          const existing = messages.get(sessionId) ?? [];
+          existing.push(...entries);
+          messages.set(sessionId, existing);
+        }
       }
-      const existing = messages.get(sessionId) ?? [];
-      existing.push(...entries);
-      messages.set(sessionId, existing);
-    }
-  }
+    },
+  );
   return messages;
 }
 

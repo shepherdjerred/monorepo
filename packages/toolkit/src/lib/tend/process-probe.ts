@@ -345,6 +345,27 @@ export async function snapshotOsProcesses(options: {
     : new Map();
 }
 
+const WinSingleStartSchema = z.object({
+  CreationDate: z.string().min(1),
+});
+
+export function parseWindowsSingleProcessStart(
+  stdout: string,
+): string | undefined {
+  const trimmed = stdout.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+  const parsed = WinSingleStartSchema.safeParse(rawJson);
+  return parsed.success ? parsed.data.CreationDate : undefined;
+}
+
 export async function readSingleProcessStart(
   pid: number,
   options: {
@@ -360,12 +381,13 @@ export async function readSingleProcessStart(
         "powershell",
         "-NoProfile",
         "-Command",
-        `(Get-CimInstance Win32_Process -Filter "ProcessId = ${String(pid)}").CreationDate`,
+        `Get-CimInstance Win32_Process -Filter "ProcessId = ${String(pid)}" | Select-Object CreationDate | ConvertTo-Json -Compress`,
       ],
       { timeoutMs: 4000 },
     );
-    const trimmed = res.stdout.trim();
-    return res.exitCode === 0 && trimmed.length > 0 ? trimmed : undefined;
+    return res.exitCode === 0
+      ? parseWindowsSingleProcessStart(res.stdout)
+      : undefined;
   }
   const res = await runner(["ps", "-o", "lstart=", "-p", String(pid)], {
     env: { TZ: "UTC", LC_ALL: "C" },

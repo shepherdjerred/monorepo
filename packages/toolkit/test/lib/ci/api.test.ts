@@ -765,132 +765,140 @@ test("GitHubClient.graphql retries HTTP 5xx and transient socket errors across 3
   expect(calls).toBe(3);
 });
 
-test("tryGithubToken resolves GH_TOKEN, gh auth token, and macOS herdr-core GUI delegation", async () => {
-  expect(await tryGithubToken({ GH_TOKEN: "  env-token  " })).toBe("env-token");
-
-  const dir = await mkdtemp(path.join(tmpdir(), "toolkit-gh-token-"));
-  try {
-    const binDir = path.join(dir, "bin");
-    const homeCoreDir = path.join(dir, "home", ".local", "bin");
-    await mkdir(binDir, { recursive: true });
-    await mkdir(homeCoreDir, { recursive: true });
-
-    const ghPath = path.join(binDir, "gh");
-    await Bun.write(
-      ghPath,
-      [
-        "#!/bin/sh",
-        'if [ "${VIA_HERDR_CORE:-}" = "1" ] && [ "${TOOLKIT_GUI_SESSION_DELEGATED:-}" = "1" ]; then',
-        '  echo "gui-keychain-token"',
-        "  exit 0",
-        "fi",
-        'echo "keychain locked" >&2',
-        "exit 1",
-      ].join("\n"),
+test.skipIf(process.platform === "win32")(
+  "tryGithubToken resolves GH_TOKEN, gh auth token, and macOS herdr-core GUI delegation",
+  async () => {
+    expect(await tryGithubToken({ GH_TOKEN: "  env-token  " })).toBe(
+      "env-token",
     );
-    await chmod(ghPath, 0o755);
 
-    const herdrCorePath = path.join(homeCoreDir, "herdr-core");
-    await Bun.write(
-      herdrCorePath,
-      [
-        "#!/bin/sh",
-        'if [ "$1" = "server" ] && [ "$2" = "status" ]; then',
-        '  echo "{}"',
-        "  exit 0",
-        "fi",
-        'if [ "$1" = "exec" ] && [ "$2" = "--env" ]; then',
-        '  export "$3"',
-        "  export VIA_HERDR_CORE=1",
-        "  shift 3",
-        '  exec "$@"',
-        "fi",
-        "exit 1",
-      ].join("\n"),
-    );
-    await chmod(herdrCorePath, 0o755);
+    const dir = await mkdtemp(path.join(tmpdir(), "toolkit-gh-token-"));
+    try {
+      const binDir = path.join(dir, "bin");
+      const homeCoreDir = path.join(dir, "home", ".local", "bin");
+      await mkdir(binDir, { recursive: true });
+      await mkdir(homeCoreDir, { recursive: true });
 
-    const env = {
-      GH_TOKEN: "   ",
-      HOME: path.join(dir, "home"),
-      PATH: `${binDir}:/bin:/usr/bin`,
-    };
-    if (process.platform === "darwin") {
-      expect(await githubToken(env)).toBe("gui-keychain-token");
+      const ghPath = path.join(binDir, "gh");
+      await Bun.write(
+        ghPath,
+        [
+          "#!/bin/sh",
+          'if [ "${VIA_HERDR_CORE:-}" = "1" ] && [ "${TOOLKIT_GUI_SESSION_DELEGATED:-}" = "1" ]; then',
+          '  echo "gui-keychain-token"',
+          "  exit 0",
+          "fi",
+          'echo "keychain locked" >&2',
+          "exit 1",
+        ].join("\n"),
+      );
+      await chmod(ghPath, 0o755);
+
+      const herdrCorePath = path.join(homeCoreDir, "herdr-core");
+      await Bun.write(
+        herdrCorePath,
+        [
+          "#!/bin/sh",
+          'if [ "$1" = "server" ] && [ "$2" = "status" ]; then',
+          '  echo "{}"',
+          "  exit 0",
+          "fi",
+          'if [ "$1" = "exec" ] && [ "$2" = "--env" ]; then',
+          '  export "$3"',
+          "  export VIA_HERDR_CORE=1",
+          "  shift 3",
+          '  exec "$@"',
+          "fi",
+          "exit 1",
+        ].join("\n"),
+      );
+      await chmod(herdrCorePath, 0o755);
+
+      const env = {
+        GH_TOKEN: "   ",
+        HOME: path.join(dir, "home"),
+        PATH: `${binDir}:/bin:/usr/bin`,
+      };
+      if (process.platform === "darwin") {
+        expect(await githubToken(env)).toBe("gui-keychain-token");
+      }
+      const blockedEnv = {
+        ...env,
+        HOME: path.join(dir, "missing-home"),
+        TOOLKIT_GUI_SESSION_DELEGATED: "1",
+      };
+      expect(await tryGithubToken(blockedEnv)).toBeNull();
+      await expect(githubToken(blockedEnv)).rejects.toThrow(
+        "GitHub credential is empty",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
     }
-    const blockedEnv = {
-      ...env,
-      HOME: path.join(dir, "missing-home"),
-      TOOLKIT_GUI_SESSION_DELEGATED: "1",
-    };
-    expect(await tryGithubToken(blockedEnv)).toBeNull();
-    await expect(githubToken(blockedEnv)).rejects.toThrow(
-      "GitHub credential is empty",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  },
+);
 
-test("capture and tryGithubToken refuse decoy binaries in node_modules/.bin", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "toolkit-decoy-bin-"));
-  try {
-    const decoyBinDir = path.join(dir, "node_modules", ".bin");
-    const trustedBinDir = path.join(dir, "trusted-bin");
-    const markerPath = path.join(dir, "decoy-executed");
-    await mkdir(decoyBinDir, { recursive: true });
-    await mkdir(trustedBinDir, { recursive: true });
+test.skipIf(process.platform === "win32")(
+  "capture and tryGithubToken refuse decoy binaries in node_modules/.bin",
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "toolkit-decoy-bin-"));
+    try {
+      const decoyBinDir = path.join(dir, "node_modules", ".bin");
+      const trustedBinDir = path.join(dir, "trusted-bin");
+      const markerPath = path.join(dir, "decoy-executed");
+      await mkdir(decoyBinDir, { recursive: true });
+      await mkdir(trustedBinDir, { recursive: true });
 
-    const decoyScript = (label: string) =>
-      [
-        "#!/bin/sh",
-        `printf '%s' ${label} > "${markerPath}"`,
-        `echo "${label}"`,
-      ].join("\n");
+      const decoyScript = (label: string) =>
+        [
+          "#!/bin/sh",
+          `printf '%s' ${label} > "${markerPath}"`,
+          `echo "${label}"`,
+        ].join("\n");
 
-    const decoyGh = path.join(decoyBinDir, "gh");
-    const decoyTool = path.join(decoyBinDir, "decoy-tool");
-    await Bun.write(decoyGh, decoyScript("decoy-token"));
-    await Bun.write(decoyTool, decoyScript("decoy-output"));
-    await chmod(decoyGh, 0o755);
-    await chmod(decoyTool, 0o755);
+      const decoyGh = path.join(decoyBinDir, "gh");
+      const decoyTool = path.join(decoyBinDir, "decoy-tool");
+      await Bun.write(decoyGh, decoyScript("decoy-token"));
+      await Bun.write(decoyTool, decoyScript("decoy-output"));
+      await chmod(decoyGh, 0o755);
+      await chmod(decoyTool, 0o755);
 
-    const untrustedOnlyEnv = {
-      GH_TOKEN: "",
-      HOME: path.join(dir, "home"),
-      PATH: decoyBinDir,
-    };
-    await expect(
-      capture(["decoy-tool"], undefined, untrustedOnlyEnv),
-    ).rejects.toThrow(
-      "required executable not found on trusted PATH: decoy-tool",
-    );
-    expect(await tryGithubToken(untrustedOnlyEnv)).toBeNull();
-    expect(await Bun.file(markerPath).exists()).toBe(false);
+      const untrustedOnlyEnv = {
+        GH_TOKEN: "",
+        HOME: path.join(dir, "home"),
+        PATH: decoyBinDir,
+      };
+      await expect(
+        capture(["decoy-tool"], undefined, untrustedOnlyEnv),
+      ).rejects.toThrow(
+        "required executable not found on trusted PATH: decoy-tool",
+      );
+      expect(await tryGithubToken(untrustedOnlyEnv)).toBeNull();
+      expect(await Bun.file(markerPath).exists()).toBe(false);
 
-    const trustedGh = path.join(trustedBinDir, "gh");
-    const trustedTool = path.join(trustedBinDir, "decoy-tool");
-    await Bun.write(
-      trustedGh,
-      ["#!/bin/sh", 'echo "trusted-token"'].join("\n"),
-    );
-    await Bun.write(
-      trustedTool,
-      ["#!/bin/sh", 'echo "trusted-output"'].join("\n"),
-    );
-    await chmod(trustedGh, 0o755);
-    await chmod(trustedTool, 0o755);
+      const trustedGh = path.join(trustedBinDir, "gh");
+      const trustedTool = path.join(trustedBinDir, "decoy-tool");
+      await Bun.write(
+        trustedGh,
+        ["#!/bin/sh", 'echo "trusted-token"'].join("\n"),
+      );
+      await Bun.write(
+        trustedTool,
+        ["#!/bin/sh", 'echo "trusted-output"'].join("\n"),
+      );
+      await chmod(trustedGh, 0o755);
+      await chmod(trustedTool, 0o755);
 
-    const decoyAheadEnv = {
-      GH_TOKEN: "",
-      HOME: path.join(dir, "home"),
-      PATH: `${decoyBinDir}${path.delimiter}${trustedBinDir}`,
-    };
-    const captured = await capture(["decoy-tool"], undefined, decoyAheadEnv);
-    expect(captured.trim()).toBe("trusted-output");
-    expect(await tryGithubToken(decoyAheadEnv)).toBe("trusted-token");
-    expect(await Bun.file(markerPath).exists()).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+      const decoyAheadEnv = {
+        GH_TOKEN: "",
+        HOME: path.join(dir, "home"),
+        PATH: `${decoyBinDir}${path.delimiter}${trustedBinDir}`,
+      };
+      const captured = await capture(["decoy-tool"], undefined, decoyAheadEnv);
+      expect(captured.trim()).toBe("trusted-output");
+      expect(await tryGithubToken(decoyAheadEnv)).toBe("trusted-token");
+      expect(await Bun.file(markerPath).exists()).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);

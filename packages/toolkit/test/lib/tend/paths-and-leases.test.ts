@@ -27,6 +27,9 @@ import {
   parseLsofCwdOutput,
   parsePosixPsOutput,
   parseWindowsCimOutput,
+  processStartsMatch,
+  readSingleProcessStart,
+  snapshotOsProcesses,
 } from "#lib/tend/process-probe.ts";
 import type { OsProcessEntry } from "#lib/tend/types.ts";
 
@@ -156,6 +159,78 @@ describe("process snapshot parsers", () => {
     );
     expect(winProcs.get(900)?.elapsedSeconds).toBe(600);
   });
+
+  it("parses Windows single-process CreationDate JSON identically to snapshotOsProcesses", async () => {
+    const commands: (readonly string[])[] = [];
+    const singleStart = await readSingleProcessStart(900, {
+      platform: "win32",
+      runner: (argv) => {
+        commands.push(argv);
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: '{"CreationDate":"/Date(1700000000000)/"}\r\n',
+          stderr: "",
+        });
+      },
+    });
+    expect(commands[0]).toEqual([
+      "powershell",
+      "-NoProfile",
+      "-Command",
+      'Get-CimInstance Win32_Process -Filter "ProcessId = 900" | Select-Object CreationDate | ConvertTo-Json -Compress',
+    ]);
+    const snapshot = await snapshotOsProcesses({
+      platform: "win32",
+      nowMs: 1_700_000_600_000,
+      runner: () =>
+        Promise.resolve({
+          exitCode: 0,
+          stdout: JSON.stringify([
+            {
+              ProcessId: 900,
+              ParentProcessId: 4,
+              CreationDate: "/Date(1700000000000)/",
+              Name: "bun.exe",
+              CommandLine: "bun.exe run dev",
+            },
+          ]),
+          stderr: "",
+        }),
+    });
+    expect(singleStart).toBe("/Date(1700000000000)/");
+    expect(
+      processStartsMatch(
+        singleStart ?? "",
+        snapshot.get(900)?.processStart ?? "",
+      ),
+    ).toBe(true);
+
+    // Empty, non-JSON, or empty CreationDate payloads return undefined cleanly.
+    for (const badStdout of ["", "   ", "not-json", '{"CreationDate":""}']) {
+      expect(
+        await readSingleProcessStart(900, {
+          platform: "win32",
+          runner: () =>
+            Promise.resolve({ exitCode: 0, stdout: badStdout, stderr: "" }),
+        }),
+      ).toBeUndefined();
+    }
+  });
+
+  it.runIf(process.platform === "win32")(
+    "round-trips live Windows process CreationDate between snapshotOsProcesses and readSingleProcessStart",
+    async () => {
+      const [snapshot, single] = await Promise.all([
+        snapshotOsProcesses({ platform: "win32" }),
+        readSingleProcessStart(process.pid, { platform: "win32" }),
+      ]);
+      const snapStart = snapshot.get(process.pid)?.processStart;
+      expect(snapStart).toMatch(/^\/Date\(\d+\)\/$/u);
+      expect(single).toBe(snapStart);
+      expect(processStartsMatch(single ?? "", snapStart ?? "")).toBe(true);
+    },
+    15_000,
+  );
 });
 
 describe("lease lifecycle and classification", () => {

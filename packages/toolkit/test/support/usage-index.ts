@@ -145,7 +145,12 @@ export async function usageFixture(
     close: async () => {
       store.close();
       index.close();
-      await rm(home, { recursive: true, force: true });
+      await rm(home, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 50,
+      });
     },
   };
 }

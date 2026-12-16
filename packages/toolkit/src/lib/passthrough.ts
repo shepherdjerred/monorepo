@@ -7,64 +7,19 @@ import {
 } from "./argocd-options.ts";
 import { isArgoHelpCommand } from "./argocd-metadata.ts";
 import { defaultGrafanaOrigin, hasNonAgentGcxOutput } from "./gcx-options.ts";
-import { isAgentEnvironment } from "./tracker/actor.ts";
-
-export const PASSTHROUGH_COMMANDS = [
-  "gh",
-  "woodpecker",
-  "git-spice",
-  "spice",
-  "grafana",
-  "prom",
-  "loki",
-  "tempo",
-  "temporal",
-  "argocd",
-  "cf",
-  "tailscale",
-] as const;
-
-type DefaultArgument = {
-  readonly args: readonly string[];
-  readonly overrideFlags: readonly string[];
-  readonly overrideEnvironment?: readonly string[] | undefined;
-  readonly skipWhenFirstArgumentIs?: readonly string[] | undefined;
-  readonly whenEnvironment?:
-    | ((env: Record<string, string | undefined>) => boolean)
-    | undefined;
-  readonly position?: "prepend" | "append" | undefined;
-};
-
-type DefaultEnvironment = {
-  readonly name: string;
-  readonly value:
-    | string
-    | ((env: Record<string, string | undefined>) => string);
-  readonly overrideFlags?: readonly string[] | undefined;
-  readonly whenArgs?: ((args: readonly string[]) => boolean) | undefined;
-};
-
-/** Expose a brokered credential to the vendor CLI under its own spelling. */
-type CredentialEnvironment = {
-  /** The variable the vendor binary reads. */
-  readonly name: string;
-  /** The registered credential that supplies it. */
-  readonly from: string;
-};
-
-export type PassthroughSpec = {
-  readonly executable: string;
-  readonly prefixArgs?: readonly string[] | undefined;
-  readonly defaultArgs?: readonly DefaultArgument[] | undefined;
-  readonly defaultEnvironment?: readonly DefaultEnvironment[] | undefined;
-  readonly credentialEnvironment?: readonly CredentialEnvironment[] | undefined;
-};
-
-export type PassthroughInvocation = {
-  readonly executable: string;
-  readonly args: readonly string[];
-  readonly env: Record<string, string | undefined>;
-};
+import { createPassthroughRegistry } from "./passthrough/registry.ts";
+import type {
+  DefaultArgument,
+  DefaultEnvironment,
+  PassthroughSpec,
+} from "./passthrough/types.ts";
+import {
+  defaultMiseWhich,
+  hasMultilineArg,
+  isBatchShimPath,
+  unwrapWindowsBatchShim,
+  type MiseWhichRunner,
+} from "./passthrough/windows.ts";
 
 /**
  * gcx reads its server and token from runtime overrides, so no context or token
@@ -95,101 +50,14 @@ function gcxSpec(prefixArgs?: readonly string[]): PassthroughSpec {
   };
 }
 
-const GIT_SPICE_SPEC: PassthroughSpec = {
-  executable: "git-spice",
-  defaultArgs: [
-    {
-      args: ["--no-prompt"],
-      overrideFlags: ["--prompt", "--no-prompt"],
-      skipWhenFirstArgumentIs: [
-        "--help",
-        "-h",
-        "--version",
-        "version",
-        "auth",
-        "shell",
-      ],
-      whenEnvironment: isAgentEnvironment,
-      // git-spice expands shorthands (`bc`, `bs`, `rs`, `rbc`, `bm`) only when
-      // they appear as argv[1]; appending `--no-prompt` before `--` preserves
-      // shorthand expansion while still disabling interactive prompts.
-      position: "append",
-    },
-  ],
-};
+const PASSTHROUGH_REGISTRY = createPassthroughRegistry(gcxSpec);
 
-export const PASSTHROUGH_REGISTRY: ReadonlyMap<string, PassthroughSpec> =
-  new Map([
-    [
-      "gh",
-      {
-        executable: "gh",
-        defaultEnvironment: [
-          {
-            name: "GH_REPO",
-            value: "shepherdjerred/monorepo",
-            overrideFlags: ["--repo", "-R"],
-          },
-        ],
-      },
-    ],
-    // WOODPECKER_TOKEN stays operator-provided, but the server address is not
-    // a secret and is the same every time. Defaulting it also disarms a real
-    // trap: upstream uses WOODPECKER_SERVER for the AGENT's gRPC endpoint and
-    // for the CLI's HTTP address, so an environment carrying the gRPC value
-    // for the agent would silently point the CLI at the wrong port. This
-    // repository keeps the HTTP origin under WOODPECKER_URL and hands the CLI
-    // its own value here.
-    [
-      "woodpecker",
-      {
-        executable: "woodpecker-cli",
-        defaultEnvironment: [
-          {
-            name: "WOODPECKER_SERVER",
-            value: "https://woodpecker.sjer.red",
-            overrideFlags: ["--server"],
-          },
-        ],
-      },
-    ],
-    ["git-spice", GIT_SPICE_SPEC],
-    ["spice", GIT_SPICE_SPEC],
-    ["grafana", gcxSpec()],
-    ["prom", gcxSpec(["metrics"])],
-    ["loki", gcxSpec(["logs"])],
-    ["tempo", gcxSpec(["traces"])],
-    [
-      "temporal",
-      {
-        executable: "temporal",
-        defaultArgs: [
-          {
-            args: ["--profile", "homelab"],
-            overrideFlags: ["--profile"],
-            overrideEnvironment: ["TEMPORAL_ADDRESS"],
-            skipWhenFirstArgumentIs: ["--help", "-h", "--version", "-v"],
-          },
-        ],
-      },
-    ],
-    [
-      "argocd",
-      {
-        executable: "argocd",
-        defaultArgs: [{ args: ["--grpc-web"], overrideFlags: ["--grpc-web"] }],
-        defaultEnvironment: [
-          {
-            name: "ARGOCD_SERVER",
-            value: "argocd.tailnet-1a49.ts.net",
-            overrideFlags: ["--server"],
-          },
-        ],
-      },
-    ],
-    ["cf", { executable: "cf" }],
-    ["tailscale", { executable: "tailscale" }],
-  ]);
+export type PassthroughInvocation = {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly env: Record<string, string | undefined>;
+  readonly resolvedExecutable?: string | undefined;
+};
 
 function argsBeforeBoundary(args: readonly string[]): readonly string[] {
   const boundary = args.indexOf("--");
@@ -418,6 +286,57 @@ function resolveExecutable(invocation: PassthroughInvocation): string | null {
   );
 }
 
+export type ResolvePassthroughExecutableOptions = {
+  readonly cwd?: string | undefined;
+  readonly platform?: NodeJS.Platform | undefined;
+  readonly runMiseWhich?: MiseWhichRunner | undefined;
+};
+
+/**
+ * Resolve the native executable path for a passthrough invocation.
+ *
+ * On Windows, `lookupExecutable` often lands on a `mise` `.cmd`/`.bat` shim,
+ * which invokes `cmd.exe` and truncates multiline arguments (e.g. PR bodies) at
+ * the first newline. Unwrap `mise` shims via `mise which <executable>` on the
+ * trusted search path (honoring `cwd`) so callers spawn the native `.exe`
+ * directly.
+ */
+export async function resolvePassthroughExecutable(
+  invocation: PassthroughInvocation,
+  options: ResolvePassthroughExecutableOptions = {},
+): Promise<string | null> {
+  if (invocation.resolvedExecutable !== undefined) {
+    return invocation.resolvedExecutable;
+  }
+  const found = resolveExecutable(invocation);
+  if (found === null) {
+    return null;
+  }
+  const platform = options.platform ?? process.platform;
+  if (platform !== "win32") {
+    return found;
+  }
+  const effectiveHome = invocation.env["HOME"] ?? Bun.env["HOME"];
+  return unwrapWindowsBatchShim({
+    found,
+    executable: invocation.executable,
+    env: invocation.env,
+    cwd: options.cwd,
+    lookupMise: () =>
+      lookupExecutable("mise", invocation.env["PATH"], effectiveHome),
+    runMiseWhich:
+      options.runMiseWhich ??
+      ((misePath, executable, cwd, env) =>
+        defaultMiseWhich({
+          misePath,
+          executable,
+          cwd,
+          env,
+          sanitizePath: withoutShimDirectories,
+        })),
+  });
+}
+
 /**
  * Created in-process: the forwarded PATH belongs to the caller and need not
  * contain coreutils.
@@ -468,7 +387,7 @@ async function nativeEnvironment(invocation: PassthroughInvocation) {
 export async function runPassthrough(
   invocation: PassthroughInvocation,
 ): Promise<number> {
-  const executable = resolveExecutable(invocation);
+  const executable = await resolvePassthroughExecutable(invocation);
   if (executable === null) {
     console.error(
       `toolkit: required executable not found: ${invocation.executable}`,
@@ -479,7 +398,9 @@ export async function runPassthrough(
   // Windows has no execve; inherited console handles deliver console signals
   // to the child, and the CLI exits with the child's status.
   if (process.platform === "win32") {
-    return spawnPassthroughInvocation(invocation);
+    return spawnPassthroughInvocation(invocation, {
+      resolvedExecutable: executable,
+    });
   }
 
   if (process.execve === undefined) {
@@ -508,12 +429,30 @@ export async function spawnPassthroughInvocation(
     stdoutToStderr?: boolean | undefined;
     signal?: AbortSignal | undefined;
     stdin?: "inherit" | "ignore" | undefined;
+    resolvedExecutable?: string | undefined;
+    platform?: NodeJS.Platform | undefined;
   } = {},
 ): Promise<number> {
-  const executable = resolveExecutable(invocation);
+  const platform = options.platform ?? process.platform;
+  const executable =
+    options.resolvedExecutable ??
+    invocation.resolvedExecutable ??
+    (await resolvePassthroughExecutable(invocation, {
+      cwd: options.cwd,
+      platform,
+    }));
   if (executable === null) {
     throw new Error(
       `toolkit: required executable not found: ${invocation.executable}`,
+    );
+  }
+  if (
+    platform === "win32" &&
+    isBatchShimPath(executable) &&
+    hasMultilineArg(invocation.args)
+  ) {
+    throw new Error(
+      `toolkit: cannot pass multiline argument through Windows batch shim ${executable}; install the native executable or configure mise so it resolves directly`,
     );
   }
   const child = Bun.spawn([executable, ...invocation.args], {

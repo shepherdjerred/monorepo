@@ -383,12 +383,14 @@ describe("history index rebuilds", () => {
     );
     index.close();
 
-    const directoryInfo = await stat(paths.historyDir);
-    const indexInfo = await stat(paths.indexDb);
-    const directoryMode = directoryInfo.mode & 0o777;
-    const indexMode = indexInfo.mode & 0o777;
-    expect(directoryMode).toBe(0o700);
-    expect(indexMode).toBe(0o600);
+    if (process.platform !== "win32") {
+      const directoryInfo = await stat(paths.historyDir);
+      const indexInfo = await stat(paths.indexDb);
+      const directoryMode = directoryInfo.mode & 0o777;
+      const indexMode = indexInfo.mode & 0o777;
+      expect(directoryMode).toBe(0o700);
+      expect(indexMode).toBe(0o600);
+    }
   });
 
   test("preserves the older index when an atomic schema rebuild fails", async () => {

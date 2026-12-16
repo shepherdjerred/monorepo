@@ -69,23 +69,29 @@ function copyProjectionRows(options: {
   readonly bindings: readonly SQLQueryBindings[];
 }): void {
   const statement = options.source.query(options.query);
-  for (const row of statement.iterate(...options.bindings)) {
-    const record = ProjectionRowSchema.parse(row);
-    const columns = Object.keys(record);
-    const names = columns.map((column) => `"${column.replaceAll('"', '""')}"`);
-    const values = columns.map((column) => {
-      const value = record[column];
-      if (value === undefined) {
-        throw new Error(`SQLite omitted ${options.table}.${column}`);
-      }
-      return value;
-    });
-    options.projected.run(
-      `INSERT INTO ${options.table} (${names.join(", ")}) VALUES (${values
-        .map(() => "?")
-        .join(", ")})`,
-      ...values,
-    );
+  try {
+    for (const row of statement.iterate(...options.bindings)) {
+      const record = ProjectionRowSchema.parse(row);
+      const columns = Object.keys(record);
+      const names = columns.map(
+        (column) => `"${column.replaceAll('"', '""')}"`,
+      );
+      const values = columns.map((column) => {
+        const value = record[column];
+        if (value === undefined) {
+          throw new Error(`SQLite omitted ${options.table}.${column}`);
+        }
+        return value;
+      });
+      options.projected.run(
+        `INSERT INTO ${options.table} (${names.join(", ")}) VALUES (${values
+          .map(() => "?")
+          .join(", ")})`,
+        ...values,
+      );
+    }
+  } finally {
+    statement.finalize();
   }
 }
 

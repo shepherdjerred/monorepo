@@ -7,9 +7,11 @@ import { z } from "zod";
 import {
   BUDGET_FLOOR,
   DiskStore,
+  isTransientLockError,
   nextPeriodicRead,
   RateLimitLedger,
   RESUME_SPREAD_MS,
+  StoreResponseCache,
   type RateLimitBucket,
 } from "#lib/ci/github/budget.ts";
 import { GitHubClient, REPOSITORY } from "#lib/ci/github.ts";
@@ -110,6 +112,136 @@ describe("shared store", () => {
     const store = new DiskStore(directory);
     await store.write("key", 1);
     await expect(store.read("key", z.string())).rejects.toThrow();
+  });
+
+  test("retries transient lock errors on write with 10..160ms backoff and unlinks temporary on exhaustion", async () => {
+    const { rename, unlink } = await import("node:fs/promises");
+    const sleeps: number[] = [];
+    let attempts = 0;
+    const store = new DiskStore(directory, Date.now, {
+      sleep: (ms) => {
+        sleeps.push(ms);
+        return Promise.resolve();
+      },
+      rename: async (from, to) => {
+        attempts += 1;
+        if (attempts <= 6) {
+          const code =
+            attempts % 3 === 1
+              ? "EPERM"
+              : attempts % 3 === 2
+                ? "EACCES"
+                : "EBUSY";
+          throw Object.assign(new Error(`${code}: locked`), { code });
+        }
+        await rename(from, to);
+      },
+    });
+    await store.write("retry-ok", { ok: true });
+    expect(attempts).toBe(7);
+    expect(sleeps).toEqual([10, 20, 40, 80, 160, 160]);
+    expect(await store.read("retry-ok", z.object({ ok: z.boolean() }))).toEqual(
+      { ok: true },
+    );
+
+    const unlinked: string[] = [];
+    const exhausted = new DiskStore(directory, Date.now, {
+      sleep: () => Promise.resolve(),
+      rename: () =>
+        Promise.reject(
+          Object.assign(new Error("EPERM: locked"), { code: "EPERM" }),
+        ),
+      unlink: async (target) => {
+        unlinked.push(String(target));
+        await unlink(target);
+      },
+    });
+    await expect(exhausted.write("retry-fail", { ok: false })).rejects.toThrow(
+      /EPERM/,
+    );
+    expect(unlinked).toHaveLength(1);
+    const names = await readdir(directory);
+    expect(names.some((name) => name.endsWith(".tmp"))).toBe(false);
+  });
+
+  test("StoreResponseCache.set ignores exhausted transient lock errors while read retries and keeps schema errors fatal", async () => {
+    let readAttempts = 0;
+    const retryReader = new DiskStore(directory, Date.now, {
+      sleep: () => Promise.resolve(),
+      readText: () => {
+        readAttempts += 1;
+        if (readAttempts < 3) {
+          return Promise.reject(
+            Object.assign(new Error("EBUSY: locked"), { code: "EBUSY" }),
+          );
+        }
+        return Promise.resolve(JSON.stringify({ key: "k", value: 42 }));
+      },
+    });
+    expect(await retryReader.read("k", z.number())).toBe(42);
+    expect(readAttempts).toBe(3);
+
+    const alwaysLocked = new DiskStore(directory, Date.now, {
+      sleep: () => Promise.resolve(),
+      rename: () =>
+        Promise.reject(
+          Object.assign(new Error("EACCES: locked"), { code: "EACCES" }),
+        ),
+    });
+    const cache = new StoreResponseCache(alwaysLocked);
+    await expect(
+      cache.set("https://api.github.com/test", {
+        etag: '"1"',
+        body: "{}",
+        headers: [],
+      }),
+    ).resolves.toBeUndefined();
+    expect(isTransientLockError({ code: "EPERM" })).toBe(true);
+    expect(isTransientLockError({ code: "ENOENT" })).toBe(false);
+  });
+
+  test("#acquire treats EPERM/EACCES from mkdir like EEXIST and prune skips dirs and transient locks", async () => {
+    const { mkdir: realMkdir, unlink: realUnlink } =
+      await import("node:fs/promises");
+    let lockAttempts = 0;
+    const store = new DiskStore(directory, Date.now, {
+      sleep: () => Promise.resolve(),
+      mkdir: async (target, opts) => {
+        if (target.endsWith(".lock")) {
+          lockAttempts += 1;
+          if (lockAttempts === 1) {
+            throw Object.assign(new Error("EPERM: lock dir"), {
+              code: "EPERM",
+            });
+          }
+          if (lockAttempts === 2) {
+            throw Object.assign(new Error("EACCES: lock dir"), {
+              code: "EACCES",
+            });
+          }
+        }
+        return realMkdir(target, opts);
+      },
+    });
+    await store.update("k", z.number(), increment);
+    expect(await store.read("k", z.number())).toBe(1);
+    expect(lockAttempts).toBe(3);
+
+    const now = Date.now();
+    await mkdir(path.join(directory, "subdir.lock"));
+    const pruneStore = new DiskStore(
+      directory,
+      () => now + 5 * 24 * 60 * 60_000,
+      {
+        unlink: async (target) => {
+          if (String(target).endsWith(".json")) {
+            throw Object.assign(new Error("EBUSY: locked"), { code: "EBUSY" });
+          }
+          await realUnlink(target);
+        },
+      },
+    );
+    await expect(pruneStore.prune()).resolves.toBeUndefined();
   });
 });
 

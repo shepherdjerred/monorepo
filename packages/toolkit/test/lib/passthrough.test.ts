@@ -336,7 +336,7 @@ async function runToolkit(
   return { code, signalCode: child.signalCode, stdout, stderr };
 }
 
-describe("passthrough subprocess", () => {
+describe.skipIf(process.platform === "win32")("passthrough subprocess", () => {
   test.each([
     ["--help"],
     ["-h"],
@@ -514,12 +514,14 @@ setInterval(() => {}, 1000);
   );
 });
 
-test("hides the native token default while preserving authentication, options, streams and exit", async () => {
-  const directory = await fakePath();
-  await writeExecutable(
-    directory,
-    "argocd",
-    `#!${process.execPath}
+test.skipIf(process.platform === "win32")(
+  "hides the native token default while preserving authentication, options, streams and exit",
+  async () => {
+    const directory = await fakePath();
+    await writeExecutable(
+      directory,
+      "argocd",
+      `#!${process.execPath}
 const token = process.env.ARGOCD_AUTH_TOKEN;
 if (!token) throw new Error("Authentication was lost");
 const input = await Bun.stdin.text();
@@ -527,78 +529,92 @@ await Bun.stdout.write("stdout:" + process.env.ARGOCD_OPTS + ":" + input);
 console.error("stderr:preserved");
 process.exit(23);
 `,
-  );
-  const result = await runToolkit(
-    directory,
-    ["argocd", "app", "get", "--invalid"],
-    "input\n",
-    {
-      extraEnv: {
-        ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
-        ARGOCD_OPTS: "--loglevel debug",
+    );
+    const result = await runToolkit(
+      directory,
+      ["argocd", "app", "get", "--invalid"],
+      "input\n",
+      {
+        extraEnv: {
+          ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
+          ARGOCD_OPTS: "--loglevel debug",
+        },
       },
-    },
-  );
-  expect(result.code).toBe(23);
-  expect(result.stdout).toBe('stdout:--auth-token "" --loglevel debug:input\n');
-  expect(result.stderr).toBe("stderr:preserved\n");
-});
-test("library Argo passthrough protects help defaults and returns a signal exit without terminating its caller", async () => {
-  const directory = await fakePath();
-  await writeExecutable(
-    directory,
-    "argocd",
-    '#!/bin/sh\nprintf "%s" "$ARGOCD_OPTS"\nkill -TERM $$\n',
-  );
-  const runner = path.join(directory, "library.ts");
-  const module = path.resolve(import.meta.dir, "../../src/lib/passthrough.ts");
-  await Bun.write(
-    runner,
-    `import { spawnPassthroughInvocation } from ${JSON.stringify(module)};
+    );
+    expect(result.code).toBe(23);
+    expect(result.stdout).toBe(
+      'stdout:--auth-token "" --loglevel debug:input\n',
+    );
+    expect(result.stderr).toBe("stderr:preserved\n");
+  },
+);
+test.skipIf(process.platform === "win32")(
+  "library Argo passthrough protects help defaults and returns a signal exit without terminating its caller",
+  async () => {
+    const directory = await fakePath();
+    await writeExecutable(
+      directory,
+      "argocd",
+      '#!/bin/sh\nprintf "%s" "$ARGOCD_OPTS"\nkill -TERM $$\n',
+    );
+    const runner = path.join(directory, "library.ts");
+    const module = path.resolve(
+      import.meta.dir,
+      "../../src/lib/passthrough.ts",
+    );
+    await Bun.write(
+      runner,
+      `import { spawnPassthroughInvocation } from ${JSON.stringify(module)};
 const code = await spawnPassthroughInvocation({executable:"argocd",args:["app","list"],env:Bun.env});
 console.log("library returned:" + code);
 `,
-  );
-  const child = Bun.spawn([process.execPath, runner], {
-    env: {
-      ...Bun.env,
-      PATH: `${directory}:/usr/bin:/bin`,
-      ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  expect(code).toBe(0);
-  expect(stdout).toBe('--auth-token ""library returned:143\n');
-  expect(stderr).toBe("");
-});
+    );
+    const child = Bun.spawn([process.execPath, runner], {
+      env: {
+        ...Bun.env,
+        PATH: `${directory}:/usr/bin:/bin`,
+        ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    expect(code).toBe(0);
+    expect(stdout).toBe('--auth-token ""library returned:143\n');
+    expect(stderr).toBe("");
+  },
+);
 
-test("library passthrough terminates its child when the caller cancels", async () => {
-  const directory = await fakePath();
-  await writeExecutable(directory, "git-spice", "#!/bin/sh\nexec sleep 30\n");
-  const controller = new AbortController();
-  const started = Date.now();
-  setTimeout(() => {
-    controller.abort();
-  }, 200);
-  const code = await spawnPassthroughInvocation(
-    {
-      executable: "git-spice",
-      args: ["branch", "merge"],
-      env: { ...Bun.env, PATH: `${directory}:/usr/bin:/bin` },
-    },
-    { stdoutToStderr: true, signal: controller.signal },
-  );
-  expect(code).toBe(143);
-  expect(Date.now() - started).toBeLessThan(10_000);
-});
+test.skipIf(process.platform === "win32")(
+  "library passthrough terminates its child when the caller cancels",
+  async () => {
+    const directory = await fakePath();
+    await writeExecutable(directory, "git-spice", "#!/bin/sh\nexec sleep 30\n");
+    const controller = new AbortController();
+    const started = Date.now();
+    setTimeout(() => {
+      controller.abort();
+    }, 200);
+    const code = await spawnPassthroughInvocation(
+      {
+        executable: "git-spice",
+        args: ["branch", "merge"],
+        env: { ...Bun.env, PATH: `${directory}:/usr/bin:/bin` },
+      },
+      { stdoutToStderr: true, signal: controller.signal },
+    );
+    expect(code).toBe(143);
+    expect(Date.now() - started).toBeLessThan(10_000);
+  },
+);
 
-test.each(["--auth-token synthetic-secret", "--auth-token=synthetic-secret"])(
+test
+  .skipIf(process.platform === "win32")
+  .each(["--auth-token synthetic-secret", "--auth-token=synthetic-secret"])(
   "rejects token defaults in ARGOCD_OPTS without echoing credentials: %s",
   async (options) => {
     const directory = await fakePath();
@@ -625,33 +641,35 @@ test.each(["--auth-token synthetic-secret", "--auth-token=synthetic-secret"])(
   },
 );
 
-test("help cannot read a config-file token or a token passed on the command line", async () => {
-  const sentinel = "sentinel-argocd-help-token";
-  const home = await mkdtemp(path.join(tmpdir(), "toolkit-argocd-home-"));
-  temporaryDirectories.push(home);
-  const configDirectory = path.join(
-    home,
-    "Library",
-    "Application Support",
-    "argocd",
-  );
-  await mkdir(configDirectory, { recursive: true });
-  await Bun.write(
-    path.join(configDirectory, "config"),
-    `contexts:\n  current: {token: ${sentinel}}\n`,
-  );
-  await Bun.write(path.join(home, ".argocd"), `token: ${sentinel}\n`);
-  const xdg = path.join(home, ".config");
-  await mkdir(path.join(xdg, "argocd"), { recursive: true });
-  await Bun.write(path.join(xdg, "argocd", "config"), `token: ${sentinel}\n`);
-  const selected = path.join(home, "selected-config");
-  await Bun.write(selected, `token: ${sentinel}\n`);
+test.skipIf(process.platform === "win32")(
+  "help cannot read a config-file token or a token passed on the command line",
+  async () => {
+    const sentinel = "sentinel-argocd-help-token";
+    const home = await mkdtemp(path.join(tmpdir(), "toolkit-argocd-home-"));
+    temporaryDirectories.push(home);
+    const configDirectory = path.join(
+      home,
+      "Library",
+      "Application Support",
+      "argocd",
+    );
+    await mkdir(configDirectory, { recursive: true });
+    await Bun.write(
+      path.join(configDirectory, "config"),
+      `contexts:\n  current: {token: ${sentinel}}\n`,
+    );
+    await Bun.write(path.join(home, ".argocd"), `token: ${sentinel}\n`);
+    const xdg = path.join(home, ".config");
+    await mkdir(path.join(xdg, "argocd"), { recursive: true });
+    await Bun.write(path.join(xdg, "argocd", "config"), `token: ${sentinel}\n`);
+    const selected = path.join(home, "selected-config");
+    await Bun.write(selected, `token: ${sentinel}\n`);
 
-  const directory = await fakePath();
-  await writeExecutable(
-    directory,
-    "argocd",
-    `#!${process.execPath}
+    const directory = await fakePath();
+    await writeExecutable(
+      directory,
+      "argocd",
+      `#!${process.execPath}
 import { readFileSync } from "node:fs";
 const homes = [process.env.HOME, process.env.XDG_CONFIG_HOME];
 const candidates = [
@@ -675,76 +693,79 @@ console.log(JSON.stringify({
   found,
 }));
 `,
-  );
+    );
 
-  const help = await runToolkit(
-    directory,
-    [
+    const help = await runToolkit(
+      directory,
+      [
+        "argocd",
+        "--auth-token",
+        sentinel,
+        "--config",
+        selected,
+        "app",
+        "get",
+        "--help",
+      ],
+      "",
+      {
+        extraEnv: {
+          ARGOCD_AUTH_TOKEN: sentinel,
+          HOME: home,
+          XDG_CONFIG_HOME: xdg,
+        },
+      },
+    );
+    expect(help.code).toBe(0);
+    expect(help.stdout).not.toContain(sentinel);
+    expect(help.stderr).not.toContain(sentinel);
+    const reported = HelpReport.parse(JSON.parse(help.stdout));
+    expect(reported.token).toBe("");
+    expect(reported.args).not.toContain("--auth-token");
+    expect(reported.args).not.toContain("--config");
+    expect(reported.args).not.toContain(selected);
+    expect(reported.args).toContain("--help");
+    expect(reported.opts).toContain('--auth-token ""');
+    expect(reported.homes[0]).not.toBe(home);
+    expect(reported.homes[1]).toBe(reported.homes[0]);
+    expect(reported.found).toEqual(["missing", "missing", "missing"]);
+    if (reported.homes[0] !== undefined)
+      temporaryDirectories.push(reported.homes[0]);
+
+    const operational = await runToolkit(
+      directory,
+      ["argocd", "--auth-token", sentinel, "app", "list"],
+      "",
+      {
+        extraEnv: {
+          ARGOCD_AUTH_TOKEN: sentinel,
+          HOME: home,
+          XDG_CONFIG_HOME: xdg,
+        },
+      },
+    );
+    expect(operational.code).toBe(0);
+    const kept = HelpReport.pick({
+      args: true,
+      homes: true,
+      token: true,
+    }).parse(JSON.parse(operational.stdout));
+    expect(kept.token).toBe(sentinel);
+    expect(kept.args).toContain("--auth-token");
+    expect(kept.args).toContain(sentinel);
+    expect(kept.homes[0]).toBe(home);
+    expect(kept.homes[1]).toBe(xdg);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "authenticated Argo keeps terminal detection and waits for a negative confirmation",
+  async () => {
+    const directory = await fakePath();
+    await writeExecutable(
+      directory,
       "argocd",
-      "--auth-token",
-      sentinel,
-      "--config",
-      selected,
-      "app",
-      "get",
-      "--help",
-    ],
-    "",
-    {
-      extraEnv: {
-        ARGOCD_AUTH_TOKEN: sentinel,
-        HOME: home,
-        XDG_CONFIG_HOME: xdg,
-      },
-    },
-  );
-  expect(help.code).toBe(0);
-  expect(help.stdout).not.toContain(sentinel);
-  expect(help.stderr).not.toContain(sentinel);
-  const reported = HelpReport.parse(JSON.parse(help.stdout));
-  expect(reported.token).toBe("");
-  expect(reported.args).not.toContain("--auth-token");
-  expect(reported.args).not.toContain("--config");
-  expect(reported.args).not.toContain(selected);
-  expect(reported.args).toContain("--help");
-  expect(reported.opts).toContain('--auth-token ""');
-  expect(reported.homes[0]).not.toBe(home);
-  expect(reported.homes[1]).toBe(reported.homes[0]);
-  expect(reported.found).toEqual(["missing", "missing", "missing"]);
-  if (reported.homes[0] !== undefined)
-    temporaryDirectories.push(reported.homes[0]);
-
-  const operational = await runToolkit(
-    directory,
-    ["argocd", "--auth-token", sentinel, "app", "list"],
-    "",
-    {
-      extraEnv: {
-        ARGOCD_AUTH_TOKEN: sentinel,
-        HOME: home,
-        XDG_CONFIG_HOME: xdg,
-      },
-    },
-  );
-  expect(operational.code).toBe(0);
-  const kept = HelpReport.pick({
-    args: true,
-    homes: true,
-    token: true,
-  }).parse(JSON.parse(operational.stdout));
-  expect(kept.token).toBe(sentinel);
-  expect(kept.args).toContain("--auth-token");
-  expect(kept.args).toContain(sentinel);
-  expect(kept.homes[0]).toBe(home);
-  expect(kept.homes[1]).toBe(xdg);
-});
-
-test("authenticated Argo keeps terminal detection and waits for a negative confirmation", async () => {
-  const directory = await fakePath();
-  await writeExecutable(
-    directory,
-    "argocd",
-    `#!${process.execPath}
+      `#!${process.execPath}
 if (!process.stdin.isTTY || !process.stdout.isTTY || !process.stderr.isTTY)
   throw new Error("Lost native terminal");
 if (!process.env.ARGOCD_AUTH_TOKEN) throw new Error("Lost authentication");
@@ -754,49 +775,50 @@ process.stdin.once("data", (input) => {
   process.exit(0);
 });
 `,
-  );
-  let output = "";
-  let answered = false;
-  const terminal = new Bun.Terminal({
-    cols: 80,
-    rows: 24,
-    data(term, bytes) {
-      output += Buffer.from(bytes).toString();
-      if (!answered && output.includes("Proceed? ")) {
-        answered = true;
-        term.write("n\n");
-      }
-    },
-  });
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      path.resolve(import.meta.dir, "../../src/index.ts"),
-      "argocd",
-      "app",
-      "delete",
-      "synthetic-app",
-    ],
-    {
-      env: {
-        ...Bun.env,
-        PATH: `${directory}:/usr/bin:/bin`,
-        ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
-        ARGOCD_OPTS: "",
+    );
+    let output = "";
+    let answered = false;
+    const terminal = new Bun.Terminal({
+      cols: 80,
+      rows: 24,
+      data(term, bytes) {
+        output += Buffer.from(bytes).toString();
+        if (!answered && output.includes("Proceed? ")) {
+          answered = true;
+          term.write("n\n");
+        }
       },
-      terminal,
-      timeout: 5000,
-    },
-  );
-  try {
-    expect(await child.exited).toBe(0);
-    expect(answered).toBe(true);
-    // Exit can resolve before the final PTY data callback has drained.
-    await expect.poll(() => output, { timeout: 1000 }).toContain("declined");
-  } finally {
-    terminal.close();
-  }
-});
+    });
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        path.resolve(import.meta.dir, "../../src/index.ts"),
+        "argocd",
+        "app",
+        "delete",
+        "synthetic-app",
+      ],
+      {
+        env: {
+          ...Bun.env,
+          PATH: `${directory}:/usr/bin:/bin`,
+          ARGOCD_AUTH_TOKEN: "synthetic-operator-token",
+          ARGOCD_OPTS: "",
+        },
+        terminal,
+        timeout: 5000,
+      },
+    );
+    try {
+      expect(await child.exited).toBe(0);
+      expect(answered).toBe(true);
+      // Exit can resolve before the final PTY data callback has drained.
+      await expect.poll(() => output, { timeout: 1000 }).toContain("declined");
+    } finally {
+      terminal.close();
+    }
+  },
+);
 
 describe("unsupported commands", () => {
   for (const args of [["gf"], ["pr", "logs"], ["pr", "detect"]]) {
@@ -825,26 +847,28 @@ describe("unsupported commands", () => {
   });
 });
 
-describe("shim recursion and stdin options", () => {
-  test("strips toolkit shim directories from child PATH so mise fallback never recurses (AI-722)", async () => {
-    const customHome = await fakePath();
-    const customShimDir = shimDirectory(customHome);
-    const defaultShimDir = shimDirectory(os.homedir());
-    const miseShimDir = await fakePath();
-    const realBinDir = await fakePath();
-    await mkdir(customShimDir, { recursive: true });
+describe.skipIf(process.platform === "win32")(
+  "shim recursion and stdin options",
+  () => {
+    test("strips toolkit shim directories from child PATH so mise fallback never recurses (AI-722)", async () => {
+      const customHome = await fakePath();
+      const customShimDir = shimDirectory(customHome);
+      const defaultShimDir = shimDirectory(os.homedir());
+      const miseShimDir = await fakePath();
+      const realBinDir = await fakePath();
+      await mkdir(customShimDir, { recursive: true });
 
-    // Toolkit shim that would fail loudly if mise ever resolved back into it.
-    await writeExecutable(
-      customShimDir,
-      "woodpecker-cli",
-      "#!/bin/sh\nprintf 'RECURSED_INTO_TOOLKIT_SHIM\\n' >&2\nexit 99\n",
-    );
-    // Simulate mise shim fallback: strip its own dir from PATH and exec the next woodpecker-cli.
-    await writeExecutable(
-      miseShimDir,
-      "woodpecker-cli",
-      `#!/bin/sh
+      // Toolkit shim that would fail loudly if mise ever resolved back into it.
+      await writeExecutable(
+        customShimDir,
+        "woodpecker-cli",
+        "#!/bin/sh\nprintf 'RECURSED_INTO_TOOLKIT_SHIM\\n' >&2\nexit 99\n",
+      );
+      // Simulate mise shim fallback: strip its own dir from PATH and exec the next woodpecker-cli.
+      await writeExecutable(
+        miseShimDir,
+        "woodpecker-cli",
+        `#!/bin/sh
 NEW_PATH=""
 OLD_IFS="$IFS"
 IFS=":"
@@ -858,107 +882,108 @@ PATH="$NEW_PATH"
 export PATH
 exec woodpecker-cli "$@"
 `,
-    );
-    await writeExecutable(
-      realBinDir,
-      "woodpecker-cli",
-      String.raw`#!/bin/sh
+      );
+      await writeExecutable(
+        realBinDir,
+        "woodpecker-cli",
+        String.raw`#!/bin/sh
 printf 'args:%s\npath:%s\n' "$*" "$PATH"
 `,
-    );
+      );
 
-    const compositePath = [
-      customShimDir,
-      defaultShimDir,
-      miseShimDir,
-      realBinDir,
-      "/usr/bin",
-      "/bin",
-    ].join(path.delimiter);
+      const compositePath = [
+        customShimDir,
+        defaultShimDir,
+        miseShimDir,
+        realBinDir,
+        "/usr/bin",
+        "/bin",
+      ].join(path.delimiter);
 
-    expect(lookupExecutable("woodpecker-cli", compositePath, customHome)).toBe(
-      path.join(miseShimDir, "woodpecker-cli"),
-    );
+      expect(
+        lookupExecutable("woodpecker-cli", compositePath, customHome),
+      ).toBe(path.join(miseShimDir, "woodpecker-cli"));
 
-    const entrypoint = path.resolve(import.meta.dir, "../../src/index.ts");
-    const proc = Bun.spawnSync(
-      [process.execPath, entrypoint, "woodpecker", "--version"],
-      {
-        env: {
-          ...Bun.env,
-          HOME: customHome,
-          PATH: compositePath,
-          WOODPECKER_TOKEN: "synthetic-token",
+      const entrypoint = path.resolve(import.meta.dir, "../../src/index.ts");
+      const proc = Bun.spawnSync(
+        [process.execPath, entrypoint, "woodpecker", "--version"],
+        {
+          env: {
+            ...Bun.env,
+            HOME: customHome,
+            PATH: compositePath,
+            WOODPECKER_TOKEN: "synthetic-token",
+          },
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
         },
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-    expect(proc.exitCode).toBe(0);
-    expect(proc.stderr.toString()).toBe("");
-    const [argsLine = "", pathLine = ""] = proc.stdout
-      .toString()
-      .trim()
-      .split("\n");
-    expect(argsLine).toBe("args:--version");
-    const childPathEntries = pathLine
-      .slice("path:".length)
-      .split(path.delimiter);
-    expect(childPathEntries).not.toContain(customShimDir);
-    expect(childPathEntries).not.toContain(defaultShimDir);
-  });
+      );
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stderr.toString()).toBe("");
+      const [argsLine = "", pathLine = ""] = proc.stdout
+        .toString()
+        .trim()
+        .split("\n");
+      expect(argsLine).toBe("args:--version");
+      const childPathEntries = pathLine
+        .slice("path:".length)
+        .split(path.delimiter);
+      expect(childPathEntries).not.toContain(customShimDir);
+      expect(childPathEntries).not.toContain(defaultShimDir);
+    });
 
-  test("spawnPassthroughInvocation supports stdin: ignore without blocking (AI-552)", async () => {
-    const directory = await fakePath();
-    await writeExecutable(
-      directory,
-      "git-spice",
-      `#!${process.execPath}
+    test("spawnPassthroughInvocation supports stdin: ignore without blocking (AI-552)", async () => {
+      const directory = await fakePath();
+      await writeExecutable(
+        directory,
+        "git-spice",
+        `#!${process.execPath}
 const text = await Bun.stdin.text();
 if (text.length !== 0) process.exit(2);
 process.exit(0);
 `,
-    );
+      );
 
-    const code = await spawnPassthroughInvocation(
-      {
-        executable: "git-spice",
-        args: ["branch", "merge"],
-        env: { ...Bun.env, PATH: `${directory}:/usr/bin:/bin` },
-      },
-      { stdin: "ignore" },
-    );
-    expect(code).toBe(0);
-  });
+      const code = await spawnPassthroughInvocation(
+        {
+          executable: "git-spice",
+          args: ["branch", "merge"],
+          env: { ...Bun.env, PATH: `${directory}:/usr/bin:/bin` },
+        },
+        { stdin: "ignore" },
+      );
+      expect(code).toBe(0);
+    });
 
-  test("forwards GCX_AGENT_MODE=false to gcx subprocess on -o json in agent environments (AI-527)", async () => {
-    const directory = await fakePath();
-    await writeExecutable(
-      directory,
-      "gcx",
-      `#!/bin/sh
+    test("forwards GCX_AGENT_MODE=false to gcx subprocess on -o json in agent environments (AI-527)", async () => {
+      const directory = await fakePath();
+      await writeExecutable(
+        directory,
+        "gcx",
+        `#!/bin/sh
 if [ "\${GCX_AGENT_MODE:-}" != "false" ] && [ -n "\${CLAUDECODE:-}" ]; then
   printf '{"class":"hint","summary":"use --json list"}\\n'
 fi
 printf '{"status":"success","data":{"result":[]}}\\n'
 `,
-    );
-    const result = await runToolkit(
-      directory,
-      ["prom", "query", "up == 0", "-o", "json"],
-      "",
-      {
-        extraEnv: {
-          CLAUDECODE: "1",
-          GRAFANA_API_KEY: "synthetic-grafana-token",
+      );
+      const result = await runToolkit(
+        directory,
+        ["prom", "query", "up == 0", "-o", "json"],
+        "",
+        {
+          extraEnv: {
+            CLAUDECODE: "1",
+            GRAFANA_API_KEY: "synthetic-grafana-token",
+          },
         },
-      },
-    );
-    expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({
-      status: "success",
-      data: { result: [] },
+      );
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        status: "success",
+        data: { result: [] },
+      });
     });
-  });
-});
+  },
+);

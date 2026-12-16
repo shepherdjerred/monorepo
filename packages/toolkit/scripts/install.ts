@@ -1,5 +1,5 @@
 import { $ } from "bun";
-import { chmod, mkdir, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { resolveToolkitBuildStamp } from "#lib/version/build-stamp.ts";
@@ -7,6 +7,7 @@ import {
   buildSteps,
   codesignArgv,
   developerIdIdentity,
+  installBinary,
   installPaths,
   installPlatform,
 } from "./install-core.ts";
@@ -36,12 +37,21 @@ if (import.meta.main) {
   }
   await mkdir(path.dirname(paths.brimBinary), { recursive: true });
   for (const step of steps) {
-    await rm(step.destination, { force: true });
-    await Bun.write(step.destination, Bun.file(path.join(root, step.output)));
-    if (platform !== "win32") await chmod(step.destination, 0o755);
-    if (identity !== null) {
-      await $`${codesignArgv(identity, step.destination)}`.cwd(root);
-    }
+    await installBinary(
+      path.join(root, step.output),
+      step.destination,
+      platform,
+      {
+        sign:
+          identity === null
+            ? undefined
+            : async (stagedPath, identifierName) => {
+                await $`${codesignArgv(identity, stagedPath, identifierName)}`.cwd(
+                  root,
+                );
+              },
+      },
+    );
     console.log(
       `Installed ${path.basename(step.destination)} to ${step.destination}`,
     );

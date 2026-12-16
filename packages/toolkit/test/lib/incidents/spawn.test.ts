@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import type { IncidentDetail } from "@shepherdjerred/incidents/contract";
 import {
   chooseIncidentBranch,
@@ -62,47 +62,52 @@ async function script(body: string): Promise<{ file: string; dir: string }> {
   return { file, dir };
 }
 
-test("the spawner gets --request-env and the request in HERDR_WORKTREE_REQUEST, not argv", async () => {
-  const { file, dir } = await script(
-    `printf '%s' "$*" > "$(dirname "$0")/argv"\nprintf '%s' "$HERDR_WORKTREE_REQUEST" > "$(dirname "$0")/request"`,
-  );
+describe.skipIf(process.platform === "win32")(
+  "processSpawner POSIX scripts",
+  () => {
+    test("the spawner gets --request-env and the request in HERDR_WORKTREE_REQUEST, not argv", async () => {
+      const { file, dir } = await script(
+        `printf '%s' "$*" > "$(dirname "$0")/argv"\nprintf '%s' "$HERDR_WORKTREE_REQUEST" > "$(dirname "$0")/request"`,
+      );
 
-  await expect(processSpawner(file)(REQUEST)).resolves.toEqual({
-    ok: true,
-  });
+      await expect(processSpawner(file)(REQUEST)).resolves.toEqual({
+        ok: true,
+      });
 
-  await expect(readFile(path.join(dir, "argv"), "utf8")).resolves.toBe(
-    "--request-env",
-  );
-  const sent: unknown = JSON.parse(
-    await readFile(path.join(dir, "request"), "utf8"),
-  );
-  expect(sent).toEqual(REQUEST);
-});
+      await expect(readFile(path.join(dir, "argv"), "utf8")).resolves.toBe(
+        "--request-env",
+      );
+      const sent: unknown = JSON.parse(
+        await readFile(path.join(dir, "request"), "utf8"),
+      );
+      expect(sent).toEqual(REQUEST);
+    });
 
-test("a failing spawner reports its last line", async () => {
-  const { file } = await script(
-    `echo "starting" >&2\necho "could not open space" >&2\nexit 3`,
-  );
+    test("a failing spawner reports its last line", async () => {
+      const { file } = await script(
+        `echo "starting" >&2\necho "could not open space" >&2\nexit 3`,
+      );
 
-  const outcome = await processSpawner(file)(REQUEST);
+      const outcome = await processSpawner(file)(REQUEST);
 
-  expect(outcome).toEqual({
-    ok: false,
-    error: "spawner.sh exited 3: could not open space",
-  });
-});
+      expect(outcome).toEqual({
+        ok: false,
+        error: "spawner.sh exited 3: could not open space",
+      });
+    });
 
-test("a missing or hung spawner is a failed spawn, not a crash", async () => {
-  const missing = await processSpawner("/nonexistent/herdr-new-worktree")(
-    REQUEST,
-  );
-  expect(missing.ok).toBe(false);
+    test("a missing or hung spawner is a failed spawn, not a crash", async () => {
+      const missing = await processSpawner("/nonexistent/herdr-new-worktree")(
+        REQUEST,
+      );
+      expect(missing.ok).toBe(false);
 
-  const { file } = await script("sleep 30");
-  const hung = await processSpawner(file, { timeoutMs: 200 })(REQUEST);
-  expect(hung.ok).toBe(false);
-});
+      const { file } = await script("sleep 30");
+      const hung = await processSpawner(file, { timeoutMs: 200 })(REQUEST);
+      expect(hung.ok).toBe(false);
+    });
+  },
+);
 
 test("repo location follows the Herdr dialog: main checkout and ~/.herdr/worktrees/<repo>", async () => {
   const repo = await tempDir();
@@ -228,6 +233,9 @@ test("spawnRequest sets explicit branch, capped title, sendMessage, and optional
       spawnRequest(INCIDENT, { ...dispatch, machine: null }, repo, null)
         .machine,
     ).toBeNull();
+    expect(() =>
+      spawnRequest(INCIDENT, { ...dispatch, provider: "auto" }, repo, null),
+    ).toThrow(/resolved provider/);
 
     const dir = await tempDir();
     const configPath = path.join(dir, "config.toml");

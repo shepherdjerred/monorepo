@@ -108,6 +108,13 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${SCOUT_PROD_ITEM_ID}/SCOUT_OPERATIONS_TOKEN`,
     },
   },
+  RIOT_API_KEY: {
+    description: "Riot Games API key for Scout",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/${SCOUT_BETA_ITEM_ID}/ssqmtsrph3hrlc5v6p77mhoiy4`,
+    },
+  },
   FLAGS_MACHINE_TOKEN: {
     description: "Flags service machine operator token",
     source: {

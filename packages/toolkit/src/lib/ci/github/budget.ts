@@ -130,6 +130,25 @@ const LOCK_WAIT_MS = 5000;
 
 const StoredSchema = z.object({ key: z.string(), value: z.unknown() });
 
+export type DiskStoreEntry = {
+  readonly name: string;
+  readonly isFile: () => boolean;
+};
+
+export type DiskStoreOptions = {
+  readonly sleep?: ((ms: number) => Promise<void>) | undefined;
+  readonly rename?: typeof rename | undefined;
+  readonly readText?: ((filePath: string) => Promise<string>) | undefined;
+  readonly mkdir?:
+    | ((dir: string, options?: Parameters<typeof mkdir>[1]) => Promise<unknown>)
+    | undefined;
+  readonly readdir?:
+    | ((dir: string) => Promise<readonly DiskStoreEntry[]>)
+    | undefined;
+  readonly stat?: typeof stat | undefined;
+  readonly unlink?: typeof unlink | undefined;
+};
+
 /**
  * One JSON file per key. Writers replace a file by atomic rename, so a reader
  * sees a whole old or new value and concurrent writers cost at most a lost
@@ -142,6 +161,7 @@ export class DiskStore implements KeyValueStore {
   constructor(
     readonly directory: string,
     readonly now: () => number = Date.now,
+    readonly options: DiskStoreOptions = {},
   ) {}
 
   #file(key: string): string {
@@ -150,10 +170,18 @@ export class DiskStore implements KeyValueStore {
   }
 
   async read<T>(key: string, schema: z.ZodType<T>): Promise<T | undefined> {
-    const file = Bun.file(this.#file(key));
+    const filePath = this.#file(key);
+    const readText =
+      this.options.readText ?? ((target) => Bun.file(target).text());
+    const sleepFn = this.options.sleep ?? ((ms) => Bun.sleep(ms));
     let text: string;
     try {
-      text = await file.text();
+      text = await retryOnTransientLock(() => readText(filePath), {
+        maxRetries: 4,
+        baseDelayMs: 10,
+        maxDelayMs: 80,
+        sleep: sleepFn,
+      });
     } catch (error) {
       if (isMissing(error)) return undefined;
       throw error;
@@ -164,16 +192,34 @@ export class DiskStore implements KeyValueStore {
   }
 
   async write(key: string, value: unknown): Promise<void> {
+    const mkdirFn = this.options.mkdir ?? mkdir;
+    const renameFn = this.options.rename ?? rename;
+    const unlinkFn = this.options.unlink ?? unlink;
+    const sleepFn = this.options.sleep ?? ((ms) => Bun.sleep(ms));
     if (!this.#created) {
-      await mkdir(this.directory, { recursive: true, mode: 0o700 });
+      await mkdirFn(this.directory, { recursive: true, mode: 0o700 });
       this.#created = true;
     }
     const file = this.#file(key);
     const temporary = `${file}.${String(process.pid)}.${randomUUID()}.tmp`;
-    await writeFile(temporary, JSON.stringify({ key, value }), {
-      mode: 0o600,
-    });
-    await rename(temporary, file);
+    try {
+      await writeFile(temporary, JSON.stringify({ key, value }), {
+        mode: 0o600,
+      });
+      await retryOnTransientLock(() => renameFn(temporary, file), {
+        maxRetries: 6,
+        baseDelayMs: 10,
+        maxDelayMs: 160,
+        sleep: sleepFn,
+      });
+    } catch (error) {
+      try {
+        await unlinkFn(temporary);
+      } catch {
+        // Best-effort temporary cleanup before rethrowing.
+      }
+      throw error;
+    }
     if (++this.#writes % PRUNE_EVERY_WRITES === 0) await this.prune();
   }
 
@@ -195,45 +241,64 @@ export class DiskStore implements KeyValueStore {
         const next = change(await this.read(key, schema));
         if (next !== undefined) await this.write(key, next);
       } finally {
-        await rm(lock, { recursive: true, force: true });
+        await rm(lock, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 10,
+        });
       }
     });
   }
 
   async #acquire(lock: string): Promise<void> {
+    const mkdirFn = this.options.mkdir ?? mkdir;
+    const statFn = this.options.stat ?? stat;
+    const sleepFn = this.options.sleep ?? ((ms) => Bun.sleep(ms));
     if (!this.#created) {
-      await mkdir(this.directory, { recursive: true, mode: 0o700 });
+      await mkdirFn(this.directory, { recursive: true, mode: 0o700 });
       this.#created = true;
     }
     const deadline = Date.now() + LOCK_WAIT_MS;
     for (;;) {
       try {
-        await mkdir(lock);
+        await mkdirFn(lock);
         return;
       } catch (error) {
-        if (!isExisting(error)) throw error;
+        if (!isExisting(error) && !isTransientLockError(error)) throw error;
       }
-      if (await isStale(lock, this.now())) {
-        await rm(lock, { recursive: true, force: true });
+      if (await isStale(lock, this.now(), statFn)) {
+        await rm(lock, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 10,
+        });
         continue;
       }
       if (Date.now() >= deadline)
         throw new Error(`Timed out waiting for the GitHub budget lock ${lock}`);
-      await Bun.sleep(5);
+      await sleepFn(5);
     }
   }
 
   /** Remove entries and stray temporaries nobody has touched for two days. */
   async prune(): Promise<void> {
+    const readdirFn =
+      this.options.readdir ??
+      ((dir: string) => readdir(dir, { withFileTypes: true }));
+    const statFn = this.options.stat ?? stat;
+    const unlinkFn = this.options.unlink ?? unlink;
     const cutoff = this.now() - STORE_TTL_MS;
-    for (const name of await readdir(this.directory)) {
-      const file = path.join(this.directory, name);
+    for (const entry of await readdirFn(this.directory)) {
+      if (!entry.isFile()) continue;
+      const file = path.join(this.directory, entry.name);
       try {
-        const { mtimeMs } = await stat(file);
-        if (mtimeMs < cutoff) await unlink(file);
+        const { mtimeMs } = await statFn(file);
+        if (mtimeMs < cutoff) await unlinkFn(file);
       } catch (error) {
-        // Another process pruned or replaced it first.
-        if (!isMissing(error)) throw error;
+        // Another process pruned or replaced it first, or holds a transient Windows lock.
+        if (!isMissing(error) && !isTransientLockError(error)) throw error;
       }
     }
   }
@@ -247,14 +312,49 @@ const ExistingFileSchema = z.object({ code: z.literal("EEXIST") });
 function isExisting(error: unknown): boolean {
   return ExistingFileSchema.safeParse(error).success;
 }
+const TransientLockErrorSchema = z.object({
+  code: z.enum(["EPERM", "EACCES", "EBUSY"]),
+});
+export function isTransientLockError(error: unknown): boolean {
+  return TransientLockErrorSchema.safeParse(error).success;
+}
 
-async function isStale(lock: string, now: number): Promise<boolean> {
+async function retryOnTransientLock<T>(
+  operation: () => Promise<T>,
+  options: {
+    readonly maxRetries: number;
+    readonly baseDelayMs: number;
+    readonly maxDelayMs: number;
+    readonly sleep: (ms: number) => Promise<void>;
+  },
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isTransientLockError(error) || attempt >= options.maxRetries) {
+        throw error;
+      }
+      const delayMs = Math.min(
+        options.maxDelayMs,
+        options.baseDelayMs * 2 ** attempt,
+      );
+      await options.sleep(delayMs);
+    }
+  }
+}
+
+async function isStale(
+  lock: string,
+  now: number,
+  statFn: typeof stat = stat,
+): Promise<boolean> {
   try {
-    const { mtimeMs } = await stat(lock);
+    const { mtimeMs } = await statFn(lock);
     return now - mtimeMs > STALE_LOCK_MS;
   } catch (error) {
     // Released between our mkdir and stat: not stale, just retry.
-    if (isMissing(error)) return false;
+    if (isMissing(error) || isTransientLockError(error)) return false;
     throw error;
   }
 }
@@ -285,8 +385,12 @@ export class StoreResponseCache implements ResponseCache {
   get(key: string): Promise<CachedResponse | undefined> {
     return this.store.read(`http\n${key}`, CachedResponseSchema);
   }
-  set(key: string, entry: CachedResponse): Promise<void> {
-    return this.store.write(`http\n${key}`, entry);
+  async set(key: string, entry: CachedResponse): Promise<void> {
+    try {
+      await this.store.write(`http\n${key}`, entry);
+    } catch (error) {
+      if (!isTransientLockError(error)) throw error;
+    }
   }
 }
 

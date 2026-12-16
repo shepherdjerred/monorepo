@@ -69,7 +69,7 @@ async function take(
     ? result(
         INCIDENT_EXIT.ok,
         json,
-        `Spawned a ${taken.provider} commander session for ${id}; it must claim before ${taken.leaseExpiresAt}.`,
+        `Spawned a ${attempt.provider} commander session for ${id}; it must claim before ${taken.leaseExpiresAt}.`,
       )
     : result(
         INCIDENT_EXIT.failure,

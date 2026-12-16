@@ -17,7 +17,12 @@ export function registerTempDirs(): TempDirTracker {
 
   afterEach(async () => {
     for (const dir of dirs.splice(0)) {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 50,
+      });
     }
   });
 

@@ -363,77 +363,80 @@ async function initStaleChildRepo(
   return childSha;
 }
 
-test("retargets stale merged parent baseName onto trunk before spawning git-spice branch merge", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "land-retarget-"));
-  try {
-    const childSha = await initStaleChildRepo(dir, {
-      extraChildCommit: true,
-      withPrMetadata: true,
-    });
+test.skipIf(process.platform === "win32")(
+  "retargets stale merged parent baseName onto trunk before spawning git-spice branch merge",
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "land-retarget-"));
+    try {
+      const childSha = await initStaleChildRepo(dir, {
+        extraChildCommit: true,
+        withPrMetadata: true,
+      });
 
-    const binDir = path.join(dir, "bin");
-    await mkdir(binDir, { recursive: true });
-    await Bun.write(
-      path.join(binDir, "git-spice"),
-      [
-        "#!/bin/sh",
-        `echo "$@" > "${path.join(dir, "track-args.txt")}"`,
-        "exit 0",
-      ].join("\n"),
-    );
-    await chmod(path.join(binDir, "git-spice"), 0o755);
+      const binDir = path.join(dir, "bin");
+      await mkdir(binDir, { recursive: true });
+      await Bun.write(
+        path.join(binDir, "git-spice"),
+        [
+          "#!/bin/sh",
+          `echo "$@" > "${path.join(dir, "track-args.txt")}"`,
+          "exit 0",
+        ].join("\n"),
+      );
+      await chmod(path.join(binDir, "git-spice"), 0o755);
 
-    const merged = { value: false };
-    stubPrRead({
-      headRef: "child",
-      headSha: childSha,
-      baseRef: "main",
-      merged,
-    });
-    const snapshot = ciFixture();
-    snapshot.pr.head.sha = childSha;
-    snapshot.pr.base.ref = "main";
-    vi.spyOn(console, "error").mockReturnValue();
+      const merged = { value: false };
+      stubPrRead({
+        headRef: "child",
+        headSha: childSha,
+        baseRef: "main",
+        merged,
+      });
+      const snapshot = ciFixture();
+      snapshot.pr.head.sha = childSha;
+      snapshot.pr.base.ref = "main";
+      vi.spyOn(console, "error").mockReturnValue();
 
-    const { result } = await landPr(
-      {
-        number: 99,
-        observer: observer(),
-        signal: new AbortController().signal,
-      },
-      options,
-      {
-        wait: async () => ({
-          snapshot,
-          verdict: { outcome: "ready", reasons: [], commands: [] },
-          elapsedMs: 1,
-        }),
-        prepareMerge: (target, signal) =>
-          prepareGitSpiceMerge(target, signal, {
-            cwd: dir,
-            env: { ...Bun.env, PATH: `${binDir}:${Bun.env["PATH"] ?? ""}` },
-          }),
-        merge: async (branch) => {
-          expect(branch).toBe("child");
-          merged.value = true;
-          return 0;
+      const { result } = await landPr(
+        {
+          number: 99,
+          observer: observer(),
+          signal: new AbortController().signal,
         },
-        quota: noQuota,
-        staleBase: upToDateStaleBase,
-        stateDir: dir,
-      },
-    );
+        options,
+        {
+          wait: async () => ({
+            snapshot,
+            verdict: { outcome: "ready", reasons: [], commands: [] },
+            elapsedMs: 1,
+          }),
+          prepareMerge: (target, signal) =>
+            prepareGitSpiceMerge(target, signal, {
+              cwd: dir,
+              env: { ...Bun.env, PATH: `${binDir}:${Bun.env["PATH"] ?? ""}` },
+            }),
+          merge: async (branch) => {
+            expect(branch).toBe("child");
+            merged.value = true;
+            return 0;
+          },
+          quota: noQuota,
+          staleBase: upToDateStaleBase,
+          stateDir: dir,
+        },
+      );
 
-    expect(result.verdict.outcome).toBe("merged");
-    const rawArgs = await Bun.file(path.join(dir, "track-args.txt")).text();
-    const recordedArgs = rawArgs.trim();
-    expect(recordedArgs).toContain(
-      "branch track --no-prompt --base main child",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+      expect(result.verdict.outcome).toBe("merged");
+      const rawArgs = await Bun.file(path.join(dir, "track-args.txt")).text();
+      const recordedArgs = rawArgs.trim();
+      expect(recordedArgs).toContain(
+        "branch track --no-prompt --base main child",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("surfaces manual branch track command when stale base retargeting fails", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "land-retarget-fail-"));

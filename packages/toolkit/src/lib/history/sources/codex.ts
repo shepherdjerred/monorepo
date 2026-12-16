@@ -16,6 +16,7 @@ import {
   sourceReadResult,
 } from "@shepherdjerred/toolkit/lib/history/sources-shared.ts";
 import { parseJsonLine } from "@shepherdjerred/toolkit/lib/history/query/text.ts";
+import { withPreparedStatement } from "@shepherdjerred/toolkit/lib/history/sqlite.ts";
 import {
   EMPTY_DOCUMENT_DETAILS,
   type HistoryDocument,
@@ -65,29 +66,32 @@ export async function codexThreadMessages(
         z.object({ history_rowid: z.number(), thread_id: z.string() }),
         batch,
       );
-      const readItem = database.prepare(
+      withPreparedStatement(
+        database,
         `SELECT item_json, item_type, created_at_ms
            FROM thread_items WHERE rowid = ?`,
+        (readItem) => {
+          for (const metadata of itemRows) {
+            const row = z
+              .object({
+                item_json: z.string(),
+                item_type: z.string(),
+                created_at_ms: z.number(),
+              })
+              .parse(readItem.get(metadata.history_rowid));
+            const createdAt = new Date(row.created_at_ms).toISOString();
+            const entries = parseCodexItem(
+              row.item_type,
+              parseJsonLine(row.item_json),
+              createdAt,
+              maxCharacters,
+            );
+            const existing = messages.get(metadata.thread_id) ?? [];
+            existing.push(...entries);
+            messages.set(metadata.thread_id, existing);
+          }
+        },
       );
-      for (const metadata of itemRows) {
-        const row = z
-          .object({
-            item_json: z.string(),
-            item_type: z.string(),
-            created_at_ms: z.number(),
-          })
-          .parse(readItem.get(metadata.history_rowid));
-        const createdAt = new Date(row.created_at_ms).toISOString();
-        const entries = parseCodexItem(
-          row.item_type,
-          parseJsonLine(row.item_json),
-          createdAt,
-          maxCharacters,
-        );
-        const existing = messages.get(metadata.thread_id) ?? [];
-        existing.push(...entries);
-        messages.set(metadata.thread_id, existing);
-      }
     }
     return messages;
   } finally {
