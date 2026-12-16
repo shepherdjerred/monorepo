@@ -25,15 +25,14 @@ export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set();
 
 /**
  * Argo Application namespaces whose pods come from an upstream chart and that
- * this repository gives no Ingress NetworkPolicy. Only the Wave 5 critical
- * edge/GitOps namespaces remain here for isolated single-namespace rollouts.
+ * this repository gives no Ingress NetworkPolicy.
  */
 export const UPSTREAM_NAMESPACES_WITHOUT_INGRESS_POLICY: ReadonlySet<string> =
-  new Set(["argocd"]);
+  new Set();
 
 /** As above, for Egress. */
 export const UPSTREAM_NAMESPACES_WITHOUT_EGRESS_POLICY: ReadonlySet<string> =
-  new Set(["argocd"]);
+  new Set();
 
 /**
  * Long-running containers that declare a port but have neither a readiness nor
