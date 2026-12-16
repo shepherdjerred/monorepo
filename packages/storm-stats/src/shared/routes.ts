@@ -12,6 +12,7 @@ export type SpaPathMatch =
   | { readonly kind: "minigames" }
   | { readonly kind: "server" }
   | { readonly kind: "gameplay" }
+  | { readonly kind: "moderation" }
   | { readonly kind: "staff-network" }
   | { readonly kind: "staff-bounces" }
   | { readonly kind: "staff-query" }
@@ -34,6 +35,7 @@ const SINGLE_SEGMENT_ROUTES: ReadonlyMap<string, SpaPathMatch> = new Map([
   ["minigames", { kind: "minigames" }],
   ["server", { kind: "server" }],
   ["gameplay", { kind: "gameplay" }],
+  ["moderation", { kind: "moderation" }],
 ]);
 
 const STAFF_SUBROUTES: ReadonlyMap<string, SpaPathMatch> = new Map([
@@ -90,6 +92,7 @@ const STATIC_PAGE_TITLES: Readonly<
   economy: "Economy & Towns",
   minigames: "Minigames",
   gameplay: "Minigames",
+  moderation: "Moderation",
   server: "Server Health",
   "staff-network": "Network & Geolocation (Staff)",
   "staff-bounces": "Joins & Bounces (Staff)",

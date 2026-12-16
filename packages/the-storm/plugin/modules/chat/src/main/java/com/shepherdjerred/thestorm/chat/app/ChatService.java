@@ -49,6 +49,7 @@ public final class ChatService {
   private final Map<UUID, ChatProfile> profiles = new ConcurrentHashMap<>();
   private final Map<UUID, ChatProfile> storedProfiles = new ConcurrentHashMap<>();
   private final Map<UUID, Mute> mutes = new ConcurrentHashMap<>();
+  private final Map<UUID, Integer> resettingMutes = new ConcurrentHashMap<>();
   private final Map<UUID, RecentMessage> recent = new ConcurrentHashMap<>();
   private final Map<UUID, Correspondent> lastCorrespondent = new ConcurrentHashMap<>();
   private volatile boolean ready;
@@ -96,6 +97,30 @@ public final class ChatService {
   /** Whether stored mutes, ignores and channel preferences are ready for use. */
   public boolean ready() {
     return ready;
+  }
+
+  /** Whether a live mute can be sampled without racing an account reset. */
+  public boolean standingReady(UUID player) {
+    return ready && !resettingMutes.containsKey(player);
+  }
+
+  /** Keeps a reset player's standing unavailable until storage and cache have both been cleared. */
+  public CompletableFuture<Void> resetPlayer(
+      UUID player, java.util.function.Supplier<CompletableFuture<Void>> reset) {
+    resettingMutes.merge(player, 1, Integer::sum);
+    try {
+      return reset
+          .get()
+          .thenRun(() -> forget(player))
+          .whenComplete((ignored, failure) -> finishReset(player));
+    } catch (RuntimeException failure) {
+      finishReset(player);
+      throw failure;
+    }
+  }
+
+  private void finishReset(UUID player) {
+    resettingMutes.computeIfPresent(player, (ignored, count) -> count == 1 ? null : count - 1);
   }
 
   public void identities(
@@ -337,6 +362,11 @@ public final class ChatService {
   /** {@code player}'s mute, if it has not ended. */
   public Optional<Mute> activeMute(UUID player) {
     return Optional.ofNullable(mutes.get(player)).filter(mute -> mute.activeAt(time.instant()));
+  }
+
+  /** Expiry of an active mute, exposed without leaking the chat domain type. */
+  public Optional<java.time.Instant> activeMuteExpiry(UUID player) {
+    return activeMute(player).map(Mute::until);
   }
 
   /**

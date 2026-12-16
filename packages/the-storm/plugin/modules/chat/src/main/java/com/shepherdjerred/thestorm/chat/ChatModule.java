@@ -41,7 +41,9 @@ public final class ChatModule implements StormModule {
 
     var store =
         new JooqChatStore(
-            context.database(), error -> logger.error("Saving chat state failed", error));
+            context.database(),
+            error -> logger.error("Saving chat state failed", error),
+            context.time());
     var extensions = new ChatExtensions();
     var service = new ChatService(config, store, context.time(), extensions);
     var identities =
@@ -56,12 +58,9 @@ public final class ChatModule implements StormModule {
         .register(
             id(),
             player ->
-                reset
-                    .reset(player)
-                    .thenRun(() -> {
-                      service.forget(player);
-                      identities.forget(player);
-                    }));
+                service
+                    .resetPlayer(player, () -> reset.reset(player, context.time().instant()))
+                    .thenRun(() -> identities.forget(player)));
     context
         .services()
         .provide(com.shepherdjerred.thestorm.chat.app.IdentityService.class, identities);

@@ -132,6 +132,23 @@ final class IngestContractTest {
     assertRecordMatches(eventFields.required("shard_upgrade"), StatsWire.ShardUpgradeEvent.class);
     assertRecordMatches(
         eventFields.required("advancement_unlocked"), StatsWire.AdvancementUnlockedEvent.class);
+    assertRecordMatches(eventFields.required("staff_evidence"), StatsWire.StaffEvidenceEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_moderation"), StatsWire.StaffModerationEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_safety_reset"), StatsWire.StaffSafetyResetEvent.class);
+    assertRecordMatches(eventFields.required("staff_mining"), StatsWire.StaffMiningEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_evidence_chunk"), StatsWire.StaffEvidenceChunkEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_moderation_chunk"), StatsWire.StaffModerationChunkEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_moderation_reset"), StatsWire.StaffModerationResetEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_mining_reset"), StatsWire.StaffMiningResetEvent.class);
+    assertRecordMatches(eventFields.required("staff_standing"), StatsWire.StaffStandingEvent.class);
+    assertRecordMatches(
+        eventFields.required("staff_standing_reset"), StatsWire.StaffStandingResetEvent.class);
   }
 
   /**
@@ -258,6 +275,55 @@ final class IngestContractTest {
             "thestorm",
             "a_survival",
             "Spawn set");
+    var evidence =
+        new StatsWire.StaffEvidenceEvent(
+            "staff_evidence",
+            id,
+            ts,
+            1,
+            id,
+            "Alice",
+            "safety",
+            "chat",
+            "staff",
+            "text",
+            "allowed",
+            "",
+            "");
+    var moderation =
+        new StatsWire.StaffModerationEvent(
+            "staff_moderation", id, ts, 1, id, "essentials", "ban", null, "Admin", "reason", null);
+    var reset = new StatsWire.StaffSafetyResetEvent("staff_safety_reset", id, ts, 1, id);
+    var mining =
+        new StatsWire.StaffMiningEvent(
+            "staff_mining", id, ts, 1, id, "Alice", "world", ts, 1, 2, 1000, 0);
+    var chunk =
+        new StatsWire.StaffEvidenceChunkEvent(
+            "staff_evidence_chunk", id, ts, 1, id, id, 0, 1, "e30=");
+    var moderationChunk =
+        new StatsWire.StaffModerationChunkEvent(
+            "staff_moderation_chunk",
+            id,
+            ts,
+            1,
+            id,
+            id,
+            "chat",
+            null,
+            "Admin",
+            "mute",
+            ts,
+            0,
+            1,
+            "e30=");
+    var moderationReset =
+        new StatsWire.StaffModerationResetEvent(
+            "staff_moderation_reset", id, ts, 1, id, "essentials");
+    var miningReset = new StatsWire.StaffMiningResetEvent("staff_mining_reset", id, ts, 1, id);
+    var standing =
+        new StatsWire.StaffStandingEvent("staff_standing", id, ts, 1, id, false, null, null, null);
+    var standingReset =
+        new StatsWire.StaffStandingResetEvent("staff_standing_reset", id, ts, 1, id);
 
     var eventTypes =
         List.of(
@@ -269,7 +335,17 @@ final class IngestContractTest {
             rwfMatch.type(),
             arenaRun.type(),
             shardUpgrade.type(),
-            advancement.type());
+            advancement.type(),
+            evidence.type(),
+            moderation.type(),
+            reset.type(),
+            mining.type(),
+            chunk.type(),
+            moderationChunk.type(),
+            moderationReset.type(),
+            miningReset.type(),
+            standing.type(),
+            standingReset.type());
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
 
     var eventFields = contract.required("eventFields");
@@ -282,6 +358,16 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("arena_run_completed"), arenaRun);
     assertJsonKeysMatch(eventFields.required("shard_upgrade"), shardUpgrade);
     assertJsonKeysMatch(eventFields.required("advancement_unlocked"), advancement);
+    assertJsonKeysMatch(eventFields.required("staff_evidence"), evidence);
+    assertJsonKeysMatch(eventFields.required("staff_moderation"), moderation);
+    assertJsonKeysMatch(eventFields.required("staff_safety_reset"), reset);
+    assertJsonKeysMatch(eventFields.required("staff_mining"), mining);
+    assertJsonKeysMatch(eventFields.required("staff_evidence_chunk"), chunk);
+    assertJsonKeysMatch(eventFields.required("staff_moderation_chunk"), moderationChunk);
+    assertJsonKeysMatch(eventFields.required("staff_moderation_reset"), moderationReset);
+    assertJsonKeysMatch(eventFields.required("staff_mining_reset"), miningReset);
+    assertJsonKeysMatch(eventFields.required("staff_standing"), standing);
+    assertJsonKeysMatch(eventFields.required("staff_standing_reset"), standingReset);
     assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
     assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
 

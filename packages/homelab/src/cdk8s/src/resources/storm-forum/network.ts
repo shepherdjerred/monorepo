@@ -88,7 +88,7 @@ export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
             ]
           : []),
       ],
-      egress: forumEgress("web"),
+      egress: forumEgress("web", stage),
     },
   });
   new KubeNetworkPolicy(chart, "release-network", {
@@ -98,7 +98,7 @@ export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
       },
       policyTypes: ["Ingress", "Egress"],
       ingress: [],
-      egress: forumEgress("release"),
+      egress: forumEgress("release", stage),
     },
   });
   // Only GET this exact StatefulSet. No list, scale, patch or router access.
@@ -171,7 +171,7 @@ function temporalEgress() {
   return { to: [nsPeer("temporal")], ports: [tcp(7233)] };
 }
 
-function forumEgress(component: "web" | "release") {
+function forumEgress(component: "web" | "release", stage: "beta" | "prod") {
   return [
     dnsEgressRule(),
     externalHttpsEgressRule(),
@@ -195,5 +195,18 @@ function forumEgress(component: "web" | "release") {
     },
     flagsEgress(),
     ...(component === "web" ? [temporalEgress()] : []),
+    ...(component === "web" && stage === "prod"
+      ? [
+          {
+            to: [
+              {
+                ...nsPeer("storm-stats"),
+                podSelector: { matchLabels: { app: "storm-stats" } },
+              },
+            ],
+            ports: [tcp(7421)],
+          },
+        ]
+      : []),
   ];
 }

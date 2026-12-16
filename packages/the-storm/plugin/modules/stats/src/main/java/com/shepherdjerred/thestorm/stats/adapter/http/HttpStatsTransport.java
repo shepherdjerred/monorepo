@@ -28,6 +28,35 @@ public final class HttpStatsTransport implements StatsTransport {
     this.endpoint = endpoint;
   }
 
+  private record Capabilities(boolean staffEvidence, boolean staffStanding) {}
+
+  @Override
+  public CompletableFuture<Boolean> supportsStaffEvidence() {
+    return capabilities().thenApply(Capabilities::staffEvidence);
+  }
+
+  @Override
+  public CompletableFuture<Boolean> supportsStaffStanding() {
+    return capabilities().thenApply(Capabilities::staffStanding);
+  }
+
+  private CompletableFuture<Capabilities> capabilities() {
+    var uri = endpoint.ingestUri().resolve(endpoint.ingestUri().getPath() + "/capabilities");
+    var request =
+        HttpRequest.newBuilder(uri)
+            .timeout(REQUEST_TIMEOUT)
+            .header("Authorization", "Bearer " + endpoint.bearerToken())
+            .GET()
+            .build();
+    return client
+        .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        .thenApply(response ->
+            response.statusCode() == 200
+                ? json.readValue(response.body(), Capabilities.class)
+                : new Capabilities(false, false))
+        .exceptionally(ignored -> new Capabilities(false, false));
+  }
+
   @Override
   public CompletableFuture<Void> send(StatsWire.IngestBatch batch) {
     var payload = json.writeValueAsString(batch);

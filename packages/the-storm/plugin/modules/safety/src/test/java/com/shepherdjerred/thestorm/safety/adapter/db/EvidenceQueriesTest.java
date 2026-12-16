@@ -41,6 +41,35 @@ final class EvidenceQueriesTest {
   }
 
   @Test
+  void resetCapturesDeletedEventHighWaterIndependentlyOfItsTimestamp() {
+    try (var database = open(directory.resolve("reset-sequence.db"))) {
+      var store = new JooqEvidenceStore(database);
+      store
+          .observations(
+              java.util.List.of(
+                  new com.shepherdjerred.thestorm.safety.app.EvidenceStore.Observation(
+                      submission(1), "observed", NOW.plusSeconds(60))))
+          .join();
+      store.reset(PLAYER, NOW).join();
+      store
+          .observations(
+              java.util.List.of(
+                  new com.shepherdjerred.thestorm.safety.app.EvidenceStore.Observation(
+                      submission(2), "observed", NOW.minusSeconds(60))))
+          .join();
+      var values =
+          database
+              .read(dsl ->
+                  dsl.fetch(
+                          "SELECT source_sequence, (SELECT MAX(sequence) FROM safety_event) AS latest FROM safety_stats_reset")
+                      .getFirst())
+              .join();
+      assertThat(values.get("source_sequence", Long.class)).isEqualTo(1L);
+      assertThat(values.get("latest", Long.class)).isEqualTo(2L);
+    }
+  }
+
+  @Test
   void activityBatchPersistsEverySnapshotAndReceiptAtomically() {
     try (var database = open(directory.resolve("batch.db"))) {
       var store = new JooqEvidenceStore(database);

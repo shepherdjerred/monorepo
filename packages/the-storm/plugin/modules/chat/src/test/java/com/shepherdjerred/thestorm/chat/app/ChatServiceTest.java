@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
@@ -32,6 +33,38 @@ final class ChatServiceTest {
   private final Fixtures.RecordingStore store = new Fixtures.RecordingStore();
   private final ChatExtensions extensions = new ChatExtensions();
   private final ChatService service = new ChatService(CONFIG, store, clock, extensions);
+
+  @Test
+  void muteStandingIsUnavailableUntilResetCompletes() {
+    service.load().join();
+    service.mute(ALICE, Duration.ofMinutes(5), "spam", "staff");
+    var storage = new CompletableFuture<Void>();
+    var reset = service.resetPlayer(ALICE, () -> storage);
+    var otherStorage = new CompletableFuture<Void>();
+    var otherReset = service.resetPlayer(ALICE, () -> otherStorage);
+    assertThat(service.standingReady(ALICE)).isFalse();
+    assertThat(service.standingReady(BOB)).isTrue();
+    storage.complete(null);
+    reset.join();
+    assertThat(service.standingReady(ALICE)).isFalse();
+    otherStorage.complete(null);
+    otherReset.join();
+    assertThat(service.standingReady(ALICE)).isTrue();
+    assertThat(service.activeMute(ALICE)).isEmpty();
+    assertThatThrownBy(() ->
+        service.resetPlayer(
+            ALICE,
+            () -> {
+              throw new IllegalStateException("failed");
+            }));
+    assertThat(service.standingReady(ALICE)).isTrue();
+    assertThatThrownBy(() ->
+        service
+            .resetPlayer(
+                ALICE, () -> CompletableFuture.failedFuture(new IllegalStateException("failed")))
+            .join());
+    assertThat(service.standingReady(ALICE)).isTrue();
+  }
 
   @Test
   void lettersRespectIgnoresMutesPreferencesAndUnicodeLength() {

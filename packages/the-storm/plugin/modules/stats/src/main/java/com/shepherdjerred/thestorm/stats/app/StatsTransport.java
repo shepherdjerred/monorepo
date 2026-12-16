@@ -7,6 +7,14 @@ public interface StatsTransport extends AutoCloseable {
 
   CompletableFuture<Void> send(StatsWire.IngestBatch batch);
 
+  default CompletableFuture<Boolean> supportsStaffEvidence() {
+    return CompletableFuture.completedFuture(false);
+  }
+
+  default CompletableFuture<Boolean> supportsStaffStanding() {
+    return CompletableFuture.completedFuture(false);
+  }
+
   @Override
   void close();
 }

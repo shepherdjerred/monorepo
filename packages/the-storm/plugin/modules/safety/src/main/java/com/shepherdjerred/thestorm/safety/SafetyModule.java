@@ -44,7 +44,7 @@ public final class SafetyModule implements StormModule {
     context
         .services()
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .register(id(), store::reset);
+        .register(id(), player -> store.reset(player, context.time().instant()));
     var _ =
         store
             .recover(context.time().instant())
