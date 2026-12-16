@@ -99,6 +99,12 @@ const EXEMPTIONS: Exemptions = {
       reason:
         "src/lib/flags/client.ts reaches the Flags router only through `import type` from trpc-contract.ts, which bun build erases; typecheck, lint and tests hash the index",
     },
+    {
+      taskId: "@shepherdjerred/delivery#build",
+      file: CATALOG,
+      reason:
+        "src/client/trpc.ts reaches the server router only through `import type` from trpc-contract.ts, which vite build erases, so upstream-artifact.ts and catalog.json never enter the bundle; typecheck, lint and tests hash the catalog",
+    },
   ],
 };
 
