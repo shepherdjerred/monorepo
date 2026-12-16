@@ -1,15 +1,10 @@
-import { z } from "zod/v4";
-
-const MailSendResponseSchema = z.object({
-  id: z.string().min(1),
-  rfcMessageId: z.string().min(1),
-  status: z.enum(["queued", "sending", "retrying", "sent", "failed"]),
-  deduplicated: z.boolean(),
-});
+import { createMailSender, type MailFetch } from "@shepherdjerred/mail/sender";
 
 export type MailConfig = {
   baseUrl: string;
   token: string;
+  timeoutMs?: number;
+  fetch?: MailFetch;
 };
 
 export type MailSendInput = {
@@ -59,7 +54,8 @@ export function readMailConfigFromEnv(
 }
 
 /**
- * Send an email via the first-party `@shepherdjerred/mail` HTTP API.
+ * Send an email via the first-party `@shepherdjerred/mail` tRPC submission API
+ * (`@shepherdjerred/mail/sender`).
  *
  * Config is injected (defaults to env-resolved) so tests can drive the
  * function without mutating process state.
@@ -68,15 +64,15 @@ export async function sendMailEmail(
   input: MailSendInput,
   config: MailConfig = readMailConfigFromEnv(),
 ): Promise<MailSendResult> {
-  const baseUrl = config.baseUrl.replace(/\/+$/u, "");
-  const response = await fetch(`${baseUrl}/v1/messages`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${config.token}`,
-    },
-    ...(input.signal === undefined ? {} : { signal: input.signal }),
-    body: JSON.stringify({
+  const sender = createMailSender({
+    baseUrl: config.baseUrl.replace(/\/+$/u, ""),
+    token: config.token,
+    ...(config.timeoutMs === undefined ? {} : { timeoutMs: config.timeoutMs }),
+    ...(config.fetch === undefined ? {} : { fetch: config.fetch }),
+  });
+
+  const sent = await sender.send(
+    {
       to: [input.to],
       from: input.from,
       subject: input.subject,
@@ -88,19 +84,12 @@ export async function sendMailEmail(
         ? {}
         : { idempotencyKey: input.idempotencyKey }),
       tag: input.tag,
-    }),
-  });
+    },
+    input.signal === undefined ? undefined : { signal: input.signal },
+  );
 
-  const responseBody = await response.text();
-  if (!response.ok) {
-    throw new Error(
-      `Mail API error (${String(response.status)}): ${responseBody}`,
-    );
-  }
-
-  const parsed = MailSendResponseSchema.parse(JSON.parse(responseBody));
   return {
-    messageId: parsed.id,
+    messageId: sent.id,
     recipientId: "unknown" as const,
     subject: input.subject,
     tag: input.tag,

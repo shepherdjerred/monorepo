@@ -1,3 +1,4 @@
+import { createMailSender } from "@shepherdjerred/mail/sender";
 import { renderEmailHtml } from "@shepherdjerred/ops-model/email/render-html.ts";
 import { z } from "zod";
 import type { FetchLike } from "#infrastructure/fetch.ts";
@@ -11,13 +12,6 @@ const MailOutboxConfigSchema = z.object({
   token: z.string().min(1),
   from: z.string().trim().min(3),
   to: z.email(),
-});
-
-const MailQueuedReceiptSchema = z.object({
-  id: z.string().min(1),
-  rfcMessageId: z.string().min(1),
-  status: z.enum(["queued", "sending", "retrying", "sent", "failed"]),
-  deduplicated: z.boolean(),
 });
 
 export type MailClientOptions = z.input<typeof MailOutboxConfigSchema> & {
@@ -116,37 +110,31 @@ export function renderOutboxAlertEmail(
 
 export function createMailOutboxClient(options: MailClientOptions): MailSender {
   const config = MailOutboxConfigSchema.parse(options);
-  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  const { fetchFn } = options;
+  const sender = createMailSender({
+    baseUrl: config.baseUrl,
+    token: config.token,
+    timeoutMs: 15_000,
+    ...(fetchFn === undefined
+      ? {}
+      : {
+          fetch: (input, init) =>
+            fetchFn(input instanceof Request ? input.url : input, init),
+        }),
+  });
 
   return {
     send: async (message) => {
-      const response = await fetchFn(`${config.baseUrl}/v1/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${config.token}`,
-        },
-        body: JSON.stringify({
-          to: [config.to],
-          from: config.from,
-          subject: message.subject,
-          htmlBody: message.htmlBody,
-          plainBody: message.plainBody,
-          idempotencyKey: message.messageId,
-          messageId: message.messageId,
-          tag: message.tag,
-        }),
-        signal: AbortSignal.timeout(15_000),
+      await sender.send({
+        to: [config.to],
+        from: config.from,
+        subject: message.subject,
+        htmlBody: message.htmlBody,
+        plainBody: message.plainBody,
+        idempotencyKey: message.messageId,
+        messageId: message.messageId,
+        tag: message.tag,
       });
-
-      const bodyText = await response.text();
-      if (!response.ok) {
-        throw new Error(
-          `Mail API returned ${String(response.status)}: ${bodyText.slice(0, 300)}`,
-        );
-      }
-      const parsedJson: unknown = JSON.parse(bodyText);
-      MailQueuedReceiptSchema.parse(parsedJson);
     },
   };
 }
