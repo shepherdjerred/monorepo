@@ -30,7 +30,7 @@ const conforming: PageMeasure = {
       ],
     },
   ],
-  sidebars: [228],
+  sidebars: [212],
   scrollWidth: 1280,
   clientWidth: 1280,
 };
@@ -82,7 +82,7 @@ describe("layoutFailures", () => {
       "table 1 has 1 of 2 rows at 44px, not 36px",
       "table 1 has 1 of 1 rows at 30px, not at least 36px",
       "table 1 has 1 of 1 group rows at 36px, not 32px",
-      "sidebar is 240px, not 228px",
+      "sidebar is 240px, not 212px",
       "page scrolls sideways: 1400px content in 1280px",
     ]);
   });

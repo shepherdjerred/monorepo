@@ -12,7 +12,7 @@ export const EXPECTED = {
   tableHead: 30,
   tableRow: 36,
   groupRow: 32,
-  sidebar: 228,
+  sidebar: 212,
 } as const;
 
 /** Widths at or below this show the phone bar instead of the sidebar. */

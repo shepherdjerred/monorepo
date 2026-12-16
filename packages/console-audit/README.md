@@ -16,7 +16,7 @@ Each console's list and detail page, in light and dark, at 1280px and
   rows and 32px `ui-table-group` rows; a row with a `data-wrap` cell may be
   taller (never shorter), a `ui-table-empty` row is any height, and a
   `data-stack` table on a phone (label/value lines) has no row heights;
-- one 228px sidebar (`.ui-side`) above the 900px breakpoint;
+- one 212px sidebar (`.ui-side`) above the 900px breakpoint;
 - no horizontal page overflow;
 - no `serious` or `critical` axe violations under the WCAG 2.2 AA tags
   (`axeViolations` from `@shepherdjerred/console-ui/testing/browser.ts`).
@@ -29,7 +29,7 @@ still audits the whole page, user content included.
 A workspace page (`data-page-type="workspace"` on its root, a full-bleed
 canvas such as Artifacts' board and focused artifact) has no header bar and
 no sidebar: it still needs exactly one 15px `h1`, anywhere on the page, and
-every other check, but not the header-bar placement or the 228px sidebar.
+every other check, but not the header-bar placement or the 212px sidebar.
 
 ## How consoles are served
 

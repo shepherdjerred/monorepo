@@ -140,7 +140,7 @@ img { display: block; width: 100%; height: auto; border: 1px solid GrayText; }
 </head>
 <body>
 <h1>Console contact sheet</h1>
-<p class="lede">The same three views of every console, each built client served with its fixture data: the list and a detail page at 1280px, and the list at 375px. Under each view are the checks it failed: one 15px h1 in the header bar, Inter 13px body text, ui-table tables with 30px heads, 36px rows and 32px group rows, a 228px sidebar, no horizontal overflow and no serious axe violations.</p>
+<p class="lede">The same three views of every console, each built client served with its fixture data: the list and a detail page at 1280px, and the list at 375px. Under each view are the checks it failed: one 15px h1 in the header bar, Inter 13px body text, ui-table tables with 30px heads, 36px rows and 32px group rows, a 212px sidebar, no horizontal overflow and no serious axe violations.</p>
 ${summaryHtml(rows)}
 ${sections.join("\n")}
 </body>
