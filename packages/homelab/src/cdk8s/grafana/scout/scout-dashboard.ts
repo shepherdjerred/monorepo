@@ -6,7 +6,6 @@ import { exportDashboardWithHelmEscaping } from "@shepherdjerred/homelab/cdk8s/g
 import { createStatPanel } from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 import { addPreMatchRow } from "./scout-dashboard-prematch-panels.ts";
 import { addScoutClientRow } from "./scout-dashboard-client-panels.ts";
-import { addScoutCrawlRow } from "./scout-dashboard-crawl-panels.ts";
 import { addApiAndCompetitionRows } from "./scout-dashboard-api-competition-rows.ts";
 import { addScheduledReportRows } from "./scout-dashboard-scheduled-report-panels.ts";
 import { addGuildHealthRows } from "./scout-dashboard-health-panels.ts";
@@ -308,7 +307,6 @@ export function createScoutDashboard() {
   // Scout Client capture: observation outcomes, backlogs, alias lookups, and
   // game-end to Discord latency.
   addScoutClientRow(builder, prometheusDatasource);
-  addScoutCrawlRow(builder, prometheusDatasource);
 
   return builder.build();
 }

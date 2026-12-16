@@ -580,25 +580,6 @@ unfiltered join would double-count players registered in several servers.
 Making global a distinct variant means forgetting to scope is a type error,
 not a silently inflated statistic.
 
-## Participant crawl metrics
-
-The Participant crawl row on the Scout for LoL dashboard shows the durable
-match count for the current UTC day alongside its daily cap. The count comes
-from PostgreSQL and can decrease after erasure. Each finished tick records
-its allowance and one stop reason alongside the existing status. A tick that
-stops at its deadline or yields to Scout's local Riot budget can still have
-committed matches and report `completed`.
-
-Admission waits count each local deferral, including retries of the same
-request. The Riot 429 panel counts responses from Riot instead. Compare crawl
-throughput and frontier age by depth with real-time 429s, post-match polling,
-notification backlog, and lake fold freshness before tuning the crawl. The
-storage panel sums compressed bytes for the crawl segments currently in the
-PostgreSQL ledger. Use
-`toolkit temporal schedule describe --namespace prod --schedule-id scout-prod-participant-crawl`
-to distinguish missed or skipped schedule slots from ticks that finished
-without storing matches.
-
 ## Related
 
 - [Scout's time model](/explanation/scout-temporal-analysis/) — how windows
