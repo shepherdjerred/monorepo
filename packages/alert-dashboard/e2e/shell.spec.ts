@@ -117,15 +117,16 @@ test("every sidebar link is reachable at 1280px by scrolling the sidebar alone",
     sidebar.getByRole("button", { name: "Search and commands" }),
   ).toBeInViewport({ ratio: 1 });
   await expect(links.first()).toBeInViewport({ ratio: 1 });
-  // Every link and the theme row can be brought fully into view by scrolling
-  // the sidebar, and the document itself never scrolls to do it.
+  // Every link can be brought fully into view by scrolling the sidebar, while
+  // the platform rail's theme switch stays pinned in view and the document
+  // itself never scrolls.
   for (const link of await links.all()) {
     await link.scrollIntoViewIfNeeded();
     // Within a pixel of fully visible: the browser scrolls by whole pixels.
     await expect(link).toBeInViewport({ ratio: 0.95 });
   }
-  const theme = sidebar.getByRole("button", { name: /^Theme: / });
-  await theme.scrollIntoViewIfNeeded();
+  const rail = page.getByRole("navigation", { name: "Platform consoles" });
+  const theme = rail.getByRole("button", { name: /^Theme: / });
   await expect(theme).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
   expect(overflow.scrolls).toBe(true);
@@ -141,10 +142,15 @@ test("the sidebar sits beside an inset panel, and the document scrolls", async (
     page.locator(`main:not(.kit-page) [data-kind="loading"]`),
   ).toHaveCount(0);
 
+  const rail = page.getByRole("navigation", { name: "Platform consoles" });
+  const railBox = await rail.boundingBox();
+  if (railBox === null) throw new Error("the platform rail is not rendered");
+  expect(Math.abs(railBox.width - 48)).toBeLessThanOrEqual(1);
+
   const sidebar = page.getByRole("complementary", { name: "Hub" });
   const side = await sidebar.boundingBox();
   if (side === null) throw new Error("the sidebar is not rendered");
-  expect(Math.abs(side.width - 228)).toBeLessThanOrEqual(1);
+  expect(Math.abs(side.width - 212)).toBeLessThanOrEqual(1);
 
   // The inset panel is the element that holds the page's content container.
   const panel = page.locator("#content").locator("xpath=..");
@@ -164,7 +170,7 @@ test("the sidebar sits beside an inset panel, and the document scrolls", async (
       innerHeight: globalThis.innerHeight,
     };
   });
-  expect(geometry.left).toBeGreaterThanOrEqual(228);
+  expect(geometry.left).toBeGreaterThanOrEqual(260);
   expect(geometry.borderWidth).toBeGreaterThanOrEqual(1);
   expect(geometry.borderStyle).toBe("solid");
   expect(geometry.borderColor).not.toBe("rgba(0, 0, 0, 0)");
@@ -189,32 +195,35 @@ test("the sidebar sits beside an inset panel, and the document scrolls", async (
   expect(stuck?.y).toBe(0);
 });
 
-test("the app switcher opens a menu of the other consoles", async ({
+test("the platform rail opens a directory of the other consoles", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
   await expect(page.locator("main h1")).toHaveText("Home");
-  const trigger = page
-    .getByRole("complementary", { name: "Hub" })
-    .getByRole("button", { name: /^Hub.*switch app$/u });
+  const rail = page.getByRole("navigation", { name: "Platform consoles" });
+  await expect(
+    rail.getByRole("link", { name: "Hub", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  const trigger = rail.getByRole("button", { name: /^All \d+ consoles$/u });
   await expect(trigger).toBeInViewport({ ratio: 1 });
   await trigger.click();
-  const menu = page.getByRole("menu");
-  await expect(menu).toBeVisible();
+  const popover = page.getByRole("dialog", {
+    name: "All platform consoles and tools",
+  });
+  await expect(popover).toBeVisible();
   await expect(
-    menu.getByRole("menuitem", { name: "Go links" }),
+    popover.getByRole("link", { name: "Go links", exact: true }),
   ).toHaveAttribute("href", "https://go.tailnet-1a49.ts.net");
-  await expect(menu.getByRole("menuitem", { name: "Flags" })).toHaveAttribute(
-    "href",
-    "https://flags.tailnet-1a49.ts.net",
-  );
   await expect(
-    menu.getByRole("menuitem", { name: "Hub", exact: true }),
+    popover.getByRole("link", { name: "Flags", exact: true }),
+  ).toHaveAttribute("href", "https://flags.tailnet-1a49.ts.net");
+  await expect(
+    popover.getByRole("link", { name: "Hub", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   expect(await violations(new AxeBuilder({ page }))).toEqual([]);
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  await expect(popover).toBeHidden();
   await expect(trigger).toBeFocused();
 });
 
@@ -286,16 +295,17 @@ test("the phone drawer opens from the top bar, traps focus, and closes on Escape
   await open.click();
   const drawer = page.getByRole("dialog", { name: "Navigation" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("navigation", PRIMARY)).toBeVisible();
+  const drawerNav = drawer.getByRole("navigation", PRIMARY);
+  await expect(drawerNav).toBeVisible();
   await expect(page.getByRole("navigation", PRIMARY)).toHaveCount(1);
-  await expect(drawer.getByRole("link")).toHaveCount(NAV_LINK_COUNT);
-  await expect(drawer.getByRole("link", { name: "Home" })).toHaveAttribute(
+  await expect(drawerNav.getByRole("link")).toHaveCount(NAV_LINK_COUNT);
+  await expect(drawerNav.getByRole("link", { name: "Home" })).toHaveAttribute(
     "aria-current",
     "page",
   );
 
   // More Tab presses than the drawer has stops: focus wraps inside it.
-  for (let press = 0; press < NAV_LINK_COUNT + 6; press += 1) {
+  for (let press = 0; press < NAV_LINK_COUNT + 16; press += 1) {
     await page.keyboard.press("Tab");
     await expect(
       drawer.locator(":focus"),
@@ -413,7 +423,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);
     await page.getByRole("button", { name: "Open navigation" }).click();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
-    await expect(drawer.getByRole("link")).toHaveCount(NAV_LINK_COUNT);
+    await expect(
+      drawer.getByRole("navigation", PRIMARY).getByRole("link"),
+    ).toHaveCount(NAV_LINK_COUNT);
     // Let the slide-in finish so contrast is measured on the settled drawer.
     await expect(drawer).not.toHaveAttribute("data-starting-style", "");
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);

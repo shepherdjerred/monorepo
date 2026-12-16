@@ -216,27 +216,32 @@ test.describe("floating comments panel", () => {
 test.describe("floating nav", () => {
   test("the canvas and the focused view have no shell bar, the inbox and outline keep it", async ({
     page,
+    isMobile,
   }) => {
-    // The workspace switcher is the shell's on the inbox and the outline, and
-    // the floating nav's on the full-bleed pages: never both, never neither.
-    const switcher = page.getByRole("button", { name: /switch app/u });
+    // Full-bleed views use the floating nav (with its own workspace switcher)
+    // and no ConsoleShell; the inbox and outline use ConsoleShell (PlatformRail
+    // on desktop, PhoneNav menu bar on mobile) and no floating nav: never both,
+    // never neither.
+    const shellNav = isMobile
+      ? page.getByRole("button", { name: "Open navigation" })
+      : page.getByRole("navigation", { name: "Platform consoles" });
     const navSwitcher = page
       .getByTestId("floating-nav")
       .getByRole("button", { name: /switch app/u });
     await page.goto("/b/concepts");
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(switcher).toHaveCount(1);
     await expect(navSwitcher).toHaveCount(1);
+    await expect(shellNav).toHaveCount(0);
     await openFocused(page, seeded.demo.png.artifactId);
     await expect(page.getByTestId("floating-nav")).toBeVisible();
-    await expect(switcher).toHaveCount(1);
     await expect(navSwitcher).toHaveCount(1);
+    await expect(shellNav).toHaveCount(0);
     await page.goto("/");
-    await expect(switcher).toHaveCount(1);
+    await expect(shellNav).toBeVisible();
     await expect(navSwitcher).toHaveCount(0);
     await expect(page.getByTestId("floating-nav")).toHaveCount(0);
     await page.goto("/b/concepts/outline");
-    await expect(switcher).toHaveCount(1);
+    await expect(shellNav).toBeVisible();
     await expect(navSwitcher).toHaveCount(0);
     await expect(page.getByTestId("floating-nav")).toHaveCount(0);
   });
