@@ -17,6 +17,7 @@
         "src/state-migrations.ts",
         "$TURBO_ROOT$/packages/homelab/src/tofu/provider-versions.json",
         "$TURBO_ROOT$/packages/homelab/scripts/tofu/provider-versions.ts",
+        "$TURBO_ROOT$/packages/homelab/scripts/tofu/local-providers.ts",
         "$TURBO_ROOT$/packages/homelab/scripts/tofu/asuswrt-provider.ts",
         "$TURBO_ROOT$/packages/terraform-provider-asuswrt/**/*.go",
         "$TURBO_ROOT$/packages/terraform-provider-asuswrt/go.mod",

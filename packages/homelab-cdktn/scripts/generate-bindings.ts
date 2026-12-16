@@ -12,7 +12,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { prepareAsuswrtProvider } from "homelab/scripts/tofu/asuswrt-provider.ts";
+import { prepareLocalProviders } from "homelab/scripts/tofu/local-providers.ts";
 import {
   loadProviderPins,
   providerAddress,
@@ -65,8 +65,8 @@ async function generate(): Promise<void> {
   let localProviderRoot: string | undefined;
   try {
     if (pins.some((pin) => pin.local === true)) {
-      // The repository-owned provider is served from a filesystem mirror.
-      localProviderRoot = await prepareAsuswrtProvider(env);
+      // Repository-owned providers are served from one shared filesystem mirror.
+      localProviderRoot = await prepareLocalProviders(env);
     }
     await Bun.write(
       path.join(workdir, "cdktf.json"),

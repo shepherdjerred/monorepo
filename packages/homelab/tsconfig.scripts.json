@@ -80,6 +80,8 @@
     "scripts/tofu/provider-versions.ts",
     "scripts/tofu/dockerhub-tokens.ts",
     "scripts/tofu/tofu-stack.test.ts",
+    "scripts/tofu/local-providers.ts",
+    "scripts/tofu/local-providers.test.ts",
     "scripts/tofu/asuswrt-provider.ts",
     "scripts/tofu/asuswrt-provider.test.ts",
     "scripts/tofu/synthesized-configuration.ts",

@@ -23,7 +23,8 @@ export type StackDefinition = {
   platform?: PlatformStack;
   encrypted?: true;
   validationPassphraseVariable?: "state_passphrase";
-  localProvider?: "asuswrt";
+  /** Repository-owned provider `source` in `provider-versions.json` (e.g. `"shepherdjerred/asuswrt"`). */
+  localProvider?: string;
   operatorOnly?: true;
   /**
    * Credentials for `plan` alone when the caller holds the read-only
@@ -153,7 +154,7 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
   },
   asuswrt: {
     externalFiles: [],
-    localProvider: "asuswrt",
+    localProvider: "shepherdjerred/asuswrt",
     credentials: [
       { source: "ASUSWRT_USERNAME", target: "TF_VAR_asuswrt_username" },
       { source: "ASUSWRT_PASSWORD", target: "TF_VAR_asuswrt_password" },
