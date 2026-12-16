@@ -1,0 +1,13 @@
+@echo off
+rem Runs the Windows update script from PowerShell, fish, or cmd.
+rem Prefer the WinGet-mirrored ~/.local/bin/bun.exe over mise's bun shim so
+rem `winget upgrade jdx.mise` does not hit a file lock on mise while running.
+rem Invoke the canonical script directly without traversing a symlink.
+setlocal
+set "BUN_EXE={{ joinPath .chezmoi.homeDir ".local" "bin" "bun.exe" }}"
+set "UPDATE_SCRIPT={{ joinPath (dir .chezmoi.sourceDir) "dotfiles" "bin" "executable_update_windows.ts" }}"
+if exist "%BUN_EXE%" (
+  "%BUN_EXE%" "%UPDATE_SCRIPT%" %*
+) else (
+  bun "%UPDATE_SCRIPT%" %*
+)

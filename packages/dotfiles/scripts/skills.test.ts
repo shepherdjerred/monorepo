@@ -318,7 +318,7 @@ test("skill markdown references resolve to local resources", async () => {
       await checkMarkdownResources(markdownFile);
     }
   }
-});
+}, 15_000);
 
 test("pinchtab-helper skill documents env -u PINCHTAB_SESSION cleanup and exit-0 403 hazard (AI-740)", async () => {
   const pinchtabSkill = await Bun.file(

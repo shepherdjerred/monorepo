@@ -1,12 +1,28 @@
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { main, run, type Command } from "../bin/executable_update.ts";
 
 const workstation = async () => "workstation";
+let savedHome: string | undefined;
+
+beforeEach(() => {
+  savedHome = Bun.env["HOME"];
+  Bun.env["HOME"] ??= "/tmp/dotfiles-update-test-home";
+});
+
+afterEach(() => {
+  if (savedHome === undefined) {
+    Reflect.deleteProperty(Bun.env, "HOME");
+  } else {
+    Bun.env["HOME"] = savedHome;
+  }
+});
 
 test("propagates a failed command exit code", async () => {
   await expect(
-    run({ executable: "sh", args: ["-c", "exit 17"] }),
-  ).rejects.toThrow("[sh -c exit 17] exited with code 17");
+    run({ executable: process.execPath, args: ["-e", "process.exit(17)"] }),
+  ).rejects.toThrow(
+    `[${process.execPath} -e process.exit(17)] exited with code 17`,
+  );
 });
 
 test("stops before maintenance commands when chezmoi update fails", async () => {

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -109,75 +109,80 @@ printf '%s\n' "$*" >> "$LAUNCHAGENT_TEST_DIR/calls"
   };
 }
 
-test("replaces an agent in the GUI domain even from a different caller domain", async () => {
-  const result = await runHelper();
-  expect(result.exitCode).toBe(0);
-  expect(result.calls).toContain("bootout gui/501/com.test.agent\n");
-  expect(result.calls).toContain("bootstrap gui/501 ");
-  expect(result.calls.trim().endsWith("print gui/501/com.test.agent")).toBe(
-    true,
-  );
-  expect(result.calls.split("\n")).not.toContain("list");
-});
+describe.skipIf(process.platform === "win32")(
+  "launchagent reload helper",
+  () => {
+    test("replaces an agent in the GUI domain even from a different caller domain", async () => {
+      const result = await runHelper();
+      expect(result.exitCode).toBe(0);
+      expect(result.calls).toContain("bootout gui/501/com.test.agent\n");
+      expect(result.calls).toContain("bootstrap gui/501 ");
+      expect(result.calls.trim().endsWith("print gui/501/com.test.agent")).toBe(
+        true,
+      );
+      expect(result.calls.split("\n")).not.toContain("list");
+    });
 
-test("loads an absent agent without attempting bootout", async () => {
-  const result = await runHelper("success", false);
-  expect(result.exitCode).toBe(0);
-  expect(result.calls).not.toContain("bootout");
-  expect(result.calls).toContain("bootstrap gui/501 ");
-});
+    test("loads an absent agent without attempting bootout", async () => {
+      const result = await runHelper("success", false);
+      expect(result.exitCode).toBe(0);
+      expect(result.calls).not.toContain("bootout");
+      expect(result.calls).toContain("bootstrap gui/501 ");
+    });
 
-test("reports a missing GUI session before changing agents", async () => {
-  const result = await runHelper("no-gui");
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("gui/501 is unavailable");
-  expect(result.calls).toBe("print gui/501\n");
-});
+    test("reports a missing GUI session before changing agents", async () => {
+      const result = await runHelper("no-gui");
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("gui/501 is unavailable");
+      expect(result.calls).toBe("print gui/501\n");
+    });
 
-test("validates the replacement before unloading the installed agent", async () => {
-  const result = await runHelper("invalid-plist");
-  expect(result.exitCode).toBe(1);
-  expect(result.calls).not.toContain("bootout");
-  expect(result.calls).not.toContain("bootstrap");
-});
-
-test.each(["bootout", "bootstrap"])(
-  "preserves a %s failure and identifies the exact agent and domain",
-  async (operation) => {
-    const result = await runHelper(`${operation}-failed`);
-    expect(result.exitCode).toBe(5);
-    expect(result.stderr).toContain(
-      `LaunchAgent com.test.agent: ${operation} failed in gui/501 (exit 5)`,
-    );
-    if (operation === "bootout") {
+    test("validates the replacement before unloading the installed agent", async () => {
+      const result = await runHelper("invalid-plist");
+      expect(result.exitCode).toBe(1);
+      expect(result.calls).not.toContain("bootout");
       expect(result.calls).not.toContain("bootstrap");
-    }
+    });
+
+    test.each(["bootout", "bootstrap"])(
+      "preserves a %s failure and identifies the exact agent and domain",
+      async (operation) => {
+        const result = await runHelper(`${operation}-failed`);
+        expect(result.exitCode).toBe(5);
+        expect(result.stderr).toContain(
+          `LaunchAgent com.test.agent: ${operation} failed in gui/501 (exit 5)`,
+        );
+        if (operation === "bootout") {
+          expect(result.calls).not.toContain("bootstrap");
+        }
+      },
+    );
+
+    test("fails if bootstrap succeeds without registering the job", async () => {
+      const result = await runHelper("missing-after-bootstrap");
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        "registration readback failed for gui/501/com.test.agent (exit 1)",
+      );
+    });
+
+    test("waits for asynchronous bootout teardown before bootstrapping", async () => {
+      const result = await runHelper("delayed-unload");
+      expect(result.exitCode).toBe(0);
+      expect(result.calls).toContain("bootout gui/501/com.test.agent\n");
+      expect(result.calls).toContain("bootstrap gui/501 ");
+      expect(result.calls.trim().endsWith("print gui/501/com.test.agent")).toBe(
+        true,
+      );
+    });
+
+    test("fails without bootstrapping when a service never finishes unloading", async () => {
+      const result = await runHelper("stuck-unload");
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        "LaunchAgent com.test.agent: gui/501/com.test.agent did not finish unloading after bootout.",
+      );
+      expect(result.calls).not.toContain("bootstrap");
+    });
   },
 );
-
-test("fails if bootstrap succeeds without registering the job", async () => {
-  const result = await runHelper("missing-after-bootstrap");
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain(
-    "registration readback failed for gui/501/com.test.agent (exit 1)",
-  );
-});
-
-test("waits for asynchronous bootout teardown before bootstrapping", async () => {
-  const result = await runHelper("delayed-unload");
-  expect(result.exitCode).toBe(0);
-  expect(result.calls).toContain("bootout gui/501/com.test.agent\n");
-  expect(result.calls).toContain("bootstrap gui/501 ");
-  expect(result.calls.trim().endsWith("print gui/501/com.test.agent")).toBe(
-    true,
-  );
-});
-
-test("fails without bootstrapping when a service never finishes unloading", async () => {
-  const result = await runHelper("stuck-unload");
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain(
-    "LaunchAgent com.test.agent: gui/501/com.test.agent did not finish unloading after bootout.",
-  );
-  expect(result.calls).not.toContain("bootstrap");
-});

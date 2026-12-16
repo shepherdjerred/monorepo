@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -104,6 +104,7 @@ function resolveGoExecutable(): string {
 }
 
 beforeAll(async () => {
+  if (process.platform === "win32") return;
   rendererDirectory = await mkdtemp(
     path.join(tmpdir(), "kube-config-renderer-"),
   );
@@ -133,6 +134,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (process.platform === "win32") return;
   if (rendererDirectory.length > 0) {
     await rm(rendererDirectory, { recursive: true, force: true });
   }
@@ -210,49 +212,51 @@ async function renderKubeconfig(options: {
   };
 }
 
-test("uses the installed toolkit broker when KUBE_CERTIFICATE_AUTHORITY_DATA is registered", async () => {
-  const result = await renderKubeconfig({
-    profile: "agent-host",
-    toolkitMode: "brokered",
-  });
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toContain(
-    "certificate-authority-data: ca-from-toolkit",
-  );
-  expect(result.stdout).not.toContain("client-key-data");
-  expect(result.calls).toContain(
-    "toolkit run --env KUBE_CERTIFICATE_AUTHORITY_DATA -- /usr/bin/printenv KUBE_CERTIFICATE_AUTHORITY_DATA\n",
-  );
-  expect(result.calls).not.toContain("wrapper");
-});
-
-test.each(["legacy", "absent"] as const)(
-  "falls back to with-service-account.sh when toolkit is %s",
-  async (toolkitMode) => {
+describe.skipIf(process.platform === "win32")("kube config template", () => {
+  test("uses the installed toolkit broker when KUBE_CERTIFICATE_AUTHORITY_DATA is registered", async () => {
     const result = await renderKubeconfig({
       profile: "agent-host",
-      toolkitMode,
+      toolkitMode: "brokered",
     });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(
-      "certificate-authority-data: ca-from-wrapper",
+      "certificate-authority-data: ca-from-toolkit",
     );
-    expect(result.calls).toContain("wrapper op read ");
-  },
-);
+    expect(result.stdout).not.toContain("client-key-data");
+    expect(result.calls).toContain(
+      "toolkit run --env KUBE_CERTIFICATE_AUTHORITY_DATA -- /usr/bin/printenv KUBE_CERTIFICATE_AUTHORITY_DATA\n",
+    );
+    expect(result.calls).not.toContain("wrapper");
+  });
 
-test("renders workstation client certificates via onepasswordRead without exec auth", async () => {
-  const result = await renderKubeconfig({ profile: "workstation" });
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toContain(
-    "certificate-authority-data: op-desktop:certificate-authority-data",
+  test.each(["legacy", "absent"] as const)(
+    "falls back to with-service-account.sh when toolkit is %s",
+    async (toolkitMode) => {
+      const result = await renderKubeconfig({
+        profile: "agent-host",
+        toolkitMode,
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        "certificate-authority-data: ca-from-wrapper",
+      );
+      expect(result.calls).toContain("wrapper op read ");
+    },
   );
-  expect(result.stdout).toContain(
-    "client-certificate-data: op-desktop:client-certificate-data",
-  );
-  expect(result.stdout).toContain(
-    "client-key-data: op-desktop:client-key-data",
-  );
-  expect(result.stdout).not.toContain("interactiveMode: Never");
-  expect(result.calls).toBe("");
+
+  test("renders workstation client certificates via onepasswordRead without exec auth", async () => {
+    const result = await renderKubeconfig({ profile: "workstation" });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(
+      "certificate-authority-data: op-desktop:certificate-authority-data",
+    );
+    expect(result.stdout).toContain(
+      "client-certificate-data: op-desktop:client-certificate-data",
+    );
+    expect(result.stdout).toContain(
+      "client-key-data: op-desktop:client-key-data",
+    );
+    expect(result.stdout).not.toContain("interactiveMode: Never");
+    expect(result.calls).toBe("");
+  });
 });

@@ -43,8 +43,9 @@ foreach ($copy in $copies) {
 }
 
 # winget updates the user PATH in the registry. This process was started before
-# that, so read it again before fish looks up vivid.
-$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+# that, so read it again before fish looks up vivid, and prepend MSYS2's usr\bin
+# so fish --no-config finds MSYS tools even when MSYS2 is not on Windows PATH.
+$env:Path = 'C:\msys64\usr\bin;' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $env:MSYS2_PATH_TYPE = 'inherit'
 & 'C:\msys64\usr\bin\fish.exe' --no-config -c 'source ~/.config/fish/conf.d/01-theme.fish'
 if ($LASTEXITCODE -ne 0) {
