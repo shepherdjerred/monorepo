@@ -317,10 +317,8 @@ export type AllowlistEntry = {
   readonly reason: string;
 };
 
-const TRPC = ["@trpc/client", "@trpc/server", "@trpc/tanstack-react-query"];
 const PRISMA = ["prisma", "@prisma/client", "@prisma/adapter-pg"];
 
-const API = "browser and callers use REST until the app's tRPC API PR";
 const DATABASE = "raw SQLite until the app's PostgreSQL and Prisma PR";
 
 function entries(
@@ -354,14 +352,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.
   ...entries("flags", "missing", PRISMA, DATABASE),
-  // Feeds: a hand-rolled router and REST; it is on Prisma.
-  ...entries(
-    "feeds",
-    "missing",
-    ["@tanstack/react-router"],
-    "hand-rolled router until Feeds' router PR",
-  ),
-  ...entries("feeds", "missing", TRPC, API),
-  // Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // Feeds, Artifacts, Go link, Charts, and CI cache are on the standard stack:
   // nothing left to allowlist for them.
 ];

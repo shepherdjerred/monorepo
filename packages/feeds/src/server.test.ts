@@ -1,6 +1,8 @@
+import { createConsoleClient } from "@shepherdjerred/console-server/caller";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { DECLARED_FEEDS } from "@shepherdjerred/feeds/catalog/catalog.ts";
+import type { AppRouter } from "@shepherdjerred/feeds/trpc-contract";
 import {
   PollRunSummarySchema,
   SummaryResponseSchema,
@@ -168,6 +170,94 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     expect(metricsText).toContain(
       'surface="console",route="internal_refresh",status="200"',
     );
+    expect(metricsText).toContain("feeds_http_request_duration_seconds_count");
+  });
+
+  test("serves typed tRPC procedures beside REST with strict viewer/machine isolation and /readyz", async () => {
+    const server = await bootDualListenerServer();
+    const consoleOrigin = `http://127.0.0.1:${String(server.port)}`;
+    const readerOrigin = `http://127.0.0.1:${String(server.readerPort)}`;
+
+    const readyRes = await fetch(`${consoleOrigin}/readyz`);
+    expect(readyRes.status).toBe(200);
+    expect(await readyRes.text()).toBe("ready");
+
+    // Reader port never exposes /trpc or /readyz.
+    const readerTrpc = await fetch(`${readerOrigin}/trpc/summary.get`, {
+      headers: { "tailscale-user-login": "shepherdjerred@gmail.com" },
+    });
+    expect(readerTrpc.status).toBe(404);
+
+    // Typed machine caller invokes internal.refresh over tRPC.
+    const machineClient = createConsoleClient<AppRouter>({
+      url: consoleOrigin,
+      token: "machine-secret-token",
+    });
+    const refreshSummary = await machineClient.internal.refresh.mutate();
+    expect(refreshSummary.skippedByFlag).toBe(true);
+
+    // Machine token cannot invoke viewer procedures.
+    await expect(machineClient.summary.get.query()).rejects.toThrow(
+      /Tailscale identity required/u,
+    );
+
+    // Wrong machine token is rejected on tRPC internal.refresh.
+    const badMachineClient = createConsoleClient<AppRouter>({
+      url: consoleOrigin,
+      token: "wrong-token",
+    });
+    await expect(badMachineClient.internal.refresh.mutate()).rejects.toThrow(
+      /invalid machine credential/u,
+    );
+
+    // Viewer calls summary.get and entries.list via tRPC with Tailscale header.
+    const viewerClient = createConsoleClient<AppRouter>({
+      url: consoleOrigin,
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("tailscale-user-login", "shepherdjerred@gmail.com");
+        headers.set("origin", "https://feeds.tailnet-1a49.ts.net");
+        return fetch(input, { ...init, headers });
+      },
+    });
+    const summary = await viewerClient.summary.get.query();
+    expect(summary.stats.codeFeeds).toBe(DECLARED_FEEDS.length);
+
+    const entries = await viewerClient.entries.list.query({
+      view: "unread",
+      cursor: null,
+      direction: "forward",
+    });
+    expect(entries.items).toEqual([]);
+
+    const manualRefresh = await viewerClient.refresh.run.mutate();
+    expect(manualRefresh.skippedByFlag).toBe(true);
+
+    // Viewer cannot call machine-only internal.refresh.
+    await expect(viewerClient.internal.refresh.mutate()).rejects.toThrow(
+      /Machine credential required/u,
+    );
+
+    // Cross-origin tRPC mutation is rejected with FORBIDDEN.
+    const crossOriginClient = createConsoleClient<AppRouter>({
+      url: consoleOrigin,
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("tailscale-user-login", "shepherdjerred@gmail.com");
+        headers.set("origin", "https://evil.example.com");
+        return fetch(input, { ...init, headers });
+      },
+    });
+    await expect(crossOriginClient.refresh.run.mutate()).rejects.toThrow(
+      /same-origin browser request required/u,
+    );
+
+    const metricsRes = await fetch(`${consoleOrigin}/metrics`);
+    const metricsText = await metricsRes.text();
+    expect(metricsText).toContain(
+      'surface="console",route="trpc",status="200"',
+    );
+    expect(metricsText).toContain('route="/trpc/*"');
   });
 
   test("configures Bun.serve idleTimeout for console refresh and public reader listeners", async () => {

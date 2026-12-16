@@ -6,15 +6,17 @@ First-party RSS and Atom aggregator (`@shepherdjerred/feeds`) backed by Prisma o
 
 The server exposes two listeners with strict surface separation:
 
-- **Primary listener (`PORT`, `7430` in production):**
-  - `GET /healthz`: Kubelet and blackbox readiness/liveness probe (`200 ok`).
-  - `GET /metrics`: Prometheus gauges and HTTP request counters across both listeners.
-  - `POST /internal/refresh`: Authenticated with `Authorization: Bearer $FEEDS_MACHINE_TOKEN`; triggers a single-flight bounded-concurrency poll of all non-backed-off feeds (gated by the `feeds.refresh.enabled` flag on `feeds/prod`).
-  - `/api/greader.php/*`: Google Reader API endpoints (`ClientLogin` + `GoogleLogin auth=<token>` + HMAC write token `T=`).
-  - `/api/v1/*` and `/*` (Vite SPA): Protected by verified Tailscale ingress proxy peer IP (`FEEDS_INGRESS_IDENTITY_DIR` in Kubernetes or `FEEDS_TRUSTED_PROXIES` locally), `Tailscale-User-Login` (`FEEDS_OPERATOR_LOGINS`), and same-origin `Origin` checks (`FEEDS_PUBLIC_ORIGIN`) on writes.
+- **Primary listener (`PORT`, `7430` in production, started via `@shepherdjerred/console-server`):**
+  - `GET /healthz`: Kubelet and blackbox liveness probe (`200 ok`).
+  - `GET /readyz`: Readiness probe checking PostgreSQL connectivity (`200 ready` / `503 not ready`).
+  - `GET /metrics`: Prometheus gauges, per-surface HTTP request counters (`feeds_http_requests_total`), and `@shepherdjerred/console-server` request duration histograms (`feeds_http_request_duration_seconds`).
+  - `/trpc/*`: Typed tRPC router (`@shepherdjerred/feeds/trpc-contract`) used by the browser console (`summary.get`, `entries.list`, `entries.updateState`, `entries.markAllRead`, `feeds.list`, `feeds.create`, `feeds.update`, `feeds.delete`, `refresh.run` — Tailscale viewer + same-origin `Origin` checks on writes) and by Temporal `feeds-refresh` (`internal.refresh` — `Authorization: Bearer $FEEDS_MACHINE_TOKEN`).
+  - `/api/greader.php/*`: Fixed outside protocol — Google Reader API endpoints (`ClientLogin` + `GoogleLogin auth=<token>` + HMAC write token `T=`).
+  - `/api/v1/*` and `POST /internal/refresh` (compatibility REST routes): Kept beside `/trpc/*` calling the same `FeedsService` handlers under the serve-both migration rule. Deletion gate: remove `/api/v1/*` and `/internal/refresh` once `sum by (route) (increase(feeds_http_request_duration_seconds_count{service="feeds",route=~"/api/v1/.*|/internal/refresh"}[7d]))` and `sum by (route) (increase(feeds_http_requests_total{surface="console",route=~"v1_.*|internal_refresh"}[7d]))` both drop to zero in production.
+  - `/*` (Vite SPA on TanStack Router + `@trpc/tanstack-react-query`): Protected by verified Tailscale ingress proxy peer IP (`FEEDS_INGRESS_IDENTITY_DIR` in Kubernetes or `FEEDS_TRUSTED_PROXIES` locally), `Tailscale-User-Login` (`FEEDS_OPERATOR_LOGINS`), and same-origin `Origin` checks (`FEEDS_PUBLIC_ORIGIN`) on writes.
 - **Public Reader API listener (`FEEDS_READER_PORT`, `7431` in production):**
   - Mounted behind `https://feeds.sjer.red` via Cloudflare Tunnel so iOS NetNewsWire can sync off-tailnet.
-  - Serves **only** `GET /healthz` and `/api/greader.php/*`. All console, `/api/v1/*`, `/metrics`, and `/internal/*` paths return `404`, and `Tailscale-*` headers are never consulted.
+  - Serves **only** `GET /healthz` and `/api/greader.php/*`. All console, `/trpc/*`, `/api/v1/*`, `/metrics`, and `/internal/*` paths return `404`, and `Tailscale-*` headers are never consulted.
 
 ## Subscription Ownership
 

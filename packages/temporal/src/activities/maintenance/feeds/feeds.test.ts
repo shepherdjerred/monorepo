@@ -3,9 +3,10 @@ import { EARLY_SCHEDULES } from "#schedules/schedule-definitions-early.ts";
 import { triggerFeedsRefreshWithDeps } from "./feeds.ts";
 
 describe("triggerFeedsRefreshWithDeps", () => {
-  test("posts bearer token to FEEDS_URL/internal/refresh and parses summary", async () => {
+  test("calls FEEDS_URL/trpc/internal.refresh with bearer token and parses summary", async () => {
     let seenUrl = "";
     let seenAuth = "";
+    let seenMethod = "";
     const result = await triggerFeedsRefreshWithDeps({
       env: {
         FEEDS_URL: "http://feeds.feeds.svc.cluster.local:7430/",
@@ -18,26 +19,33 @@ describe("triggerFeedsRefreshWithDeps", () => {
             : input instanceof URL
               ? input.toString()
               : input.url;
+        seenMethod = init?.method ?? "";
         const headers = new Headers(init?.headers);
         seenAuth = headers.get("authorization") ?? "";
         return Promise.resolve(
           Response.json({
-            skippedByFlag: false,
-            polled: 68,
-            notModified: 60,
-            updated: 8,
-            failed: 0,
-            backedOff: 0,
-            newEntries: 12,
-            autoReadEntries: 3,
+            result: {
+              data: {
+                skippedByFlag: false,
+                polled: 68,
+                notModified: 60,
+                updated: 8,
+                failed: 0,
+                backedOff: 0,
+                newEntries: 12,
+                autoReadEntries: 3,
+                durationMs: 420,
+              },
+            },
           }),
         );
       },
     });
 
     expect(seenUrl).toBe(
-      "http://feeds.feeds.svc.cluster.local:7430/internal/refresh",
+      "http://feeds.feeds.svc.cluster.local:7430/trpc/internal.refresh",
     );
+    expect(seenMethod).toBe("POST");
     expect(seenAuth).toBe("Bearer synthetic-token");
     expect(result.polled).toBe(68);
     expect(result.newEntries).toBe(12);

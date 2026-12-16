@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import {
   createThemeStore,
   type ThemeEnvironment,
@@ -160,7 +161,7 @@ const feeds: readonly FeedHealthItem[] = [
 ];
 
 test("the sidebar renders view counts, failing badge, categories, and theme switcher", () => {
-  const html = renderToStaticMarkup(
+  const html = renderWithRouter(
     <FeedsShell
       summary={summary}
       route={{
@@ -172,6 +173,7 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
     >
       <main id="main" />
     </FeedsShell>,
+    { url: "/category/Engineering%20%26%20Infra" },
   );
   expect(html).toContain("Feeds");
   expect(html).toContain(">R<");
@@ -196,7 +198,7 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
   expect(html).toContain("Theme");
 
   // Failing badge disappears when failingFeeds === 0.
-  const healthyHtml = renderToStaticMarkup(
+  const healthyHtml = renderWithRouter(
     <FeedsShell
       summary={{
         ...summary,
@@ -207,12 +209,13 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
     >
       <main id="main" />
     </FeedsShell>,
+    { url: "/" },
   );
   expect(healthyHtml).toMatch(/>Feeds &amp; Health<\/span><\/a>/);
 });
 
 test("the entry table renders external links, feed filter chips, star/read states, auto-read badge, and load more", () => {
-  const html = renderToStaticMarkup(
+  const html = renderWithRouter(
     <EntryTable
       entries={entries}
       view="all"
@@ -224,6 +227,7 @@ test("the entry table renders external links, feed filter chips, star/read state
       onToggleStar={noop}
       onLoadMore={noop}
     />,
+    { url: "/all" },
   );
   expect(html).toContain('role="region"');
   expect(html).toContain('aria-label="Feed entries"');
@@ -246,13 +250,14 @@ test("the entry table renders external links, feed filter chips, star/read state
 });
 
 test("the feeds & health table renders status glyphs, redacted URLs, auto-read badges, and user-only actions", () => {
-  const html = renderToStaticMarkup(
+  const html = renderWithRouter(
     <FeedsTable
       feeds={feeds}
       nowSeconds={1_795_576_000}
       onEdit={noop}
       onDelete={noop}
     />,
+    { url: "/feeds" },
   );
   expect(html).toContain('data-sev="ok"');
   expect(html).toContain('data-sev="error"');

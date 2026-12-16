@@ -5,7 +5,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import {
-  createFeedsConsoleApp,
+  createFeedsConsoleServer,
   createFeedsReaderApp,
   type ReaderCredentialsConfig,
 } from "./server/app.ts";
@@ -20,7 +20,6 @@ import { PostgresFeedsStore } from "./server/postgres/store.ts";
 import type { FeedsPoller, FeedsRepository } from "./server/types.ts";
 
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/u;
-const peers = new WeakMap<Request, string | null>();
 
 /**
  * Maximum Bun `idleTimeout` (255 s) on the console listener so synchronous
@@ -38,10 +37,6 @@ export const CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS = 255;
  * autodiscovery (<= 30 s) and stay below Cloudflare's 100 s origin timeout.
  */
 export const READER_SERVER_IDLE_TIMEOUT_SECONDS = 60;
-
-function peerAddress(request: Request): string | null {
-  return peers.get(request) ?? null;
-}
 
 function parseOptionalPort(
   raw: string | undefined,
@@ -229,27 +224,22 @@ export async function startServer(
     });
     const clientRoot = `${import.meta.dir}/../dist/client`;
     const clientReady = await Bun.file(`${clientRoot}/index.html`).exists();
-    const consoleApp = createFeedsConsoleApp({
+    const consoleServer = createFeedsConsoleServer({
       store,
       poller,
       auth,
       reader,
-      peerAddress,
+      port,
+      hostname,
+      idleTimeout: CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
       metrics,
       reportError: options.reportError,
       ...(clientReady ? { clientRoot } : {}),
     });
-    const server = Bun.serve({
-      port,
-      hostname,
-      idleTimeout: CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
-      fetch(request, bunServer) {
-        peers.set(request, bunServer.requestIP(request)?.address ?? null);
-        return consoleApp.fetch(request);
-      },
-    });
+    const server = consoleServer.start({ handleSignals: false });
     if (server.port === undefined) {
       await server.stop(true);
+      await consoleServer.stop();
       throw new Error("feeds server did not bind a TCP port");
     }
 
@@ -271,7 +261,9 @@ export async function startServer(
       readerPort: readerServer?.port,
       async stop(closeActiveConnections?: boolean) {
         await Promise.all([
-          server.stop(closeActiveConnections),
+          closeActiveConnections === true
+            ? server.stop(true).then(() => consoleServer.stop())
+            : consoleServer.stop(),
           readerServer?.stop(closeActiveConnections),
         ]);
         await store.close();

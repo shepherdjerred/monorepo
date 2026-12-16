@@ -1,5 +1,13 @@
-import { serveStatic } from "@hono/bun";
-import { Hono } from "hono";
+import {
+  createConsoleRegistry,
+  createConsoleServer,
+  IdentityRejectedError,
+  peerAddressOf,
+  type ConsoleEnv,
+  type ConsoleServer,
+  type IdentityScheme,
+} from "@shepherdjerred/console-server";
+import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError, z } from "zod";
 import {
@@ -26,7 +34,8 @@ import {
   type FeedsMetrics,
   type FeedsSurface,
 } from "./metrics.ts";
-import { redactUrlForDisplay } from "./ssrf.ts";
+import { createFeedsService, type FeedsService } from "./service.ts";
+import { feedsRouter } from "./trpc-router.ts";
 import type {
   FeedsPoller,
   FeedsRepository,
@@ -48,16 +57,19 @@ export type FeedsReaderAppDependencies = {
   readonly reportError?: ((error: unknown) => void) | undefined;
 };
 
-export type FeedsConsoleAppDependencies = {
+export type FeedsConsoleServerDependencies = {
   readonly store: FeedsRepository;
   readonly poller: FeedsPoller;
   readonly auth: FeedsAuthConfig;
   readonly reader?: ReaderCredentialsConfig | undefined;
-  readonly peerAddress?: ((request: Request) => string | null) | undefined;
+  readonly port?: number | undefined;
+  readonly hostname?: string | undefined;
+  readonly idleTimeout?: number | undefined;
   readonly clientRoot?: string | undefined;
   readonly metrics?: FeedsMetrics | undefined;
   readonly nowSeconds?: (() => number) | undefined;
   readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly onShutdown?: (() => Promise<void>) | undefined;
 };
 
 const EntriesQueryParamsSchema = z.strictObject({
@@ -78,6 +90,14 @@ async function parseJsonPayload(request: Request): Promise<unknown> {
   } catch {
     throw new HTTPException(400, { message: "request body is not JSON" });
   }
+}
+
+function parseOrBadRequest<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    throw new HTTPException(400, { message: "invalid request" });
+  }
+  return parsed.data;
 }
 
 function registerFeedsErrorBoundary(
@@ -127,7 +147,7 @@ function attachRequestMetrics(
 }
 
 function mutationFailureResponse(
-  c: { json: (body: unknown, status: 400 | 403 | 404 | 409) => Response },
+  c: Context<ConsoleEnv>,
   failure: StoreMutationFailure,
 ): Response {
   switch (failure.kind) {
@@ -158,21 +178,10 @@ function buildReaderDeps(
   };
 }
 
-async function backgroundRefreshFeed(
-  poller: FeedsPoller,
-  feedId: number,
-): Promise<void> {
-  try {
-    await poller.refreshFeed(feedId);
-  } catch {
-    // Poll failures are persisted onto the feed row by the poller.
-  }
-}
-
 /**
  * Isolated public Reader API listener (`feeds.sjer.red` on port 7431).
  * Serves ONLY `/healthz` and `/api/greader.php/*`; console UI, `/api/v1/*`,
- * `/metrics`, and `/internal/*` are unmounted and return 404.
+ * `/trpc/*`, `/metrics`, and `/internal/*` are unmounted and return 404.
  */
 export function createFeedsReaderApp(
   dependencies: FeedsReaderAppDependencies,
@@ -196,204 +205,239 @@ export function createFeedsReaderApp(
   return app;
 }
 
+/**
+ * Compatibility REST routes (`/api/v1/*`). The browser uses `/trpc`; these stay
+ * beside tRPC calling the same `FeedsService` handlers until their request
+ * count in `feeds_http_request_duration_seconds_count` drops to zero.
+ */
 function registerConsoleV1Routes(
-  app: Hono,
-  store: FeedsRepository,
-  poller: FeedsPoller,
-  metrics: FeedsMetrics,
+  app: Hono<ConsoleEnv>,
+  service: FeedsService,
 ): void {
-  app.get("/api/v1/summary", async (c) => c.json(await store.summary()));
+  app.get("/api/v1/summary", async (c) => c.json(await service.summary()));
 
   app.get("/api/v1/entries", async (c) => {
     const raw = Object.fromEntries(new URL(c.req.url).searchParams.entries());
-    const parsed = EntriesQueryParamsSchema.parse(raw);
-    return c.json(await store.queryEntries(parsed));
+    const parsed = parseOrBadRequest(EntriesQueryParamsSchema, raw);
+    return c.json(await service.entries(parsed));
   });
 
   app.post("/api/v1/entries/state", async (c) => {
-    const body = UpdateEntriesStateBodySchema.parse(
+    const body = parseOrBadRequest(
+      UpdateEntriesStateBodySchema,
       await parseJsonPayload(c.req.raw),
     );
-    const updated = await store.updateEntriesState(body);
-    return c.json({ updated });
+    return c.json(await service.updateEntriesState(body));
   });
 
   app.post("/api/v1/entries/mark-all-read", async (c) => {
-    const body = MarkAllReadBodySchema.parse(await parseJsonPayload(c.req.raw));
-    const updated = await store.markAllRead(body);
-    return c.json({ updated });
-  });
-
-  app.post("/api/v1/refresh", async (c) => {
-    const result = await poller.refreshAll({ force: true });
-    metrics.recordPollRun(result);
-    return c.json(result);
-  });
-
-  app.get("/api/v1/feeds", async (c) =>
-    c.json(await store.listFeedsHealth(redactUrlForDisplay)),
-  );
-
-  app.post("/api/v1/feeds", async (c) => {
-    const body = CreateUserFeedBodySchema.parse(
+    const body = parseOrBadRequest(
+      MarkAllReadBodySchema,
       await parseJsonPayload(c.req.raw),
     );
-    if (body.title === undefined) {
-      const discovered = await poller.discoverAndSubscribe({
-        url: body.url,
-        category: body.category,
-      });
-      if (!discovered.ok) return mutationFailureResponse(c, discovered);
-      if (
-        body.hidden ||
-        body.autoRead !== undefined ||
-        body.htmlUrl !== undefined
-      ) {
-        const patched = await store.updateUserFeed(discovered.feed.id, {
-          hidden: body.hidden,
-          ...(body.autoRead === undefined ? {} : { autoRead: body.autoRead }),
-          ...(body.htmlUrl === undefined ? {} : { htmlUrl: body.htmlUrl }),
-        });
-        if (!patched.ok) return mutationFailureResponse(c, patched);
-      }
-      return c.json({ id: discovered.feed.id }, 201);
-    }
-    const created = await store.createUserFeed(body);
-    if (!created.ok) return mutationFailureResponse(c, created);
-    void backgroundRefreshFeed(poller, created.feed.id);
-    return c.json({ id: created.feed.id }, 201);
+    return c.json(await service.markAllRead(body));
+  });
+
+  app.post("/api/v1/refresh", async (c) =>
+    c.json(await service.refreshConsole()),
+  );
+
+  app.get("/api/v1/feeds", async (c) => c.json(await service.listFeeds()));
+
+  app.post("/api/v1/feeds", async (c) => {
+    const body = parseOrBadRequest(
+      CreateUserFeedBodySchema,
+      await parseJsonPayload(c.req.raw),
+    );
+    const created = await service.createUserFeed(body);
+    return created.ok
+      ? c.json(created.data, 201)
+      : mutationFailureResponse(c, created);
   });
 
   app.patch("/api/v1/feeds/:id", async (c) => {
-    const id = FeedIdParamSchema.parse(c.req.param("id"));
-    const body = UpdateUserFeedBodySchema.parse(
+    const id = parseOrBadRequest(FeedIdParamSchema, c.req.param("id"));
+    const body = parseOrBadRequest(
+      UpdateUserFeedBodySchema,
       await parseJsonPayload(c.req.raw),
     );
-    const updated = await store.updateUserFeed(id, body);
+    const updated = await service.updateUserFeed(id, body);
     return updated.ok
-      ? c.json({ id: updated.feed.id })
+      ? c.json(updated.data)
       : mutationFailureResponse(c, updated);
   });
 
   app.delete("/api/v1/feeds/:id", async (c) => {
-    const id = FeedIdParamSchema.parse(c.req.param("id"));
-    const deleted = await store.deleteUserFeed(id);
+    const id = parseOrBadRequest(FeedIdParamSchema, c.req.param("id"));
+    const deleted = await service.deleteUserFeed(id);
     return deleted.ok
-      ? c.json({ deleted: true })
+      ? c.json(deleted.data)
       : mutationFailureResponse(c, deleted);
   });
 }
 
-function isNonClientConsolePath(pathname: string): boolean {
+function feedsMachineIdentity(auth: FeedsAuthConfig): IdentityScheme {
+  return ({ request }) => {
+    if (request.headers.get("authorization") === null) {
+      return Promise.resolve(undefined);
+    }
+    const result = authenticateMachine(request, auth);
+    if ("status" in result) {
+      return Promise.reject(
+        new IdentityRejectedError(result.status, result.error),
+      );
+    }
+    return Promise.resolve({
+      kind: "machine",
+      id: "machine",
+      scopes: ["refresh"],
+    });
+  };
+}
+
+function feedsTailscaleIdentity(auth: FeedsAuthConfig): IdentityScheme {
+  return async ({ request, peerAddress }) => {
+    const result = await authenticateConsole(request, peerAddress, auth);
+    if ("status" in result) {
+      throw new IdentityRejectedError(result.status, result.error);
+    }
+    const rawName = request.headers.get("tailscale-user-name")?.trim();
+    return {
+      kind: "viewer",
+      login: result.login,
+      displayName: rawName !== undefined && rawName.length > 0 ? rawName : null,
+    };
+  };
+}
+
+function isConsoleAuthExemptPath(pathname: string): boolean {
   return (
     pathname === "/healthz" ||
+    pathname === "/readyz" ||
     pathname === "/metrics" ||
     pathname === "/internal/refresh" ||
-    pathname === "/api" ||
-    pathname.startsWith("/api/")
+    pathname === "/trpc" ||
+    pathname.startsWith("/trpc/") ||
+    pathname === "/api/greader.php" ||
+    pathname.startsWith("/api/greader.php/")
   );
 }
 
-function serveAuthenticatedClient(
-  app: Hono,
-  clientRoot: string,
-  auth: FeedsAuthConfig,
-  peerAddress: ((request: Request) => string | null) | undefined,
-): void {
-  app.use("*", async (c, next) => {
-    if (isNonClientConsolePath(c.req.path)) {
-      return next();
-    }
-    const principal = await authenticateConsole(
-      c.req.raw,
-      peerAddress?.(c.req.raw) ?? null,
-      auth,
-    );
-    return "status" in principal
-      ? c.json({ error: principal.error }, principal.status)
-      : next();
-  });
-
-  const hashedAssetsMiddleware = serveStatic({
-    root: clientRoot,
-    onFound: (_assetPath, c) => {
-      c.header("Cache-Control", "public, max-age=31536000, immutable");
-    },
-  });
-  const spaShellMiddleware = serveStatic({
-    root: clientRoot,
-    path: "index.html",
-    onFound: (_docPath, c) => {
-      c.header("Cache-Control", "no-cache");
-    },
-  });
-
-  app.use("/assets/*", hashedAssetsMiddleware);
-  app.all("/assets/*", (c) => c.notFound());
-  app.get("*", spaShellMiddleware);
-}
-
-export function createFeedsConsoleApp(
-  dependencies: FeedsConsoleAppDependencies,
-): Hono {
+/**
+ * Primary console + internal + optional Reader API server on
+ * `@shepherdjerred/console-server`.
+ */
+export function createFeedsConsoleServer(
+  dependencies: FeedsConsoleServerDependencies,
+): ConsoleServer {
   if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
     parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
   }
   const { store, poller, auth, clientRoot } = dependencies;
   const metrics = dependencies.metrics ?? createFeedsMetrics();
-  const app = new Hono();
+  const registry = createConsoleRegistry("feeds");
+  const service = createFeedsService({ store, poller, metrics });
 
-  registerFeedsErrorBoundary(app, "console", dependencies.reportError);
-  attachRequestMetrics(app, metrics, "console", clientRoot !== undefined);
+  return createConsoleServer({
+    name: "feeds",
+    port: dependencies.port ?? 7430,
+    ...(dependencies.hostname === undefined
+      ? {}
+      : { hostname: dependencies.hostname }),
+    ...(dependencies.idleTimeout === undefined
+      ? {}
+      : { idleTimeout: dependencies.idleTimeout }),
+    identity: [feedsMachineIdentity(auth), feedsTailscaleIdentity(auth)],
+    metrics: { registry },
+    health: {
+      ready: {
+        database: async () => {
+          await store.summary();
+          return true;
+        },
+      },
+    },
+    middleware: (app) => {
+      app.use(async (c, next) => {
+        await next();
+        const route = classifyFeedsRoute(
+          "console",
+          c.req.method,
+          c.req.path,
+          clientRoot !== undefined,
+        );
+        metrics.recordRequest("console", route, c.res.status);
+      });
 
-  app.get("/healthz", (c) => c.text("ok"));
-  app.get("/metrics", async (c) =>
-    c.body(metrics.render(await store.summary()), 200, {
-      "Content-Type": PROMETHEUS_CONTENT_TYPE,
-      "Cache-Control": "no-store",
-    }),
-  );
+      app.get("/metrics", async (c) => {
+        const feedsMetricsText = metrics.render(await store.summary());
+        let kitMetricsText = "";
+        try {
+          kitMetricsText = await registry.metrics();
+        } catch (error) {
+          dependencies.reportError?.(error);
+        }
+        const body =
+          kitMetricsText.length > 0
+            ? `${feedsMetricsText}${kitMetricsText}`
+            : feedsMetricsText;
+        return c.body(body, 200, {
+          "Content-Type": PROMETHEUS_CONTENT_TYPE,
+          "Cache-Control": "no-store",
+        });
+      });
 
-  app.post("/internal/refresh", async (c) => {
-    const principal = authenticateMachine(c.req.raw, auth);
-    if ("status" in principal) {
-      return c.json({ error: principal.error }, principal.status);
-    }
-    const result = await poller.refreshAll();
-    metrics.recordPollRun(result);
-    return c.json(result);
+      app.use(async (c, next) => {
+        if (isConsoleAuthExemptPath(c.req.path)) {
+          return next();
+        }
+        const principal = await authenticateConsole(
+          c.req.raw,
+          peerAddressOf(c),
+          auth,
+        );
+        return "status" in principal
+          ? c.json({ error: principal.error }, principal.status)
+          : next();
+      });
+    },
+    trpc: {
+      router: feedsRouter,
+      createContext: (input) => ({ ...input, service }),
+    },
+    ...(clientRoot === undefined ? {} : { staticDir: clientRoot }),
+    routes: (app) => {
+      app.post("/internal/refresh", async (c) => {
+        const principal = authenticateMachine(c.req.raw, auth);
+        if ("status" in principal) {
+          return c.json({ error: principal.error }, principal.status);
+        }
+        return c.json(await service.refreshInternal());
+      });
+      app.all("/internal/*", (c) => c.json({ error: "Not found" }, 404));
+
+      if (dependencies.reader !== undefined) {
+        app.route(
+          "/api/greader.php",
+          createGoogleReaderRoutes(
+            buildReaderDeps(
+              store,
+              poller,
+              dependencies.reader,
+              dependencies.nowSeconds,
+            ),
+          ),
+        );
+      }
+
+      registerConsoleV1Routes(app, service);
+      app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+    },
+    ...(dependencies.reportError === undefined
+      ? {}
+      : { onError: dependencies.reportError }),
+    ...(dependencies.onShutdown === undefined
+      ? {}
+      : { onShutdown: dependencies.onShutdown }),
   });
-
-  if (dependencies.reader !== undefined) {
-    app.route(
-      "/api/greader.php",
-      createGoogleReaderRoutes(
-        buildReaderDeps(
-          store,
-          poller,
-          dependencies.reader,
-          dependencies.nowSeconds,
-        ),
-      ),
-    );
-  }
-
-  app.use("/api/v1/*", async (c, next) => {
-    const principal = await authenticateConsole(
-      c.req.raw,
-      dependencies.peerAddress?.(c.req.raw) ?? null,
-      auth,
-    );
-    return "status" in principal
-      ? c.json({ error: principal.error }, principal.status)
-      : next();
-  });
-
-  registerConsoleV1Routes(app, store, poller, metrics);
-
-  if (clientRoot !== undefined) {
-    serveAuthenticatedClient(app, clientRoot, auth, dependencies.peerAddress);
-  }
-
-  return app;
 }
