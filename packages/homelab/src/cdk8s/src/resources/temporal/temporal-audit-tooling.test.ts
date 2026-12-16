@@ -502,7 +502,6 @@ describe("Temporal domain worker isolation", () => {
       "GITHUB_WEBHOOK_SECRET",
       "AGENT_TASK_API_TOKEN",
       "SLEEP_WEBHOOK_TOKEN",
-      "AGENT_CHAT_DISCORD_TOKEN",
       "XCODE_CLOUD_WEBHOOK_TOKEN",
       "SPECTRUM_PROJECT_ID",
       "SPECTRUM_PROJECT_SECRET",
@@ -514,13 +513,7 @@ describe("Temporal domain worker isolation", () => {
     }
     expect(gatewayEnv).not.toContain("BLUEBUBBLES_URL");
     expect(gatewayEnv).not.toContain("BLUEBUBBLES_PASSWORD");
-    const discordToken = gateway.spec.template.spec.containers[0]?.env.find(
-      (entry) => entry.name === "AGENT_CHAT_DISCORD_TOKEN",
-    );
-    expect(discordToken?.valueFrom?.secretKeyRef).toMatchObject({
-      key: "AGENT_CHAT_DISCORD_TOKEN",
-      optional: true,
-    });
+    expect(gatewayEnv).not.toContain("AGENT_CHAT_DISCORD_TOKEN");
     expect(gateway.metadata.annotations).toMatchObject({
       "operator.1password.io/auto-restart": "true",
     });

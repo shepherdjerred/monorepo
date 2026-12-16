@@ -145,10 +145,18 @@ const WWW_APEX_REDIRECT_DOMAINS: readonly ManagedDomain[] = [
   "ts-mc.net",
 ];
 
+const CUSTOM_REDIRECT_RULESET_DOMAINS: ReadonlySet<ManagedDomain> = new Set([
+  "sjer.red",
+]);
+
 /** Redirect `www.<domain>` to `https://<domain>` at the edge for active apex zones. */
 export function wwwApexRedirects(stack: TerraformStack, zones: Zones): void {
   for (const { hostname } of platformModel.publicRedirects) {
-    if (!WWW_APEX_REDIRECT_DOMAINS.includes(managedDomain(zoneOf(hostname))))
+    const domain = managedDomain(zoneOf(hostname));
+    if (
+      !WWW_APEX_REDIRECT_DOMAINS.includes(domain) &&
+      !CUSTOM_REDIRECT_RULESET_DOMAINS.has(domain)
+    )
       throw new Error(`No dynamic redirect ruleset for ${hostname}`);
   }
   for (const domain of WWW_APEX_REDIRECT_DOMAINS) {

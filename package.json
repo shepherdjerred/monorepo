@@ -74,6 +74,7 @@
     "check-unhashed-reads": "bun scripts/checks/turbo/check-unhashed-reads.ts",
     "check-ai-architecture": "bun scripts/checks/check-ai-architecture.ts",
     "check-console-stack": "bun scripts/checks/check-console-stack.ts",
+    "check-platform-conventions": "bun scripts/checks/platform-conventions/index.ts",
     "check-react-suspense": "bun scripts/checks/web/check-react-suspense.ts",
     "check-floating-deps": "bun scripts/checks/deps/check-floating-deps.ts",
     "check-patched-deps": "bun scripts/checks/deps/check-patched-deps.ts",

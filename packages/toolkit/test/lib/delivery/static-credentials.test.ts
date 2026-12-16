@@ -6,8 +6,8 @@ import { resolveCredentials, type CredentialRun } from "#lib/credentials.ts";
 
 test("manual static recovery brokers the exact activator and six-zone purge items, refusing an empty purge field despite a broad ambient token", async () => {
   const vault = "op://v64ocnykdqju4ui6j6pua56xw4";
-  const activator = "l5c76kuxgqckt3xc7pmman6l4u";
-  const purge = "la7gkfl5eqtxiiv2hq3qujx2gi";
+  const activator = "delivery-static-activator-credentials";
+  const purge = "delivery-static-cache-purge";
   const refs = {
     DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID: `${vault}/${activator}/DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID`,
     DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY: `${vault}/${activator}/DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY`,

@@ -381,6 +381,7 @@ export const RULES: readonly Rule[] = [
       difference(openTofu.seaweedfsBuckets, [
         ...definitions.model.staticSites.map((site) => site.bucket),
         ...definitions.model.bucketConsumers.map((consumer) => consumer.bucket),
+        ...definitions.model.externalBuckets.map((entry) => entry.bucket),
       ]),
   },
   {

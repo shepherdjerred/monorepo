@@ -10,7 +10,6 @@ import {
   Secret,
   Volume,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
@@ -34,7 +33,7 @@ import {
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
@@ -274,13 +273,11 @@ export function createFirstPartyGolinkDeployment(
       automountServiceAccountToken: true,
     },
     containers: () => {
-      const authItem = new OnePasswordItem(
+      const authItem = onePasswordSecret(
         chart,
         "tailscale-auth-key-onepassword",
-        {
-          spec: { itemPath: vaultItemPath("mboftvs4fyptyqvg3anrfjy6vu") },
-          metadata: { name: "tailscale-auth-key" },
-        },
+        "mboftvs4fyptyqvg3anrfjy6vu",
+        { name: "tailscale-auth-key" },
       );
       const authSecret = Secret.fromSecretName(
         chart,

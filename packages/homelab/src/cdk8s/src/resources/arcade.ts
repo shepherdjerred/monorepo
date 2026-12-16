@@ -18,10 +18,9 @@ import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/p
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import type { FirstPartyContainerSpec } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/workload-parts.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
   telemetryEnv,
@@ -194,11 +193,11 @@ model = "gpt-6.1-sol"
 `,
     },
   });
-  const credentials = new OnePasswordItem(chart, "arcade-credentials", {
-    spec: {
-      itemPath: vaultItemPath("w4756fcswk2o5znfn4lzfqxgtm"),
-    },
-  });
+  const credentials = onePasswordSecret(
+    chart,
+    "arcade-credentials",
+    "w4756fcswk2o5znfn4lzfqxgtm",
+  );
   const credentialSecret = Secret.fromSecretName(
     chart,
     "arcade-credential-secret",

@@ -425,7 +425,12 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     {
       kind: "non-web",
       hostname: "logging.sjer.red",
-      reason: "Bugsink error and log ingestion endpoint",
+      reason: "First-party Errors ingestion endpoint",
+    },
+    {
+      kind: "non-web",
+      hostname: "overseerr.sjer.red",
+      reason: "Cloudflare redirect to Seerr",
     },
     {
       kind: "non-web",

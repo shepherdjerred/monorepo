@@ -6,9 +6,8 @@ import {
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
@@ -54,17 +53,21 @@ export function createDeliveryWorker(
       },
       serverServiceName,
     );
-  const item = new OnePasswordItem(chart, "delivery-executor", {
-    spec: { itemPath: vaultItemPath(activation.executorItemId) },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "delivery-executor",
+    activation.executorItemId,
+  );
   const secret = Secret.fromSecretName(
     chart,
     "delivery-executor-secret",
     item.name,
   );
-  const argoItem = new OnePasswordItem(chart, "delivery-argocd", {
-    spec: { itemPath: vaultItemPath(activation.argocdItemId) },
-  });
+  const argoItem = onePasswordSecret(
+    chart,
+    "delivery-argocd",
+    activation.argocdItemId,
+  );
   const argoSecret = Secret.fromSecretName(
     chart,
     "delivery-argocd-secret",
@@ -79,20 +82,19 @@ export function createDeliveryWorker(
   // OnePasswordItem manifests (without projecting their retired secrets into
   // the worker container env) and remove in a follow-up PR once
   // delivery-control-plane/prod rolls out this fix.
-  new OnePasswordItem(chart, "trmnl-archive-reader", {
-    spec: { itemPath: vaultItemPath("542onhpijguqgaukmyvbujbu74") },
-  });
-  new OnePasswordItem(chart, "trmnl-plugin-key", {
-    spec: { itemPath: vaultItemPath("p7th6tqeel7k2sm47mrrto7oca") },
-  });
+  onePasswordSecret(
+    chart,
+    "trmnl-archive-reader",
+    "542onhpijguqgaukmyvbujbu74",
+  );
+  const trmnlPluginItemRef = "p7th6tqeel7k2sm47mrrto7oca";
+  onePasswordSecret(chart, "trmnl-plugin-key", trmnlPluginItemRef);
   if (activation.workerRegistryItemId !== undefined) {
-    const registryItem = new OnePasswordItem(
+    const registryItem = onePasswordSecret(
       chart,
       "delivery-runtime-registry",
-      {
-        type: "kubernetes.io/dockerconfigjson",
-        spec: { itemPath: vaultItemPath(activation.workerRegistryItemId) },
-      },
+      activation.workerRegistryItemId,
+      { type: "kubernetes.io/dockerconfigjson" },
     );
     registryEnvironment["DOCKERHUB_READ_CONFIG_JSON"] =
       EnvValue.fromSecretValue({
@@ -105,9 +107,11 @@ export function createDeliveryWorker(
       });
   }
   if (activation.staticStorageItemId !== undefined) {
-    const staticItem = new OnePasswordItem(chart, "delivery-static-storage", {
-      spec: { itemPath: vaultItemPath(activation.staticStorageItemId) },
-    });
+    const staticItem = onePasswordSecret(
+      chart,
+      "delivery-static-storage",
+      activation.staticStorageItemId,
+    );
     const staticSecret = Secret.fromSecretName(
       chart,
       "delivery-static-storage-secret",
@@ -124,9 +128,11 @@ export function createDeliveryWorker(
   }
   if (activation.npmChannelItemId !== undefined) {
     // npm channels publish and move dist-tags with their own token (X12).
-    const npmItem = new OnePasswordItem(chart, "delivery-npm-channel", {
-      spec: { itemPath: vaultItemPath(activation.npmChannelItemId) },
-    });
+    const npmItem = onePasswordSecret(
+      chart,
+      "delivery-npm-channel",
+      activation.npmChannelItemId,
+    );
     channelEnvironment["NPM_TOKEN"] = EnvValue.fromSecretValue({
       secret: Secret.fromSecretName(
         chart,
@@ -137,9 +143,11 @@ export function createDeliveryWorker(
     });
   }
   if (activation.staticCacheItemId !== undefined) {
-    const cacheItem = new OnePasswordItem(chart, "delivery-static-cache", {
-      spec: { itemPath: vaultItemPath(activation.staticCacheItemId) },
-    });
+    const cacheItem = onePasswordSecret(
+      chart,
+      "delivery-static-cache",
+      activation.staticCacheItemId,
+    );
     const cacheSecret = Secret.fromSecretName(
       chart,
       "delivery-static-cache-secret",

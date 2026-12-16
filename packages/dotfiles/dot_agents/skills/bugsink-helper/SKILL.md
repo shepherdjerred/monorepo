@@ -5,26 +5,24 @@ description: |
   When user mentions Bugsink, self-hosted error tracking, or needs to query Bugsink API for issues, events, stacktraces, or releases
 ---
 
-# Bugsink Helper Agent
+# Bugsink Helper (Retired — Use First-Party Errors)
 
-## Overview
+> **Retired in this monorepo:** Bugsink has been replaced by the first-party
+> Errors service (`packages/errors`, UI at `https://errors.tailnet-1a49.ts.net`,
+> ingest at `https://logging.sjer.red`). Use `toolkit errors` (`overview`,
+> `projects`, `issues`, `issue <uuid>`, `events <uuid>`, `stacktrace <event-id>`,
+> `resolve`, `mute`, `tracker-issue`) for all error tracking workflows.
+>
+> For SDK integration in monorepo packages, use `errorsServerOptions` /
+> `errorsBrowserOptions` / `resolveErrorsDsn` from
+> `@shepherdjerred/bugsink-config` (or `@shepherdjerred/errors-rust`,
+> `@shepherdjerred/errors-go`, `packages/errors-swift`, and
+> `packages/tasknotes-windows` for non-TS workloads) with `ERRORS_DSN`.
 
-Bugsink is a self-hosted error tracking service compatible with Sentry SDKs.
-Use `toolkit bugsink` for supported reads; the REST API covers additional
-operations.
+## Legacy Bugsink Reference
 
-## Authentication
-
-Prefer `toolkit bugsink` — it resolves `BUGSINK_TOKEN` itself (env, then
-`~/.toolkit/config.toml` `[credentials]`, then its registered macOS Keychain
-entry), so no token handling is needed. There is no automatic 1Password
-fallback after Keychain. An explicit config override can select a 1Password
-reference; backend setup is documented in `packages/toolkit/README.md`:
-
-```bash
-# Verify authentication by listing issues
-toolkit bugsink issues --limit 1
-```
+The legacy REST API notes below remain only for reference against external or
+Sentry-compatible endpoints.
 
 For endpoints toolkit does not cover yet, fall back to raw `curl`:
 

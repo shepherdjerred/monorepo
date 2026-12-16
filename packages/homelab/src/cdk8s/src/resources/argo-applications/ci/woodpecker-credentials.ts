@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeServiceAccount } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { dockerHubPullSecretName } from "@shepherdjerred/homelab/cdk8s/src/dockerhub-pull-secrets.ts";
 
 /**
@@ -56,26 +55,27 @@ export const WOODPECKER_SERVER_ITEM_ID = "covttsojandjk7fx62a3dbk7em";
 import { CI_CREDENTIAL_ITEMS } from "./ci-credential-items.ts";
 
 export function createWoodpeckerCredentialBoundaries(chart: Chart): void {
-  new OnePasswordItem(chart, "woodpecker-server-credentials", {
-    spec: { itemPath: vaultItemPath(WOODPECKER_SERVER_ITEM_ID) },
-    metadata: {
-      name: "woodpecker-server-credentials",
-      namespace: WOODPECKER_NAMESPACE,
-    },
-  });
+  onePasswordSecret(
+    chart,
+    "woodpecker-server-credentials",
+    WOODPECKER_SERVER_ITEM_ID,
+    { name: "woodpecker-server-credentials", namespace: WOODPECKER_NAMESPACE },
+  );
 
-  new OnePasswordItem(chart, "woodpecker-extension-github-credentials", {
-    spec: { itemPath: vaultItemPath("3kwpfoyzu6a7icnm7jg7dn7scy") },
-    metadata: {
+  onePasswordSecret(
+    chart,
+    "woodpecker-extension-github-credentials",
+    "3kwpfoyzu6a7icnm7jg7dn7scy",
+    {
       name: "woodpecker-extension-github-credentials",
       namespace: WOODPECKER_NAMESPACE,
     },
-  });
+  );
 
   for (const item of CI_CREDENTIAL_ITEMS) {
-    new OnePasswordItem(chart, item.secretName, {
-      spec: { itemPath: vaultItemPath(item.itemId) },
-      metadata: { name: item.secretName, namespace: WOODPECKER_CI_NAMESPACE },
+    onePasswordSecret(chart, item.secretName, item.itemId, {
+      name: item.secretName,
+      namespace: WOODPECKER_CI_NAMESPACE,
       ...("type" in item ? { type: item.type } : {}),
     });
   }

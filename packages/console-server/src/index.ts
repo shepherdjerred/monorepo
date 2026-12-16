@@ -51,3 +51,8 @@ export {
   tailnetReadOnlyCors,
   type ServerThemePreference,
 } from "./cors.ts";
+export {
+  initConsoleTracing,
+  type ConsoleTracingHandle,
+  type ConsoleTracingOptions,
+} from "./otel.ts";

@@ -15,9 +15,9 @@ export const LIVE_TOKEN_ENV = "MC_BRIDGE_TOKEN";
 /** 1Password vault "Homelab (Kubernetes)"; `op://` rejects its name, so refer by id. */
 const HOMELAB_VAULT_ID = "v64ocnykdqju4ui6j6pua56xw4";
 /** 1Password item "storm-brain", which also feeds the tsmc pod's bridge token. */
-const STORM_BRAIN_ITEM_ID = "mpv7cti3fpwrfobgr6ydnemydy";
+const STORM_BRAIN_ITEM = "storm-brain";
 /** 1Password reference for the bridge token (a pointer, not the token). */
-export const LIVE_TOKEN_OP_REF = `op://${HOMELAB_VAULT_ID}/${STORM_BRAIN_ITEM_ID}/${LIVE_TOKEN_ENV}`;
+export const LIVE_TOKEN_OP_REF = `op://${HOMELAB_VAULT_ID}/${STORM_BRAIN_ITEM}/${LIVE_TOKEN_ENV}`;
 /**
  * Run from the repository root. The wrapper reads the Keychain-enrolled
  * 1Password service account, so starting the daemon needs no desktop approval.

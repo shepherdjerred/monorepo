@@ -10,7 +10,6 @@ import {
   Secret,
   Volume,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
@@ -19,13 +18,14 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 
 /**
  * The `backblaze-seaweedfs-backups` item (OpenTofu `backblaze` stack): a key
  * scoped to the Backblaze `seaweedfs-backups` bucket.
  */
-export const BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID = "q3t3h5dkrqwtbllgybca7pjvke";
+export const BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID =
+  "backblaze-seaweedfs-backups";
 
 /**
  * The `seaweedfs-backup-encryption` item: the generated rclone crypt
@@ -182,28 +182,22 @@ exec rclone serve s3 crypt: --addr ${SEAWEEDFS_BACKUP_CRYPT_ADDRESS} --cache-dir
  * S3 gateway through the same crypt configuration.
  */
 export function createSeaweedfsBackup(chart: Chart): Deployment {
-  const credentials = new OnePasswordItem(
+  const credentials = onePasswordSecret(
     chart,
     "seaweedfs-backup-credentials-onepassword",
-    {
-      spec: { itemPath: vaultItemPath(BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID) },
-      metadata: { name: "seaweedfs-backup-backblaze", namespace: "seaweedfs" },
-    },
+    BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID,
+    { name: "seaweedfs-backup-backblaze", namespace: "seaweedfs" },
   );
   const secret = Secret.fromSecretName(
     chart,
     "seaweedfs-backup-credentials-secret",
     credentials.name,
   );
-  const encryption = new OnePasswordItem(
+  const encryption = onePasswordSecret(
     chart,
     "seaweedfs-backup-encryption-onepassword",
-    {
-      spec: {
-        itemPath: vaultItemPath(SEAWEEDFS_BACKUP_ENCRYPTION_ITEM_ID),
-      },
-      metadata: { name: "seaweedfs-backup-encryption", namespace: "seaweedfs" },
-    },
+    SEAWEEDFS_BACKUP_ENCRYPTION_ITEM_ID,
+    { name: "seaweedfs-backup-encryption", namespace: "seaweedfs" },
   );
   const encryptionSecret = Secret.fromSecretName(
     chart,

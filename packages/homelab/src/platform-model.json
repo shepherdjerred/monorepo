@@ -136,6 +136,10 @@
     {
       "hostname": "bluemap.ts-mc.net",
       "targetHostname": "livemap.ts-mc.net"
+    },
+    {
+      "hostname": "overseerr.sjer.red",
+      "targetHostname": "seerr.sjer.red"
     }
   ],
   "staticSites": [
@@ -522,14 +526,16 @@
       "writer": {
         "stack": "argocd",
         "resource": "onepassword_item.argocd_operator_run_token"
-      }
+      },
+      "consumer": "external"
     },
     {
       "itemTitle": "argocd-workstation-token",
       "writer": {
         "stack": "argocd",
         "resource": "onepassword_item.argocd_workstation_token"
-      }
+      },
+      "consumer": "external"
     },
     {
       "itemTitle": "argocd-homelab-audit-token",
@@ -557,7 +563,8 @@
       "writer": {
         "stack": "backblaze",
         "resource": "onepassword_item.backup"
-      }
+      },
+      "consumer": "external"
     }
   ],
   "bucketConsumers": [
@@ -655,6 +662,53 @@
       "bucket": "tracker-attachments",
       "namespace": "tracker",
       "env": "S3_BUCKET"
+    }
+  ],
+  "externalBuckets": [
+    {
+      "bucket": "agent-chat-sessions",
+      "owner": "temporal",
+      "purpose": "Durable provider resume state for Temporal agent chat workflows"
+    },
+    {
+      "bucket": "apple-sdks",
+      "owner": "macos-cross-compiler",
+      "purpose": "Pinned Xcode SDK tarballs uploaded by macos-cross-compiler release scripts"
+    },
+    {
+      "bucket": "ci-handoff",
+      "owner": "woodpecker-ci",
+      "purpose": "Build-scoped CI step handoffs and diagnostics (7d expiry)"
+    },
+    {
+      "bucket": "delivery-artifacts",
+      "owner": "delivery",
+      "purpose": "Immutable deployment archive store backing Delivery releases"
+    },
+    {
+      "bucket": "homelab-tofu-state",
+      "owner": "opentofu",
+      "purpose": "Remote S3 state backend for all OpenTofu stacks"
+    },
+    {
+      "bucket": "storm-forum-backups",
+      "owner": "storm-forum",
+      "purpose": "Off-pod Storm Forum backup archive"
+    },
+    {
+      "bucket": "test-engine",
+      "owner": "woodpecker-ci",
+      "purpose": "CI JUnit XML and coverage uploads under runs/ (180d expiry)"
+    },
+    {
+      "bucket": "the-storm-capture-fixtures",
+      "owner": "the-storm",
+      "purpose": "Protected test capture fixtures for The Storm"
+    },
+    {
+      "bucket": "ts-mc",
+      "owner": "retired-static-site",
+      "purpose": "Retained assets from retired Astro portal pending expiry cleanup"
     }
   ]
 }

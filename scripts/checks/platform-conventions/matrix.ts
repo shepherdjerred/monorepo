@@ -1,0 +1,364 @@
+export type WorkloadClass =
+  | "console"
+  | "hosted-web"
+  | "hosted-worker"
+  | "static-site"
+  | "native-app"
+  | "library";
+
+export type CapabilityMatrixEntry = {
+  readonly workspace: string;
+  readonly workloadClass: WorkloadClass;
+  /** Optional CDK8s resource directory/file(s) relative to `packages/homelab/src/cdk8s/src/`. */
+  readonly cdk8sSource?: string | readonly string[];
+  /** Optional Flags deployment prefix (`<catalog>/prod`, `<catalog>/beta`, etc.). */
+  readonly flagCatalog?: string;
+};
+
+/**
+ * Authoritative classification of every workspace in root `package.json`.
+ * Adding a new workspace requires classifying it here so all 8 convention gates
+ * know which capabilities apply from day one.
+ */
+export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
+  // Operator Consoles (15)
+  {
+    workspace: "packages/agents",
+    workloadClass: "console",
+    cdk8sSource: "resources/agents",
+    flagCatalog: "agents",
+  },
+  {
+    workspace: "packages/alert-dashboard",
+    workloadClass: "console",
+    cdk8sSource: "resources/alert-dashboard",
+    flagCatalog: "alert-dashboard",
+  },
+  {
+    workspace: "packages/analytics",
+    workloadClass: "console",
+    cdk8sSource: "resources/analytics",
+    flagCatalog: "analytics",
+  },
+  {
+    workspace: "packages/artifacts",
+    workloadClass: "console",
+    cdk8sSource: "resources/artifacts",
+    flagCatalog: "artifacts",
+  },
+  {
+    workspace: "packages/charts",
+    workloadClass: "console",
+    cdk8sSource: "resources/charts",
+  },
+  {
+    workspace: "packages/ci-cache",
+    workloadClass: "console",
+    cdk8sSource: "resources/ci-cache",
+  },
+  {
+    workspace: "packages/delivery",
+    workloadClass: "console",
+    cdk8sSource: ["cdk8s-charts/platform/delivery.ts", "resources/delivery"],
+    flagCatalog: "delivery",
+  },
+  {
+    workspace: "packages/errors",
+    workloadClass: "console",
+    cdk8sSource: "resources/errors",
+    flagCatalog: "errors",
+  },
+  {
+    workspace: "packages/experiments",
+    workloadClass: "console",
+    cdk8sSource: "resources/experiments",
+    flagCatalog: "experiments",
+  },
+  {
+    workspace: "packages/feeds",
+    workloadClass: "console",
+    cdk8sSource: "resources/feeds",
+    flagCatalog: "feeds",
+  },
+  {
+    workspace: "packages/flags",
+    workloadClass: "console",
+    cdk8sSource: "resources/flags",
+  },
+  {
+    workspace: "packages/golink",
+    workloadClass: "console",
+    cdk8sSource: "resources/golink",
+    flagCatalog: "golink",
+  },
+  {
+    workspace: "packages/mail",
+    workloadClass: "console",
+    cdk8sSource: "resources/mail",
+    flagCatalog: "mail",
+  },
+  {
+    workspace: "packages/test-engine",
+    workloadClass: "console",
+    cdk8sSource: "resources/test-engine",
+    flagCatalog: "test-engine",
+  },
+  {
+    workspace: "packages/tracker",
+    workloadClass: "console",
+    cdk8sSource: "resources/tracker",
+    flagCatalog: "tracker",
+  },
+
+  // Hosted Web Services (public & personal first-party apps)
+  {
+    workspace: "packages/arcade/packages/backend",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/arcade.ts",
+    flagCatalog: "arcade",
+  },
+  {
+    workspace: "packages/glitter-boys-launcher",
+    workloadClass: "hosted-web",
+    cdk8sSource: "cdk8s-charts/glitter-boys-launcher.ts",
+  },
+  {
+    workspace: "packages/media",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/media/application",
+    flagCatalog: "media",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/backend",
+    workloadClass: "hosted-web",
+    cdk8sSource: ["resources/scout", "cdk8s-charts/scout.ts"],
+    flagCatalog: "scout",
+  },
+  {
+    workspace: "packages/storm-account",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/storm-account",
+    flagCatalog: "storm",
+  },
+  {
+    workspace: "packages/storm-brain",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/storm-brain",
+    flagCatalog: "storm",
+  },
+  {
+    workspace: "packages/storm-forum",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/storm-forum",
+    flagCatalog: "storm",
+  },
+  {
+    workspace: "packages/storm-livemap",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/argo-applications/games/minecraft-tsmc.ts",
+  },
+  {
+    workspace: "packages/storm-stats",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/storm-stats",
+    flagCatalog: "storm",
+  },
+  {
+    workspace: "packages/streambot",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/streambot",
+    flagCatalog: "streambot",
+  },
+  {
+    workspace: "packages/tasknotes-server",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/tasknotes",
+    flagCatalog: "tasknotes",
+  },
+  {
+    workspace: "packages/woodpecker-config-extension",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/woodpecker",
+    flagCatalog: "woodpecker",
+  },
+
+  // Hosted Workers & Game Servers
+  {
+    workspace: "packages/discord-plays-mario-kart/packages/backend",
+    workloadClass: "hosted-worker",
+  },
+  {
+    workspace: "packages/discord-plays-pokemon/packages/backend",
+    workloadClass: "hosted-worker",
+  },
+  {
+    workspace: "packages/starlight-karma-bot",
+    workloadClass: "hosted-worker",
+    cdk8sSource: "resources/starlight-karma-bot",
+    flagCatalog: "starlight-karma-bot",
+  },
+  {
+    workspace: "packages/temporal",
+    workloadClass: "hosted-worker",
+    cdk8sSource: "resources/temporal",
+    flagCatalog: "temporal",
+  },
+  {
+    workspace: "packages/the-storm",
+    workloadClass: "hosted-worker",
+    cdk8sSource: "resources/argo-applications/games/minecraft-tsmc.ts",
+    flagCatalog: "the-storm",
+  },
+
+  // Static Sites & Client Bundles
+  {
+    workspace: "packages/arcade/packages/frontend",
+    workloadClass: "static-site",
+  },
+  { workspace: "packages/better-skill-capped", workloadClass: "static-site" },
+  { workspace: "packages/cross-compilers-site", workloadClass: "static-site" },
+  { workspace: "packages/discord-plays-web", workloadClass: "static-site" },
+  { workspace: "packages/docs/wiki", workloadClass: "static-site" },
+  { workspace: "packages/glitter-boys", workloadClass: "static-site" },
+  { workspace: "packages/landing-pages", workloadClass: "static-site" },
+  {
+    workspace: "packages/pr-fleet-controller/packages/web",
+    workloadClass: "static-site",
+  },
+  { workspace: "packages/resume", workloadClass: "static-site" },
+  {
+    workspace: "packages/scout-for-lol/packages/app",
+    workloadClass: "static-site",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/design-system",
+    workloadClass: "static-site",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/docs-site",
+    workloadClass: "static-site",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/frontend",
+    workloadClass: "static-site",
+  },
+  { workspace: "packages/sjer.red", workloadClass: "static-site" },
+  { workspace: "packages/statically-typed", workloadClass: "static-site" },
+  { workspace: "packages/stocks-sjer-red", workloadClass: "static-site" },
+  { workspace: "packages/tasknotes-web", workloadClass: "static-site" },
+  { workspace: "packages/ts-mc-docs", workloadClass: "static-site" },
+  { workspace: "packages/webring", workloadClass: "static-site" },
+
+  // Native Apps, Local Agents & CLIs
+  { workspace: "packages/cooklang-for-obsidian", workloadClass: "native-app" },
+  { workspace: "packages/cooklang-rich-preview", workloadClass: "native-app" },
+  { workspace: "packages/dotfiles", workloadClass: "native-app" },
+  { workspace: "packages/hkctl", workloadClass: "native-app" },
+  {
+    workspace: "packages/justin-principal-engineer",
+    workloadClass: "native-app",
+    flagCatalog: "justin",
+  },
+  {
+    workspace: "packages/macos-ai-subscription-tracker",
+    workloadClass: "native-app",
+  },
+  { workspace: "packages/macos-machine-vitals", workloadClass: "native-app" },
+  { workspace: "packages/pr-fleet-controller", workloadClass: "native-app" },
+  {
+    workspace: "packages/scout-for-lol/packages/desktop",
+    workloadClass: "native-app",
+  },
+  { workspace: "packages/tasknotes-macos", workloadClass: "native-app" },
+  { workspace: "packages/tasknotes-windows", workloadClass: "native-app" },
+  { workspace: "packages/tasks-for-obsidian", workloadClass: "native-app" },
+  { workspace: "packages/toolkit", workloadClass: "native-app" },
+
+  // Libraries, IaC, Tooling & Meta-Packages
+  { workspace: "packages/agent-identity", workloadClass: "library" },
+  { workspace: "packages/analytics-client", workloadClass: "library" },
+  { workspace: "packages/arcade", workloadClass: "library" },
+  { workspace: "packages/arcade/packages/common", workloadClass: "library" },
+  { workspace: "packages/architecture", workloadClass: "library" },
+  { workspace: "packages/astro-opengraph-images", workloadClass: "library" },
+  { workspace: "packages/bugsink-config", workloadClass: "library" },
+  { workspace: "packages/code-review", workloadClass: "library" },
+  { workspace: "packages/config", workloadClass: "library" },
+  { workspace: "packages/console-client", workloadClass: "library" },
+  { workspace: "packages/console-server", workloadClass: "library" },
+  { workspace: "packages/console-ui", workloadClass: "library" },
+  { workspace: "packages/discord-plays-core", workloadClass: "library" },
+  { workspace: "packages/discord-plays-mario-kart", workloadClass: "library" },
+  {
+    workspace: "packages/discord-plays-mario-kart/packages/common",
+    workloadClass: "library",
+  },
+  { workspace: "packages/discord-plays-pokemon", workloadClass: "library" },
+  {
+    workspace: "packages/discord-plays-pokemon/packages/common",
+    workloadClass: "library",
+  },
+  { workspace: "packages/discord-stream-lifecycle", workloadClass: "library" },
+  { workspace: "packages/discord-video-stream", workloadClass: "library" },
+  { workspace: "packages/facet-protocol", workloadClass: "library" },
+  { workspace: "packages/feature-flags", workloadClass: "library" },
+  { workspace: "packages/glitter", workloadClass: "library" },
+  { workspace: "packages/glitter-context", workloadClass: "library" },
+  { workspace: "packages/home-assistant", workloadClass: "library" },
+  { workspace: "packages/homelab", workloadClass: "library" },
+  { workspace: "packages/homelab-cdktn", workloadClass: "library" },
+  { workspace: "packages/homelab/src/cdk8s", workloadClass: "library" },
+  { workspace: "packages/homelab/src/helm-types", workloadClass: "library" },
+  { workspace: "packages/incidents", workloadClass: "library" },
+  { workspace: "packages/leetcode", workloadClass: "library" },
+  { workspace: "packages/llm-models", workloadClass: "library" },
+  { workspace: "packages/llm-observability", workloadClass: "library" },
+  { workspace: "packages/llm-runtime", workloadClass: "library" },
+  { workspace: "packages/loaded", workloadClass: "library" },
+  { workspace: "packages/macos-cross-compiler", workloadClass: "library" },
+  { workspace: "packages/mc-build", workloadClass: "library" },
+  { workspace: "packages/mc-harness", workloadClass: "library" },
+  { workspace: "packages/monarch", workloadClass: "library" },
+  { workspace: "packages/native-release", workloadClass: "library" },
+  { workspace: "packages/ops-clients", workloadClass: "library" },
+  { workspace: "packages/ops-model", workloadClass: "library" },
+  { workspace: "packages/oxlint-config", workloadClass: "library" },
+  { workspace: "packages/release-tools", workloadClass: "library" },
+  { workspace: "packages/s3-signed-request", workloadClass: "library" },
+  { workspace: "packages/scout-for-lol", workloadClass: "library" },
+  {
+    workspace: "packages/scout-for-lol/packages/data",
+    workloadClass: "library",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/design-audit",
+    workloadClass: "library",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/domain",
+    workloadClass: "library",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/report",
+    workloadClass: "library",
+  },
+  {
+    workspace: "packages/scout-for-lol/packages/temporal",
+    workloadClass: "library",
+  },
+  { workspace: "packages/script-kit", workloadClass: "library" },
+  { workspace: "packages/security", workloadClass: "library" },
+  { workspace: "packages/storm-theme", workloadClass: "library" },
+  { workspace: "packages/temporal-observability", workloadClass: "library" },
+  {
+    workspace: "packages/terraform-provider-asuswrt",
+    workloadClass: "library",
+  },
+  { workspace: "packages/test-postgres", workloadClass: "library" },
+  { workspace: "packages/text", workloadClass: "library" },
+  { workspace: "packages/unix-socket-daemon", workloadClass: "library" },
+  { workspace: "packages/version-catalog", workloadClass: "library" },
+  { workspace: "packages/voice-assistant", workloadClass: "library" },
+  { workspace: "packages/windows-cross-compiler", workloadClass: "library" },
+  { workspace: "scripts", workloadClass: "library" },
+];

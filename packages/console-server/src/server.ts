@@ -27,6 +27,7 @@ import {
   type IdentityScheme,
 } from "./identity.ts";
 import { createConsoleRegistry, httpMetrics } from "./metrics.ts";
+import { initConsoleTracing, type ConsoleTracingOptions } from "./otel.ts";
 import { mountSpaFallback, mountStaticFiles } from "./static.ts";
 import { mountTRPC, type ConsoleTRPCOptions } from "./trpc.ts";
 
@@ -88,6 +89,11 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
     readonly environment: string;
     readonly release: string | undefined;
   };
+  /**
+   * OpenTelemetry `NodeSDK` tracing options. Auto-enabled whenever
+   * `OTEL_EXPORTER_OTLP_ENDPOINT` is set unless `{ enabled: false }`.
+   */
+  readonly tracing?: ConsoleTracingOptions;
   /** Runs after the listener has drained, e.g. closing the database. */
   readonly onShutdown?: () => Promise<void>;
 };
@@ -183,6 +189,10 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
   const reportError = (error: unknown): void => {
     errorReporter?.(error);
   };
+  const tracing = initConsoleTracing({
+    defaultServiceName: options.name,
+    ...options.tracing,
+  });
   const shutdown = new AbortController();
   let server: Bun.Server<undefined> | undefined;
 
@@ -342,6 +352,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     await listening?.stop();
     await options.onShutdown?.();
     if (options.errorReporting !== undefined) await flushConsoleReporting();
+    await tracing.shutdown();
   };
 
   const start: ConsoleServer["start"] = (startOptions) => {

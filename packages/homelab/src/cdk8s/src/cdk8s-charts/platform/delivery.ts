@@ -13,7 +13,6 @@ import {
   Service,
   Volume,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { createDeliveryNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/namespace.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
@@ -21,7 +20,7 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   imageRefreshBoundaryActivation,
   type DeliveryActivation,
@@ -97,13 +96,13 @@ export function createDeliveryChart(
         provision: true,
         userFlags: [],
       });
-  const item = new OnePasswordItem(chart, "bootstrap", {
-    spec: { itemPath: vaultItemPath(activation.serviceItemId) },
-  });
+  const item = onePasswordSecret(chart, "bootstrap", activation.serviceItemId);
   const bootstrap = Secret.fromSecretName(chart, "bootstrap-secret", item.name);
-  const ciItem = new OnePasswordItem(chart, "ci-reader", {
-    spec: { itemPath: vaultItemPath("mjgnqqh37jxyzseqrddde2jgaq") },
-  });
+  const ciItem = onePasswordSecret(
+    chart,
+    "ci-reader",
+    "mjgnqqh37jxyzseqrddde2jgaq",
+  );
   const ciReader = Secret.fromSecretName(
     chart,
     "ci-reader-secret",
@@ -112,15 +111,15 @@ export function createDeliveryChart(
   const observerItem =
     activation.observerItemId === undefined
       ? undefined
-      : new OnePasswordItem(chart, "argo-observer", {
-          spec: { itemPath: vaultItemPath(activation.observerItemId) },
-        });
+      : onePasswordSecret(chart, "argo-observer", activation.observerItemId);
   const githubItem =
     activation.githubReaderItemId === undefined
       ? undefined
-      : new OnePasswordItem(chart, "github-reader", {
-          spec: { itemPath: vaultItemPath(activation.githubReaderItemId) },
-        });
+      : onePasswordSecret(
+          chart,
+          "github-reader",
+          activation.githubReaderItemId,
+        );
   const deployment = new Deployment(chart, "delivery", {
     metadata: { labels: { app: "delivery" } },
     podMetadata: { labels: { app: "delivery" } },

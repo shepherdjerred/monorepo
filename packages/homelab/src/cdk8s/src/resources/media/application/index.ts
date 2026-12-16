@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { type ISecret, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { createMediaApi } from "./api.ts";
 import {
@@ -24,9 +23,11 @@ export function createUnifiedMediaApplication(
     provision: true,
     userFlags: [],
   });
-  const item = new OnePasswordItem(chart, "media-config", {
-    spec: { itemPath: vaultItemPath("rmutlb6qv2h7pkasbhpxbpdhie") },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "media-config",
+    "rmutlb6qv2h7pkasbhpxbpdhie",
+  );
   const bootstrap = Secret.fromSecretName(
     chart,
     "media-application-bootstrap",
@@ -37,9 +38,7 @@ export function createUnifiedMediaApplication(
     "media-application-discord",
     "media-streambot-config",
   );
-  const mailItem = new OnePasswordItem(chart, "media-mail", {
-    spec: { itemPath: vaultItemPath("media-mail") },
-  });
+  const mailItem = onePasswordSecret(chart, "media-mail", "media-mail");
   const mail = Secret.fromSecretName(
     chart,
     "media-application-mail",

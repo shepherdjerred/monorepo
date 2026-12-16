@@ -19,6 +19,7 @@
  */
 
 import { App } from "cdk8s";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
@@ -28,6 +29,11 @@ import {
   type OnePasswordTarget,
   type PlatformStack,
 } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
+import {
+  collectRepoOpReferences,
+  validateRepoOpReferences,
+  type OpReferenceEntry,
+} from "./check-1password-env-refs.ts";
 import {
   hash,
   OnePasswordManifestSchema as ManifestSchema,
@@ -71,6 +77,7 @@ const SecretKeyRefSchema = z.object({
 });
 const SecretVolumeSchema = z.object({
   secretName: z.string(),
+  optional: z.boolean().optional(),
   items: z.array(z.object({ key: z.string() })).optional(),
 });
 const HelmRconSchema = z.object({
@@ -97,35 +104,44 @@ function addKey(
   keys.add(key);
 }
 
-/** Recursively collect specific secret-key consumption, including Helm RCON values. */
-export function collectConsumption(
-  node: unknown,
+function recordSecretKeyRef(
+  value: unknown,
   into: Map<string, Set<string>>,
+  optionalRefs: string[],
+  ownerSuffix: string,
 ): void {
-  if (Array.isArray(node)) {
-    for (const value of node) collectConsumption(value, into);
+  const skr = SecretKeyRefSchema.safeParse(value);
+  if (!skr.success) return;
+  if (skr.data.optional === true) {
+    optionalRefs.push(
+      `optional secretKeyRef ${skr.data.name}/${skr.data.key}${ownerSuffix} is forbidden; provision the secret or remove the reference`,
+    );
     return;
   }
-  const record = RecordSchema.safeParse(node);
-  if (!record.success) return;
-  const object = record.data;
+  addKey(into, skr.data.name, skr.data.key);
+}
 
-  // env[].valueFrom.secretKeyRef: { name, key, optional? }. An optional ref tolerates a
-  // missing key by design, so it does not require the field to exist.
-  const skr = SecretKeyRefSchema.safeParse(object["secretKeyRef"]);
-  if (skr.success && skr.data.optional !== true)
-    addKey(into, skr.data.name, skr.data.key);
-
-  // volumes[].secret: { secretName, items?: [{ key }] }
-  const secret = SecretVolumeSchema.safeParse(object["secret"]);
-  if (secret.success) {
-    for (const item of secret.data.items ?? [])
-      addKey(into, secret.data.secretName, item.key);
+function recordSecretVolume(
+  value: unknown,
+  into: Map<string, Set<string>>,
+  optionalRefs: string[],
+  ownerSuffix: string,
+): void {
+  const secret = SecretVolumeSchema.safeParse(value);
+  if (!secret.success) return;
+  if (secret.data.optional === true) {
+    optionalRefs.push(
+      `optional secret volume ${secret.data.secretName}${ownerSuffix} is forbidden; mount secrets with optional: false`,
+    );
   }
+  for (const item of secret.data.items ?? [])
+    addKey(into, secret.data.secretName, item.key);
+}
 
+function recordHelmRcon(value: unknown, into: Map<string, Set<string>>): void {
   // The Minecraft Helm chart consumes this secret internally. It has no
   // rendered secretKeyRef in the Argo Application valuesObject for us to find.
-  const rcon = HelmRconSchema.safeParse(object["rcon"]);
+  const rcon = HelmRconSchema.safeParse(value);
   if (
     rcon.success &&
     rcon.data.enabled !== false &&
@@ -133,8 +149,31 @@ export function collectConsumption(
   ) {
     addKey(into, rcon.data.existingSecret, rcon.data.secretKey);
   }
+}
 
-  for (const value of Object.values(object)) collectConsumption(value, into);
+/** Recursively collect specific secret-key consumption, including Helm RCON values. */
+export function collectConsumption(
+  node: unknown,
+  into: Map<string, Set<string>>,
+  optionalRefs: string[] = [],
+  owner = "",
+): void {
+  if (Array.isArray(node)) {
+    for (const value of node)
+      collectConsumption(value, into, optionalRefs, owner);
+    return;
+  }
+  const record = RecordSchema.safeParse(node);
+  if (!record.success) return;
+  const object = record.data;
+  const ownerSuffix = owner === "" ? "" : ` on ${owner}`;
+
+  recordSecretKeyRef(object["secretKeyRef"], into, optionalRefs, ownerSuffix);
+  recordSecretVolume(object["secret"], into, optionalRefs, ownerSuffix);
+  recordHelmRcon(object["rcon"], into);
+
+  for (const value of Object.values(object))
+    collectConsumption(value, into, optionalRefs, owner);
 }
 
 export async function synthManifests(): Promise<unknown[]> {
@@ -192,9 +231,11 @@ async function loadSnapshot(): Promise<Snapshot> {
 export function collectReferences(manifests: unknown[]): {
   opItems: OpItemRef[];
   consumption: Consumption;
+  optionalRefs: string[];
 } {
   const opItems: OpItemRef[] = [];
   const consumption: Consumption = new Map();
+  const optionalRefs: string[] = [];
 
   for (const raw of manifests) {
     const parsed = ManifestSchema.safeParse(raw);
@@ -227,10 +268,11 @@ export function collectReferences(manifests: unknown[]): {
       nsConsumption = new Map();
       consumption.set(consumptionNamespace, nsConsumption);
     }
-    collectConsumption(raw, nsConsumption);
+    const owner = `${manifest.kind ?? "Manifest"}/${consumptionNamespace}/${manifest.metadata?.name ?? ""}`;
+    collectConsumption(raw, nsConsumption, optionalRefs, owner);
   }
 
-  return { opItems, consumption };
+  return { opItems, consumption, optionalRefs };
 }
 
 /** Verify each OnePasswordItem exists in the snapshot; return the resolved entry per (ns,name). */
@@ -292,7 +334,7 @@ function validateFields(
           errors.push(
             `field "${key}" is BLANK (empty value) on the 1Password item backing secret ${namespace}/${secretName}. ` +
               `The operator skips empty fields, so this required env var would be missing at deploy. ` +
-              `Populate it in 1Password, or mark the secretKeyRef optional if it is genuinely optional.`,
+              `Populate it in 1Password and refresh the vault snapshot.`,
           );
         }
       }
@@ -392,6 +434,10 @@ export function validateDesiredStateTargets(
   return checked;
 }
 
+const REPO_ROOT = path.resolve(
+  fileURLToPath(new URL("../../../../..", import.meta.url)),
+);
+
 async function main(): Promise<void> {
   let manifests: unknown[];
   try {
@@ -402,18 +448,19 @@ async function main(): Promise<void> {
     fail(`check-1password-items: cdk8s synth failed:\n${message}`, 2);
   }
 
-  const { opItems, consumption } = collectReferences(manifests);
+  const { opItems, consumption, optionalRefs } = collectReferences(manifests);
   const snapshot = await loadSnapshot();
   let desiredStateTargets: readonly DesiredStateTarget[];
+  let repoOpRefs: OpReferenceEntry[];
   try {
-    desiredStateTargets = await collectDesiredStateTargets();
+    [desiredStateTargets, repoOpRefs] = await Promise.all([
+      collectDesiredStateTargets(),
+      collectRepoOpReferences(REPO_ROOT),
+    ]);
   } catch (error) {
     const message =
       error instanceof Error ? (error.stack ?? error.message) : String(error);
-    fail(
-      `check-1password-items: desired-state validation failed:\n${message}`,
-      2,
-    );
+    fail(`check-1password-items: reference collection failed:\n${message}`, 2);
   }
 
   // An itemPath may reference an item by id OR by human-readable title; index both.
@@ -423,7 +470,7 @@ async function main(): Promise<void> {
     byHash.set(entry.title, entry);
   }
 
-  const errors: string[] = [];
+  const errors: string[] = [...optionalRefs];
   const resolved = validateItems(opItems, byHash, errors);
   const fieldsChecked = validateFields(consumption, resolved, errors);
   const desiredStateTargetsChecked = validateDesiredStateTargets(
@@ -431,6 +478,16 @@ async function main(): Promise<void> {
     byHash,
     errors,
   );
+  const repoRefsChecked = validateRepoOpReferences(
+    repoOpRefs,
+    byHash,
+    VAULT_ID,
+    errors,
+  );
+  const staleness = snapshotStalenessWarning(snapshot.generatedAt, new Date());
+  if (staleness !== null) {
+    errors.push(staleness);
+  }
 
   if (errors.length > 0) {
     console.error(
@@ -444,11 +501,10 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `check-1password-items: OK — ${String(opItems.length)} item references and ${String(fieldsChecked)} ` +
-      `field references plus ${String(desiredStateTargetsChecked)} desired-state handoffs ` +
-      `verified against the vault snapshot (${String(snapshot.items.length)} items).`,
+    `check-1password-items: OK — ${String(opItems.length)} item references, ${String(fieldsChecked)} ` +
+      `field references, ${String(desiredStateTargetsChecked)} desired-state handoffs, and ${String(repoRefsChecked)} ` +
+      `toolkit/tofu op:// references verified against the vault snapshot (${String(snapshot.items.length)} items).`,
   );
-  warnIfSnapshotIsStale(snapshot.generatedAt);
 }
 
 /**
@@ -475,11 +531,6 @@ export function snapshotStalenessWarning(
     ? null
     : `vault snapshot is ${String(ageDays)} days old (generated ${generatedAt}). ` +
         `Fields added or populated since then are invisible to this check — refresh it with snapshot-1password-vault.ts.`;
-}
-
-function warnIfSnapshotIsStale(generatedAt: string): void {
-  const warning = snapshotStalenessWarning(generatedAt, new Date());
-  if (warning !== null) console.warn(`check-1password-items: ${warning}`);
 }
 
 // Guarded so the pure helpers above can be imported by tests without the

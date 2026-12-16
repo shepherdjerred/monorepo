@@ -20,8 +20,7 @@ import {
   publicAddressPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { PINCHTAB_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 const providerSource = await Bun.file(
@@ -100,10 +99,12 @@ export function createBazarrDeployment(
         "bazarr-providers-volume",
         providerConfig,
       );
-      const tokenItem = new OnePasswordItem(chart, "bazarr-pinchtab-1p", {
-        metadata: { name: "bazarr-pinchtab-token" },
-        spec: { itemPath: vaultItemPath("t2dgtdx47yd2gegad6zeelzylu") },
-      });
+      const tokenItem = onePasswordSecret(
+        chart,
+        "bazarr-pinchtab-1p",
+        "t2dgtdx47yd2gegad6zeelzylu",
+        { name: "bazarr-pinchtab-token" },
+      );
       return {
         init: [
           {

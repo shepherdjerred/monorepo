@@ -4,12 +4,8 @@ import type { Chart } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { Size } from "cdk8s";
 import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import {
-  onePasswordSecret,
-  vaultItemPath,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   AGENTS_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
@@ -165,20 +161,20 @@ export function createAlertDashboardDeployment(
       path: "/data",
     },
     containers: () => {
-      const credentials = new OnePasswordItem(chart, "alert-dashboard-1p", {
-        spec: { itemPath: vaultItemPath("alert-dashboard") },
-      });
+      const credentials = onePasswordSecret(
+        chart,
+        "alert-dashboard-1p",
+        "alert-dashboard",
+      );
       const secret = Secret.fromSecretName(
         chart,
         "alert-dashboard-secret",
         credentials.name,
       );
-      const haCredentials = new OnePasswordItem(
+      const haCredentials = onePasswordSecret(
         chart,
         "alert-dashboard-ha-1p",
-        {
-          spec: { itemPath: vaultItemPath(PROMETHEUS_VAULT_ITEM_ID) },
-        },
+        PROMETHEUS_VAULT_ITEM_ID,
       );
       const haSecret = Secret.fromSecretName(
         chart,

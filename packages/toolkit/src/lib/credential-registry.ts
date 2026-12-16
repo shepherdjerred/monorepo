@@ -20,20 +20,25 @@ export const PRIVATE_VAULT_REF = "op://63lcesgoblzbpkdr4koye66rei";
 const HOMELAB_VAULT_REF = "op://v64ocnykdqju4ui6j6pua56xw4";
 const HOMELAB_ADMIN_VAULT_REF = "op://yx6je6mgj2oiss6z5bm42h3cxy";
 const KUBECONFIG_ITEM_ID = "qbowip7zr7cggo5p5tam7g6rxe";
-const TALOSCONFIG_ITEM_ID = "qtgyg6nwvbcfzu73w4ojmmr2ta";
-const SEAWEEDFS_S3_ITEM_ID = "vet52jaeh75chsalu6lulugium";
-const BACKBLAZE_VELERO_ITEM_ID = "i3upt4mhwczcau7ojyxfpw2s6e";
-const BACKBLAZE_POSTGRES_WAL_ITEM_ID = "ydap5smx2eirpq73oklmhkzxfm";
-const BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID = "q3t3h5dkrqwtbllgybca7pjvke";
-const CLOUDFLARE_R2_ARCHIVES_ITEM_ID = "du6dxzjfiml7f7qnj2peyff3ba";
-const WOODPECKER_ITEM = "covttsojandjk7fx62a3dbk7em";
-const DELIVERY_SERVICE_ITEM_ID = "ahbp4izt7fibvwdjwd4ffhiime";
-const DELIVERY_SITE_ACTIVATOR_ITEM_ID = "l5c76kuxgqckt3xc7pmman6l4u";
-const DELIVERY_CACHE_PURGE_ITEM_ID = "la7gkfl5eqtxiiv2hq3qujx2gi";
-const SCOUT_BETA_ITEM_ID = "rtu44pohnp5ixdp2njuv5f6t2e";
-const SCOUT_PROD_ITEM_ID = "pacrc4wfbtct4y3qazkvazop5a";
-const FLAGS_ITEM_ID = "dzcroze2qcoibfz3illceozbea";
-const CI_TURBO_CACHE_ITEM_ID = "mzvcz4pqqbda75ufu7l5myd4ey";
+const TALOSCONFIG_ITEM = "talosconfig";
+const SEAWEEDFS_S3_ITEM = "seaweedfs-s3-credentials";
+const BACKBLAZE_VELERO_ITEM = "backblaze-velero";
+const BACKBLAZE_POSTGRES_WAL_ITEM = "backblaze-postgres-wal";
+const BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM = "backblaze-seaweedfs-backups";
+const CLOUDFLARE_R2_ARCHIVES_ITEM = "r2-personal-archives";
+const WOODPECKER_ITEM = "Woodpecker Server";
+const DELIVERY_SERVICE_ITEM = "delivery-service-credentials";
+const DELIVERY_SITE_ACTIVATOR_ITEM = "delivery-static-activator-credentials";
+const DELIVERY_CACHE_PURGE_ITEM = "delivery-static-cache-purge";
+const SCOUT_BETA_ITEM = "Scout for LoL Beta";
+const SCOUT_PROD_ITEM = "Scout for LoL Prod";
+const FLAGS_ITEM = "flags-auth";
+const CI_TURBO_CACHE_ITEM = "Woodpecker Turbo Cache Credentials";
+const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
+// Title contains `/` ("Cloudflare API Token (cf CLI - read/write)"), which
+// breaks op:// path parsing; keep the item ID until the item is renamed.
+const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
+const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -44,21 +49,21 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Delivery static-site activator access key",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SITE_ACTIVATOR_ITEM_ID}/DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SITE_ACTIVATOR_ITEM}/DELIVERY_SITE_ACTIVATOR_ACCESS_KEY_ID`,
     },
   },
   DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY: {
     description: "Delivery static-site activator secret key",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SITE_ACTIVATOR_ITEM_ID}/DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SITE_ACTIVATOR_ITEM}/DELIVERY_SITE_ACTIVATOR_SECRET_ACCESS_KEY`,
     },
   },
   CLOUDFLARE_API_TOKEN: {
     description: "Delivery six-zone cache-purge token",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_CACHE_PURGE_ITEM_ID}/credential`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_CACHE_PURGE_ITEM}/credential`,
     },
   },
   DELIVERY_PUBLISHER_TOKEN: {
@@ -66,7 +71,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Delivery publisher token for immutable licensed archive descriptors",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM_ID}/DELIVERY_PUBLISHER_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM}/DELIVERY_PUBLISHER_TOKEN`,
     },
   },
   DELIVERY_EXECUTOR_TOKEN: {
@@ -74,7 +79,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Delivery scoped executor token for independent recovery proof completion",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM_ID}/DELIVERY_EXECUTOR_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM}/DELIVERY_EXECUTOR_TOKEN`,
     },
   },
   DELIVERY_ATTEST_TOKEN: {
@@ -82,7 +87,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Delivery operator attestation token (attest scope only; never an executor credential)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM_ID}/DELIVERY_ATTEST_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM}/DELIVERY_ATTEST_TOKEN`,
     },
   },
   DELIVERY_API_TOKEN: {
@@ -90,7 +95,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Delivery machine API token (cannot approve production releases)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM_ID}/DELIVERY_ADMIN_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_SERVICE_ITEM}/DELIVERY_ADMIN_TOKEN`,
     },
   },
   SCOUT_OPERATIONS_TOKEN_BETA: {
@@ -98,7 +103,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Scout beta operations machine token (acts as its Git-bound operator)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${SCOUT_BETA_ITEM_ID}/SCOUT_OPERATIONS_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${SCOUT_BETA_ITEM}/SCOUT_OPERATIONS_TOKEN`,
     },
   },
   SCOUT_OPERATIONS_TOKEN_PROD: {
@@ -106,7 +111,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Scout production operations machine token (acts as its Git-bound operator)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${SCOUT_PROD_ITEM_ID}/SCOUT_OPERATIONS_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${SCOUT_PROD_ITEM}/SCOUT_OPERATIONS_TOKEN`,
     },
   },
   RIOT_API_KEY: {
@@ -120,7 +125,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Flags service machine operator token",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${FLAGS_ITEM_ID}/FLAGS_MACHINE_TOKEN`,
+      ref: `${HOMELAB_VAULT_REF}/${FLAGS_ITEM}/FLAGS_MACHINE_TOKEN`,
     },
   },
   EXPERIMENTS_MACHINE_TOKEN: {
@@ -134,14 +139,14 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Grafana API key",
     source: {
       kind: "op",
-      ref: "op://v64ocnykdqju4ui6j6pua56xw4/w5y6wldczvojkh3yxe5zadkpvi/password",
+      ref: `${HOMELAB_VAULT_REF}/${GRAFANA_API_TOKEN_ITEM}/password`,
     },
   },
   CF_API_TOKEN: {
     description: "Cloudflare API token",
     source: {
       kind: "op",
-      ref: "op://v64ocnykdqju4ui6j6pua56xw4/vp4l6tpe2cly6q4w5aremgvnbe/credential",
+      ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_CLI_OP_ITEM}/credential`,
     },
   },
   ARGOCD_AUTH_TOKEN: {
@@ -206,49 +211,49 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Talos API CA certificate (base64 PEM)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM_ID}/ca`,
+      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM}/ca`,
     },
   },
   TALOS_CRT: {
     description: "Talos os:admin client certificate (base64 PEM)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM_ID}/crt`,
+      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM}/crt`,
     },
   },
   TALOS_KEY: {
     description: "Talos os:admin client key (base64 PEM)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM_ID}/key`,
+      ref: `${HOMELAB_VAULT_REF}/${TALOSCONFIG_ITEM}/key`,
     },
   },
   SEAWEEDFS_S3_ACCESS_KEY_ID: {
     description: "SeaweedFS S3 admin access key (aws profile seaweedfs)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${SEAWEEDFS_S3_ITEM_ID}/SEAWEEDFS_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${SEAWEEDFS_S3_ITEM}/SEAWEEDFS_ACCESS_KEY_ID`,
     },
   },
   SEAWEEDFS_S3_SECRET_ACCESS_KEY: {
     description: "SeaweedFS S3 admin secret key (aws profile seaweedfs)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${SEAWEEDFS_S3_ITEM_ID}/SEAWEEDFS_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${SEAWEEDFS_S3_ITEM}/SEAWEEDFS_SECRET_ACCESS_KEY`,
     },
   },
   B2_VELERO_ACCESS_KEY_ID: {
     description: "Backblaze B2 Velero bucket key ID (aws profile b2-velero)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_VELERO_ITEM_ID}/B2_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_VELERO_ITEM}/B2_ACCESS_KEY_ID`,
     },
   },
   B2_VELERO_SECRET_ACCESS_KEY: {
     description: "Backblaze B2 Velero bucket secret (aws profile b2-velero)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_VELERO_ITEM_ID}/B2_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_VELERO_ITEM}/B2_SECRET_ACCESS_KEY`,
     },
   },
   B2_POSTGRES_WAL_ACCESS_KEY_ID: {
@@ -256,7 +261,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Backblaze B2 Postgres WAL bucket key ID (aws profile b2-postgres-wal)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_POSTGRES_WAL_ITEM_ID}/B2_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_POSTGRES_WAL_ITEM}/B2_ACCESS_KEY_ID`,
     },
   },
   B2_POSTGRES_WAL_SECRET_ACCESS_KEY: {
@@ -264,7 +269,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Backblaze B2 Postgres WAL bucket secret (aws profile b2-postgres-wal)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_POSTGRES_WAL_ITEM_ID}/B2_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_POSTGRES_WAL_ITEM}/B2_SECRET_ACCESS_KEY`,
     },
   },
   B2_SEAWEEDFS_BACKUPS_ACCESS_KEY_ID: {
@@ -272,7 +277,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Backblaze B2 SeaweedFS backup bucket key ID (aws profile b2-seaweedfs-backups)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID}/B2_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM}/B2_ACCESS_KEY_ID`,
     },
   },
   B2_SEAWEEDFS_BACKUPS_SECRET_ACCESS_KEY: {
@@ -280,7 +285,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Backblaze B2 SeaweedFS backup bucket secret (aws profile b2-seaweedfs-backups)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID}/B2_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM}/B2_SECRET_ACCESS_KEY`,
     },
   },
   CLOUDFLARE_R2_ACCESS_KEY_ID: {
@@ -288,7 +293,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Cloudflare R2 personal-archives access key ID (aws profiles r2-archives, r2)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_R2_ARCHIVES_ITEM_ID}/CLOUDFLARE_R2_ACCESS_KEY_ID`,
+      ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_R2_ARCHIVES_ITEM}/CLOUDFLARE_R2_ACCESS_KEY_ID`,
     },
   },
   CLOUDFLARE_R2_SECRET_ACCESS_KEY: {
@@ -296,7 +301,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Cloudflare R2 personal-archives secret access key (aws profiles r2-archives, r2)",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_R2_ARCHIVES_ITEM_ID}/CLOUDFLARE_R2_SECRET_ACCESS_KEY`,
+      ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_R2_ARCHIVES_ITEM}/CLOUDFLARE_R2_SECRET_ACCESS_KEY`,
     },
   },
   ...BRIM_SYNC_CREDENTIALS,
@@ -330,7 +335,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Temporal external API key",
     source: {
       kind: "op",
-      ref: "op://v64ocnykdqju4ui6j6pua56xw4/2x4fpii5zq4jbw3l2p2qkvjtiy/api-token",
+      ref: `${HOMELAB_VAULT_REF}/${TEMPORAL_EXTERNAL_AUTH_ITEM}/api-token`,
     },
   },
   GSC_SERVICE_ACCOUNT_JSON: {
@@ -367,7 +372,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Homelab ci-cache Turborepo remote cache bearer token",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM_ID}/honepyssg5wgm7wo7lpmwtr5my`,
+      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_TOKEN`,
     },
   },
   TURBO_REMOTE_CACHE_SIGNATURE_KEY: {
@@ -375,7 +380,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       "Homelab ci-cache Turborepo trusted artifact HMAC-SHA256 signing key",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM_ID}/TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`,
+      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`,
     },
   },
 };

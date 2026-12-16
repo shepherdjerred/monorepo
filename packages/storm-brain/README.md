@@ -66,13 +66,16 @@ misconduct strike. Billed usage is metered even on 502s.
 
 ## Configuration
 
-| Variable                     | Required | Default     | Notes                                              |
-| ---------------------------- | -------- | ----------- | -------------------------------------------------- |
-| `STORM_BRAIN_BEARER_TOKEN`   | yes      | —           | ≥32 chars, shared secret with the game             |
-| `OPENAI_API_KEY`             | yes      | —           | Backend key for the default model, checked at boot |
-| `STORM_BRAIN_MAX_BODY_BYTES` | no       | 262144      | Per-request cap                                    |
-| `STORM_BRAIN_LLM_TIMEOUT_MS` | no       | 60000       | Per-call LLM timeout                               |
-| `PORT` / `METRICS_PORT`      | no       | 3000 / 9090 | Must differ                                        |
+| Variable                      | Required | Default       | Notes                                              |
+| ----------------------------- | -------- | ------------- | -------------------------------------------------- |
+| `STORM_BRAIN_BEARER_TOKEN`    | yes      | —             | ≥32 chars, shared secret with the game             |
+| `OPENAI_API_KEY`              | yes      | —             | Backend key for the default model, checked at boot |
+| `STORM_BRAIN_MAX_BODY_BYTES`  | no       | 262144        | Per-request cap                                    |
+| `STORM_BRAIN_LLM_TIMEOUT_MS`  | no       | 60000         | Per-call LLM timeout                               |
+| `PORT` / `METRICS_PORT`       | no       | 3000 / 9090   | Must differ                                        |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | —             | OTLP HTTP collector (`alloy-gateway:4318` in prod) |
+| `OTEL_SERVICE_NAME`           | no       | `storm-brain` | OpenTelemetry service name                         |
+| `ERRORS_DSN`                  | no       | —             | First-party Errors ingest DSN                      |
 
 `POST /v1/classify` and `/v1/triage` always answer an authenticated, valid
 request. See
@@ -97,6 +100,9 @@ effect after the service restarts.
   `cached`, `reasoning`, `cache_write`).
 - JSON request logs. Prompt bodies and credentials never appear; validation
   failures log issue codes and paths only.
+- OpenTelemetry trace export via `@shepherdjerred/bugsink-config/otel` when
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and error reporting to first-party
+  Errors when `ERRORS_DSN` is set.
 
 ## Development
 
@@ -113,4 +119,5 @@ FEATURE_FLAGS_MODE=static \
 ```
 
 Never attach production Flags from a workstation. In the cluster the chart
-sets `FEATURE_FLAGS_MODE=flags` with `FLAGS_DEPLOYMENT=storm/prod`.
+sets `FEATURE_FLAGS_MODE=flags` with `FLAGS_DEPLOYMENT=storm/prod` and
+`FLAGS_TRANSPORT=trpc`.

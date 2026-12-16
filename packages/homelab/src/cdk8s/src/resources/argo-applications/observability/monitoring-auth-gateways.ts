@@ -1,8 +1,8 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { Chart } from "cdk8s";
 import { ConfigMap } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 
 export const PROMETHEUS_GATEWAY_PORT = 9091;
 export const ALERTMANAGER_GATEWAY_PORT = 9094;
@@ -188,13 +188,12 @@ export function createMonitoringAuthGatewayConfigs(chart: Chart) {
 
 /** The credentials both authenticated gateway sidecars read. */
 export function createMonitoringApiAuth(chart: Chart): OnePasswordItem {
-  return new OnePasswordItem(chart, "monitoring-api-auth-onepassword", {
-    spec: { itemPath: vaultItemPath("gnx5xq5rrsdlncvajjc4i577gm") },
-    metadata: {
-      name: "prometheus-monitoring-api-auth",
-      namespace: "prometheus",
-    },
-  });
+  return onePasswordSecret(
+    chart,
+    "monitoring-api-auth-onepassword",
+    "gnx5xq5rrsdlncvajjc4i577gm",
+    { name: "prometheus-monitoring-api-auth", namespace: "prometheus" },
+  );
 }
 
 export function createMonitoringAuthGateways(

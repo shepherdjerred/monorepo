@@ -27,10 +27,7 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
   tunnelBindingsWithoutDefinition: new Set(),
 
   /** Tunnel CNAMEs that no TunnelBinding routes to a Service. */
-  tunnelRecordsWithoutDefinition: new Set([
-    // Kept for the overseerr.sjer.red -> seerr.sjer.red edge redirect.
-    "overseerr.sjer.red",
-  ]),
+  tunnelRecordsWithoutDefinition: new Set(),
 
   staticSitesWithoutCaddySite: new Set(),
 
@@ -59,43 +56,20 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
   onePasswordWritersWithoutDefinition: new Set(),
 
   /**
-   * Credentials a stack writes that no OnePasswordItem names by title. Their
-   * readers are either outside the cluster or reference the item by its
-   * opaque ID, which cannot be tied to the writer from source.
+   * Credentials a stack writes that no OnePasswordItem names by title. All
+   * cluster-consumed scoped credentials are linked by title and operator-only
+   * credentials declare `consumer: "external"`.
    */
-  scopedCredentialsWithoutKubernetesReference: new Set([
-    "argocd-homelab-audit-token",
-    "argocd-workstation-token",
-    "backblaze-postgres-wal",
-    "backblaze-seaweedfs-backups",
-    "backblaze-velero",
-    "delivery-argocd-observer-token",
-    "delivery-argocd-operator-run-token",
-    "delivery-argocd-platform-token",
-    "delivery-argocd-token",
-  ]),
+  scopedCredentialsWithoutKubernetesReference: new Set(),
 
   bucketConsumersNotRendered: new Set(),
   bucketEnvironmentWithoutDefinition: new Set(),
   bucketConsumersWithoutBucket: new Set(),
 
   /**
-   * Buckets with no declared static site or consumer: their users are not
-   * modelled yet (workstations, CI, Delivery, configuration files) or gone.
+   * Buckets with no declared static site, workload consumer, or external owner.
    */
-  bucketsWithoutConsumer: new Set([
-    "agent-chat-sessions",
-    "apple-sdks",
-    "ci-handoff",
-    "delivery-artifacts",
-    "homelab-tofu-state",
-    "storm-forum-backups",
-    // CI uploads raw JUnit XML + coverage blobs under `runs/`; the test-engine
-    // service itself is still prepared (`TEST_ENGINE_ACTIVE = false`).
-    "test-engine",
-    "the-storm-capture-fixtures",
-    "ts-mc",
-  ]),
+  bucketsWithoutConsumer: new Set(),
 
   onePasswordItemsOutsideVault: new Set(),
   stateBackendsOffTailnetEndpoint: new Set(),

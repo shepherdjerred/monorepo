@@ -6,19 +6,20 @@ import {
   type ContainerPort,
   type Deployment,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   tcp,
   nsPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
 export function streambotSchedulerSecret(chart: Chart) {
-  const item = new OnePasswordItem(chart, "streambot-scheduler-1p", {
-    metadata: { name: "streambot-scheduler" },
-    spec: { itemPath: vaultItemPath("r7iu6fkj3zomdoqtgcnmbrygda") },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "streambot-scheduler-1p",
+    "r7iu6fkj3zomdoqtgcnmbrygda",
+    { name: "streambot-scheduler" },
+  );
   return Secret.fromSecretName(chart, "streambot-scheduler-secret", item.name);
 }
 

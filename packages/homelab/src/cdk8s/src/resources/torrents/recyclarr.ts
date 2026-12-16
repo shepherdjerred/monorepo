@@ -15,14 +15,13 @@ import {
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { setRevisionHistoryLimit } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import path from "node:path";
 
 const CURRENT_DIRNAME = import.meta.dir;
@@ -69,13 +68,11 @@ export async function createRecyclarrDeployment(chart: Chart) {
       field: "SONARR_API_KEY",
     },
   ].map(({ name, itemId, field }) => {
-    const item = new OnePasswordItem(
+    const item = onePasswordSecret(
       chart,
       "recyclarr-" + name + "-credential",
-      {
-        spec: { itemPath: vaultItemPath(itemId) },
-        metadata: { name: "recyclarr-" + name + "-credential" },
-      },
+      itemId,
+      { name: "recyclarr-" + name + "-credential" },
     );
     const secret = Secret.fromSecretName(
       chart,

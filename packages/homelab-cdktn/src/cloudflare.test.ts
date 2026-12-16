@@ -285,9 +285,9 @@ describe("cloudflare records and redirects", () => {
     expect(declared.filter((hostname) => !fqdns.includes(hostname))).toEqual(
       [],
     );
-    // Only overseerr.sjer.red remains unrouted (kept for its edge redirect).
+    // Every tunnel CNAME is declared in platform-model.json (including edge redirects).
     expect(fqdns.filter((fqdn) => !declared.includes(fqdn)).toSorted()).toEqual(
-      ["overseerr.sjer.red"],
+      [],
     );
   });
 

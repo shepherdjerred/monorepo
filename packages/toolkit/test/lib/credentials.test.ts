@@ -289,12 +289,12 @@ describe("credential resolver backends", () => {
 
   test("delivery resolves its provisioned admin credential through the broker", () => {
     const vaultRef = "op://v64ocnykdqju4ui6j6pua56xw4";
-    const itemId = "ahbp4izt7fibvwdjwd4ffhiime";
-    const flagsItemId = "dzcroze2qcoibfz3illceozbea";
+    const itemTitle = "delivery-service-credentials";
+    const flagsItemTitle = "flags-auth";
     expect(CREDENTIAL_REGISTRY["DELIVERY_EXECUTOR_TOKEN"]).toMatchObject({
       source: {
         kind: "op",
-        ref: `${vaultRef}/${itemId}/DELIVERY_EXECUTOR_TOKEN`,
+        ref: `${vaultRef}/${itemTitle}/DELIVERY_EXECUTOR_TOKEN`,
       },
     });
     expect(CREDENTIAL_REGISTRY["DELIVERY_EXECUTOR_TOKEN"]?.source).not.toEqual(
@@ -302,21 +302,21 @@ describe("credential resolver backends", () => {
     );
     expect(CREDENTIAL_REGISTRY["DELIVERY_ATTEST_TOKEN"]?.source).toEqual({
       kind: "op",
-      ref: `${vaultRef}/${itemId}/DELIVERY_ATTEST_TOKEN`,
+      ref: `${vaultRef}/${itemTitle}/DELIVERY_ATTEST_TOKEN`,
     });
     expect(CREDENTIAL_REGISTRY["DELIVERY_API_TOKEN"]).toEqual({
       description:
         "Delivery machine API token (cannot approve production releases)",
       source: {
         kind: "op",
-        ref: `${vaultRef}/${itemId}/DELIVERY_ADMIN_TOKEN`,
+        ref: `${vaultRef}/${itemTitle}/DELIVERY_ADMIN_TOKEN`,
       },
     });
     expect(CREDENTIAL_REGISTRY["FLAGS_MACHINE_TOKEN"]).toEqual({
       description: "Flags service machine operator token",
       source: {
         kind: "op",
-        ref: `${vaultRef}/${flagsItemId}/FLAGS_MACHINE_TOKEN`,
+        ref: `${vaultRef}/${flagsItemTitle}/FLAGS_MACHINE_TOKEN`,
       },
     });
   });
@@ -328,7 +328,7 @@ describe("credential resolver backends", () => {
       description: "Woodpecker CI API token",
       source: {
         kind: "op",
-        ref: "op://v64ocnykdqju4ui6j6pua56xw4/covttsojandjk7fx62a3dbk7em/WOODPECKER_API_TOKEN",
+        ref: "op://v64ocnykdqju4ui6j6pua56xw4/Woodpecker Server/WOODPECKER_API_TOKEN",
       },
     });
   });
@@ -338,7 +338,7 @@ describe("credential resolver backends", () => {
       description: "Temporal external API key",
       source: {
         kind: "op",
-        ref: "op://v64ocnykdqju4ui6j6pua56xw4/2x4fpii5zq4jbw3l2p2qkvjtiy/api-token",
+        ref: "op://v64ocnykdqju4ui6j6pua56xw4/temporal-external-auth/api-token",
       },
     });
   });
@@ -407,18 +407,17 @@ describe("credential resolver backends", () => {
 describe("turbo remote cache credentials", () => {
   test("registers ci-cache bearer token and trusted signature key", () => {
     const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
-    const ciCacheItemId = "mzvcz4pqqbda75ufu7l5myd4ey";
-    const ciCacheFieldId = "honepyssg5wgm7wo7lpmwtr5my";
+    const ciCacheItem = "Woodpecker Turbo Cache Credentials";
     const ciCacheSignatureField = "TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED";
     expect(CREDENTIAL_REGISTRY["TURBO_TOKEN"]?.source).toEqual({
       kind: "op",
-      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheFieldId}`,
+      ref: `${homelabVault}/${ciCacheItem}/TURBO_TOKEN`,
     });
     expect(
       CREDENTIAL_REGISTRY["TURBO_REMOTE_CACHE_SIGNATURE_KEY"]?.source,
     ).toEqual({
       kind: "op",
-      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheSignatureField}`,
+      ref: `${homelabVault}/${ciCacheItem}/${ciCacheSignatureField}`,
     });
   });
 });

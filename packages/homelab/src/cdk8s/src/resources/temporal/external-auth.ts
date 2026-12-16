@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { Secret, type ISecret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 
 export const TEMPORAL_EXTERNAL_AUTH_SECRET = "temporal-external-auth";
 // The server also runs history on 7234 in this Pod's shared network namespace.
@@ -44,13 +43,11 @@ export const TEMPORAL_UI_GATEWAY_CONFIG = `{
 `;
 
 export function createTemporalExternalAuthSecret(chart: Chart): ISecret {
-  const item = new OnePasswordItem(
+  const item = onePasswordSecret(
     chart,
     "temporal-external-auth-onepassword",
-    {
-      metadata: { name: TEMPORAL_EXTERNAL_AUTH_SECRET },
-      spec: { itemPath: vaultItemPath("2x4fpii5zq4jbw3l2p2qkvjtiy") },
-    },
+    "2x4fpii5zq4jbw3l2p2qkvjtiy",
+    { name: TEMPORAL_EXTERNAL_AUTH_SECRET },
   );
   return Secret.fromSecretName(
     chart,

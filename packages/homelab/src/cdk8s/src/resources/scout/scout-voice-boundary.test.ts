@@ -164,37 +164,11 @@ describe("Hey Scout voice deployment boundary", () => {
   });
 
   /**
-   * The GATEWAY's `optional: true` is deliberate and load-bearing. The
-   * application pods, by contrast, require the Secret (fail-fast).
-   *
-   * It reads like a violation of the fail-fast secrets rule, and has been
-   * raised as one. It is not, for three reasons that live in the backend:
-   *
-   * 1. An absent credential is a DESIGNED state, not a failure.
-   *    `voice-assistant/runtime.ts#resolveVoiceCredential` explicitly handles
-   *    the file not existing, and `loadRuntime` then returns the status
-   *    `unconfigured`, whose own doc says it "is not a fault" and is kept
-   *    distinct from `failed` precisely so a missing credential is never
-   *    mistaken for a broken asset set. `/scout join` branches on it and tells
-   *    the user.
-   * 2. Voice is NOT a boot step. `runtime/plan.ts` records that models load
-   *    lazily on first `/scout join`, because activation is the
-   *    `voice_assistant_enabled` feature flag and a boot-time gate "would only
-   *    take the pod down"; the asset set is verified in the image's
-   *    `voice-smoke` build stage, which fails the build rather than the pod.
-   * 3. This volume lives on the GATEWAY pod, which owns the Discord shard. A required Secret leaves a pod
-   *    unschedulable until the Secret exists, so requiring it here would take
-   *    the whole bot — every slash command, not just voice — offline whenever
-   *    `scout-openai` is missing or mid-rotation, in exchange for a flag-gated
-   *    optional feature. That is a strictly larger blast radius than the
-   *    designed fail-at-command behaviour.
-   *
-   * The real gap — that "up, but voice unconfigured" is invisible until
-   * someone runs `/scout join` — is an observability problem, recorded as a
-   * follow-up for a voice-runtime-status gauge. It is not solved by making the
-   * shard unschedulable.
+   * Both the Scout application pods and the beta gateway mount `scout-openai`
+   * as a required (`optional: false`) Secret volume, matching the fail-fast
+   * secrets rule (`check-1password-items.ts` rejects all optional secret refs).
    */
-  test("the beta OpenAI key is an updateable optional Secret volume", () => {
+  test("the beta OpenAI key is an updateable required Secret volume", () => {
     const deployment = voiceDeployment("beta");
     const container = containerOf(deployment, voiceWorkloadName("beta"));
     // The inline OPENAI_API_KEY is the text-inference project key; voice must
@@ -203,11 +177,8 @@ describe("Hey Scout voice deployment boundary", () => {
       container.env.some((entry) => entry.name === "VOICE_OPENAI_API_KEY"),
     ).toBe(false);
 
-    const volume = expectVoiceSecretVolume(deployment, container, true);
-    // Asserted on its own as well, so a flip to required fails on the exact
-    // property that matters and lands the reader on the reasoning above rather
-    // than on a whole-object shape mismatch.
-    expect(volume?.secret?.optional).toBe(true);
+    const volume = expectVoiceSecretVolume(deployment, container, false);
+    expect(volume?.secret?.optional).toBe(false);
   });
 
   /**

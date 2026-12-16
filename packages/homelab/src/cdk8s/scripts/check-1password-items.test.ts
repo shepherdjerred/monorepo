@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  extractEnvOpReferences,
+  extractTsOpReferences,
+  validateRepoOpReferences,
+} from "./check-1password-env-refs.ts";
+import {
   collectConsumption,
   collectDesiredStateTargets,
   snapshotStalenessWarning,
@@ -9,6 +14,7 @@ import {
 import {
   hash,
   snapshotFieldSelectors,
+  VAULT_ID,
   type OpItem,
   type SnapshotItem,
 } from "./onepassword-lib.ts";
@@ -234,5 +240,81 @@ describe("snapshotStalenessWarning", () => {
     expect(snapshotStalenessWarning(oneDayPast.toISOString(), NOW)).toContain(
       "46 days old",
     );
+  });
+});
+
+describe("optional secret rejection and repo op:// validation", () => {
+  test("rejects optional: true on secretKeyRef and secret volumes", () => {
+    const consumed = new Map<string, Set<string>>();
+    const optionalRefs: string[] = [];
+    collectConsumption(
+      {
+        env: [
+          {
+            name: "SECRET_A",
+            valueFrom: {
+              secretKeyRef: {
+                name: "app-secret",
+                key: "TOKEN",
+                optional: true,
+              },
+            },
+          },
+        ],
+        volumes: [
+          {
+            name: "secret-vol",
+            secret: { secretName: "app-vol", optional: true },
+          },
+        ],
+      },
+      consumed,
+      optionalRefs,
+      "Deployment/demo/app",
+    );
+    expect(optionalRefs).toHaveLength(2);
+    expect(optionalRefs[0]).toContain("optional secretKeyRef app-secret/TOKEN");
+    expect(optionalRefs[1]).toContain("optional secret volume app-vol");
+  });
+
+  test("validates toolkit credential-registry and tofu env op:// refs against snapshot", () => {
+    const tsRefs = extractTsOpReferences(
+      "credential-registry.ts",
+      `
+const HOMELAB_VAULT_REF = "op://${VAULT_ID}";
+const ITEM = "my-service";
+export const REG = {
+  TOKEN: { source: { kind: "op", ref: \`\${HOMELAB_VAULT_REF}/\${ITEM}/API_TOKEN\` } },
+};
+`,
+    );
+    const envRefs = extractEnvOpReferences(
+      "tofu/.env",
+      `# comment\nAPI_TOKEN=op://${VAULT_ID}/my-service/API_TOKEN\nBAD_ID=op://${VAULT_ID}/my-service/2qnia7db55otjzcgx7bguz2cjq\nOTHER=op://Personal/Router/password\n`,
+    );
+    const item: SnapshotItem = {
+      ref: hash("aaaaaaaaaaaaaaaaaaaaaaaaaa"),
+      title: hash("my-service"),
+      fields: [hash("API_TOKEN")],
+      blankFields: [],
+      fieldSelectors: [],
+    };
+    const byHash = new Map([
+      [item.ref, item],
+      [item.title, item],
+    ]);
+
+    const okErrors: string[] = [];
+    expect(validateRepoOpReferences(tsRefs, byHash, VAULT_ID, okErrors)).toBe(
+      1,
+    );
+    expect(okErrors).toEqual([]);
+
+    const envErrors: string[] = [];
+    expect(validateRepoOpReferences(envRefs, byHash, VAULT_ID, envErrors)).toBe(
+      2,
+    );
+    expect(envErrors).toHaveLength(1);
+    expect(envErrors[0]).toContain("opaque 1Password field ID");
   });
 });

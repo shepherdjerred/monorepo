@@ -4,11 +4,7 @@ import { Size, type Chart } from "cdk8s";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
 import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { EnvValue, Secret, ServiceAccount, Volume } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import {
-  vaultItemPath,
-  onePasswordSecret,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   createTemporalWorkerAuditRbac,
   createTemporalWorkerTasknotesCanaryRbac,
@@ -53,13 +49,11 @@ export type CreateTemporalWorkerDeploymentProps = {
 };
 
 function createBillingWorkerSecrets(chart: Chart) {
-  const openAiUsageMonitorItem = new OnePasswordItem(
+  const openAiUsageMonitorItem = onePasswordSecret(
     chart,
     "temporal-openai-usage-monitor-1p",
-    {
-      metadata: { name: "temporal-openai-usage-monitor" },
-      spec: { itemPath: vaultItemPath("openai-usage-monitor") },
-    },
+    "openai-usage-monitor",
+    { name: "temporal-openai-usage-monitor" },
   );
   const openAiUsageMonitorSecret = Secret.fromSecretName(
     chart,
@@ -99,12 +93,12 @@ export function createTemporalWorkerDeployment(
   chart: Chart,
   props: CreateTemporalWorkerDeploymentProps,
 ) {
-  const onePasswordItem = new OnePasswordItem(chart, "temporal-worker-1p", {
-    metadata: { name: "temporal-temporal-worker-1p" },
-    spec: {
-      itemPath: vaultItemPath(TEMPORAL_WORKER_VAULT_ITEM_ID),
-    },
-  });
+  const onePasswordItem = onePasswordSecret(
+    chart,
+    "temporal-worker-1p",
+    TEMPORAL_WORKER_VAULT_ITEM_ID,
+    { name: "temporal-temporal-worker-1p" },
+  );
   const secret = Secret.fromSecretName(
     chart,
     "temporal-worker-secret",
@@ -198,33 +192,33 @@ export function createTemporalWorkerDeployment(
   // The read-only `homelab-audit` ArgoCD account's token, minted by
   // the argocd OpenTofu stack (homelab-cdktn/src/stacks/argocd.ts). The
   // construct id keeps the generated item and Secret names stable.
-  const argocdItem = new OnePasswordItem(chart, "temporal-argocd-admin-1p", {
-    metadata: { name: "temporal-temporal-argocd-admin-1p" },
-    spec: { itemPath: vaultItemPath("4ohxvipg3qrpaetx4jycekjavi") },
-  });
+  const argocdItem = onePasswordSecret(
+    chart,
+    "temporal-argocd-admin-1p",
+    "argocd-homelab-audit-token",
+    { name: "temporal-temporal-argocd-admin-1p" },
+  );
   const argocdSecret = Secret.fromSecretName(
     chart,
     "temporal-argocd-admin-secret",
     argocdItem.name,
   );
-  const photonItem = new OnePasswordItem(chart, "temporal-photon-1p", {
-    metadata: { name: "temporal-temporal-photon-1p" },
-    spec: { itemPath: vaultItemPath("f67iy2i34gonqynkm2vtsvnueu") },
-  });
+  const photonItem = onePasswordSecret(
+    chart,
+    "temporal-photon-1p",
+    "f67iy2i34gonqynkm2vtsvnueu",
+    { name: "temporal-temporal-photon-1p" },
+  );
   const photonSecret = Secret.fromSecretName(
     chart,
     "temporal-photon-secret",
     photonItem.name,
   );
-  const starlightBotItem = new OnePasswordItem(
+  const starlightBotItem = onePasswordSecret(
     chart,
     "temporal-starlight-bot-1p",
-    {
-      metadata: { name: "temporal-temporal-starlight-bot-1p" },
-      spec: {
-        itemPath: vaultItemPath("cmp6si6n5syhr4smxew3qfcmfi"),
-      },
-    },
+    "cmp6si6n5syhr4smxew3qfcmfi",
+    { name: "temporal-temporal-starlight-bot-1p" },
   );
   const starlightBotSecret = Secret.fromSecretName(
     chart,

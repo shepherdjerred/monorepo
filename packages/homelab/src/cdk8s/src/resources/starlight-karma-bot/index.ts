@@ -2,8 +2,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 import { EnvValue, Secret } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { match } from "ts-pattern";
 import {
   flagsEnv,
@@ -25,18 +24,18 @@ import {
 export type Stage = "prod" | "beta";
 
 export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
-  const { path, image, applicationId } = match(stage)
+  const { itemId, image, applicationId } = match(stage)
     .with("beta", () => {
       return {
         image: firstPartyImageRecipe("starlight-karma-bot"),
-        path: vaultItemPath("tdxe6cq7ozhv7cesfvnlkl5gh4"),
+        itemId: "tdxe6cq7ozhv7cesfvnlkl5gh4",
         applicationId: "1092616671388254248",
       };
     })
     .with("prod", () => {
       return {
         image: firstPartyImageRecipe("starlight-karma-bot"),
-        path: vaultItemPath("cmp6si6n5syhr4smxew3qfcmfi"),
+        itemId: "cmp6si6n5syhr4smxew3qfcmfi",
         applicationId: "716834761418735638",
       };
     })
@@ -61,14 +60,10 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
     // The Deployment has never set a revision history limit.
     revisionHistoryLimit: false,
     containers: () => {
-      const onePasswordItem = new OnePasswordItem(
+      const onePasswordItem = onePasswordSecret(
         chart,
         "starlight-karma-bot-1p",
-        {
-          spec: {
-            itemPath: path,
-          },
-        },
+        itemId,
       );
 
       return {

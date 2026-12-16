@@ -1,12 +1,16 @@
 ---
 title: Console stack reference
-description: The one library stack of the eleven first-party ops consoles, its Rust and fixed-protocol exceptions, the shared Bun catalog, and the check that holds each console to it.
+description: The one library stack of the fifteen first-party operator consoles, its Rust and fixed-protocol exceptions, the shared Bun catalog, and the checks that hold each console to it.
 ---
 
-The eleven first-party ops consoles share one stack: Hub, Delivery, Tracker,
-Errors, Mail, Flags, Feeds, Go link, Charts, CI cache and Test engine. The shared look is
-[`@shepherdjerred/console-ui`](/reference/console-ui/); this page lists the
-libraries underneath it. [Why the consoles share one stack](/explanation/homelab/hosted-service-model/#one-stack-for-the-consoles)
+The fifteen first-party operator consoles share one stack: Hub, Tracker,
+Delivery, Errors, Flags, Analytics, Artifacts, Test engine, Mail, Feeds, Go
+link, Charts, CI cache, Agents, and Experiments. The canonical surface inventory
+lives in [`packages/ops-model/src/tool-links.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/ops-model/src/tool-links.ts)
+and the stack rules in [`scripts/checks/console-stack-rules.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/console-stack-rules.ts).
+The shared look is [`@shepherdjerred/console-ui`](/reference/console-ui/); this
+page lists the libraries underneath it.
+[Why the consoles share one stack](/explanation/homelab/hosted-service-model/#one-stack-for-the-consoles)
 gives the reasoning.
 
 ## The standard
@@ -124,9 +128,12 @@ allowlist only shrinks:
 - An entry names a package in the console list and carries a non-empty reason.
 
 The service scaffolder writes the standard stack for a new console:
-`bun scripts/misc/new-service.ts --kind web --console`, which
+`toolkit service new --kind console ...` (or
+`bun scripts/misc/new-service.ts --kind web --console`), which
 [`scripts/misc/new-service-console.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/misc/new-service-console.ts)
-implements. See
+implements. Repo-wide platform conventions (Errors, OTel, Flags, Analytics,
+1Password, CDK8s, and schedulers) are enforced by
+`bun run check-platform-conventions` (`toolkit check conventions`). See
 [Add a hosted service](/how-to/add-a-hosted-service/).
 
 ## Related

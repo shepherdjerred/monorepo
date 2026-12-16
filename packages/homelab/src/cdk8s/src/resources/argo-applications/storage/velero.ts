@@ -3,11 +3,11 @@ import versions, {
 } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
+import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Schedule } from "@shepherdjerred/homelab/cdk8s/generated/imports/velero.io.ts";
 import { Namespace } from "cdk8s-plus-31";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { VELERO_SCHEDULES } from "@shepherdjerred/homelab/cdk8s/src/resources/velero/velero-schedules.ts";
 import { backupMonitoringAnnotations } from "@shepherdjerred/ops-model/backup-policy.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
@@ -16,7 +16,7 @@ import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/app
  * The `backblaze-velero` item (OpenTofu `backblaze` stack): a key scoped to
  * the Velero bucket, with the AWS credentials file Velero mounts as `cloud`.
  */
-export const BACKBLAZE_VELERO_ITEM_ID = "i3upt4mhwczcau7ojyxfpw2s6e";
+export const BACKBLAZE_VELERO_ITEM_ID = "backblaze-velero";
 
 /**
  * The `velero-backup-encryption` item: the generated age passphrase
@@ -91,23 +91,18 @@ export function createVeleroNamespaces(chart: Chart): void {
  */
 export function createVeleroResources(chart: Chart): OnePasswordItem {
   // 1Password secret for cloud credentials (AWS/GCP/Azure)
-  const cloudCredentials = new OnePasswordItem(
+  const cloudCredentials = onePasswordSecret(
     chart,
     "velero-cloud-credentials-onepassword",
-    {
-      spec: {
-        itemPath: vaultItemPath(BACKBLAZE_VELERO_ITEM_ID),
-      },
-      metadata: {
-        name: "cloud-credentials",
-        namespace: "velero",
-      },
-    },
+    BACKBLAZE_VELERO_ITEM_ID,
+    { name: "cloud-credentials", namespace: "velero" },
   );
-  new OnePasswordItem(chart, "velero-backup-encryption-onepassword", {
-    spec: { itemPath: vaultItemPath(VELERO_BACKUP_ENCRYPTION_ITEM_ID) },
-    metadata: { name: VELERO_BACKUP_ENCRYPTION_SECRET, namespace: "velero" },
-  });
+  onePasswordSecret(
+    chart,
+    "velero-backup-encryption-onepassword",
+    VELERO_BACKUP_ENCRYPTION_ITEM_ID,
+    { name: VELERO_BACKUP_ENCRYPTION_SECRET, namespace: "velero" },
+  );
   return cloudCredentials;
 }
 

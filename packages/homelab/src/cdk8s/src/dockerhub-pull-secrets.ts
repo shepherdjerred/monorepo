@@ -1,8 +1,7 @@
 import { ApiObject, Chart, JsonPatch, type App } from "cdk8s";
 import { z } from "zod";
 import { imageRegistry } from "@shepherdjerred/version-catalog/image-registry";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "./misc/onepassword-vault.ts";
+import { onePasswordSecret, vaultItemPath } from "./misc/onepassword-vault.ts";
 import {
   BASELINE_CHARTS,
   CLUSTER_PLATFORM_CHART,
@@ -65,8 +64,11 @@ function mirrorRootPullSecrets(app: App): void {
   for (const resource of root.node.findAll()) {
     if (!ApiObject.isApiObject(resource) || !isPullSecret(resource)) continue;
     if (mirror.node.tryFindChild(resource.node.id) !== undefined) continue;
-    const { metadata, type, spec } = PullSecretSchema.parse(resource.toJson());
-    new OnePasswordItem(mirror, resource.node.id, { metadata, type, spec });
+    const { metadata, type } = PullSecretSchema.parse(resource.toJson());
+    onePasswordSecret(mirror, resource.node.id, PULL_ITEM_ID, {
+      ...metadata,
+      type,
+    });
   }
 }
 
@@ -133,10 +135,10 @@ export function prepareDockerHubPullSecrets(app: App): void {
   namespaces.delete("woodpecker-ci");
   for (const [namespace, chart] of namespaces) {
     if (existingPullSecret(app, namespace)) continue;
-    new OnePasswordItem(chart, `dockerhub-pull-${namespace}`, {
-      metadata: { name: dockerHubPullSecretName(namespace), namespace },
+    onePasswordSecret(chart, `dockerhub-pull-${namespace}`, PULL_ITEM_ID, {
+      name: dockerHubPullSecretName(namespace),
+      namespace,
       type: "kubernetes.io/dockerconfigjson",
-      spec: { itemPath: vaultItemPath(PULL_ITEM_ID) },
     });
   }
   mirrorRootPullSecrets(app);

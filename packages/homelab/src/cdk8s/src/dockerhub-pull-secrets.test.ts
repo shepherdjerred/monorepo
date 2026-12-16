@@ -6,8 +6,7 @@ import {
   prepareDockerHubPullSecrets,
 } from "./dockerhub-pull-secrets.ts";
 import { createWoodpeckerCredentialBoundaries } from "./resources/argo-applications/ci/woodpecker-credentials.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "./misc/onepassword-vault.ts";
+import { onePasswordSecret } from "./misc/onepassword-vault.ts";
 
 function fixtures() {
   const app = new App();
@@ -101,13 +100,10 @@ describe("Docker Hub credential preparation", () => {
     "reuses only the exact declared namespace reader (%s)",
     (itemId) => {
       const { app, chart } = fixtures();
-      new OnePasswordItem(chart, "declared-reader", {
-        metadata: {
-          name: "dockerhub-pull-woodpecker",
-          namespace: "woodpecker",
-        },
+      onePasswordSecret(chart, "declared-reader", itemId, {
+        name: "dockerhub-pull-woodpecker",
+        namespace: "woodpecker",
         type: "kubernetes.io/dockerconfigjson",
-        spec: { itemPath: vaultItemPath(itemId) },
       });
       if (itemId === "different-item") {
         expect(() => prepareDockerHubPullSecrets(app)).toThrow();

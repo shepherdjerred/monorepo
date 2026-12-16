@@ -10,7 +10,6 @@ import {
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { NVME_STORAGE_CLASS_LZ4 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { LocalQueueV1Beta2 } from "@shepherdjerred/homelab/cdk8s/generated/imports/kueue.x-k8s.io.ts";
 import {
   dnsEgressRule,
@@ -20,7 +19,7 @@ import {
   tcp,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import {
   CI_CLUSTER_QUEUE,
@@ -126,12 +125,12 @@ export function createDeliveryJobs(
   ];
   const projectedItems = profile === "worker" ? [pullSecret] : platformItems;
   for (const { name, itemId } of projectedItems) {
-    new OnePasswordItem(chart, `delivery-job-${name}`, {
-      metadata: { name, namespace },
+    onePasswordSecret(chart, `delivery-job-${name}`, itemId, {
+      name,
+      namespace,
       ...(name === `dockerhub-pull-${namespace}`
         ? { type: "kubernetes.io/dockerconfigjson" }
         : {}),
-      spec: { itemPath: vaultItemPath(itemId) },
     });
   }
   new KubeNetworkPolicy(chart, `${profile}-stage-network`, {
