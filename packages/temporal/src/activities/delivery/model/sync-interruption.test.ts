@@ -51,7 +51,9 @@ vi.mock("./stages.ts", async (importOriginal) => ({
 }));
 vi.mock("./forum-bundle.ts", () => ({
   forumBaselineFence: () => Promise.resolve(),
-  forumSyncPrune: () => Promise.resolve(false),
+}));
+vi.mock("#lib/delivery/stateless-prune.ts", () => ({
+  statelessObjectSyncPrunes: () => Promise.resolve(false),
 }));
 
 const { sync } = await import("./kubernetes.ts");

@@ -35,7 +35,9 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import versions, {
+  requireFirstPartyImage,
+} from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { createGolinkRbac, GOLINK_TAILSCALE_STATE_SECRET } from "./rbac.ts";
 import {
@@ -48,8 +50,6 @@ export const GOLINK_FIRST_PARTY_ACTIVE = true;
 const GOLINK_HTTP_PORT = GOLINK_ENDPOINT.port;
 const TAILSCALE_HEALTH_PORT = 9002;
 const GOLINK_UID = 1000;
-const PINNED_GOLINK_IMAGE_PATTERN =
-  /^docker\.io\/shepherdjerred\/golink@sha256:[a-f0-9]{64}$/u;
 
 const CURATED_MANUAL_SEED_JSON = JSON.stringify([
   { short: "gh", targetUrl: "https://github.com/shepherdjerred/" },
@@ -242,12 +242,7 @@ export function createFirstPartyGolinkDeployment(
   image: string,
   database: SingleAppDatabase,
 ) {
-  if (
-    image !== "docker.io/shepherdjerred/golink:delivery-recipe" &&
-    !PINNED_GOLINK_IMAGE_PATTERN.test(image)
-  ) {
-    throw new Error("Golink requires a pinned public image digest");
-  }
+  requireFirstPartyImage("golink", image);
   const serviceAccount = createGolinkRbac(chart);
   const serveConfig = new ConfigMap(chart, "golink-tailscale-serve", {
     metadata: { name: "golink-tailscale-serve" },

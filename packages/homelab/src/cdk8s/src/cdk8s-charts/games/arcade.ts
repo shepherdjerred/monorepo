@@ -5,9 +5,13 @@ import { createArcadeEdge } from "@shepherdjerred/homelab/cdk8s/src/resources/ar
 import {
   blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
+  discordVoiceRtpEgressRule,
   dnsEgressRule,
   externalHttpsEgressRule,
+  flagsEgress,
+  otlpEgress,
   prometheusIngressRule,
+  seaweedfsEgress,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
@@ -27,19 +31,28 @@ export function createArcadeChart(app: App) {
   const edge = createArcadeEdge(chart);
 
   // The controller is reached only through arcade-edge, and scraped on the
-  // same port. Its egress stays unpoliced: Discord Go Live streaming sends
-  // voice media over UDP to whatever voice server Discord assigns.
+  // same port. Outbound it reaches DNS, Flags, OTLP, SeaweedFS S3 (LLM
+  // archive), public HTTPS (Discord, OpenAI/Codex, logging.sjer.red), and
+  // public UDP 50000-65535 for Discord Go Live voice/video RTP.
   new KubeNetworkPolicy(chart, "arcade-netpol", {
     metadata: { name: "arcade-netpol" },
     spec: {
       podSelector: { matchLabels: controller.matchLabels },
-      policyTypes: ["Ingress"],
+      policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
           from: [{ podSelector: { matchLabels: edge.matchLabels } }],
           ports: [tcp(CONTROLLER_PORT)],
         },
         prometheusIngressRule([CONTROLLER_PORT]),
+      ],
+      egress: [
+        dnsEgressRule(),
+        flagsEgress(),
+        otlpEgress(),
+        seaweedfsEgress(),
+        externalHttpsEgressRule(),
+        discordVoiceRtpEgressRule(),
       ],
     },
   });

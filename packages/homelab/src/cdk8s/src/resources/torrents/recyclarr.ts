@@ -124,7 +124,7 @@ export async function createRecyclarrDeployment(chart: Chart) {
   // (same pattern as qbittorrent-config-seed). Files are mode 600 afterward.
   deployment.addInitContainer({
     name: "render-config",
-    image: `library/busybox:${versions["library/busybox"]}`,
+    image: `docker.io/library/busybox:${versions["library/busybox"]}`,
     command: ["/bin/sh", "-c", initScript],
     resources: {
       cpu: { request: Cpu.millis(10) },

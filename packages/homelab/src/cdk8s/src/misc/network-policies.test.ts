@@ -9,6 +9,7 @@ import { PROD_NODE_INTERNAL_IP } from "./nodes.ts";
 import {
   blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
+  discordVoiceRtpEgressRule,
   dnsEgressRule,
   externalHttpsEgressRule,
   flagsEgress,
@@ -20,6 +21,7 @@ import {
   postgresEgress,
   prometheusIngressRule,
   seaweedfsEgress,
+  tailnetHttpsEgressRule,
   tailscaleIngressRule,
   tcp,
 } from "./network-policies.ts";
@@ -137,6 +139,8 @@ describe("network policy peer library", () => {
           postgresEgress("tracker-postgresql"),
           homeAssistantEgressRule(),
           externalHttpsEgressRule(),
+          tailnetHttpsEgressRule(),
+          discordVoiceRtpEgressRule(),
         ],
       }).egress,
     ).toEqual([
@@ -181,7 +185,42 @@ describe("network policy peer library", () => {
         to: [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
         ports: [port(8123)],
       },
-      { to: [{ ipBlock: { cidr: "0.0.0.0/0" } }], ports: [port(443)] },
+      {
+        to: [
+          {
+            ipBlock: {
+              cidr: "0.0.0.0/0",
+              except: [
+                "10.0.0.0/8",
+                "172.16.0.0/12",
+                "192.168.0.0/16",
+                "100.64.0.0/10",
+              ],
+            },
+          },
+        ],
+        ports: [port(443)],
+      },
+      {
+        to: [{ ipBlock: { cidr: "100.64.0.0/10" } }],
+        ports: [port(443)],
+      },
+      {
+        to: [
+          {
+            ipBlock: {
+              cidr: "0.0.0.0/0",
+              except: [
+                "10.0.0.0/8",
+                "172.16.0.0/12",
+                "192.168.0.0/16",
+                "100.64.0.0/10",
+              ],
+            },
+          },
+        ],
+        ports: [{ port: 50_000, endPort: 65_535, protocol: "UDP" }],
+      },
     ]);
   });
 

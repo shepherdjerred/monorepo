@@ -26,7 +26,7 @@ export async function createZfsZpoolMonitoring(chart: Chart) {
         "Required to install zfs tools at runtime",
     },
     podLabels: { app: "zfs-zpool-collector" },
-    image: `docker.io/alpine:${versions["library/alpine"]}`,
+    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
     shellScript: `
       # Install dependencies - exit on failure to trigger pod restart
       apk add --no-cache zfs bash || exit 1

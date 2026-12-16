@@ -10,7 +10,9 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   dnsEgressRule,
+  externalHttpsEgressRule,
   kubernetesApiEgressRule,
+  tailnetHttpsEgressRule,
   tcp,
   flagsEgress,
   prometheusIngressRule,
@@ -91,7 +93,8 @@ export function createDeliveryPlatformWorker(
           ports: [ERRORS_INGEST_ENDPOINT.tcp()],
         },
         ...temporalTelemetryEgressRules(),
-        { ports: ports(443) },
+        externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
         kubernetesApiEgressRule(),
         {
           to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],

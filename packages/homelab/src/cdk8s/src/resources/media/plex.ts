@@ -29,7 +29,9 @@ import {
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
+  dnsEgressRule,
   homeLanPeer,
+  publicAddressPeer,
   tcp,
   udp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -321,6 +323,33 @@ export function createPlexDeployment(
             udp(5353),
             udp(32_410),
             udp(32_412, 32_414),
+          ],
+        },
+      ],
+    },
+  });
+
+  // Outbound traffic for Plex: cluster DNS, intra-namespace media peers,
+  // direct home LAN players/discovery (`192.168.1.0/24`), and public internet
+  // endpoints (plex.tv, metadata agents, webhooks, remote access, and Plex
+  // Relay). Excludes cluster RFC 1918 ranges and Tailscale CGNAT.
+  new KubeNetworkPolicy(chart, "plex-egress-policy", {
+    metadata: { name: "plex-egress-policy" },
+    spec: {
+      podSelector: { matchLabels: deployment.matchLabels },
+      policyTypes: ["Egress"],
+      egress: [
+        dnsEgressRule(),
+        { to: [{ podSelector: {} }] },
+        { to: [homeLanPeer()] },
+        {
+          to: [publicAddressPeer()],
+          ports: [
+            tcp(443),
+            tcp(80),
+            tcp(32_400),
+            tcp(8443),
+            { port: tcp(32_401).port, endPort: 32_499, protocol: "TCP" },
           ],
         },
       ],

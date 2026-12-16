@@ -130,7 +130,7 @@ export function createCpuPowerCap(chart: Chart, options: CpuPowerCapOptions) {
 
   const container = daemonSet.addContainer({
     name: "cpu-power-cap",
-    image: `docker.io/alpine:${versions["library/alpine"]}`,
+    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
     command: ["/bin/sh"],
     args: [
       "-c",

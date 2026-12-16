@@ -296,16 +296,46 @@ export function dnsEgressRule() {
 }
 
 /**
- * Outbound HTTPS to anywhere.
+ * Outbound HTTPS to any public address.
  *
- * Broad by necessity: the destinations are third-party APIs and CDNs whose
- * address ranges cannot be enumerated ahead of time. Callers that can name
- * their destination should write a narrower rule instead of reaching for this.
+ * Excludes RFC 1918 and Tailscale CGNAT (`NON_PUBLIC_CIDRS`), so a broad HTTPS
+ * rule cannot reach cluster pods, Services, the home LAN, or tailnet hosts.
+ * Callers that reach `*.tailnet-1a49.ts.net` over HTTPS add
+ * `tailnetHttpsEgressRule()`; callers that can name an in-cluster peer write a
+ * pod/namespace rule instead.
  */
 export function externalHttpsEgressRule() {
   return {
-    to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
-    ports: [{ port: IntOrString.fromNumber(443), protocol: "TCP" }],
+    to: [publicAddressPeer()],
+    ports: [tcp(443)],
+  };
+}
+
+/** Tailscale CGNAT (`100.64.0.0/10`) range assigned to `*.tailnet-1a49.ts.net`. */
+const TAILNET_CIDR = "100.64.0.0/10";
+
+/**
+ * Outbound HTTPS to tailnet hosts (`*.tailnet-1a49.ts.net`, `100.64.0.0/10`).
+ *
+ * Used only by workloads that intentionally dial tailnet hostnames (such as CI
+ * steps or Delivery workers reaching `charts.tailnet-1a49.ts.net` or
+ * `ci-cache.tailnet-1a49.ts.net`). Keeps RFC 1918 cluster and LAN ranges closed.
+ */
+export function tailnetHttpsEgressRule() {
+  return {
+    to: [{ ipBlock: { cidr: TAILNET_CIDR } }],
+    ports: [tcp(443)],
+  };
+}
+
+/**
+ * Discord voice and Go Live RTP media egress: UDP `50000-65535` to public
+ * internet addresses only (excluding RFC 1918 and Tailscale CGNAT).
+ */
+export function discordVoiceRtpEgressRule() {
+  return {
+    to: [publicAddressPeer()],
+    ports: [udp(50_000, 65_535)],
   };
 }
 

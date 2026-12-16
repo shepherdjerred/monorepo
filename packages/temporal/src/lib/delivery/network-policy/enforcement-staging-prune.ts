@@ -4,6 +4,7 @@ import {
   parseObject,
   type ManagedResource,
 } from "homelab/scripts/argocd/argocd-apply-safety.ts";
+import { hasCleanPruneLifecycle } from "#lib/delivery/stateless-prune-rules.ts";
 
 const GROUP = "networking.k8s.io";
 const KIND = "NetworkPolicy";
@@ -106,22 +107,6 @@ function parseStagingPolicy(
   return parsed.data;
 }
 
-function hasCleanLifecycleMetadata(
-  metadata: EnforcementStagingPolicy["metadata"],
-): boolean {
-  const syncOptions =
-    metadata.annotations?.["argocd.argoproj.io/sync-options"]
-      ?.split(",")
-      .map((entry) => entry.trim()) ?? [];
-  return (
-    metadata.deletionTimestamp === undefined &&
-    (metadata.finalizers?.length ?? 0) === 0 &&
-    (metadata.ownerReferences?.length ?? 0) === 0 &&
-    metadata.annotations?.["argocd.argoproj.io/hook"] === undefined &&
-    !syncOptions.includes("Prune=false")
-  );
-}
-
 function matchesOwnedEnforcedIdentity(input: {
   application: string;
   resource: { name: string; namespace: string };
@@ -185,7 +170,7 @@ export async function assertRetiredEnforcementStagingPolicy(input: {
   const native = parseStagingPolicy(JSON.parse(response.manifest), resource);
 
   if (
-    !hasCleanLifecycleMetadata(native.metadata) ||
+    !hasCleanPruneLifecycle(native.metadata) ||
     !matchesOwnedEnforcedIdentity({
       application,
       resource,

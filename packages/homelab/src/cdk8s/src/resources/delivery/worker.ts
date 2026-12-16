@@ -13,6 +13,7 @@ import {
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
   prometheusServerPeer,
+  tailnetHttpsEgressRule,
   tcp,
   flagsEgress,
   prometheusIngressRule,
@@ -76,19 +77,6 @@ export function createDeliveryWorker(
   const staticStorageEnvironment: Record<string, EnvValue> = {};
   const channelEnvironment: Record<string, EnvValue> = {};
   const registryEnvironment: Record<string, EnvValue> = {};
-  // Temporary INC-54 bridge: live delivery-control-plane (f6282b32) runs stale
-  // SCOPES["delivery-control-plane"] in credential-prune.ts and refuses sync
-  // while these two live OnePasswordItems are obsolete. Keep only the two
-  // OnePasswordItem manifests (without projecting their retired secrets into
-  // the worker container env) and remove in a follow-up PR once
-  // delivery-control-plane/prod rolls out this fix.
-  onePasswordSecret(
-    chart,
-    "trmnl-archive-reader",
-    "542onhpijguqgaukmyvbujbu74",
-  );
-  const trmnlPluginItemRef = "p7th6tqeel7k2sm47mrrto7oca";
-  onePasswordSecret(chart, "trmnl-plugin-key", trmnlPluginItemRef);
   if (activation.workerRegistryItemId !== undefined) {
     const registryItem = onePasswordSecret(
       chart,
@@ -221,9 +209,10 @@ export function createDeliveryWorker(
         },
         ...temporalTelemetryEgressRules(),
         externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
         ...(activation.workerRegistryItemId === undefined
           ? []
-          : [{ ports: [tcp(443)] }, kubernetesApiEgressRule()]),
+          : [kubernetesApiEgressRule()]),
         {
           to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
           ports: [tcp(7233)],

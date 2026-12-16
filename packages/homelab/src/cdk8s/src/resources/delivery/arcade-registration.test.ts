@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { parseAllDocuments, stringify } from "yaml";
 import { z } from "zod";
 import { createArcadeDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/arcade.ts";
+import { applyOrdinaryDeliveryImageBindings } from "@shepherdjerred/homelab/cdk8s/src/ordinary-delivery-image-bindings.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 test("the reviewed Arcade image binding renders the selected digest into its actual Helm deployment", async () => {
@@ -24,17 +25,19 @@ test("the reviewed Arcade image binding renders the selected digest into its act
     .parse(input);
   const selectedImage = `docker.io/shepherdjerred/arcade@sha256:${"a".repeat(64)}`;
   const bindings = Object.entries(pipeline.artifactParameters);
-  expect(bindings).toEqual([["delivery.image", "image:arcade"]]);
+  expect(bindings).toEqual([["delivery.images.arcade", "image:arcade"]]);
   const binding = bindings[0];
   if (binding === undefined) throw new Error("Arcade image binding is missing");
   const directory = await mkdtemp(path.join(tmpdir(), "arcade-delivery-helm-"));
   try {
     resetProbeRegistry();
-    const chart = new Chart(new App(), pipeline.chartName, {
+    const app = new App();
+    const chart = new Chart(app, pipeline.chartName, {
       namespace: pipeline.namespace,
       disableResourceNameHashes: true,
     });
     createArcadeDeployment(chart);
+    applyOrdinaryDeliveryImageBindings(app);
     await mkdir(path.join(directory, "templates"));
     await Bun.write(
       path.join(directory, "Chart.yaml"),

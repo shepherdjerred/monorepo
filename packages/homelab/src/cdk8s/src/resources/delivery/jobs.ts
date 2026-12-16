@@ -17,6 +17,7 @@ import {
   kubernetesApiEgressRule,
   nsPeer,
   prometheusServerPeer,
+  tailnetHttpsEgressRule,
   tcp,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -143,6 +144,7 @@ export function createDeliveryJobs(
       egress: [
         dnsEgressRule(),
         externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
         ...(profile === "platform"
           ? [
               kubernetesApiEgressRule(),

@@ -2,9 +2,8 @@ import { Size } from "cdk8s";
 import { Cpu, type ContainerProps } from "cdk8s-plus-31";
 import { restrictedContainer } from "./common.ts";
 
-type AuthenticatedGatewayContainerDefaults = Pick<
-  ContainerProps,
-  "resources" | "securityContext"
+type AuthenticatedGatewayContainerDefaults = Required<
+  Pick<ContainerProps, "resources" | "securityContext">
 >;
 
 /** Shared least-privilege defaults for the in-pod Caddy auth gateways. */

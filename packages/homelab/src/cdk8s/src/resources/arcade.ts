@@ -19,7 +19,9 @@ import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/p
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import type { FirstPartyContainerSpec } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/workload-parts.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import versions, {
+  firstPartyImageRecipe,
+} from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
@@ -213,8 +215,7 @@ model = "gpt-6.1-sol"
     archiveItem.name,
   );
   return {
-    image:
-      '{{ required `Delivery requires image` (get (.Values.delivery | default dict) "image") }}',
+    image: firstPartyImageRecipe("arcade"),
     envVariables: {
       ARCADE_CONFIG_PATH: EnvValue.fromValue("/config/arcade.toml"),
       NODE_ENV: EnvValue.fromValue("production"),

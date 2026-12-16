@@ -25,7 +25,7 @@ export async function createSmartctlMonitoring(chart: Chart) {
       "ignore-check.kube-linter.io/no-read-only-root-fs":
         "Required to install smartmontools at runtime",
     },
-    image: `docker.io/alpine:${versions["library/alpine"]}`,
+    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
     shellScript: `
       # Install smartmontools and bash - exit on failure to trigger pod restart
       apk add --no-cache smartmontools bash || exit 1

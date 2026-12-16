@@ -1,18 +1,13 @@
 import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
 import {
   ConfigMap,
-  Deployment,
-  DeploymentStrategy,
   Probe,
   SeccompProfileType,
   Service,
   ServiceType,
   Volume,
 } from "cdk8s-plus-31";
-import {
-  setRevisionHistoryLimit,
-  withCommonProps,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { arcadeCaddyfile } from "./arcade-caddyfile.ts";
@@ -34,53 +29,62 @@ export function createArcadeEdge(chart: Chart) {
   const data = new ZfsNvmeVolume(chart, "arcade-edge-data", {
     storage: Size.gibibytes(1),
   });
-  const deployment = new Deployment(chart, "edge", {
-    replicas: 1,
-    strategy: DeploymentStrategy.recreate(),
-    securityContext: { fsGroup: 1000 },
-  });
-  setRevisionHistoryLimit(deployment);
-  deployment.podMetadata.addAnnotation(
-    "caddyfile-hash",
-    new Bun.CryptoHasher("sha256").update(caddyfile).digest("hex"),
-  );
-  deployment.addContainer(
-    withCommonProps({
-      name: "caddy",
-      // Publication freezes this shared infrastructure dependency into chart bytes.
-      image: firstPartyImageRecipe("caddy-s3proxy"),
-      ports: [
-        { name: "http", number: 8080 },
-        { name: "https", number: 8443 },
-        { name: "bootstrap", number: 8082 },
-      ],
-      resources: defaults.resources,
-      securityContext: {
-        ...defaults.securityContext,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+  const worker = new FirstPartyWorker(chart, "edge-workload", {
+    name: "edge",
+    deployment: {
+      securityContext: { fsGroup: 1000 },
+      podMetadata: {
+        annotations: {
+          "caddyfile-hash": new Bun.CryptoHasher("sha256")
+            .update(caddyfile)
+            .digest("hex"),
+        },
       },
-      readiness: Probe.fromHttpGet("/healthz", { port: 8082 }),
-      liveness: Probe.fromHttpGet("/healthz", { port: 8082 }),
-      volumeMounts: [
-        {
-          path: "/etc/caddy",
-          volume: Volume.fromConfigMap(chart, "edge-config-volume", config),
+    },
+    containers: () => ({
+      main: {
+        name: "caddy",
+        // Publication freezes this shared infrastructure dependency into chart bytes.
+        image: firstPartyImageRecipe("caddy-s3proxy"),
+        ports: [
+          { name: "http", number: 8080 },
+          { name: "https", number: 8443 },
+          { name: "bootstrap", number: 8082 },
+        ],
+        resources: defaults.resources,
+        securityContext: {
+          ...defaults.securityContext,
+          seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
         },
-        {
-          path: "/data",
-          volume: Volume.fromPersistentVolumeClaim(
-            chart,
-            "edge-data-volume",
-            data.claim,
-          ),
-        },
-        {
-          path: "/config",
-          volume: Volume.fromEmptyDir(chart, "edge-runtime-config", "runtime"),
-        },
-      ],
+        readiness: Probe.fromHttpGet("/healthz", { port: 8082 }),
+        liveness: Probe.fromHttpGet("/healthz", { port: 8082 }),
+        volumeMounts: [
+          {
+            path: "/etc/caddy",
+            volume: Volume.fromConfigMap(chart, "edge-config-volume", config),
+          },
+          {
+            path: "/data",
+            volume: Volume.fromPersistentVolumeClaim(
+              chart,
+              "edge-data-volume",
+              data.claim,
+            ),
+          },
+          {
+            path: "/config",
+            volume: Volume.fromEmptyDir(
+              chart,
+              "edge-runtime-config",
+              "runtime",
+            ),
+          },
+        ],
+      },
     }),
-  );
+    policies: [],
+  });
+  const deployment = worker.deployment;
   const bootstrap = new Service(chart, "edge-bootstrap", {
     selector: deployment,
     ports: [{ name: "http", port: 8082, targetPort: 8082 }],

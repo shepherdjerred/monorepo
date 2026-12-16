@@ -178,7 +178,7 @@ function stripDeliveryImageBindings(line: string, chart: string): string {
       /\{\{ required `Delivery requires image:([a-z0-9-]+)` \(get \(get \(\.Values\.delivery \| default dict\) "images" \| default dict\) "\1"\) \}\}/gu,
       "",
     );
-  if (["arcade", "delivery"].includes(chart))
+  if (chart === "delivery")
     stripped = stripped.replaceAll(
       '{{ required `Delivery requires image` (get (.Values.delivery | default dict) "image") }}',
       "",

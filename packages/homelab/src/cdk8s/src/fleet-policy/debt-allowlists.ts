@@ -21,18 +21,7 @@ export const WORKLOADS_WITHOUT_INGRESS_POLICY: ReadonlySet<string> = new Set();
  * Synthesized workloads no Egress NetworkPolicy selects (`<namespace>/<workload>`):
  * they can connect anywhere.
  */
-export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set([
-  // Discord Go Live streaming sends voice media over UDP to whichever voice
-  // server Discord assigns.
-  "arcade/arcade",
-  // Plex talks to LAN players and discovery as well as plex.tv and its relays.
-  "media/media-plex",
-  // gluetun picks an AirVPN server, and its WireGuard endpoint, from its own
-  // server list at runtime.
-  "media/media-qbittorrent",
-  // Discord voice streaming, as for arcade.
-  "media/media-streambot",
-]);
+export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set();
 
 /**
  * Argo Application namespaces whose pods come from an upstream chart and that

@@ -26,7 +26,21 @@ import {
   telemetryEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { PINCHTAB_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ANALYTICS_INGEST_ENDPOINT,
+  ERRORS_INGEST_ENDPOINT,
+  PINCHTAB_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  discordVoiceRtpEgressRule,
+  dnsEgressRule,
+  flagsEgress,
+  lokiOtlpEgress,
+  otlpEgress,
+  publicWebEgressRule,
+  seaweedfsEgress,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
 const STREAMBOT_UID = 1000;
 const STREAMBOT_GID = 1000;
@@ -358,9 +372,40 @@ export function createStreambotDeployment(
       targetPort: 9466,
       monitorName: "streambot-metrics",
     },
-    // The media chart owns the namespace's policies; the scheduler's ingress
-    // policy renders with its Service.
-    policies: [],
+    // The media chart owns namespace-wide ingress; this explicit Egress policy
+    // covers every dependency Streambot dials while keeping RFC 1918 and
+    // tailnet ranges closed to public web and Discord voice RTP traffic.
+    policies: [
+      {
+        name: "streambot-egress-policy",
+        selects: "app",
+        egress: [
+          dnsEgressRule(),
+          // Intra-namespace Plex API (`PLEX_BASE_URL`).
+          { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
+          flagsEgress(),
+          {
+            to: [PINCHTAB_ENDPOINT.namespacePeer()],
+            ports: [PINCHTAB_ENDPOINT.tcp()],
+          },
+          seaweedfsEgress(),
+          otlpEgress(),
+          lokiOtlpEgress(),
+          {
+            to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+            ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+          },
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+          // Discord API/gateway, OpenAI, TMDB, yt-dlp, and public error ingest.
+          publicWebEgressRule(),
+          // Discord voice/video RTP to public endpoints only.
+          discordVoiceRtpEgressRule(),
+        ],
+      },
+    ],
   });
 
   // Request the Intel iGPU so ffmpeg can VAAPI hardware-encode. The intel-device-plugin mounts

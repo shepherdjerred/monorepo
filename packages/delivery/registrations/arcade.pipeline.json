@@ -6,7 +6,7 @@
   "chartComponent": "chart:arcade",
   "namespace": "arcade",
   "parameters": {},
-  "artifactParameters": { "delivery.image": "image:arcade" },
+  "artifactParameters": { "delivery.images.arcade": "image:arcade" },
   "verification": {
     "url": "https://arcade.sjer.red/health",
     "expectedStatus": 200
