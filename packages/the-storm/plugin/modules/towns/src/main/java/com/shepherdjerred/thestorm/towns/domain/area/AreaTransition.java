@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.domain.area;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -15,7 +16,7 @@ import java.util.Optional;
  */
 public final class AreaTransition {
 
-  static final String SEPARATOR = " · ";
+  static final String SEPARATOR = TownsCopy.areaSeparator();
 
   private AreaTransition() {}
 
@@ -25,11 +26,16 @@ public final class AreaTransition {
       return Optional.empty();
     }
     if (to.isWilderness()) {
-      var leaving = "Leaving " + from.label();
-      return Optional.of(new AreaNotice(leaving + SEPARATOR + to.name(), to.name(), leaving));
+      var leaving = TownsCopy.areaLeaving(from.label());
+      return Optional.of(
+          new AreaNotice(TownsCopy.areaTransitionPair(leaving, to.name()), to.name(), leaving));
     }
-    var entering = "Entering " + to.label() + to.tag().map(tag -> SEPARATOR + tag).orElse("");
-    var line = from.isWilderness() ? entering : "Leaving " + from.label() + SEPARATOR + entering;
+    var tag = to.tag().map(value -> SEPARATOR + value).orElse("");
+    var entering = TownsCopy.areaEntering(to.label(), tag);
+    var line =
+        from.isWilderness()
+            ? entering
+            : TownsCopy.areaTransitionPair(TownsCopy.areaLeaving(from.label()), entering);
     return Optional.of(
         new AreaNotice(
             line, to.name(), to.tag().map(AreaTransition::capitalize).orElseGet(to::noun)));

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
@@ -33,14 +34,14 @@ final class StaffAdministration {
           var player = target(request, 0);
           player.setAllowFlight(!player.getAllowFlight());
           if (!player.getAllowFlight()) player.setFlying(false);
-          request.say("Flight: " + player.getAllowFlight());
+          request.say(EssentialsCopy.adminPlayerFlight(player.getAllowFlight()));
         });
     tools.add(
         "god",
         request -> {
           var player = target(request, 0);
           player.setInvulnerable(!Invulnerability.marked(player));
-          request.say("Invulnerable: " + Invulnerability.marked(player));
+          request.say(EssentialsCopy.adminPlayerInvulnerable(Invulnerability.marked(player)));
         });
     tools.add(
         "heal",
@@ -49,7 +50,7 @@ final class StaffAdministration {
           var health = requireNonNull(player.getAttribute(Attribute.MAX_HEALTH));
           player.setHealth(health.getValue());
           player.setFireTicks(0);
-          request.say("Healed " + player.getName() + ".");
+          request.say(EssentialsCopy.adminPlayerHealed(player.getName()));
         });
     tools.add(
         "feed",
@@ -57,7 +58,7 @@ final class StaffAdministration {
           var player = target(request, 0);
           player.setFoodLevel(20);
           player.setSaturation(20);
-          request.say("Fed " + player.getName() + ".");
+          request.say(EssentialsCopy.adminPlayerFed(player.getName()));
         });
     tools.add(
         "speed",
@@ -66,14 +67,14 @@ final class StaffAdministration {
           var player = target(request, 1);
           if (player.isFlying()) player.setFlySpeed(speed);
           else player.setWalkSpeed(speed);
-          request.say("Speed set.");
+          request.say(EssentialsCopy.adminPlayerSpeedSet());
         });
     tools.add(
         "gamemode",
         request -> {
           var player = target(request, 1);
           player.setGameMode(parseGameMode(request.word(0)));
-          request.say("Game mode set.");
+          request.say(EssentialsCopy.adminPlayerGamemodeSet());
         });
     tools.shortcut("gms", "gamemode", "survival");
     tools.shortcut("gmc", "gamemode", "creative");
@@ -84,7 +85,7 @@ final class StaffAdministration {
         request -> {
           var player = target(request, 0);
           player.setStatistic(Statistic.TIME_SINCE_REST, 0);
-          request.say("Rest timer reset.");
+          request.say(EssentialsCopy.adminPlayerRestReset());
         });
   }
 
@@ -100,7 +101,7 @@ final class StaffAdministration {
                 default -> request.number(0, 0, 24000);
               };
           request.self().getWorld().setTime(ticks);
-          request.say("World time set.");
+          request.say(EssentialsCopy.adminWorldTimeSet());
         });
     tools.shortcut("day", "time", "day");
     tools.shortcut("night", "time", "night");
@@ -115,7 +116,7 @@ final class StaffAdministration {
           world.setThundering(enabled);
           world.setThunderDuration(
               request.words().length > 1 ? request.number(1, 1, 3600) * 20 : 6000);
-          request.say("Thunder: " + enabled);
+          request.say(EssentialsCopy.adminWorldThunder(enabled));
         });
     tools.add(
         "ptime",
@@ -123,7 +124,7 @@ final class StaffAdministration {
           var player = target(request, 1);
           if ("reset".equals(request.word(0))) player.resetPlayerTime();
           else player.setPlayerTime(request.number(0, 0, 24000), false);
-          request.say("Personal time set.");
+          request.say(EssentialsCopy.adminWorldPersonalTimeSet());
         });
     tools.add(
         "pweather",
@@ -133,9 +134,11 @@ final class StaffAdministration {
             case "reset" -> player.resetPlayerWeather();
             case "clear" -> player.setPlayerWeather(WeatherType.CLEAR);
             case "rain" -> player.setPlayerWeather(WeatherType.DOWNFALL);
-            default -> throw new IllegalArgumentException("Use reset, clear or rain.");
+            default ->
+                throw new IllegalArgumentException(
+                    EssentialsCopy.adminWorldPersonalWeatherInvalid());
           }
-          request.say("Personal weather set.");
+          request.say(EssentialsCopy.adminWorldPersonalWeatherSet());
         });
   }
 
@@ -144,7 +147,7 @@ final class StaffAdministration {
         "broadcast",
         request -> {
           request.word(0);
-          var message = Component.text("[Announcement] " + request.input());
+          var message = Component.text(EssentialsCopy.adminAnnouncement(request.input()));
           for (var player : tools.context.plugin().getServer().getOnlinePlayers())
             player.sendMessage(message);
         });
@@ -152,7 +155,7 @@ final class StaffAdministration {
         "broadcastworld",
         request -> {
           request.word(0);
-          var message = Component.text("[Announcement] " + request.input());
+          var message = Component.text(EssentialsCopy.adminAnnouncement(request.input()));
           request.self().getWorld().getPlayers().forEach(player -> player.sendMessage(message));
         });
     tools.add(
@@ -171,22 +174,17 @@ final class StaffAdministration {
         request -> {
           var runtime = Runtime.getRuntime();
           request.say(
-              "Memory: "
-                  + ((runtime.totalMemory() - runtime.freeMemory()) / 1048576)
-                  + "/"
-                  + runtime.maxMemory() / 1048576
-                  + " MiB; TPS: "
-                  + java.util.Arrays.toString(tools.context.plugin().getServer().getTPS()));
+              EssentialsCopy.adminDiagGc(
+                  (runtime.totalMemory() - runtime.freeMemory()) / 1048576,
+                  runtime.maxMemory() / 1048576,
+                  java.util.Arrays.toString(tools.context.plugin().getServer().getTPS())));
         });
     tools.add(
         "essentials",
         request -> {
           if (!"status".equals(request.word(0)))
-            throw new IllegalArgumentException("Use /essentials status.");
-          request.say(
-              "Staff state: "
-                  + tools.state.ready()
-                  + "; runtime settings stored in SQLite; config files remain repository-owned.");
+            throw new IllegalArgumentException(EssentialsCopy.adminDiagEssentialsUsage());
+          request.say(EssentialsCopy.adminDiagEssentialsStatus(tools.state.ready()));
         });
   }
 
@@ -196,8 +194,7 @@ final class StaffAdministration {
       case "1", "c", "creative" -> GameMode.CREATIVE;
       case "2", "a", "adventure" -> GameMode.ADVENTURE;
       case "3", "sp", "spectator" -> GameMode.SPECTATOR;
-      default ->
-          throw new IllegalArgumentException("Use survival, creative, adventure or spectator.");
+      default -> throw new IllegalArgumentException(EssentialsCopy.adminPlayerGamemodeInvalid());
     };
   }
 
@@ -212,19 +209,19 @@ final class StaffAdministration {
         switch (request.word(0)) {
           case "clear" -> false;
           case "rain" -> true;
-          default -> throw new IllegalArgumentException("Use clear or rain.");
+          default -> throw new IllegalArgumentException(EssentialsCopy.adminWorldWeatherInvalid());
         };
     var world = request.self().getWorld();
     world.setStorm(storm);
     world.setWeatherDuration(request.words().length > 1 ? request.number(1, 1, 3600) * 20 : 6000);
-    request.say("Weather set.");
+    request.say(EssentialsCopy.adminWorldWeatherSet());
   }
 
   private static boolean bool(String text) {
     return switch (text) {
       case "on" -> true;
       case "off" -> false;
-      default -> throw new IllegalArgumentException("Use on or off.");
+      default -> throw new IllegalArgumentException(EssentialsCopy.adminWorldBoolInvalid());
     };
   }
 }

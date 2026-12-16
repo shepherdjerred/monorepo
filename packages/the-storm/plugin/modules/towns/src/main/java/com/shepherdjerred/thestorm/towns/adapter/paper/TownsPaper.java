@@ -22,6 +22,7 @@ import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.app.Treasury;
 import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimLimits;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
 import com.shepherdjerred.thestorm.towns.domain.lock.JoinShareNotice;
@@ -449,13 +450,7 @@ public final class TownsPaper {
     }
     var townLimit = config.claims().limits().forLevel(grant.level());
     online.sendMessage(
-        Notices.info(
-            "Your camp stays capped at "
-                + config.camps().chunks()
-                + " chunks until you turn it into a town. Run /camp charter <name> to keep your"
-                + " land and raise your limit to "
-                + townLimit
-                + " chunks."));
+        Notices.info(TownsCopy.campGovernorUnlockHint(config.camps().chunks(), townLimit)));
   }
 
   private static void reservePlacements(Plots plots, PackedShops packed) {

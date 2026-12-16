@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
 import com.shepherdjerred.thestorm.towns.domain.town.CampClock;
 import com.shepherdjerred.thestorm.towns.domain.town.CampPolicy;
@@ -29,8 +30,7 @@ import org.bukkit.entity.Player;
 /** {@code /camp}: the first home, before a public town. */
 final class CampCommands {
 
-  static final String DELETED =
-      "The camp was deleted. Its land is wilderness again. Locked containers stay locked.";
+  static final String DELETED = TownsCopy.campDeleted();
 
   private final TownService towns;
   private final TownsState state;
@@ -151,42 +151,29 @@ final class CampCommands {
   private void status(Player player) {
     var holding = state.townOf(player.getUniqueId());
     if (holding.isEmpty()) {
-      player.sendMessage(
-          Notices.info(
-              "You have no camp. Place a bed, or a chest and a door, and one is created for you."
-                  + " Or run /camp create. /camp help explains the rest."));
+      player.sendMessage(Notices.info(TownsCopy.campStatusNone()));
       return;
     }
     var town = holding.get();
     if (!town.isCamp()) {
-      player.sendMessage(
-          Notices.info("You are in the town " + town.name() + ". Camps are the first home."));
+      player.sendMessage(Notices.info(TownsCopy.campStatusInTown(town.name())));
       return;
     }
     var claims = state.claimCount(town.id());
     var days = Duration.between(time.instant(), CampClock.lapsesAt(town, policy)).toDays();
     player.sendMessage(
         Notices.info(
-            "Your camp has "
-                + town.members().size()
-                + "/"
-                + policy.members()
-                + " members and "
-                + claims
-                + "/"
-                + policy.chunks()
-                + " chunks. Active on "
-                + CampText.days(town.activeDays())
-                + ", so it is kept for "
-                + CampText.kept(town, policy)
-                + " after the last visit; about "
-                + CampText.days(Math.max(0, days))
-                + " remain."
-                + CampText.next(town, policy)
-                + " Auto-claim is "
-                + (town.autoClaim() ? "on" : "off")
-                + ". /camp help explains it."
-                + upgradeHint(player, town, claims)));
+            TownsCopy.campStatusSummary(
+                town.members().size(),
+                policy.members(),
+                claims,
+                policy.chunks(),
+                CampText.days(town.activeDays()),
+                CampText.kept(town, policy),
+                CampText.days(Math.max(0, days)),
+                CampText.next(town, policy),
+                town.autoClaim() ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff(),
+                upgradeHint(player, town, claims))));
   }
 
   private String upgradeHint(Player player, Town camp, int claims) {
@@ -195,15 +182,10 @@ final class CampCommands {
     }
     var governorLevel = levels.of(player);
     if (governorLevel >= 1) {
-      return " Ready to upgrade: run /camp charter <name> to turn your camp into a town (raises"
-          + " your limit to "
-          + allowance.forLevel(governorLevel)
-          + " chunks and stops the inactivity clock).";
+      return TownsCopy.campUpgradeHintReady(allowance.forLevel(governorLevel));
     }
     if (claims >= policy.chunks()) {
-      return " To claim more than "
-          + policy.chunks()
-          + " chunks: (1) train Governor I in /perks, then (2) run /camp charter <name>.";
+      return TownsCopy.campUpgradeHintLimit(policy.chunks());
     }
     return "";
   }
@@ -212,24 +194,16 @@ final class CampCommands {
     runtime.report(
         player,
         towns.foundCamp(player.getUniqueId(), player.getName()),
-        town ->
-            Notices.success(
-                "Created your camp. Stand where you want to build and run /claim. /camp help"
-                    + " explains claims, personal chunks, and invites."));
+        town -> Notices.success(TownsCopy.campCreated()));
   }
 
   private void invite(Player player, PlayerRef target) {
     var result = members.invite(player.getUniqueId(), target);
     if (result instanceof Result.Ok) {
-      player.sendMessage(Notices.success("Invited " + target.name() + " to your camp."));
+      player.sendMessage(Notices.success(TownsCopy.campInvited(target.name())));
       var online = names.server().getPlayer(target.id());
       if (online != null) {
-        online.sendMessage(
-            Notices.info(
-                player.getName()
-                    + " invited you to their camp. Join with /camp join "
-                    + player.getName()
-                    + "."));
+        online.sendMessage(Notices.info(TownsCopy.campInvitedNotify(player.getName())));
       }
       return;
     }
@@ -241,7 +215,7 @@ final class CampCommands {
   private void join(Player player, String ownerName) {
     var camps = members.invitationsFor(player.getUniqueId()).stream().filter(Town::isCamp).toList();
     if (camps.isEmpty()) {
-      player.sendMessage(Notices.error("You have no camp invitation."));
+      player.sendMessage(Notices.error(TownsCopy.campNoInvitation()));
       return;
     }
     names.resolve(
@@ -250,45 +224,33 @@ final class CampCommands {
         owner -> {
           var match = camps.stream().filter(camp -> camp.owner().equals(owner.id())).findFirst();
           if (match.isEmpty()) {
-            player.sendMessage(
-                Notices.error(
-                    "No camp invitation from " + ownerName + ". Join with /camp join <owner>."));
+            player.sendMessage(Notices.error(TownsCopy.campNoInvitationFrom(ownerName)));
             return;
           }
           runtime.report(
               player,
               members.accept(player.getUniqueId(), match.get().name()),
-              town -> Notices.success("Joined the camp. /claim takes a chunk for it."));
+              town -> Notices.success(TownsCopy.campJoined()));
         });
   }
 
   private void leave(Player player) {
     runtime.report(
-        player,
-        members.leave(player.getUniqueId()),
-        town ->
-            Notices.success(
-                "Left the camp. Your personal chunks are shared again, and your locks passed to"
-                    + " the owner."));
+        player, members.leave(player.getUniqueId()), town -> Notices.success(TownsCopy.campLeft()));
   }
 
   private void kick(Player player, PlayerRef target) {
     runtime.report(
         player,
         members.kick(player.getUniqueId(), target),
-        town -> Notices.success("Kicked " + target.name() + " from the camp."));
+        town -> Notices.success(TownsCopy.campKicked(target.name())));
   }
 
   private void delete(Player player, String confirmation) {
     var result =
         towns.disbandCamp(player.getUniqueId(), confirmation, offlineNotices(player, confirmation));
     tellOthers(player, result);
-    runtime.report(
-        player,
-        result,
-        town ->
-            Notices.success(
-                "Deleted your camp and released its land. Locked containers stay locked."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.campDeletedOwner()));
   }
 
   private Map<UUID, String> offlineNotices(Player player, String confirmation) {
@@ -331,19 +293,12 @@ final class CampCommands {
 
   private void charter(Player player, String name) {
     if (!player.hasPermission(Track.GOVERNOR.permission(1))) {
-      player.sendMessage(
-          Notices.error(
-              "Chartering a camp as a town takes Governor I. Train it with the Governor trainer or /perks."
-                  + " Until then the camp stays."));
+      player.sendMessage(Notices.error(TownsCopy.campCharterNeedsGovernor()));
       return;
     }
     runtime.report(
         player,
         towns.charter(player.getUniqueId(), name, levels.of(player)),
-        town ->
-            Notices.success(
-                town.name()
-                    + " is a town now. The same land and members stay, and the idle clock has"
-                    + " stopped."));
+        town -> Notices.success(TownsCopy.campChartered(town.name())));
   }
 }

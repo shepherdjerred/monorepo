@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandCategory;
 import com.shepherdjerred.thestorm.core.commands.CommandEntry;
 import com.shepherdjerred.thestorm.core.commands.CommandHelp;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,7 +30,7 @@ import net.kyori.adventure.text.format.TextDecoration;
  */
 final class HelpCatalog {
 
-  static final String LABEL = "Help";
+  static final String LABEL = EssentialsCopy.helpLabel();
   static final int STAFF_PAGE_SIZE = 12;
 
   /** Identity commands, shown only while the identity rollout is on for the sender. */
@@ -62,13 +63,8 @@ final class HelpCatalog {
               : Optional.empty());
     }
     return List.of(
-        HouseStyle.error(
-            LABEL,
-            Component.text(
-                "Unknown topic '"
-                    + requested.strip()
-                    + "'. Use /help to browse categories or /help <command> for usage.")),
-        CommandHelp.link("  Search: ", CommandHelp.searchUrl(topic)));
+        HouseStyle.error(LABEL, Component.text(EssentialsCopy.helpUnknownTopic(requested.strip()))),
+        CommandHelp.link(EssentialsCopy.helpSearchPrefix(), CommandHelp.searchUrl(topic)));
   }
 
   /** Every topic {@code /help} completes: categories, then command names. */
@@ -108,10 +104,9 @@ final class HelpCatalog {
     lines.add(
         HouseStyle.info(
             LABEL,
-            Component.text("The Storm Command Guide", NamedTextColor.WHITE)
+            Component.text(EssentialsCopy.helpOverviewTitle(), NamedTextColor.WHITE)
                 .append(
-                    Component.text(
-                        " — click a category or run /help <command>", NamedTextColor.GRAY))));
+                    Component.text(EssentialsCopy.helpOverviewSubtitle(), NamedTextColor.GRAY))));
     for (var category : catalog.categories()) {
       if (CommandCategory.STAFF.equals(category.id())) continue;
       var entries = players(catalog, category, visible);
@@ -132,12 +127,11 @@ final class HelpCatalog {
     if (!staff.isEmpty()) {
       lines.add(
           Component.text("  ")
-              .append(topicLink(CommandCategory.STAFF, "Staff & moderation commands"))
+              .append(topicLink(CommandCategory.STAFF, EssentialsCopy.helpStaffTitle()))
               .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
               .append(
                   Component.text(
-                      "Moderation & staff tools (" + staff.size() + " commands)",
-                      NamedTextColor.GRAY)));
+                      EssentialsCopy.helpStaffSummary(staff.size()), NamedTextColor.GRAY)));
     }
     if (catalog.find("docs").filter(visible).isPresent()) {
       lines.add(
@@ -146,10 +140,12 @@ final class HelpCatalog {
                   Component.text("/docs", HouseStyle.BRAND)
                       .decorate(TextDecoration.UNDERLINED)
                       .clickEvent(ClickEvent.runCommand("/docs")))
-              .append(Component.text(" — player docs and guidebooks", NamedTextColor.GRAY)));
+              .append(Component.text(EssentialsCopy.helpDocsSummary(), NamedTextColor.GRAY)));
     }
     lines.add(
-        HouseStyle.info(LABEL, Component.text("Every command: ").append(link(CommandHelp.ALL))));
+        HouseStyle.info(
+            LABEL,
+            Component.text(EssentialsCopy.helpEveryCommand()).append(link(CommandHelp.ALL))));
     return List.copyOf(lines);
   }
 
@@ -165,7 +161,9 @@ final class HelpCatalog {
     }
     category
         .page()
-        .ifPresent(page -> lines.add(CommandHelp.link("  More: ", CommandHelp.pageUrl(page))));
+        .ifPresent(page ->
+            lines.add(
+                CommandHelp.link(EssentialsCopy.helpMorePrefix(), CommandHelp.pageUrl(page))));
     return List.copyOf(lines);
   }
 
@@ -178,10 +176,11 @@ final class HelpCatalog {
     lines.add(
         HouseStyle.info(
             LABEL,
-            Component.text("Staff & Moderation", NamedTextColor.WHITE)
+            Component.text(EssentialsCopy.helpStaffHeading(), NamedTextColor.WHITE)
                 .append(
                     Component.text(
-                        " (page " + page + "/" + totalPages + ")", NamedTextColor.DARK_GRAY))));
+                        EssentialsCopy.helpStaffPage(page, totalPages),
+                        NamedTextColor.DARK_GRAY))));
     for (var entry : entries.subList(from, to)) {
       lines.add(entryLine(entry));
     }
@@ -190,7 +189,7 @@ final class HelpCatalog {
       if (page > 1) {
         nav =
             nav.append(
-                Component.text("[Previous]", HouseStyle.BRAND)
+                Component.text(EssentialsCopy.helpButtonPrevious(), HouseStyle.BRAND)
                     .clickEvent(ClickEvent.runCommand("/help staff " + (page - 1))));
       }
       if (page > 1 && page < totalPages) {
@@ -199,7 +198,7 @@ final class HelpCatalog {
       if (page < totalPages) {
         nav =
             nav.append(
-                Component.text("[Next]", HouseStyle.BRAND)
+                Component.text(EssentialsCopy.helpButtonNext(), HouseStyle.BRAND)
                     .clickEvent(ClickEvent.runCommand("/help staff " + (page + 1))));
       }
       lines.add(nav);
@@ -216,7 +215,8 @@ final class HelpCatalog {
                     .hoverEvent(
                         HoverEvent.showText(
                             Component.text(
-                                "Show how to use /" + entry.name(), NamedTextColor.GRAY))))
+                                EssentialsCopy.helpHoverCommand(entry.name()),
+                                NamedTextColor.GRAY))))
             .append(Component.text(" — ", NamedTextColor.DARK_GRAY))
             .append(Component.text(entry.summary(), NamedTextColor.GRAY));
     if (!entry.aliases().isEmpty()) {
@@ -232,19 +232,25 @@ final class HelpCatalog {
     return Component.text("/help " + topic, HouseStyle.BRAND)
         .decorate(TextDecoration.UNDERLINED)
         .clickEvent(ClickEvent.runCommand("/help " + topic))
-        .hoverEvent(HoverEvent.showText(Component.text("Open " + hover, NamedTextColor.GRAY)));
+        .hoverEvent(
+            HoverEvent.showText(
+                Component.text(EssentialsCopy.helpHoverOpen(hover), NamedTextColor.GRAY)));
   }
 
   private static Component docs(String url) {
     return Component.text("[docs]", NamedTextColor.DARK_AQUA)
         .clickEvent(ClickEvent.openUrl(url))
-        .hoverEvent(HoverEvent.showText(Component.text("Open " + url, NamedTextColor.GRAY)));
+        .hoverEvent(
+            HoverEvent.showText(
+                Component.text(EssentialsCopy.helpHoverOpen(url), NamedTextColor.GRAY)));
   }
 
   private static Component link(String url) {
     return Component.text(url, HouseStyle.BRAND)
         .decorate(TextDecoration.UNDERLINED)
         .clickEvent(ClickEvent.openUrl(url))
-        .hoverEvent(HoverEvent.showText(Component.text("Open " + url, NamedTextColor.GRAY)));
+        .hoverEvent(
+            HoverEvent.showText(
+                Component.text(EssentialsCopy.helpHoverOpen(url), NamedTextColor.GRAY)));
   }
 }

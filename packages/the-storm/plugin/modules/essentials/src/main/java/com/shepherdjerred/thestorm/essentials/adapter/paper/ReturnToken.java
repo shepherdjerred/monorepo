@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.essentials.app.ReturnItems;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * slot, and never moves an item the player put somewhere.
  */
 final class ReturnToken {
-  static final String NAME = "Return to Death Point";
+  static final String NAME = EssentialsCopy.returnTokenName();
   static final int FIRST_DEATHS = 5;
 
   /** The hotbar slot Return has always started in. */
@@ -61,12 +62,12 @@ final class ReturnToken {
       meta.displayName(Component.text(NAME));
       meta.lore(
           List.of(
-              Component.text("Right-click to teleport back to where you died. Free."),
+              Component.text(EssentialsCopy.returnTokenLoreUse()),
               Component.text(
                   later > 0
-                      ? "You'll get " + later + " more after future deaths."
-                      : "This is your last one."),
-              Component.text("Drop it if you don't need it.")));
+                      ? EssentialsCopy.returnTokenLoreMore(later)
+                      : EssentialsCopy.returnTokenLoreLast()),
+              Component.text(EssentialsCopy.returnTokenLoreDrop())));
       var data = meta.getPersistentDataContainer();
       data.set(OWNER, PersistentDataType.STRING, player.getUniqueId().toString());
       data.set(WORLD, PersistentDataType.STRING, death.getWorld().getName());

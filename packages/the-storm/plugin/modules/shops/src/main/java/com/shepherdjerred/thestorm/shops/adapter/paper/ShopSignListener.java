@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.shops.app.ChestShops;
 import com.shepherdjerred.thestorm.shops.app.Customer;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.config.ChestShopSettings;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
@@ -93,8 +94,8 @@ final class ShopSignListener implements Listener {
     this.services = deps.services();
     this.clicks =
         switch (deps.buyClick()) {
-          case LEFT -> "left-click to buy and right-click to sell";
-          case RIGHT -> "right-click to buy and left-click to sell";
+          case LEFT -> ShopsCopy.signClicksLeftBuy();
+          case RIGHT -> ShopsCopy.signClicksRightBuy();
         };
   }
 
@@ -107,8 +108,7 @@ final class ShopSignListener implements Listener {
         .ifPresent(existing -> {
           if (blocks.shopAtSign(block).isPresent()) {
             event.setCancelled(true);
-            player.sendMessage(
-                Replies.error("Shop signs cannot be edited; break it and make a new one."));
+            player.sendMessage(Replies.error(ShopsCopy.signCannotEdit()));
           } else {
             shops.remove(existing);
           }
@@ -129,7 +129,7 @@ final class ShopSignListener implements Listener {
     }
     if (settings.shopsDisabledIn(block.getWorld().getName())) {
       event.setCancelled(true);
-      player.sendMessage(Replies.error("Shops are not used in this world."));
+      player.sendMessage(Replies.error(ShopsCopy.errorWorldDisabled()));
       return;
     }
     switch (create(player, block, lines)) {
@@ -196,7 +196,7 @@ final class ShopSignListener implements Listener {
                 }
               }
               if (!ShopMaterialAccess.may(player, "create", material)) {
-                player.sendMessage(Replies.error("You cannot make a shop for that item."));
+                player.sendMessage(Replies.error(ShopsCopy.signCannotMakeForItem()));
                 yield new Outcome.Refused();
               }
               yield create(player, block, draft, item);
@@ -226,7 +226,7 @@ final class ShopSignListener implements Listener {
       return ready(attempt, new ShopOwner.Player(player.getUniqueId(), player.getName()));
     }
     if (!ShopNameAccess.may(player, "create", name)) {
-      player.sendMessage(Replies.error("You cannot make a shop for " + name + "."));
+      player.sendMessage(Replies.error(ShopsCopy.signCannotMakeForOwner(name)));
       return new Outcome.Refused();
     }
     var online = online(player, name);
@@ -258,8 +258,7 @@ final class ShopSignListener implements Listener {
     var player = attempt.player();
     var town = services.find(TownDirectory.class).flatMap(directory -> directory.named(name));
     if (town.isEmpty()) {
-      player.sendMessage(
-          Replies.error("Nobody named " + name + " has played here, and no town has that name."));
+      player.sendMessage(Replies.error(ShopsCopy.signUnknownOwner(name)));
       return new Outcome.Refused();
     }
     var found = town.orElseThrow();
@@ -378,10 +377,7 @@ final class ShopSignListener implements Listener {
                   shops.remove(shop);
                   block.breakNaturally();
                   player.sendMessage(
-                      Replies.error(
-                          "Opening a shop costs "
-                              + settings.creationFee()
-                              + " crystals. The sign was removed."));
+                      Replies.error(ShopsCopy.signCreationFeeFailed(settings.creationFee())));
                 }));
   }
 
@@ -451,7 +447,7 @@ final class ShopSignListener implements Listener {
 
   private String created(SignShop shop) {
     return shop.item().isPresent()
-        ? "Shop open. Customers " + clicks + "."
-        : "Shop made. Right-click the sign holding the item it should trade.";
+        ? ShopsCopy.signCreatedOpen(clicks)
+        : ShopsCopy.signCreatedPending();
   }
 }

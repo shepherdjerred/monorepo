@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.towns.app.MembershipService;
 import com.shepherdjerred.thestorm.towns.app.Settling;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
@@ -51,9 +52,9 @@ final class TownAdminCommands {
   private static final List<CommandUsage> ADMIN_USAGE =
       List.of(
           new CommandUsage(
-              "/town admin assign <town> <player>", "Propose a historical town mayor."),
+              TownsCopy.adminTownUsageAssignCmd(), TownsCopy.adminTownUsageAssignDesc()),
           new CommandUsage(
-              "/town admin confirm", "Confirm the pending assignment within 30 seconds."));
+              TownsCopy.adminTownUsageConfirmCmd(), TownsCopy.adminTownUsageConfirmDesc()));
 
   private final MembershipService members;
   private final TownsState state;
@@ -129,13 +130,8 @@ final class TownAdminCommands {
                   senderKey, new Pending(time.instant().plus(CONFIRM_WINDOW), town.name(), target));
               sender.sendMessage(
                   Notices.info(
-                      "Make "
-                          + target.name()
-                          + " the mayor of "
-                          + town.name()
-                          + "? Check their ticket's evidence first. Run /town admin confirm within "
-                          + CONFIRM_WINDOW.toSeconds()
-                          + " seconds."));
+                      TownsCopy.adminTownConfirmPrompt(
+                          target.name(), town.name(), CONFIRM_WINDOW.toSeconds())));
             }
             case Result.Err<Town, List<TownProblem>>(var problems) -> refuse(sender, problems);
           }
@@ -149,7 +145,7 @@ final class TownAdminCommands {
     resolving.remove(senderKey);
     var pending = confirming.remove(senderKey);
     if (pending == null || time.instant().isAfter(pending.until())) {
-      sender.sendMessage(Notices.error("Nothing is waiting to be confirmed."));
+      sender.sendMessage(Notices.error(TownsCopy.adminTownNothingPending()));
       return;
     }
     var target = pending.target();
@@ -167,8 +163,7 @@ final class TownAdminCommands {
                             .error(
                                 "Assigning a historical town's mayor failed; it was undone",
                                 failure);
-                        sender.sendMessage(
-                            Notices.error("That could not be saved, so it was undone. Try again."));
+                        sender.sendMessage(Notices.error(TownsCopy.commonSaveFailed()));
                         return;
                       }
                       runtime
@@ -181,15 +176,11 @@ final class TownAdminCommands {
                               target.id(),
                               sender.getName());
                       sender.sendMessage(
-                          Notices.success(
-                              target.name() + " is now the mayor of " + town.name() + "."));
+                          Notices.success(TownsCopy.adminTownAssigned(target.name(), town.name())));
                       var online = names.server().getPlayer(target.id());
                       if (online != null) {
                         online.sendMessage(
-                            Notices.success(
-                                "Welcome back! Staff made you the mayor of "
-                                    + town.name()
-                                    + ". Type /town to see it."));
+                            Notices.success(TownsCopy.adminTownAssignedNotify(town.name())));
                       }
                     },
                     runtime.scheduler().mainThread());

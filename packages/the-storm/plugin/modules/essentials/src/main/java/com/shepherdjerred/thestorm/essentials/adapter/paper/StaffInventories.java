@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,7 @@ final class StaffInventories implements Listener {
     request.others(target);
     boolean edit = request.words().length > 1 && "edit".equals(request.word(1));
     if (request.words().length > 1 && !edit)
-      throw new IllegalArgumentException("Use edit to request editing.");
+      throw new IllegalArgumentException(EssentialsCopy.adminInventoryEditFlagInvalid());
     if (edit) request.require("thestorm.essentials." + command + ".edit");
     var source = "invsee".equals(command) ? target.getInventory() : target.getEnderChest();
     var display =
@@ -60,7 +61,12 @@ final class StaffInventories implements Listener {
             .plugin()
             .getServer()
             .createInventory(
-                null, 54, Component.text(target.getName() + (edit ? " — edit" : " — view")));
+                null,
+                54,
+                Component.text(
+                    edit
+                        ? EssentialsCopy.adminInventoryTitleEdit(target.getName())
+                        : EssentialsCopy.adminInventoryTitleView(target.getName())));
     actor.openInventory(display);
     views.put(actor.getUniqueId(), new View(target.getUniqueId(), source, display, edit, command));
     refresh(source, display);

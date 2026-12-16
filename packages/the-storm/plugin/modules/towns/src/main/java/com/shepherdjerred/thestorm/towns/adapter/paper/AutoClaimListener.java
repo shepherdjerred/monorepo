@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
@@ -116,8 +117,7 @@ final class AutoClaimListener implements Listener {
         site.announcedRefusal = problem;
         player.sendMessage(
             Notices.error(
-                "This chunk was not claimed automatically: "
-                    + Explanations.explain(problem, this::townName)));
+                TownsCopy.claimAutoFailed(Explanations.explain(problem, this::townName))));
       }
     }
   }
@@ -132,11 +132,8 @@ final class AutoClaimListener implements Listener {
     if (player.isOnline()) {
       player.sendMessage(
           failure == null
-              ? Notices.success(
-                  "Claimed this chunk for "
-                      + holding.name()
-                      + " as you built. /unclaim undoes it; /claim auto off turns this off.")
-              : Notices.error("That could not be saved, so it was undone. Try again."));
+              ? Notices.success(TownsCopy.claimAutoClaimed(holding.name()))
+              : Notices.error(TownsCopy.commonSaveFailed()));
       if (failure == null) {
         borders.show(player, SHOW_AFTER_CLAIM);
       }

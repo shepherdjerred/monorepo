@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -41,6 +42,6 @@ final class BanListener implements Listener {
   private void refuse(AsyncPlayerPreLoginEvent event) {
     event.disallow(
         AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-        Component.text("The Storm could not check its ban list. Please try again in a minute."));
+        Component.text(EssentialsCopy.banLoginCheckFailed()));
   }
 }

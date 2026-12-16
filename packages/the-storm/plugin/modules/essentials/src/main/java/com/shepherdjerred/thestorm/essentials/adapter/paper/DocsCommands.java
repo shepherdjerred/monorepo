@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides;
 import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides.Topic;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
@@ -93,26 +94,23 @@ final class DocsCommands {
       return unknownTopic(sender);
     }
     if (!(sender instanceof Player player)) {
-      Say.error(sender, DocsMenu.LABEL, "Only players can receive a guidebook.");
+      Say.error(sender, DocsMenu.LABEL, EssentialsCopy.docsPlayersOnly());
       return 0;
     }
     if (sealed.isSealed(player.getWorld())) {
-      Say.error(sender, DocsMenu.LABEL, "Return to survival to pick up a guidebook.");
+      Say.error(sender, DocsMenu.LABEL, EssentialsCopy.docsSealedWorld());
       return 0;
     }
     if (!player.getInventory().addItem(guidebook(topic)).isEmpty()) {
-      Say.error(
-          sender,
-          DocsMenu.LABEL,
-          "Your inventory is full. Make room for the guidebook and try again.");
+      Say.error(sender, DocsMenu.LABEL, EssentialsCopy.docsInventoryFull());
       return 0;
     }
-    Say.success(sender, DocsMenu.LABEL, "Added " + topic.title() + " to your inventory.");
+    Say.success(sender, DocsMenu.LABEL, EssentialsCopy.docsAdded(topic.title()));
     return Cmd.OK;
   }
 
   private static int unknownTopic(CommandSender sender) {
-    Say.error(sender, DocsMenu.LABEL, "Unknown topic. Browse topics with /docs or /docs list.");
+    Say.error(sender, DocsMenu.LABEL, EssentialsCopy.docsUnknownTopic());
     return 0;
   }
 
@@ -128,7 +126,8 @@ final class DocsCommands {
         DataComponentTypes.LORE,
         ItemLore.lore(
             List.of(
-                guideLore("Personal reading copy"), guideLore("Dropping this book discards it"))));
+                guideLore(EssentialsCopy.docsLorePersonal()),
+                guideLore(EssentialsCopy.docsLoreDiscard()))));
     FieldGuideItems.mark(book);
     return book;
   }

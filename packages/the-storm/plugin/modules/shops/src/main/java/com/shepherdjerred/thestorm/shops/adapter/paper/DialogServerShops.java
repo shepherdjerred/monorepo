@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopCurrencies;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.TradeOutcome;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
 import com.shepherdjerred.thestorm.shops.domain.sign.ItemNames;
@@ -139,7 +140,8 @@ final class DialogServerShops implements ServerShops {
             .type(
                 DialogType.multiAction(buttons)
                     .columns(2)
-                    .exitAction(ActionButton.builder(Component.text("Close")).build())
+                    .exitAction(
+                        ActionButton.builder(Component.text(ShopsCopy.dialogClose())).build())
                     .build()));
   }
 
@@ -175,7 +177,7 @@ final class DialogServerShops implements ServerShops {
       inputs.add(
           DialogInput.numberRange(
                   LOTS,
-                  Component.text("Trades of " + entry.quantity() + " " + name),
+                  Component.text(ShopsCopy.dialogLotsLabel(entry.quantity(), name)),
                   1,
                   trades.maxLots())
               .step(1f)
@@ -189,7 +191,8 @@ final class DialogServerShops implements ServerShops {
         factory
             .empty()
             .base(
-                DialogBase.builder(Component.text(visit.catalog().name() + ": " + name))
+                DialogBase.builder(
+                        Component.text(ShopsCopy.dialogEntryTitle(visit.catalog().name(), name)))
                     .canCloseWithEscape(true)
                     .body(body)
                     .inputs(inputs)
@@ -198,7 +201,7 @@ final class DialogServerShops implements ServerShops {
                 DialogType.multiAction(buttons)
                     .columns(buttons.size())
                     .exitAction(
-                        ActionButton.builder(Component.text("Back"))
+                        ActionButton.builder(Component.text(ShopsCopy.dialogBack()))
                             .action(onClick(visit, player -> player.showDialog(menu(visit))))
                             .build())
                     .build()));
@@ -206,12 +209,14 @@ final class DialogServerShops implements ServerShops {
 
   private String details(Catalog catalog, CatalogEntry entry, Allowances allowances) {
     var lines = new ArrayList<String>();
-    lines.add(texts(catalog).entryPrices(entry) + " for " + ShopTexts.entryLabel(entry) + ".");
+    lines.add(
+        ShopsCopy.dialogEntryDetails(
+            texts(catalog).entryPrices(entry), ShopTexts.entryLabel(entry)));
     if (entry.buy().isPresent()) {
-      allowances.buy().ifPresent(left -> lines.add("You can buy " + left + " more today."));
+      allowances.buy().ifPresent(left -> lines.add(ShopsCopy.dialogBuyRemaining(left)));
     }
     if (entry.sell().isPresent()) {
-      allowances.sell().ifPresent(left -> lines.add("You can sell " + left + " more today."));
+      allowances.sell().ifPresent(left -> lines.add(ShopsCopy.dialogSellRemaining(left)));
     }
     return String.join("\n", lines);
   }
@@ -219,18 +224,15 @@ final class DialogServerShops implements ServerShops {
   private ActionButton tradeButton(Visit visit, CatalogEntry entry, Direction direction) {
     var label =
         switch (direction) {
-          case BUY -> "Buy";
-          case SELL -> "Sell";
+          case BUY -> ShopsCopy.dialogBuyButton();
+          case SELL -> ShopsCopy.dialogSellButton();
         };
     var price = entry.prices().forDirection(direction).orElseThrow().crystals();
     return ActionButton.builder(Component.text(label))
         .tooltip(
             Component.text(
-                label
-                    + " "
-                    + ShopTexts.entryLabel(entry)
-                    + " for "
-                    + texts(visit.catalog()).words(price)))
+                ShopsCopy.dialogTradeTooltip(
+                    label, ShopTexts.entryLabel(entry), texts(visit.catalog()).words(price))))
         .action(
             DialogAction.customClick(
                 (view, audience) ->
@@ -266,7 +268,7 @@ final class DialogServerShops implements ServerShops {
     var catalog = pick.visit().catalog();
     var entry = pick.entry();
     if (lots.isEmpty()) {
-      player.sendMessage(Replies.error("Choose between 1 and " + trades.maxLots() + " trades."));
+      player.sendMessage(Replies.error(ShopsCopy.dialogInvalidLots(trades.maxLots())));
       return;
     }
     var material = material(entry);
@@ -322,8 +324,7 @@ final class DialogServerShops implements ServerShops {
       if (near(player, visit)) {
         action.accept(player);
       } else {
-        player.sendMessage(
-            Replies.error("You are too far from " + visit.catalog().name() + " to trade."));
+        player.sendMessage(Replies.error(ShopsCopy.dialogTooFar(visit.catalog().name())));
       }
     });
   }

@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.Collection;
 import java.util.Locale;
@@ -33,7 +34,7 @@ final class Cmd {
       action.accept(player);
       return OK;
     }
-    Say.error(context.getSource().getSender(), Say.STORM, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Say.STORM, EssentialsCopy.errorPlayersOnly());
     return 0;
   }
 

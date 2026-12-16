@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.qol.domain.grave;
 
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
+
 /**
  * A block in a world.
  *
@@ -23,6 +25,6 @@ public record GravePos(String world, int x, int y, int z) {
 
   /** "x, y, z in world", for players. */
   public String describe() {
-    return x + ", " + y + ", " + z + " in " + world;
+    return QolCopy.gravesPosition(x, y, z, world);
   }
 }

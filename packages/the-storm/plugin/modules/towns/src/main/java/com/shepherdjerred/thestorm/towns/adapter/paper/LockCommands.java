@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.LockService;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
@@ -371,12 +372,7 @@ final class LockCommands {
           }
           var block = player.getTargetBlockExact(REACH, FluidCollisionMode.NEVER);
           if (block == null || !parts.kinds().isLockable(block.getType())) {
-            player.sendMessage(
-                Notices.error(
-                    Notices.LOCKS,
-                    "Look at a chest, barrel, shulker box, copper chest, furnace, smoker, blast"
-                        + " furnace, brewing stand, hopper, shelf, crafter, dispenser, dropper,"
-                        + " door, trapdoor, fence gate, sign, item frame or armor stand."));
+            player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockTargetRequired()));
             return;
           }
           action.accept(player, block);
@@ -405,7 +401,7 @@ final class LockCommands {
           lock ->
               Notices.success(
                   Notices.LOCKS,
-                  "This lock is now " + type.name().toLowerCase(java.util.Locale.ROOT) + "."));
+                  TownsCopy.lockTypeChanged(type.name().toLowerCase(java.util.Locale.ROOT))));
       return;
     }
     var blocks = LockGuard.container(block);
@@ -444,17 +440,12 @@ final class LockCommands {
 
   /** What a player hears once a new lock is saved: its type, and who else may open it. */
   private static String locked(Lock lock) {
-    var type = "Locked as " + lock.options().type().name().toLowerCase(java.util.Locale.ROOT) + ".";
-    var friends =
-        lock.options().sharedWithFriends()
-            ? " Your friends can open it too; /lock friends off keeps them out."
-            : "";
+    var base =
+        TownsCopy.lockLockedType(lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
+    var friends = lock.options().sharedWithFriends() ? TownsCopy.lockLockedFriends() : "";
     return lock.options().sharedWithTown()
-        ? type
-            + " Your town or camp mates can open it but not break it; /lock share off keeps it"
-            + " to you. Grant more access with /lock trust."
-            + friends
-        : type + " You can grant use or manage access with /lock trust." + friends;
+        ? TownsCopy.lockLockedTown(base, friends)
+        : TownsCopy.lockLockedPrivate(base, friends);
   }
 
   private void flag(Player player, Block block, LockFlag flag, boolean on) {
@@ -467,10 +458,9 @@ final class LockCommands {
         lock ->
             Notices.success(
                 Notices.LOCKS,
-                flag.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
-                    + " is "
-                    + (on ? "on" : "off")
-                    + "."));
+                TownsCopy.lockFlagSet(
+                    flag.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '),
+                    on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff())));
   }
 
   /** Removes the lock on the container at {@code block}. */
@@ -481,7 +471,7 @@ final class LockCommands {
     report(
         player,
         service.unlock(lockedPart(block), locks.mayUnlock(player, lockedPart(block))),
-        lock -> Notices.success(Notices.LOCKS, "Unlocked. Anyone can open it now."));
+        lock -> Notices.success(Notices.LOCKS, TownsCopy.lockUnlocked()));
   }
 
   private void trust(Player player, Block block, String name, Optional<LockGrant> grant) {
@@ -495,7 +485,7 @@ final class LockCommands {
     var person = name.startsWith("@") ? name.substring(1) : name;
     var level = name.startsWith("@") && grant.isPresent() ? Optional.of(LockGrant.ADMIN) : grant;
     if (person.isEmpty()) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "Name the player, group or town."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockTrustMissingName()));
       return;
     }
     parts
@@ -515,14 +505,12 @@ final class LockCommands {
                           Notices.LOCKS,
                           level
                               .map(value ->
-                                  target.name()
-                                      + " can now "
-                                      + switch (value) {
-                                        case MANAGE -> "open and break it.";
-                                        case ADMIN -> "open it and edit the list.";
-                                        case USE -> "open it.";
-                                      })
-                              .orElseGet(() -> target.name() + " can no longer open it.")));
+                                  switch (value) {
+                                    case MANAGE -> TownsCopy.lockTrustManage(target.name());
+                                    case ADMIN -> TownsCopy.lockTrustAdmin(target.name());
+                                    case USE -> TownsCopy.lockTrustUse(target.name());
+                                  })
+                              .orElseGet(() -> TownsCopy.lockUntrusted(target.name()))));
             });
   }
 
@@ -531,15 +519,14 @@ final class LockCommands {
       return false;
     }
     var on = grant.isPresent();
+    var group = name.substring(2).toLowerCase(java.util.Locale.ROOT);
     report(
         player,
         service.group(player.getUniqueId(), at, name.substring(2), on),
         lock ->
             Notices.success(
                 Notices.LOCKS,
-                "Group "
-                    + name.substring(2).toLowerCase(java.util.Locale.ROOT)
-                    + (on ? " can open it." : " was removed.")));
+                on ? TownsCopy.lockGroupTrusted(group) : TownsCopy.lockGroupRemoved(group)));
     return true;
   }
 
@@ -550,7 +537,7 @@ final class LockCommands {
     var townName = name.substring(5);
     var town = locks.townNamed(townName).orElse(null);
     if (town == null) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "No town is named " + townName + "."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockTownNotFound(townName)));
       return true;
     }
     var on = grant.isPresent();
@@ -558,7 +545,9 @@ final class LockCommands {
         player,
         service.town(player.getUniqueId(), at, town, on),
         lock ->
-            Notices.success(Notices.LOCKS, townName + (on ? " can open it." : " was removed.")));
+            Notices.success(
+                Notices.LOCKS,
+                on ? TownsCopy.lockTownTrusted(townName) : TownsCopy.lockTownRemoved(townName)));
     return true;
   }
 
@@ -571,7 +560,7 @@ final class LockCommands {
         service.shareWithTown(player.getUniqueId(), lockedPart(block), on),
         lock ->
             Notices.success(
-                Notices.LOCKS, on ? "Your town can now open it." : "Town sharing is off."));
+                Notices.LOCKS, on ? TownsCopy.lockShareOn() : TownsCopy.lockShareOff()));
   }
 
   private void friends(Player player, Block block, boolean on) {
@@ -583,7 +572,7 @@ final class LockCommands {
         service.shareWithFriends(player.getUniqueId(), lockedPart(block), on),
         lock ->
             Notices.success(
-                Notices.LOCKS, on ? "Your friends can now open it." : "Friend sharing is off."));
+                Notices.LOCKS, on ? TownsCopy.lockFriendsOn() : TownsCopy.lockFriendsOff()));
   }
 
   private void redstone(Player player, Block block, boolean on) {
@@ -594,7 +583,8 @@ final class LockCommands {
         player,
         service.redstone(player.getUniqueId(), lockedPart(block), on),
         lock ->
-            Notices.success(Notices.LOCKS, on ? "Redstone is allowed." : "Redstone is blocked."));
+            Notices.success(
+                Notices.LOCKS, on ? TownsCopy.lockRedstoneOn() : TownsCopy.lockRedstoneOff()));
   }
 
   /**
@@ -605,7 +595,7 @@ final class LockCommands {
     var partner = Chests.partner(block).map(locks::lockOf).orElse(null);
     var found = lock != null ? lock : partner;
     if (found == null) {
-      player.sendMessage(Notices.info(Notices.LOCKS, "That is not locked; anyone may open it."));
+      player.sendMessage(Notices.info(Notices.LOCKS, TownsCopy.lockInfoUnlocked()));
       return;
     }
     // Judged here, on the main thread, before the name lookup completes elsewhere.
@@ -622,8 +612,7 @@ final class LockCommands {
             .namesOf(people)
             .whenComplete((names, failure) -> {
               if (failure != null) {
-                player.sendMessage(
-                    Notices.error(Notices.LOCKS, "Could not look up the lock; try again."));
+                player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockInfoLookupFailed()));
                 return;
               }
               var resolved = new java.util.HashMap<>(found.restoration().owners());
@@ -636,39 +625,33 @@ final class LockCommands {
     Function<UUID, String> nameOf = id -> requireNonNull(names.get(id), "a name for " + id);
     var trusted =
         lock.trusted().isEmpty()
-            ? "nobody else"
+            ? TownsCopy.lockInfoTrustedNone()
             : lock.trusted().entrySet().stream()
                 .map(entry ->
-                    nameOf.apply(entry.getKey())
-                        + " ("
-                        + entry.getValue().name().toLowerCase(java.util.Locale.ROOT)
-                        + ")")
+                    TownsCopy.lockInfoTrustedEntry(
+                        nameOf.apply(entry.getKey()),
+                        entry.getValue().name().toLowerCase(java.util.Locale.ROOT)))
                 .sorted()
                 .collect(joining(", "));
-    return "Locked by "
-        + lock.owners().stream().map(nameOf).sorted().collect(joining(", "))
-        + (lock.blocks().size() == 2 ? " (both halves)" : "")
-        + (lock.options().sharedWithTown()
-            ? "; their town or camp mates may open it"
-            : "; not shared with their town")
-        + (lock.options().sharedWithFriends()
-            ? "; their friends may open it"
-            : "; not shared with their friends")
-        + "; trusted: "
-        + trusted
-        + redstone(lock, claimRuns)
-        + "; "
-        + lock.options().type().name().toLowerCase(java.util.Locale.ROOT)
-        + ".";
+    return TownsCopy.lockInfoSummary(
+        lock.owners().stream().map(nameOf).sorted().collect(joining(", ")),
+        lock.blocks().size() == 2 ? TownsCopy.lockInfoBothHalves() : "",
+        lock.options().sharedWithTown()
+            ? TownsCopy.lockInfoSharedWithTown()
+            : TownsCopy.lockInfoNotSharedWithTown(),
+        lock.options().sharedWithFriends()
+            ? TownsCopy.lockInfoSharedWithFriends()
+            : TownsCopy.lockInfoNotSharedWithFriends(),
+        trusted,
+        redstone(lock, claimRuns),
+        lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
   }
 
   private static String redstone(Lock lock, boolean claimRuns) {
     if (lock.options().redstone()) {
-      return "; redstone allowed";
+      return TownsCopy.lockInfoRedstoneAllowed();
     }
-    return claimRuns
-        ? "; redstone allowed here, where everyone who can use switches can open it"
-        : "; redstone blocked";
+    return claimRuns ? TownsCopy.lockInfoRedstonePrivate() : TownsCopy.lockInfoRedstoneBlocked();
   }
 
   /** The position of the locked block of the container at {@code block}, or {@code block}. */
@@ -697,10 +680,7 @@ final class LockCommands {
               && parcel.parcel().phase()
                   != com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel.Phase
                       .ACTIVE)) {
-        player.sendMessage(
-            Notices.error(
-                Notices.LOCKS,
-                "This holding is frozen; its recovery archive retains the container locks."));
+        player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockFrozen()));
         return true;
       }
     }
@@ -756,7 +736,10 @@ final class LockCommands {
     var next = service.toggleMode(player.getUniqueId(), LockModes.Mode.AUTO_LOCK, Optional.empty());
     if (!wasQuiet) {
       player.sendMessage(
-          Notices.success(Notices.LOCKS, "nolock is " + (next.autoLock() ? "off" : "on") + "."));
+          Notices.success(
+              Notices.LOCKS,
+              TownsCopy.lockModeNolock(
+                  next.autoLock() ? TownsCopy.commonStateOff() : TownsCopy.commonStateOn())));
     }
   }
 
@@ -778,7 +761,10 @@ final class LockCommands {
             .findFirst()
             .orElseThrow();
     player.sendMessage(
-        Notices.success(Notices.LOCKS, label + " is " + (change.on() ? "on" : "off") + "."));
+        Notices.success(
+            Notices.LOCKS,
+            TownsCopy.lockModeToggled(
+                label, change.on() ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff())));
   }
 
   private void askExpire(Player player) {
@@ -789,11 +775,8 @@ final class LockCommands {
         LockRules.expired(service.book().all(), service.now(), service.policy().expireDays());
     ask(
         player,
-        doomed.size()
-            + " locks have not been opened in "
-            + service.policy().expireDays()
-            + " days.",
-        () -> finishRemoval(player, service.removeAll(doomed), "Expired"));
+        TownsCopy.adminLockExpirePrompt(doomed.size(), service.policy().expireDays()),
+        () -> finishRemoval(player, service.removeAll(doomed), true));
   }
 
   private void askBanned(Player player) {
@@ -807,8 +790,8 @@ final class LockCommands {
     var doomed = LockRules.purge(service.book().all(), banned::contains);
     ask(
         player,
-        doomed.size() + " locks belong to banned players.",
-        () -> finishRemoval(player, service.removeAll(doomed), "Removed"));
+        TownsCopy.adminLockBannedPrompt(doomed.size()),
+        () -> finishRemoval(player, service.removeAll(doomed), false));
   }
 
   private void askPurge(Player player, String name) {
@@ -825,8 +808,8 @@ final class LockCommands {
                   LockRules.purge(service.book().all(), owner -> owner.equals(target.id()));
               ask(
                   player,
-                  doomed.size() + " locks belong to " + target.name() + ".",
-                  () -> finishRemoval(player, service.removeAll(doomed), "Removed"));
+                  TownsCopy.adminLockPurgePrompt(doomed.size(), target.name()),
+                  () -> finishRemoval(player, service.removeAll(doomed), false));
             });
   }
 
@@ -836,14 +819,14 @@ final class LockCommands {
     }
     var lock = covered(block);
     if (lock == null) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "That is not locked."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.adminLockRemoveNotLocked()));
       return;
     }
     var found = lock;
     ask(
         player,
-        "Remove the lock at " + found.blocks() + ".",
-        () -> finishRemoval(player, service.removeAll(List.of(found)), "Removed"));
+        TownsCopy.adminLockRemovePrompt(found.blocks()),
+        () -> finishRemoval(player, service.removeAll(List.of(found)), false));
   }
 
   private void askOwner(Player player, Block block, String name) {
@@ -859,14 +842,15 @@ final class LockCommands {
             target ->
                 ask(
                     player,
-                    "Give this lock to " + target.name() + ".",
+                    TownsCopy.adminLockOwnerPrompt(target.name()),
                     () ->
                         report(
                             player,
                             service.forceOwner(at, target.id()),
                             lock ->
                                 Notices.success(
-                                    Notices.LOCKS, target.name() + " now owns this lock."))));
+                                    Notices.LOCKS,
+                                    TownsCopy.adminLockOwnerChanged(target.name())))));
   }
 
   private void find(Player player, String name) {
@@ -889,15 +873,15 @@ final class LockCommands {
                   Notices.info(
                       Notices.LOCKS,
                       lines.isEmpty()
-                          ? target.name() + " has no locks."
-                          : target.name() + " has " + lines.size() + " locks: " + lines));
+                          ? TownsCopy.adminLockFindNone(target.name())
+                          : TownsCopy.adminLockFindList(target.name(), lines.size(), lines)));
             });
   }
 
   private void confirm(Player player) {
     var pending = confirming.remove(player.getUniqueId());
     if (pending == null || service.now().isAfter(pending.until())) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "Nothing is waiting to be confirmed."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.adminLockConfirmNone()));
       return;
     }
     pending.action().run();
@@ -905,18 +889,23 @@ final class LockCommands {
 
   private void ask(Player player, String what, Runnable action) {
     confirming.put(player.getUniqueId(), new Pending(service.now().plusSeconds(30), action));
-    player.sendMessage(Notices.info(Notices.LOCKS, what + " Run /lock admin confirm."));
+    player.sendMessage(Notices.info(Notices.LOCKS, TownsCopy.adminLockConfirmPrompt(what)));
   }
 
-  private void finishRemoval(Player player, List<Change<Lock>> removed, String verb) {
-    player.sendMessage(Notices.success(Notices.LOCKS, verb + " " + removed.size() + " locks."));
+  private void finishRemoval(Player player, List<Change<Lock>> removed, boolean expired) {
+    player.sendMessage(
+        Notices.success(
+            Notices.LOCKS,
+            expired
+                ? TownsCopy.adminLockExpiredDone(removed.size())
+                : TownsCopy.adminLockRemovedDone(removed.size())));
   }
 
   private boolean admin(Player player) {
     if (player.hasPermission(TownsPermissions.ADMIN) || Guard.actor(player).bypass()) {
       return true;
     }
-    player.sendMessage(Notices.error(Notices.LOCKS, "You cannot administer locks."));
+    player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.adminLockNoPermission()));
     return false;
   }
 
@@ -934,9 +923,7 @@ final class LockCommands {
                       (ok, failure) -> {
                         if (failure != null) {
                           player.sendMessage(
-                              Notices.error(
-                                  Notices.LOCKS,
-                                  "That could not be saved, so it was undone. Try again."));
+                              Notices.error(Notices.LOCKS, TownsCopy.commonSaveFailed()));
                         }
                       },
                       parts.runtime().scheduler().mainThread());

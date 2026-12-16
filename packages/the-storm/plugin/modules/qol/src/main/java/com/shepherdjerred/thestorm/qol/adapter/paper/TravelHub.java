@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.travel.HubPoint;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelDestination;
@@ -201,7 +202,7 @@ final class TravelHub implements Listener {
     var server = context.plugin().getServer();
     var target = "multiverse-core:" + label;
     if (server.getCommandMap().getCommand(target) == null) {
-      sender.sendMessage(Messages.error("Multiverse-Core is not available."));
+      sender.sendMessage(Messages.error(QolCopy.travelErrorMultiverseUnavailable()));
       return 0;
     }
     var line = arguments.isBlank() ? target : target + " " + arguments;
@@ -223,14 +224,14 @@ final class TravelHub implements Listener {
     if (sender instanceof Player player) {
       player.showDialog(dialog);
     } else {
-      sender.sendMessage(Messages.error("Only players can do that."));
+      sender.sendMessage(Messages.error(QolCopy.commandPlayersOnly()));
     }
     return Command.SINGLE_SUCCESS;
   }
 
   private int travelTo(CommandSender sender, String rawTarget) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Messages.error("Only players can do that."));
+      sender.sendMessage(Messages.error(QolCopy.commandPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var trimmed = rawTarget.strip();
@@ -245,13 +246,7 @@ final class TravelHub implements Listener {
     }
     var available =
         config.destinations().stream().map(TravelDestination::id).collect(Collectors.joining(", "));
-    player.sendMessage(
-        Messages.error(
-            "Unknown world \""
-                + trimmed
-                + "\". Available worlds: "
-                + available
-                + " (or /spawn for Spawn)."));
+    player.sendMessage(Messages.error(QolCopy.travelErrorUnknownWorld(trimmed, available)));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -338,8 +333,7 @@ final class TravelHub implements Listener {
       return;
     }
     if (sealed.isSealed(player.getWorld())) {
-      player.sendMessage(
-          Messages.outOfSealed("You can't travel out of this world.", exits, player));
+      player.sendMessage(Messages.outOfSealed(QolCopy.travelErrorSealedOrigin(), exits, player));
       return;
     }
     var world = loaded(context, destination.world());
@@ -397,21 +391,20 @@ final class TravelHub implements Listener {
         factory
             .empty()
             .base(
-                DialogBase.builder(Component.text("Travel"))
+                DialogBase.builder(Component.text(QolCopy.travelDialogTitle()))
                     .canCloseWithEscape(true)
                     .pause(false)
                     .body(
                         List.of(
                             DialogBody.plainMessage(
-                                Component.text(
-                                    primary
-                                        + " is where most survival happens. /spawn always"
-                                        + " brings you back to the main spawn."))))
+                                Component.text(QolCopy.travelDialogBody(primary)))))
                     .build())
             .type(
                 DialogType.multiAction(buttons)
                     .columns(2)
-                    .exitAction(ActionButton.builder(Component.text("Stay")).build())
+                    .exitAction(
+                        ActionButton.builder(Component.text(QolCopy.travelDialogExitButton()))
+                            .build())
                     .build()));
   }
 

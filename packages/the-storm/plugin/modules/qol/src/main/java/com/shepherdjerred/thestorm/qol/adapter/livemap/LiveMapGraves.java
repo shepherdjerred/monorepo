@@ -6,6 +6,7 @@ import com.google.common.html.HtmlEscapers;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.grave.Grave;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy;
 import de.bluecolored.bluemap.api.BlueMapAPI;
@@ -69,7 +70,11 @@ public final class LiveMapGraves {
             api.getWorld(world)
                 .ifPresent(blue -> {
                   for (var map : blue.getMaps()) {
-                    var set = MarkerSet.builder().label("Graves").toggleable(true).build();
+                    var set =
+                        MarkerSet.builder()
+                            .label(QolCopy.livemapGraveSet())
+                            .toggleable(true)
+                            .build();
                     byWorld
                         .getOrDefault(world.getName(), java.util.List.of())
                         .forEach(grave -> add(set, grave));
@@ -85,7 +90,7 @@ public final class LiveMapGraves {
 
   private static void add(MarkerSet set, Grave grave) {
     var pos = grave.pos();
-    var label = grave.ownerName() + "'s grave · " + pos.describe();
+    var label = QolCopy.livemapGraveMarker(grave.ownerName(), pos.describe());
     set.put(
         grave.id().toString(),
         POIMarker.builder()

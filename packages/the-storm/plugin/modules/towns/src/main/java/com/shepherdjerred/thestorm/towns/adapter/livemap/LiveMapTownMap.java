@@ -4,6 +4,7 @@ import com.flowpowered.math.vector.Vector2d;
 import com.google.common.html.HtmlEscapers;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.towns.app.TownMap;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.map.Outline;
 import de.bluecolored.bluemap.api.BlueMapAPI;
 import de.bluecolored.bluemap.api.BlueMapMap;
@@ -27,9 +28,9 @@ import org.jspecify.annotations.Nullable;
 public final class LiveMapTownMap implements TownMap {
 
   private static final String SET_ID = "thestorm-towns";
-  private static final String SET_LABEL = "Towns";
+  private static final String SET_LABEL = TownsCopy.mapSetTowns();
   private static final String CAMP_SET_ID = "thestorm-camps";
-  private static final String CAMP_SET_LABEL = "Camps";
+  private static final String CAMP_SET_LABEL = TownsCopy.mapSetCamps();
   private static final String HERITAGE_SET_ID = "thestorm-heritage";
 
   /** Where the flat markers are drawn; BlueMap draws them over the terrain. */
@@ -147,9 +148,11 @@ public final class LiveMapTownMap implements TownMap {
         + statsLink(residents.mayor())
         + "</p>"
         + "<p>Residents: "
-        + (others.isEmpty() ? "None" : others)
+        + (others.isEmpty() ? TownsCopy.mapTownDetailsResidentsNone() : others)
         + "</p>"
-        + "<a href=\"https://ts-mc.net/forums/\">The Storm forums</a>";
+        + "<a href=\"https://ts-mc.net/forums/\">"
+        + TownsCopy.mapTownDetailsForums()
+        + "</a>";
   }
 
   private static String statsLink(TownMap.Resident resident) {
@@ -178,7 +181,7 @@ public final class LiveMapTownMap implements TownMap {
                             HERITAGE_SET_ID,
                             id ->
                                 MarkerSet.builder()
-                                    .label("Heritage sites")
+                                    .label(TownsCopy.mapSetHeritage())
                                     .toggleable(true)
                                     .build())
                     : markers(map);

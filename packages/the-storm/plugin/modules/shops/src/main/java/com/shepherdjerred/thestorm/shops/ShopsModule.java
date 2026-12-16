@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import java.time.Duration;
@@ -59,7 +60,11 @@ public final class ShopsModule implements StormModule {
         .provide(com.shepherdjerred.thestorm.shops.app.ShopSignals.class, store.signals());
     var registry = ShopRegistry.loading();
     liveMap =
-        LiveMapPoints.start(context, "thestorm-shops", "Shops", () -> mapShops(context, registry));
+        LiveMapPoints.start(
+            context,
+            "thestorm-shops",
+            ShopsCopy.livemapMarkerSetLabel(),
+            () -> mapShops(context, registry));
     context
         .services()
         .require(com.shepherdjerred.thestorm.core.capture.CaptureInspection.class)
@@ -153,7 +158,7 @@ public final class ShopsModule implements StormModule {
   private static void closeInterrupted(
       ModuleContext context, ShopRegistry registry, List<Long> ids) {
     for (var id : ids) {
-      registry.retainClosure(id, "historical import needs staff reconciliation");
+      registry.retainClosure(id, ShopsCopy.closedHistoricalInterrupted());
       context.logger().error("Historical shop {} has an interrupted import; it remains closed", id);
     }
   }
@@ -170,7 +175,7 @@ public final class ShopsModule implements StormModule {
       var item = shop.item().orElseThrow();
       var label =
           item.bundleDeal()
-              ? "Bundle deal"
+              ? ShopsCopy.signBundleDeal()
               : com.shepherdjerred.thestorm.shops.domain.sign.ItemNames.signLabel(
                   item.material(), item.special());
       points.add(

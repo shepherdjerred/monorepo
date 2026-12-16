@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.shops.app.Customer;
 import com.shepherdjerred.thestorm.shops.app.Holdings;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.TradeOutcome;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.config.ChestShopSettings;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
@@ -80,7 +81,7 @@ final class ShopClickListener implements Listener {
     var player = event.getPlayer();
     if (settings.shopsDisabledIn(block.getWorld().getName())) {
       event.setCancelled(true);
-      player.sendMessage(Replies.error("Shops are not used in this world."));
+      player.sendMessage(Replies.error(ShopsCopy.errorWorldDisabled()));
       return;
     }
     var found = shop.orElseThrow();
@@ -105,16 +106,13 @@ final class ShopClickListener implements Listener {
   private void pending(PlayerInteractEvent event, Block block) {
     if (!blocks.isPendingShopSign(block)) return;
     event.setCancelled(true);
-    event
-        .getPlayer()
-        .sendMessage(
-            Replies.info("This shop needs its owner or item identified before it can trade."));
+    event.getPlayer().sendMessage(Replies.info(ShopsCopy.clickPendingShop()));
   }
 
   static void loading(PlayerInteractEvent event, ShopBlocks blocks, Block block) {
     if (blocks.isPendingShopSign(block)) {
       event.setCancelled(true);
-      event.getPlayer().sendMessage(Replies.info("Shops are loading. Please try again shortly."));
+      event.getPlayer().sendMessage(Replies.info(ShopsCopy.clickLoading()));
     }
   }
 
@@ -133,11 +131,11 @@ final class ShopClickListener implements Listener {
     if (shop.item().isEmpty()) {
       var hand = player.getInventory().getItemInMainHand();
       if (hand.getType().isAir()) {
-        player.sendMessage(Replies.info("Right-click the sign holding the item this shop trades."));
+        player.sendMessage(Replies.info(ShopsCopy.clickHoldItemPrompt()));
         return;
       }
       if (FieldGuideItems.isGuide(hand)) {
-        player.sendMessage(Replies.error("Field guides are personal reading copies."));
+        player.sendMessage(Replies.error(ShopsCopy.clickFieldGuide()));
         return;
       }
       if (shop.isAdmin() && ItemTemplates.holdsItems(hand)) {
@@ -148,7 +146,7 @@ final class ShopClickListener implements Listener {
         case Result.Ok<SignShop, CreationProblem>(var updated) -> {
           blocks.rewrite(block, updated, updated.lines(settings.adminShopLabel()));
           player.sendMessage(
-              Replies.success("This shop now trades " + name(updated.item().orElseThrow()) + "."));
+              Replies.success(ShopsCopy.clickItemSet(name(updated.item().orElseThrow()))));
         }
         case Result.Err<SignShop, CreationProblem>(var problem) ->
             player.sendMessage(Replies.error(problem.describe()));
@@ -158,14 +156,7 @@ final class ShopClickListener implements Listener {
     var item = shop.item().orElseThrow();
     var stock = containerHoldings(shop, item).stockpile();
     player.sendMessage(
-        Replies.info(
-            "Your shop holds "
-                + stock.count()
-                + " "
-                + name(item)
-                + " with room for "
-                + stock.space()
-                + " more."));
+        Replies.info(ShopsCopy.clickStockStatus(stock.count(), name(item), stock.space())));
   }
 
   private void trade(Player player, SignShop shop, Direction direction, boolean tradingOwnStock) {
@@ -177,14 +168,18 @@ final class ShopClickListener implements Listener {
     var item = shop.item().orElseThrow();
     var action = direction == Direction.BUY ? "buy" : "sell";
     if (!ShopMaterialAccess.may(player, action, item.material())) {
-      player.sendMessage(Replies.error("You cannot " + action + " that item here."));
+      player.sendMessage(
+          Replies.error(
+              direction == Direction.BUY
+                  ? ShopsCopy.clickCannotBuyItem()
+                  : ShopsCopy.clickCannotSellItem()));
       return;
     }
     if (item.bundleDeal()
         && templates.bundleItems(item).stream()
             .anyMatch(part ->
                 !ShopMaterialAccess.may(player, action, ItemTemplates.key(part.getType())))) {
-      player.sendMessage(Replies.error("You cannot trade an item in this bundle here."));
+      player.sendMessage(Replies.error(ShopsCopy.clickCannotTradeBundleItem()));
       return;
     }
     var visit =
@@ -251,10 +246,12 @@ final class ShopClickListener implements Listener {
 
   private String shopName(SignShop shop) {
     return switch (shop.owner()) {
-      case ShopOwner.Player(_, var name) -> name + "'s shop";
-      case ShopOwner.Town(_, var name) -> name + "'s shop";
+      case ShopOwner.Player(_, var name) -> ShopsCopy.clickOwnerShopName(name);
+      case ShopOwner.Town(_, var name) -> ShopsCopy.clickOwnerShopName(name);
       case ShopOwner.Admin(var finite) ->
-          finite ? "a historic shop" : "the " + settings.adminShopLabel();
+          finite
+              ? ShopsCopy.clickHistoricShopName()
+              : ShopsCopy.clickAdminShopName(settings.adminShopLabel());
     };
   }
 

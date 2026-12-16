@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore.KnownPlayer;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.home.Home;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeError;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeRules;
@@ -63,11 +64,7 @@ final class SharedHomes {
                 .executes(context ->
                     Cmd.asPlayer(
                         context,
-                        player ->
-                            Say.error(
-                                player,
-                                Say.HOMES,
-                                "Use /home share <name> on or /home share <name> off.")))
+                        player -> Say.error(player, Say.HOMES, EssentialsCopy.sharedHomeUsage())))
                 .then(literal("on").executes(context -> share(context, true)))
                 .then(literal("off").executes(context -> share(context, false))));
   }
@@ -187,7 +184,7 @@ final class SharedHomes {
 
   private void share(Player player, PlaceName name, boolean on) {
     if (!HomeRules.shareable(name)) {
-      Say.error(player, Say.HOMES, "Your bed can't be shared.");
+      Say.error(player, Say.HOMES, EssentialsCopy.sharedHomeBedNotShareable());
       return;
     }
     runtime.onMainCommand(
@@ -196,26 +193,17 @@ final class SharedHomes {
         player,
         changed -> {
           if (!changed) {
-            Say.error(player, Say.HOMES, "You have no home called " + name + ".");
+            Say.error(player, Say.HOMES, EssentialsCopy.homeNotFoundSimple(name));
           } else if (on) {
-            Say.success(
-                player,
-                Say.HOMES,
-                "Shared home "
-                    + name
-                    + ". Friends can visit it with /home "
-                    + player.getName()
-                    + " "
-                    + name
-                    + ".");
+            Say.success(player, Say.HOMES, EssentialsCopy.sharedHomeShared(name, player.getName()));
           } else {
-            Say.success(player, Say.HOMES, "Home " + name + " is no longer shared.");
+            Say.success(player, Say.HOMES, EssentialsCopy.sharedHomeUnshared(name));
           }
         });
   }
 
   private void list(Player viewer, String ownerName) {
-    var owner = friendOwner(viewer, ownerName, "Use /homes to list your own homes.");
+    var owner = friendOwner(viewer, ownerName, EssentialsCopy.sharedHomeListSelfError());
     if (owner.isEmpty()) {
       return;
     }
@@ -229,19 +217,14 @@ final class SharedHomes {
             return;
           }
           if (!stillFriends(viewer.getUniqueId(), friend.uuid()) || shared.isEmpty()) {
-            Say.info(viewer, Say.HOMES, friend.name() + " has no homes shared with you.");
+            Say.info(viewer, Say.HOMES, EssentialsCopy.sharedHomeNoneWithViewer(friend.name()));
             return;
           }
           var names = shared.stream().map(home -> home.name().value()).toList();
           Say.info(
               viewer,
               Say.HOMES,
-              friend.name()
-                  + "'s shared homes: "
-                  + String.join(", ", names)
-                  + ". Visit one with /home "
-                  + friend.name()
-                  + " <name>.");
+              EssentialsCopy.sharedHomeList(friend.name(), String.join(", ", names)));
         });
   }
 
@@ -250,7 +233,7 @@ final class SharedHomes {
   }
 
   private void visit(Player visitor, String ownerName, PlaceName name) {
-    var owner = friendOwner(visitor, ownerName, "Use /home <name> to go to your own homes.");
+    var owner = friendOwner(visitor, ownerName, EssentialsCopy.sharedHomeVisitSelfError());
     if (owner.isEmpty()) {
       return;
     }
@@ -264,7 +247,7 @@ final class SharedHomes {
             return;
           }
           if (!stillFriends(visitor.getUniqueId(), friend.uuid())) {
-            Say.error(visitor, Say.HOMES, "You are not friends with " + friend.name() + ".");
+            Say.error(visitor, Say.HOMES, EssentialsCopy.sharedHomeNotFriends(friend.name()));
             return;
           }
           switch (HomeRules.resolveShared(shared, name)) {
@@ -278,7 +261,8 @@ final class SharedHomes {
   private void go(Player visitor, KnownPlayer owner, Home home) {
     var location = Positions.toLocation(runtime.server(), home.position());
     if (location.isEmpty()) {
-      Say.error(visitor, Say.TELEPORT, "The world " + home.position().world() + " is not loaded.");
+      Say.error(
+          visitor, Say.TELEPORT, EssentialsCopy.teleportWorldNotLoaded(home.position().world()));
       return;
     }
     var visit =
@@ -288,7 +272,9 @@ final class SharedHomes {
     flow.start(
         Ticket.visiting(
             visitor,
-            Destination.fixed(location.orElseThrow(), owner.name() + "'s home " + home.name()),
+            Destination.fixed(
+                location.orElseThrow(),
+                EssentialsCopy.sharedHomeVisitDescription(owner.name(), home.name())),
             visit));
   }
 
@@ -298,12 +284,12 @@ final class SharedHomes {
    */
   private Optional<KnownPlayer> friendOwner(Player viewer, String ownerName, String yourself) {
     if (friends().isEmpty()) {
-      Say.error(viewer, Say.HOMES, "Friends are switched off, so shared homes can't be visited.");
+      Say.error(viewer, Say.HOMES, EssentialsCopy.sharedHomeFriendsDisabled());
       return Optional.empty();
     }
     var found = players.find(ownerName);
     if (found.isEmpty()) {
-      Say.error(viewer, Say.HOMES, "No player called " + ownerName + " has joined.");
+      Say.error(viewer, Say.HOMES, EssentialsCopy.sharedHomeUnknownPlayer(ownerName));
       return Optional.empty();
     }
     var owner = found.orElseThrow();
@@ -312,7 +298,7 @@ final class SharedHomes {
       return Optional.empty();
     }
     if (!stillFriends(viewer.getUniqueId(), owner.uuid())) {
-      Say.error(viewer, Say.HOMES, "You are not friends with " + owner.name() + ".");
+      Say.error(viewer, Say.HOMES, EssentialsCopy.sharedHomeNotFriends(owner.name()));
       return Optional.empty();
     }
     return found;
@@ -324,13 +310,10 @@ final class SharedHomes {
 
   private static String describe(String owner, HomeError error) {
     return switch (error) {
-      case HomeError.NoHomes() -> owner + " has no homes shared with you.";
+      case HomeError.NoHomes() -> EssentialsCopy.sharedHomeNoneWithViewer(owner);
       case HomeError.NotFound(var name, var available) ->
-          owner
-              + " has no shared home called "
-              + name
-              + ". Shared with you: "
-              + String.join(", ", available.stream().map(PlaceName::value).toList());
+          EssentialsCopy.sharedHomeNotFoundWithList(
+              owner, name, String.join(", ", available.stream().map(PlaceName::value).toList()));
       case HomeError.LimitReached(var _), HomeError.Ambiguous(var _) ->
           throw new IllegalStateException("A shared home lookup cannot produce " + error);
     };

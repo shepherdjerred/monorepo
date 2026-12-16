@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -40,7 +41,7 @@ final class ArrivalDialog {
       buttons.add(
           ActionButton.create(
               Component.text(label(biome)),
-              Component.text("Find a safe spot in " + label(biome)),
+              Component.text(QolCopy.arrivalBiomeTooltip(label(biome))),
               150,
               DialogAction.customClick(
                   (view, audience) -> {
@@ -56,18 +57,20 @@ final class ArrivalDialog {
             factory
                 .empty()
                 .base(
-                    DialogBase.builder(Component.text("Pick a Biome"))
+                    DialogBase.builder(Component.text(QolCopy.arrivalPickerTitle()))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .build())
                 .type(
                     DialogType.multiAction(buttons)
                         .columns(2)
-                        .exitAction(ActionButton.builder(Component.text("Close")).build())
+                        .exitAction(
+                            ActionButton.builder(Component.text(QolCopy.arrivalPickerClose()))
+                                .build())
                         .build()));
-    var explore = ActionButton.builder(Component.text("Explore Spawn")).build();
+    var explore = ActionButton.builder(Component.text(QolCopy.arrivalExitButton())).build();
     var pick =
-        ActionButton.builder(Component.text("Pick a Biome"))
+        ActionButton.builder(Component.text(QolCopy.arrivalPickerTitle()))
             .action(
                 DialogAction.customClick(
                     (view, audience) -> {
@@ -80,14 +83,11 @@ final class ArrivalDialog {
             factory
                 .empty()
                 .base(
-                    DialogBase.builder(Component.text("Welcome to The Storm"))
+                    DialogBase.builder(Component.text(QolCopy.arrivalTitle()))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .body(
-                            List.of(
-                                DialogBody.plainMessage(
-                                    Component.text(
-                                        "Your Travel Compass opens the biome picker later."))))
+                            List.of(DialogBody.plainMessage(Component.text(QolCopy.arrivalBody()))))
                         .build())
                 .type(DialogType.multiAction(List.of(explore, pick)).columns(2).build()));
   }

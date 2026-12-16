@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.config.EssentialsConfig;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -92,8 +93,7 @@ final class SpawnPreparation implements Listener {
     if (!ready.get()) {
       event.disallow(
           AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-          net.kyori.adventure.text.Component.text(
-              "The Storm is preparing spawn. Please reconnect shortly."));
+          net.kyori.adventure.text.Component.text(EssentialsCopy.spawnPreparingKick()));
     }
   }
 }

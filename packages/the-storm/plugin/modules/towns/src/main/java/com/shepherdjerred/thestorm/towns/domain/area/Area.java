@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.domain.area;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
@@ -34,9 +35,9 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
 
   /** Every unowned position is the same wilderness. */
   public static final Area WILDERNESS =
-      new Area(Kind.WILDERNESS, "wilderness", "Wilderness", Optional.empty());
+      new Area(Kind.WILDERNESS, "wilderness", TownsCopy.areaWilderness(), Optional.empty());
 
-  static final String SAFE_ZONE = "safe zone";
+  static final String SAFE_ZONE = TownsCopy.areaSafeZone();
 
   /** The admin region that is the server spawn when no heritage site covers it. */
   static final String SPAWN_REGION = "spawn";
@@ -104,8 +105,8 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
    */
   public String label() {
     return switch (kind) {
-      case TOWN -> name + " (town)";
-      case CAMP -> name + "'s camp";
+      case TOWN -> TownsCopy.areaLabelTown(name);
+      case CAMP -> TownsCopy.areaLabelCamp(name);
       case SPAWN, REGION, PARCEL, HERITAGE, WILDERNESS -> name;
     };
   }
@@ -113,13 +114,13 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
   /** A one- or two-word description, for a title's subtitle when there is no tag. */
   String noun() {
     return switch (kind) {
-      case SPAWN -> "Server spawn";
-      case TOWN -> "Town";
-      case CAMP -> "Camp";
-      case REGION -> "Protected area";
-      case PARCEL -> "Plot";
-      case HERITAGE -> "Heritage site";
-      case WILDERNESS -> "Unclaimed land";
+      case SPAWN -> TownsCopy.areaNounSpawn();
+      case TOWN -> TownsCopy.areaNounTown();
+      case CAMP -> TownsCopy.areaNounCamp();
+      case REGION -> TownsCopy.areaNounRegion();
+      case PARCEL -> TownsCopy.areaNounParcel();
+      case HERITAGE -> TownsCopy.areaNounHeritage();
+      case WILDERNESS -> TownsCopy.areaNounWilderness();
     };
   }
 

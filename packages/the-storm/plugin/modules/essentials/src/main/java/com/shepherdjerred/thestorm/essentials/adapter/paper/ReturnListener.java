@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqReturnCharges;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -113,8 +114,7 @@ final class ReturnListener implements Listener {
           .show(
               player,
               Source.INVENTORY,
-              Component.text(
-                  "Your inventory is full, so " + ReturnToken.NAME + " was dropped at your feet."));
+              Component.text(EssentialsCopy.returnTokenDroppedInventoryFull(ReturnToken.NAME)));
     }
   }
 
@@ -127,16 +127,17 @@ final class ReturnListener implements Listener {
     var item = event.getItem();
     if (item == null) return;
     if (!ReturnToken.ownedBy(item, player.getUniqueId())) {
-      Say.error(player, Say.TELEPORT, "This Return to Death Point belongs to someone else.");
+      Say.error(player, Say.TELEPORT, EssentialsCopy.returnTokenNotYours());
       return;
     }
     var destination = ReturnToken.destination(runtime.server(), item);
     if (destination.isEmpty()) {
-      Say.error(player, Say.TELEPORT, "That return has no destination.");
+      Say.error(player, Say.TELEPORT, EssentialsCopy.returnTokenNoDestination());
       return;
     }
     var target = destination.orElseThrow();
-    travel.complimentary(player, "where you died", () -> prepareReturn(player, target));
+    travel.complimentary(
+        player, EssentialsCopy.teleportDestinationDeath(), () -> prepareReturn(player, target));
   }
 
   private CompletableFuture<Result<TeleportTravel.Landing, Component>> prepareReturn(
@@ -148,7 +149,7 @@ final class ReturnListener implements Listener {
     }
     var world = target.getWorld();
     if (world == null) {
-      ready.complete(Result.err(Component.text("That return has no destination.")));
+      ready.complete(Result.err(Component.text(EssentialsCopy.returnTokenNoDestination())));
       return ready;
     }
     runtime.onMain(
@@ -156,22 +157,22 @@ final class ReturnListener implements Listener {
         "loading the return destination",
         chunk -> ready.complete(returnLanding(player, target)),
         failure ->
-            ready.complete(Result.err(Component.text("Couldn't load where you died. Try again."))));
+            ready.complete(Result.err(Component.text(EssentialsCopy.returnTokenLoadFailed()))));
     return ready;
   }
 
   private Result<TeleportTravel.Landing, Component> returnLanding(Player player, Location target) {
     if (!player.isOnline()) {
-      return Result.err(Component.text("You left before the return."));
+      return Result.err(Component.text(EssentialsCopy.returnTokenLeftBeforeReturn()));
     }
     var safe = SafeLocations.nearestSafe(target);
     if (safe.isEmpty()) {
-      return Result.err(Component.text("Couldn't find a safe spot. Try again."));
+      return Result.err(Component.text(EssentialsCopy.returnTokenNoSafeSpot()));
     }
     var spot = safe.orElseThrow();
     var world = spot.getWorld();
     if (world == null) {
-      return Result.err(Component.text("That return has no destination."));
+      return Result.err(Component.text(EssentialsCopy.returnTokenNoDestination()));
     }
     var tickets = context.services().require(ChunkTickets.class);
     var chunkX = spot.getBlockX() >> 4;

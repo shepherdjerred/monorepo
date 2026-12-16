@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.List;
 import java.util.Locale;
@@ -36,7 +37,7 @@ final class PlayerUtilityCommands {
 
   private static final int SEA_LEVEL = 63;
   private static final int TRASH_SLOTS = 27;
-  private static final Component TRASH_TITLE = Component.text("Trash — items are deleted on close");
+  private static final Component TRASH_TITLE = Component.text(EssentialsCopy.utilityTrashTitle());
 
   private final Server server;
   private final SealedWorlds sealed;
@@ -59,7 +60,7 @@ final class PlayerUtilityCommands {
         commands,
         new TargetCommand(
             "ping",
-            "Check connection latency",
+            EssentialsCopy.utilityPingDescription(),
             List.of(),
             EssentialsPermissions.PING,
             EssentialsPermissions.PING_OTHERS,
@@ -69,7 +70,7 @@ final class PlayerUtilityCommands {
         commands,
         new TargetCommand(
             "playtime",
-            "Check total playtime",
+            EssentialsCopy.utilityPlaytimeDescription(),
             List.of(),
             EssentialsPermissions.PLAYTIME,
             EssentialsPermissions.PLAYTIME_OTHERS,
@@ -79,7 +80,7 @@ final class PlayerUtilityCommands {
         commands,
         new TargetCommand(
             "getpos",
-            "Show current world and coordinates",
+            EssentialsCopy.utilityGetposDescription(),
             List.of("coords", "whereami"),
             EssentialsPermissions.GETPOS,
             EssentialsPermissions.GETPOS_OTHERS,
@@ -123,7 +124,9 @@ final class PlayerUtilityCommands {
 
   private int runOnSelf(CommandSender sender, BiConsumer<CommandSender, Player> action) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(HouseStyle.error("The Storm", Component.text("Specify a player name.")));
+      sender.sendMessage(
+          HouseStyle.error(
+              EssentialsCopy.labelStorm(), Component.text(EssentialsCopy.utilitySpecifyPlayer())));
       return Command.SINGLE_SUCCESS;
     }
     action.accept(sender, player);
@@ -136,7 +139,8 @@ final class PlayerUtilityCommands {
     if (target == null) {
       sender.sendMessage(
           HouseStyle.error(
-              "The Storm", Component.text("No online player named " + targetName + ".")));
+              EssentialsCopy.labelStorm(),
+              Component.text(EssentialsCopy.utilityPlayerOffline(targetName))));
       return Command.SINGLE_SUCCESS;
     }
     action.accept(sender, target);
@@ -147,13 +151,13 @@ final class PlayerUtilityCommands {
     var ping = target.getPing();
     var body =
         target.equals(sender)
-            ? Component.text("Your ping is ", NamedTextColor.GRAY)
-                .append(Component.text(ping + " ms", HouseStyle.BRAND))
+            ? Component.text(EssentialsCopy.utilityPingSelf(), NamedTextColor.GRAY)
+                .append(Component.text(EssentialsCopy.utilityPingMs(ping), HouseStyle.BRAND))
                 .append(Component.text(".", NamedTextColor.GRAY))
-            : Component.text(target.getName() + "'s ping is ", NamedTextColor.GRAY)
-                .append(Component.text(ping + " ms", HouseStyle.BRAND))
+            : Component.text(EssentialsCopy.utilityPingOther(target.getName()), NamedTextColor.GRAY)
+                .append(Component.text(EssentialsCopy.utilityPingMs(ping), HouseStyle.BRAND))
                 .append(Component.text(".", NamedTextColor.GRAY));
-    sender.sendMessage(HouseStyle.info("Ping", body));
+    sender.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelPing(), body));
   }
 
   private void sendPlaytime(CommandSender sender, Player target) {
@@ -161,11 +165,12 @@ final class PlayerUtilityCommands {
     var formatted = formatDuration(seconds);
     var body =
         target.equals(sender)
-            ? Component.text("Your playtime: ", NamedTextColor.GRAY)
+            ? Component.text(EssentialsCopy.utilityPlaytimeSelf(), NamedTextColor.GRAY)
                 .append(Component.text(formatted, HouseStyle.BRAND))
-            : Component.text(target.getName() + "'s playtime: ", NamedTextColor.GRAY)
+            : Component.text(
+                    EssentialsCopy.utilityPlaytimeOther(target.getName()), NamedTextColor.GRAY)
                 .append(Component.text(formatted, HouseStyle.BRAND));
-    sender.sendMessage(HouseStyle.info("Playtime", body));
+    sender.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelPlaytime(), body));
   }
 
   private void sendPosition(CommandSender sender, Player target) {
@@ -177,18 +182,19 @@ final class PlayerUtilityCommands {
     var body =
         Component.text(prefix + world + ": ", NamedTextColor.GRAY)
             .append(Component.text(coords, HouseStyle.BRAND))
-            .append(Component.text(" (facing " + facing + ")", NamedTextColor.GRAY));
-    sender.sendMessage(HouseStyle.info("Location", body));
+            .append(
+                Component.text(EssentialsCopy.utilityLocationFacing(facing), NamedTextColor.GRAY));
+    sender.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelLocation(), body));
   }
 
   private void sendCompass(Player player) {
     var facing = player.getFacing().name().toLowerCase(Locale.ROOT);
     int yaw = Math.round(player.getYaw());
     var body =
-        Component.text("Facing ", NamedTextColor.GRAY)
+        Component.text(EssentialsCopy.utilityCompassFacing(), NamedTextColor.GRAY)
             .append(Component.text(facing, HouseStyle.BRAND))
-            .append(Component.text(" (yaw " + yaw + "°)", NamedTextColor.GRAY));
-    player.sendMessage(HouseStyle.info("Compass", body));
+            .append(Component.text(EssentialsCopy.utilityCompassYaw(yaw), NamedTextColor.GRAY));
+    player.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelCompass(), body));
   }
 
   private void sendDepth(Player player) {
@@ -197,20 +203,24 @@ final class PlayerUtilityCommands {
     int offset = y - SEA_LEVEL;
     String seaText =
         offset == 0
-            ? "at sea level"
-            : offset > 0 ? offset + " above sea level" : Math.abs(offset) + " below sea level";
+            ? EssentialsCopy.utilityDepthAtSea()
+            : offset > 0
+                ? EssentialsCopy.utilityDepthAboveSea(offset)
+                : EssentialsCopy.utilityDepthBelowSea(Math.abs(offset));
     var body =
         Component.text("Y=" + y, HouseStyle.BRAND)
             .append(
                 Component.text(
-                    " (" + seaText + "; world floor Y=" + minHeight + ")", NamedTextColor.GRAY));
-    player.sendMessage(HouseStyle.info("Depth", body));
+                    EssentialsCopy.utilityDepthDetails(seaText, minHeight), NamedTextColor.GRAY));
+    player.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelDepth(), body));
   }
 
   private void openTrash(Player player) {
     if (sealed.isSealed(player.getWorld())) {
       player.sendMessage(
-          HouseStyle.error("Trash", Component.text("Trash is unavailable in this world.")));
+          HouseStyle.error(
+              EssentialsCopy.utilityLabelTrash(),
+              Component.text(EssentialsCopy.utilityTrashSealed())));
       return;
     }
     player.openInventory(server.createInventory(null, TRASH_SLOTS, TRASH_TITLE));
@@ -246,11 +256,11 @@ final class PlayerUtilityCommands {
     long minutes = (clamped % 3600L) / 60L;
     long seconds = clamped % 60L;
     if (hours > 0) {
-      return hours + "h " + minutes + "m";
+      return EssentialsCopy.utilityDurationHoursMinutes(hours, minutes);
     }
     if (minutes > 0) {
-      return minutes + "m " + seconds + "s";
+      return EssentialsCopy.utilityDurationMinutesSeconds(minutes, seconds);
     }
-    return seconds + "s";
+    return EssentialsCopy.utilityDurationSeconds(seconds);
   }
 }

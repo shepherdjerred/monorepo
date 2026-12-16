@@ -4,6 +4,7 @@ import static java.time.format.DateTimeFormatter.ofPattern;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.PendingWarning;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -81,18 +82,10 @@ final class WarningDelivery implements Listener {
       Say.error(
           player,
           Say.WARNING,
-          "Staff warned you: "
-              + warning.reason()
-              + " (from "
-              + warning.actor().name()
-              + ", "
-              + WHEN.format(warning.at())
-              + ")");
+          EssentialsCopy.warningMessage(
+              warning.reason(), warning.actor().name(), WHEN.format(warning.at())));
     }
-    Say.info(
-        player,
-        Say.WARNING,
-        "Please follow the /rules. If you think this is a mistake, use /ticket to tell staff.");
+    Say.info(player, Say.WARNING, EssentialsCopy.warningRulesNotice());
     player.showTitle(title(warnings));
   }
 
@@ -101,9 +94,9 @@ final class WarningDelivery implements Listener {
     var subtitle =
         warnings.size() == 1
             ? shorten(warnings.getFirst().reason())
-            : warnings.size() + " warnings: read chat";
+            : EssentialsCopy.warningManyWarningsSubtitle(warnings.size());
     return Title.title(
-        Component.text("Staff warning", NamedTextColor.RED),
+        Component.text(EssentialsCopy.warningTitle(), NamedTextColor.RED),
         Component.text(subtitle, NamedTextColor.GOLD));
   }
 
