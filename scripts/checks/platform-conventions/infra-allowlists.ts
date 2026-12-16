@@ -15,34 +15,9 @@ export const FLAGS_MISSING_EGRESS_ALLOWLIST: readonly AllowlistEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Gate 7 (CDK8s & ArgoCD): Shrinking allowlists for PR 8, PR 11 & PR 12 cleanup
+// Gate 7 (CDK8s & ArgoCD): Shrinking allowlists for PR 8 & PR 11 cleanup
 // ---------------------------------------------------------------------------
-export const CDK8S_ARGO_AUTOMATED_ALLOWLIST: readonly AllowlistEntry[] = [
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/argo-applications/apps/mc-sandbox.ts",
-    reason:
-      "Legacy automated: {} spelling awaiting isolated PR 12 ArgoCD syncPolicy normalization",
-    owner: "ws4-pr12",
-    removalCondition:
-      "Replace automated: {} with canonical syncPolicy in PR 12",
-  },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/argo-applications/apps/storm-brain.ts",
-    reason:
-      "Legacy automated: {} spelling awaiting isolated PR 12 ArgoCD syncPolicy normalization",
-    owner: "ws4-pr12",
-    removalCondition:
-      "Replace automated: {} with canonical syncPolicy in PR 12",
-  },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/argo-applications/media/stash.ts",
-    reason:
-      "Legacy automated: {} spelling awaiting isolated PR 12 ArgoCD syncPolicy normalization",
-    owner: "ws4-pr12",
-    removalCondition:
-      "Replace automated: {} with canonical syncPolicy in PR 12",
-  },
-];
+export const CDK8S_ARGO_AUTOMATED_ALLOWLIST: readonly AllowlistEntry[] = [];
 
 export const CDK8S_RAW_RECIPE_ALLOWLIST: readonly AllowlistEntry[] = [
   {
