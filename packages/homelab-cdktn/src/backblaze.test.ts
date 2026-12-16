@@ -51,6 +51,11 @@ test("backblaze keeps the bucket, key and item addresses of its state", () => {
 test("every bucket is private, protected and expires only hidden versions", () => {
   const { resource } = backblaze();
   const buckets = resource["b2_bucket"] ?? {};
+  const hiddenDaysByBucket: Record<string, number> = {
+    seaweedfs_backups: 30,
+    velero: 1,
+    postgres_wal: 1,
+  };
   for (const key of KEYS) {
     expect(buckets[key], key).toMatchObject({
       bucket_type: "allPrivate",
@@ -59,7 +64,7 @@ test("every bucket is private, protected and expires only hidden versions", () =
         {
           file_name_prefix: "",
           days_from_starting_to_canceling_unfinished_large_files: 7,
-          days_from_hiding_to_deleting: 30,
+          days_from_hiding_to_deleting: hiddenDaysByBucket[key],
         },
       ],
     });

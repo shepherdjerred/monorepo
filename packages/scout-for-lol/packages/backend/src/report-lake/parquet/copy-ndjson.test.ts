@@ -15,8 +15,8 @@ const SummarySchema = z.object({
   intact: z.boolean(),
 });
 
-test("bounds wide JSON reads and appends lossless partitioned and folded rows", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "scout-json-copy-"));
+async function createTestDuckDbSession(prefix: string) {
+  const directory = await mkdtemp(path.join(tmpdir(), prefix));
   const instance = await DuckDBInstance.create(":memory:", {
     threads: "4",
     memory_limit: "384MB",
@@ -31,6 +31,20 @@ test("bounds wide JSON reads and appends lossless partitioned and folded rows", 
     },
     list: (values) => listValue(values),
   };
+  return {
+    directory,
+    session,
+    cleanup: async () => {
+      connection.closeSync();
+      instance.closeSync();
+      await rm(directory, { recursive: true });
+    },
+  };
+}
+
+test("bounds wide JSON reads and appends lossless partitioned and folded rows", async () => {
+  const { directory, session, cleanup } =
+    await createTestDuckDbSession("scout-json-copy-");
   try {
     const sourcePath = path.join(directory, "wide.ndjson");
     const writer = Bun.file(sourcePath).writer({ highWaterMark: 1024 * 1024 });
@@ -143,9 +157,7 @@ test("bounds wide JSON reads and appends lossless partitioned and folded rows", 
     expect(await Bun.file(badSource).text()).toBe("{broken\n");
     expect(await Bun.file(`${badSource}.parquet-batch`).exists()).toBe(false);
   } finally {
-    connection.closeSync();
-    instance.closeSync();
-    await rm(directory, { recursive: true });
+    await cleanup();
   }
 });
 
@@ -183,5 +195,43 @@ test("sizes each COPY reader from its largest complete encoded record", async ()
     expect(await Bun.file(`${sourcePath}.parquet-batch`).exists()).toBe(false);
   } finally {
     await rm(directory, { recursive: true });
+  }
+});
+
+test("copies gzip-compressed NDJSON losslessly via compressed batches", async () => {
+  const { directory, session, cleanup } =
+    await createTestDuckDbSession("scout-json-gz-");
+  try {
+    const sourcePath = path.join(directory, "wide.ndjson.gz");
+    const writer = Bun.file(sourcePath).writer({ highWaterMark: 1024 * 1024 });
+    // Two concatenated gzip members so multi-member streaming is verified.
+    const part1: string[] = [];
+    const part2: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const line = `${JSON.stringify({ i, month: (i % 4).toString(), payload: `row-${i.toString()}-${"x".repeat(4096)}` })}\n`;
+      (i < 20 ? part1 : part2).push(line);
+    }
+    await writer.write(Bun.gzipSync(Buffer.from(part1.join("")), { level: 1 }));
+    await writer.write(Bun.gzipSync(Buffer.from(part2.join("")), { level: 1 }));
+    await writer.end();
+
+    const outputDirectory = path.join(directory, "out");
+    await copyNdjsonToParquet(session, {
+      sourcePath,
+      outputDirectory,
+      columns: { i: "BIGINT", month: "VARCHAR", payload: "VARCHAR" },
+      partitionByMonth: true,
+    });
+
+    const [row] = await session.run(
+      "SELECT COUNT(*) AS count, SUM(i) AS total FROM read_parquet($1, hive_partitioning=true)",
+      [path.join(outputDirectory, "**/*.parquet")],
+    );
+    expect(row).toEqual({ count: 40n, total: 780n });
+    expect(await Bun.file(`${sourcePath}.parquet-batch.gz`).exists()).toBe(
+      false,
+    );
+  } finally {
+    await cleanup();
   }
 });

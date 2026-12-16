@@ -22,16 +22,18 @@ var settledBackupPhases = map[velerov1api.BackupPhase]bool{
 	velerov1api.BackupPhaseDeleting:         true,
 }
 
-// retainedZFSBackups names every backup whose stream must stay restorable.
+// retainedZFSBackups names every backup whose stream must stay restorable for
+// volume.
 //
 // It is the union of Velero backups that are not being deleted, backup
 // metadata still in a storage location, and every ZFSBackup snapshot and
-// parent. The backup being deleted is excluded only from the records its own
-// deletion has not removed yet. It stays retained while a ZFSBackup names it
-// as a parent, or while another backup of its schedule is unsettled and may
-// have chosen it as a parent before its ZFSBackup was deleted. An unknown
-// Velero phase counts as unsettled.
-func retainedZFSBackups(current, schedule string, backups []velerov1api.Backup, metadata []string, zfsBackups []apis.ZFSBackup) map[string]bool {
+// parent belonging to volume (or with an empty VolumeName, fail-safe). The
+// backup being deleted is excluded only from the records its own deletion has
+// not removed yet. It stays retained while a ZFSBackup for volume names it as
+// a parent, or while another backup of its schedule is unsettled and may have
+// chosen it as a parent before its ZFSBackup was deleted. An unknown Velero
+// phase counts as unsettled.
+func retainedZFSBackups(volume, current, schedule string, backups []velerov1api.Backup, metadata []string, zfsBackups []apis.ZFSBackup) map[string]bool {
 	deleting := map[string]bool{current: true}
 	retained := map[string]bool{}
 	for _, backup := range backups {
@@ -51,6 +53,9 @@ func retainedZFSBackups(current, schedule string, backups []velerov1api.Backup, 
 		}
 	}
 	for _, zfsBackup := range zfsBackups {
+		if volume != "" && zfsBackup.Spec.VolumeName != "" && zfsBackup.Spec.VolumeName != volume {
+			continue
+		}
 		if zfsBackup.Spec.SnapName != current {
 			retained[zfsBackup.Spec.SnapName] = true
 		}
@@ -62,9 +67,10 @@ func retainedZFSBackups(current, schedule string, backups []velerov1api.Backup, 
 	return retained
 }
 
-// retainedBackups reads the live retention records. The current ZFSBackup is
-// deleted first, so a backup that starts later cannot choose it as a parent.
-func (p *Plugin) retainedBackups(current, schedule string) (map[string]bool, error) {
+// retainedBackups reads the live retention records for volume. The current
+// ZFSBackup is deleted first, so a backup that starts later cannot choose it
+// as a parent.
+func (p *Plugin) retainedBackups(volume, current, schedule string) (map[string]bool, error) {
 	backups, err := velero.ListBackups()
 	if err != nil {
 		return nil, err
@@ -90,7 +96,7 @@ func (p *Plugin) retainedBackups(current, schedule string) (map[string]bool, err
 	if err != nil {
 		return nil, errors.Wrap(err, "zfs: listing ZFSBackups")
 	}
-	return retainedZFSBackups(current, schedule, backups, metadata, zfsBackups.Items), nil
+	return retainedZFSBackups(volume, current, schedule, backups, metadata, zfsBackups.Items), nil
 }
 
 // deleteSnapshot removes one backup's ZFSBackup, then sweeps its family's
@@ -106,7 +112,7 @@ func (p *Plugin) deleteSnapshot(snapshotID string) error {
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return errors.Wrapf(err, "zfs: deleting ZFSBackup %s", bkpname)
 	}
-	retained, err := p.retainedBackups(snapname, schdname)
+	retained, err := p.retainedBackups(pvname, snapname, schdname)
 	if err != nil {
 		return err
 	}

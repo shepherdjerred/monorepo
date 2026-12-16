@@ -1,0 +1,124 @@
+import { Hono } from "hono";
+import {
+  Counter,
+  Histogram,
+  Registry,
+  collectDefaultMetrics,
+} from "prom-client";
+
+export type ListenerLabel = "public" | "internal";
+
+const KNOWN_EXACT_ROUTES = new Set([
+  "/",
+  "/healthz",
+  "/metrics",
+  "/login",
+  "/logout",
+  "/settings",
+  "/internal/v1/changes",
+  "/api/trpc/session",
+  "/api/trpc/settings",
+  "/api/trpc/change",
+]);
+
+export function classifyMetricRoute(pathname: string): string {
+  if (KNOWN_EXACT_ROUTES.has(pathname)) {
+    return pathname;
+  }
+  if (/^\/assets\/[^/]+$/u.test(pathname)) {
+    return "/assets/:name";
+  }
+  if (/^\/internal\/v1\/players\/[^/]+\/settings$/u.test(pathname)) {
+    return "/internal/v1/players/:uuid/settings";
+  }
+  if (/^\/internal\/v1\/changes\/[^/]+\/ack$/u.test(pathname)) {
+    return "/internal/v1/changes/:id/ack";
+  }
+  if (pathname.startsWith("/api/trpc/")) {
+    return "/api/trpc/:unknown";
+  }
+  if (pathname.startsWith("/api/")) {
+    return "/api/:unknown";
+  }
+  if (pathname.startsWith("/internal/")) {
+    return "/internal/:unknown";
+  }
+  return "/:unknown";
+}
+
+export function createStormAccountMetrics(options?: {
+  readonly register?: Registry;
+  readonly collectDefaults?: boolean;
+}) {
+  const register = options?.register ?? new Registry();
+  register.setDefaultLabels({ service: "storm-account" });
+  if (options?.collectDefaults !== false) {
+    collectDefaultMetrics({ register, prefix: "storm_account_" });
+  }
+
+  const httpRequestsTotal = new Counter({
+    name: "storm_account_http_requests_total",
+    help: "HTTP requests handled by storm-account across listeners",
+    labelNames: ["listener", "method", "route", "status"] as const,
+    registers: [register],
+  });
+
+  const httpRequestDurationSeconds = new Histogram({
+    name: "storm_account_http_request_duration_seconds",
+    help: "HTTP request latency in seconds across storm-account listeners",
+    labelNames: ["listener", "method", "route"] as const,
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+    registers: [register],
+  });
+
+  return {
+    register,
+    httpRequestsTotal,
+    httpRequestDurationSeconds,
+  };
+}
+
+export type StormAccountMetrics = ReturnType<typeof createStormAccountMetrics>;
+
+export function attachRequestMetrics(
+  app: Hono,
+  metrics: StormAccountMetrics,
+  listener: ListenerLabel,
+): void {
+  app.use("*", async (c, next) => {
+    const labels = {
+      listener,
+      method: c.req.method,
+      route: classifyMetricRoute(c.req.path),
+    };
+    const endTimer = metrics.httpRequestDurationSeconds.startTimer(labels);
+    try {
+      await next();
+    } finally {
+      endTimer();
+      metrics.httpRequestsTotal.inc({
+        ...labels,
+        status: String(c.res.status),
+      });
+    }
+  });
+}
+
+export function metricsApp(metrics: StormAccountMetrics): Hono {
+  const app = new Hono();
+  app.use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    await next();
+  });
+  app.get("/healthz", (c) => c.text("ok"));
+  app.get("/metrics", async () => {
+    return new Response(await metrics.register.metrics(), {
+      status: 200,
+      headers: {
+        "Content-Type": metrics.register.contentType,
+        "Cache-Control": "no-store",
+      },
+    });
+  });
+  return app;
+}

@@ -12,20 +12,23 @@ From the workspace root, run `bun install --frozen-lockfile` and
 `bun run --cwd packages/storm-account start` with the bootstrap below. Use
 synthetic credentials and a separate SQLite path for local testing.
 
-| Bootstrap                                             | Purpose                                                                                                        |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `STORM_ACCOUNT_PUBLIC_ORIGIN`                         | The exact browser origin, with no trailing slash. Mutations and sign-out require this origin.                  |
-| `STORM_ACCOUNT_LOGIN_HMAC_KEY`                        | A 32-byte HMAC-SHA256 key encoded as unpadded Base64url. Share it with the issuing Minecraft plugin.           |
-| `STORM_ACCOUNT_INTERNAL_TOKEN`                        | The internal bearer token shared with the Minecraft plugin.                                                    |
-| `STORM_ACCOUNT_DATABASE_PATH`                         | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                          |
-| `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`         | Bind host and distinct public and internal ports. Defaults are `0.0.0.0`, `7424` and `7425`.                   |
-| `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT` | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`. |
+| Bootstrap                                                                   | Purpose                                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `STORM_ACCOUNT_PUBLIC_ORIGIN`                                               | The exact browser origin, with no trailing slash. Mutations and sign-out require this origin.                   |
+| `STORM_ACCOUNT_LOGIN_HMAC_KEY`                                              | A 32-byte HMAC-SHA256 key encoded as unpadded Base64url. Share it with the issuing Minecraft plugin.            |
+| `STORM_ACCOUNT_INTERNAL_TOKEN`                                              | The internal bearer token shared with the Minecraft plugin.                                                     |
+| `STORM_ACCOUNT_DATABASE_PATH`                                               | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                           |
+| `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`, `STORM_ACCOUNT_METRICS_PORT` | Bind host and distinct public, internal, and metrics ports. Defaults are `0.0.0.0`, `7424`, `7425`, and `9464`. |
+| `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT`                       | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`.  |
 
 Use TLS for the hosted public origin and expose only the public port through
 ingress. Keep the internal listener cluster-only in addition to its bearer
-check. Deploy one replica on the persistent SQLite volume. Both listeners have
-`GET /healthz`. The `storm-account-enabled` flag can close the website while
-the internal listener continues to synchronize settings and drain requests.
+check, and keep the dedicated metrics listener (`GET /metrics` and
+`GET /healthz`) cluster-only for Prometheus scraping so `/metrics` is never
+exposed on the public port. Deploy one replica on the persistent SQLite volume.
+All listeners expose `GET /healthz`. The `storm-account-enabled` flag can close
+the website while the internal listener continues to synchronize settings and
+drain requests.
 
 ## Minecraft integration
 

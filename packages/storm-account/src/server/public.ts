@@ -13,6 +13,7 @@ import {
   sessionToken,
 } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 import { accountRouter } from "./rpc.ts";
 
 export type PublicOptions = {
@@ -22,6 +23,7 @@ export type PublicOptions = {
   clientRoot: string;
   enabled: () => Promise<boolean>;
   now?: () => number;
+  metrics?: StormAccountMetrics;
 };
 
 export function publicApp(options: PublicOptions) {
@@ -33,7 +35,11 @@ export function publicApp(options: PublicOptions) {
     clientRoot,
     enabled,
     now = nowSeconds,
+    metrics,
   } = options;
+  if (metrics !== undefined) {
+    attachRequestMetrics(app, metrics, "public");
+  }
   app.use(
     "*",
     secureHeaders({

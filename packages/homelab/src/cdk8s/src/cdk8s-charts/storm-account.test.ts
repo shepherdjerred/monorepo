@@ -35,6 +35,60 @@ test("an activated service renders its workload", () => {
   );
   expect(resources).toContainEqual(
     expect.objectContaining({
+      kind: "Deployment",
+      spec: expect.objectContaining({
+        template: expect.objectContaining({
+          spec: expect.objectContaining({
+            containers: [
+              expect.objectContaining({
+                env: expect.arrayContaining([
+                  { name: "STORM_ACCOUNT_METRICS_PORT", value: "9464" },
+                ]),
+                ports: expect.arrayContaining([
+                  expect.objectContaining({
+                    name: "http",
+                    containerPort: 7424,
+                  }),
+                  expect.objectContaining({
+                    name: "metrics",
+                    containerPort: 9464,
+                  }),
+                  expect.objectContaining({
+                    name: "internal",
+                    containerPort: 7425,
+                  }),
+                ]),
+              }),
+            ],
+          }),
+        }),
+      }),
+    }),
+  );
+  expect(resources).toContainEqual(
+    expect.objectContaining({
+      kind: "Service",
+      metadata: expect.objectContaining({ name: "storm-account" }),
+      spec: expect.objectContaining({
+        ports: expect.arrayContaining([
+          expect.objectContaining({ name: "http", port: 7424 }),
+          expect.objectContaining({ name: "metrics", port: 9464 }),
+        ]),
+      }),
+    }),
+  );
+  expect(resources).toContainEqual(
+    expect.objectContaining({
+      kind: "ServiceMonitor",
+      spec: expect.objectContaining({
+        endpoints: [
+          expect.objectContaining({ port: "metrics", path: "/metrics" }),
+        ],
+      }),
+    }),
+  );
+  expect(resources).toContainEqual(
+    expect.objectContaining({
       kind: "Service",
       metadata: expect.objectContaining({ name: "storm-account-internal" }),
       spec: expect.objectContaining({
@@ -47,6 +101,21 @@ test("an activated service renders its workload", () => {
       kind: "NetworkPolicy",
       spec: expect.objectContaining({
         ingress: expect.arrayContaining([
+          {
+            from: [
+              {
+                namespaceSelector: {
+                  matchLabels: {
+                    "kubernetes.io/metadata.name": "prometheus",
+                  },
+                },
+              },
+            ],
+            ports: [
+              { port: 7424, protocol: "TCP" },
+              { port: 9464, protocol: "TCP" },
+            ],
+          },
           {
             from: [
               {

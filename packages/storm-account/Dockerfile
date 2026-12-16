@@ -36,7 +36,7 @@ ARG VERSION=dev
 ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
-EXPOSE 7424 7425
+EXPOSE 7424 7425 9464
 USER 1000:1000
 CMD ["bun", "dist/server/index.js"]
 

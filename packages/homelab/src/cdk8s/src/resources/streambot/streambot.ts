@@ -137,7 +137,7 @@ export function createStreambotDeployment(
   // labelled `music`; audio-only files classify as music and play on the voice channel. RWO is safe
   // under the Recreate strategy, same as /state.
   const musicVolume = new ZfsNvmeVolume(chart, "streambot-music-pvc", {
-    storage: Size.gibibytes(5),
+    storage: Size.gibibytes(15),
   });
 
   // The items and claims above predate the Deployment in the rendered chart,

@@ -21,6 +21,7 @@ import {
   dnsEgressRule,
   flagsEgress,
   nsPeer,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -28,11 +29,13 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 
 export const STORM_ACCOUNT_ACTIVE = true;
 export const STORM_ACCOUNT_PUBLIC_PORT = 7424;
+export const STORM_ACCOUNT_METRICS_PORT = 9464;
 
 export function createStormAccountDeployment(chart: Chart) {
   const web = new FirstPartyWebService(chart, "storm-account-web-service", {
     name: "storm-account",
     port: STORM_ACCOUNT_PUBLIC_PORT,
+    metricsPort: STORM_ACCOUNT_METRICS_PORT,
     probes: { live: "/healthz", ready: "/healthz" },
     deployment: {
       strategy: DeploymentStrategy.recreate(),
@@ -70,6 +73,9 @@ export function createStormAccountDeployment(chart: Chart) {
             ...bunServerEnv(STORM_ACCOUNT_PUBLIC_PORT),
             STORM_ACCOUNT_INTERNAL_PORT: EnvValue.fromValue(
               String(STORM_ACCOUNT_INTERNAL_ENDPOINT.port),
+            ),
+            STORM_ACCOUNT_METRICS_PORT: EnvValue.fromValue(
+              String(STORM_ACCOUNT_METRICS_PORT),
             ),
             STORM_ACCOUNT_PUBLIC_ORIGIN: EnvValue.fromValue(
               "https://account.ts-mc.net",
@@ -109,9 +115,13 @@ export function createStormAccountDeployment(chart: Chart) {
         ingress: [
           cloudflareTunnelIngressRule([STORM_ACCOUNT_PUBLIC_PORT]),
           {
-            from: [nsPeer("tailscale"), nsPeer("prometheus")],
+            from: [nsPeer("tailscale")],
             ports: [tcp(STORM_ACCOUNT_PUBLIC_PORT)],
           },
+          prometheusIngressRule([
+            STORM_ACCOUNT_PUBLIC_PORT,
+            STORM_ACCOUNT_METRICS_PORT,
+          ]),
           {
             from: [
               {

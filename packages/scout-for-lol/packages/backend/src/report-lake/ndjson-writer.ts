@@ -26,6 +26,7 @@ export type NdjsonSink = Pick<Bun.FileSink, "write" | "flush" | "end">;
 
 export class NdjsonFileWriter {
   private readonly writer: NdjsonSink;
+  private readonly compress: boolean;
   private buffered: string[] = [];
   private bufferedBytes = 0;
   private closed = false;
@@ -36,6 +37,7 @@ export class NdjsonFileWriter {
     writer?: NdjsonSink,
     private readonly abortSignal?: AbortSignal,
   ) {
+    this.compress = writer === undefined && filePath.endsWith(".gz");
     try {
       this.writer =
         writer ??
@@ -82,7 +84,10 @@ export class NdjsonFileWriter {
     this.buffered = [];
     this.bufferedBytes = 0;
     try {
-      await this.writer.write(data);
+      const payload = this.compress
+        ? Bun.gzipSync(Buffer.from(data, "utf8"), { level: 1 })
+        : data;
+      await this.writer.write(payload);
       await this.writer.flush();
     } catch (error) {
       throw this.describeWriteError(error);

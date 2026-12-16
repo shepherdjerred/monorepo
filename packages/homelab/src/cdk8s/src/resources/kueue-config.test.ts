@@ -452,6 +452,12 @@ describe("kueue-config", () => {
           featureGates: z.object({
             DisableWaitForPodsReady: z.literal(true),
           }),
+          objectRetentionPolicies: z.object({
+            workloads: z.object({
+              afterFinished: z.literal("24h"),
+              afterDeactivatedByKueue: z.literal("24h"),
+            }),
+          }),
         })
         .parse(kueueConfig),
     ).toBeDefined();

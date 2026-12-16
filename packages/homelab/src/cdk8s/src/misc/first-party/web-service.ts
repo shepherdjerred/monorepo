@@ -158,6 +158,7 @@ function exposeService(
     new TailscaleIngress(scope, id, {
       service,
       host,
+      ...(props.metricsPort === undefined ? {} : { port: props.port }),
       probePath: props.tailscale?.probePath,
     });
   }

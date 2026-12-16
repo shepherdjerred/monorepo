@@ -108,11 +108,12 @@ directory = "/"
 is_incremental = false
 s3_force_path_style = true
 # Always 16 MiB parts, not the source's chunk size: objects up to 156 GiB,
-# with at most 4 parts (64 MiB) buffered per object being uploaded.
+# with at most 2 parts (32 MiB) buffered per object across 8 concurrent objects
+# (256 MiB total upload buffer ceiling).
 keep_part_size = false
 uploader_part_size = 16
 uploader_max_upload_parts = 10000
-uploader_concurrency = 4
+uploader_concurrency = 2
 `;
 
 /** The filer `filer.backup` subscribes to: HTTP on 8888, gRPC on 18888. */
@@ -123,7 +124,7 @@ const FILER_GRPC_PORT = 18_888;
 const VOLUME_HTTP_PORT = 8080;
 
 /** Objects `filer.backup` copies at once (`-concurrency`; upstream default 32). */
-export const SEAWEEDFS_BACKUP_CONCURRENCY = 4;
+export const SEAWEEDFS_BACKUP_CONCURRENCY = 8;
 
 /**
  * Runs before `weed filer.backup`, in the same container so it also runs when
@@ -150,13 +151,20 @@ exec /usr/bin/weed "$@"`;
  * ciphertext and no key crosses Backblaze's classical-TLS link. rclone takes
  * crypt secrets obscured, so the plain ones are obscured here, in the
  * container, and never written anywhere.
+ *
+ * This single-replica Deployment is the sole writer to `crypt/`, so VFS
+ * directory entries are cached for the lifetime of the pod (`--dir-cache-time
+ * 8760h --poll-interval 0`). Leaving `--dir-cache-time` at its 5m default
+ * causes rclone's VFS to re-list `""` and `crypt/` via Backblaze B2's
+ * paginated `ListObjectsV2` (~12.5s/page across empty pages, ~3 minutes per
+ * refresh) while holding `Dir.mu`, stalling all concurrent backup writes.
  */
 export const SEAWEEDFS_BACKUP_CRYPT_SCRIPT = `set -eu
 RCLONE_CONFIG_CRYPT_PASSWORD="$(printf '%s' "$CRYPT_PASSWORD" | rclone obscure -)"
 RCLONE_CONFIG_CRYPT_PASSWORD2="$(printf '%s' "$CRYPT_SALT" | rclone obscure -)"
 export RCLONE_CONFIG_CRYPT_PASSWORD RCLONE_CONFIG_CRYPT_PASSWORD2
 unset CRYPT_PASSWORD CRYPT_SALT
-exec rclone serve s3 crypt: --addr ${SEAWEEDFS_BACKUP_CRYPT_ADDRESS} --cache-dir /tmp/rclone`;
+exec rclone serve s3 crypt: --addr ${SEAWEEDFS_BACKUP_CRYPT_ADDRESS} --cache-dir /tmp/rclone --dir-cache-time 8760h --poll-interval 0`;
 
 /**
  * Copies SeaweedFS objects to Backblaze as they change. `filer.backup`

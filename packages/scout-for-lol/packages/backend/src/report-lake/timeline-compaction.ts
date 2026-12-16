@@ -43,7 +43,7 @@ function timelineWriters(
     { table: "timeline_coverage", columns: TIMELINE_COVERAGE_LAKE_COLUMNS },
   ];
   const entries = specs.map((spec) => {
-    const filePath = path.join(buildDir, `${spec.table}.ndjson.tmp`);
+    const filePath = path.join(buildDir, `${spec.table}.ndjson.gz`);
     return {
       ...spec,
       path: filePath,
