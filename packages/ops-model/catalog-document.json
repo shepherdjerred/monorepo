@@ -2114,6 +2114,10 @@
           "producer": "first-party"
         },
         {
+          "name": "image:buildkitd",
+          "producer": "first-party"
+        },
+        {
           "name": "image:ci-image-refresh-verifier",
           "producer": "reference",
           "optional": true,
@@ -3719,7 +3723,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "buildkitd/prod/3",
+      "recipeRevisionId": "buildkitd/prod/4",
       "configurationRevisionId": "buildkitd/prod/1"
     },
     {
@@ -4073,6 +4077,11 @@
     {
       "dependent": "blackbox-exporter/prod",
       "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "buildkitd/prod",
+      "prerequisite": "1password/prod",
       "rule": "any-accepted"
     },
     {

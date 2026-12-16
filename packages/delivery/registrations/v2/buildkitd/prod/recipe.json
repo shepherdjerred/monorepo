@@ -1,5 +1,5 @@
 {
-  "id": "buildkitd/prod/3",
+  "id": "buildkitd/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,6 +28,10 @@
     },
     "chartComponent": "chart:buildkitd",
     "artifactParameters": {
+      "delivery.dependencies.buildkitd": {
+        "component": "image:buildkitd",
+        "format": "reference"
+      },
       "delivery.imageRefreshRunner": {
         "component": "image:ci-image-refresh-verifier",
         "format": "reference",
