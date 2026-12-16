@@ -75,13 +75,14 @@ test("Windows fish Muse wrapper resolves muse-bin-<version>.exe from .muse-versi
   expect(fish).toContain("muse-bin-$muse_version.exe");
 });
 
-test.skipIf(process.platform !== "win32")(
+const windowsFishExe = String.raw`C:\msys64\usr\bin\fish.exe`;
+const hasWindowsFish =
+  process.platform === "win32" && (await Bun.file(windowsFishExe).exists());
+
+test.skipIf(!hasWindowsFish)(
   "Windows fish Muse wrapper launches muse-bin-<version>.exe when only muse.cmd is installed",
   async () => {
-    const fishExe = String.raw`C:\msys64\usr\bin\fish.exe`;
-    if (!(await Bun.file(fishExe).exists())) {
-      return;
-    }
+    const fishExe = windowsFishExe;
 
     const root = await mkdtemp(path.join(tmpdir(), "fish-muse-wrapper-"));
     try {
