@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.reset.adapter.paper;
 
 import com.shepherdjerred.thestorm.reset.app.PendingResets;
+import com.shepherdjerred.thestorm.reset.domain.ResetCopy;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -26,11 +27,11 @@ public final class ResetLoginGate implements Listener {
       case RESETTING ->
           event.disallow(
               AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-              Component.text("Your player reset is still finishing. Please try again shortly."));
+              Component.text(ResetCopy.kickInProgress()));
       case UNAVAILABLE ->
           event.disallow(
               AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-              Component.text("Player reset status is unavailable. Please try again shortly."));
+              Component.text(ResetCopy.kickStatusUnavailable()));
     }
   }
 }

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.safety.ContentReview;
 import com.shepherdjerred.thestorm.core.safety.ContentSafety;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.domain.ContentRules;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -313,8 +314,7 @@ public final class SafetyService implements ContentSafety {
     var queue = queues.computeIfAbsent(submission.player(), ignored -> new Queue());
     synchronized (queue) {
       if (queue.pending >= config.maxPendingPerPlayer()) {
-        var review =
-            verdict("review", "spam", "Too many pending submissions; wait for the queue.", 0);
+        var review = verdict("review", "spam", SafetyCopy.reasonQueueFull(), 0);
         return persisted
             .thenCompose(done -> finish(submission.id(), "queue-full"))
             .thenApply(done -> review);
@@ -382,11 +382,7 @@ public final class SafetyService implements ContentSafety {
       ContentSubmission submission, Inspection inspection, boolean screen) {
     if (inspection.sensitive())
       return CompletableFuture.completedFuture(
-          verdict(
-              "block",
-              "none",
-              "Remove credential-shaped content before publishing. No misconduct strike was recorded.",
-              0));
+          verdict("block", "none", SafetyCopy.reasonCredential(), 0));
     var muteState =
         inspection.checkMute()
             ? muted.apply(submission.player())
@@ -394,11 +390,7 @@ public final class SafetyService implements ContentSafety {
     return muteState.thenCompose(isMuted -> {
       if (isMuted && !Set.of("ticket", "command").contains(submission.surface()))
         return CompletableFuture.completedFuture(
-            verdict(
-                "block",
-                "none",
-                "You are muted or chat state is still loading. Reports to staff remain available.",
-                0));
+            verdict("block", "none", SafetyCopy.reasonMuted(), 0));
       if (!screen)
         return CompletableFuture.completedFuture(
             verdict("allow", "none", "Screening rollout disabled; attempt retained.", 0)
@@ -438,7 +430,7 @@ public final class SafetyService implements ContentSafety {
     if (obvious.isPresent())
       return withPenalty(
           submission,
-          verdict("block", obvious.orElseThrow(), "Clear repeated-link spam or explicit slur.", 0),
+          verdict("block", obvious.orElseThrow(), SafetyCopy.reasonLinkSpam(), 0),
           deadline);
     if (Set.of("chat", "message", "discord").contains(submission.surface())
         && earlier.stream()
@@ -447,7 +439,7 @@ public final class SafetyService implements ContentSafety {
                 .count()
             >= 24)
       return CompletableFuture.completedFuture(
-          verdict("block", "spam", "Please slow down; ordinary conversation resumes shortly.", 0));
+          verdict("block", "spam", SafetyCopy.reasonFlood(), 0));
     return store
         .context(submission.audience(), time.instant().minusSeconds(300), 8)
         .thenCompose(conversation -> windows(submission, conversation, deadline));

@@ -7,7 +7,9 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandCatalog;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import com.shepherdjerred.thestorm.messages.domain.PluginRoster;
 import com.shepherdjerred.thestorm.messages.domain.VersionRanges;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -34,8 +36,9 @@ public final class ServerInfoCommands {
 
   private static final String PLUGINS = "plugins";
   private static final String VERSION = "version";
-  private static final String LABEL = "The Storm";
-  private static final Component SEPARATOR = Component.text(" · ", NamedTextColor.DARK_GRAY);
+  private static final String LABEL = MessagesCopy.labelTheStorm();
+  private static final Component SEPARATOR =
+      Component.text(MessagesCopy.serverInfoSeparator(), NamedTextColor.DARK_GRAY);
 
   private final Server server;
   private final ClientVersions clients;
@@ -117,22 +120,26 @@ public final class ServerInfoCommands {
         Component.text("/help", HouseStyle.BRAND)
             .clickEvent(ClickEvent.suggestCommand("/help"))
             .hoverEvent(
-                HoverEvent.showText(Component.text("Browse commands", NamedTextColor.GRAY)));
+                HoverEvent.showText(
+                    Component.text(
+                        MessagesCopy.serverInfoPluginsBrowseHover(), NamedTextColor.GRAY)));
     return List.of(
-        list,
-        Component.text(
-                "Most gameplay is built into TheStorm itself. Browse it with ", NamedTextColor.GRAY)
-            .append(help)
-            .append(Component.text(".", NamedTextColor.GRAY)));
+        list, MiniCopy.render(MessagesCopy.richPluginsFooter(), MiniCopy.component("help", help)));
   }
 
   List<Component> versionLines() {
     var java = clients.java().map(VersionRanges::describe).orElseGet(server::getMinecraftVersion);
-    var bedrock = clients.bedrock().map(VersionRanges::describe).orElse("not supported");
+    var bedrock =
+        clients
+            .bedrock()
+            .map(VersionRanges::describe)
+            .orElseGet(MessagesCopy::serverInfoBedrockUnsupported);
     return List.of(
-        field("Server", "Minecraft " + server.getMinecraftVersion()),
-        field("Java Edition", java),
-        field("Bedrock Edition", bedrock),
+        field(
+            MessagesCopy.serverInfoVersionServerLabel(),
+            MessagesCopy.serverInfoVersionServerValue(server.getMinecraftVersion())),
+        field(MessagesCopy.serverInfoVersionJavaLabel(), java),
+        field(MessagesCopy.serverInfoVersionBedrockLabel(), bedrock),
         linkLine());
   }
 
@@ -141,14 +148,14 @@ public final class ServerInfoCommands {
     for (var link : links) {
       var label = ServerLinkCommands.plainLabel(link);
       parts.add(
-          Component.text(label + ": ", NamedTextColor.GRAY)
+          Component.text(MessagesCopy.serverInfoFieldPrefix(label), NamedTextColor.GRAY)
               .append(ServerLinkCommands.clickableUrl(label, link.url())));
     }
     return Component.join(JoinConfiguration.separator(SEPARATOR), parts);
   }
 
   private static Component field(String name, String value) {
-    return Component.text(name + ": ", NamedTextColor.GRAY)
+    return Component.text(MessagesCopy.serverInfoFieldPrefix(name), NamedTextColor.GRAY)
         .append(Component.text(value, HouseStyle.BRAND));
   }
 

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.domain.AnnouncementCadence;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ import org.bukkit.entity.Player;
 public final class PaperGameAnnouncements implements GameAnnouncements {
 
   /** The label, which is also the channel's {@code /toggle-games} name. */
-  static final String LABEL = "Games";
+  static final String LABEL = MessagesCopy.labelGames();
 
   /** The shortest time between two announcements of one game and kind. */
   static final Duration GAP = Duration.ofSeconds(60);

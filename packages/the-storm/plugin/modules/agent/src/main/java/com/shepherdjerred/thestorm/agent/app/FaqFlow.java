@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.agent.domain.AgentCopy;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.agent.domain.DecisionAction;
 import com.shepherdjerred.thestorm.agent.domain.DecisionDraft;
@@ -52,7 +53,6 @@ public final class FaqFlow {
   static final int SHORT_LENGTH = 200;
 
   private static final String MODEL = "faq-catalog";
-  private static final String TAG = "Storm FAQ: ";
 
   private final FaqMemory memory;
   private final AgentServices services;
@@ -198,7 +198,7 @@ public final class FaqFlow {
   private static boolean answered(List<CommentSnapshot> comments, String entryId) {
     return comments.stream()
         .map(CommentSnapshot::body)
-        .anyMatch(body -> body.contains(TAG + entryId));
+        .anyMatch(body -> body.contains(AgentCopy.faqSignatureTag() + entryId));
   }
 
   private static String bodyFor(FaqEntry entry, boolean cut) {
@@ -209,12 +209,12 @@ public final class FaqFlow {
     if (cut) {
       answer = shortVersion(entry);
     }
-    return answer + "\n\n— " + TAG + entry.id();
+    return AgentCopy.faqFooter(answer, AgentCopy.faqSignatureTag(), entry.id());
   }
 
   private static String shortVersion(FaqEntry entry) {
     if (!entry.link().isBlank()) {
-      return "You've asked this before — the short version: " + entry.link();
+      return AgentCopy.faqShortVersion(entry.link());
     }
     var reply = entry.reply();
     var end = reply.length();
@@ -225,7 +225,6 @@ public final class FaqFlow {
         break;
       }
     }
-    return "You've asked this before — the short version: "
-        + Notes.clip(reply.substring(0, end).strip(), SHORT_LENGTH);
+    return AgentCopy.faqShortVersion(Notes.clip(reply.substring(0, end).strip(), SHORT_LENGTH));
   }
 }

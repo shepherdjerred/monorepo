@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.domain.stargate;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import java.util.HashSet;
@@ -35,7 +36,7 @@ public record ServerGate(
     new Stargate(
         new UUID(0, 0),
         new UUID(0, 0),
-        "World Gate",
+        MechanicsCopy.stargateServerGateName(),
         new UUID(0, 0),
         new UUID(0, 0),
         sign,

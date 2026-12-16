@@ -20,7 +20,7 @@ public final class DurationText {
   public static Result<Duration, String> parse(String input) {
     var text = input.strip().toLowerCase(Locale.ROOT);
     if (!WHOLE.matcher(text).matches()) {
-      return Result.err("'" + input + "' is not a duration; use for example 30m, 12h, 7d or 1d12h");
+      return Result.err(AgentCopy.durationInvalid(input));
     }
     var total = Duration.ZERO;
     var matcher = PART.matcher(text);
@@ -29,7 +29,7 @@ public final class DurationText {
       total = total.plus(unit(matcher.group(2).charAt(0)).multipliedBy(amount));
     }
     if (total.isZero()) {
-      return Result.err("A duration must be longer than zero");
+      return Result.err(AgentCopy.durationMustBePositive());
     }
     return Result.ok(total);
   }
@@ -40,7 +40,7 @@ public final class DurationText {
    */
   public static String format(Duration duration) {
     if (duration.isNegative() || duration.isZero()) {
-      return "0s";
+      return AgentCopy.durationZero();
     }
     var seconds = duration.toSeconds();
     var days = seconds / 86_400;
@@ -48,10 +48,10 @@ public final class DurationText {
     var minutes = seconds % 3_600 / 60;
     var rest = seconds % 60;
     var out = new StringBuilder();
-    append(out, days, "d");
-    append(out, hours, "h");
-    append(out, minutes, "m");
-    append(out, rest, "s");
+    append(out, days, AgentCopy.durationUnitDays());
+    append(out, hours, AgentCopy.durationUnitHours());
+    append(out, minutes, AgentCopy.durationUnitMinutes());
+    append(out, rest, AgentCopy.durationUnitSeconds());
     return out.toString();
   }
 

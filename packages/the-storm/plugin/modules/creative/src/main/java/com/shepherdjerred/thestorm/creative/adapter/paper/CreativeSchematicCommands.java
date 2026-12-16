@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.SchematicNames;
 import com.shepherdjerred.thestorm.creative.domain.StoredClaim;
@@ -24,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /** A player's own plot schematics. Download stays the staff-fetchable copy. */
 final class CreativeSchematicCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   record Hooks(
       ModuleContext context,
@@ -55,7 +56,7 @@ final class CreativeSchematicCommands {
       bytes = PlotSchematics.copy(span(standing.claim()));
     } catch (RuntimeException failure) {
       hooks.context().logger().error("Creative schematic save failed", failure);
-      error(standing.player(), "That plot could not be copied.");
+      error(standing.player(), CreativeCopy.errorCopyFailed());
       return Command.SINGLE_SUCCESS;
     }
     var file = name.orElseThrow();
@@ -98,7 +99,7 @@ final class CreativeSchematicCommands {
     }
     var bounds = hooks.grid().bounds(standing.claim().id());
     if (!PlotRestore.matchesTemplate(hooks.world(), hooks.grid(), bounds)) {
-      error(standing.player(), "This plot does not match the template.");
+      error(standing.player(), CreativeCopy.errorTemplateMismatch());
       return Command.SINGLE_SUCCESS;
     }
     if (!worldEdit(standing.player())) {
@@ -125,11 +126,11 @@ final class CreativeSchematicCommands {
     }
     if (failure != null || read == null) {
       hooks.context().logger().error("Creative schematic was not read: {}", file, failure);
-      error(player, "That schematic could not be pasted.");
+      error(player, CreativeCopy.schematicPasteFailed());
       return;
     }
     if (read.bytes().isEmpty()) {
-      error(player, "You have no schematic by that name.");
+      error(player, CreativeCopy.schematicNotFound());
       return;
     }
     try {
@@ -140,16 +141,16 @@ final class CreativeSchematicCommands {
       }
     } catch (RuntimeException pasteFailure) {
       hooks.context().logger().error("Creative schematic paste failed: {}", file, pasteFailure);
-      error(player, "That schematic could not be pasted.");
+      error(player, CreativeCopy.schematicPasteFailed());
       return;
     }
-    success(player, "Pasted " + label(file) + " onto " + standing.claim().id().text() + ".");
+    success(player, CreativeCopy.schematicPasted(label(file), standing.claim().id().text()));
   }
 
   private static String problemMessage(PlotSchematics.Problem problem) {
     return switch (problem) {
-      case SIZE -> "That schematic is not one plot.";
-      case BANNED -> "That schematic contains a banned block.";
+      case SIZE -> CreativeCopy.schematicProblemSize();
+      case BANNED -> CreativeCopy.schematicProblemBanned();
     };
   }
 
@@ -159,11 +160,11 @@ final class CreativeSchematicCommands {
     }
     if (failure != null || names == null) {
       hooks.context().logger().error("Creative schematic list failed", failure);
-      error(player, "Your schematics could not be listed.");
+      error(player, CreativeCopy.schematicListFailed());
       return;
     }
     if (names.names().isEmpty()) {
-      error(player, "You have no schematics.");
+      error(player, CreativeCopy.schematicNone());
       return;
     }
     for (var name : names.names()) {
@@ -175,12 +176,12 @@ final class CreativeSchematicCommands {
     if (failure != null) {
       hooks.context().logger().error("Creative schematic was not written: {}", name, failure);
       if (player.isOnline()) {
-        error(player, "That schematic could not be saved.");
+        error(player, CreativeCopy.schematicSaveFailed());
       }
       return;
     }
     if (player.isOnline()) {
-      success(player, "Saved " + name + ".");
+      success(player, CreativeCopy.schematicSaved(name));
     }
   }
 
@@ -205,14 +206,14 @@ final class CreativeSchematicCommands {
   private Optional<String> relative(Player player, String name) {
     var file = SchematicNames.relative(player.getUniqueId(), name);
     if (file.isEmpty()) {
-      error(player, "Use a name of letters, numbers, _ or - up to 32 characters.");
+      error(player, CreativeCopy.schematicInvalidName());
     }
     return file;
   }
 
   private boolean worldEdit(Player player) {
     if (player.getServer().getPluginManager().getPlugin("WorldEdit") == null) {
-      error(player, "WorldEdit is not available.");
+      error(player, CreativeCopy.errorWorldeditUnavailable());
       return false;
     }
     return true;
@@ -234,7 +235,7 @@ final class CreativeSchematicCommands {
     }
     var claim = hooks.owned().apply(player);
     if (claim.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Optional.empty();
     }
     return Optional.of(new Standing(player, claim.orElseThrow()));

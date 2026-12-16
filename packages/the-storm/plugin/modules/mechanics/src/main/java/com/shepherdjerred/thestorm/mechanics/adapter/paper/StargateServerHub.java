@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -12,13 +14,13 @@ import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.ServerGate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateFrame;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -129,15 +131,14 @@ final class StargateServerHub implements Listener {
         }
       }
     }
-    var id =
-        UUID.nameUUIDFromBytes(
-            ("thestorm:server-gate:" + config.id()).getBytes(StandardCharsets.UTF_8));
-    var network = new StargateNetwork(id, "Worlds", new NetworkAccess.Public());
+    var id = UUID.nameUUIDFromBytes(("thestorm:server-gate:" + config.id()).getBytes(UTF_8));
+    var networkName = MechanicsCopy.stargateServerGateNetwork();
+    var network = new StargateNetwork(id, networkName, new NetworkAccess.Public());
     var gate =
         new Stargate(
             id,
             id,
-            "World Gate",
+            MechanicsCopy.stargateServerGateName(),
             id,
             world.getUID(),
             config.sign(),
@@ -160,7 +161,7 @@ final class StargateServerHub implements Listener {
     var hub = found.orElseThrow();
     var player = event.getPlayer();
     if (!enabled.getAsBoolean() || !book.ready()) {
-      tell(player, "World travel is not available right now.");
+      tell(player, MechanicsCopy.stargateHubUnavailable());
       return;
     }
     if (sealed.isSealed(block.getWorld())) return;
@@ -170,11 +171,11 @@ final class StargateServerHub implements Listener {
 
   private void select(Player player, Hub hub) {
     if (active.containsKey(hub.gate().id())) {
-      tell(player, "Wait for the gate to close before changing worlds.");
+      tell(player, MechanicsCopy.stargateHubWaitToClose());
       return;
     }
     if (!intact(hub, false) || overlapsPlayerGate(hub)) {
-      tell(player, "This world gate needs staff attention.");
+      tell(player, MechanicsCopy.stargateHubNeedsStaff());
       return;
     }
     var destinations = hub.config().destinations();
@@ -184,11 +185,10 @@ final class StargateServerHub implements Listener {
             : 0;
     selection.put(hub.gate().id(), index);
     var name = destinations.get(index).label();
-    var world = world(hub);
-    var signBlock =
-        world.getBlockAt(hub.gate().sign().x(), hub.gate().sign().y(), hub.gate().sign().z());
+    var pos = hub.gate().sign();
+    var signBlock = world(hub).getBlockAt(pos.x(), pos.y(), pos.z());
     signBlock.getChunk().getPlayersSeeingChunk().forEach(viewer -> display(hub, viewer));
-    tell(player, "Destination: " + name + ". Press the button to open the gate.");
+    tell(player, MechanicsCopy.stargatePortalDestinationSelected(name));
   }
 
   private void display(Hub hub, Player player) {
@@ -220,18 +220,18 @@ final class StargateServerHub implements Listener {
     if (active.containsKey(hub.gate().id())) return;
     var index = selection.get(hub.gate().id());
     if (index == null) {
-      tell(player, "Choose a world on the sign first.");
+      tell(player, MechanicsCopy.stargateHubChooseFirst());
       return;
     }
     if (!intact(hub, false) || overlapsPlayerGate(hub)) {
-      tell(player, "This world gate needs staff attention.");
+      tell(player, MechanicsCopy.stargateHubNeedsStaff());
       return;
     }
     var grid = new PaperGrid(world(hub));
     if (!hub.config().allowPreservedPortal()
         && hub.gate().frame().interior().stream()
             .anyMatch(pos -> protection.isPreserved(grid.location(pos)))) {
-      tell(player, "This world gate is in preserved land.");
+      tell(player, MechanicsCopy.stargateHubInPreservedLand());
       return;
     }
     var chunks = chunks(hub.gate());
@@ -263,7 +263,7 @@ final class StargateServerHub implements Listener {
       for (var chunk : held) tickets.release(grid.world(), chunk.x(), chunk.z());
       throw failure;
     }
-    tell(player, "World gate open to " + hub.config().destinations().get(index).label() + ".");
+    tell(player, MechanicsCopy.stargateHubOpened(hub.config().destinations().get(index).label()));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -309,7 +309,7 @@ final class StargateServerHub implements Listener {
 
   private void creative(Player player) {
     if (player.isInsideVehicle()) {
-      tell(player, "Dismount before entering Creative.");
+      tell(player, MechanicsCopy.stargateHubDismountCreative());
       return;
     }
     var location = creative.destination();
@@ -321,7 +321,7 @@ final class StargateServerHub implements Listener {
     if (!protection
         .check(player.getUniqueId(), ProtectedAction.TELEPORT_INTO, location)
         .isAllowed()) {
-      tell(player, "You cannot enter the creative world.");
+      tell(player, MechanicsCopy.stargateHubCannotEnterCreative());
       return;
     }
     creative.enter(player);
@@ -330,12 +330,12 @@ final class StargateServerHub implements Listener {
   private void world(Player player, Hub hub, ServerGate.Destination destination) {
     var world = context.plugin().getServer().getWorld(destination.world());
     if (world == null) {
-      tell(player, "That world is not loaded.");
+      tell(player, MechanicsCopy.stargateHubWorldUnloaded());
       return;
     }
     var mount = player.getVehicle();
     if (mount != null && (!StargateMount.supported(mount) || mount.getPassengers().size() != 1)) {
-      tell(player, "Dismount before using this Stargate.");
+      tell(player, MechanicsCopy.stargateTravelDismount());
       return;
     }
     var target = new WorldTrip(world, destination, mount);
@@ -380,7 +380,7 @@ final class StargateServerHub implements Listener {
                     || !intact(hub, true)) {
                   release.run();
                   return Result.<TeleportTravel.Landing, Component>err(
-                      Component.text("The world gate closed before travel."));
+                      Component.text(MechanicsCopy.stargateHubClosedBeforeTravel()));
                 }
                 return Result.<TeleportTravel.Landing, Component>ok(
                     new TeleportTravel.Landing(
@@ -433,7 +433,7 @@ final class StargateServerHub implements Listener {
         || !active.containsKey(hub.gate().id())
         || !intact(hub, true)
         || overlapsPlayerGate(hub)) {
-      return Optional.of(Component.text("The world gate changed before travel."));
+      return Optional.of(Component.text(MechanicsCopy.stargateHubChangedBeforeTravel()));
     }
     return Optional.empty();
   }

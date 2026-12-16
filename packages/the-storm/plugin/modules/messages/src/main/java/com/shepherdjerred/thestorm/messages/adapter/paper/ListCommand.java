@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,15 +45,10 @@ public final class ListCommand {
   void show(CommandSender sender) {
     var names = visibleNames(sender);
     var summary =
-        "There are "
-            + names.size()
-            + " of a max of "
-            + server.getMaxPlayers()
-            + " players online: "
-            + String.join(", ", names);
+        MessagesCopy.listSummary(names.size(), server.getMaxPlayers(), String.join(", ", names));
     sender.sendMessage(
         sender instanceof Player
-            ? HouseStyle.info("Players", Component.text(summary))
+            ? HouseStyle.info(MessagesCopy.labelPlayers(), Component.text(summary))
             : Component.text(summary));
   }
 

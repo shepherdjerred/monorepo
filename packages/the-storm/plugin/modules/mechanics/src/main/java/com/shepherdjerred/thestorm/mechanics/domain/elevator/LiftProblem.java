@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.domain.elevator;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
+
 /** Why a lift cannot move a player. Each explains itself. */
 public sealed interface LiftProblem {
 
@@ -9,7 +11,7 @@ public sealed interface LiftProblem {
   record FloorOnly() implements LiftProblem {
     @Override
     public String message() {
-      return "This floor is a stop only; use a [Lift Up] or [Lift Down] sign.";
+      return MechanicsCopy.elevatorFloorOnly();
     }
   }
 
@@ -22,7 +24,9 @@ public sealed interface LiftProblem {
   record NoFloor(boolean up, int maxDistance) implements LiftProblem {
     @Override
     public String message() {
-      return "No lift sign " + (up ? "above" : "below") + " within " + maxDistance + " blocks.";
+      var direction =
+          up ? MechanicsCopy.elevatorDirectionAbove() : MechanicsCopy.elevatorDirectionBelow();
+      return MechanicsCopy.elevatorNoFloor(direction, maxDistance);
     }
   }
 
@@ -34,9 +38,7 @@ public sealed interface LiftProblem {
   record UnsafeLanding(int signY) implements LiftProblem {
     @Override
     public String message() {
-      return "The floor at height "
-          + signY
-          + " has nowhere safe to stand; clear two blocks over solid ground in front of its sign.";
+      return MechanicsCopy.elevatorUnsafeLanding(signY);
     }
   }
 }

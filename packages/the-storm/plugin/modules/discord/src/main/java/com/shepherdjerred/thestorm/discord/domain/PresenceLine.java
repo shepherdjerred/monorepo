@@ -20,9 +20,11 @@ public final class PresenceLine {
       return idle;
     }
     var parts = new ArrayList<String>();
-    parts.add(online + " online");
+    parts.add(DiscordCopy.presenceOnline(online));
     parts.addAll(activities);
-    var line = String.join(" · ", parts);
-    return line.length() <= LIMIT ? line : line.substring(0, LIMIT - 1) + "…";
+    var line = String.join(DiscordCopy.presenceSeparator(), parts);
+    return line.length() <= LIMIT
+        ? line
+        : DiscordCopy.presenceTruncated(line.substring(0, LIMIT - 1));
   }
 }

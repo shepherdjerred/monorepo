@@ -109,6 +109,6 @@ public final class PlotMarkers {
     if (!view.name().isBlank()) {
       return view.name();
     }
-    return "staff";
+    return CreativeCopy.mapStaffLabel();
   }
 }

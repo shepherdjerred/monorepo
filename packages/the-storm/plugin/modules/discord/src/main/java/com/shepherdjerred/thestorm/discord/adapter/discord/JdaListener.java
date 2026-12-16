@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import com.shepherdjerred.thestorm.discord.app.PublicLinks;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
 import java.util.HashMap;
 import java.util.List;
@@ -169,17 +170,19 @@ final class JdaListener extends ListenerAdapter {
                 bridge.editReply(hook, relay.stopMessage());
               } else if (failure != null) {
                 bridge.logCommandFailure("reading the Discord player profile", failure);
-                bridge.editReply(hook, "Could not read player profiles right now.");
+                bridge.editReply(hook, DiscordCopy.replyMapProfileError());
               } else if (player.isEmpty()) {
-                bridge.editReply(hook, "That player hasn't joined The Storm.");
+                bridge.editReply(hook, DiscordCopy.replyMapPlayerNotFound());
               } else {
                 var known = player.orElseThrow();
                 var embed =
                     new EmbedBuilder()
                         .setTitle(
-                            known.lastName() + " · Storm Stats", PublicLinks.profile(known.uuid()))
+                            DiscordCopy.slashPlayerProfileTitle(known.lastName()),
+                            PublicLinks.profile(known.uuid()))
                         .setDescription(
-                            "[Find on LiveMap](" + PublicLinks.playerOnMap(known.lastName()) + ")")
+                            DiscordCopy.slashPlayerProfileLink(
+                                PublicLinks.playerOnMap(known.lastName())))
                         .build();
                 hook.editOriginalEmbeds(embed)
                     .queue(
@@ -213,7 +216,7 @@ final class JdaListener extends ListenerAdapter {
       SlashCommandInteractionEvent event, Consumer<InteractionHook> answer) {
     if (!event.isFromGuild() || event.getChannel().getIdLong() != channelId) {
       event
-          .reply("Use this command in The Storm's linked channel.")
+          .reply(DiscordCopy.slashChannelOnly())
           .setAllowedMentions(List.of())
           .setEphemeral(true)
           .queue();
@@ -228,12 +231,7 @@ final class JdaListener extends ListenerAdapter {
     var links = handlers.links();
     var code = links.start(event.getUser().getIdLong());
     event
-        .reply(
-            "Type `/discord link "
-                + code
-                + "` in game on ts-mc.net within "
-                + links.codeMinutes()
-                + " minutes.")
+        .reply(DiscordCopy.slashLinkInstructions(code, links.codeMinutes()))
         .setAllowedMentions(List.of())
         .setEphemeral(true)
         .queue();
@@ -256,10 +254,8 @@ final class JdaListener extends ListenerAdapter {
 
   private static String unlinked(@Nullable Boolean removed, @Nullable Throwable failure) {
     if (failure != null || removed == null) {
-      return "Could not unlink right now.";
+      return DiscordCopy.slashUnlinkError();
     }
-    return removed
-        ? "Your Discord account is no longer linked."
-        : "Your Discord account is not linked.";
+    return removed ? DiscordCopy.slashUnlinkSuccess() : DiscordCopy.slashUnlinkNotLinked();
   }
 }

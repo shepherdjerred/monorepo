@@ -70,7 +70,9 @@ public final class ForumPaper implements Listener, AutoCloseable {
 
   private void link(Player player, String code) {
     if (!code.matches("(?i)[a-f0-9]{32}")) {
-      player.sendMessage(HouseStyle.error("Forum", Component.text(MessagesCopy.forumCodePrompt())));
+      player.sendMessage(
+          HouseStyle.error(
+              MessagesCopy.labelForum(), Component.text(MessagesCopy.forumCodePrompt())));
       return;
     }
     var _ =
@@ -81,19 +83,24 @@ public final class ForumPaper implements Listener, AutoCloseable {
                   if (closed || !player.isOnline()) return;
                   if (failure != null) {
                     player.sendMessage(
-                        HouseStyle.error("Forum", Component.text(MessagesCopy.forumUnavailable())));
+                        HouseStyle.error(
+                            MessagesCopy.labelForum(),
+                            Component.text(MessagesCopy.forumUnavailable())));
                   } else {
                     player.sendMessage(
                         switch (result) {
                           case LINKED ->
                               HouseStyle.success(
-                                  "Forum", Component.text(MessagesCopy.forumLinked()));
+                                  MessagesCopy.labelForum(),
+                                  Component.text(MessagesCopy.forumLinked()));
                           case CODE_UNAVAILABLE ->
                               HouseStyle.error(
-                                  "Forum", Component.text(MessagesCopy.forumCodeUnavailable()));
+                                  MessagesCopy.labelForum(),
+                                  Component.text(MessagesCopy.forumCodeUnavailable()));
                           case FAILED ->
                               HouseStyle.error(
-                                  "Forum", Component.text(MessagesCopy.forumUnavailable()));
+                                  MessagesCopy.labelForum(),
+                                  Component.text(MessagesCopy.forumUnavailable()));
                         });
                   }
                 },
@@ -119,7 +126,7 @@ public final class ForumPaper implements Listener, AutoCloseable {
                     latest.ifPresent(item ->
                         player.sendMessage(
                             HouseStyle.info(
-                                "Forum",
+                                MessagesCopy.labelForum(),
                                 Component.text(item.title())
                                     .clickEvent(ClickEvent.openUrl(item.url())))));
                   }

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordCredentials;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -229,23 +230,24 @@ public final class JdaBridge implements DiscordGateway {
   /** Replaces the guild's commands with the built-in ones and every module's. */
   private void registerCommands(TextChannel found, DiscordRelay relay) {
     var commands = new java.util.ArrayList<SlashCommandData>();
-    commands.add(Commands.slash("list", "Who is online on The Storm"));
-    commands.add(Commands.slash("status", "Who is online and which games are running"));
-    commands.add(Commands.slash("baltop", "Show the richest players in The Storm"));
+    commands.add(Commands.slash("list", DiscordCopy.slashListDescription()));
+    commands.add(Commands.slash("status", DiscordCopy.slashStatusDescription()));
+    commands.add(Commands.slash("baltop", DiscordCopy.slashBaltopDescription()));
     commands.add(
-        Commands.slash("map", "Open The Storm's LiveMap")
-            .addOption(OptionType.STRING, "player", "Find a Minecraft player on LiveMap")
-            .addOption(OptionType.STRING, "town", "Open a public town or heritage site"));
+        Commands.slash("map", DiscordCopy.slashMapDescription())
+            .addOption(OptionType.STRING, "player", DiscordCopy.slashMapPlayerDescription())
+            .addOption(OptionType.STRING, "town", DiscordCopy.slashMapTownDescription()));
     commands.add(
-        Commands.slash("player", "Open a Minecraft player's Stats profile")
-            .addOption(OptionType.STRING, "name", "Minecraft username", true));
-    commands.add(Commands.slash("link", "Link your Discord account to your Minecraft player"));
-    commands.add(Commands.slash("unlink", "Unlink your Discord account from The Storm"));
+        Commands.slash("player", DiscordCopy.slashPlayerDescription())
+            .addOption(OptionType.STRING, "name", DiscordCopy.slashPlayerNameDescription(), true));
+    commands.add(Commands.slash("link", DiscordCopy.slashLinkDescription()));
+    commands.add(Commands.slash("unlink", DiscordCopy.slashUnlinkDescription()));
     commands.add(
-        Commands.slash("towns", "Show towns, spawn and historic sites in The Storm")
+        Commands.slash("towns", DiscordCopy.slashTownsDescription())
             .addOptions(
                 townPageOption(),
-                new OptionData(OptionType.STRING, "name", "Town or historic site to inspect")));
+                new OptionData(
+                    OptionType.STRING, "name", DiscordCopy.slashTownsNameDescription())));
     for (var command : relay.commands()) {
       commands.add(slash(command));
     }
@@ -268,7 +270,7 @@ public final class JdaBridge implements DiscordGateway {
 
   /** Discord's integer range must fit the page type consumed by the listener. */
   static OptionData townPageOption() {
-    return new OptionData(OptionType.INTEGER, "page", "Directory page")
+    return new OptionData(OptionType.INTEGER, "page", DiscordCopy.slashTownsPageDescription())
         .setRequiredRange(1, Integer.MAX_VALUE);
   }
 

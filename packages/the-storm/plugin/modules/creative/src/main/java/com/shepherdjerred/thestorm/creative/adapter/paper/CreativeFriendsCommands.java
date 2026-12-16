@@ -5,6 +5,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.StoredClaim;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.Optional;
@@ -19,7 +20,7 @@ import org.bukkit.entity.Player;
  */
 final class CreativeFriendsCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   private final Predicate<Player> ready;
   private final Function<Player, Optional<StoredClaim>> owned;
@@ -41,25 +42,27 @@ final class CreativeFriendsCommands {
     }
     var value = getString(context, "value");
     if (!value.equals("on") && !value.equals("off")) {
-      error(player, "Use on or off.");
+      error(player, CreativeCopy.flagUseOnOff());
       return Command.SINGLE_SUCCESS;
     }
     var on = value.equals("on");
     var row = owned.apply(player);
     if (row.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Command.SINGLE_SUCCESS;
     }
     var current = row.orElseThrow();
     var plot = current.id().text();
     if (current.friendsTrusted() == on) {
-      error(player, "Friends already " + (on ? "can" : "cannot") + " build on " + plot + ".");
+      error(
+          player,
+          on ? CreativeCopy.friendsAlreadyCan(plot) : CreativeCopy.friendsAlreadyCannot(plot));
       return Command.SINGLE_SUCCESS;
     }
     save.persist(
         player,
         current.withFriendsTrusted(on),
-        (on ? "Friends can now build on " : "Friends can no longer build on ") + plot + ".");
+        on ? CreativeCopy.friendsEnabled(plot) : CreativeCopy.friendsDisabled(plot));
     return Command.SINGLE_SUCCESS;
   }
 

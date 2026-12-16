@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.agent.domain.AgentCopy;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.agent.domain.DecisionAction;
 import com.shepherdjerred.thestorm.agent.domain.DecisionDraft;
@@ -101,7 +102,7 @@ public final class SweepFlow {
             return Outcome.SLA_BREACHED;
           });
     }
-    var note = "sla-breach: open " + ageText(age) + " with no resolution";
+    var note = AgentCopy.sweepSlaBreachNote(ageText(age));
     return services
         .tickets()
         .escalateAgentTicket(ticket.id(), Notes.clip(note, TicketService.MAX_AGENT_COMMENT))
@@ -148,13 +149,13 @@ public final class SweepFlow {
   private static String ageText(Duration age) {
     var minutes = age.toMinutes();
     if (minutes < 120) {
-      return minutes + "m";
+      return AgentCopy.sweepAgeMinutes(minutes);
     }
     var hours = age.toHours();
     if (hours < 48) {
-      return hours + "h";
+      return AgentCopy.sweepAgeHours(hours);
     }
-    return age.toDays() + "d";
+    return AgentCopy.sweepAgeDays(age.toDays());
   }
 
   private enum Outcome {

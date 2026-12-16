@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import java.util.concurrent.CompletableFuture;
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class PlotTeleport {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   /**
    * How a player is moved. Production uses {@link Player#teleportAsync}. Tests supply a synchronous
@@ -61,10 +62,10 @@ final class PlotTeleport {
         context.logger().error("Creative teleport failed for {}", id.text(), failure);
       }
       player.sendMessage(
-          HouseStyle.error(LABEL, Component.text("Could not teleport to " + id.text() + ".")));
+          HouseStyle.error(LABEL, Component.text(CreativeCopy.teleportFailed(id.text()))));
       return;
     }
     player.sendMessage(
-        HouseStyle.success(LABEL, Component.text("Teleported to " + id.text() + ".")));
+        HouseStyle.success(LABEL, Component.text(CreativeCopy.teleportArrived(id.text()))));
   }
 }

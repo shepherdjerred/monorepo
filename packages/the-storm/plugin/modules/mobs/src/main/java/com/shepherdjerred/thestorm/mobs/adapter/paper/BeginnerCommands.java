@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerXpBonus;
+import com.shepherdjerred.thestorm.mobs.domain.MobsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
 import java.util.Locale;
@@ -20,7 +21,7 @@ final class BeginnerCommands {
             .executes(command -> {
               var sender = command.getSource().getSender();
               if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only players have beginner's luck.");
+                sender.sendMessage(MobsCopy.commandPlayersOnly());
                 return 0;
               }
               var _ =
@@ -31,8 +32,7 @@ final class BeginnerCommands {
                             if (!player.isOnline()) return;
                             if (failure != null) {
                               context.logger().error("Could not read beginner status", failure);
-                              player.sendMessage(
-                                  "Your beginner protection is still loading. Try again shortly.");
+                              player.sendMessage(MobsCopy.commandLoading());
                             } else
                               player.sendMessage(
                                   describe(status, context.services().find(BeginnerXpBonus.class)));
@@ -45,30 +45,24 @@ final class BeginnerCommands {
 
   /** The phase, current damage, mob cap, XP bonus, time left and the NPC truce. */
   static String describe(BeginnerStatus.Status status, Optional<BeginnerXpBonus> xp) {
-    if (!status.enabled()) return "Beginner's luck is off.";
-    if (!status.protectsFromNpcs())
-      return "Beginner's luck has ended. Wilderness combat is at normal difficulty.";
-    var phase = status.active().compareTo(status.calmFor()) < 0 ? "calm" : "easing off";
+    if (!status.enabled()) return MobsCopy.statusOff();
+    if (!status.protectsFromNpcs()) return MobsCopy.statusEnded();
+    var phase =
+        status.active().compareTo(status.calmFor()) < 0
+            ? MobsCopy.statusPhaseCalm()
+            : MobsCopy.statusPhaseEasing();
     var lines =
         new StringBuilder()
-            .append("Beginner's luck: ")
-            .append(phase)
-            .append(", ")
-            .append(hours(status.normalAfter().minus(status.active())))
-            .append(" active hours left.\nYou take ")
-            .append(percent(status.damageMultiplier()))
-            .append("% of ordinary mob damage.\nAt most ")
-            .append(status.mobCap())
-            .append(" wilderness mobs can gather near you or fight you at once.");
+            .append(
+                MobsCopy.statusSummary(
+                    phase,
+                    hours(status.normalAfter().minus(status.active())),
+                    percent(status.damageMultiplier()),
+                    status.mobCap()));
     xp.filter(bonus -> bonus.full() > 0)
         .ifPresent(bonus ->
-            lines
-                .append("\nSkills below level ")
-                .append(bonus.belowLevel())
-                .append(" earn +")
-                .append(percent(bonus.at(status)))
-                .append("% XP."));
-    return lines.append("\nYou and survival NPCs cannot hurt each other until it ends.").toString();
+            lines.append(MobsCopy.statusXpLine(bonus.belowLevel(), percent(bonus.at(status)))));
+    return lines.append(MobsCopy.statusNpcTruce()).toString();
   }
 
   private static long percent(double fraction) {

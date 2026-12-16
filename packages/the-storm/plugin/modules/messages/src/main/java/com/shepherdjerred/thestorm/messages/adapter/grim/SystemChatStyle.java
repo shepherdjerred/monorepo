@@ -5,6 +5,7 @@ import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTCompound;
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTList;
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTString;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 
 /** Adds the server frame around an unlabelled native component or plugin notice. */
 final class SystemChatStyle {
@@ -25,7 +26,7 @@ final class SystemChatStyle {
     }
     var frame = text("[", "dark_gray");
     var children = NBTList.createCompoundList();
-    children.addTag(text("Server", BRAND));
+    children.addTag(text(MessagesCopy.labelServer(), BRAND));
     children.addTag(text("]: ", "dark_gray"));
     var body = text("", "gray");
     var content = NBTList.createCompoundList();

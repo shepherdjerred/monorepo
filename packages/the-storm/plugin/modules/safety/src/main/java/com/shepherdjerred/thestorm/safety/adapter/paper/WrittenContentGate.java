@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.safety.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSafety;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
@@ -98,9 +99,7 @@ public final class WrittenContentGate implements Listener {
     if (slot < 0) {
       admission.observe(submission, "ambiguous-book-slot");
       player.sendMessage(
-          net.kyori.adventure.text.Component.text(
-              "Book edit saved but not applied. Keep only one matching editable book in your hotbar and hands, then retry. Reference "
-                  + submission.id()));
+          net.kyori.adventure.text.Component.text(SafetyCopy.bookAmbiguousSlot(submission.id())));
       return;
     }
     var original = player.getInventory().getItem(slot).clone();

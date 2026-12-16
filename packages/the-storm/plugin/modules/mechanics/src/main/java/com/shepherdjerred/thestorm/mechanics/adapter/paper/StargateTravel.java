@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
 import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
@@ -49,12 +50,12 @@ final class StargateTravel {
 
   void go(Player player, Stargate source, Stargate target) {
     if (!book.ready() || !validAccess(player, source, target)) {
-      player.sendMessage(Component.text("That Stargate destination is unavailable."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateTravelDestinationUnavailable()));
       return;
     }
     var mount = player.getVehicle();
     if (mount != null && (!StargateMount.supported(mount) || mount.getPassengers().size() != 1)) {
-      player.sendMessage(Component.text("Dismount before using this Stargate."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateTravelDismount()));
       return;
     }
     com.shepherdjerred.thestorm.core.world.TravelIntents.mark(
@@ -72,7 +73,7 @@ final class StargateTravel {
     var world = context.plugin().getServer().getWorld(target.worldId());
     if (world == null)
       return CompletableFuture.completedFuture(
-          Result.err(Component.text("The destination world is not loaded.")));
+          Result.err(Component.text(MechanicsCopy.stargateTravelDestinationWorldUnloaded())));
     var chunks = chunks(target, Math.max(1, StargateMount.landingRadius(player, mount)));
     var id = player.getUniqueId();
     var trip = trips.start(id, new Trip(source.id(), target.id()));
@@ -97,7 +98,7 @@ final class StargateTravel {
                     || !intact(target)) {
                   release.run();
                   return Result.<TeleportTravel.Landing, Component>err(
-                      Component.text("The gate changed before travel."));
+                      Component.text(MechanicsCopy.stargateTravelGateChanged()));
                 }
                 var feet = landing(target);
                 if (mount != null) feet = feet.offset(target.facing());
@@ -146,7 +147,7 @@ final class StargateTravel {
     if (trip == null) return Optional.empty();
     var player = context.plugin().getServer().getPlayer(playerId);
     if (player == null || !book.ready())
-      return Optional.of(Component.text("Stargates are unavailable."));
+      return Optional.of(Component.text(MechanicsCopy.stargateTravelGatesUnavailable()));
     var source = book.registry().gate(trip.source());
     var target = book.registry().gate(trip.target());
     if (source.isEmpty()
@@ -154,7 +155,7 @@ final class StargateTravel {
         || !validAccess(player, source.orElseThrow(), target.orElseThrow())
         || !open.test(source.orElseThrow())
         || !intact(target.orElseThrow())) {
-      return Optional.of(Component.text("The Stargate or your access changed."));
+      return Optional.of(Component.text(MechanicsCopy.stargateTravelGateOrAccessChanged()));
     }
     return Optional.empty();
   }

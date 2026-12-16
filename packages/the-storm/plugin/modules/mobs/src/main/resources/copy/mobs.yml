@@ -1,0 +1,23 @@
+# Human-visible copy for the mobs module.
+nameplate:
+  level: "Lv {level}"
+
+beginner:
+  welcome: "Beginner's luck is on: wilderness mobs are much gentler for your first {hours} active hours. /beginnersluck shows your progress."
+  ramping: "Beginner's luck: difficulty now rises gradually until {hours} active hours. /beginnersluck shows your progress."
+  two_hours_left: "About 2 active hours of beginner's luck left — mobs are nearly back to normal."
+  half_hour_left: "Beginner's luck ends in about 30 active minutes, and survival NPCs will be able to fight you."
+  ended: "Your beginner's luck has ended. Wilderness combat is now at normal difficulty."
+
+command:
+  players_only: "Only players have beginner's luck."
+  loading: "Your beginner protection is still loading. Try again shortly."
+
+status:
+  off: "Beginner's luck is off."
+  ended: "Beginner's luck has ended. Wilderness combat is at normal difficulty."
+  phase_calm: "calm"
+  phase_easing: "easing off"
+  summary: "Beginner's luck: {phase}, {hours} active hours left.\nYou take {damagePercent}% of ordinary mob damage.\nAt most {mobCap} wilderness mobs can gather near you or fight you at once."
+  xp_line: "\nSkills below level {belowLevel} earn +{xpPercent}% XP."
+  npc_truce: "\nYou and survival NPCs cannot hurt each other until it ends."

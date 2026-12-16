@@ -8,7 +8,7 @@ public final class InboundFilter {
   /** Discord's own limit on display names. */
   public static final int MAX_AUTHOR_LENGTH = 32;
 
-  static final String ATTACHMENT = "[attachment]";
+  static final String ATTACHMENT = DiscordCopy.inboundAttachment();
 
   private InboundFilter() {}
 

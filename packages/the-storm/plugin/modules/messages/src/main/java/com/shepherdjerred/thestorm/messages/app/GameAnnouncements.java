@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.messages.app;
 
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -36,14 +37,17 @@ public interface GameAnnouncements {
     if (!command.startsWith("/")) {
       throw new IllegalArgumentException("button commands start with '/': " + command);
     }
-    return Component.text("[" + label + "]", NamedTextColor.GREEN)
+    return Component.text(MessagesCopy.gameAnnouncementsButtonLabel(label), NamedTextColor.GREEN)
         .clickEvent(ClickEvent.runCommand(command))
-        .hoverEvent(HoverEvent.showText(Component.text("Click to run " + command)));
+        .hoverEvent(
+            HoverEvent.showText(
+                Component.text(MessagesCopy.gameAnnouncementsButtonHover(command))));
   }
 
   /** {@code text · [label]}, the usual announcement: what happened, then what to do about it. */
   static Component line(String text, String label, String command) {
-    return Component.text(text + " · ").append(button(label, command));
+    return Component.text(MessagesCopy.gameAnnouncementsLinePrefix(text))
+        .append(button(label, command));
   }
 
   /** What an announcement is about. */

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.discord.domain.Advancements;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.InboundFilter;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
@@ -369,54 +370,33 @@ public final class DiscordRelay {
                     "reason", DiscordText.forDiscord(alert.reason()),
                     "delivery",
                         alert.deliveredNow()
-                            ? "shown to them now"
-                            : "offline; shown when they next join"));
+                            ? DiscordCopy.relayStaffWarningShownNow()
+                            : DiscordCopy.relayStaffWarningShownLater()));
     return gateway.dmNotifyConfirmed(
         config.owner().discordUserIdLong(), DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
   }
 
   /** Tells the owner about a newly filed ticket. */
   public void onTicketOpened(TicketDetails ticket) {
-    notifyOwner(config.messages().ticketOpenedTemplate().render(ticketValues(ticket)));
+    notifyOwner(DiscordTicketValues.render(config.messages().ticketOpenedTemplate(), ticket));
   }
 
   /** Tells the owner a ticket needs human review. */
   public void onTicketEscalated(TicketDetails ticket) {
-    notifyOwner(config.messages().ticketEscalatedTemplate().render(ticketValues(ticket)));
+    notifyOwner(DiscordTicketValues.render(config.messages().ticketEscalatedTemplate(), ticket));
   }
 
   /** Tells the owner a ticket was reopened. */
   public void onTicketReopened(TicketDetails ticket) {
-    notifyOwner(config.messages().ticketReopenedTemplate().render(ticketValues(ticket)));
+    notifyOwner(DiscordTicketValues.render(config.messages().ticketReopenedTemplate(), ticket));
   }
 
   /** Tells the owner how the agent triaged a ticket, with its {@code evidence} summary. */
   public void onTicketTriaged(TicketDetails ticket, String evidence) {
-    var values = new java.util.HashMap<>(ticketValues(ticket));
+    var values = new java.util.HashMap<>(DiscordTicketValues.from(ticket));
     values.put(
         "evidence", DiscordText.forDiscord(DiscordText.truncate(evidence, MAX_TICKET_EVIDENCE)));
     notifyOwner(config.messages().ticketTriagedTemplate().render(values));
-  }
-
-  private static Map<String, String> ticketValues(TicketDetails ticket) {
-    return Map.of(
-        "id", Long.toString(ticket.id()),
-        "server", DiscordText.forDiscord(ticket.server()),
-        "category", DiscordText.forDiscord(ticket.category()),
-        "priority", DiscordText.forDiscord(ticket.priority()),
-        "reporter", DiscordText.forDiscord(ticket.reporter()),
-        "location", ticket.location().map(DiscordRelay::place).orElse("no location"),
-        "text", DiscordText.forDiscord(ticket.text()));
-  }
-
-  private static String place(TicketDetails.Location location) {
-    return DiscordText.forDiscord(location.world())
-        + " "
-        + location.x()
-        + ", "
-        + location.y()
-        + ", "
-        + location.z();
   }
 
   /** Posts that {@code player} opened an empty Search and Destroy lobby. Main thread. */
@@ -469,7 +449,9 @@ public final class DiscordRelay {
                 java.util.Comparator.comparingInt(ArenaRunResult.Player::wave)
                     .reversed()
                     .thenComparing(ArenaRunResult.Player::name, String.CASE_INSENSITIVE_ORDER))
-            .map(player -> DiscordText.forDiscord(player.name()) + " (" + player.wave() + ")")
+            .map(player ->
+                DiscordCopy.relayArenaPlayerWave(
+                    DiscordText.forDiscord(player.name()), player.wave()))
             .toList();
     var text =
         template.render(
@@ -634,7 +616,12 @@ public final class DiscordRelay {
         config
             .messages()
             .rwfBombExplodedTemplate()
-            .render(Map.of("team", DiscordText.forDiscord(team), "bomb", nuke ? "nuke" : "bomb")));
+            .render(
+                Map.of(
+                    "team",
+                    DiscordText.forDiscord(team),
+                    "bomb",
+                    nuke ? DiscordCopy.relayRwfNuke() : DiscordCopy.relayRwfBomb())));
   }
 
   /** Posts that a human is the last combatant standing for their team. */
@@ -660,15 +647,17 @@ public final class DiscordRelay {
         out.append("**").append(DiscordText.forDiscord(death.victim())).append("**");
       } else {
         killerMentioned = true;
-        out.append("**").append(DiscordText.forDiscord(death.killer().orElse("?"))).append("**");
+        out.append("**")
+            .append(
+                DiscordText.forDiscord(
+                    death.killer().orElseGet(DiscordCopy::relayRwfUnknownKiller)))
+            .append("**");
       }
       cursor = matcher.end();
     }
     appendEscapedSegment(out, death.template().substring(cursor));
     if (death.killer().isPresent() && !killerMentioned) {
-      out.append(" (by **")
-          .append(DiscordText.forDiscord(death.killer().orElseThrow()))
-          .append("**)");
+      out.append(DiscordCopy.relayRwfDeathBy(DiscordText.forDiscord(death.killer().orElseThrow())));
     }
     return out.toString();
   }
@@ -796,11 +785,9 @@ public final class DiscordRelay {
       var last = lastUse.get(key);
       if (last != null && now.isBefore(last.plus(command.cooldown()))) {
         reply.accept(
-            "Wait "
-                + MatchLength.format(Duration.between(now, last.plus(command.cooldown())))
-                + " before using /"
-                + command.name()
-                + " again.");
+            DiscordCopy.relayCommandCooldown(
+                MatchLength.format(Duration.between(now, last.plus(command.cooldown()))),
+                command.name()));
         return;
       }
       lastUse.put(key, now);
@@ -844,7 +831,7 @@ public final class DiscordRelay {
             .check(submission)
             .whenComplete((review, failure) -> {
               if (failure != null || !review.allowed()) {
-                reply.accept("This was not submitted. Reference " + id);
+                reply.accept(DiscordCopy.relayCommandRejected(id));
                 if (failure == null)
                   finishEvidence(screening, id, "discord-command-" + review.decision());
                 return;
@@ -936,7 +923,8 @@ public final class DiscordRelay {
                   config.messages().listEmptyTemplate()));
           new java.util.TreeMap<>(activities)
               .values()
-              .forEach(activity -> lines.add("• " + DiscordText.forDiscord(activity)));
+              .forEach(activity ->
+                  lines.add(DiscordCopy.relayStatusActivity(DiscordText.forDiscord(activity))));
           reply.accept(DiscordText.truncate(String.join("\n", lines), DiscordText.DISCORD_LIMIT));
         });
   }
@@ -975,7 +963,7 @@ public final class DiscordRelay {
   }
 
   private void postWithLinks(String text, String map, String stats) {
-    var links = "\n[LiveMap](" + map + ") · [Stats](" + stats + ")";
+    var links = DiscordCopy.relayPostLinks(map, stats);
     gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT - links.length()) + links);
   }
 

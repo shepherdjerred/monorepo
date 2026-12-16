@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mechanics.app.SignCreation;
 import com.shepherdjerred.thestorm.mechanics.app.Writer;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.SignTags;
 import java.util.IdentityHashMap;
@@ -54,8 +55,7 @@ final class SignWriteListener implements Listener {
     if (event.getSide() == Side.BACK) {
       tagged.ifPresent(mechanism -> {
         event.setCancelled(true);
-        Replies.error(
-            player, mechanism.feature(), "Mechanism signs are written on the front of a sign.");
+        Replies.error(player, mechanism.feature(), MechanicsCopy.creationFrontOnly());
       });
       return;
     }
@@ -86,7 +86,9 @@ final class SignWriteListener implements Listener {
                 () -> {
                   record(block, Optional.of(player.getUniqueId()), Optional.of(bind));
                   Replies.success(
-                      player, mechanism.feature(), "Built. " + hint(mechanism.feature()));
+                      player,
+                      mechanism.feature(),
+                      MechanicsCopy.creationBuilt(hint(mechanism.feature())));
                 });
           }
         }
@@ -137,13 +139,12 @@ final class SignWriteListener implements Listener {
 
   private static String hint(Feature feature) {
     return switch (feature) {
-      case HIDDEN_SWITCH -> "Right-click the block it hangs on, from the other side.";
-      case LIGHT_SWITCH -> "Right-click it to switch the lights nearby.";
-      case COOKING_POT -> "Right-click it with fuel, then with food to cook.";
-      case ELEVATOR -> "Right-click it to ride to the next floor.";
-      case BRIDGE, DOOR, GATE ->
-          "Right-click it or power it with redstone to open; holding its block adds more.";
-      case CRUSH, BOUNCE, SUPER_STICKY, SUPER_PUSH -> "The piston beside it now works this way.";
+      case HIDDEN_SWITCH -> MechanicsCopy.creationHintHiddenSwitch();
+      case LIGHT_SWITCH -> MechanicsCopy.creationHintLightSwitch();
+      case COOKING_POT -> MechanicsCopy.creationHintCookingPot();
+      case ELEVATOR -> MechanicsCopy.creationHintElevator();
+      case BRIDGE, DOOR, GATE -> MechanicsCopy.creationHintStructure();
+      case CRUSH, BOUNCE, SUPER_STICKY, SUPER_PUSH -> MechanicsCopy.creationHintPiston();
       case BLOCK_DROPS, SIGN_COPIER, PAINTING_SWITCHER -> "";
     };
   }

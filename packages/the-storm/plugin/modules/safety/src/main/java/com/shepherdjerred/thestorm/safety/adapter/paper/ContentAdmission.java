@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.safety.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSafety;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
@@ -48,9 +49,7 @@ final class ContentAdmission {
                             failure);
                     if (player.isOnline())
                       player.sendMessage(
-                          Component.text(
-                              "Screening is temporarily unavailable. Your attempt is saved; please try again. Reference "
-                                  + submission.id()));
+                          Component.text(SafetyCopy.admissionUnavailable(submission.id())));
                     return;
                   }
                   String outcome;
@@ -86,12 +85,7 @@ final class ContentAdmission {
       com.shepherdjerred.thestorm.core.safety.ContentReview review) {
     player.sendMessage(
         Component.text(
-            "This was not published ("
-                + review.category()
-                + "). "
-                + review.reason()
-                + " Reference "
-                + submission.id()));
+            SafetyCopy.admissionNotPublished(review.category(), review.reason(), submission.id())));
     if (review.category().equals("advertising")
         && review.decision().equals("block")
         && review.confidence() >= .98) record(submission.id(), "advertising-warned");
