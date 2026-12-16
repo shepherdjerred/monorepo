@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { Cpu } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
 import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
@@ -35,9 +36,10 @@ export function createSyncthingDeployment(chart: Chart) {
         path: "/sync",
       },
     ],
-    // Deliberately BestEffort (no requests/limits) — negligible or
-    // non-critical usage; see the 2026-06-12 right-sizing plan.
-    resources: {},
+    resources: {
+      cpu: { request: Cpu.millis(25) },
+      memory: { request: Size.mebibytes(128) },
+    },
     tailscale: { host: tailnetService("syncthing") },
     policies: [
       {

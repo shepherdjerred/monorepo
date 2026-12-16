@@ -11,7 +11,8 @@ import {
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
-  nsPeer,
+  blackboxExporterPeer,
+  prometheusServerPeer,
   tcp,
   tailscaleIngressRule,
   cloudflareTunnelIngressRule,
@@ -47,9 +48,9 @@ export async function createHomeChart(app: App) {
         tailscaleIngressRule(),
         // Allow from Cloudflare tunnel (public access)
         cloudflareTunnelIngressRule(),
-        // Allow Prometheus scraping from monitoring namespace
+        // Allow Prometheus scraping and blackbox probes from monitoring namespace
         {
-          from: [nsPeer("prometheus")],
+          from: [prometheusServerPeer(), blackboxExporterPeer()],
         },
         // Allow HomeKit from LAN (mDNS discovery + Home Assistant bridge ports).
         // 21063 = HA1, 21064 = HA2 lights. The front-door doorbell accessory

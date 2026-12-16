@@ -269,6 +269,12 @@ export function createArgoCdApp(chart: Chart) {
     redis: {
       exporter: {
         enabled: true,
+        resources: {
+          requests: {
+            cpu: "10m",
+            memory: "32Mi",
+          },
+        },
       },
       metrics: {
         enabled: true,
@@ -283,6 +289,14 @@ export function createArgoCdApp(chart: Chart) {
         requests: {
           cpu: "25m",
           memory: "64Mi",
+        },
+      },
+    },
+    redisSecretInit: {
+      resources: {
+        requests: {
+          cpu: "10m",
+          memory: "32Mi",
         },
       },
     },

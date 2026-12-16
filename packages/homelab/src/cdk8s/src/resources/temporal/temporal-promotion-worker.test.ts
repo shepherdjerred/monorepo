@@ -132,11 +132,13 @@ describe("promotion worker sandbox isolation", () => {
               type: "Localhost",
               localhostProfile: `profiles/${promotionPolicy.selected}`,
             }
-          : undefined,
+          : { type: "RuntimeDefault" },
       );
       expect(pod.securityContext?.seccompProfile).toBeUndefined();
       expect(pod.securityContext?.fsGroup).toBeUndefined();
-      expect(firewall.securityContext.seccompProfile).toBeUndefined();
+      expect(firewall.securityContext.seccompProfile).toEqual({
+        type: "RuntimeDefault",
+      });
       expect(main.securityContext).toMatchObject({
         runAsUser: 0,
         runAsGroup: 1000,

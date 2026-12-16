@@ -227,6 +227,10 @@ spec:
           volumeMounts:
             - mountPath: /tmp
               name: tmp
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
       dnsPolicy: ClusterFirst
       hostNetwork: false
       imagePullSecrets:
@@ -418,6 +422,17 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-kube-prometheus-prometheus
+              app.kubernetes.io/name: prometheus
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-prometheus-blackbox-exporter
+              app.kubernetes.io/name: prometheus-blackbox-exporter
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: errors

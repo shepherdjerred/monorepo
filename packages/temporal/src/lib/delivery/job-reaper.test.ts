@@ -7,12 +7,15 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { model } from "#lib/k8s-model.ts";
 import {
+  DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
   DELIVERY_PLATFORM_JOBS_NAMESPACE,
   DELIVERY_REQUEST_ANNOTATION,
   DELIVERY_WORKER_JOBS_NAMESPACE,
   classifyDeliveryJobCandidate,
   isDeploymentSettledForJobReap,
+  isImageRefreshIntentSettledForJobReap,
   reapSettledDeliveryJobs,
+  reapSettledImageRefreshJobs,
   type DeliveryJobReaperNamespace,
 } from "./job-reaper.ts";
 
@@ -583,4 +586,92 @@ describe("reapSettledDeliveryJobs sweep bounds", () => {
       expect(tailDeleted).toEqual(["settled-100"]);
     },
   );
+});
+
+describe("reapSettledImageRefreshJobs", () => {
+  it("fail-closed settlement accepts only terminal image-refresh intent states", () => {
+    for (const state of ["succeeded", "failed", "canceled", "superseded"]) {
+      expect(
+        isImageRefreshIntentSettledForJobReap("intent-1", {
+          id: "intent-1",
+          state,
+        }),
+      ).toBe(true);
+    }
+    for (const state of ["requested", "bound", "unknown"]) {
+      expect(
+        isImageRefreshIntentSettledForJobReap("intent-1", {
+          id: "intent-1",
+          state,
+        }),
+      ).toBe(false);
+    }
+    expect(
+      isImageRefreshIntentSettledForJobReap("intent-1", {
+        id: "intent-other",
+        state: "succeeded",
+      }),
+    ).toBe(false);
+    expect(isImageRefreshIntentSettledForJobReap("intent-1", null)).toBe(false);
+  });
+
+  it("reaps settled terminal image-refresh Jobs and skips bound or missing namespaces", async () => {
+    const deleted: string[] = [];
+    const settledJob = makeJob({
+      name: "delivery-refresh-settled",
+      namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
+      deploymentId: "intent-settled",
+      condition: "Complete",
+      completionTime: "2026-11-15T00:00:00Z",
+    });
+    const boundJob = makeJob({
+      name: "delivery-refresh-bound",
+      namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
+      deploymentId: "intent-bound",
+      condition: "Complete",
+      completionTime: "2026-11-15T00:01:00Z",
+    });
+
+    const result = await reapSettledImageRefreshJobs({
+      jobs: {
+        listNamespacedJob: () =>
+          Promise.resolve({ items: [settledJob, boundJob] }),
+        deleteNamespacedJob: ({ name }) => {
+          deleted.push(name);
+          return Promise.resolve({});
+        },
+      },
+      inspectIntent: (intentId) =>
+        Promise.resolve({
+          id: intentId,
+          state: intentId === "intent-settled" ? "succeeded" : "bound",
+        }),
+    });
+
+    expect(result).toEqual({
+      namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
+      scanned: 2,
+      candidates: 2,
+      deleted: ["delivery-refresh-settled"],
+      skippedUnsettled: 1,
+    });
+    expect(deleted).toEqual(["delivery-refresh-settled"]);
+
+    const missingResult = await reapSettledImageRefreshJobs({
+      ignoreMissingNamespace: true,
+      jobs: {
+        listNamespacedJob: () =>
+          Promise.reject(Object.assign(new Error("forbidden"), { code: 403 })),
+        deleteNamespacedJob: () => Promise.resolve({}),
+      },
+      inspectIntent: () => Promise.resolve(null),
+    });
+    expect(missingResult).toEqual({
+      namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
+      scanned: 0,
+      candidates: 0,
+      deleted: [],
+      skippedUnsettled: 0,
+    });
+  });
 });

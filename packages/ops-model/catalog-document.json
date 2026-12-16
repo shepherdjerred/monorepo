@@ -3426,7 +3426,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/35"
+      "configurationRevisionId": "argocd/prod/36"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3562,7 +3562,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/15"
+      "configurationRevisionId": "prometheus/prod/16"
     },
     {
       "id": "prometheus-adapter/prod",
@@ -3578,7 +3578,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "blackbox-exporter/prod/1",
-      "configurationRevisionId": "blackbox-exporter/prod/1"
+      "configurationRevisionId": "blackbox-exporter/prod/2"
     },
     {
       "id": "service-probes/prod",
@@ -3682,7 +3682,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "velero/prod/2",
-      "configurationRevisionId": "velero/prod/7"
+      "configurationRevisionId": "velero/prod/8"
     },
     {
       "id": "postgres-operator/prod",
@@ -3722,7 +3722,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cert-manager/prod/1",
-      "configurationRevisionId": "cert-manager/prod/2"
+      "configurationRevisionId": "cert-manager/prod/3"
     },
     {
       "id": "cluster-trust-manager/prod",
@@ -3746,7 +3746,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "1password/prod/1",
-      "configurationRevisionId": "1password/prod/1"
+      "configurationRevisionId": "1password/prod/2"
     },
     {
       "id": "intel-device-plugin-operator/prod",

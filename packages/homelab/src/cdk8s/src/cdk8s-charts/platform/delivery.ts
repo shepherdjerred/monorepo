@@ -9,6 +9,7 @@ import {
   EnvValue,
   PercentOrAbsolute,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -144,6 +145,7 @@ export function createDeliveryChart(
     readOnlyRootFilesystem: true,
     allowPrivilegeEscalation: false,
     capabilities: { drop: [Capability.ALL] },
+    seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
   };
   const mounts = [
     { path: "/tmp", volume: Volume.fromEmptyDir(chart, "tmp", "tmp") },

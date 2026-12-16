@@ -164,6 +164,25 @@ test("admits only tailnet, monitoring and the infra worker to the unauthenticate
           namespaceSelector: {
             matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
           },
+          podSelector: {
+            matchLabels: {
+              "app.kubernetes.io/name": "prometheus",
+              "app.kubernetes.io/instance":
+                "prometheus-kube-prometheus-prometheus",
+            },
+          },
+        },
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+          },
+          podSelector: {
+            matchLabels: {
+              "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+              "app.kubernetes.io/instance":
+                "prometheus-prometheus-blackbox-exporter",
+            },
+          },
         },
         {
           namespaceSelector: {

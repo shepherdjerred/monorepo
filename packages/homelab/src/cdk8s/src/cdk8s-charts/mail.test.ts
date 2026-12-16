@@ -216,6 +216,13 @@ describe("createMailChart", () => {
               namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
               },
+              podSelector: {
+                matchLabels: {
+                  "app.kubernetes.io/name": "alertmanager",
+                  "app.kubernetes.io/instance":
+                    "prometheus-kube-prometheus-alertmanager",
+                },
+              },
             },
             {
               namespaceSelector: {

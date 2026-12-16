@@ -7,6 +7,7 @@ import {
   dnsEgressRule,
   kubernetesApiEgressRule,
   nsPeer,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -151,6 +152,7 @@ export function createFlagsDeployment(chart: Chart) {
         selects: "app",
         ingress: [
           prometheusIngressRule([FLAGS_HTTP_PORT]),
+          blackboxProbeIngressRule(FLAGS_HTTP_PORT),
           {
             from: [
               {

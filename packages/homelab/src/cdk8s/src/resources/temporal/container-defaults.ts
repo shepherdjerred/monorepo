@@ -1,5 +1,5 @@
 import { Size } from "cdk8s";
-import { Cpu } from "cdk8s-plus-31";
+import { Cpu, SeccompProfileType } from "cdk8s-plus-31";
 
 export function temporalUtilityContainerDefaults() {
   return {
@@ -8,6 +8,7 @@ export function temporalUtilityContainerDefaults() {
       group: 1000,
       ensureNonRoot: true,
       readOnlyRootFilesystem: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
     resources: {
       cpu: {

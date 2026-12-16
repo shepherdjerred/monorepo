@@ -152,6 +152,14 @@ export function createCertManagerApp(chart: Chart) {
         },
       },
     },
+    startupapicheck: {
+      resources: {
+        requests: {
+          cpu: "10m",
+          memory: "32Mi",
+        },
+      },
+    },
   };
 
   return helmApplication(chart, {

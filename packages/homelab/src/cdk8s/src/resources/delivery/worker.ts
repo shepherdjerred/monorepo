@@ -12,7 +12,7 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
-  nsPeer,
+  prometheusServerPeer,
   tcp,
   flagsEgress,
   prometheusIngressRule,
@@ -235,7 +235,10 @@ export function createDeliveryWorker(
         flagsEgress(),
         // Worker poller proofs query Prometheus. NetworkPolicy matches the pod
         // port, the authenticated gateway's, not the Service's 9090.
-        { to: [nsPeer("prometheus")], ports: [tcp(PROMETHEUS_GATEWAY_PORT)] },
+        {
+          to: [prometheusServerPeer()],
+          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+        },
       ],
     },
   });

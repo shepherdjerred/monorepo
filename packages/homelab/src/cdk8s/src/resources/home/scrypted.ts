@@ -4,6 +4,7 @@ import {
   DeploymentStrategy,
   Probe,
   Protocol,
+  SeccompProfileType,
   Service,
   Volume,
 } from "cdk8s-plus-31";
@@ -76,6 +77,7 @@ export function createScryptedDeployment(chart: Chart) {
         readOnlyRootFilesystem: false,
         privileged: false,
         allowPrivilegeEscalation: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       startup: Probe.fromTcpSocket({
         port: 10_443,

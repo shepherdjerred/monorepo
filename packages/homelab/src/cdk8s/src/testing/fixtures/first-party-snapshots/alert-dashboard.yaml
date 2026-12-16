@@ -434,6 +434,10 @@ spec:
             - mountPath: /var/run/hub-experiments-ingress
               name: ingress-observer
               readOnly: true
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
       dnsPolicy: ClusterFirst
       hostNetwork: false
       imagePullSecrets:
@@ -746,14 +750,36 @@ spec:
     - ports:
         - port: grafana
           protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus
+              app.kubernetes.io/name: grafana
+    - ports:
         - port: 9091
           protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-kube-prometheus-prometheus
+              app.kubernetes.io/name: prometheus
+    - ports:
         - port: 9094
           protocol: TCP
       to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-kube-prometheus-alertmanager
+              app.kubernetes.io/name: alertmanager
     - ports:
         - port: 7361
           protocol: TCP
@@ -853,6 +879,32 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-kube-prometheus-prometheus
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 7341
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-prometheus-blackbox-exporter
+              app.kubernetes.io/name: prometheus-blackbox-exporter
+      ports:
+        - port: 7341
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prometheus
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus-kube-prometheus-alertmanager
+              app.kubernetes.io/name: alertmanager
       ports:
         - port: 7341
           protocol: TCP

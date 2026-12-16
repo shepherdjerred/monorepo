@@ -113,7 +113,7 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
       expect(
         other.template.spec.containers[0]?.securityContext?.seccompProfile,
         otherWorker,
-      ).toBeUndefined();
+      ).toEqual({ type: "RuntimeDefault" });
       expect(
         other.template.spec.securityContext?.seccompProfile,
         otherWorker,

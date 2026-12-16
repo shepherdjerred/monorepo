@@ -162,6 +162,13 @@ describe("Renovate proposal worker", () => {
             namespaceSelector: {
               matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
             },
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "prometheus",
+                "app.kubernetes.io/instance":
+                  "prometheus-kube-prometheus-prometheus",
+              },
+            },
           },
         ],
         ports: [

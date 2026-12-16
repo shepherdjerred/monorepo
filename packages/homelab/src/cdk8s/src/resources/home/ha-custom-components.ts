@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ContainerProps } from "cdk8s-plus-31";
-import { Cpu } from "cdk8s-plus-31";
+import { Cpu, SeccompProfileType } from "cdk8s-plus-31";
 import { Size } from "cdk8s";
 import {
   ROOT_GID,
@@ -319,6 +319,7 @@ export async function createHaCustomComponentInitContainer(
       readOnlyRootFilesystem: false,
       privileged: false,
       allowPrivilegeEscalation: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
     // K8s takes max(), not sum(), of sequential init-container resource
     // requests, so these stay small regardless of component count.
@@ -404,6 +405,7 @@ export function createPruneStaleComponentsInitContainer(
       readOnlyRootFilesystem: false,
       privileged: false,
       allowPrivilegeEscalation: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
     resources: {
       cpu: { request: Cpu.millis(50), limit: Cpu.millis(200) },

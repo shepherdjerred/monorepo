@@ -11,6 +11,7 @@ import {
   EnvValue,
   DeploymentStrategy,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -157,6 +158,7 @@ export function createTemporalServerDeployment(
         group: GID,
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       volumeMounts: [
         {

@@ -7,6 +7,7 @@ import {
   EnvValue,
   Node,
   NodeLabelQuery,
+  SeccompProfileType,
   Secret,
   ServiceAccount,
 } from "cdk8s-plus-31";
@@ -22,6 +23,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import {
+  DEFAULT_POD_DNS,
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -155,6 +157,7 @@ function createAgentDeployment(
   const deployment = new Deployment(chart, id, {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
+    dns: DEFAULT_POD_DNS,
     // The Kubernetes backend drives the API with this pod's own service
     // account token. cdk8s-plus defaults to not mounting it, and without it the
     // backend falls back to a kubeconfig that does not exist and exits.
@@ -272,6 +275,7 @@ function createAgentDeployment(
         ensureNonRoot: false,
         allowPrivilegeEscalation: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(1000) },

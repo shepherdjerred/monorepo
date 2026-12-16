@@ -4,6 +4,7 @@ import {
   Deployment,
   DeploymentStrategy,
   Protocol,
+  SeccompProfileType,
   Service,
   Volume,
 } from "cdk8s-plus-31";
@@ -119,6 +120,7 @@ export async function createHomeAssistantDeployment(chart: Chart) {
         readOnlyRootFilesystem: false,
         privileged: false,
         allowPrivilegeEscalation: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       image: `ghcr.io/home-assistant/home-assistant:${versions["home-assistant/home-assistant"]}`,
       ports: [

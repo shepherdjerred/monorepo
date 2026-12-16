@@ -3,6 +3,10 @@ import { App } from "cdk8s";
 import { z } from "zod";
 import { createStormStatsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/storm-stats.ts";
 import { MOJANG_TEXTURES_CIDR } from "@shepherdjerred/homelab/cdk8s/src/misc/mojang-textures.ts";
+import {
+  blackboxExporterPeer,
+  prometheusServerPeer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const ManifestSchema = z.looseObject({
@@ -175,17 +179,19 @@ test("an activated service renders its multi-port workload, PVC, and network pol
           ports: [{ port: 7421, protocol: "TCP" }],
         },
         {
-          from: [
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
-              },
-            },
-          ],
+          from: [prometheusServerPeer()],
           ports: [
             { port: 7420, protocol: "TCP" },
             { port: 7421, protocol: "TCP" },
           ],
+        },
+        {
+          from: [blackboxExporterPeer()],
+          ports: [{ port: 7420, protocol: "TCP" }],
+        },
+        {
+          from: [blackboxExporterPeer()],
+          ports: [{ port: 7421, protocol: "TCP" }],
         },
         {
           from: [

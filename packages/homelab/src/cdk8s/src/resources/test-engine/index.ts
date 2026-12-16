@@ -14,6 +14,7 @@ import {
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
   flagsEgress,
@@ -125,6 +126,7 @@ export function createTestEngineDeployment(
         selects: "app",
         ingress: [
           prometheusIngressRule([TEST_ENGINE_PORT]),
+          blackboxProbeIngressRule(TEST_ENGINE_PORT),
           {
             from: [nsPeer("tailscale")],
             ports: [tcp(TEST_ENGINE_PORT)],

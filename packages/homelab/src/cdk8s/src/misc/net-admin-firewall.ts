@@ -1,4 +1,4 @@
-import { Capability, Cpu } from "cdk8s-plus-31";
+import { Capability, Cpu, SeccompProfileType } from "cdk8s-plus-31";
 import { Size } from "cdk8s";
 
 export const NET_ADMIN_FIREWALL_RESOURCES = {
@@ -23,5 +23,6 @@ export function netAdminFirewallSecurityContext(
       drop: [Capability.ALL],
       add: [Capability.NET_ADMIN],
     },
+    seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
   };
 }

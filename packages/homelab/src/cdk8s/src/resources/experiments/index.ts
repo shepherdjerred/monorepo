@@ -12,6 +12,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
   flagsEgress,
@@ -178,6 +179,7 @@ export function createExperimentsDeployment(
             ports: [tcp(PORT)],
           },
           prometheusIngressRule([PORT]),
+          blackboxProbeIngressRule(PORT),
           ...(experimentsHubConfig.active
             ? [
                 {

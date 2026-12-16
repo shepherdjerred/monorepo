@@ -510,7 +510,7 @@ test("manual child is a suspended exact original PodSpec with only fixed intent/
   expect(child.spec?.parallelism).toBe(1);
   expect(child.spec?.completions).toBe(1);
   expect(child.spec?.activeDeadlineSeconds).toBe(3600);
-  expect(child.spec?.ttlSecondsAfterFinished).toBe(86_400);
+  expect(child.spec?.ttlSecondsAfterFinished).toBe(900);
   expect(
     forumRecoveryChild({
       original: job,

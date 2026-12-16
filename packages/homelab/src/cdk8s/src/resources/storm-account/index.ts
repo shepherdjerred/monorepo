@@ -19,6 +19,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
   dnsEgressRule,
   errorsEgress,
@@ -131,6 +132,7 @@ export function createStormAccountDeployment(chart: Chart) {
             STORM_ACCOUNT_PUBLIC_PORT,
             STORM_ACCOUNT_METRICS_PORT,
           ]),
+          blackboxProbeIngressRule(STORM_ACCOUNT_PUBLIC_PORT),
           {
             from: [
               {

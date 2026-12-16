@@ -7,6 +7,7 @@ import {
   DeploymentStrategy,
   EnvValue,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -19,6 +20,7 @@ import {
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import {
+  DEFAULT_POD_DNS,
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -35,6 +37,7 @@ import {
   cloudflareTunnelPeer,
   tcp,
   postgresEgress,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
   dnsEgressRule,
   externalHttpsEgressRule,
@@ -92,6 +95,7 @@ export function createWoodpeckerServer(chart: Chart) {
     // The server holds a single Postgres identity and agents hold long-lived
     // gRPC streams to it; a rolling second replica would briefly split that.
     strategy: DeploymentStrategy.recreate(),
+    dns: DEFAULT_POD_DNS,
     podMetadata: { labels: { app: "woodpecker-server" } },
   });
 
@@ -200,6 +204,7 @@ export function createWoodpeckerServer(chart: Chart) {
         ensureNonRoot: false,
         allowPrivilegeEscalation: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       volumeMounts: [{ path: "/var/lib/woodpecker", volume: stateVolume }],
       // Explicit probe budgets prevent kubelet's 1s default timeout from killing
@@ -296,6 +301,7 @@ export function createWoodpeckerServer(chart: Chart) {
           ports: [tcp(WOODPECKER_GRPC_PORT)],
         },
         prometheusIngressRule([WOODPECKER_HTTP_PORT]),
+        blackboxProbeIngressRule(WOODPECKER_HTTP_PORT),
       ],
       egress: [
         dnsEgressRule(),

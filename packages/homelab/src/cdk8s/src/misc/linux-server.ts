@@ -1,5 +1,5 @@
 import type { ContainerProps } from "cdk8s-plus-31";
-import { EnvValue } from "cdk8s-plus-31";
+import { EnvValue, SeccompProfileType } from "cdk8s-plus-31";
 import { commonProps, ROOT_GID, ROOT_UID } from "./common.ts";
 import { merge } from "lodash";
 
@@ -31,6 +31,7 @@ const commonLinuxServerProps: Partial<ContainerProps> = {
     readOnlyRootFilesystem: false,
     user: ROOT_UID,
     group: ROOT_GID,
+    seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
   },
 };
 

@@ -15,6 +15,7 @@ import {
   cloudflareTunnelPeer,
   tcp,
   tailscaleIngressRule,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -60,6 +61,8 @@ export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
         },
         tailscaleIngressRule([8081]),
         prometheusIngressRule([8080, 8081]),
+        blackboxProbeIngressRule(8080),
+        blackboxProbeIngressRule(8081),
         {
           from: [
             {

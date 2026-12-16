@@ -1,6 +1,13 @@
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
-import { Cpu, EnvValue, Job, Secret, Volume } from "cdk8s-plus-31";
+import {
+  Cpu,
+  EnvValue,
+  Job,
+  SeccompProfileType,
+  Secret,
+  Volume,
+} from "cdk8s-plus-31";
 import { TEMPORAL_SCHEMA_MIGRATION_ACTIVE_DEADLINE_SECONDS } from "@shepherdjerred/homelab/cdk8s/src/temporal-release-budgets.ts";
 import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
@@ -110,6 +117,7 @@ export function createTemporalSchemaMigrationJob(chart: Chart) {
     activeDeadline: Duration.seconds(
       TEMPORAL_SCHEMA_MIGRATION_ACTIVE_DEADLINE_SECONDS,
     ),
+    ttlAfterFinished: Duration.seconds(600),
     podMetadata: { labels: { app: "temporal-schema-migration" } },
   });
 
@@ -144,6 +152,7 @@ export function createTemporalSchemaMigrationJob(chart: Chart) {
         group: 1000,
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       volumeMounts: [
         {

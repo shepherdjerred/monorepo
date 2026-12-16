@@ -4,9 +4,15 @@ import {
   KubeClusterRoleBinding,
   KubeConfigMap,
   KubeDeployment,
+  KubeNetworkPolicy,
   KubeServiceAccount,
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  lokiGatewayEgress,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 const EVENT_EXPORTER_IMAGE = `ghcr.io/resmoio/kubernetes-event-exporter:${versions["resmoio/kubernetes-event-exporter"]}`;
 
@@ -134,7 +140,7 @@ receivers:
         name: "{{ .InvolvedObject.Name }}"
         reason: "{{ .Reason }}"
         type: "{{ .Type }}"
-      url: http://loki-gateway.loki:3100/loki/api/v1/push
+      url: http://loki-gateway.loki/loki/api/v1/push
 `),
     },
   });
@@ -197,6 +203,9 @@ receivers:
                 allowPrivilegeEscalation: false,
                 runAsUser: 65_534,
                 runAsGroup: 65_534,
+                seccompProfile: {
+                  type: "RuntimeDefault",
+                },
               },
             },
           ],
@@ -210,6 +219,23 @@ receivers:
           ],
         },
       },
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "event-exporter-netpol", {
+    metadata: {
+      name: `${name}-netpol`,
+      namespace,
+    },
+    spec: {
+      podSelector: {
+        matchLabels: {
+          app: name,
+        },
+      },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule(), lokiGatewayEgress()],
     },
   });
 }

@@ -1,5 +1,5 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { EnvValue, Secret } from "cdk8s-plus-31";
+import { Cpu, EnvValue, SeccompProfileType, Secret } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -68,13 +68,15 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
 
       return {
         main: {
-          // Deliberately BestEffort (no requests/limits) — negligible or
-          // non-critical usage; see the 2026-06-12 right-sizing plan.
-          resources: {},
+          resources: {
+            cpu: { request: Cpu.millis(25) },
+            memory: { request: Size.mebibytes(128) },
+          },
           image: image,
           securityContext: {
             readOnlyRootFilesystem: false,
             ensureNonRoot: false,
+            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
           },
           ports: [{ number: 8000, name: "health" }],
           // The bot has always served a health endpoint, but nothing ever called

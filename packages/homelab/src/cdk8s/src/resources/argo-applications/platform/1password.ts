@@ -10,6 +10,12 @@ export function createOnePasswordApp(chart: Chart) {
       autoRestart: true,
       create: true,
       pollingInterval: 60,
+      resources: {
+        requests: {
+          cpu: "10m",
+          memory: "64Mi",
+        },
+      },
       token: {
         name: "onepassword-token",
         key: "TOKEN",

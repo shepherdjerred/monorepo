@@ -7,6 +7,7 @@ import {
   EnvValue,
   Job,
   Probe,
+  SeccompProfileType,
   Secret,
   Volume,
 } from "cdk8s-plus-31";
@@ -121,6 +122,7 @@ function arcadeContainer(
       automountServiceAccountToken: false,
       backoffLimit: 1,
       activeDeadline: Duration.minutes(5),
+      ttlAfterFinished: Duration.seconds(600),
     });
     storagePreparation.addContainer(
       withCommonProps({
@@ -133,6 +135,7 @@ function arcadeContainer(
           ensureNonRoot: true,
           readOnlyRootFilesystem: true,
           allowPrivilegeEscalation: false,
+          seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
         },
         resources: {
           cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },

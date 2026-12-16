@@ -16,6 +16,7 @@ import {
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -215,7 +216,7 @@ function createStageWorkspaceClaims(
  */
 function prometheusQueryEgressRule() {
   return {
-    to: [nsPeer("prometheus")],
+    to: [prometheusServerPeer()],
     ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
   };
 }

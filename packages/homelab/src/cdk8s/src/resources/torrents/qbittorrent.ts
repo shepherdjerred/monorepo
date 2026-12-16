@@ -7,6 +7,7 @@ import {
   EnvValue,
   type PersistentVolumeClaim,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -18,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { withCommonLinuxServerProps } from "@shepherdjerred/homelab/cdk8s/src/misc/linux-server.ts";
 import {
+  ROOT_SEED_INIT_SECURITY_CONTEXT,
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -161,14 +163,7 @@ export function createQBitTorrentDeployment(
       cpu: { request: Cpu.millis(10) },
       memory: { request: Size.mebibytes(16) },
     },
-    securityContext: {
-      ensureNonRoot: false,
-      user: 0,
-      group: 0,
-      privileged: false,
-      allowPrivilegeEscalation: false,
-      readOnlyRootFilesystem: true,
-    },
+    securityContext: ROOT_SEED_INIT_SECURITY_CONTEXT,
     volumeMounts: [
       { path: "/config", volume: configVolume },
       { path: "/seed", volume: seedVolume },
@@ -325,11 +320,18 @@ export function createQBitTorrentDeployment(
       name: "qbittorrent-exporter",
       image: `ghcr.io/esanchezm/prometheus-qbittorrent-exporter:${versions["esanchezm/prometheus-qbittorrent-exporter"]}`,
       ports: [{ number: 17_871, name: "metrics" }],
+      readiness: Probe.fromHttpGet("/metrics", {
+        port: 17_871,
+        periodSeconds: Duration.seconds(15),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 3,
+      }),
       securityContext: {
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
         user: 65_534, // nobody user
         group: 65_534,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       envVariables: {
         QBITTORRENT_HOST: EnvValue.fromValue("localhost"),

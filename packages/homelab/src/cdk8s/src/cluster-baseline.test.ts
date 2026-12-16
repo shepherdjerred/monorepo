@@ -222,6 +222,7 @@ const CLUSTER_OBSERVABILITY_INVENTORY = [
   "rbac.authorization.k8s.io/v1/ClusterRoleBinding/argocd/kubernetes-event-exporter",
   "v1/ConfigMap/prometheus/kubernetes-event-exporter-config",
   "apps/v1/Deployment/prometheus/kubernetes-event-exporter",
+  "networking.k8s.io/v1/NetworkPolicy/prometheus/kubernetes-event-exporter-netpol",
   "v1/ConfigMap/loki/loki-alert-rules",
   ...grafanaDashboards.map((name) => `v1/ConfigMap/prometheus/${name}`),
 ];

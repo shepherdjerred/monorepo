@@ -1,5 +1,5 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { Chart, JsonPatch, ApiObject } from "cdk8s";
+import { Chart, JsonPatch, ApiObject, Size } from "cdk8s";
 import { Construct } from "constructs";
 import {
   platformModel,
@@ -8,9 +8,11 @@ import {
 import {
   Capability,
   ConfigMap,
+  Cpu,
   Deployment,
   DeploymentStrategy,
   Probe as KubeletProbe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -396,9 +398,10 @@ export class S3StaticSites extends Construct {
 
     const container = deployment.addContainer(
       withCommonProps({
-        // Deliberately BestEffort (no requests/limits) — negligible or
-        // non-critical usage; see the 2026-06-12 right-sizing plan.
-        resources: {},
+        resources: {
+          cpu: { request: Cpu.millis(25) },
+          memory: { request: Size.mebibytes(64) },
+        },
         name: "caddy",
         image: firstPartyImageRecipe("caddy-s3proxy"),
         ports: [
@@ -419,6 +422,7 @@ export class S3StaticSites extends Construct {
           capabilities: {
             drop: [Capability.ALL],
           },
+          seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
         },
       }),
     );

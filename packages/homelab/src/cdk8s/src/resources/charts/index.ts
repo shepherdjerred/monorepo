@@ -17,6 +17,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
   nsPeer,
@@ -144,6 +145,7 @@ export function createChartsDeployment(chart: Chart) {
         selects: "app",
         ingress: [
           prometheusIngressRule([CHARTS_PORT]),
+          blackboxProbeIngressRule(CHARTS_PORT),
           {
             from: CONSUMER_NAMESPACES.map((namespace) => nsPeer(namespace)),
             ports: [tcp(CHARTS_PORT)],

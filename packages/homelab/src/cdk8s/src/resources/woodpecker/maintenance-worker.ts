@@ -15,6 +15,7 @@ import {
   PersistentVolumeClaim,
   Pods,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -36,6 +37,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import {
+  DEFAULT_POD_DNS,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -178,6 +180,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     automountServiceAccountToken: false,
+    dns: DEFAULT_POD_DNS,
     metadata: {
       name: WORKER_NAME,
       namespace: NAMESPACE,
@@ -311,6 +314,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
         ensureNonRoot: false,
         allowPrivilegeEscalation: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       resources: {
         cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
@@ -348,6 +352,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
         ensureNonRoot: false,
         allowPrivilegeEscalation: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       resources: {
         cpu: { request: Cpu.millis(500), limit: Cpu.millis(2000) },

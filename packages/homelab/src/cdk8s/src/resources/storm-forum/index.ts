@@ -405,6 +405,7 @@ export function createStormForumChart(
     spec: {
       backoffLimit: 0,
       activeDeadlineSeconds: 3600,
+      ttlSecondsAfterFinished: 600,
       template: {
         metadata: { labels: { app: "storm-forum", component: "release" } },
         spec: {

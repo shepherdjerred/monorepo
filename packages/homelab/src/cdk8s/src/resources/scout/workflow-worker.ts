@@ -12,6 +12,7 @@ import {
   EnvValue,
   Probe,
   Protocol,
+  SeccompProfileType,
   Service,
   Volume,
 } from "cdk8s-plus-31";
@@ -107,6 +108,7 @@ export function createScoutWorkflowWorker(
         group: 1000,
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(500) },

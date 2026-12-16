@@ -2,6 +2,10 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createStormAccountChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/storm-account.ts";
+import {
+  blackboxExporterPeer,
+  prometheusServerPeer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const Manifest = z.looseObject({ kind: z.string() });
@@ -102,19 +106,15 @@ test("an activated service renders its workload", () => {
       spec: expect.objectContaining({
         ingress: expect.arrayContaining([
           {
-            from: [
-              {
-                namespaceSelector: {
-                  matchLabels: {
-                    "kubernetes.io/metadata.name": "prometheus",
-                  },
-                },
-              },
-            ],
+            from: [prometheusServerPeer()],
             ports: [
               { port: 7424, protocol: "TCP" },
               { port: 9464, protocol: "TCP" },
             ],
+          },
+          {
+            from: [blackboxExporterPeer()],
+            ports: [{ port: 7424, protocol: "TCP" }],
           },
           {
             from: [

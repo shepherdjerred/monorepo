@@ -11,6 +11,7 @@ import { Construct } from "constructs";
 import type { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { ServiceMonitor } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import {
+  DEFAULT_POD_DNS,
   setDeploymentPriorityClass,
   setRevisionHistoryLimit,
   withCommonProps,
@@ -118,6 +119,7 @@ export class FirstPartyWorker extends Construct {
     this.deployment = new Deployment(scope, props.name, {
       replicas: 1,
       strategy: DeploymentStrategy.recreate(),
+      dns: DEFAULT_POD_DNS,
       ...props.deployment,
     });
     if (props.priorityClassName !== undefined)

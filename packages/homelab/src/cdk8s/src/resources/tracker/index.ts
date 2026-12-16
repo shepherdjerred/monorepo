@@ -18,7 +18,9 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxExporterPeer,
   nsPeer,
+  prometheusServerPeer,
   flagsEgress,
   otlpEgress,
   seaweedfsEgress,
@@ -112,7 +114,12 @@ export function createTrackerDeployment(
         selects: "app",
         ingress: [
           {
-            from: [nsPeer("tailscale"), nsPeer("prometheus"), nsPeer("errors")],
+            from: [
+              nsPeer("tailscale"),
+              prometheusServerPeer(),
+              blackboxExporterPeer(),
+              nsPeer("errors"),
+            ],
             ports: [TRACKER_ENDPOINT.tcp()],
           },
           {

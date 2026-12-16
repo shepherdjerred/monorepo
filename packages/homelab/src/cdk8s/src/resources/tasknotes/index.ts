@@ -121,6 +121,7 @@ export function createTasknotesDeployment(chart: Chart) {
           securityContext: {
             readOnlyRootFilesystem: false,
             ensureNonRoot: false,
+            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
           },
           resources: {
             cpu: {

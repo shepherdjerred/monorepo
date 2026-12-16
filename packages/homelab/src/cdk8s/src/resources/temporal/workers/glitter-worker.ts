@@ -7,6 +7,7 @@ import {
   DeploymentStrategy,
   type EnvValue,
   Pods,
+  SeccompProfileType,
   Service,
   ServiceAccount,
   Volume,
@@ -75,6 +76,7 @@ function createGlitterWorker(
         user: 1000,
         group: 1000,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       resources: {
         cpu: {

@@ -20,7 +20,8 @@ import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import {
   dnsEgressRule,
-  nsPeer,
+  blackboxExporterPeer,
+  prometheusServerPeer,
   cloudflareTunnelPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import {
@@ -119,11 +120,12 @@ export function createGlitterBoysLauncherChart(
           ports: [{ port: IntOrString.fromNumber(8080) }],
         },
         {
-          from: [nsPeer("prometheus")],
-          ports: [
-            { port: IntOrString.fromNumber(8080) },
-            { port: IntOrString.fromNumber(9091) },
-          ],
+          from: [blackboxExporterPeer()],
+          ports: [{ port: IntOrString.fromNumber(8080) }],
+        },
+        {
+          from: [prometheusServerPeer()],
+          ports: [{ port: IntOrString.fromNumber(9091) }],
         },
       ],
       egress: [

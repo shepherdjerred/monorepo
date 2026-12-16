@@ -211,6 +211,12 @@ export function createVeleroApp(chart: Chart) {
         memory: "1152Mi",
       },
     },
+    upgradeJobResources: {
+      requests: {
+        cpu: "10m",
+        memory: "64Mi",
+      },
+    },
     configuration: {
       backupStorageLocation: [
         {
@@ -285,6 +291,12 @@ export function createVeleroApp(chart: Chart) {
       {
         name: "velero-plugin-for-aws",
         image: `velero/velero-plugin-for-aws:${versions["velero/velero-plugin-for-aws"]}`,
+        resources: {
+          requests: {
+            cpu: "10m",
+            memory: "32Mi",
+          },
+        },
         volumeMounts: [
           {
             mountPath: "/target",
@@ -295,6 +307,12 @@ export function createVeleroApp(chart: Chart) {
       {
         name: "velero-plugin-openebs",
         image: firstPartyImageRecipe("velero-plugin"),
+        resources: {
+          requests: {
+            cpu: "10m",
+            memory: "32Mi",
+          },
+        },
         securityContext: {
           runAsNonRoot: true,
           runAsUser: 65_532,
