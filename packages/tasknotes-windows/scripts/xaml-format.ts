@@ -56,17 +56,77 @@ if (files.length === 0) {
   throw new Error("No handwritten TaskNotes Windows XAML files were found.");
 }
 
-const child = Bun.spawn(
-  [
+function xamlStyler(
+  inputFiles: readonly string[],
+  ...options: string[]
+): string[] {
+  return [
     process.execPath,
     "scripts/dotnet.ts",
     "xstyler",
     "--file",
-    files.join(","),
-    ...(passive ? ["--passive"] : []),
-    "--loglevel",
-    "Minimal",
-  ],
+    inputFiles.join(","),
+    ...options,
+  ];
+}
+
+async function formatWindowsFiles(): Promise<number> {
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  let passed = 0;
+  for (const file of files) {
+    const source = Bun.file(path.resolve(packageRoot, file));
+    const child = Bun.spawn(
+      xamlStyler([file], "--write-to-stdout", "--loglevel", "None"),
+      {
+        cwd: packageRoot,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "inherit",
+        windowsHide: true,
+      },
+    );
+    const [original, output, exitCode] = await Promise.all([
+      source.arrayBuffer(),
+      new Response(child.stdout).arrayBuffer(),
+      child.exited,
+    ]);
+    if (exitCode !== 0 || output.byteLength === 0) {
+      throw new Error(
+        `XAML Styler produced no valid output for ${file} (exit ${String(exitCode)}).`,
+      );
+    }
+    // XAML Styler emits CRLF and can add a UTF-8 BOM when writing to stdout.
+    const originalText = decoder.decode(original);
+    const withoutBom = decoder
+      .decode(output)
+      .replace(/^\u{FEFF}/u, "")
+      .replaceAll("\r\n", "\n");
+    const formatted = originalText.startsWith("\u{FEFF}")
+      ? `\u{FEFF}${withoutBom}`
+      : withoutBom;
+    if (formatted !== originalText) {
+      if (passive) {
+        console.error(file);
+        continue;
+      }
+      await Bun.write(source, formatted);
+    }
+    passed += 1;
+  }
+  process.stdout.write(
+    passive
+      ? `${String(passed)} of ${String(files.length)} files pass format check.\n`
+      : `Processed ${String(passed)} of ${String(files.length)} files.\n`,
+  );
+  return passed === files.length ? 0 : 1;
+}
+
+if (process.platform === "win32") {
+  process.exit(await formatWindowsFiles());
+}
+
+const child = Bun.spawn(
+  xamlStyler(files, ...(passive ? ["--passive"] : []), "--loglevel", "Minimal"),
   {
     cwd: packageRoot,
     stdin: "inherit",

@@ -1,9 +1,15 @@
-import { expect, test } from "vitest";
+import path from "node:path";
+import { describe, expect, test } from "vitest";
 import { allPlaywrightTargets } from "./playwright-targets.ts";
 import {
   parsePlaywrightPartition,
   partitionPlaywrightSelection,
 } from "./playwright-partition.ts";
+import {
+  buildLocalInstallEnv,
+  resolveBunInstallMode,
+  runPlaywrightInstall,
+} from "./playwright-install.ts";
 import { resolvePlaywrightBase } from "./run-playwright.ts";
 
 const commit = "a".repeat(40);
@@ -103,4 +109,139 @@ test("rejects an unavailable base and a ref that moves outside the head ancestry
       "pull_request",
     ),
   ).toBeNull();
+});
+
+describe("runPlaywrightInstall", () => {
+  test("routes shared mode to ci/scripts/bun-install.sh on POSIX and rejects it on win32", async () => {
+    const calls: {
+      command: readonly string[];
+      env: Record<string, string | undefined>;
+    }[] = [];
+    const exitCode = await runPlaywrightInstall(new Set(["sjer.red"]), {
+      env: {
+        BUN_INSTALL_LOCK_MODE: "shared",
+        BUN_CACHE_LOCK_FILE: "/var/lock",
+      },
+      platform: "linux",
+      spawnFn: async (command, env) => {
+        calls.push({ command, env: { ...env } });
+        return 0;
+      },
+    });
+    expect(exitCode).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.command).toEqual([
+      "ci/scripts/bun-install.sh",
+      "--frozen-lockfile",
+      "--filter",
+      "sjer.red",
+    ]);
+
+    expect(() =>
+      resolveBunInstallMode({ BUN_INSTALL_LOCK_MODE: "shared" }, "win32"),
+    ).toThrow("not supported on win32");
+    expect(() => resolveBunInstallMode({}, "linux")).toThrow(
+      "BUN_INSTALL_LOCK_MODE must be shared or local",
+    );
+  });
+
+  test("rejects BUN_CACHE_LOCK_FILE in local mode and defaults win32 to local mode", async () => {
+    expect(resolveBunInstallMode({}, "win32")).toBe("local");
+    await expect(
+      runPlaywrightInstall(new Set(["sjer.red"]), {
+        env: {
+          BUN_INSTALL_LOCK_MODE: "local",
+          BUN_CACHE_LOCK_FILE: "/tmp/shared.lock",
+        },
+        platform: "linux",
+      }),
+    ).rejects.toThrow("BUN_CACHE_LOCK_FILE");
+  });
+
+  test("pins BUN_INSTALL_CACHE_DIR from prior XDG_CACHE_HOME only when BUN_INSTALL_CACHE_DIR and BUN_INSTALL are unset", () => {
+    const pinned = buildLocalInstallEnv(
+      { XDG_CACHE_HOME: "/prior/xdg" },
+      "/tmp/ephemeral-xdg",
+    );
+    expect(pinned["XDG_CACHE_HOME"]).toBe("/tmp/ephemeral-xdg");
+    expect(pinned["BUN_INSTALL_CACHE_DIR"]).toBe(
+      path.join("/prior/xdg", ".bun", "install", "cache"),
+    );
+
+    const preservedCacheDir = buildLocalInstallEnv(
+      {
+        XDG_CACHE_HOME: "/prior/xdg",
+        BUN_INSTALL_CACHE_DIR: "/explicit/cache",
+      },
+      "/tmp/ephemeral-xdg",
+    );
+    expect(preservedCacheDir["BUN_INSTALL_CACHE_DIR"]).toBe("/explicit/cache");
+
+    const preservedBunInstall = buildLocalInstallEnv(
+      {
+        XDG_CACHE_HOME: "/prior/xdg",
+        BUN_INSTALL: "/explicit/bun-install",
+      },
+      "/tmp/ephemeral-xdg",
+    );
+    expect(preservedBunInstall["BUN_INSTALL_CACHE_DIR"]).toBeUndefined();
+  });
+
+  test("maps CI_BUN_INSTALL_BACKEND=copyfile, emits CI_INSTALL_DIAGNOSTIC, and cleans temp dir on failure", async () => {
+    const removed: string[] = [];
+    const logs: string[] = [];
+    const spawned: {
+      command: readonly string[];
+      env: Record<string, string | undefined>;
+    }[] = [];
+    let tick = 1000;
+
+    const exitCode = await runPlaywrightInstall(new Set(["sjer.red"]), {
+      env: {
+        BUN_INSTALL_LOCK_MODE: "local",
+        CI_BUN_INSTALL_BACKEND: "copyfile",
+        XDG_CACHE_HOME: "/prior/xdg",
+      },
+      platform: "win32",
+      tmpRoot: "/tmp",
+      mkdtempFn: async (prefix) => `${prefix}abc`,
+      rmFn: async (dir) => {
+        removed.push(dir);
+      },
+      spawnFn: async (command, env) => {
+        spawned.push({ command, env: { ...env } });
+        tick = 4500;
+        return 2;
+      },
+      logFn: (line) => logs.push(line),
+      nowFn: () => tick,
+    });
+
+    expect(exitCode).toBe(2);
+    expect(spawned[0]?.command).toEqual([
+      "bun",
+      "install",
+      "--frozen-lockfile",
+      "--filter",
+      "sjer.red",
+      "--backend=copyfile",
+    ]);
+    expect(spawned[0]?.env["XDG_CACHE_HOME"]).toBe(
+      path.join("/tmp", "bun-install-xdg-abc"),
+    );
+    expect(removed).toEqual([path.join("/tmp", "bun-install-xdg-abc")]);
+    expect(logs).toEqual([
+      'CI_INSTALL_DIAGNOSTIC {"schemaVersion":1,"elapsedSeconds":3,"exitCode":2}',
+    ]);
+
+    await expect(
+      runPlaywrightInstall(new Set(["sjer.red"]), {
+        env: {
+          BUN_INSTALL_LOCK_MODE: "local",
+          CI_BUN_INSTALL_BACKEND: "hardlink",
+        },
+        platform: "linux",
+      }),
+    ).rejects.toThrow("Unsupported CI Bun install backend");
+  });
 });

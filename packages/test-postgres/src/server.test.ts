@@ -10,8 +10,10 @@ import {
   parsePostmasterPid,
   pgCtlOptionsForDurability,
   readPostmasterPid,
+  runCommandSync,
   sharedPostgresDataRoot,
 } from "./index.ts";
+import { startClusterStdio } from "./stdio.ts";
 
 const tempDirs: string[] = [];
 
@@ -212,5 +214,25 @@ describe("disposable data directory guard & WAL panic detection", () => {
     expect(durable).toContain("full_page_writes=on");
     expect(durable).toContain("synchronous_commit=on");
     expect(durable).toContain("-c timezone=UTC");
+  });
+
+  test("ignores stdio on win32 when starting postgres via pg_ctl so inherited pipes do not hang spawnSync", () => {
+    expect(startClusterStdio("win32")).toEqual({
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    expect(startClusterStdio("linux")).toEqual({});
+    expect(startClusterStdio("darwin")).toEqual({});
+
+    const ignored = runCommandSync(
+      [process.execPath, "-e", "console.log('ok')"],
+      {
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      },
+    );
+    expect(ignored).toEqual({ exitCode: 0, stdout: "", stderr: "" });
   });
 });

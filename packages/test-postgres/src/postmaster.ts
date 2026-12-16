@@ -4,10 +4,14 @@ import {
   POSTGRES_MAJOR,
   postgresBinaryPath,
   runCommandSync,
-  type RunResult,
 } from "./binaries.ts";
 import { processIsAlive } from "./owner.ts";
 import { readFileBytesSync, readFileTextSync } from "./read-sync.ts";
+import {
+  startClusterStdio,
+  type RunResult,
+  type SyncStdioOptions,
+} from "./stdio.ts";
 
 export const DISPOSABLE_TEST_PG_DIR_NAME = "monorepo-test-pg";
 
@@ -166,7 +170,7 @@ export function asPostgresOwner(cmd: readonly string[]): string[] {
 
 export function runAsPostgresOwner(
   cmd: readonly string[],
-  options?: {
+  options?: SyncStdioOptions & {
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   },
 ): RunResult {
@@ -174,25 +178,23 @@ export function runAsPostgresOwner(
 }
 
 export function serverIsUp(port: number): boolean {
-  const args = [
-    postgresBinaryPath("pg_isready"),
-    "-h",
-    "127.0.0.1",
-    "-p",
-    port.toString(),
-    "-q",
-  ];
-  return runCommandSync(args).exitCode === 0;
+  return (
+    runCommandSync([
+      postgresBinaryPath("pg_isready"),
+      "-h",
+      "127.0.0.1",
+      "-p",
+      port.toString(),
+      "-q",
+    ]).exitCode === 0
+  );
 }
 
 export function pgCtlServerRunning(dataDir: string): boolean {
-  const status = runAsPostgresOwner([
-    postgresBinaryPath("pg_ctl"),
-    "-D",
-    dataDir,
-    "status",
-  ]);
-  return status.exitCode === 0;
+  return (
+    runAsPostgresOwner([postgresBinaryPath("pg_ctl"), "-D", dataDir, "status"])
+      .exitCode === 0
+  );
 }
 
 export function ensureRootOwnershipSync(dataRoot: string): void {
@@ -208,31 +210,26 @@ export function ensureRootOwnershipSync(dataRoot: string): void {
 }
 
 export function ensureDirectorySync(dir: string): void {
-  const cmd =
+  runCommandSync(
     process.platform === "win32"
       ? ["cmd.exe", "/c", "if", "not", "exist", dir, "mkdir", dir]
-      : ["mkdir", "-p", dir];
-  runCommandSync(cmd);
+      : ["mkdir", "-p", dir],
+  );
 }
 
 export function acquireLock(lockDir: string): boolean {
-  const cmd =
+  const mkdirCmd =
     process.platform === "win32"
       ? ["cmd.exe", "/c", "mkdir", lockDir]
       : ["mkdir", lockDir];
-  if (runCommandSync(cmd).exitCode !== 0) {
-    return false;
-  }
+  if (runCommandSync(mkdirCmd).exitCode !== 0) return false;
   const pidPath = path.join(lockDir, "pid");
-  const writeCmd =
+  const pid = process.pid.toString();
+  runCommandSync(
     process.platform === "win32"
-      ? ["cmd.exe", "/c", `echo ${process.pid.toString()}> "${pidPath}"`]
-      : [
-          "sh",
-          "-c",
-          String.raw`printf '%s\n' "${process.pid.toString()}" > "${pidPath}"`,
-        ];
-  runCommandSync(writeCmd);
+      ? ["cmd.exe", "/c", `echo ${pid}> "${pidPath}"`]
+      : ["sh", "-c", String.raw`printf '%s\n' "${pid}" > "${pidPath}"`],
+  );
   return true;
 }
 
@@ -352,7 +349,7 @@ function startClusterOnce(
       pgCtlOptionsForDurability(port, durability),
       "start",
     ],
-    { env: { TZ: "UTC" } },
+    { env: { TZ: "UTC" }, ...startClusterStdio() },
   );
 }
 

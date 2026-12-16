@@ -5,7 +5,8 @@
  */
 import { hostname } from "node:os";
 import { z } from "zod";
-import { type CommandRunner, runCommandSync } from "./binaries.ts";
+import { runCommandSync } from "./binaries.ts";
+import type { CommandRunner } from "./stdio.ts";
 
 function runPowerShellProbe(
   run: CommandRunner,

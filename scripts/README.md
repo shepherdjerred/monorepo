@@ -23,3 +23,15 @@ When adding an export or a local import from an exported helper, keep that
 source in the `build.inputs` patterns. An imported workspace package also needs
 its build dependency in `build.dependsOn`. The export-closure and real Turbo
 cache regressions in `ci/root-library-inputs.test.ts` enforce this contract.
+
+## Windows desktop verification
+
+Run `bun scripts/lib/preflight/desktop-preflight.ts` before installing the full
+toolchain. It reports Mise lockfile compatibility, GitHub download credential
+readiness, and Docker transport. Supply `GITHUB_DOWNLOAD_TOKEN` through the
+configured credential manager. The command prints statuses and exits with code
+1 when a check needs attention.
+
+If Docker is unavailable inside WSL, run
+`bun run e2e:affected -- --linux --base <ref>` from native Windows PowerShell
+with Docker Desktop. Use the same checked-out commit and base ref.
