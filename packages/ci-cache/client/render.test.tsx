@@ -48,7 +48,7 @@ test("renders full CI cache console shell, headline figures, watermark meter, an
     ),
   ).toBe(true);
   expect(html).toContain(">cc<");
-  expect(html).toContain("switch app");
+  expect(html).toContain('aria-label="Platform consoles"');
   expect(html).toContain("Read-only");
 
   // Sidebar group "Namespaces" with all 6 scopes

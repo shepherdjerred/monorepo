@@ -263,7 +263,7 @@ describe("Shell navigation & responsive top bar", () => {
     );
 
     expect(html).toContain("Errors");
-    expect(html).toContain(", switch app");
+    expect(html).toContain('aria-label="Platform consoles"');
     expect(html).toContain('aria-keyshortcuts="Meta+K Control+K"');
     expect(html).toContain(">Triage</p>");
     expect(html).toContain(">Projects</p>");
@@ -279,11 +279,13 @@ describe("Shell navigation & responsive top bar", () => {
     expect(html).toContain(
       '<span class="ui-nav-text">Go links</span><span class="ui-nav-count">0</span>',
     );
-    expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
+    const primaryNavMatch =
+      /<nav[^>]*aria-label="Primary"[^>]*>[\s\S]*?<\/nav>/u.exec(html);
+    expect(primaryNavMatch?.[0].match(/aria-current="page"/gu)).toHaveLength(1);
     expect(html).toMatch(
       /href="\/issues\?tab=regressed"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/issues\?tab=regressed"/u,
     );
-    expect(html).toContain('aria-label="Theme: system"');
+    expect(html).toContain('aria-label="Theme: system. Switch to light."');
   });
 
   test("the phone bar does not mount a duplicate Primary navigation landmark while closed", () => {
