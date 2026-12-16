@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { appPolicy } from "#domain/csp.ts";
 import {
   CONTENT_ORIGIN,
@@ -51,6 +51,22 @@ describe("internal host", () => {
     expect(text).not.toContain("/nothing");
   });
 
+  it("still exposes handwritten families if the console registry fails", async () => {
+    const collect = vi
+      .spyOn(runtime.server.registry, "metrics")
+      .mockRejectedValueOnce(new Error("console registry unavailable"));
+    try {
+      const scrape = await internal("/metrics");
+      expect(scrape.status).toBe(200);
+      expect(await scrape.text()).toContain(
+        "# TYPE artifacts_stream_clients gauge",
+      );
+      expect(collect).toHaveBeenCalledOnce();
+    } finally {
+      collect.mockRestore();
+    }
+  });
+
   it("serves nothing but health, readiness, metrics and maintenance", async () => {
     for (const path of [
       "/",
@@ -89,6 +105,9 @@ describe("probes on the public hosts", () => {
   const anonymous = { login: null } as const;
 
   it("answers /healthz and HEAD /healthz without a login on the app and content hosts", async () => {
+    // The app host answers with the console kit's probes, the content host
+    // with its own.
+    const bodies = { app: "ok", content: '{"status":"ok"}' };
     for (const host of ["app", "content"] as const)
       for (const method of ["GET", "HEAD"]) {
         const response = await runtime.call(host, "/healthz", {
@@ -97,16 +116,20 @@ describe("probes on the public hosts", () => {
         });
         expect(response.status, `${host} ${method}`).toBe(200);
         expect(await response.text()).toBe(
-          method === "HEAD" ? "" : '{"status":"ok"}',
+          method === "HEAD" ? "" : bodies[host],
         );
       }
   });
 
   it("answers /readyz from the database on both hosts, 503 while it is unreachable", async () => {
+    const bodies = {
+      app: "not ready",
+      content: '{"status":"unavailable"}',
+    };
     for (const host of ["app", "content"] as const) {
       const response = await runtime.call(host, "/readyz", anonymous);
       expect(response.status, host).toBe(503);
-      expect(await response.json()).toEqual({ status: "unavailable" });
+      expect(await response.text()).toBe(bodies[host]);
     }
   });
 

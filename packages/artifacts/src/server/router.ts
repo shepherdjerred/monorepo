@@ -30,6 +30,7 @@ import {
   FeedbackWaitersInputSchema,
   FeedbackWaitersOutputSchema,
   InboxListOutputSchema,
+  LiveEventsInputSchema,
   MaintenanceCleanupOutputSchema,
   RotateTokenOutputSchema,
   ThreadCreateInputSchema,
@@ -41,7 +42,16 @@ import {
   VersionSummarySchema,
   VersionViewSchema,
 } from "#shared/procedures.ts";
-import { internalProcedure, mutation, procedure, t } from "./rpc.ts";
+import { TRPCError } from "@trpc/server";
+import { ArtifactsError } from "#application/errors.ts";
+import {
+  internalProcedure,
+  mutation,
+  procedure,
+  t,
+  trpcErrorOf,
+} from "./rpc.ts";
+import { liveEvents } from "./streams.ts";
 
 const Ok = z.strictObject({ ok: z.literal(true) });
 
@@ -234,6 +244,27 @@ const inboxRouter = t.router({
     .query(async ({ ctx }) => ({ boards: await ctx.services.inbox.list() })),
 });
 
+const eventsRouter = t.router({
+  /**
+   * The UI's live changes: `resync` on every (re)connect, then a message per
+   * committed change. Ids and counters only; the UI refetches on each.
+   */
+  live: procedure
+    .input(LiveEventsInputSchema)
+    .subscription(async function* live({ ctx, input, signal }) {
+      if (ctx.live === undefined) throw new TRPCError({ code: "NOT_FOUND" });
+      try {
+        yield* liveEvents(
+          ctx.live,
+          input.board,
+          signal ?? new AbortController().signal,
+        );
+      } catch (error) {
+        throw error instanceof ArtifactsError ? trpcErrorOf(error) : error;
+      }
+    }),
+});
+
 /** Internal host only: called by the hourly Temporal schedule. */
 const maintenanceRouter = t.router({
   cleanup: internalProcedure
@@ -248,6 +279,7 @@ export const appRouter = t.router({
   threads: threadsRouter,
   feedback: feedbackRouter,
   inbox: inboxRouter,
+  events: eventsRouter,
   maintenance: maintenanceRouter,
 });
 export type AppRouter = typeof appRouter;

@@ -7,7 +7,7 @@ import {
 import { noop } from "#client/lib/noop.ts";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useParams } from "@tanstack/react-router";
-import { z } from "zod";
+import { slugOf } from "#client/search.ts";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -20,12 +20,8 @@ import { KIND_LABEL } from "#client/canvas/placeholder.tsx";
  * The accessible way to review a board: frames and threads as one nested
  * list, every action a plain button or link in reading order.
  */
-const OutlineParamsSchema = z.object({ slug: z.string() });
-
 export function OutlinePage(): React.JSX.Element {
-  const rawParams: unknown = useParams({ strict: false });
-  const parsedParams = OutlineParamsSchema.safeParse(rawParams);
-  const slug = parsedParams.success ? parsedParams.data.slug : "";
+  const slug = slugOf(useParams({ strict: false }));
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);

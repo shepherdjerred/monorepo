@@ -37,6 +37,7 @@
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",

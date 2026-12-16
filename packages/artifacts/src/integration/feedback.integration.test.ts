@@ -479,6 +479,77 @@ describe("waiter announcements", () => {
   });
 });
 
+const liveUrl = (input: Record<string, string>) =>
+  `/trpc/events.live?input=${encodeURIComponent(JSON.stringify(input))}`;
+
+describe("events.live, the tRPC subscription the UI follows", () => {
+  it("sends resync, then the same changes as /api/events/stream, to the right board only", async () => {
+    const scene = await scenario();
+    const other = await scenario();
+    const live = openEventStream(
+      await fast.call("app", liveUrl({ board: scene.slug }), {
+        headers: humanHeaders(),
+      }),
+    );
+    const elsewhere = openEventStream(
+      await fast.call("app", liveUrl({ board: other.slug }), {
+        headers: humanHeaders(),
+      }),
+    );
+    const first = await live.waitFor((_events, raw) =>
+      raw.includes('"type":"resync"'),
+    );
+    expect(first.raw).toContain('"type":"resync"');
+    await elsewhere.waitFor((_events, raw) => raw.includes('"type":"resync"'));
+
+    const agent = openEventStream(
+      await fast.call(
+        "app",
+        `/api/feedback/stream?artifact=${scene.artifactId}`,
+        { headers: agentHeaders("live-subscriber") },
+      ),
+    );
+    const connected = await live.waitFor(
+      (_events, raw) => waiterChanges(raw).length === 1,
+    );
+    expect(waiterChanges(connected.raw)).toHaveLength(1);
+    const quiet = await elsewhere.waitFor(() => false, 500);
+    expect(waiterChanges(quiet.raw)).toHaveLength(0);
+    await agent.cancel();
+    await live.cancel();
+    await elsewhere.cancel();
+  });
+
+  it("refuses an unknown board with NOT_FOUND", async () => {
+    const refused = openEventStream(
+      await fast.call("app", liveUrl({ board: "no-such-board" }), {
+        headers: humanHeaders(),
+      }),
+    );
+    const { raw } = await refused.waitFor((_events, text) =>
+      text.includes("NOT_FOUND"),
+    );
+    expect(raw).toContain("NOT_FOUND");
+    await refused.cancel();
+  });
+
+  it("counts /api/events/stream requests, the gate for deleting the route", async () => {
+    const scene = await scenario();
+    const stream = openEventStream(
+      await fast.call("app", `/api/events/stream?board=${scene.slug}`, {
+        headers: humanHeaders(),
+      }),
+    );
+    await stream.waitFor((events) => events.length > 0);
+    await stream.cancel();
+    const scrape = await fast.call("internal", "/metrics", { login: null });
+    const metrics = await scrape.text();
+    expect(metrics).toMatch(
+      /artifacts_http_request_duration_seconds_count\{[^}]*route="\/api\/events\/stream"[^}]*\} [1-9]/u,
+    );
+  });
+});
+
 describe("live streams", () => {
   it("wakes a waiting agent over SSE, with ids only and a heartbeat", async () => {
     const scene = await scenario();

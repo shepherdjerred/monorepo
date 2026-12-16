@@ -1,3 +1,4 @@
+import type { ConsoleEnv } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { CreateUploadRequestSchema, Sha256Schema } from "#shared/contract.ts";
@@ -9,7 +10,11 @@ import { reportError } from "#infrastructure/log.ts";
 
 const JSON_LIMIT = 1024 * 1024;
 
-export type AppVariables = { caller: Caller; requestId: string };
+/** The app host's routes: the console's variables plus who is calling. */
+export type AppHostEnv = {
+  Bindings: ConsoleEnv["Bindings"];
+  Variables: ConsoleEnv["Variables"] & { caller: Caller };
+};
 
 type UploadsOptions = { services: Services; store: ObjectStore };
 
@@ -82,7 +87,7 @@ export async function receiveBlob(
 
 /** `POST /api/uploads`, `PUT /api/uploads/:id/blobs/:sha256`, `POST /api/uploads/:id/commit`. */
 export function registerUploadRoutes(
-  app: Hono<{ Variables: AppVariables }>,
+  app: Hono<AppHostEnv>,
   options: UploadsOptions,
 ) {
   const { services } = options;

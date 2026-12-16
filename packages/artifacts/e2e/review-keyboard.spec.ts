@@ -10,6 +10,24 @@ test.beforeAll(async ({ baseURL }) => {
 });
 
 test.describe("keyboard", () => {
+  test("in-app navigation focuses the main content of full-bleed routes", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: /^Demo board/u }).click();
+    await expect(page.getByTestId("canvas-viewport")).toBeVisible();
+    await expect(page.getByRole("main")).toBeFocused();
+
+    await page.goto("/b/demo/outline");
+    await page.getByRole("link", { name: "Concept A", exact: true }).click();
+    await expect(
+      page
+        .getByTestId("floating-nav")
+        .getByRole("heading", { name: "Concept A" }),
+    ).toBeVisible();
+    await expect(page.getByRole("main")).toBeFocused();
+  });
+
   test("the shortcut sheet opens with ? and closes with Escape", async ({
     page,
   }) => {

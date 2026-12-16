@@ -9,18 +9,18 @@ import {
 } from "@shepherdjerred/console-ui";
 import { ArchiveIcon, ArchiveRestoreIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
-import { RouterLink } from "@shepherdjerred/console-client";
-import { useRouter, useSearch } from "@tanstack/react-router";
-import { z } from "zod";
+import {
+  RouterLink,
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import type { InboxBoard } from "#client/data/api.ts";
 import { useArchive, useSetKeep } from "#client/data/mutations.ts";
 import { useInbox } from "#client/data/queries.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { expiryNote } from "#client/lib/expiry.ts";
 import { formatAge, formatBytes } from "#client/lib/format.ts";
-
-export type InboxTab = "review" | "active" | "kept" | "archived";
-const TABS: readonly InboxTab[] = ["review", "active", "kept", "archived"];
+import { inboxSearch, type InboxTab } from "#client/search.ts";
 
 export function inTab(board: InboxBoard, tab: InboxTab): boolean {
   const archived = board.archivedAt !== null;
@@ -140,13 +140,8 @@ export function InboxPage(): React.JSX.Element {
   useLiveUpdates();
   const inbox = useInbox();
   const archive = useArchive();
-  const router = useRouter();
-  const rawSearch: unknown = useSearch({ strict: false });
-  const parsedSearch = z
-    .object({ tab: z.string().optional() })
-    .safeParse(rawSearch);
-  const requested = parsedSearch.success ? parsedSearch.data.tab : undefined;
-  const tab = TABS.find((candidate) => candidate === requested) ?? "review";
+  const tab = useRouteSearch(inboxSearch).tab ?? "review";
+  const updateSearch = useSearchUpdate();
   const [confirm, setConfirm] = useState<InboxBoard | null>(null);
 
   const boards = inbox.data?.boards ?? [];
@@ -167,10 +162,10 @@ export function InboxPage(): React.JSX.Element {
             label="Show"
             value={tab}
             onChange={(next) => {
-              void router.navigate({
-                href: next === "review" ? "/" : `/?tab=${next}`,
-                replace: true,
-              });
+              updateSearch(
+                { tab: next === "review" ? undefined : next },
+                { replace: true },
+              );
             }}
             options={[
               {

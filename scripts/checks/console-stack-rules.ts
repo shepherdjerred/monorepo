@@ -362,13 +362,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "hand-rolled router until Feeds' router PR",
   ),
   ...entries("feeds", "missing", TRPC, API),
-  // Artifacts: serves dual app+content hosts directly via Bun.serve with Bun.file.
-  ...entries(
-    "artifacts",
-    "missing",
-    ["@hono/bun"],
-    "serves dual app/content hosts via Bun.serve directly until console-server multi-host support",
-  ),
-  // Go link is on the shared server and client kits, and Charts and CI cache
-  // route through TanStack Router: nothing left to allowlist for them.
+  // Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // nothing left to allowlist for them.
 ];

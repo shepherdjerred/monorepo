@@ -2,9 +2,8 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { ListIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { RouterLink } from "@shepherdjerred/console-client";
-import { Navigate, useParams, useSearch } from "@tanstack/react-router";
-import { z } from "zod";
+import { RouterLink, useRouteSearch } from "@shepherdjerred/console-client";
+import { Navigate, useParams } from "@tanstack/react-router";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -24,21 +23,15 @@ import {
   WaitingHeader,
   useThreadFilter,
 } from "#client/threads/thread-panel.tsx";
+import { boardSearch, slugOf } from "#client/search.ts";
 
 /**
  * The board as a free canvas of frames, with the board's threads beside it.
  * The outline route is the keyboard and screen-reader path to the same data.
  */
-const BoardParamsSchema = z.object({ slug: z.string() });
-const BoardSearchSchema = z.object({ view: z.string().optional() });
-
 export function BoardPage(): React.JSX.Element {
-  const rawParams: unknown = useParams({ strict: false });
-  const parsedParams = BoardParamsSchema.safeParse(rawParams);
-  const slug = parsedParams.success ? parsedParams.data.slug : "";
-  const rawSearch: unknown = useSearch({ strict: false });
-  const parsedSearch = BoardSearchSchema.safeParse(rawSearch);
-  const viewParam = parsedSearch.success ? parsedSearch.data.view : undefined;
+  const slug = slugOf(useParams({ strict: false }));
+  const { view } = useRouteSearch(boardSearch);
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);
@@ -112,17 +105,11 @@ export function BoardPage(): React.JSX.Element {
   // A board launched on one artifact opens on it; `?view=canvas` shows the canvas.
   const { launch } = board.data.index;
   if (
-    viewParam !== "canvas" &&
+    view !== "canvas" &&
     launch.view === "focused" &&
     launch.artifactId !== undefined
   )
-    return (
-      <Navigate
-        replace
-        to="/a/$artifactId"
-        params={{ artifactId: launch.artifactId }}
-      />
-    );
+    return <Navigate replace to={`/a/${launch.artifactId}`} />;
 
   return (
     <main
