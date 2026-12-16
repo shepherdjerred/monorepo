@@ -3725,7 +3725,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "kueue/prod/2",
-      "configurationRevisionId": "kueue/prod/2"
+      "configurationRevisionId": "kueue/prod/3"
     },
     {
       "id": "1password/prod",
