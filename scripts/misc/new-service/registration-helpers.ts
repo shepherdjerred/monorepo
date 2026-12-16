@@ -8,6 +8,21 @@ import type { ErrorsProjectSeedInfo } from "./k8s.ts";
 
 /** Helper edits shared by `new-service-registrations.ts` and `new-service-activate.ts`. */
 
+/** Escapes HTML text content (e.g. `<title>`). */
+export function escapeHtmlText(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+/** Matches React `renderToString` HTML text escaping for SSR assertions. */
+export function escapeReactSsrText(value: string): string {
+  return escapeHtmlText(value)
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#x27;");
+}
+
 /** Inserts `text` before the one occurrence of `anchor`. */
 export function insertBefore(
   source: string,
@@ -99,7 +114,7 @@ export function addConsoleRuleEntry(
   const consoleKind = options.runtime === "rust" ? "rust-client" : "typescript";
   const entry = `  {
     id: "${options.name}",
-    label: "${options.title}",
+    label: ${JSON.stringify(options.title)},
     directory: "packages/${options.name}",
     kind: "${consoleKind}",
   },
@@ -125,7 +140,7 @@ export function addSeedProjectEntry(
   const entry = `  {
     id: ${String(seed.id)},
     slug: "${options.name}",
-    name: "${options.title}",
+    name: ${JSON.stringify(options.title)},
     publicKey: joinPublicKey("${left}", "${right}"),
   },
 `;

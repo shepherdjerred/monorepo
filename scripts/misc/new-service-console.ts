@@ -3,6 +3,7 @@ import {
   type ResolvedServiceScaffoldSpec,
 } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
 import { observabilityDependencies } from "./new-service/bun-runtime.ts";
+import { escapeHtmlText } from "./new-service/registration-helpers.ts";
 import {
   CONFORMANCE_TEST,
   EMPTY_CONFORMANCE_ALLOWLIST,
@@ -190,7 +191,7 @@ export function consoleIndexHtml(title: string, entryPath: string): string {
       media="(prefers-color-scheme: dark)"
       content="#111210"
     />
-    <title>${title}</title>
+    <title>${escapeHtmlText(title)}</title>
     ${OPS_THEME_BOOTSTRAP_SCRIPT}
   </head>
   <body>
@@ -282,18 +283,21 @@ function consoleRouterSource({
   name,
   title,
 }: ResolvedServiceScaffoldSpec): string {
-  return `import { createConsoleTRPC } from "@shepherdjerred/console-server";
+  return `import {
+  createConsoleTRPC,
+  type ConsoleTRPCContext,
+} from "@shepherdjerred/console-server";
 import { z } from "zod";
 
-const { router, publicProcedure } = createConsoleTRPC();
+const { router, publicProcedure } = createConsoleTRPC<ConsoleTRPCContext>();
 
 /** Shared tRPC contract consumed by the browser, toolkit, Temporal, and CI. */
 export const appRouter = router({
   status: publicProcedure
     .input(z.object({ subject: z.string().min(1).optional() }))
     .query(({ input }) => ({
-      service: "${name}",
-      title: "${title}",
+      service: ${JSON.stringify(name)},
+      title: ${JSON.stringify(title)},
       message: \`Ready for \${input.subject ?? "operators"}\`,
     })),
 });
@@ -308,7 +312,6 @@ function consoleServerSource({
 }: ResolvedServiceScaffoldSpec): string {
   return `import path from "node:path";
 import {
-  createConsoleRegistry,
   createConsoleServer,
   LOOPBACK_PROXIES,
   tailscaleIdentity,
@@ -321,7 +324,7 @@ export type AppOptions = {
   readonly clientRoot?: string;
   readonly port?: number;
   readonly hostname?: string;
-  readonly ready?: () => Promise<boolean> | boolean;
+  readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   readonly onShutdown?: () => Promise<void>;
 };
 
@@ -333,19 +336,21 @@ const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../dist/client");
  */
 export function createApp(options: AppOptions = {}): ConsoleServer {
   return createConsoleServer({
-    service: "${name}",
+    name: ${JSON.stringify(name)},
     port: options.port ?? ${String(port ?? 7400)},
     hostname: options.hostname ?? "0.0.0.0",
-    registry: createConsoleRegistry("${name}"),
     identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],
-    trpc: { router: appRouter },
-    ...(options.ready === undefined ? {} : { ready: options.ready }),
+    trpc: {
+      router: appRouter,
+      createContext: ({ identity, requestId }) => ({ identity, requestId }),
+    },
+    ...(options.ready === undefined ? {} : { health: { ready: options.ready } }),
     ...(options.onShutdown === undefined
       ? {}
       : { onShutdown: options.onShutdown }),
     ...(options.clientRoot === undefined
       ? {}
-      : { static: { root: options.clientRoot } }),
+      : { staticDir: options.clientRoot }),
   });
 }
 
@@ -389,8 +394,8 @@ test("answers status procedure over tRPC", async () => {
   expect(await response.json()).toEqual({
     result: {
       data: {
-        service: "${name}",
-        title: "${title}",
+        service: ${JSON.stringify(name)},
+        title: ${JSON.stringify(title)},
         message: "Ready for ops",
       },
     },

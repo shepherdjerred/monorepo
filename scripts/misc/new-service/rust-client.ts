@@ -4,6 +4,7 @@ import {
   CONFORMANCE_TEST,
   EMPTY_CONFORMANCE_ALLOWLIST,
 } from "./console-client.ts";
+import { escapeReactSsrText } from "./registration-helpers.ts";
 
 /** Vite + React + TanStack Router + `console-ui` client for `--kind console --runtime rust`. */
 export function rustConsoleClientFiles(
@@ -124,7 +125,7 @@ function Shell(): React.JSX.Element {
   }));
   return (
     <ConsoleShell
-      app={{ label: "${title}", mark: "${mark}" }}
+      app={{ label: ${JSON.stringify(title)}, mark: ${JSON.stringify(mark)} }}
       apps={apps}
       theme={theme}
       palette={{ store: paletteStore, label: "Open command palette" }}
@@ -143,7 +144,7 @@ function Shell(): React.JSX.Element {
       <Outlet />
       <CommandPalette
         store={paletteStore}
-        label="Search ${title}"
+        label={${JSON.stringify(`Search ${title}`)}}
         placeholder="Jump to a page…"
       >
         <CommandPaletteCommands
@@ -152,7 +153,7 @@ function Shell(): React.JSX.Element {
           commands={[
             {
               id: "home",
-              group: "${title}",
+              group: ${JSON.stringify(title)},
               label: "Home",
               keywords: ["overview", "${name}"],
               run: () => {
@@ -169,10 +170,10 @@ function Shell(): React.JSX.Element {
 function Home(): React.JSX.Element {
   return (
     <main id="main">
-      <title>{"${title}"}</title>
-      <HeaderBar title="${title}" />
+      <title>{${JSON.stringify(title)}}</title>
+      <HeaderBar title={${JSON.stringify(title)}} />
       <Section title="Overview">
-        <State kind="empty">{"${title} Rust console is ready."}</State>
+        <State kind="empty">{${JSON.stringify(`${title} Rust console is ready.`)}}</State>
       </Section>
     </main>
   );
@@ -213,7 +214,7 @@ test("renders ConsoleShell and page header", async () => {
   );
   expect(html).toContain("ui-shell");
   expect(html).toContain("ui-header");
-  expect(html).toContain("${title}");
+  expect(html).toContain(${JSON.stringify(escapeReactSsrText(title))});
 });
 `,
     [`${base}/client/routes.browser.test.tsx`]: `import { QueryClientProvider } from "@tanstack/react-query";
@@ -243,7 +244,7 @@ test.each(THEMES)("renders ${name} without axe violations in %s mode", async (th
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await expect.element(screen.getByText("${title}")).toBeVisible();
+  await expect.element(screen.getByText(${JSON.stringify(title)})).toBeVisible();
   expectNoHorizontalOverflow();
   await expectNoAxeViolations();
 });

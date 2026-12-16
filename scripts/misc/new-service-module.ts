@@ -33,13 +33,13 @@ export const ${pascal}Page = queryComponent(
 
 export const ${camel}ClientModule: ClientModule = {
   id: "${name}",
-  title: "${title}",
+  title: ${JSON.stringify(title)},
   icon: LayersIcon,
   basePath: "/${name}",
   nav: [
     {
-      label: "${title}",
-      title: "${title}",
+      label: ${JSON.stringify(title)},
+      title: ${JSON.stringify(title)},
       group: "Ops",
       icon: LayersIcon,
       path: "",
@@ -58,11 +58,11 @@ function modulePageSource(options: ResolvedServiceScaffoldSpec): string {
 export function ${pascal}Page(): React.JSX.Element {
   return (
     <main id="main">
-      <title>{"${title} · Hub"}</title>
-      <HeaderBar title="${title}" />
+      <title>{${JSON.stringify(`${title} · Hub`)}}</title>
+      <HeaderBar title={${JSON.stringify(title)}} />
       <Section title="Overview">
         <State kind="empty">
-          {"${title} module is ready under /${name}."}
+          {${JSON.stringify(`${title} module is ready under /${name}.`)}}
         </State>
       </Section>
     </main>
@@ -134,7 +134,7 @@ test.each(THEMES)("renders ${name} without axe violations in %s mode", async (th
   setTheme(theme);
   await setViewport(VIEWPORTS.desktop);
   const screen = await render(<${pascal}Page />);
-  await expect.element(screen.getByText("${title}")).toBeVisible();
+  await expect.element(screen.getByText(${JSON.stringify(title)})).toBeVisible();
   expectNoHorizontalOverflow();
   await expectNoAxeViolations();
 });
@@ -215,7 +215,7 @@ export function hubModuleRegistrationEdits(
         const withRoute = insertBefore(
           withImport,
           "export const routeTree = rootRoute.addChildren([",
-          `// ${options.title}.\nconst ${camel}Route = createRoute({\n  ...route("/${name}"),\n  component: routePage(${pascal}Page),\n});\n\n`,
+          `// ${options.title.replaceAll(/[\r\n]+/gu, " ")}.\nconst ${camel}Route = createRoute({\n  ...route("/${name}"),\n  component: routePage(${pascal}Page),\n});\n\n`,
           `${HUB_ROOT}/src/client/router.tsx`,
         );
         return insertBefore(

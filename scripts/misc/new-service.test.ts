@@ -599,6 +599,53 @@ describe("scaffoldService — Bun console (--kind console)", () => {
     expect(
       await conformanceProblems(path.join(root, base, "src/client")),
     ).toEqual([]);
+
+    // Console server passes valid ConsoleServerOptions (`name`, `trpc.createContext`, `health.ready`, `staticDir`).
+    const serverSource = await read("src/server.ts");
+    expect(serverSource).toContain('name: "fixture-console"');
+    expect(serverSource).toContain(
+      "createContext: ({ identity, requestId }) => ({ identity, requestId })",
+    );
+    expect(serverSource).toContain("health: { ready: options.ready }");
+    expect(serverSource).toContain("staticDir: options.clientRoot");
+    expect(serverSource).not.toContain('service: "fixture-console"');
+    expect(serverSource).not.toContain("registry: createConsoleRegistry");
+    expect(serverSource).not.toContain("static: { root:");
+    expect(await read("src/router.ts")).toContain(
+      "createConsoleTRPC<ConsoleTRPCContext>()",
+    );
+  });
+
+  test("safely encodes display titles containing quotes and HTML characters across templates", async () => {
+    const title = `Bob's "Notes" & <Ops>`;
+    const cases: readonly ResolvedServiceScaffoldSpec[] = [
+      { ...MODULE, title },
+      { ...CONSOLE, title },
+      { ...RUST_CONSOLE, title },
+    ];
+    for (const spec of cases) {
+      const root = await fixtureTree();
+      const files = await scaffoldService(root, spec);
+      for (const file of files) {
+        if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
+        const source = await Bun.file(path.join(root, file)).text();
+        const transpiler = new Bun.Transpiler({
+          loader: file.endsWith(".tsx") ? "tsx" : "ts",
+        });
+        expect(
+          () => transpiler.transformSync(source),
+          `${spec.kind}/${spec.runtime}: ${file} must parse cleanly`,
+        ).not.toThrow();
+      }
+      if (spec.kind === "console") {
+        const html = await Bun.file(
+          path.join(root, `packages/${spec.name}/index.html`),
+        ).text();
+        expect(html).toContain(
+          `<title>Bob's "Notes" &amp; &lt;Ops&gt;</title>`,
+        );
+      }
+    }
   });
 });
 

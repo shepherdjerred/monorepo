@@ -1,4 +1,5 @@
 import type { ResolvedServiceScaffoldSpec } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import { escapeReactSsrText } from "./registration-helpers.ts";
 
 /** Client templates for a Bun console (`--kind console --runtime bun`). */
 
@@ -110,7 +111,7 @@ function Shell(): React.JSX.Element {
   }));
   return (
     <ConsoleShell
-      app={{ label: "${title}", mark: "${mark}" }}
+      app={{ label: ${JSON.stringify(title)}, mark: ${JSON.stringify(mark)} }}
       apps={apps}
       theme={theme}
       palette={{ store: paletteStore, label: "Open command palette" }}
@@ -129,7 +130,7 @@ function Shell(): React.JSX.Element {
       <Outlet />
       <CommandPalette
         store={paletteStore}
-        label="Search ${title}"
+        label={${JSON.stringify(`Search ${title}`)}}
         placeholder="Jump to a page or switch console…"
       >
         <CommandPaletteCommands
@@ -138,7 +139,7 @@ function Shell(): React.JSX.Element {
           commands={[
             {
               id: "home",
-              group: "${title}",
+              group: ${JSON.stringify(title)},
               label: "Home",
               keywords: ["overview", "${name}"],
               run: () => {
@@ -158,8 +159,8 @@ function Home(): React.JSX.Element {
   const status = useQuery(trpc.status.queryOptions({ subject }));
   return (
     <main id="main">
-      <title>{"${title}"}</title>
-      <HeaderBar title="${title}" />
+      <title>{${JSON.stringify(title)}}</title>
+      <HeaderBar title={${JSON.stringify(title)}} />
       <Section title="Service status">
         {status.isPending ? (
           <State kind="loading">Loading status…</State>
@@ -227,7 +228,7 @@ test("renders ConsoleShell and page header at the index route", async () => {
   );
   expect(html).toContain("ui-shell");
   expect(html).toContain("ui-header");
-  expect(html).toContain("${title}");
+  expect(html).toContain(${JSON.stringify(escapeReactSsrText(title))});
 });
 `;
 }
@@ -273,7 +274,7 @@ test.each(THEMES)("renders ${name} without axe violations in %s mode", async (th
       </TRPCProvider>
     </QueryClientProvider>,
   );
-  await expect.element(screen.getByText("${title}")).toBeVisible();
+  await expect.element(screen.getByText(${JSON.stringify(title)})).toBeVisible();
   expectNoHorizontalOverflow();
   await expectNoAxeViolations();
 });

@@ -419,7 +419,7 @@ export function helmChart({
 }: ResolvedServiceScaffoldSpec): string {
   return `apiVersion: v2
 name: ${name}
-description: ${title}
+description: ${JSON.stringify(title)}
 type: application
 version: "$version"
 appVersion: "$appVersion"
