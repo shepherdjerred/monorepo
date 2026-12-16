@@ -128,7 +128,10 @@ describe("PostgreSQL crawl store", () => {
 
   test("claims eligible players shallowest first, skipping cooldown and erased", async () => {
     await store.admit([player("f", 2), player("g", 0)], NOW);
-    const claimed = await store.claimEligible(new Date(NOW.getTime() + 1), 10);
+    const claimed = await store.claimEligible(new Date(NOW.getTime() + 1), 10, {
+      preferredDepth: 0,
+      deferredPlatforms: [],
+    });
     const order = claimed.map((row) => row.puuid);
     expect(order.indexOf(puuid("g"))).toBeLessThan(order.indexOf(puuid("f")));
     expect(order).not.toContain(puuid("x"));

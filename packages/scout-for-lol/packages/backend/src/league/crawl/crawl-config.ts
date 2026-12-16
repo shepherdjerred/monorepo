@@ -51,6 +51,18 @@ export const CRAWL_TICK_DEADLINE_MS = 4 * 60_000;
 /** The Schedule's interval: one tick a minute. */
 export const CRAWL_TICK_INTERVAL_MS = 60_000;
 
+// Tracked-match seeds keep three turns. Deeper rows each get a first turn
+// while the tracked frontier still has work; an empty depth yields its turn.
+const CRAWL_FRONTIER_DEPTH_TURNS = [0, 1, 0, 2, 0] as const;
+
+export function preferredCrawlDepth(now: Date): number {
+  const minute = Math.floor(now.getTime() / CRAWL_TICK_INTERVAL_MS);
+  return (
+    CRAWL_FRONTIER_DEPTH_TURNS.at(minute % CRAWL_FRONTIER_DEPTH_TURNS.length) ??
+    0
+  );
+}
+
 /**
  * The longest budget refusal a tick waits out before stopping: a full short
  * window (Riot's is 10 s) is waited for, a full long window ends the tick.

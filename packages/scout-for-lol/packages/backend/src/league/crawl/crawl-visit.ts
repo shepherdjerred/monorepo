@@ -167,6 +167,7 @@ export type BatchCollection = {
   stored: StoredMatch[];
   children: NewFrontierPlayer[];
   visits: CommitInput["visits"];
+  deferredPlatform?: PlatformRoute;
 };
 
 /**
@@ -201,6 +202,11 @@ export async function collectBatch(
     collected.children.push(...visit.children);
     if (visit.complete) {
       collected.visits.push({ puuid: player.puuid, rank: visit.rank });
+    }
+    if (state.headroomExhausted) {
+      collected.deferredPlatform = PlatformRouteSchema.parse(
+        player.platformRoute,
+      );
     }
   }
   return collected;

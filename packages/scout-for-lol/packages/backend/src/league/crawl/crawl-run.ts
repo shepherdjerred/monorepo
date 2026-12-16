@@ -1,4 +1,8 @@
-import type { RiotMatchId } from "@scout-for-lol/data";
+import { platformToRegionalRoute, type RiotMatchId } from "@scout-for-lol/data";
+import {
+  PlatformRouteSchema,
+  type PlatformRoute,
+} from "@scout-for-lol/domain/identity/routes.ts";
 import { createLogger } from "#src/logger.ts";
 import {
   crawlBudgetRefusalsTotal,
@@ -19,6 +23,7 @@ import {
   CRAWL_PLAYERS_PER_BATCH,
   CRAWL_TICK_DEADLINE_MS,
   crawlTickMatchAllowance,
+  preferredCrawlDepth,
   utcDayKey,
   utcDayStart,
 } from "./crawl-config.ts";
@@ -135,6 +140,17 @@ function stopReason(
   return "no-progress";
 }
 
+function deferRegion(
+  platform: PlatformRoute,
+  deferredPlatforms: Set<string>,
+): void {
+  const region = platformToRegionalRoute(platform);
+  for (const sibling of PlatformRouteSchema.options) {
+    if (platformToRegionalRoute(sibling) === region)
+      deferredPlatforms.add(sibling);
+  }
+}
+
 /**
  * One crawl tick: seed from tracked matches, then claim and visit eligible
  * players in batches, committing raw segments and frontier state per batch,
@@ -178,14 +194,18 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
   };
   const seenMatchIds = new Set<RiotMatchId>();
   const totals = { visits: 0, stored: 0, segments: 0 };
+  const preferredDepth = preferredCrawlDepth(start);
+  const deferredPlatforms = new Set<string>();
   let frontierEmpty = false;
   while (totals.stored < allowance && !shouldStop(deps, state)) {
     const players = await deps.store.claimEligible(
       start,
       CRAWL_PLAYERS_PER_BATCH,
+      { preferredDepth, deferredPlatforms: [...deferredPlatforms] },
     );
     if (players.length === 0) {
-      frontierEmpty = true;
+      frontierEmpty = deferredPlatforms.size === 0;
+      state.headroomExhausted = !frontierEmpty;
       break;
     }
     const collected = await collectBatch(deps, state, {
@@ -203,6 +223,14 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
     totals.stored += collected.stored.length;
     totals.visits += collected.visits.length;
     recordMatchMetrics(collected.stored);
+    if (collected.deferredPlatform !== undefined) {
+      // Keep the uncompleted player eligible for a later scheduled tick.
+      // The rest of this tick uses only independent Riot regions.
+      deferRegion(collected.deferredPlatform, deferredPlatforms);
+      state.headroomExhausted = false;
+      erasureMark = await deps.store.erasureMark();
+      continue;
+    }
     // A batch that completed no visit would claim the same players again.
     if (collected.visits.length === 0) break;
     erasureMark = await deps.store.erasureMark();

@@ -27,6 +27,11 @@ export type CrawlFrontierStats = {
   oldestEligibleAt: Date | null;
 };
 
+export type CrawlClaimScope = {
+  preferredDepth: number;
+  deferredPlatforms: readonly string[];
+};
+
 /** `matchId` is `null` until the first tracked observation has been read. */
 export type SeedCursor = { observedAt: Date; matchId: RiotMatchId | null };
 
@@ -77,8 +82,12 @@ export type CrawlStore = {
     players: readonly NewFrontierPlayer[],
     now: Date,
   ) => Promise<{ admitted: number; erased: number }>;
-  /** Players whose cooldown has ended and who are not erased, shallowest first. */
-  claimEligible: (now: Date, limit: number) => Promise<FrontierPlayer[]>;
+  /** Eligible players at the preferred depth first, then shallowest first. */
+  claimEligible: (
+    now: Date,
+    limit: number,
+    scope: CrawlClaimScope,
+  ) => Promise<FrontierPlayer[]>;
   /** The subset of `puuids` that are erased. */
   erasedAmong: (puuids: readonly LeaguePuuid[]) => Promise<Set<LeaguePuuid>>;
   /** The subset of `matchIds` the crawl has not stored. */
