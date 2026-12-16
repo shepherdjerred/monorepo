@@ -10,16 +10,19 @@ import { startServer } from "./server.ts";
 initServerErrorReporting();
 const tracing = initServerTracing({ serviceName: "test-engine" });
 
+let runtimeShutdown: (() => Promise<void>) | undefined;
+
 try {
   const runtime = await initTestEngineBehavior();
-  const server = startServer(
+  runtimeShutdown = runtime.shutdown;
+  const { close } = startServer(
     runtime.bootstrap.PORT,
     runtime.bootstrap.HOST,
     runtime.bootstrap,
     () => runtime.behavior.value("ingestEnabled"),
   );
   const stop = async () => {
-    await server.stop(true);
+    await close();
     await runtime.shutdown();
     await Promise.all([tracing.shutdown(), flushServerErrors()]);
   };
@@ -27,6 +30,10 @@ try {
   process.once("SIGINT", () => void stop());
 } catch (error) {
   reportServerError(error);
-  await Promise.all([tracing.shutdown(), flushServerErrors()]);
+  await Promise.allSettled([
+    runtimeShutdown?.(),
+    tracing.shutdown(),
+    flushServerErrors(),
+  ]);
   throw error;
 }

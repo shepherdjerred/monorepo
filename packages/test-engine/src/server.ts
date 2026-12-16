@@ -80,10 +80,14 @@ export function startServer(
   const databaseUrl = bootstrap?.DATABASE_URL ?? Bun.env["DATABASE_URL"];
   const ingestToken =
     bootstrap?.TEST_ENGINE_INGEST_TOKEN ?? Bun.env["TEST_ENGINE_INGEST_TOKEN"];
-  const repository: TestEngineRepository =
+  const prisma =
     databaseUrl !== undefined && databaseUrl.length > 0
-      ? new PrismaTestEngineRepository(createPrismaClient(databaseUrl))
-      : new InMemoryTestEngineRepository();
+      ? createPrismaClient(databaseUrl)
+      : undefined;
+  const repository: TestEngineRepository =
+    prisma === undefined
+      ? new InMemoryTestEngineRepository()
+      : new PrismaTestEngineRepository(prisma);
 
   const app = createApp({
     clientRoot: "./dist/client",
@@ -98,5 +102,13 @@ export function startServer(
     fetch: app.fetch,
   });
   console.warn(`test-engine listening on :${String(server.port)}`);
-  return server;
+  return {
+    server,
+    close: async () => {
+      await server.stop(true);
+      if (prisma !== undefined) {
+        await prisma.$disconnect();
+      }
+    },
+  };
 }

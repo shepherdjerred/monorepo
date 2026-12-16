@@ -129,10 +129,14 @@ async function handleUploadVoiceNote(
   c: Context,
   baseStore: FacetStore,
   processor: VoiceNoteProcessor | undefined,
+  isVoiceNotesEnabled?: () => Promise<boolean>,
 ): Promise<Response> {
   const auth = authorizeRestRequest(c, baseStore, "write");
   if (!auth.ok) {
     return auth.response;
+  }
+  if (isVoiceNotesEnabled !== undefined && !(await isVoiceNotesEnabled())) {
+    return c.json({ error: "Voice notes are currently disabled" }, 503);
   }
 
   let formData: FormData;
@@ -338,9 +342,10 @@ export function mountVoiceNoteRoutes(
   app: Hono,
   baseStore: FacetStore,
   processor?: VoiceNoteProcessor,
+  isVoiceNotesEnabled?: () => Promise<boolean>,
 ): void {
   app.post("/api/v1/voice-notes", (c) =>
-    handleUploadVoiceNote(c, baseStore, processor),
+    handleUploadVoiceNote(c, baseStore, processor, isVoiceNotesEnabled),
   );
 
   app.get("/api/v1/voice-notes", async (c) => {
@@ -386,6 +391,9 @@ export function mountVoiceNoteRoutes(
     const auth = authorizeRestRequest(c, baseStore, "write");
     if (!auth.ok) {
       return auth.response;
+    }
+    if (isVoiceNotesEnabled !== undefined && !(await isVoiceNotesEnabled())) {
+      return c.json({ error: "Voice notes are currently disabled" }, 503);
     }
     const id = c.req.param("id");
     const existing = await auth.store.getVoiceNote(id, auth.userId);

@@ -54,7 +54,30 @@ impl ParsedDsn {
                 "DSN public key must be non-empty without password",
             ));
         }
-        let (host, port) = if let Some((h, p)) = host_port.rsplit_once(':') {
+        let (host, port) = if let Some(rest_after_open) = host_port.strip_prefix('[') {
+            let (ipv6_host, suffix) = rest_after_open
+                .split_once(']')
+                .ok_or(DsnError("DSN IPv6 host missing closing bracket"))?;
+            if ipv6_host.is_empty() {
+                return Err(DsnError("DSN host is empty"));
+            }
+            let bracketed = &host_port[..=ipv6_host.len() + 1];
+            if suffix.is_empty() {
+                (bracketed, None)
+            } else if let Some(p) = suffix.strip_prefix(':') {
+                let parsed_port = p
+                    .parse::<u16>()
+                    .map_err(|_| DsnError("DSN port is invalid"))?;
+                (bracketed, Some(parsed_port))
+            } else {
+                return Err(DsnError(
+                    "DSN host has unexpected suffix after IPv6 address",
+                ));
+            }
+        } else if let Some((h, p)) = host_port.rsplit_once(':') {
+            if h.contains(':') {
+                return Err(DsnError("DSN IPv6 host must be bracketed"));
+            }
             let parsed_port = p
                 .parse::<u16>()
                 .map_err(|_| DsnError("DSN port is invalid"))?;
@@ -233,6 +256,24 @@ mod tests {
                 "http://errors-ingest.errors.svc.cluster.local:7371/api/42/envelope/"
             );
         }
+        let ipv6_no_port = ParsedDsn::parse("http://key9@[::1]/9");
+        assert!(ipv6_no_port.is_ok());
+        if let Ok(dsn) = ipv6_no_port {
+            assert_eq!(dsn.host, "[::1]");
+            assert_eq!(dsn.port, None);
+            assert_eq!(dsn.envelope_url(), "http://[::1]/api/9/envelope/");
+        }
+
+        let ipv6_with_port = ParsedDsn::parse("http://key9@[2001:db8::1]:7371/9");
+        assert!(ipv6_with_port.is_ok());
+        if let Ok(dsn) = ipv6_with_port {
+            assert_eq!(dsn.host, "[2001:db8::1]");
+            assert_eq!(dsn.port, Some(7371));
+            assert_eq!(
+                dsn.envelope_url(),
+                "http://[2001:db8::1]:7371/api/9/envelope/"
+            );
+        }
     }
 
     #[test]
@@ -241,6 +282,10 @@ mod tests {
         assert!(ParsedDsn::parse("https://abc:secret@logging.sjer.red/1").is_err());
         assert!(ParsedDsn::parse("https://abc@logging.sjer.red/not-a-number").is_err());
         assert!(ParsedDsn::parse("https://abc@logging.sjer.red/1?foo=bar").is_err());
+        assert!(ParsedDsn::parse("http://abc@::1/1").is_err());
+        assert!(ParsedDsn::parse("http://abc@[::1/1").is_err());
+        assert!(ParsedDsn::parse("http://abc@[]/1").is_err());
+        assert!(ParsedDsn::parse("http://abc@[::1]extra/1").is_err());
     }
 
     #[test]

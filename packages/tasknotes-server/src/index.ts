@@ -31,9 +31,12 @@ const voiceNoteProcessor = new VoiceNoteProcessor({
   analyzer: new LlmRuntimeVoiceNoteAnalyzer(),
 });
 
+let isVoiceNotesEnabled: () => Promise<boolean> = () => Promise.resolve(true);
+
 const app = createFacetApp({
   store: v1Store,
   voiceNoteProcessor,
+  isVoiceNotesEnabled: () => isVoiceNotesEnabled(),
   enableRequestLogging: true,
   ...(webIndexExists(webRoot) ? { webRoot } : {}),
 });
@@ -72,6 +75,7 @@ const tracing = initServerTracing({ serviceName: "tasknotes-server" });
 
 async function start(): Promise<void> {
   const { behavior, shutdown } = await initTaskNotesBehavior();
+  isVoiceNotesEnabled = () => behavior.value("voiceNotesEnabled");
   const handleShutdown = async (): Promise<void> => {
     await Promise.allSettled([shutdown(), tracing.shutdown()]);
     process.exit(0);
