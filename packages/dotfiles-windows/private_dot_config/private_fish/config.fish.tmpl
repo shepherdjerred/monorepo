@@ -59,6 +59,35 @@ function __agent_with_herdr_usage --argument-names provider
   return $result
 end
 
+function __muse_binary
+  set -l dir
+  for entry in $PATH
+    if test -f "$entry/muse.cmd"; and test -f "$entry/.muse-version"
+      set dir "$entry"
+      break
+    end
+  end
+  if test -z "$dir"; and set -q LOCALAPPDATA; and test -n "$LOCALAPPDATA"
+    set -l fallback (/usr/bin/cygpath -u "$LOCALAPPDATA/Programs/muse")
+    if test -f "$fallback/.muse-version"
+      set dir "$fallback"
+    end
+  end
+  if test -z "$dir"
+    return 1
+  end
+  set -l muse_version (string trim < "$dir/.muse-version")
+  if not string match -qr -- '^[0-9]+\.[0-9]+\.[0-9]+-R[0-9]+(\.[0-9]+)?$' "$muse_version"
+    return 1
+  end
+  set -l binary "$dir/muse-bin-$muse_version.exe"
+  if test -f "$binary"
+    echo "$binary"
+    return 0
+  end
+  return 1
+end
+
 function __agent_exec
   set -l name $argv[1]
   set -l bypass
@@ -148,6 +177,16 @@ function __agent_exec
     set -a unset -u $var
   end
   set -l executable (command -s $name)
+  if test (count $executable) -eq 0; and test "$name" = muse
+    # MSYS2 fish cannot resolve muse.cmd, and spawning pwsh.exe between fish
+    # and muse-bin-*.exe hangs the interactive TUI in ConPTY; exec the versioned
+    # native binary directly (mirroring cursor-agent).
+    set executable (__muse_binary)
+  end
+  if test (count $executable) -eq 0
+    echo "$name: executable not found" >&2
+    return 127
+  end
   set -l provider $name
   switch $name
     case claude; set provider claude-code
@@ -203,24 +242,26 @@ function cursor-agent --description 'Cursor agent CLI'
 end
 command -q grok; and function grok --wraps grok; __agent_exec grok --always-approve --no-memory -- $argv; end
 command -q kimi; and function kimi --wraps kimi; __agent_exec kimi --auto -- $argv; end
-command -q muse; and function muse --wraps muse
-  switch "$argv[1]"
-    case config export trace model-profile skills voice plugins sandbox schema serve mxp attach acp session-message sessions mcp auth login logout usage init -h --help -V --version
-      __agent_exec muse -- $argv
-    case resume exec
-      set -l theme catppuccin-latte
-      test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
-      and set theme catppuccin-mocha
-      set -l flags
-      if test "$AGENT_SAFE" != 1
-        set flags --yolo --disable-sandbox
-      end
-      __agent_exec muse -- $argv[1] $flags -c "tui.theme=\"$theme\"" $argv[2..]
-    case '*'
-      set -l theme catppuccin-latte
-      test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
-      and set theme catppuccin-mocha
-      __agent_exec muse --yolo --disable-sandbox -- -c "tui.theme=\"$theme\"" $argv
+if command -q muse; or __muse_binary >/dev/null
+  function muse --wraps muse
+    switch "$argv[1]"
+      case config export trace model-profile skills voice plugins sandbox schema serve mxp attach acp session-message sessions mcp auth login logout usage init -h --help -V --version
+        __agent_exec muse -- $argv
+      case resume exec
+        set -l theme catppuccin-latte
+        test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
+        and set theme catppuccin-mocha
+        set -l flags
+        if test "$AGENT_SAFE" != 1
+          set flags --yolo --disable-sandbox
+        end
+        __agent_exec muse -- $argv[1] $flags -c "tui.theme=\"$theme\"" $argv[2..]
+      case '*'
+        set -l theme catppuccin-latte
+        test (od -An -tu4 /proc/registry/HKEY_CURRENT_USER/Software/Microsoft/Windows/CurrentVersion/Themes/Personalize/AppsUseLightTheme | string trim) = 0
+        and set theme catppuccin-mocha
+        __agent_exec muse --yolo --disable-sandbox -- -c "tui.theme=\"$theme\"" $argv
+    end
   end
 end
 # Keep Codex commands inside hc even under AGENT_SAFE=1.
