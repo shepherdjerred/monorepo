@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { prepareAll } from "#lib/history/sqlite.ts";
 import {
   parseHistorySourceName,
   type HistorySourceName,
@@ -130,15 +131,14 @@ function usageByDocument(
     return result;
   }
   const placeholders = ids.map(() => "?").join(", ");
-  const rows = database
-    .prepare(
-      `SELECT u.document_id, count(*) AS events, ${USAGE_SUMS}
-         FROM usage_events u
-        WHERE u.document_id IN (${placeholders})
-        GROUP BY u.document_id`,
-    )
-    .all(...ids)
-    .map((row: unknown) => DocumentUsageRowSchema.parse(row));
+  const rows = prepareAll(
+    database,
+    `SELECT u.document_id, count(*) AS events, ${USAGE_SUMS}
+       FROM usage_events u
+      WHERE u.document_id IN (${placeholders})
+      GROUP BY u.document_id`,
+    ...ids,
+  ).map((row: unknown) => DocumentUsageRowSchema.parse(row));
   for (const row of rows) {
     result.set(row.document_id, { events: row.events, usage: toUsage(row) });
   }
@@ -216,16 +216,15 @@ export function querySessions(
   const values: (string | number)[] = [];
   addDocumentFilters(options, clauses, values);
   values.push(options.limit + 1, options.offset);
-  const rows = database
-    .prepare(
-      `SELECT ${SESSION_COLUMNS}
-         FROM documents d
-        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-        ORDER BY d.updated_at DESC, d.id ASC
-        LIMIT ? OFFSET ?`,
-    )
-    .all(...values)
-    .map((row: unknown) => SessionRowSchema.parse(row));
+  const rows = prepareAll(
+    database,
+    `SELECT ${SESSION_COLUMNS}
+       FROM documents d
+      ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+      ORDER BY d.updated_at DESC, d.id ASC
+      LIMIT ? OFFSET ?`,
+    ...values,
+  ).map((row: unknown) => SessionRowSchema.parse(row));
   return {
     sessions: hydrate(database, rows.slice(0, options.limit)),
     hasMore: rows.length > options.limit,
@@ -241,12 +240,11 @@ export function querySessionsByIds(
     return [];
   }
   const placeholders = ids.map(() => "?").join(", ");
-  const rows = database
-    .prepare(
-      `SELECT ${SESSION_COLUMNS} FROM documents d WHERE d.id IN (${placeholders})`,
-    )
-    .all(...ids)
-    .map((row: unknown) => SessionRowSchema.parse(row));
+  const rows = prepareAll(
+    database,
+    `SELECT ${SESSION_COLUMNS} FROM documents d WHERE d.id IN (${placeholders})`,
+    ...ids,
+  ).map((row: unknown) => SessionRowSchema.parse(row));
   const byId = new Map(hydrate(database, rows).map((s) => [s.id, s]));
   return ids.flatMap((id) => {
     const session = byId.get(id);
@@ -285,19 +283,19 @@ export function queryUsageGroups(
     values.push(options.source);
   }
   const key = GROUP_EXPRESSIONS[options.groupBy];
-  const rows = database
-    .prepare(
-      `SELECT ${key} AS key,
-              count(DISTINCT u.document_id) AS session_count,
-              count(*) AS events,
-              ${USAGE_SUMS}
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-        GROUP BY key
-        ORDER BY ${options.groupBy === "day" ? "key ASC" : "cost_usd DESC, key ASC"}`,
-    )
-    .all(...values)
+  const rows = prepareAll(
+    database,
+    `SELECT ${key} AS key,
+            count(DISTINCT u.document_id) AS session_count,
+            count(*) AS events,
+            ${USAGE_SUMS}
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+      GROUP BY key
+      ORDER BY ${options.groupBy === "day" ? "key ASC" : "cost_usd DESC, key ASC"}`,
+    ...values,
+  )
     .map((row: unknown) => UsageGroupRowSchema.parse(row))
     .map((row) => ({
       key: row.key,
@@ -341,19 +339,18 @@ export function queryTools(
     values.push(options.since);
   }
   values.push(options.limit);
-  const rows = database
-    .prepare(
-      `SELECT t.name AS name, count(*) AS calls,
-              count(DISTINCT t.document_id) AS sessions
-         FROM tool_calls t
-         JOIN documents d ON d.id = t.document_id
-        ${where}
-        GROUP BY t.name
-        ORDER BY calls DESC, name ASC
-        LIMIT ?`,
-    )
-    .all(...values)
-    .map((row: unknown) => ToolRowSchema.parse(row));
+  const rows = prepareAll(
+    database,
+    `SELECT t.name AS name, count(*) AS calls,
+            count(DISTINCT t.document_id) AS sessions
+       FROM tool_calls t
+       JOIN documents d ON d.id = t.document_id
+      ${where}
+      GROUP BY t.name
+      ORDER BY calls DESC, name ASC
+      LIMIT ?`,
+    ...values,
+  ).map((row: unknown) => ToolRowSchema.parse(row));
   return { apiVersion: 1, since: options.since, rows };
 }
 
@@ -366,15 +363,13 @@ function facetRows(
   database: Database,
   column: "machine" | "source" | "workspace",
 ): z.infer<typeof FacetRowSchema>[] {
-  return database
-    .prepare(
-      `SELECT ${column} AS key, count(*) AS sessions
-         FROM documents
-        GROUP BY ${column}
-        ORDER BY sessions DESC, key ASC`,
-    )
-    .all()
-    .map((row: unknown) => FacetRowSchema.parse(row));
+  return prepareAll(
+    database,
+    `SELECT ${column} AS key, count(*) AS sessions
+       FROM documents
+      GROUP BY ${column}
+      ORDER BY sessions DESC, key ASC`,
+  ).map((row: unknown) => FacetRowSchema.parse(row));
 }
 
 /**

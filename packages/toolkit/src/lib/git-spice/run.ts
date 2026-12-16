@@ -1,6 +1,6 @@
 import {
   buildPassthroughInvocation,
-  lookupExecutable,
+  resolvePassthroughExecutable,
   spawnPassthroughInvocation,
   type PassthroughInvocation,
 } from "#lib/passthrough.ts";
@@ -83,6 +83,7 @@ function buildSubcommandOptions(
           executable: activeInvocation.executable,
           args: spawnArgs,
           env: ctx.env,
+          resolvedExecutable: activeInvocation.resolvedExecutable,
         },
         {
           cwd: ctx.cwd,
@@ -126,11 +127,10 @@ export async function runGitSpiceInvocation(
   invocation: PassthroughInvocation,
   options: RunGitSpiceOptions = {},
 ): Promise<number> {
-  const resolvedExecutable = lookupExecutable(
-    invocation.executable,
-    invocation.env["PATH"],
-    invocation.env["HOME"] ?? Bun.env["HOME"],
-  );
+  const baseCwd = options.cwd ?? process.cwd();
+  const resolvedExecutable = await resolvePassthroughExecutable(invocation, {
+    cwd: baseCwd,
+  });
   if (resolvedExecutable === null) {
     const message = `toolkit: required executable not found: ${invocation.executable}`;
     if (options.throwOnMissingExecutable === true) {
@@ -150,7 +150,6 @@ export async function runGitSpiceInvocation(
     invocation.env,
     options.envOptions,
   );
-  const baseCwd = options.cwd ?? process.cwd();
 
   return withGitHubProxy(
     {
@@ -164,6 +163,7 @@ export async function runGitSpiceInvocation(
         executable: invocation.executable,
         args: invocation.args,
         env: proxiedEnv,
+        resolvedExecutable,
       };
 
       const rebaseResult = await maybeHandleRebaseContinue(activeInvocation, {

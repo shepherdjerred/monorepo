@@ -109,8 +109,10 @@ describe("usage export ledger", () => {
     expect(first).toMatchObject({ seeded: true, newKeys: 1, countedEvents: 0 });
     expect(ledger.totals().tokens).toEqual([]);
     expect(ledger.seededAt()?.toISOString()).toBe(SEED.toISOString());
-    const ledgerStat = await stat(ledgerPath);
-    expect(ledgerStat.mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      const ledgerStat = await stat(ledgerPath);
+      expect(ledgerStat.mode & 0o777).toBe(0o600);
+    }
 
     await index.ingest([
       result([

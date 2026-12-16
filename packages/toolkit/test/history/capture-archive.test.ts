@@ -52,7 +52,12 @@ test("projects redacted captures, scopes mirrored requests by device, and republ
     path.join(os.tmpdir(), "brim-capture-archive-test-"),
   );
   onTestFinished(async () => {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    });
   });
   const store = createMemoryObjectStore();
   const identity = await generateHybridIdentity();

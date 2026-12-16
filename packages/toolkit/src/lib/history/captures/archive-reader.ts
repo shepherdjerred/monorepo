@@ -125,14 +125,15 @@ export class CaptureArchiveReader {
   async #removeMachine(machineId: string): Promise<void> {
     const cached = this.#stores.get(machineId);
     if (cached === undefined) return;
+    // Close the SQLite handle before unlinking so Windows does not fail with EBUSY.
+    cached.close();
+    this.#stores.delete(machineId);
+    this.#machines.delete(archiveMachineCode(machineId));
     const { directory } = this.#options;
     await Promise.all([
       rm(path.join(directory, `${machineId}.sqlite`), { force: true }),
       rm(path.join(directory, `${machineId}.sha256`), { force: true }),
     ]);
-    cached.close();
-    this.#stores.delete(machineId);
-    this.#machines.delete(archiveMachineCode(machineId));
   }
 
   async #refreshMachine(machineId: string): Promise<void> {
@@ -174,6 +175,13 @@ export class CaptureArchiveReader {
       await Bun.write(temporary, bytes);
       if (process.platform !== "win32") await chmod(temporary, 0o600);
       CaptureStore.openArchived(temporary).close();
+      // Close any previously open handle to `file` before replacing it on Windows.
+      const existing = this.#stores.get(machineId);
+      if (existing !== undefined) {
+        existing.close();
+        this.#stores.delete(machineId);
+        this.#machines.delete(archiveMachineCode(machineId));
+      }
       await rename(temporary, file);
       this.#install(machineId, CaptureStore.openArchived(file));
       await writePrivateFile(digestPath, digest);

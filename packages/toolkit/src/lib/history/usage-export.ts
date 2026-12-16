@@ -2,6 +2,12 @@ import { Database } from "bun:sqlite";
 import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import {
+  prepareAll,
+  prepareGet,
+  prepareRun,
+  withPreparedStatements,
+} from "./sqlite.ts";
 import type {
   ExportableUsageEvent,
   UsageDocumentFingerprint,
@@ -221,7 +227,7 @@ function resetSchema(database: Database): void {
 function schemaVersion(database: Database): number {
   return z
     .object({ user_version: z.number() })
-    .parse(database.query("PRAGMA user_version").get()).user_version;
+    .parse(prepareGet(database, "PRAGMA user_version")).user_version;
 }
 
 type LedgerStatements = {
@@ -322,9 +328,10 @@ export class UsageExportLedger {
 
   /** When the ledger was seeded, or `null` before the first refresh. */
   seededAt(): Date | null {
-    const row = this.#database
-      .prepare("SELECT value FROM meta WHERE key = 'seeded_at'")
-      .get();
+    const row = prepareGet(
+      this.#database,
+      "SELECT value FROM meta WHERE key = 'seeded_at'",
+    );
     return row == null ? null : new Date(MetaRowSchema.parse(row).value);
   }
 
@@ -342,18 +349,18 @@ export class UsageExportLedger {
     const seeded = existingSeed === null;
     const seedMs = existingSeed?.getTime() ?? now.getTime();
     if (seeded) {
-      this.#database
-        .prepare("INSERT INTO meta (key, value) VALUES ('seeded_at', ?)")
-        .run(now.toISOString());
+      prepareRun(
+        this.#database,
+        "INSERT INTO meta (key, value) VALUES ('seeded_at', ?)",
+        now.toISOString(),
+      );
     }
     const horizonMs = now.getTime() - KEY_RETENTION_DAYS * DAY_MS;
-    const statements = prepareStatements(this.#database);
     const known = new Map(
-      this.#database
-        .prepare(
-          "SELECT source, source_id, fingerprint FROM document_fingerprints",
-        )
-        .all()
+      prepareAll(
+        this.#database,
+        "SELECT source, source_id, fingerprint FROM document_fingerprints",
+      )
         .map((row: unknown) => FingerprintRowSchema.parse(row))
         .map((row) => [documentKey(row.source, row.source_id), row]),
     );
@@ -365,33 +372,40 @@ export class UsageExportLedger {
       seedMs: seeded ? null : seedMs,
       horizonMs,
     };
-    for (const document of reader.usageFingerprints()) {
-      const key = documentKey(document.source, document.sourceId);
-      present.add(key);
-      if (known.get(key)?.fingerprint === document.fingerprint) {
-        continue;
-      }
-      const recorded = this.#recordEvents(
-        statements,
-        reader.usageEventsForDocument(document.documentId),
-        window,
-      );
-      newKeys += recorded.newKeys;
-      countedEvents += recorded.countedEvents;
-      statements.upsertFingerprint.run(
-        document.source,
-        document.sourceId,
-        document.fingerprint,
-      );
-    }
-    for (const [key, row] of known) {
-      if (!present.has(key)) {
-        statements.deleteFingerprint.run(row.source, row.source_id);
-      }
-    }
-    const pruned = this.#database
-      .prepare("DELETE FROM event_keys WHERE occurred_at_ms < ?")
-      .run(horizonMs);
+    withPreparedStatements(
+      () => prepareStatements(this.#database),
+      (statements) => {
+        for (const document of reader.usageFingerprints()) {
+          const key = documentKey(document.source, document.sourceId);
+          present.add(key);
+          if (known.get(key)?.fingerprint === document.fingerprint) {
+            continue;
+          }
+          const recorded = this.#recordEvents(
+            statements,
+            reader.usageEventsForDocument(document.documentId),
+            window,
+          );
+          newKeys += recorded.newKeys;
+          countedEvents += recorded.countedEvents;
+          statements.upsertFingerprint.run(
+            document.source,
+            document.sourceId,
+            document.fingerprint,
+          );
+        }
+        for (const [key, row] of known) {
+          if (!present.has(key)) {
+            statements.deleteFingerprint.run(row.source, row.source_id);
+          }
+        }
+      },
+    );
+    const pruned = prepareRun(
+      this.#database,
+      "DELETE FROM event_keys WHERE occurred_at_ms < ?",
+      horizonMs,
+    );
     return { seeded, newKeys, countedEvents, prunedKeys: pruned.changes };
   }
 
@@ -435,24 +449,18 @@ export class UsageExportLedger {
   }
 
   totals(): UsageExportTotals {
-    const tokens = this.#database
-      .prepare(
-        "SELECT source, model, type, tokens FROM token_totals ORDER BY source, model, type",
-      )
-      .all()
-      .map((row: unknown) => TokenRowSchema.parse(row));
-    const models = this.#database
-      .prepare(
-        "SELECT source, model, cost_usd, events FROM model_totals ORDER BY source, model",
-      )
-      .all()
-      .map((row: unknown) => ModelRowSchema.parse(row));
-    const sources = this.#database
-      .prepare(
-        "SELECT source, unpriced_events FROM source_totals ORDER BY source",
-      )
-      .all()
-      .map((row: unknown) => SourceRowSchema.parse(row));
+    const tokens = prepareAll(
+      this.#database,
+      "SELECT source, model, type, tokens FROM token_totals ORDER BY source, model, type",
+    ).map((row: unknown) => TokenRowSchema.parse(row));
+    const models = prepareAll(
+      this.#database,
+      "SELECT source, model, cost_usd, events FROM model_totals ORDER BY source, model",
+    ).map((row: unknown) => ModelRowSchema.parse(row));
+    const sources = prepareAll(
+      this.#database,
+      "SELECT source, unpriced_events FROM source_totals ORDER BY source",
+    ).map((row: unknown) => SourceRowSchema.parse(row));
     return {
       tokens,
       models: models.map((row) => ({

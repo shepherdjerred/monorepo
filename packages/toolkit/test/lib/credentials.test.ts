@@ -353,6 +353,16 @@ describe("credential resolver backends", () => {
     });
   });
 
+  test("registers RIOT_API_KEY pointing to the Scout beta item field", () => {
+    expect(CREDENTIAL_REGISTRY["RIOT_API_KEY"]).toEqual({
+      description: "Riot Games API key for Scout",
+      source: {
+        kind: "op",
+        ref: "op://v64ocnykdqju4ui6j6pua56xw4/rtu44pohnp5ixdp2njuv5f6t2e/ssqmtsrph3hrlc5v6p77mhoiy4",
+      },
+    });
+  });
+
   test("registers web insights, Bing, and IndexNow credentials and command mappings", () => {
     const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
     expect(CREDENTIAL_REGISTRY["GSC_SERVICE_ACCOUNT_JSON"]?.source).toEqual({

@@ -1,4 +1,6 @@
+import { chmod, copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import {
   buildDefineFlags,
   type ToolkitBuildStamp,
@@ -142,8 +144,12 @@ export function developerIdIdentity(findIdentityOutput: string): string {
 }
 
 /** codesign argv for an installed binary, e.g. identifier `red.sjer.toolkit`. */
-export function codesignArgv(identity: string, destination: string): string[] {
-  const name = destination.split("/").at(-1) ?? "toolkit";
+export function codesignArgv(
+  identity: string,
+  destination: string,
+  identifierName?: string,
+): string[] {
+  const name = identifierName ?? destination.split("/").at(-1) ?? "toolkit";
   return [
     "codesign",
     "--force",
@@ -154,4 +160,209 @@ export function codesignArgv(identity: string, destination: string): string[] {
     "--timestamp=none",
     destination,
   ];
+}
+
+export type InstallBinaryFs = {
+  readonly chmod: typeof chmod;
+  readonly copyFile: typeof copyFile;
+  readonly mkdir: typeof mkdir;
+  readonly readdir: typeof readdir;
+  readonly rename: typeof rename;
+  readonly rm: typeof rm;
+};
+
+export type InstallBinaryOptions = {
+  readonly pid?: number | undefined;
+  readonly sign?:
+    | ((stagedPath: string, identifierName: string) => Promise<void>)
+    | undefined;
+  readonly fs?: Partial<InstallBinaryFs> | undefined;
+};
+
+const ErrnoSchema = z.looseObject({ code: z.string() });
+const IGNORED_STALE_CODES = new Set([
+  "ENOENT",
+  "EPERM",
+  "EBUSY",
+  "EACCES",
+  "EFAULT",
+]);
+
+function errorCode(error: unknown): string | undefined {
+  const parsed = ErrnoSchema.safeParse(error);
+  return parsed.success ? parsed.data.code : undefined;
+}
+
+function isIgnoredStaleError(error: unknown): boolean {
+  const code = errorCode(error);
+  return code !== undefined && IGNORED_STALE_CODES.has(code);
+}
+
+function isStaleOldEntry(entry: string, basename: string): boolean {
+  return (
+    entry === `${basename}.old` ||
+    (entry.startsWith(`${basename}.`) && entry.endsWith(".old"))
+  );
+}
+
+async function cleanStaleWindowsBinaries(
+  dir: string,
+  basename: string,
+  fsOps: InstallBinaryFs,
+): Promise<void> {
+  let entries: string[];
+  try {
+    entries = await fsOps.readdir(dir);
+  } catch (error) {
+    if (isIgnoredStaleError(error)) return;
+    throw error;
+  }
+  for (const entry of entries) {
+    if (!isStaleOldEntry(entry, basename)) continue;
+    try {
+      await fsOps.rm(path.join(dir, entry), { force: true });
+    } catch (error) {
+      if (!isIgnoredStaleError(error)) throw error;
+    }
+  }
+}
+
+async function bestEffortRm(
+  targetPath: string,
+  fsOps: InstallBinaryFs,
+): Promise<void> {
+  try {
+    await fsOps.rm(targetPath, { force: true });
+  } catch {
+    // Best-effort cleanup of staged temporary files.
+  }
+}
+
+async function bestEffortRestore(
+  oldPath: string,
+  destination: string,
+  fsOps: InstallBinaryFs,
+): Promise<void> {
+  try {
+    await fsOps.rename(oldPath, destination);
+  } catch {
+    // Best-effort rollback when swap rename fails.
+  }
+}
+
+async function moveExistingBinaryToOld(
+  destination: string,
+  oldPath: string,
+  tmpPath: string,
+  fsOps: InstallBinaryFs,
+): Promise<boolean> {
+  try {
+    await fsOps.rename(destination, oldPath);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false;
+    await bestEffortRm(tmpPath, fsOps);
+    throw error;
+  }
+}
+
+async function installWindowsBinary(params: {
+  readonly source: string;
+  readonly destination: string;
+  readonly tmpPath: string;
+  readonly oldPath: string;
+  readonly fsOps: InstallBinaryFs;
+}): Promise<void> {
+  const { source, destination, tmpPath, oldPath, fsOps } = params;
+  await cleanStaleWindowsBinaries(
+    path.dirname(destination),
+    path.basename(destination),
+    fsOps,
+  );
+  await fsOps.copyFile(source, tmpPath);
+  const movedOld = await moveExistingBinaryToOld(
+    destination,
+    oldPath,
+    tmpPath,
+    fsOps,
+  );
+  try {
+    await fsOps.rename(tmpPath, destination);
+  } catch (error) {
+    if (movedOld) {
+      await bestEffortRestore(oldPath, destination, fsOps);
+    }
+    await bestEffortRm(tmpPath, fsOps);
+    throw error;
+  }
+  if (movedOld) {
+    try {
+      await fsOps.rm(oldPath, { force: true });
+    } catch (error) {
+      if (!isIgnoredStaleError(error)) throw error;
+    }
+  }
+}
+
+async function installPosixBinary(params: {
+  readonly source: string;
+  readonly destination: string;
+  readonly tmpPath: string;
+  readonly options: InstallBinaryOptions;
+  readonly fsOps: InstallBinaryFs;
+}): Promise<void> {
+  const { source, destination, tmpPath, options, fsOps } = params;
+  await fsOps.copyFile(source, tmpPath);
+  try {
+    await fsOps.chmod(tmpPath, 0o755);
+    if (options.sign !== undefined) {
+      await options.sign(tmpPath, path.basename(destination));
+    }
+    await fsOps.rename(tmpPath, destination);
+  } catch (error) {
+    await bestEffortRm(tmpPath, fsOps);
+    throw error;
+  }
+}
+
+/**
+ * Install a compiled binary to `destination`.
+ *
+ * On Windows, a running binary cannot be overwritten or unlinked directly, so
+ * we clean stale `.old` files best-effort, stage to `.tmp`, rename the live
+ * binary to `.old`, rename `.tmp` into place (rolling back on error), and
+ * best-effort remove `.old`. On POSIX, we stage, `chmod(0o755)`, optionally
+ * codesign with the final basename identifier, and atomically `rename`.
+ */
+export async function installBinary(
+  source: string,
+  destination: string,
+  platform: InstallPlatform,
+  options: InstallBinaryOptions = {},
+): Promise<void> {
+  const fsOps: InstallBinaryFs = {
+    chmod: options.fs?.chmod ?? chmod,
+    copyFile: options.fs?.copyFile ?? copyFile,
+    mkdir: options.fs?.mkdir ?? mkdir,
+    readdir: options.fs?.readdir ?? readdir,
+    rename: options.fs?.rename ?? rename,
+    rm: options.fs?.rm ?? rm,
+  };
+  const pid = options.pid ?? process.pid;
+  await fsOps.mkdir(path.dirname(destination), { recursive: true });
+  const tmpPath = `${destination}.${String(pid)}.tmp`;
+
+  if (platform === "win32") {
+    const oldPath = `${destination}.${String(pid)}.old`;
+    await installWindowsBinary({
+      source,
+      destination,
+      tmpPath,
+      oldPath,
+      fsOps,
+    });
+    return;
+  }
+
+  await installPosixBinary({ source, destination, tmpPath, options, fsOps });
 }

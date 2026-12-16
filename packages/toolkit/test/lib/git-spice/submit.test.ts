@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
 import {
   isBranchSubmitSubcommand,
   isSubmitSubcommand,
@@ -867,4 +868,53 @@ describe("Central Agent Registry PR link emission", () => {
     });
     expect(offlineCode).toBe(0);
   });
+
+  test.runIf(process.platform === "win32")(
+    "AI-1605: runGitSpiceInvocation caches unwrapped mise git-spice executable across spawnPassthroughInvocation",
+    async () => {
+      const root = await makeTempDir("toolkit-gs-mise-");
+      const miseShimDir = path.join(root, "mise", "shims");
+      const miseBinDir = path.join(root, "mise-bin");
+      const repoDir = path.join(root, "repo");
+      await mkdir(miseShimDir, { recursive: true });
+      await mkdir(miseBinDir, { recursive: true });
+      await mkdir(repoDir, { recursive: true });
+
+      const miseCallLog = path.join(root, "mise-calls.log");
+      const argsOut = path.join(root, "git-spice-args.json");
+
+      await writeFile(
+        path.join(miseShimDir, "git-spice.cmd"),
+        "@echo off\r\nrem mise generated shim\r\nexit /b 99\r\n",
+      );
+      await writeFile(
+        path.join(miseBinDir, "mise.cmd"),
+        `@echo off\r\necho %*>> "${miseCallLog}"\r\necho ${process.execPath}\r\nexit /b 0\r\n`,
+      );
+
+      const multiline = "PR title\n\n## Why\nMultiline body";
+      const code = await runGitSpiceInvocation(
+        {
+          executable: "git-spice",
+          args: [
+            "-e",
+            `require("node:fs").writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(1)))`,
+            multiline,
+          ],
+          env: {
+            ...Bun.env,
+            GH_TOKEN: "test-token",
+            GITHUB_API_URL: "https://api.github.com",
+            PATH: `${miseShimDir}${path.delimiter}${miseBinDir}${path.delimiter}${Bun.env["PATH"] ?? ""}`,
+          },
+        },
+        { cwd: repoDir },
+      );
+      expect(code).toBe(0);
+      const callText = await readFile(miseCallLog, "utf8");
+      const calls = callText.trim().split(/\r?\n/u);
+      expect(calls).toEqual(["which git-spice"]);
+      expect(JSON.parse(await readFile(argsOut, "utf8"))).toEqual([multiline]);
+    },
+  );
 });

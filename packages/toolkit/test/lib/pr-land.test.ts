@@ -241,52 +241,55 @@ test("persistent git-spice transport failures stop after 2 retries and report me
   expect(merge).toHaveBeenCalledTimes(3);
 });
 
-test("createGitSpiceMerge closes stdin, passes GH_TOKEN, and captures stderr while teeing to stderr", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "toolkit-pr-land-"));
-  try {
-    const binPath = path.join(dir, "git-spice");
-    await Bun.write(
-      binPath,
-      [
-        "#!/bin/sh",
-        'stdin_data="$(cat)"',
-        'echo "args:$* token:${GH_TOKEN:-missing} stdin:${stdin_data}"',
-        'echo "simulated ECONNRESET on graphql" >&2',
-        "exit 1",
-      ].join("\n"),
-    );
-    await chmod(binPath, 0o755);
-    const writes: string[] = [];
-    const writeSpy = vi
-      .spyOn(process.stderr, "write")
-      .mockImplementation((chunk) => {
-        writes.push(
-          typeof chunk === "string" ? chunk : Buffer.from(chunk).toString(),
-        );
-        return true;
-      });
+test.skipIf(process.platform === "win32")(
+  "createGitSpiceMerge closes stdin, passes GH_TOKEN, and captures stderr while teeing to stderr",
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "toolkit-pr-land-"));
     try {
-      const merger = createGitSpiceMerge({
-        PATH: `${dir}:/bin:/usr/bin`,
-        GH_TOKEN: "resolved-gh-token",
-      });
-      const outcome = await merger("feature", new AbortController().signal);
-      expect(outcome).toEqual({
-        code: 1,
-        stderr: "simulated ECONNRESET on graphql\n",
-      });
-      const teed = writes.join("");
-      expect(teed).toContain("--no-prompt");
-      expect(teed).toContain("token:resolved-gh-token");
-      expect(teed).toContain("stdin:\n");
-      expect(teed).toContain("simulated ECONNRESET on graphql");
+      const binPath = path.join(dir, "git-spice");
+      await Bun.write(
+        binPath,
+        [
+          "#!/bin/sh",
+          'stdin_data="$(cat)"',
+          'echo "args:$* token:${GH_TOKEN:-missing} stdin:${stdin_data}"',
+          'echo "simulated ECONNRESET on graphql" >&2',
+          "exit 1",
+        ].join("\n"),
+      );
+      await chmod(binPath, 0o755);
+      const writes: string[] = [];
+      const writeSpy = vi
+        .spyOn(process.stderr, "write")
+        .mockImplementation((chunk) => {
+          writes.push(
+            typeof chunk === "string" ? chunk : Buffer.from(chunk).toString(),
+          );
+          return true;
+        });
+      try {
+        const merger = createGitSpiceMerge({
+          PATH: `${dir}:/bin:/usr/bin`,
+          GH_TOKEN: "resolved-gh-token",
+        });
+        const outcome = await merger("feature", new AbortController().signal);
+        expect(outcome).toEqual({
+          code: 1,
+          stderr: "simulated ECONNRESET on graphql\n",
+        });
+        const teed = writes.join("");
+        expect(teed).toContain("--no-prompt");
+        expect(teed).toContain("token:resolved-gh-token");
+        expect(teed).toContain("stdin:\n");
+        expect(teed).toContain("simulated ECONNRESET on graphql");
+      } finally {
+        writeSpy.mockRestore();
+      }
     } finally {
-      writeSpy.mockRestore();
+      await rm(dir, { recursive: true, force: true });
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  },
+);
 
 test("a cancelled merge reports the cancellation, not a merge result", async () => {
   stubPr({ value: false });

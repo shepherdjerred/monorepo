@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { prepareAll } from "./sqlite.ts";
 import {
   historyAgentOf,
   sourcesOfAgent,
@@ -353,17 +354,16 @@ function selectRows(database: Database, query: UsageReportQuery): ReportRow[] {
     (dimension) => `${DIMENSION_COLUMNS[dimension]} AS ${dimension}`,
   );
   const groups = ["bucket", ...query.breakdown];
-  return database
-    .prepare(
-      `SELECT ${[`${QUARTER_HOUR} AS bucket`, ...dimensions].join(", ")},
-              count(*) AS events, ${USAGE_SUMS}
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-        GROUP BY ${groups.join(", ")}`,
-    )
-    .all(...values)
-    .map((row: unknown) => ReportRowSchema.parse(row));
+  return prepareAll(
+    database,
+    `SELECT ${[`${QUARTER_HOUR} AS bucket`, ...dimensions].join(", ")},
+            count(*) AS events, ${USAGE_SUMS}
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+      GROUP BY ${groups.join(", ")}`,
+    ...values,
+  ).map((row: unknown) => ReportRowSchema.parse(row));
 }
 
 const UnpricedRowSchema = z.object({ model: z.string() });
@@ -375,16 +375,15 @@ function unpricedModels(database: Database, query: UsageReportQuery): string[] {
     "u.cost_complete = 0",
     "u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_creation_tokens > 0",
   );
-  return database
-    .prepare(
-      `SELECT DISTINCT u.model AS model
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        WHERE ${clauses.join(" AND ")}
-        ORDER BY u.model`,
-    )
-    .all(...values)
-    .map((row: unknown) => UnpricedRowSchema.parse(row).model);
+  return prepareAll(
+    database,
+    `SELECT DISTINCT u.model AS model
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      WHERE ${clauses.join(" AND ")}
+      ORDER BY u.model`,
+    ...values,
+  ).map((row: unknown) => UnpricedRowSchema.parse(row).model);
 }
 
 function accumulatePeriods(

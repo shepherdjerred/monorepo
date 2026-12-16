@@ -7,6 +7,12 @@ import {
 import { z } from "zod";
 import { normalizeModelName } from "./sources/antigravity/antigravity-models.ts";
 import {
+  prepareAll,
+  prepareGet,
+  prepareRun,
+  withPreparedStatement,
+} from "./sqlite.ts";
+import {
   UsageStoredColumnsSchema,
   parseHistorySourceName,
   usageTokenCountsFromRow,
@@ -207,35 +213,39 @@ const StoredUsageRowSchema = UsageStoredColumnsSchema.extend({
 });
 
 function repriceUsageRows(database: Database, models: Catalog): void {
-  const rows = database
-    .prepare(
-      `SELECT rowid, source, occurred_at, model, input_tokens, output_tokens,
-              cache_read_tokens, cache_creation_tokens, cached_input_tokens,
-              reasoning_tokens, cost_usd, cost_complete, cost_reported
-         FROM usage_events`,
-    )
-    .all()
-    .map((row: unknown) => StoredUsageRowSchema.parse(row));
-  const update = database.prepare(
+  const rows = prepareAll(
+    database,
+    `SELECT rowid, source, occurred_at, model, input_tokens, output_tokens,
+            cache_read_tokens, cache_creation_tokens, cached_input_tokens,
+            reasoning_tokens, cost_usd, cost_complete, cost_reported
+       FROM usage_events`,
+  ).map((row: unknown) => StoredUsageRowSchema.parse(row));
+  withPreparedStatement(
+    database,
     "UPDATE usage_events SET cost_usd = ?, cost_complete = ? WHERE rowid = ?",
+    (update) => {
+      for (const row of rows) {
+        // Preserve rows already settled from exact provider-reported billing (e.g. Grok `costUsdTicks`).
+        if (row.cost_reported === 1) {
+          continue;
+        }
+        const source = parseHistorySourceName(row.source, "in usage_events");
+        const next = repriceStoredUsageEvent(
+          source,
+          row.model,
+          usageTokenCountsFromRow(row),
+          { models, occurredAt: row.occurred_at },
+        );
+        const nextComplete = next.costComplete ? 1 : 0;
+        if (
+          row.cost_usd !== next.costUsd ||
+          row.cost_complete !== nextComplete
+        ) {
+          update.run(next.costUsd, nextComplete, row.rowid);
+        }
+      }
+    },
   );
-  for (const row of rows) {
-    // Preserve rows already settled from exact provider-reported billing (e.g. Grok `costUsdTicks`).
-    if (row.cost_reported === 1) {
-      continue;
-    }
-    const source = parseHistorySourceName(row.source, "in usage_events");
-    const next = repriceStoredUsageEvent(
-      source,
-      row.model,
-      usageTokenCountsFromRow(row),
-      { models, occurredAt: row.occurred_at },
-    );
-    const nextComplete = next.costComplete ? 1 : 0;
-    if (row.cost_usd !== next.costUsd || row.cost_complete !== nextComplete) {
-      update.run(next.costUsd, nextComplete, row.rowid);
-    }
-  }
 }
 
 /**
@@ -251,20 +261,23 @@ export function reconcileUsagePricing(
     "CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
   );
   const fingerprint = pricingCatalogFingerprint(models);
-  const stored = database
-    .prepare("SELECT value FROM index_meta WHERE key = ?")
-    .get(PRICING_FINGERPRINT_KEY);
+  const stored = prepareGet(
+    database,
+    "SELECT value FROM index_meta WHERE key = ?",
+    PRICING_FINGERPRINT_KEY,
+  );
   const previous =
     stored == null ? null : z.object({ value: z.string() }).parse(stored).value;
   if (!forceReprice && previous === fingerprint) {
     return false;
   }
   repriceUsageRows(database, models);
-  database
-    .prepare(
-      "INSERT INTO index_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .run(PRICING_FINGERPRINT_KEY, fingerprint);
+  prepareRun(
+    database,
+    "INSERT INTO index_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    PRICING_FINGERPRINT_KEY,
+    fingerprint,
+  );
   return true;
 }
 

@@ -1072,6 +1072,7 @@ describe("history source adapter reads", () => {
       await rm(`${immutablePath}-wal`);
     } finally {
       await chmod(immutableDir, 0o700);
+      await chmod(immutablePath, 0o600);
     }
   });
 });
@@ -1358,6 +1359,6 @@ test("renders a private LaunchAgent with automatic restart", () => {
   expect(plist).toContain("com.jerred.toolkit-history");
   expect(plist).toContain("<key>RunAtLoad</key>");
   expect(plist).toContain("<key>KeepAlive</key>");
-  expect(plist).toContain("/Users/tester/.toolkit/history/logs");
+  expect(plist).toContain(runtimePaths.logsDir);
   expect(plist).not.toContain("auth.json");
 });

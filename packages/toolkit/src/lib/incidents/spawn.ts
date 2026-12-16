@@ -224,6 +224,9 @@ export function spawnRequest(
   repo: RepoLocation,
   hubUrl: string | null,
 ): SpawnRequest {
+  if (dispatch.provider === "auto") {
+    throw new Error('spawnRequest requires a resolved provider, not "auto"');
+  }
   const machine = normalizeMachine(
     dispatch.machine === undefined
       ? Bun.env["HERDR_INCIDENT_SPAWN_MACHINE"]

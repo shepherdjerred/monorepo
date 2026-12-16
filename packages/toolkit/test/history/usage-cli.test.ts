@@ -54,87 +54,105 @@ afterAll(async () => {
 });
 
 async function runHistory(args: readonly string[]): Promise<HistoryCliResult> {
-  return runHistoryCli(args, { HOME: current().home });
+  return runHistoryCli(args, {
+    HOME: current().home,
+    USERPROFILE: current().home,
+  });
 }
 
 describe("history usage and blocks CLI", () => {
-  test("prints the API's period report for the same query", async () => {
-    const cli = await runHistory([
-      "usage",
-      "--period",
-      "week",
-      "--breakdown",
-      "agent,model",
-      "--since",
-      "2026-11-01",
-      "--timezone",
-      "America/Los_Angeles",
-      "--json",
-    ]);
-    expect(cli.exitCode, cli.stderr).toBe(0);
-    const cliReport = HistoryApiUsageReportResponseSchema.parse(
-      JSON.parse(cli.stdout),
-    );
-    const api = await current().get(
-      "/v1/usage?period=week&breakdown=agent,model&since=2026-11-01&timezone=America/Los_Angeles",
-    );
-    expect(cliReport).toEqual(api.body);
-    expect(cliReport.periods.map((period) => period.period)).toEqual([
-      "2026-11-02",
-      "2026-11-09",
-    ]);
-    expect(cliReport.total.unpricedModels).toEqual(["gpt-x"]);
+  test(
+    "prints the API's period report for the same query",
+    { timeout: 15_000 },
+    async () => {
+      const cli = await runHistory([
+        "usage",
+        "--period",
+        "week",
+        "--breakdown",
+        "agent,model",
+        "--since",
+        "2026-11-01",
+        "--timezone",
+        "America/Los_Angeles",
+        "--json",
+      ]);
+      expect(cli.exitCode, cli.stderr).toBe(0);
+      const cliReport = HistoryApiUsageReportResponseSchema.parse(
+        JSON.parse(cli.stdout),
+      );
+      const api = await current().get(
+        "/v1/usage?period=week&breakdown=agent,model&since=2026-11-01&timezone=America/Los_Angeles",
+      );
+      expect(cliReport).toEqual(api.body);
+      expect(cliReport.periods.map((period) => period.period)).toEqual([
+        "2026-11-02",
+        "2026-11-09",
+      ]);
+      expect(cliReport.total.unpricedModels).toEqual(["gpt-x"]);
 
-    const human = await runHistory([
-      "usage",
-      "--period",
-      "day",
-      "--breakdown",
-      "agent",
-      "--since",
-      "all",
-      "--timezone",
-      "UTC",
-    ]);
-    expect(human.exitCode, human.stderr).toBe(0);
-    expect(human.stdout).toContain("## Token usage by day (UTC)");
-    expect(human.stdout).toMatch(/^Period\s+Agent\s+Input/mu);
-    expect(human.stdout).toContain("Unpriced models");
-  });
+      const human = await runHistory([
+        "usage",
+        "--period",
+        "day",
+        "--breakdown",
+        "agent",
+        "--since",
+        "all",
+        "--timezone",
+        "UTC",
+      ]);
+      expect(human.exitCode, human.stderr).toBe(0);
+      expect(human.stdout).toContain("## Token usage by day (UTC)");
+      expect(human.stdout).toMatch(/^Period\s+Agent\s+Input/mu);
+      expect(human.stdout).toContain("Unpriced models");
+    },
+  );
 
-  test("prints blocks and rejects an unknown agent", async () => {
-    const cli = await runHistory(["blocks", "--since", "all", "--json"]);
-    expect(cli.exitCode, cli.stderr).toBe(0);
-    const cliBlocks = HistoryApiBlocksResponseSchema.parse(
-      JSON.parse(cli.stdout),
-    );
-    const apiResponse = await current().get("/v1/blocks?since=all", new Date());
-    const api = HistoryApiBlocksResponseSchema.parse(apiResponse.body);
-    expect({ ...cliBlocks, now: api.now }).toEqual(api);
-    expect(cliBlocks.machine).toBe("local");
-    expect(
-      cliBlocks.blocks.map((block) => [block.agent, block.start, block.events]),
-    ).toEqual([
-      ["claude", "2026-11-08T17:00:00.000Z", 1],
-      ["claude", "2026-11-10T09:00:00.000Z", 1],
-      ["codex", "2026-11-11T12:00:00.000Z", 1],
-    ]);
+  test(
+    "prints blocks and rejects an unknown agent",
+    { timeout: 15_000 },
+    async () => {
+      const cli = await runHistory(["blocks", "--since", "all", "--json"]);
+      expect(cli.exitCode, cli.stderr).toBe(0);
+      const cliBlocks = HistoryApiBlocksResponseSchema.parse(
+        JSON.parse(cli.stdout),
+      );
+      const apiResponse = await current().get(
+        "/v1/blocks?since=all",
+        new Date(),
+      );
+      const api = HistoryApiBlocksResponseSchema.parse(apiResponse.body);
+      expect({ ...cliBlocks, now: api.now }).toEqual(api);
+      expect(cliBlocks.machine).toBe("local");
+      expect(
+        cliBlocks.blocks.map((block) => [
+          block.agent,
+          block.start,
+          block.events,
+        ]),
+      ).toEqual([
+        ["claude", "2026-11-08T17:00:00.000Z", 1],
+        ["claude", "2026-11-10T09:00:00.000Z", 1],
+        ["codex", "2026-11-11T12:00:00.000Z", 1],
+      ]);
 
-    const all = await runHistory([
-      "blocks",
-      "--since",
-      "all",
-      "--machine",
-      "all",
-      "--agent",
-      "claude",
-    ]);
-    expect(all.exitCode, all.stderr).toBe(0);
-    expect(all.stdout).toContain("## 5-hour usage blocks (all machines)");
-    expect(all.stdout).toMatch(/^claude\s+\S+ \S+\s+\S+ \S+\s+gap/mu);
+      const all = await runHistory([
+        "blocks",
+        "--since",
+        "all",
+        "--machine",
+        "all",
+        "--agent",
+        "claude",
+      ]);
+      expect(all.exitCode, all.stderr).toBe(0);
+      expect(all.stdout).toContain("## 5-hour usage blocks (all machines)");
+      expect(all.stdout).toMatch(/^claude\s+\S+ \S+\s+\S+ \S+\s+gap/mu);
 
-    const bad = await runHistory(["blocks", "--agent", "claude-mirror"]);
-    expect(bad.exitCode).toBe(1);
-    expect(bad.stderr).toContain('Unknown agent "claude-mirror"');
-  });
+      const bad = await runHistory(["blocks", "--agent", "claude-mirror"]);
+      expect(bad.exitCode).toBe(1);
+      expect(bad.stderr).toContain('Unknown agent "claude-mirror"');
+    },
+  );
 });

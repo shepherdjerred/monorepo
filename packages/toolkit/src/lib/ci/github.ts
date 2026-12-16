@@ -10,6 +10,7 @@ import {
   bucketFromHeaders,
   DiskStore,
   githubStateDirectory,
+  isTransientLockError,
   MemoryStore,
   RateLimitLedger,
   StoreResponseCache,
@@ -317,8 +318,16 @@ export class GitHubClient {
     if (memo !== undefined && this.now() - memo.readAt < maxAgeMs)
       return memo.decision;
     const decision = await this.decision(number, signal);
-    await this.store.write(key, { readAt: this.now(), decision });
+    await this.#writeCacheBestEffort(key, { readAt: this.now(), decision });
     return decision;
+  }
+
+  async #writeCacheBestEffort(key: string, value: unknown): Promise<void> {
+    try {
+      await this.store.write(key, value);
+    } catch (error) {
+      if (!isTransientLockError(error)) throw error;
+    }
   }
 
   /**
@@ -377,7 +386,7 @@ export class GitHubClient {
     if (memo !== undefined && this.now() - memo.readAt < maxAgeMs)
       return memo.rules;
     const rules = await this.rules(branch, signal);
-    await this.store.write(key, { readAt: this.now(), rules });
+    await this.#writeCacheBestEffort(key, { readAt: this.now(), rules });
     return rules;
   }
 

@@ -555,7 +555,7 @@ describe("gcx passthrough", () => {
   });
 });
 
-describe("spawnForwardingSignals", () => {
+describe.skipIf(process.platform === "win32")("spawnForwardingSignals", () => {
   test("hands payloads to the child on fd 3 and returns its exit code", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "toolkit-fd3-"));
     directories.push(directory);

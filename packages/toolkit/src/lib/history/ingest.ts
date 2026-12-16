@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { prepareAll, prepareGet, withPreparedStatements } from "./sqlite.ts";
 import type {
   HistoryDocument,
   HistorySourceName,
@@ -39,9 +40,11 @@ function countDocuments(database: Database, source: HistorySourceName): number {
   return z
     .object({ count: z.number() })
     .parse(
-      database
-        .prepare("SELECT count(*) AS count FROM documents WHERE source = ?")
-        .get(source),
+      prepareGet(
+        database,
+        "SELECT count(*) AS count FROM documents WHERE source = ?",
+        source,
+      ),
     ).count;
 }
 
@@ -225,17 +228,18 @@ function ingestSourceResult(
   result: HistorySourceResult,
   force: boolean,
 ): void {
-  const existingIds = database
-    .prepare("SELECT id, source_id FROM documents WHERE source = ?")
-    .all(result.source)
-    .map((row: unknown) =>
-      z.object({ id: z.number(), source_id: z.string() }).parse(row),
-    );
-  const stateRow = database
-    .prepare(
-      "SELECT fingerprint, available, error FROM source_state WHERE source = ?",
-    )
-    .get(result.source);
+  const existingIds = prepareAll(
+    database,
+    "SELECT id, source_id FROM documents WHERE source = ?",
+    result.source,
+  ).map((row: unknown) =>
+    z.object({ id: z.number(), source_id: z.string() }).parse(row),
+  );
+  const stateRow = prepareGet(
+    database,
+    "SELECT fingerprint, available, error FROM source_state WHERE source = ?",
+    result.source,
+  );
   const previousState =
     stateRow == null ? null : SourceStateRowSchema.parse(stateRow);
   const changed = sourceNeedsIngest(force, result.fingerprint, previousState);
@@ -277,8 +281,12 @@ export function ingestResults(
   results: readonly HistorySourceResult[],
   force: boolean,
 ): void {
-  const statements = prepareIngestStatements(database);
-  for (const result of results) {
-    ingestSourceResult(database, statements, result, force);
-  }
+  withPreparedStatements(
+    () => prepareIngestStatements(database),
+    (statements) => {
+      for (const result of results) {
+        ingestSourceResult(database, statements, result, force);
+      }
+    },
+  );
 }

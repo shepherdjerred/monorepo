@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { prepareAll, prepareGet } from "./sqlite.ts";
 import {
   MIRROR_HISTORY_SOURCE_NAMES,
   UsageStoredColumnsSchema,
@@ -84,24 +85,24 @@ export function queryUsage(
     clauses.push("source = ?");
     values.push(options.source);
   }
-  const bySource = database
-    .prepare(
-      `SELECT source,
-              count(DISTINCT document_id) AS document_count,
-              coalesce(sum(input_tokens), 0) AS input_tokens,
-              coalesce(sum(output_tokens), 0) AS output_tokens,
-              coalesce(sum(cache_read_tokens), 0) AS cache_read_tokens,
-              coalesce(sum(cache_creation_tokens), 0) AS cache_creation_tokens,
-              coalesce(sum(cached_input_tokens), 0) AS cached_input_tokens,
-              coalesce(sum(reasoning_tokens), 0) AS reasoning_tokens,
-              coalesce(sum(cost_usd), 0) AS cost_usd,
-              min(cost_complete) AS cost_complete
-         FROM usage_events
-        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-        GROUP BY source
-        ORDER BY source`,
-    )
-    .all(...values)
+  const bySource = prepareAll(
+    database,
+    `SELECT source,
+            count(DISTINCT document_id) AS document_count,
+            coalesce(sum(input_tokens), 0) AS input_tokens,
+            coalesce(sum(output_tokens), 0) AS output_tokens,
+            coalesce(sum(cache_read_tokens), 0) AS cache_read_tokens,
+            coalesce(sum(cache_creation_tokens), 0) AS cache_creation_tokens,
+            coalesce(sum(cached_input_tokens), 0) AS cached_input_tokens,
+            coalesce(sum(reasoning_tokens), 0) AS reasoning_tokens,
+            coalesce(sum(cost_usd), 0) AS cost_usd,
+            min(cost_complete) AS cost_complete
+       FROM usage_events
+      ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+      GROUP BY source
+      ORDER BY source`,
+    ...values,
+  )
     .map((row: unknown) => UsageRowSchema.parse(row))
     .map((row): UsageBySource => ({
       source: parseHistorySourceName(row.source, "in usage report"),
@@ -179,26 +180,25 @@ const FingerprintRowSchema = z.object({
 export function queryUsageFingerprints(
   database: Database,
 ): UsageDocumentFingerprint[] {
-  return database
-    .prepare(
-      `SELECT d.id AS document_id, d.source, d.source_id,
-              count(*) AS events,
-              sum(u.input_tokens) AS input_tokens,
-              sum(u.output_tokens) AS output_tokens,
-              sum(u.cache_read_tokens) AS cache_read_tokens,
-              sum(u.cache_creation_tokens) AS cache_creation_tokens,
-              sum(u.cached_input_tokens) AS cached_input_tokens,
-              sum(u.reasoning_tokens) AS reasoning_tokens,
-              min(u.occurred_at) AS first_at,
-              max(u.occurred_at) AS last_at,
-              count(DISTINCT u.model) AS models
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        WHERE d.source NOT IN (${MIRROR_HISTORY_SOURCE_NAMES.map((name) => `'${name}'`).join(", ")})
-        GROUP BY d.id
-        ORDER BY d.id`,
-    )
-    .all()
+  return prepareAll(
+    database,
+    `SELECT d.id AS document_id, d.source, d.source_id,
+            count(*) AS events,
+            sum(u.input_tokens) AS input_tokens,
+            sum(u.output_tokens) AS output_tokens,
+            sum(u.cache_read_tokens) AS cache_read_tokens,
+            sum(u.cache_creation_tokens) AS cache_creation_tokens,
+            sum(u.cached_input_tokens) AS cached_input_tokens,
+            sum(u.reasoning_tokens) AS reasoning_tokens,
+            min(u.occurred_at) AS first_at,
+            max(u.occurred_at) AS last_at,
+            count(DISTINCT u.model) AS models
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      WHERE d.source NOT IN (${MIRROR_HISTORY_SOURCE_NAMES.map((name) => `'${name}'`).join(", ")})
+      GROUP BY d.id
+      ORDER BY d.id`,
+  )
     .map((row: unknown) => FingerprintRowSchema.parse(row))
     .map((row) => ({
       documentId: row.document_id,
@@ -248,15 +248,15 @@ export function queryUsageEventsForDocument(
   database: Database,
   documentId: number,
 ): ExportableUsageEvent[] {
-  return database
-    .prepare(
-      `SELECT d.source, d.source_id, ${USAGE_EVENT_COLUMNS}
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        WHERE u.document_id = ?
-        ORDER BY u.rowid`,
-    )
-    .all(documentId)
+  return prepareAll(
+    database,
+    `SELECT d.source, d.source_id, ${USAGE_EVENT_COLUMNS}
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      WHERE u.document_id = ?
+      ORDER BY u.rowid`,
+    documentId,
+  )
     .map((row: unknown) => ExportEventRowSchema.parse(row))
     .map((row) => ({
       source: parseHistorySourceName(row.source, "in usage export"),
@@ -328,15 +328,15 @@ export function queryBlockEvents(
     clauses.push("u.occurred_at >= ?");
     values.push(filter.from);
   }
-  return database
-    .prepare(
-      `SELECT u.source, d.machine, ${USAGE_EVENT_COLUMNS}
-         FROM usage_events u
-         JOIN documents d ON d.id = u.document_id
-        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-        ORDER BY u.occurred_at, u.rowid`,
-    )
-    .all(...values)
+  return prepareAll(
+    database,
+    `SELECT u.source, d.machine, ${USAGE_EVENT_COLUMNS}
+       FROM usage_events u
+       JOIN documents d ON d.id = u.document_id
+      ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+      ORDER BY u.occurred_at, u.rowid`,
+    ...values,
+  )
     .map((row: unknown) => BlockEventRowSchema.parse(row))
     .map((row) => ({
       source: parseHistorySourceName(row.source, "in usage blocks"),
@@ -356,13 +356,13 @@ export function queryEarliestUsage(
   const values: string[] = [];
   blockFilterClauses(filter, clauses, values);
   return EarliestRowSchema.parse(
-    database
-      .prepare(
-        `SELECT min(u.occurred_at) AS earliest
-           FROM usage_events u
-           JOIN documents d ON d.id = u.document_id
-          ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}`,
-      )
-      .get(...values),
+    prepareGet(
+      database,
+      `SELECT min(u.occurred_at) AS earliest
+         FROM usage_events u
+         JOIN documents d ON d.id = u.document_id
+        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}`,
+      ...values,
+    ),
   ).earliest;
 }

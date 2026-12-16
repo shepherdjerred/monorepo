@@ -243,22 +243,25 @@ describe("incremental claude scans", () => {
     expectUnchangedRescan(first, second);
   });
 
-  test("claude rescan does not read unchanged files", async () => {
-    const claude = source("claude");
-    const first = await scanned(claude, paths);
-    expect(first.error).toBeNull();
-    const projects = paths.claudeProjects;
-    const file = path.join(projects, "project/session.jsonl");
-    await chmod(file, 0o000);
-    try {
-      const second = await scanned(claude, paths);
-      expect(second.error).toBeNull();
-      expect(second.complete).toBe(false);
-      expect(second.documents).toEqual([]);
-    } finally {
-      await chmod(file, 0o600);
-    }
-  });
+  test.skipIf(process.platform === "win32")(
+    "claude rescan does not read unchanged files",
+    async () => {
+      const claude = source("claude");
+      const first = await scanned(claude, paths);
+      expect(first.error).toBeNull();
+      const projects = paths.claudeProjects;
+      const file = path.join(projects, "project/session.jsonl");
+      await chmod(file, 0o000);
+      try {
+        const second = await scanned(claude, paths);
+        expect(second.error).toBeNull();
+        expect(second.complete).toBe(false);
+        expect(second.documents).toEqual([]);
+      } finally {
+        await chmod(file, 0o600);
+      }
+    },
+  );
 
   test("claude re-parses only the changed file", async () => {
     const dir = path.join(fixtureRoot, "claude-reparse/projects/project");
@@ -287,12 +290,12 @@ describe("incremental claude scans", () => {
     expect(second.error).toBeNull();
     expect(second.complete).toBe(false);
     expect(second.documents.map((document) => document.sourceId)).toEqual([
-      "project/b.jsonl",
+      path.join("project", "b.jsonl"),
     ]);
     expect(second.documents[0]?.dialogueText).toContain("beta follow-up");
     expect([...second.sourceIds].sort()).toEqual([
-      "project/a.jsonl",
-      "project/b.jsonl",
+      path.join("project", "a.jsonl"),
+      path.join("project", "b.jsonl"),
     ]);
   });
 

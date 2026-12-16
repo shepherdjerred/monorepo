@@ -13,6 +13,7 @@ import {
 } from "#lib/tend/docker.ts";
 import { resolveTendPaths } from "#lib/tend/paths.ts";
 import { sweepPostgres } from "#lib/tend/postgres.ts";
+import { readSingleProcessStart } from "#lib/tend/process-probe.ts";
 import { sweepProcesses } from "#lib/tend/processes.ts";
 import { acquireTendRunLock } from "#lib/tend/run-lock.ts";
 import { readLastTendRunSummary, runTend } from "#lib/tend/runner.ts";
@@ -362,6 +363,67 @@ describe("sweepProcesses", () => {
     expect(statusById.get("proc:2002")).toBe("removed");
     expect(statusById.get("proc:2003")).toBe("failed");
     expect(statusById.has("proc:2004")).toBe(false);
+  });
+
+  it("matches Windows CIM CreationDate via readSingleProcessStart and blocks PID reuse", async () => {
+    const processes = new Map<number, OsProcessEntry>([
+      [
+        7101,
+        {
+          pid: 7101,
+          ppid: 1,
+          processStart: "/Date(1700000000000)/",
+          elapsedSeconds: 1800,
+          command: "temporal-test-server.exe",
+          args: "temporal-test-server.exe --port 7233",
+        },
+      ],
+      [
+        7102,
+        {
+          pid: 7102,
+          ppid: 1,
+          processStart: "/Date(1700000000000)/",
+          elapsedSeconds: 1800,
+          command: "cloudflared.exe",
+          args: "cloudflared.exe tunnel --url http://127.0.0.1:4321",
+        },
+      ],
+    ]);
+    const killed: number[] = [];
+    const alive = new Set([7101, 7102]);
+    const res = await sweepProcesses({
+      liveness: makeLiveness({ processes }),
+      apply: true,
+      probePort: () => Promise.resolve(false),
+      signaler: {
+        kill: (pid) => {
+          killed.push(pid);
+          alive.delete(pid);
+        },
+        isAlive: (pid) => alive.has(pid),
+        readStart: (pid) =>
+          readSingleProcessStart(pid, {
+            platform: "win32",
+            runner: () =>
+              Promise.resolve({
+                exitCode: 0,
+                stdout:
+                  pid === 7101
+                    ? '{"CreationDate":"/Date(1700000000000)/"}'
+                    : '{"CreationDate":"/Date(1700009999999)/"}',
+                stderr: "",
+              }),
+          }),
+        sleep: () => Promise.resolve(),
+      },
+    });
+    expect(killed).toEqual([7101]);
+    const statusById = new Map(
+      res.actions.map((a) => [a.candidate.id, a.status]),
+    );
+    expect(statusById.get("proc:7101")).toBe("removed");
+    expect(statusById.get("proc:7102")).toBe("failed");
   });
 });
 

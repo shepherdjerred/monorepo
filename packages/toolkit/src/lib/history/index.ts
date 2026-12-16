@@ -5,6 +5,7 @@ import { MODELS, type Catalog } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import type { HistoryRuntimePaths } from "./paths.ts";
 import { ftsQuery } from "./query/query.ts";
+import { prepareAll, prepareGet } from "./sqlite.ts";
 import { reconcileUsagePricing } from "./usage-cost.ts";
 import {
   parseHistorySourceName,
@@ -153,7 +154,7 @@ function toRecord(
 function schemaVersion(database: Database): number {
   return z
     .object({ user_version: z.number() })
-    .parse(database.query("PRAGMA user_version").get()).user_version;
+    .parse(prepareGet(database, "PRAGMA user_version")).user_version;
 }
 
 const REQUIRED_TABLES = [
@@ -177,9 +178,10 @@ function schemaIsCurrent(database: Database): boolean {
     z
       .array(z.object({ name: z.string() }))
       .parse(
-        database
-          .query("SELECT name FROM sqlite_master WHERE type = 'table'")
-          .all(),
+        prepareAll(
+          database,
+          "SELECT name FROM sqlite_master WHERE type = 'table'",
+        ),
       )
       .map((row) => row.name),
   );
@@ -366,55 +368,52 @@ export class HistoryIndex {
     clauses.unshift("history_fts MATCH ?");
     values.unshift(ftsQuery(query));
     const pagination = paginationClause(options, values);
-    return this.#database
-      .prepare(
-        `SELECT d.id, d.source, d.source_id, d.title, d.path, d.workspace,
-                d.agent, d.created_at, d.updated_at, d.runtime_id,
-                d.opening_prompt_hash
-           FROM history_fts
-          JOIN documents d ON d.id = history_fts.rowid
-          WHERE ${clauses.join(" AND ")}
-          ORDER BY bm25(history_fts, 8.0, 3.0, 0.25), d.updated_at DESC,
-                   d.id ASC${pagination}`,
-      )
-      .all(...values)
-      .map((row: unknown) => toRecord(DocumentRowSchema.parse(row)));
+    return prepareAll(
+      this.#database,
+      `SELECT d.id, d.source, d.source_id, d.title, d.path, d.workspace,
+              d.agent, d.created_at, d.updated_at, d.runtime_id,
+              d.opening_prompt_hash
+         FROM history_fts
+        JOIN documents d ON d.id = history_fts.rowid
+        WHERE ${clauses.join(" AND ")}
+        ORDER BY bm25(history_fts, 8.0, 3.0, 0.25), d.updated_at DESC,
+                 d.id ASC${pagination}`,
+      ...values,
+    ).map((row: unknown) => toRecord(DocumentRowSchema.parse(row)));
   }
 
   recent(options: HistoryQueryOptions): IndexedHistoryRecord[] {
     const { clauses, values } = filterClauses(options);
     const pagination = paginationClause(options, values);
-    return this.#database
-      .prepare(
-        `SELECT id, source, source_id, title, path, workspace, agent,
-                created_at, updated_at, runtime_id, opening_prompt_hash
-           FROM documents d
-          ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
-          ORDER BY updated_at DESC, id ASC${pagination}`,
-      )
-      .all(...values)
-      .map((row: unknown) => toRecord(DocumentRowSchema.parse(row)));
+    return prepareAll(
+      this.#database,
+      `SELECT id, source, source_id, title, path, workspace, agent,
+              created_at, updated_at, runtime_id, opening_prompt_hash
+         FROM documents d
+        ${clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : ""}
+        ORDER BY updated_at DESC, id ASC${pagination}`,
+      ...values,
+    ).map((row: unknown) => toRecord(DocumentRowSchema.parse(row)));
   }
 
   record(id: number): IndexedHistoryRecord | null {
-    const row = this.#database
-      .prepare(
-        `SELECT id, source, source_id, title, path, workspace, agent,
-                created_at, updated_at, runtime_id, opening_prompt_hash
-           FROM documents WHERE id = ?`,
-      )
-      .get(id);
+    const row = prepareGet(
+      this.#database,
+      `SELECT id, source, source_id, title, path, workspace, agent,
+              created_at, updated_at, runtime_id, opening_prompt_hash
+         FROM documents WHERE id = ?`,
+      id,
+    );
     return row == null ? null : toRecord(DocumentRowSchema.parse(row));
   }
 
   statuses(
     labels: ReadonlyMap<HistorySourceName, string>,
   ): HistorySourceStatus[] {
-    return this.#database
-      .prepare(
-        "SELECT source, indexed_documents, last_scan_at, available, error FROM source_state ORDER BY source",
-      )
-      .all()
+    return prepareAll(
+      this.#database,
+      "SELECT source, indexed_documents, last_scan_at, available, error FROM source_state ORDER BY source",
+    )
       .map((row: unknown) => StatusRowSchema.parse(row))
       .map((row) => {
         const source = parseSourceName(row.source);

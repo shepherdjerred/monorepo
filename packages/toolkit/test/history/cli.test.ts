@@ -132,7 +132,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (fixtureHome.length > 0) {
-    await rm(fixtureHome, { recursive: true, force: true });
+    await rm(fixtureHome, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    });
   }
 });
 
@@ -143,6 +148,7 @@ async function runHistory(
 ): Promise<HistoryCliResult> {
   return runHistoryCli(args, {
     HOME: fixtureHome,
+    USERPROFILE: fixtureHome,
     CONDUCTOR_SESSION_ID: conductorSessionId,
     CODEX_THREAD_ID: codexThreadId,
   });
@@ -210,88 +216,96 @@ describe("history JSON interfaces", () => {
     expect(includedBody.results).toHaveLength(1);
   });
 
-  test("scopes current runtime IDs to their source", async () => {
-    const conductorCollision = await runHistory(
-      ["search", "collisionterm", "--since", "7d", "--json"],
-      "current-session",
-    );
-    const conductorBody = z
-      .object({ results: z.array(z.object({ source: z.string() })) })
-      .parse(JSON.parse(conductorCollision.stdout));
-    expect(conductorBody.results).toEqual([{ source: "codex" }]);
+  test(
+    "scopes current runtime IDs to their source",
+    { timeout: 15_000 },
+    async () => {
+      const conductorCollision = await runHistory(
+        ["search", "collisionterm", "--since", "7d", "--json"],
+        "current-session",
+      );
+      const conductorBody = z
+        .object({ results: z.array(z.object({ source: z.string() })) })
+        .parse(JSON.parse(conductorCollision.stdout));
+      expect(conductorBody.results).toEqual([{ source: "codex" }]);
 
-    const codexCurrent = await runHistory(
-      ["search", "collisionterm", "--since", "7d", "--json"],
-      "different-session",
-      "current-session",
-    );
-    const codexBody = z
-      .object({ results: z.array(z.unknown()) })
-      .parse(JSON.parse(codexCurrent.stdout));
-    expect(codexBody.results).toHaveLength(0);
-  });
+      const codexCurrent = await runHistory(
+        ["search", "collisionterm", "--since", "7d", "--json"],
+        "different-session",
+        "current-session",
+      );
+      const codexBody = z
+        .object({ results: z.array(z.unknown()) })
+        .parse(JSON.parse(codexCurrent.stdout));
+      expect(codexBody.results).toHaveLength(0);
+    },
+  );
 
-  test("returns bounded show context and an actionable missing-ID error", async () => {
-    const shown = await runHistory([
-      "show",
-      String(recordId),
-      "--query",
-      "synthetic",
-      "--json",
-    ]);
-    expect(shown.exitCode).toBe(0);
-    const body = z
-      .object({
-        record: z.object({ id: z.number() }),
-        messages: z.array(z.object({ role: z.string(), text: z.string() })),
-        truncated: z.boolean(),
-      })
-      .parse(JSON.parse(shown.stdout));
-    expect(Object.keys(body).sort()).toEqual([
-      "messages",
-      "record",
-      "truncated",
-    ]);
-    expect(body.record.id).toBe(recordId);
-    expect(body.messages.length).toBeLessThanOrEqual(8);
+  test(
+    "returns bounded show context and an actionable missing-ID error",
+    { timeout: 15_000 },
+    async () => {
+      const shown = await runHistory([
+        "show",
+        String(recordId),
+        "--query",
+        "synthetic",
+        "--json",
+      ]);
+      expect(shown.exitCode).toBe(0);
+      const body = z
+        .object({
+          record: z.object({ id: z.number() }),
+          messages: z.array(z.object({ role: z.string(), text: z.string() })),
+          truncated: z.boolean(),
+        })
+        .parse(JSON.parse(shown.stdout));
+      expect(Object.keys(body).sort()).toEqual([
+        "messages",
+        "record",
+        "truncated",
+      ]);
+      expect(body.record.id).toBe(recordId);
+      expect(body.messages.length).toBeLessThanOrEqual(8);
 
-    const missing = await runHistory(["show", "999999", "--json"]);
-    expect(missing.exitCode).toBe(1);
-    expect(missing.stderr).toContain("rerun 'toolkit history search'");
+      const missing = await runHistory(["show", "999999", "--json"]);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.stderr).toContain("rerun 'toolkit history search'");
 
-    const malformed = await runHistory(["show", `${String(recordId)}junk`]);
-    expect(malformed.exitCode).toBe(1);
-    expect(malformed.stderr).toContain("positive local index ID");
+      const malformed = await runHistory(["show", `${String(recordId)}junk`]);
+      expect(malformed.exitCode).toBe(1);
+      expect(malformed.stderr).toContain("positive local index ID");
 
-    const malformedMessages = await runHistory([
-      "show",
-      String(recordId),
-      "--messages",
-      "8junk",
-    ]);
-    expect(malformedMessages.exitCode).toBe(1);
-    expect(malformedMessages.stderr).toContain("Messages must be an integer");
+      const malformedMessages = await runHistory([
+        "show",
+        String(recordId),
+        "--messages",
+        "8junk",
+      ]);
+      expect(malformedMessages.exitCode).toBe(1);
+      expect(malformedMessages.stderr).toContain("Messages must be an integer");
 
-    const malformedLimit = await runHistory([
-      "search",
-      "synthetic",
-      "--limit",
-      "2junk",
-    ]);
-    expect(malformedLimit.exitCode).toBe(1);
-    expect(malformedLimit.stderr).toContain("Limit must be an integer");
+      const malformedLimit = await runHistory([
+        "search",
+        "synthetic",
+        "--limit",
+        "2junk",
+      ]);
+      expect(malformedLimit.exitCode).toBe(1);
+      expect(malformedLimit.stderr).toContain("Limit must be an integer");
 
-    const tokenlessQuery = await runHistory([
-      "show",
-      String(recordId),
-      "--query",
-      "!!!",
-    ]);
-    expect(tokenlessQuery.exitCode).toBe(1);
-    expect(tokenlessQuery.stderr).toContain(
-      "Search query must contain at least one letter or number",
-    );
-  });
+      const tokenlessQuery = await runHistory([
+        "show",
+        String(recordId),
+        "--query",
+        "!!!",
+      ]);
+      expect(tokenlessQuery.exitCode).toBe(1);
+      expect(tokenlessQuery.stderr).toContain(
+        "Search query must contain at least one letter or number",
+      );
+    },
+  );
 
   test("writes human warnings to stderr", async () => {
     const result = await runHistory(["search", "synthetic", "--since", "7d"]);

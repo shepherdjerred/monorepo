@@ -1,4 +1,7 @@
+import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test } from "vitest";
+import { useTempDirectories } from "#test/support/temp-directories.ts";
 import {
   TOOLKIT_BUILD_INPUT_PATHS,
   buildDefineFlags,
@@ -9,9 +12,12 @@ import {
   buildSteps,
   codesignArgv,
   developerIdIdentity,
+  installBinary,
   installPaths,
   installPlatform,
 } from "./install-core.ts";
+
+const makeTempDir = useTempDirectories("toolkit-install-test-");
 
 test("installation remains scoped below the supplied home directory", () => {
   expect(installPaths("/home/test")).toEqual({
@@ -174,4 +180,140 @@ test("resolves live git build stamp from checkout and returns null on git failur
       },
     }),
   ).toBeNull();
+});
+
+test("installBinary performs win32 rename-swap, cleans stale .old files, and handles locked .old removal", async () => {
+  const dir = await makeTempDir();
+  const source = path.join(dir, "dist-toolkit.exe");
+  const destDir = path.join(dir, "bin");
+  const destination = path.join(destDir, "toolkit.exe");
+  await writeFile(source, "new-binary-v2");
+
+  // Initial install when destination does not exist yet
+  await installBinary(source, destination, "win32", { pid: 100 });
+  expect(await readFile(destination, "utf8")).toBe("new-binary-v2");
+
+  // Seed stale .old files and unrelated files; simulate locked .old on unlink
+  await writeFile(path.join(destDir, "toolkit.exe.old"), "stale-1");
+  await writeFile(path.join(destDir, "toolkit.exe.99.old"), "stale-2");
+  await writeFile(path.join(destDir, "other.exe.old"), "keep-me");
+  await writeFile(source, "new-binary-v3");
+
+  const rmCalls: string[] = [];
+  await installBinary(source, destination, "win32", {
+    pid: 200,
+    fs: {
+      rm: async (target, opts) => {
+        const p = String(target);
+        rmCalls.push(p);
+        if (p.endsWith(".200.old")) {
+          throw Object.assign(new Error("EBUSY: locked running old binary"), {
+            code: "EBUSY",
+          });
+        }
+        await rm(target, opts);
+      },
+    },
+  });
+
+  expect(await readFile(destination, "utf8")).toBe("new-binary-v3");
+  expect(rmCalls).toContain(path.join(destDir, "toolkit.exe.old"));
+  expect(rmCalls).toContain(path.join(destDir, "toolkit.exe.99.old"));
+  expect(rmCalls).toContain(path.join(destDir, "toolkit.exe.200.old"));
+  const entries = await readdir(destDir);
+  expect(entries).toContain("other.exe.old");
+  expect(entries).toContain("toolkit.exe.200.old");
+  expect(entries).not.toContain("toolkit.exe.old");
+  expect(entries).not.toContain("toolkit.exe.99.old");
+  expect(entries.some((e) => e.endsWith(".tmp"))).toBe(false);
+});
+
+test("installBinary restores .old and removes .tmp when win32 swap rename fails", async () => {
+  const dir = await makeTempDir();
+  const source = path.join(dir, "dist-toolkit.exe");
+  const destination = path.join(dir, "toolkit.exe");
+  await writeFile(destination, "existing-v1");
+  await writeFile(source, "broken-v2");
+
+  let renameCount = 0;
+  await expect(
+    installBinary(source, destination, "win32", {
+      pid: 300,
+      fs: {
+        rename: async (from, to) => {
+          renameCount += 1;
+          if (renameCount === 2) {
+            throw Object.assign(new Error("EACCES: swap failed"), {
+              code: "EACCES",
+            });
+          }
+          const { rename } = await import("node:fs/promises");
+          await rename(from, to);
+        },
+      },
+    }),
+  ).rejects.toThrow(/EACCES/);
+
+  expect(await readFile(destination, "utf8")).toBe("existing-v1");
+  const entries = await readdir(dir);
+  expect(entries.some((e) => e.endsWith(".tmp"))).toBe(false);
+  expect(entries.some((e) => e.endsWith(".old"))).toBe(false);
+});
+
+test("installBinary stages, chmods, codesigns with final basename, and renames on POSIX", async () => {
+  const dir = await makeTempDir();
+  const source = path.join(dir, "dist-toolkit");
+  const destination = path.join(dir, "toolkit");
+  await writeFile(source, "posix-binary");
+
+  const signCalls: { stagedPath: string; identifierName: string }[] = [];
+  const chmodCalls: number[] = [];
+  await installBinary(source, destination, "darwin", {
+    pid: 400,
+    sign: async (stagedPath, identifierName) => {
+      signCalls.push({ stagedPath, identifierName });
+      expect(codesignArgv("DEV_ID", stagedPath, identifierName)).toEqual([
+        "codesign",
+        "--force",
+        "--sign",
+        "DEV_ID",
+        "--identifier",
+        "red.sjer.toolkit",
+        "--timestamp=none",
+        stagedPath,
+      ]);
+    },
+    fs: {
+      chmod: async (target, mode) => {
+        chmodCalls.push(Number(mode));
+        const { chmod } = await import("node:fs/promises");
+        await chmod(target, mode);
+      },
+    },
+  });
+
+  expect(chmodCalls).toEqual([0o755]);
+  expect(signCalls).toEqual([
+    {
+      stagedPath: `${destination}.400.tmp`,
+      identifierName: "toolkit",
+    },
+  ]);
+  expect(await readFile(destination, "utf8")).toBe("posix-binary");
+  const destinationStat = await stat(destination);
+  expect(destinationStat.isFile()).toBe(true);
+  const entries = await readdir(dir);
+  expect(entries.some((e) => e.endsWith(".tmp"))).toBe(false);
+
+  // Signing failure cleans up staged .tmp without replacing destination
+  await writeFile(source, "bad-binary");
+  await expect(
+    installBinary(source, destination, "darwin", {
+      pid: 401,
+      sign: () => Promise.reject(new Error("codesign failed")),
+    }),
+  ).rejects.toThrow("codesign failed");
+  expect(await readFile(destination, "utf8")).toBe("posix-binary");
+  const postFailEntries = await readdir(dir);
+  expect(postFailEntries.some((e) => e.endsWith(".tmp"))).toBe(false);
 });
