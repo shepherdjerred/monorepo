@@ -123,9 +123,15 @@ namespace TaskNotes.Windows.App.Tests
                 $"tasknotes-views-{Guid.NewGuid():N}"
             );
             FacetSyncStore store = new(directory, autoSyncOnMutate: false);
-            WinUiDispatcher dispatcher = new(
+            Microsoft.UI.Dispatching.DispatcherQueue queue =
                 Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                    ?? throw new InvalidOperationException("The WinUI dispatcher is unavailable.")
+                ?? throw new InvalidOperationException("The WinUI dispatcher is unavailable.");
+            WinUiDispatcher dispatcher = new(queue);
+            List<(Exception Error, string Operation)> unexpectedOperations = [];
+            UiOperationQueue editorOperations = new(
+                queue,
+                NullLogger<UiOperationQueue>.Instance,
+                (error, operation) => unexpectedOperations.Add((error, operation))
             );
             using ShellViewModel shell = new(
                 store,
@@ -154,6 +160,16 @@ namespace TaskNotes.Windows.App.Tests
                 settingsView.ShellViewModel = shell;
                 settingsView.ViewModel = settings;
                 editorView.ViewModel = editor;
+                editorView.Initialize(
+                    editorOperations,
+                    async operation =>
+                    {
+                        await operation();
+                        return true;
+                    },
+                    (_, _) => Task.FromResult(true),
+                    _ => { }
+                );
                 quickAddView.ViewModel = quickAdd;
                 taskListView.ViewModel = shell;
                 taskListView.EditorViewModel = editor;
@@ -193,9 +209,19 @@ namespace TaskNotes.Windows.App.Tests
 
                 Assert.AreEqual("Task title", editor.Title);
                 Assert.AreEqual(Visibility.Visible, editorView.Visibility);
+                await editorOperations.DrainAsync().WaitAsync(TestContext.CancellationToken);
+                Assert.AreEqual(
+                    0,
+                    unexpectedOperations.Count,
+                    string.Join(
+                        Environment.NewLine,
+                        unexpectedOperations.Select(entry => $"{entry.Operation}: {entry.Error}")
+                    )
+                );
             }
             finally
             {
+                await editorOperations.DrainAsync().WaitAsync(TestContext.CancellationToken);
                 await store.DisposeAsync();
                 if (Directory.Exists(directory))
                 {

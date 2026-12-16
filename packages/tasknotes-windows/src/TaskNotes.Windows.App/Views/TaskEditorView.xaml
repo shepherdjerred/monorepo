@@ -345,7 +345,7 @@
                                                 HorizontalAlignment="Stretch"
                                                 Header="Frequency"
                                                 SelectedIndex="0">
-                                                <ComboBoxItem Content="Does not repeat" Tag="" />
+                                                <ComboBoxItem Content="Does not repeat" Tag="NONE" />
                                                 <ComboBoxItem Content="Daily" Tag="DAILY" />
                                                 <ComboBoxItem Content="Weekly" Tag="WEEKLY" />
                                                 <ComboBoxItem Content="Monthly" Tag="MONTHLY" />
