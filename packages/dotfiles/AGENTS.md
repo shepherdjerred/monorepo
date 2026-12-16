@@ -171,29 +171,30 @@ Load `tailscale-helper` only to operate Tailscale itself.
 - Resolve P0/P1 review findings; fix cheap in-scope P2s, or dismiss with a
   reason or file in `AI`. Do not chase repeated rounds of lower-priority nits.
 
+## Local changes across devices
+
+Devices: MacBook, Windows (`desktop`), Karpathy, and Jobs.
+
+- A local change that fits more than one device uses `local-device-sync`:
+  PR, install locally, ask Jerred, and on "merge" apply everywhere first.
+- Name any failed device; it does not block. Local-only needs smoke, not CI.
+
 ## Browser support
 
 - **Browser Support:** Baseline Widely Available by default. Newly Available
-  features require feature detection, graceful degradation, a `<= 20`-line
-  fallback, no new dependencies, and no polyfills. Limited Availability features
-  (Chrome/Edge-only, e.g. Built-in AI, `fetchLater`, Interest Invokers) require
-  Jerred's explicit request. State Baseline status and fallback before using a
-  non-Widely-Available API from `modern-web-guidance`. A project `AGENTS.md` may
-  override this default.
+  features need detection, graceful degradation, and a `<= 20`-line fallback.
+  Limited Availability features require Jerred's explicit request. State the
+  status and fallback before using a non-Widely-Available API.
 
 ## Guidance architecture
 
-`~/AGENTS.md` and `~/.agents/skills` are the canonical personal sources; Claude,
-Codex, Antigravity, and Cursor consume them via symlink or pointer adapters.
-Skill entrypoints should route, not serve as handbooks; put conditional detail
-in `references/` or durable documentation.
+`~/AGENTS.md` and `~/.agents/skills` are the canonical personal sources; other
+clients consume them via adapters. Skill entrypoints route; detail goes in docs.
 
 ## Chezmoi
 
 Use live home state for ordinary reconciliation. A repository task may edit
 this source first. Preview with `chezmoi --source <source> diff <path>`, apply
-only the previewed paths, and verify the targeted diff is clean.
-
-Pinned tool manifests generate the Brewfile. The existing configuration script
-applies `.chezmoidata/spotlight.yaml`. `install_macos.sh` patches and installs
-the local Berkeley Mono desktop TTFs.
+only the previewed paths, and verify the targeted diff is clean. Pinned tool
+manifests generate the Brewfile; the configuration script applies
+`.chezmoidata/spotlight.yaml`; `install_macos.sh` installs Berkeley Mono.
