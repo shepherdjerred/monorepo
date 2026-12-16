@@ -3920,7 +3920,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
-      "configurationRevisionId": "tofu-anthropic/prod/5"
+      "configurationRevisionId": "tofu-anthropic/prod/6"
     },
     {
       "id": "tofu-anthropic-federation/prod",
@@ -4053,7 +4053,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/11"
+      "configurationRevisionId": "tofu-openai/prod/12"
     },
     {
       "id": "tofu-seaweedfs/prod",
