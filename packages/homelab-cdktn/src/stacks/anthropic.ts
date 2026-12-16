@@ -67,6 +67,13 @@ export class AnthropicStack extends HomelabStack {
       },
     );
 
+    new TerraformVariable(this, "anthropic_manage_spend_limits", {
+      description:
+        "Manage monthly caps through the Anthropic spend-limit API once Claude Console early access is confirmed",
+      type: "bool",
+      default: false,
+    });
+
     const organizationSpendLimits = new TerraformVariable(
       this,
       "anthropic_organization_spend_limits",
@@ -135,17 +142,22 @@ export class AnthropicStack extends HomelabStack {
     }).overrideLogicalId("managed");
 
     const organizationSpendLimit = TerraformIterator.fromMap(
-      Token.asAnyMap(organizationSpendLimits.value),
+      Token.asAnyMap(
+        "${var.anthropic_manage_spend_limits ? var.anthropic_organization_spend_limits : {}}",
+      ),
     );
     new SpendLimit(this, "organization_spend_limit_managed", {
       forEach: organizationSpendLimit,
       amount: organizationSpendLimit.getString("amount"),
       period: organizationSpendLimit.getString("period"),
       scope: { type: "organization" },
+      lifecycle: { preventDestroy: true },
     }).overrideLogicalId("organization_managed");
 
     const workspaceSpendLimit = TerraformIterator.fromMap(
-      Token.asAnyMap(workspaceSpendLimits.value),
+      Token.asAnyMap(
+        "${var.anthropic_manage_spend_limits ? var.anthropic_workspace_spend_limits : {}}",
+      ),
     );
     new SpendLimit(this, "workspace_spend_limit_managed", {
       forEach: workspaceSpendLimit,
@@ -156,6 +168,7 @@ export class AnthropicStack extends HomelabStack {
         workspaceId:
           "${anthropic_workspace.managed[each.value.workspace_key].id}",
       },
+      lifecycle: { preventDestroy: true },
     }).overrideLogicalId("workspace_managed");
 
     // `import` blocks with `for_each` have no cdktn builder

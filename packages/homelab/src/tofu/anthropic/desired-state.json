@@ -1,6 +1,7 @@
 {
   "$schema": "../platform-desired-state.schema.json",
   "platform": "anthropic",
+  "anthropic_manage_spend_limits": false,
   "anthropic_workspaces": {
     "hermes": {
       "name": "hermes"

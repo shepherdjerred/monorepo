@@ -120,6 +120,11 @@
         "platform": {
           "const": "anthropic"
         },
+        "anthropic_manage_spend_limits": {
+          "description": "Use the Anthropic spend-limit API after verifying Claude Console early access for this organization",
+          "type": "boolean",
+          "default": false
+        },
         "anthropic_workspaces": {
           "$ref": "#/$defs/anthropicWorkspaceMap"
         },

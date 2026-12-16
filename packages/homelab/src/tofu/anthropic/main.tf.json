@@ -38,13 +38,15 @@
     "anthropic_spend_limit": {
       "organization_managed": {
         "amount": "${each.value.amount}",
-        "for_each": "${var.anthropic_organization_spend_limits}",
+        "for_each": "${var.anthropic_manage_spend_limits ? var.anthropic_organization_spend_limits : {}}",
+        "lifecycle": { "prevent_destroy": true },
         "period": "${each.value.period}",
         "scope": { "type": "organization" }
       },
       "workspace_managed": {
         "amount": "${each.value.amount}",
-        "for_each": "${var.anthropic_workspace_spend_limits}",
+        "for_each": "${var.anthropic_manage_spend_limits ? var.anthropic_workspace_spend_limits : {}}",
+        "lifecycle": { "prevent_destroy": true },
         "period": "${each.value.period}",
         "scope": {
           "type": "workspace",
@@ -114,6 +116,11 @@
           "error_message": "Active and inactive keys require a vault rotation target; archived keys must retain only nonsecret metadata."
         }
       ]
+    },
+    "anthropic_manage_spend_limits": {
+      "default": false,
+      "description": "Manage monthly caps through the Anthropic spend-limit API once Claude Console early access is confirmed",
+      "type": "bool"
     },
     "anthropic_organization_spend_limits": {
       "default": {},

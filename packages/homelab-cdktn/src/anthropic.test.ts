@@ -26,6 +26,7 @@ describe("anthropic", () => {
     ]);
     expect(Object.keys(variable).toSorted()).toEqual([
       "anthropic_api_keys",
+      "anthropic_manage_spend_limits",
       "anthropic_organization_spend_limits",
       "anthropic_workspace_members",
       "anthropic_workspace_spend_limits",
@@ -41,16 +42,27 @@ describe("anthropic", () => {
       for_each: "${var.anthropic_api_keys}",
       lifecycle: { prevent_destroy: true },
     });
+  });
+
+  test("manages caps only when explicitly enabled and protects existing caps", () => {
+    const { resource, variable } = anthropic();
+    expect(variable["anthropic_manage_spend_limits"]).toMatchObject({
+      type: "bool",
+      default: false,
+    });
     expect(resource["anthropic_spend_limit"]?.["organization_managed"]).toEqual(
       {
-        for_each: "${var.anthropic_organization_spend_limits}",
+        for_each:
+          "${var.anthropic_manage_spend_limits ? var.anthropic_organization_spend_limits : {}}",
         amount: "${each.value.amount}",
         period: "${each.value.period}",
         scope: { type: "organization" },
+        lifecycle: { prevent_destroy: true },
       },
     );
     expect(resource["anthropic_spend_limit"]?.["workspace_managed"]).toEqual({
-      for_each: "${var.anthropic_workspace_spend_limits}",
+      for_each:
+        "${var.anthropic_manage_spend_limits ? var.anthropic_workspace_spend_limits : {}}",
       amount: "${each.value.amount}",
       period: "${each.value.period}",
       scope: {
@@ -58,6 +70,7 @@ describe("anthropic", () => {
         workspace_id:
           "${anthropic_workspace.managed[each.value.workspace_key].id}",
       },
+      lifecycle: { prevent_destroy: true },
     });
   });
 
