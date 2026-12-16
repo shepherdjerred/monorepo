@@ -914,12 +914,6 @@
       "currency": "USD",
       "interval": "month"
     },
-    "birmel-monthly": {
-      "project_key": "birmel",
-      "threshold_amount": 1000,
-      "currency": "USD",
-      "interval": "month"
-    },
     "scout-active-monthly-2026-10": {
       "project_key": "scout-active-2026-10",
       "threshold_amount": 2500,
@@ -1052,10 +1046,6 @@
     "misc-macbook": {
       "project_spend_limit_key": "misc-monthly",
       "api_key_id": "key_wQjZizzTiwGYRcZu"
-    },
-    "birmel-prod": {
-      "project_spend_limit_key": "birmel-monthly",
-      "api_key_id": "key_WH8KXDWkMpPa0jAX"
     },
     "hermes": {
       "project_spend_limit_key": "hermes-monthly",
