@@ -41,8 +41,10 @@ export type FlagsEvaluationContext = {
     readonly snapshot: (
       deployment: string,
       knownRevision: number | undefined,
-    ) => FlagsSnapshotRead;
-    readonly evaluate: (input: FlagsEvaluateInput) => FlagsEvaluateRead;
+    ) => FlagsSnapshotRead | Promise<FlagsSnapshotRead>;
+    readonly evaluate: (
+      input: FlagsEvaluateInput,
+    ) => FlagsEvaluateRead | Promise<FlagsEvaluateRead>;
     /** Counts one call by procedure and the HTTP status it answers with. */
     readonly observe?: (
       procedure: FlagsEvaluationProcedure,
@@ -107,8 +109,11 @@ function unknownDeployment(): TRPCError {
  */
 export const flagsSnapshotProcedure = credentiallessProcedure("snapshot")
   .input(FlagsSnapshotInputSchema)
-  .query(({ ctx, input }) => {
-    const read = ctx.evaluation.snapshot(input.deployment, input.knownRevision);
+  .query(async ({ ctx, input }) => {
+    const read = await ctx.evaluation.snapshot(
+      input.deployment,
+      input.knownRevision,
+    );
     if (read.kind === "unknown-deployment") throw unknownDeployment();
     return read;
   });
@@ -120,8 +125,8 @@ export const flagsSnapshotProcedure = credentiallessProcedure("snapshot")
  */
 const flagsEvaluateProcedure = credentiallessProcedure("evaluate")
   .input(FlagsEvaluateInputSchema)
-  .query(({ ctx, input }) => {
-    const read = ctx.evaluation.evaluate(input);
+  .query(async ({ ctx, input }) => {
+    const read = await ctx.evaluation.evaluate(input);
     switch (read.kind) {
       case "unknown-deployment": {
         throw unknownDeployment();

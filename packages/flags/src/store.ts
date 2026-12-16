@@ -8,47 +8,26 @@ import {
   evaluateBoolean,
   type FlagValue,
 } from "@shepherdjerred/feature-flags/evaluate.ts";
-import {
-  managedFlagWriteIssues,
-  type FlagValueKeyIssue,
-} from "@shepherdjerred/feature-flags/flag-write-validation.ts";
 import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
 import { unreadFlagDocuments } from "@shepherdjerred/feature-flags/unread-documents.ts";
 import { FlagAuditLog, type FlagsActor } from "./audit.ts";
 import { migrate } from "./migrations.ts";
-import { FlagValueSchema } from "./schema.ts";
-
-export type FlagStoreOptions = {
-  /** Clock for audit rows and the migration's `audit_started_at`. */
-  readonly now?: () => Date;
-};
-
-export type DeploymentDocument = {
-  readonly id: string;
-  readonly revision: number;
-  readonly flags: readonly FlagValue[];
-};
-
-export type DeploymentSummary = {
-  readonly id: string;
-  readonly revision: number;
-  readonly flagCount: number;
-};
-
-export type ApplyFailure =
-  | { readonly kind: "conflict"; readonly document: DeploymentDocument }
-  | { readonly kind: "unknown-deployment" }
-  | { readonly kind: "duplicate-key"; readonly key: string }
-  | {
-      readonly kind: "invalid-values";
-      readonly issues: readonly FlagValueKeyIssue[];
-    };
-
-export type RetireFailure =
-  | { readonly kind: "conflict"; readonly document: DeploymentDocument }
-  | { readonly kind: "missing"; readonly keys: readonly string[] }
-  | { readonly kind: "unknown-deployment" }
-  | { readonly kind: "duplicate-key"; readonly key: string };
+import {
+  batchFailure,
+  duplicateKey,
+  findMissingKeys,
+  finishCreateMissing,
+  finishRetire,
+  parseFlag,
+  revisionFailure,
+  toCachedDeployment,
+  type ApplyFailure,
+  type CachedDeployment,
+  type DeploymentDocument,
+  type DeploymentSummary,
+  type FlagStoreOptions,
+  type RetireFailure,
+} from "./store-shared.ts";
 
 type RevisionRow = { readonly revision: number };
 type BodyRow = { readonly key: string; readonly body: string };
@@ -57,57 +36,6 @@ type SummaryRow = {
   readonly revision: number;
   readonly flag_count: number;
 };
-
-type CachedDeployment = {
-  readonly document: DeploymentDocument;
-  readonly byKey: ReadonlyMap<string, FlagValue>;
-};
-
-function duplicateKey(
-  flags: readonly { readonly key: string }[],
-): string | undefined {
-  const seen = new Set<string>();
-  for (const flag of flags) {
-    if (seen.has(flag.key)) return flag.key;
-    seen.add(flag.key);
-  }
-  return undefined;
-}
-
-/**
- * The first reason a write batch is refused before touching the database:
- * a repeated key, or any flag the managed inventory and value schemas reject.
- */
-function batchFailure(flags: readonly FlagValue[]): ApplyFailure | undefined {
-  const duplicate = duplicateKey(flags);
-  if (duplicate !== undefined) return { kind: "duplicate-key", key: duplicate };
-  const issues = managedFlagWriteIssues(flags);
-  return issues.length === 0 ? undefined : { kind: "invalid-values", issues };
-}
-
-function revisionFailure(
-  result:
-    | { readonly kind: "unknown" }
-    | { readonly kind: "conflict"; readonly document: DeploymentDocument },
-): {
-  readonly ok: false;
-  readonly failure: Extract<
-    ApplyFailure,
-    { kind: "conflict" | "unknown-deployment" }
-  >;
-} {
-  return result.kind === "unknown"
-    ? { ok: false, failure: { kind: "unknown-deployment" } }
-    : { ok: false, failure: { kind: "conflict", document: result.document } };
-}
-
-function parseFlag(body: string, key: string): FlagValue {
-  const parsed = FlagValueSchema.safeParse(JSON.parse(body));
-  if (!parsed.success) {
-    throw new Error(`stored flag ${key} is not a flag value`);
-  }
-  return parsed.data;
-}
 
 export class FlagStore {
   /** Attributed write history; rows are written inside each write transaction. */
@@ -156,6 +84,14 @@ export class FlagStore {
       db.close();
       throw error;
     }
+    return new FlagStore(db, now);
+  }
+
+  /** Wraps an already-opened (and migrated) SQLite connection without mutating it. */
+  static fromDatabase(
+    db: Database,
+    { now = () => new Date() }: FlagStoreOptions = {},
+  ): FlagStore {
     return new FlagStore(db, now);
   }
 
@@ -285,10 +221,7 @@ export class FlagStore {
       return cached;
     }
     const flags = this.flags(id);
-    const entry: CachedDeployment = {
-      document: { id, revision, flags },
-      byKey: new Map(flags.map((flag) => [flag.key, flag])),
-    };
+    const entry = toCachedDeployment(id, revision, flags);
     this.documentCache.set(id, entry);
     return entry;
   }
@@ -419,14 +352,9 @@ export class FlagStore {
       };
     });
     const result = write();
-    if (result.kind === "unknown") {
-      return { ok: false, failure: { kind: "unknown-deployment" } };
-    }
-    if (result.kind === "unchanged") {
-      return { ok: true, revision: result.revision, created: [] };
-    }
-    this.documentCache.delete(id);
-    return { ok: true, revision: result.revision, created: result.created };
+    return finishCreateMissing(result, () => {
+      this.documentCache.delete(id);
+    });
   }
 
   /**
@@ -452,10 +380,7 @@ export class FlagStore {
     const write = this.db.transaction(() => {
       const gate = this.gateRevision(id, expectedRevision);
       if (gate.kind !== "current") return gate;
-      const present = new Map(
-        gate.document.flags.map((flag) => [flag.key, flag]),
-      );
-      const missing = keys.filter((key) => !present.has(key));
+      const { present, missing } = findMissingKeys(gate.document.flags, keys);
       if (missing.length > 0)
         return { kind: "missing" as const, keys: missing };
       for (const key of keys) {
@@ -474,14 +399,9 @@ export class FlagStore {
       return { kind: "retired" as const, revision: expectedRevision + 1 };
     });
     const result = write();
-    if (result.kind === "missing") {
-      return { ok: false, failure: { kind: "missing", keys: result.keys } };
-    }
-    if (result.kind === "retired") {
+    return finishRetire(result, () => {
       this.documentCache.delete(id);
-      return { ok: true, revision: result.revision };
-    }
-    return revisionFailure(result);
+    });
   }
 
   private gateRevision(

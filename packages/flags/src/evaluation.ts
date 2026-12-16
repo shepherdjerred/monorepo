@@ -5,7 +5,7 @@ import type {
   FlagsSnapshotRead,
 } from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import type { FlagsMetrics, FlagsSurface } from "./metrics.ts";
-import type { FlagStore } from "./store.ts";
+import type { FlagsRepository } from "./repository.ts";
 import type { FlagsUsageTracker } from "./usage.ts";
 
 /**
@@ -16,20 +16,20 @@ import type { FlagsUsageTracker } from "./usage.ts";
  * Only stored deployments and live keys are recorded, so unauthenticated
  * requests cannot grow the tracker.
  */
-export function readSnapshot(
-  store: FlagStore,
+export async function readSnapshot(
+  store: FlagsRepository,
   id: string,
   knownRevision: number | undefined,
   usage?: FlagsUsageTracker,
-): FlagsSnapshotRead {
-  const revision = store.revision(id);
+): Promise<FlagsSnapshotRead> {
+  const revision = await store.revision(id);
   if (revision === undefined) return { kind: "unknown-deployment" };
   // A matching revision never loads the flags.
   if (knownRevision === revision) {
     usage?.recordFetch(id, 304);
     return { kind: "not-modified", revision };
   }
-  const document = store.document(id);
+  const document = await store.document(id);
   if (document === undefined) return { kind: "unknown-deployment" };
   usage?.recordFetch(id, 200);
   return {
@@ -40,12 +40,12 @@ export function readSnapshot(
   };
 }
 
-export function readEvaluation(
-  store: FlagStore,
+export async function readEvaluation(
+  store: FlagsRepository,
   input: FlagsEvaluateInput,
   usage?: FlagsUsageTracker,
-): FlagsEvaluateRead {
-  const evaluated = store.evaluate(
+): Promise<FlagsEvaluateRead> {
+  const evaluated = await store.evaluate(
     input.deployment,
     input.key,
     input.context ?? {},
@@ -58,7 +58,7 @@ export function readEvaluation(
 
 /** The tRPC context the evaluation procedures read, for one request. */
 export function evaluationContext(input: {
-  readonly store: FlagStore;
+  readonly store: FlagsRepository;
   readonly request: Request;
   readonly surface: FlagsSurface;
   readonly metrics: FlagsMetrics;

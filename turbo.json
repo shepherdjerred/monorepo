@@ -499,6 +499,7 @@
         "@shepherdjerred/errors#generate",
         "@shepherdjerred/experiments#generate",
         "@shepherdjerred/feeds#generate",
+        "@shepherdjerred/flags#generate",
         "@shepherdjerred/golink#generate",
         "@shepherdjerred/incidents#generate",
         "@shepherdjerred/oxlint-config#build",
