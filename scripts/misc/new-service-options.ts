@@ -1,73 +1,187 @@
 import { parseArgs } from "node:util";
+import {
+  SERVICE_SCAFFOLD_CLI_OPTIONS,
+  ServiceScaffoldDatabaseSchema,
+  ServiceScaffoldKindSchema,
+  ServiceScaffoldRuntimeSchema,
+  ServiceScaffoldSpecSchema,
+  ServiceScaffoldVisibilitySchema,
+  type ResolvedServiceScaffoldSpec,
+  type ServiceScaffoldInput,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
 import { validatePackageName } from "./migration-core.ts";
 
-export type ServiceKind = "web" | "worker";
+export type CliCommand =
+  | {
+      readonly action: "new";
+      readonly options: ResolvedServiceScaffoldSpec;
+      readonly dryRun: boolean;
+      readonly json: boolean;
+    }
+  | {
+      readonly action: "activate";
+      readonly name: string;
+      readonly dryRun: boolean;
+      readonly json: boolean;
+    };
 
-export type ServiceOptions = {
-  /** Package, image, chart, namespace and Argo Application name. */
-  name: string;
-  kind: ServiceKind;
-  /** The port the process listens on: the server's, or a worker's health port. */
-  port: number;
-  /** A web service's tailnet hostname. */
-  host?: string;
-  /** The catalog title. */
-  title: string;
-  /** Scaffold the first-party console stack instead of a health-only server. */
-  console?: boolean;
-};
-
-export const USAGE =
-  "Usage: bun scripts/misc/new-service.ts --name <kebab-name> --kind web|worker --port <port> [--host <tailnet-host>] [--title <title>] [--console]";
-
-const HOST_PATTERN = /^[a-z][a-z0-9-]*$/u;
-/** In-image smoke runs bind `port + 10000`, which must stay a valid port. */
-const MAX_PORT = 55_535;
-
-function defaultTitle(name: string): string {
-  const words = name.replaceAll("-", " ");
-  return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
-}
+export const USAGE = [
+  "Usage:",
+  "  bun scripts/misc/new-service.ts --name <kebab-name> --kind module|console|web|worker [--runtime bun|rust] [--port <port>] [--host <tailnet-host>] [--title <title>] [--database postgres|none] [--no-flags] [--no-errors] [--no-otel] [--visibility private|public] [--dry-run] [--json]",
+  "  bun scripts/misc/new-service.ts --activate <kebab-name> [--dry-run] [--json]",
+].join("\n");
 
 function usage(problem: string): Error {
   return new Error(`${problem}\n${USAGE}`);
 }
 
-export function parseServiceOptions(argv: readonly string[]): ServiceOptions {
-  const { values } = parseArgs({
-    args: [...argv],
+function parsePortValue(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed)) {
+    throw usage("--port must be an integer from 1024 to 55535");
+  }
+  return parsed;
+}
+
+function parseBooleanPair(
+  positive: boolean | undefined,
+  negative: boolean | undefined,
+  name: string,
+): boolean | undefined {
+  if (positive === true && negative === true) {
+    throw usage(`Cannot pass both --${name} and --no-${name}`);
+  }
+  if (positive === true) return true;
+  if (negative === true) return false;
+  return undefined;
+}
+
+type ParsedFlagValues = {
+  readonly activate?: string;
+  readonly name?: string;
+  readonly kind?: string;
+  readonly runtime?: string;
+  readonly port?: string;
+  readonly host?: string;
+  readonly title?: string;
+  readonly database?: string;
+  readonly visibility?: string;
+  readonly console?: boolean;
+  readonly flags?: boolean;
+  readonly "no-flags"?: boolean;
+  readonly errors?: boolean;
+  readonly "no-errors"?: boolean;
+  readonly otel?: boolean;
+  readonly "no-otel"?: boolean;
+  readonly "dry-run"?: boolean;
+  readonly json?: boolean;
+};
+
+function resolveRequestedKind(values: ParsedFlagValues) {
+  if (
+    values.console === true &&
+    values.kind !== undefined &&
+    values.kind !== "web" &&
+    values.kind !== "console"
+  ) {
+    throw usage(
+      "--console applies to a web service; a worker or module has no standalone console",
+    );
+  }
+  const rawKind =
+    values.console === true &&
+    (values.kind === undefined || values.kind === "web")
+      ? "console"
+      : values.kind;
+  const parsed = ServiceScaffoldKindSchema.safeParse(rawKind);
+  if (!parsed.success) {
+    throw usage("--kind must be module, console, web, or worker");
+  }
+  return parsed.data;
+}
+
+function buildScaffoldInput(
+  name: string,
+  values: ParsedFlagValues,
+): ServiceScaffoldInput {
+  const flags = parseBooleanPair(values.flags, values["no-flags"], "flags");
+  const errors = parseBooleanPair(values.errors, values["no-errors"], "errors");
+  const otel = parseBooleanPair(values.otel, values["no-otel"], "otel");
+  return {
+    name,
+    kind: resolveRequestedKind(values),
+    ...(values.runtime === undefined
+      ? {}
+      : { runtime: ServiceScaffoldRuntimeSchema.parse(values.runtime) }),
+    ...(values.port === undefined ? {} : { port: parsePortValue(values.port) }),
+    ...(values.host === undefined ? {} : { host: values.host }),
+    ...(values.title === undefined ? {} : { title: values.title }),
+    ...(values.database === undefined
+      ? {}
+      : { database: ServiceScaffoldDatabaseSchema.parse(values.database) }),
+    ...(values.visibility === undefined
+      ? {}
+      : {
+          visibility: ServiceScaffoldVisibilitySchema.parse(values.visibility),
+        }),
+    ...(flags === undefined ? {} : { flags }),
+    ...(errors === undefined ? {} : { errors }),
+    ...(otel === undefined ? {} : { otel }),
+  };
+}
+
+function normalizeArgv(argv: readonly string[]): string[] {
+  if (argv[0] === "activate") return ["--activate", ...argv.slice(1)];
+  if (argv[0] === "new") return argv.slice(1);
+  return [...argv];
+}
+
+export function parseCliCommand(argv: readonly string[]): CliCommand {
+  const { values, positionals } = parseArgs({
+    args: normalizeArgv(argv),
+    allowPositionals: true,
     options: {
-      name: { type: "string" },
-      kind: { type: "string" },
-      port: { type: "string" },
-      host: { type: "string" },
-      title: { type: "string" },
-      console: { type: "boolean" },
+      activate: { type: "string" },
+      ...SERVICE_SCAFFOLD_CLI_OPTIONS,
     },
     strict: true,
   });
+
+  if (positionals.length > 0) {
+    throw usage(`Unexpected positional arguments: ${positionals.join(" ")}`);
+  }
+
+  const dryRun = values["dry-run"] === true;
+  const json = values.json === true;
+
+  if (values.activate !== undefined) {
+    return {
+      action: "activate",
+      name: validatePackageName(values.activate),
+      dryRun,
+      json,
+    };
+  }
+
   if (values.name === undefined) throw usage("--name is required");
-  const name = validatePackageName(values.name);
-  const { kind, host } = values;
-  if (kind !== "web" && kind !== "worker")
-    throw usage("--kind must be web or worker");
-  const port = Number(values.port);
-  if (!Number.isInteger(port) || port < 1024 || port > MAX_PORT)
-    throw usage(`--port must be an integer from 1024 to ${String(MAX_PORT)}`);
-  if (kind === "web" && host === undefined)
-    throw usage("--host is required for a web service");
-  if (kind === "worker" && host !== undefined)
-    throw usage("--host applies to a web service; a worker has no ingress");
-  if (kind !== "web" && values.console === true)
-    throw usage("--console applies to a web service; a worker has no browser");
-  if (host !== undefined && !HOST_PATTERN.test(host))
-    throw usage("--host must be a lowercase tailnet hostname label");
-  return {
-    name,
-    kind,
-    port,
-    ...(host === undefined ? {} : { host }),
-    title: values.title ?? defaultTitle(name),
-    ...(values.console === true ? { console: true } : {}),
-  };
+  const parsed = ServiceScaffoldSpecSchema.safeParse(
+    buildScaffoldInput(validatePackageName(values.name), values),
+  );
+  if (!parsed.success) {
+    throw usage(
+      parsed.error.issues[0]?.message ?? "Invalid service specification",
+    );
+  }
+  return { action: "new", options: parsed.data, dryRun, json };
+}
+
+export function parseServiceOptions(
+  argv: readonly string[],
+): ResolvedServiceScaffoldSpec {
+  const command = parseCliCommand(argv);
+  if (command.action !== "new") {
+    throw usage("Expected service creation flags, not --activate");
+  }
+  return command.options;
 }

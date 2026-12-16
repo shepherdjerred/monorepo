@@ -146,6 +146,10 @@ const servicesRoute = createRoute({
   ...route("/services"),
   component: routePage(Page.ServicesPage),
 });
+const newServiceRoute = createRoute({
+  ...route("/services/new"),
+  component: routePage(Page.NewServicePage),
+});
 const serviceRoute = createRoute({
   ...route("/services/$id"),
   validateSearch: serviceSearch,
@@ -411,6 +415,7 @@ export const routeTree = rootRoute.addChildren([
   overviewRoute,
   clusterRoute,
   servicesRoute,
+  newServiceRoute,
   serviceRoute,
   monorepoRoute,
   codeReviewRoute,

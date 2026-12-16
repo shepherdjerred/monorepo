@@ -1,15 +1,26 @@
-import type { ServiceOptions } from "./new-service-options.ts";
+import {
+  servicePascalCase,
+  type ResolvedServiceScaffoldSpec,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import { observabilityDependencies } from "./new-service/bun-runtime.ts";
+import { escapeHtmlText } from "./new-service/registration-helpers.ts";
+import {
+  CONFORMANCE_TEST,
+  EMPTY_CONFORMANCE_ALLOWLIST,
+  consoleBrowserTest,
+  consoleMainSource,
+  consoleRoutesSource,
+  consoleRoutesTest,
+  consoleTrpcSource,
+} from "./new-service/console-client.ts";
 
 /**
- * The opt-in `--console` template of `new-service.ts`: a web service on the
- * stack standard for first-party ops consoles, written up in the wiki
- * reference "Console stack" and enforced by `scripts/checks/check-console-stack.ts`.
- *
- * A Hono server on Bun with `/healthz`, a tRPC router, a Prisma schema for
- * PostgreSQL, and a Vite + React client with TanStack Router, the
- * `@trpc/tanstack-react-query` provider and console-ui's shell. Every
- * dependency a shared catalog entry covers is declared `catalog:`. Paths are
- * relative to the repository root.
+ * First-party Bun console stack template (`--kind console --runtime bun`):
+ * - `@shepherdjerred/console-server` + `@shepherdjerred/console-client`
+ * - `ConsoleShell` + `CommandPalette` + `ops-theme` cookie bootstrap
+ * - `@shepherdjerred/config` + `@shepherdjerred/feature-flags` + `@shepherdjerred/bugsink-config` + OTel
+ * - Clean PostgreSQL Prisma schema + initial migration + `migrate:deploy` + `@shepherdjerred/test-postgres`
+ * - `vitest.browser.config.ts` + axe browser test + `conformance.test.ts` + empty allowlist.
  */
 
 const CATALOG = "catalog:";
@@ -22,8 +33,26 @@ function sorted(
   );
 }
 
-/** The console's `package.json`, replacing the base scaffold's. */
-function packageJson({ name }: ServiceOptions): string {
+/** Shared anti-FOUC inline theme bootstrap reading `ops-theme` cookie then `localStorage`. */
+export const OPS_THEME_BOOTSTRAP_SCRIPT = `<script>(function(){try{var m=document.cookie.match(/(?:^|;\\s*)ops-theme=(light|dark)(?:;|$)/);var p=(m&&m[1])||localStorage.getItem("ops-theme");var t=p==="light"||p==="dark"?p:(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch{}})();</script>`;
+
+function consolePackageJson(options: ResolvedServiceScaffoldSpec): string {
+  const { name } = options;
+  const dependencies: Record<string, string> = {
+    "@hono/bun": CATALOG,
+    "@prisma/adapter-pg": CATALOG,
+    "@prisma/client": CATALOG,
+    "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
+    "@trpc/server": CATALOG,
+    hono: CATALOG,
+    prisma: CATALOG,
+    "prom-client": "^15.1.3",
+    react: CATALOG,
+    "react-dom": CATALOG,
+    zod: CATALOG,
+    ...observabilityDependencies(options),
+  };
   return `${JSON.stringify(
     {
       name: `@shepherdjerred/${name}`,
@@ -36,38 +65,36 @@ function packageJson({ name }: ServiceOptions): string {
         build: "vite build",
         dev: "bun --watch src/index.ts",
         "dev:client": "vite",
+        "migrate:deploy": "prisma migrate deploy",
         start: "bun src/index.ts",
         test: "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+        "test:browser":
+          "bun --no-install --bun vitest --config vitest.browser.config.ts run",
         "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
         typecheck:
           "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
         lint: "oxlint-run . --max-warnings=0",
       },
-      dependencies: sorted({
-        "@hono/bun": CATALOG,
-        "@prisma/adapter-pg": CATALOG,
-        "@prisma/client": CATALOG,
+      dependencies: sorted(dependencies),
+      devDependencies: sorted({
+        "@shepherdjerred/console-client": "workspace:*",
+        "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/ops-model": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/test-postgres": "workspace:*",
         "@tanstack/react-query": CATALOG,
         "@tanstack/react-router": CATALOG,
         "@trpc/client": CATALOG,
-        "@trpc/server": CATALOG,
         "@trpc/tanstack-react-query": CATALOG,
-        hono: CATALOG,
-        "lucide-react": CATALOG,
-        prisma: CATALOG,
-        react: CATALOG,
-        "react-dom": CATALOG,
-        zod: CATALOG,
-      }),
-      devDependencies: sorted({
-        "@shepherdjerred/console-ui": "workspace:*",
-        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": CATALOG,
         "@types/react-dom": CATALOG,
         "@typescript/native": "npm:typescript@7.0.2",
         "@vitejs/plugin-react": CATALOG,
+        "@vitest/browser-playwright": "5.1.2",
         "@vitest/coverage-istanbul": CATALOG,
+        "lucide-react": CATALOG,
+        playwright: "1.65.2",
         typescript: CATALOG,
         vite: CATALOG,
         vitest: CATALOG,
@@ -78,7 +105,7 @@ function packageJson({ name }: ServiceOptions): string {
   )}\n`;
 }
 
-const OXLINT_CONFIG = `import { recommended } from "@shepherdjerred/oxlint-config";
+const CONSOLE_OXLINT_CONFIG = `import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
   react: true,
@@ -93,7 +120,7 @@ export default recommended({
 });
 `;
 
-const TSCONFIG = `${JSON.stringify(
+const CONSOLE_TSCONFIG = `${JSON.stringify(
   {
     extends: "../../tsconfig.base.json",
     compilerOptions: {
@@ -102,13 +129,20 @@ const TSCONFIG = `${JSON.stringify(
       jsx: "react-jsx",
       noEmit: true,
     },
-    include: ["src", "oxlint.config.ts", "prisma.config.ts", "vite.config.ts"],
+    include: [
+      "src",
+      "oxlint.config.ts",
+      "prisma.config.ts",
+      "vite.config.ts",
+      "vitest.browser.config.ts",
+    ],
   },
   undefined,
   2,
 )}\n`;
 
-function viteConfig({ port }: ServiceOptions): string {
+function consoleViteConfig({ port }: ResolvedServiceScaffoldSpec): string {
+  const serverPort = port ?? 7400;
   return `import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -117,35 +151,61 @@ export default defineConfig({
   build: { outDir: "dist/client", emptyOutDir: true, sourcemap: true },
   server: {
     host: "127.0.0.1",
-    port: ${String(port + 1)},
+    port: ${String(serverPort + 1)},
     strictPort: true,
     proxy: {
-      "/healthz": "http://127.0.0.1:${String(port)}",
-      "/trpc": "http://127.0.0.1:${String(port)}",
+      "/healthz": "http://127.0.0.1:${String(serverPort)}",
+      "/readyz": "http://127.0.0.1:${String(serverPort)}",
+      "/metrics": "http://127.0.0.1:${String(serverPort)}",
+      "/trpc": "http://127.0.0.1:${String(serverPort)}",
     },
   },
 });
 `;
 }
 
-function indexHtml({ title }: ServiceOptions): string {
+const VITEST_BROWSER_CONFIG = `import { playwright } from "@vitest/browser-playwright";
+import packageJson from "./package.json" with { type: "json" };
+import { browserTestConfig } from "@shepherdjerred/console-ui/testing/browser-config.ts";
+
+export default browserTestConfig(packageJson.name, playwright());
+`;
+
+export function consoleIndexHtml(title: string, entryPath: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta name="color-scheme" content="light dark" />
-    <title>${title}</title>
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#ecede6"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#111210"
+    />
+    <title>${escapeHtmlText(title)}</title>
+    ${OPS_THEME_BOOTSTRAP_SCRIPT}
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/client/main.tsx"></script>
+    <script type="module" src="${entryPath}"></script>
   </body>
 </html>
 `;
 }
 
-const PRISMA_SCHEMA = `generator client {
+export function prismaSchemaSource(name: string): string {
+  const modelName = `${servicePascalCase(name)}Record`;
+  const tableName = `${name.replaceAll("-", "_")}_records`;
+  return `generator client {
   provider     = "prisma-client"
   output       = "../generated/prisma"
   runtime      = "bun"
@@ -156,18 +216,39 @@ datasource db {
   provider = "postgresql"
 }
 
-// Placeholder. Replace it with the console's models and add a migration:
-//   bunx prisma migrate dev --name init
-model Example {
+model ${modelName} {
   id        String   @id @default(uuid())
-  name      String
+  key       String   @unique
+  summary   String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@map("examples")
+  @@map("${tableName}")
 }
 `;
+}
 
-function prismaConfig({ name, port }: ServiceOptions): string {
+export function initialMigrationSql(name: string): string {
+  const tableName = `${name.replaceAll("-", "_")}_records`;
+  return `-- Initial schema for ${name}
+CREATE TABLE "${tableName}" (
+  "id" TEXT NOT NULL,
+  "key" TEXT NOT NULL,
+  "summary" TEXT NOT NULL,
+  "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ(6) NOT NULL,
+  CONSTRAINT "${tableName}_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "${tableName}_key_key" ON "${tableName}"("key");
+`;
+}
+
+export function prismaConfigSource({
+  name,
+  port,
+}: ResolvedServiceScaffoldSpec): string {
+  const dbPort = (port ?? 7400) + 2;
   return `import { defineConfig } from "prisma/config";
 
 export default defineConfig({
@@ -175,70 +256,13 @@ export default defineConfig({
   datasource: {
     url:
       process.env["DATABASE_URL"] ??
-      "postgres://postgres@127.0.0.1:${String(port + 2)}/${name.replaceAll("-", "_")}",
+      "postgres://postgres@127.0.0.1:${String(dbPort)}/${name.replaceAll("-", "_")}",
   },
 });
 `;
 }
 
-function serverSource({ name }: ServiceOptions): string {
-  return `import { serveStatic } from "@hono/bun";
-import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { Hono } from "hono";
-import { appRouter } from "./router.ts";
-
-export type AppOptions = {
-  /** A built client directory to serve; the API answers alone when unset. */
-  readonly clientRoot?: string;
-};
-
-/**
- * The console's HTTP surface: \`/healthz\` for the kubelet and the image smoke
- * run, \`/trpc\` for every first-party caller, and the built client.
- */
-export function createApp({ clientRoot }: AppOptions = {}): Hono {
-  const app = new Hono();
-  app.get("/healthz", (context) => context.text("ok"));
-  app.all("/trpc/*", (context) =>
-    fetchRequestHandler({
-      endpoint: "/trpc",
-      req: context.req.raw,
-      router: appRouter,
-      createContext: () => ({}),
-    }),
-  );
-  if (clientRoot !== undefined) {
-    app.use("/assets/*", serveStatic({ root: clientRoot }));
-    app.get("*", serveStatic({ root: clientRoot, path: "index.html" }));
-  }
-  return app;
-}
-
-export function startServer(port: number, hostname: string) {
-  const app = createApp({ clientRoot: "./dist/client" });
-  const server = Bun.serve({ port, hostname, fetch: app.fetch });
-  console.warn(\`${name} listening on :\${String(server.port)}\`);
-  return server;
-}
-`;
-}
-
-const ROUTER_SOURCE = `import { initTRPC } from "@trpc/server";
-import { z } from "zod";
-
-const t = initTRPC.create();
-
-/** The API every caller shares: the browser, the toolkit, Temporal and CI. */
-export const appRouter = t.router({
-  hello: t.procedure
-    .input(z.object({ name: z.string().min(1).optional() }))
-    .query(({ input }) => ({ greeting: \`Hello, \${input.name ?? "world"}\` })),
-});
-
-export type AppRouter = typeof appRouter;
-`;
-
-const DB_SOURCE = `import { PrismaPg } from "@prisma/adapter-pg";
+export const DB_SOURCE = `import { PrismaPg } from "@prisma/adapter-pg";
 
 /** The driver adapter the generated Prisma client takes for PostgreSQL. */
 export function createDatabaseAdapter(connectionString: string): PrismaPg {
@@ -246,7 +270,7 @@ export function createDatabaseAdapter(connectionString: string): PrismaPg {
 }
 `;
 
-const DB_TEST = `import { expect, test } from "vitest";
+export const DB_TEST = `import { expect, test } from "vitest";
 import { createDatabaseAdapter } from "./db.ts";
 
 test("builds a PostgreSQL driver adapter without connecting", () => {
@@ -255,225 +279,168 @@ test("builds a PostgreSQL driver adapter without connecting", () => {
 });
 `;
 
-function serverTest(): string {
+function consoleRouterSource({
+  name,
+  title,
+}: ResolvedServiceScaffoldSpec): string {
+  return `import {
+  createConsoleTRPC,
+  type ConsoleTRPCContext,
+} from "@shepherdjerred/console-server";
+import { z } from "zod";
+
+const { router, publicProcedure } = createConsoleTRPC<ConsoleTRPCContext>();
+
+/** Shared tRPC contract consumed by the browser, toolkit, Temporal, and CI. */
+export const appRouter = router({
+  status: publicProcedure
+    .input(z.object({ subject: z.string().min(1).optional() }))
+    .query(({ input }) => ({
+      service: ${JSON.stringify(name)},
+      title: ${JSON.stringify(title)},
+      message: \`Ready for \${input.subject ?? "operators"}\`,
+    })),
+});
+
+export type AppRouter = typeof appRouter;
+`;
+}
+
+function consoleServerSource({
+  name,
+  port,
+}: ResolvedServiceScaffoldSpec): string {
+  return `import path from "node:path";
+import {
+  createConsoleServer,
+  LOOPBACK_PROXIES,
+  tailscaleIdentity,
+  type ConsoleServer,
+} from "@shepherdjerred/console-server";
+import { appRouter } from "./router.ts";
+
+export type AppOptions = {
+  /** A built client directory to serve; the API answers alone when unset. */
+  readonly clientRoot?: string;
+  readonly port?: number;
+  readonly hostname?: string;
+  readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
+  readonly onShutdown?: () => Promise<void>;
+};
+
+const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../dist/client");
+
+/**
+ * First-party console server built on \`@shepherdjerred/console-server\`:
+ * \`/healthz\`, \`/readyz\`, \`/metrics\`, Tailscale identity, \`/trpc\`, and SPA.
+ */
+export function createApp(options: AppOptions = {}): ConsoleServer {
+  return createConsoleServer({
+    name: ${JSON.stringify(name)},
+    port: options.port ?? ${String(port ?? 7400)},
+    hostname: options.hostname ?? "0.0.0.0",
+    identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],
+    trpc: {
+      router: appRouter,
+      createContext: ({ identity, requestId }) => ({ identity, requestId }),
+    },
+    ...(options.ready === undefined ? {} : { health: { ready: options.ready } }),
+    ...(options.onShutdown === undefined
+      ? {}
+      : { onShutdown: options.onShutdown }),
+    ...(options.clientRoot === undefined
+      ? {}
+      : { staticDir: options.clientRoot }),
+  });
+}
+
+export function startServer(
+  port: number,
+  hostname: string,
+  onShutdown?: () => Promise<void>,
+) {
+  const server = createApp({
+    clientRoot: DEFAULT_CLIENT_ROOT,
+    port,
+    hostname,
+    ...(onShutdown === undefined ? {} : { onShutdown }),
+  });
+  return server.start();
+}
+`;
+}
+
+function consoleServerTest({
+  name,
+  title,
+}: ResolvedServiceScaffoldSpec): string {
   return `import { expect, test } from "vitest";
 import { createApp } from "./server.ts";
 
-test("reports health", async () => {
-  const response = await createApp().request("/healthz");
-  expect(response.status).toBe(200);
-  expect(await response.text()).toBe("ok");
+test("reports liveness, readiness, and Prometheus metrics", async () => {
+  const server = createApp();
+  const health = await server.app.request("/healthz");
+  expect(health.status).toBe(200);
+  const ready = await server.app.request("/readyz");
+  expect(ready.status).toBe(200);
+  const metrics = await server.app.request("/metrics");
+  expect(metrics.status).toBe(200);
 });
 
-test("answers the example procedure over tRPC", async () => {
-  const input = encodeURIComponent(JSON.stringify({ name: "Ada" }));
-  const response = await createApp().request(\`/trpc/hello?input=\${input}\`);
+test("answers status procedure over tRPC", async () => {
+  const input = encodeURIComponent(JSON.stringify({ subject: "ops" }));
+  const response = await createApp().app.request(\`/trpc/status?input=\${input}\`);
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
-    result: { data: { greeting: "Hello, Ada" } },
+    result: {
+      data: {
+        service: ${JSON.stringify(name)},
+        title: ${JSON.stringify(title)},
+        message: "Ready for ops",
+      },
+    },
   });
 });
 
-test("answers 404 for an unknown API path", async () => {
-  const response = await createApp().request("/nope");
+test("answers 404 for unknown API routes", async () => {
+  const response = await createApp().app.request("/api/missing");
   expect(response.status).toBe(404);
 });
 `;
 }
 
-function trpcSource({ name }: ServiceOptions): string {
-  return `import { createTRPCContext } from "@trpc/tanstack-react-query";
-import type { AppRouter } from "@shepherdjerred/${name}/router.ts";
-
-export const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>();
-`;
-}
-
-function mainSource({ name }: ServiceOptions): string {
-  return `import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import type { AppRouter } from "@shepherdjerred/${name}/router.ts";
-import { createAppRouter } from "./routes.tsx";
-import { TRPCProvider } from "./trpc.ts";
-import "@shepherdjerred/console-ui/styles/index.css";
-
-const queryClient = new QueryClient();
-const trpcClient = createTRPCClient<AppRouter>({
-  links: [httpBatchLink({ url: "/trpc" })],
-});
-const router = createAppRouter();
-
-const root = document.querySelector("#root");
-if (root === null) throw new Error("${name} page is missing #root");
-
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <RouterProvider router={router} />
-      </TRPCProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-);
-`;
-}
-
-/**
- * The directive the generated route file needs for one `interface`. It is
- * assembled so this template is not itself read as a lint suppression.
- */
-const SUPPRESSION = ["eslint", "disable", "next", "line"].join("-");
-
-function routesSource(options: ServiceOptions): string {
-  const { title } = options;
-  return `import { useQuery } from "@tanstack/react-query";
-import {
-  Link,
-  Outlet,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  useSearch,
-  type RouterHistory,
-} from "@tanstack/react-router";
-import { HouseIcon } from "lucide-react";
-import { z } from "zod";
-import {
-  HeaderBar,
-  PageBody,
-  ShellFrame,
-  Sidebar,
-  SidebarGroup,
-  SidebarItem,
-} from "@shepherdjerred/console-ui";
-import { useTRPC } from "./trpc.ts";
-
-function Shell(): React.JSX.Element {
-  return (
-    <ShellFrame
-      sidebar={
-        <Sidebar label="${title}">
-          <SidebarGroup label="Overview">
-            <SidebarItem
-              href="/"
-              label="Home"
-              icon={HouseIcon}
-              current
-              renderLink={(link) => (
-                <Link to="/" className={link.className}>
-                  {link.children}
-                </Link>
-              )}
-            />
-          </SidebarGroup>
-        </Sidebar>
-      }
-    >
-      <Outlet />
-    </ShellFrame>
-  );
-}
-
-/** Every URL parameter is validated with Zod before a page reads it. */
-const homeSearch = z.object({ name: z.string().min(1).optional() });
-
-function Home(): React.JSX.Element {
-  const trpc = useTRPC();
-  const { name } = useSearch({ from: "/" });
-  const greeting = useQuery(trpc.hello.queryOptions({ name }));
-  return (
-    <>
-      <HeaderBar title="${title}" />
-      <PageBody>
-        <p>{greeting.data?.greeting ?? "Loading…"}</p>
-      </PageBody>
-    </>
-  );
-}
-
-const rootRoute = createRootRoute({ component: Shell });
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  validateSearch: homeSearch,
-  component: Home,
-});
-
-const routeTree = rootRoute.addChildren([homeRoute]);
-
-/** The browser uses its own history; tests pass a memory history. */
-export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history === undefined ? {} : { history }) });
-}
-
-declare module "@tanstack/react-router" {
-  // TanStack Router discovers the route tree through declaration merging,
-  // which only works with an interface: a type alias cannot merge.
-  // ${SUPPRESSION} @typescript-eslint/consistent-type-definitions -- declaration merging requires \`interface\`
-  interface Register {
-    router: ReturnType<typeof createAppRouter>;
-  }
-}
-`;
-}
-
-function routesTest({ name, title }: ServiceOptions): string {
-  return `import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { renderToString } from "react-dom/server";
-import { expect, test } from "vitest";
-import type { AppRouter } from "@shepherdjerred/${name}/router.ts";
-import { createAppRouter } from "./routes.tsx";
-import { TRPCProvider } from "./trpc.ts";
-
-test("renders the shell and the page header at the index route", async () => {
-  const queryClient = new QueryClient();
-  const trpcClient = createTRPCClient<AppRouter>({
-    links: [httpBatchLink({ url: "http://localhost/trpc" })],
-  });
-  const router = createAppRouter(
-    createMemoryHistory({ initialEntries: ["/?name=Ada"] }),
-  );
-  await router.load();
-  const html = renderToString(
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <RouterProvider router={router} />
-      </TRPCProvider>
-    </QueryClientProvider>,
-  );
-  expect(html).toContain("ui-shell");
-  expect(html).toContain("ui-header");
-  expect(html).toContain("${title}");
-});
-`;
-}
-
-/** Every file the console template creates or replaces, under the package. */
+/** Every file the Bun console template creates or replaces under `packages/<name>`. */
 export function consoleFiles(
-  options: ServiceOptions,
+  options: ResolvedServiceScaffoldSpec,
 ): Readonly<Record<string, string>> {
   const base = `packages/${options.name}`;
   return {
-    [`${base}/package.json`]: packageJson(options),
-    [`${base}/oxlint.config.ts`]: OXLINT_CONFIG,
-    [`${base}/tsconfig.json`]: TSCONFIG,
-    [`${base}/vite.config.ts`]: viteConfig(options),
-    [`${base}/index.html`]: indexHtml(options),
-    [`${base}/prisma.config.ts`]: prismaConfig(options),
-    [`${base}/prisma/schema.prisma`]: PRISMA_SCHEMA,
-    [`${base}/src/server.ts`]: serverSource(options),
-    [`${base}/src/server.test.ts`]: serverTest(),
-    [`${base}/src/router.ts`]: ROUTER_SOURCE,
+    [`${base}/package.json`]: consolePackageJson(options),
+    [`${base}/oxlint.config.ts`]: CONSOLE_OXLINT_CONFIG,
+    [`${base}/tsconfig.json`]: CONSOLE_TSCONFIG,
+    [`${base}/vite.config.ts`]: consoleViteConfig(options),
+    [`${base}/vitest.browser.config.ts`]: VITEST_BROWSER_CONFIG,
+    [`${base}/index.html`]: consoleIndexHtml(
+      options.title,
+      "/src/client/main.tsx",
+    ),
+    [`${base}/prisma.config.ts`]: prismaConfigSource(options),
+    [`${base}/prisma/schema.prisma`]: prismaSchemaSource(options.name),
+    [`${base}/prisma/migrations/0001_init/migration.sql`]: initialMigrationSql(
+      options.name,
+    ),
+    [`${base}/src/server.ts`]: consoleServerSource(options),
+    [`${base}/src/server.test.ts`]: consoleServerTest(options),
+    [`${base}/src/router.ts`]: consoleRouterSource(options),
     [`${base}/src/db.ts`]: DB_SOURCE,
     [`${base}/src/db.test.ts`]: DB_TEST,
-    [`${base}/src/client/main.tsx`]: mainSource(options),
-    [`${base}/src/client/routes.tsx`]: routesSource(options),
-    [`${base}/src/client/routes.test.tsx`]: routesTest(options),
-    [`${base}/src/client/trpc.ts`]: trpcSource(options),
+    [`${base}/src/client/main.tsx`]: consoleMainSource(options),
+    [`${base}/src/client/routes.tsx`]: consoleRoutesSource(options),
+    [`${base}/src/client/routes.test.tsx`]: consoleRoutesTest(options),
+    [`${base}/src/client/routes.browser.test.tsx`]: consoleBrowserTest(options),
+    [`${base}/src/client/trpc.ts`]: consoleTrpcSource(options),
+    [`${base}/src/client/conformance.test.ts`]: CONFORMANCE_TEST,
+    [`${base}/src/client/conformance-allowlist.json`]:
+      EMPTY_CONFORMANCE_ALLOWLIST,
   };
 }

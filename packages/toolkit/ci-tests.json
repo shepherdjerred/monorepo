@@ -14,6 +14,7 @@
         "test/discord",
         "test/mc",
         "test/promotion",
+        "test/service.test.ts",
         "scripts",
         "test-integration/catalog.integration.test.ts"
       ]

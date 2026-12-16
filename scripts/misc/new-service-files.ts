@@ -1,420 +1,267 @@
-import { consoleFiles } from "./new-service-console.ts";
-import type { ServiceOptions } from "./new-service-options.ts";
+import {
+  serviceActivationConstant,
+  servicePascalCase,
+  serviceSmokePort,
+  type ResolvedServiceScaffoldSpec,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import {
+  consoleFiles,
+  DB_SOURCE,
+  DB_TEST,
+  initialMigrationSql,
+  prismaConfigSource,
+  prismaSchemaSource,
+} from "./new-service-console.ts";
+import { rustServiceFiles, type RustDockerPins } from "./new-service-rust.ts";
+import {
+  BUN_SERVER_TEST,
+  bunDockerfile,
+  bunEntrypointSource,
+  bunServerSource,
+  configSource,
+  observabilityDependencies,
+  observabilitySource,
+  workerBootstrapSource,
+} from "./new-service/bun-runtime.ts";
+import {
+  applicationSource,
+  chartSource,
+  chartTestSource,
+  helmChart,
+  resourceSource,
+  type ErrorsProjectSeedInfo,
+} from "./new-service/k8s.ts";
 
 /**
- * The files `new-service.ts` creates for a hosted service: its package's
- * entrypoint and Dockerfile, its cdk8s chart, its Argo Application and its
- * Helm chart manifest. Paths are relative to the repository root.
+ * Composes every file `new-service.ts` creates for a hosted service:
+ * package sources, README, Dockerfile, CDK8s resource & chart, Argo Application,
+ * and Helm Chart.yaml.
  */
 
-const HOMELAB = "@shepherdjerred/homelab/cdk8s/src";
 const CDK8S_ROOT = "packages/homelab/src/cdk8s";
+const CATALOG = "catalog:";
+
+export type DockerPins = {
+  readonly syntax: string;
+  readonly base: string;
+  readonly rust: RustDockerPins;
+};
 
 /** `storm-brain` as `StormBrain`. */
 export function pascalCase(name: string): string {
-  return name
-    .split("-")
-    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
-    .join("");
+  return servicePascalCase(name);
 }
 
 /** The activation gate's constant: `storm-brain` as `STORM_BRAIN_ACTIVE`. */
 export function activationConstant(name: string): string {
-  return `${name.replaceAll("-", "_").toUpperCase()}_ACTIVE`;
+  return serviceActivationConstant(name);
 }
 
-/**
- * The port the in-image smoke run binds, clear of the production port as the
- * other services' smoke commands are.
- */
+/** The port the in-image smoke run binds (`port + 10_000`). */
 export function smokePort(port: number): number {
-  return port + 10_000;
+  return serviceSmokePort(port);
 }
 
-function serverSource({ name }: ServiceOptions): string {
-  return `/** Answers the kubelet probes and the image smoke run. */
-export function handle(request: Request): Response {
-  return new URL(request.url).pathname === "/healthz"
-    ? new Response("ok")
-    : new Response("not found", { status: 404 });
-}
-
-export function startServer(port: number, hostname: string) {
-  const server = Bun.serve({ port, hostname, fetch: handle });
-  console.warn(\`${name} listening on :\${String(server.port)}\`);
-  return server;
-}
-`;
-}
-
-function entrypointSource({ kind, port }: ServiceOptions): string {
-  const next =
-    kind === "worker"
-      ? "\n// Start the worker's own loop here; the server above only reports health.\n"
-      : "";
-  return `import { startServer } from "./server.ts";
-
-startServer(
-  Number(Bun.env["PORT"] ?? "${String(port)}"),
-  Bun.env["HOST"] ?? "0.0.0.0",
-);
-${next}`;
-}
-
-const SERVER_TEST = `import { expect, test } from "vitest";
-import { handle } from "./server.ts";
-
-test("reports health", async () => {
-  const response = handle(new Request("http://localhost/healthz"));
-  expect(response.status).toBe(200);
-  expect(await response.text()).toBe("ok");
-});
-
-test("answers 404 elsewhere", () => {
-  expect(handle(new Request("http://localhost/")).status).toBe(404);
-});
-`;
-
-/**
- * The tracker Dockerfile's stages for a service with no workspace
- * dependencies. `pins` are that Dockerfile's syntax and base-image lines, so
- * the new image starts on the digests the fleet already runs.
- */
-function dockerfile(
-  { name, port, console: isConsole }: ServiceOptions,
-  pins: { syntax: string; base: string },
-): string {
-  const workspace = `@shepherdjerred/${name}`;
-  return `${pins.syntax}
-${pins.base}
-WORKDIR /app
-
-# ── manifests: the install closure's manifests and projected lockfile ───────
-# Every manifest, bun.lock and patch reaches this cheap stage; installs copy only
-# its output (the closure's manifests plus root package.json, bun.lock and
-# patches projected onto the closure), so a change outside the closure keeps
-# their cache keys and layers.
-FROM base AS manifests
-COPY --parents \\
-  package.json bun.lock patches/ scripts/package.json \\
-  packages/*/package.json packages/*/packages/*/package.json \\
-  packages/docs/wiki/package.json \\
-  packages/homelab/src/cdk8s/package.json \\
-  packages/homelab/src/helm-types/package.json \\
-  /workspace/
-COPY --parents \\
-  ci/scripts/images/workspace-manifests.ts \\
-  ci/scripts/images/install-projection/install-projection.ts \\
-  ci/scripts/selectors/select-image-targets-workspaces.ts \\
-  packages/ops-model/src/images/image-selection-lockfile.ts \\
-  /tools/
-RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \\
-  '${workspace}'
-
-FROM base AS deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --filter '${workspace}'
-
-# Add each workspace dependency's directory to this COPY and to the runtime
-# stage's as the service gains them.
-FROM deps AS build
-COPY --parents tsconfig.base.json packages/${name} packages/oxlint-config${isConsole === true ? " packages/console-ui" : ""} ./
-RUN cd packages/${name} && bun run build
-
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '${workspace}'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/${name} /app/packages/${name}
-WORKDIR /app/packages/${name}
-# The Bugsink release; declared after the build steps so it never busts caches.
-ARG VERSION=dev
-ENV VERSION=\${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
-EXPOSE ${String(port)}
-USER 1000:1000
-CMD ["bun", "src/index.ts"]
-
-FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=${name}
-ENV CI_IMAGE_SMOKE_TARGET=\${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
-
-FROM runtime AS image
-`;
-}
-
-const RESOURCES = `{
-          cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-          memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-        }`;
-
-function environment(port: number): string {
-  return `{
-          // Bun writes runtime state under $HOME; the root filesystem is
-          // read-only, so HOME points at the writable emptyDir.
-          HOME: EnvValue.fromValue("/tmp"),
-          HOST: EnvValue.fromValue("0.0.0.0"),
-          PORT: EnvValue.fromValue("${String(port)}"),
-          ENVIRONMENT: EnvValue.fromValue("production"),
-        }`;
-}
-
-function activationGate(name: string): string {
-  return `/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const ${activationConstant(name)} = false;`;
-}
-
-function webResourceSource(options: ServiceOptions & { host: string }): string {
-  const { name, port, host } = options;
-  return `import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
-import { Cpu, EnvValue } from "cdk8s-plus-31";
-import { restrictedContainer } from "${HOMELAB}/misc/common.ts";
-import { FirstPartyWebService } from "${HOMELAB}/misc/first-party/web-service.ts";
-import {
-  dnsEgressRule,
-  nsPeer,
-  tcp,
-} from "${HOMELAB}/misc/network-policies.ts";
-import { firstPartyImageRecipe } from "${HOMELAB}/versions.ts";
-
-${activationGate(name)}
-
-export function create${pascalCase(name)}Deployment(chart: Chart) {
-  return new FirstPartyWebService(chart, "${name}-web-service", {
-    name: "${name}",
-    port: ${String(port)},
-    probes: { live: "/healthz", ready: "/healthz" },
-    containers: () => ({
-      server: {
-        image: firstPartyImageRecipe("${name}"),
-        securityContext: restrictedContainer(1000),
-        resources: ${RESOURCES},
-        envVariables: ${environment(port)},
-      },
-    }),
-    serviceName: "${name}",
-    tailscale: {
-      probePath: "/healthz",
-      hosts: [
-        {
-          id: "${name}-ingress",
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "${host}" in
-          // platform-model.json and replaces this with tailnetService("${host}").
-          host: {
-            host: "${host}",
-            namespace: "${name}",
-            exposure: "ingress",
-          },
-        },
-      ],
-    },
-    policies: [
-      {
-        name: "${name}-app-netpol",
-        selects: "app",
-        ingress: [
-          {
-            from: [nsPeer("tailscale"), nsPeer("prometheus")],
-            ports: [tcp(${String(port)})],
-          },
-        ],
-        // Add an egress rule for each dependency the service calls.
-        egress: [dnsEgressRule()],
-      },
-    ],
-  });
-}
-`;
-}
-
-function workerResourceSource({ name, port }: ServiceOptions): string {
-  return `import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
-import { Cpu, EnvValue, Volume } from "cdk8s-plus-31";
-import { restrictedContainer } from "${HOMELAB}/misc/common.ts";
-import { httpProbes } from "${HOMELAB}/misc/first-party/kubelet-probes.ts";
-import { FirstPartyWorker } from "${HOMELAB}/misc/first-party/worker.ts";
-import {
-  dnsEgressRule,
-  prometheusIngressRule,
-} from "${HOMELAB}/misc/network-policies.ts";
-import { firstPartyImageRecipe } from "${HOMELAB}/versions.ts";
-
-${activationGate(name)}
-
-export function create${pascalCase(name)}Deployment(chart: Chart) {
-  return new FirstPartyWorker(chart, "${name}-worker", {
-    name: "${name}",
-    deployment: { podMetadata: { labels: { app: "${name}" } } },
-    containers: () => ({
-      main: {
-        name: "${name}",
-        image: firstPartyImageRecipe("${name}"),
-        securityContext: restrictedContainer(1000),
-        resources: ${RESOURCES},
-        ports: [{ number: ${String(port)}, name: "health" }],
-        ...httpProbes(${String(port)}, { live: "/healthz", ready: "/healthz" }),
-        envVariables: ${environment(port)},
-        volumeMounts: [
-          {
-            path: "/tmp",
-            volume: Volume.fromEmptyDir(chart, "${name}-tmp", "tmp"),
-          },
-        ],
-      },
-    }),
-    policies: [
-      {
-        name: "${name}-app-netpol",
-        selects: "app",
-        // A worker has no ingress beyond what Prometheus scrapes.
-        ingress: [prometheusIngressRule([${String(port)}])],
-        // Add an egress rule for each dependency the worker calls.
-        egress: [dnsEgressRule()],
-      },
-    ],
-  });
-}
-`;
-}
-
-function chartSource({ name }: ServiceOptions): string {
-  const pascal = pascalCase(name);
-  const gate = activationConstant(name);
-  return `import type { App } from "cdk8s";
-import { Chart } from "cdk8s";
-import { Namespace } from "cdk8s-plus-31";
-import { closeActivationGate } from "${HOMELAB}/misc/first-party/activation.ts";
-import {
-  ${gate},
-  create${pascal}Deployment,
-} from "${HOMELAB}/resources/${name}/index.ts";
-
-/** Prepared service: the chart is published inactive until its gate opens. */
-export function create${pascal}Chart(app: App, active = ${gate}) {
-  const chart = new Chart(app, "${name}", {
-    namespace: "${name}",
-    disableResourceNameHashes: true,
-  });
-  if (!active) return closeActivationGate(chart);
-  new Namespace(chart, "${name}-namespace", { metadata: { name: "${name}" } });
-  create${pascal}Deployment(chart);
-  return chart;
-}
-`;
-}
-
-function chartTestSource({ name, kind }: ServiceOptions): string {
-  const pascal = pascalCase(name);
-  return `import { beforeEach, expect, test } from "vitest";
-import { App } from "cdk8s";
-import { z } from "zod";
-import { create${pascal}Chart } from "${HOMELAB}/cdk8s-charts/${name}.ts";
-import { resetProbeRegistry } from "${HOMELAB}/misc/probes/probe-registry.ts";
-
-const Manifest = z.looseObject({ kind: z.string() });
-
-beforeEach(resetProbeRegistry);
-
-test("a prepared service renders only its activation marker", () => {
-  const resources = create${pascal}Chart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
-test("an activated service renders its workload", () => {
-  const kinds = z
-    .array(Manifest)
-    .parse(create${pascal}Chart(new App(), true).toJson())
-    .map((manifest) => manifest.kind);
-  expect(kinds).toEqual(
-    expect.arrayContaining([
-      "Namespace",
-      "Deployment",
-      "NetworkPolicy",${kind === "web" ? '\n      "Service",\n      "Ingress",' : ""}
-    ]),
+function sorted(
+  entries: Readonly<Record<string, string>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(entries).toSorted(([a], [b]) => (a < b ? -1 : 1)),
   );
+}
+
+function readmeSource(options: ResolvedServiceScaffoldSpec): string {
+  const { name, title, kind, runtime, port, host, database } = options;
+  const hostLine =
+    host === undefined
+      ? ""
+      : `\n- **Tailnet host:** \`${host}.tailnet-1a49.ts.net\``;
+  const portLine =
+    port === undefined
+      ? ""
+      : `\n- **Port:** \`${String(port)}\` (smoke: \`${String(smokePort(port))}\`)`;
+  return `# ${title} (\`@shepherdjerred/${name}\`)
+
+First-party ${kind} service (${runtime} runtime).${hostLine}${portLine}
+- **Database:** ${database}
+
+## Verification
+
+\`\`\`bash
+bunx turbo run build typecheck test lint --filter=@shepherdjerred/${name}
+\`\`\`
+
+## Endpoints
+
+- \`GET /healthz\` — liveness probe
+- \`GET /readyz\` — readiness probe
+- \`GET /metrics\` — Prometheus metrics
+`;
+}
+
+function bunServicePackageJson(options: ResolvedServiceScaffoldSpec): string {
+  const { name, database } = options;
+  const dependencies: Record<string, string> = {
+    "@shepherdjerred/config": "workspace:*",
+    "prom-client": "^15.1.3",
+    zod: CATALOG,
+    ...observabilityDependencies(options),
+  };
+  if (database === "postgres") {
+    dependencies["@prisma/adapter-pg"] = CATALOG;
+    dependencies["@prisma/client"] = CATALOG;
+    dependencies["prisma"] = CATALOG;
+  }
+  const scripts: Record<string, string> = {
+    ...(database === "postgres"
+      ? {
+          generate: "prisma generate",
+          "migrate:deploy": "prisma migrate deploy",
+        }
+      : {}),
+    build: "bun build ./src/index.ts --target bun --outdir dist",
+    dev: "bun --watch src/index.ts",
+    start: "bun src/index.ts",
+    test: "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    typecheck: "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    lint: "oxlint-run . --max-warnings=0",
+  };
+  return `${JSON.stringify(
+    {
+      name: `@shepherdjerred/${name}`,
+      version: "0.1.0",
+      type: "module",
+      private: true,
+      exports: { "./*": "./src/*" },
+      scripts,
+      dependencies: sorted(dependencies),
+      devDependencies: sorted({
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        ...(database === "postgres"
+          ? { "@shepherdjerred/test-postgres": "workspace:*" }
+          : {}),
+        "@types/bun": "1.4.5",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitest/coverage-istanbul": CATALOG,
+        typescript: CATALOG,
+        vitest: CATALOG,
+      }),
+    },
+    undefined,
+    2,
+  )}\n`;
+}
+
+function bunOxlintConfig(hasPrisma: boolean): string {
+  if (!hasPrisma) {
+    return `import { recommended } from "@shepherdjerred/oxlint-config";
+
+export default recommended({
+  extraIgnores: ["dist/**"],
+});
+`;
+  }
+  return `import { recommended } from "@shepherdjerred/oxlint-config";
+
+export default recommended({
+  extraIgnores: ["generated/**", "dist/**"],
+  overrides: [
+    {
+      // Prisma loads its config under Node, where \`Bun\` does not exist.
+      files: ["prisma.config.ts"],
+      rules: { "custom-rules/prefer-bun-apis": "off" },
+    },
+  ],
 });
 `;
 }
 
-function applicationSource({ name }: ServiceOptions): string {
-  const gate = activationConstant(name);
-  return `import type { Chart } from "cdk8s";
-import { createFirstPartyApplication } from "${HOMELAB}/misc/argo/application.ts";
-import { ${gate} } from "${HOMELAB}/resources/${name}/index.ts";
-
-export function create${pascalCase(name)}App(chart: Chart, active = ${gate}) {
-  if (!active) return;
-  return createFirstPartyApplication(chart, {
-    name: "${name}",
-    namespace: "${name}",
-    syncPolicy: {
-      automated: { enabled: true },
-      syncOptions: ["CreateNamespace=true"],
+function bunTsconfig(hasPrisma: boolean): string {
+  return `${JSON.stringify(
+    {
+      extends: "../../tsconfig.base.json",
+      compilerOptions: {
+        lib: ["ESNext"],
+        types: ["bun"],
+        noEmit: true,
+      },
+      include: hasPrisma
+        ? ["src", "oxlint.config.ts", "prisma.config.ts"]
+        : ["src", "oxlint.config.ts"],
     },
-  });
-}
-`;
-}
-
-function helmChart({ name, title }: ServiceOptions): string {
-  return `apiVersion: v2
-name: ${name}
-description: ${title}
-type: application
-version: "$version"
-appVersion: "$appVersion"
-`;
+    undefined,
+    2,
+  )}\n`;
 }
 
-export function resourceSource(options: ServiceOptions): string {
-  if (options.kind === "worker") return workerResourceSource(options);
-  if (options.host === undefined)
-    throw new Error("A web service needs --host, its tailnet hostname");
-  return webResourceSource({ ...options, host: options.host });
-}
-
-/** Every file the scaffolder creates beyond the base package scaffold. */
-export function serviceFiles(
-  options: ServiceOptions,
-  pins: { syntax: string; base: string },
+function bunHostedPackageFiles(
+  options: ResolvedServiceScaffoldSpec,
+  pins: DockerPins,
 ): Readonly<Record<string, string>> {
-  const { name } = options;
-  const source = `${CDK8S_ROOT}/src`;
+  const { name, kind, database } = options;
+  const base = `packages/${name}`;
+  const common: Record<string, string> = {
+    [`${base}/Dockerfile`]: bunDockerfile(options, pins),
+    [`${base}/src/config.ts`]: configSource(options),
+    [`${base}/src/observability.ts`]: observabilitySource(options),
+    [`${base}/src/index.ts`]: bunEntrypointSource(options),
+  };
+
+  if (kind === "console") {
+    return {
+      ...common,
+      ...consoleFiles(options),
+    };
+  }
+
   return {
-    [`packages/${name}/Dockerfile`]: dockerfile(options, pins),
-    [`packages/${name}/src/index.ts`]: entrypointSource(options),
-    [`packages/${name}/src/server.ts`]: serverSource(options),
-    [`packages/${name}/src/server.test.ts`]: SERVER_TEST,
-    [`${source}/resources/${name}/index.ts`]: resourceSource(options),
+    ...common,
+    [`${base}/package.json`]: bunServicePackageJson(options),
+    [`${base}/oxlint.config.ts`]: bunOxlintConfig(database === "postgres"),
+    [`${base}/tsconfig.json`]: bunTsconfig(database === "postgres"),
+    [`${base}/src/server.ts`]: bunServerSource(options),
+    [`${base}/src/server.test.ts`]: BUN_SERVER_TEST,
+    ...(kind === "worker"
+      ? { [`${base}/src/worker.ts`]: workerBootstrapSource(options) }
+      : {}),
+    ...(database === "postgres"
+      ? {
+          [`${base}/prisma.config.ts`]: prismaConfigSource(options),
+          [`${base}/prisma/schema.prisma`]: prismaSchemaSource(name),
+          [`${base}/prisma/migrations/0001_init/migration.sql`]:
+            initialMigrationSql(name),
+          [`${base}/src/db.ts`]: DB_SOURCE,
+          [`${base}/src/db.test.ts`]: DB_TEST,
+        }
+      : {}),
+  };
+}
+
+/** Every file the scaffolder creates for a hosted service. */
+export function serviceFiles(
+  options: ResolvedServiceScaffoldSpec,
+  pins: DockerPins,
+  errorsProject?: ErrorsProjectSeedInfo,
+): Readonly<Record<string, string>> {
+  const { name, runtime } = options;
+  const source = `${CDK8S_ROOT}/src`;
+  const packageSpecific =
+    runtime === "rust"
+      ? rustServiceFiles(options, pins.rust)
+      : bunHostedPackageFiles(options, pins);
+
+  return {
+    [`packages/${name}/README.md`]: readmeSource(options),
+    [`${source}/resources/${name}/index.ts`]: resourceSource(
+      options,
+      errorsProject,
+    ),
     [`${source}/cdk8s-charts/${name}.ts`]: chartSource(options),
     [`${source}/cdk8s-charts/${name}.test.ts`]: chartTestSource(options),
     [`${source}/resources/argo-applications/apps/${name}.ts`]:
       applicationSource(options),
     [`${CDK8S_ROOT}/helm/${name}/Chart.yaml`]: helmChart(options),
-    // The console template replaces the health-only server and its test.
-    ...(options.console === true ? consoleFiles(options) : {}),
+    ...packageSpecific,
   };
 }

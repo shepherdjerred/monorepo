@@ -1,50 +1,37 @@
 import { z } from "zod";
+import { CatalogCoreSchema } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
+import { renderServicesDocument } from "@shepherdjerred/ops-model/delivery-catalog/ops-view.ts";
 import {
-  activationConstant,
-  pascalCase,
-  smokePort,
-} from "./new-service-files.ts";
-import type { ServiceOptions } from "./new-service-options.ts";
+  serviceActivationConstant,
+  servicePascalCase,
+  type ResolvedServiceScaffoldSpec,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import type { ErrorsProjectSeedInfo } from "./new-service/k8s.ts";
+import {
+  addConsoleRuleEntry,
+  addFlagDeploymentEntry,
+  addFlagUsageScope,
+  addKnipGenerateDependency,
+  addPackagesReadmeRow,
+  addSeedProjectEntry,
+  computeErrorsProjectSeed,
+  insertBefore,
+  smokeCommand,
+} from "./new-service/registration-helpers.ts";
 
 /**
  * The places outside its own files where `new-service.ts` registers a hosted
- * service, as edits to the files that exist. Each edit is a function from the
- * file's text to its new text and fails when the file no longer has the shape
- * it expects, so a moved anchor is found here and not in review.
- *
- * `scripts/checks/service-registration.ts` is the specification: it reads
- * these same files and lists whatever a service is missing.
+ * service, as deterministic edits to existing repository files.
  */
 
 const CDK8S_SOURCE = "packages/homelab/src/cdk8s/src";
+const DocumentSchema = z.record(z.string(), z.unknown());
 
 export type RegistrationEdit = {
   file: string;
-  /**
-   * How oxfmt lays the file's JSON out: `expanded` keeps every object on
-   * its own lines, `compact` lets one that fits share a line. Unset for a
-   * text edit.
-   */
   json?: "expanded" | "compact";
   apply: (text: string) => string;
 };
-
-/** Inserts `text` before the one occurrence of `anchor`. */
-function insertBefore(
-  source: string,
-  anchor: string,
-  text: string,
-  file: string,
-): string {
-  const index = source.indexOf(anchor);
-  if (index === -1 || source.includes(anchor, index + anchor.length))
-    throw new Error(
-      `${file}: expected exactly one ${JSON.stringify(anchor)} to insert before`,
-    );
-  return `${source.slice(0, index)}${text}${source.slice(index)}`;
-}
-
-const DocumentSchema = z.record(z.string(), z.unknown());
 
 function stringEntry(entry: unknown): string {
   return z.string().parse(entry);
@@ -52,15 +39,14 @@ function stringEntry(entry: unknown): string {
 function entryId(entry: unknown): string {
   return z.looseObject({ id: z.string() }).parse(entry).id;
 }
+function entryKey(entry: unknown): string {
+  return z.looseObject({ key: z.string() }).parse(entry).key;
+}
 function entryName(entry: unknown): string {
   return z.looseObject({ name: z.string() }).parse(entry).name;
 }
 
-/**
- * Adds `entry` to the list under `key` of a JSON document. Every other key
- * and entry stays as written, in its place. A `sorted` list takes the entry
- * before the first one that orders after it; any other list takes it last.
- */
+/** Adds `entry` to the list under `key` of a JSON document. */
 function addToList(
   text: string,
   edit: {
@@ -75,8 +61,9 @@ function addToList(
   const list = z.array(z.unknown()).parse(document[edit.key]);
   const ids = list.map((entry) => edit.identify(entry));
   const added = edit.identify(edit.entry);
-  if (ids.includes(added))
+  if (ids.includes(added)) {
     throw new Error(`${edit.file} already declares ${added} in ${edit.key}`);
+  }
   const after = edit.sorted === true ? ids.findIndex((id) => id > added) : -1;
   return JSON.stringify({
     ...document,
@@ -88,13 +75,7 @@ function addToList(
   });
 }
 
-/**
- * The catalog entry of a prepared service. It owns its image and chart, and
- * its chart is excluded from the root release as inactive. It has no Argo
- * Application, deploy variant, environment or Delivery delegation: those are
- * the activation change.
- */
-function catalogService({ name, title }: ServiceOptions) {
+function catalogService({ name, title, errors }: ResolvedServiceScaffoldSpec) {
   return {
     id: name,
     title,
@@ -106,52 +87,16 @@ function catalogService({ name, title }: ServiceOptions) {
       { name: `image:${name}`, producer: "first-party" },
       { name: `chart:${name}`, producer: "first-party" },
     ],
-    ops: { kind: "product", namespaces: [name] },
+    ops: {
+      kind: "product",
+      namespaces: [name],
+      ...(errors ? { bugsinkProjects: [name] } : {}),
+    },
     legacy: {
       rootReleaseExclusions: { [name]: "inactive" },
       charts: [name],
     },
   };
-}
-
-/** The ops view of `catalogService`, as `services.json` spells it. */
-function opsService({ name, title }: ServiceOptions) {
-  return {
-    id: name,
-    rootReleaseExclusions: { [name]: "inactive" },
-    images: [name],
-    charts: [name],
-    title,
-    kind: "product",
-    package: name,
-    namespaces: [name],
-    argoApps: [],
-  };
-}
-
-function smokeCommand({ name, port }: ServiceOptions): string {
-  const url = `http://127.0.0.1:${String(smokePort(port))}/healthz`;
-  return `  ${JSON.stringify(name)}: {
-    command: [
-      "set -eu",
-      "cd /app/packages/${name}",
-      "bun src/index.ts >/tmp/${name}-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      \`  if bun -e 'const health = await fetch("${url}"); if (!health.ok) process.exit(1);'; then exit 0; fi\`,
-      "  if ! kill -0 $pid; then cat /tmp/${name}-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/${name}-smoke.log",
-      "exit 1",
-    ].join("\\n"),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "${String(smokePort(port))}",
-    },
-  },
-`;
 }
 
 function exemptPreparedChart(text: string, name: string): string {
@@ -176,12 +121,16 @@ function exemptPreparedChart(text: string, name: string): string {
     ...(nextPending === undefined ? {} : { pendingPrivateImages: nextPending }),
     chartsWithoutRecipe: {
       ...charts,
-      [name]: `prepared service: ${activationConstant(name)} is false, so no Application renders and no recipe exists until activation`,
+      [name]: `prepared service: ${serviceActivationConstant(name)} is false, so no Application renders and no recipe exists until activation`,
     },
   });
 }
 
-function addOrReusePrivateImage(text: string, name: string): string {
+function addOrReuseImageRegistryEntry(
+  text: string,
+  name: string,
+  visibility: "private" | "public",
+): string {
   const document = DocumentSchema.parse(JSON.parse(text));
   const list = z
     .array(
@@ -190,17 +139,17 @@ function addOrReusePrivateImage(text: string, name: string): string {
     .parse(document["images"]);
   const existing = list.find((entry) => entry.name === name);
   if (existing !== undefined) {
-    if (existing.visibility !== "private") {
-      throw new Error(
-        `image-registry.json already declares ${name} with visibility ${JSON.stringify(existing.visibility)}`,
-      );
+    if (visibility === "private" && existing.visibility === "private") {
+      return text;
     }
-    return text;
+    throw new Error(
+      `image-registry.json already declares ${name} with visibility ${JSON.stringify(existing.visibility)}`,
+    );
   }
   return addToList(text, {
     file: "image-registry.json",
     key: "images",
-    entry: { name, visibility: "private" },
+    entry: { name, visibility },
     identify: entryName,
     sorted: true,
   });
@@ -233,14 +182,23 @@ function assertImageUnownedInCatalog(
   }
 }
 
-/** Every edit to an existing file, in the order they are applied. */
+/** Mechanically derives `packages/ops-model/services.json` from `catalog-document.json`. */
+export function deriveServicesJsonFromCatalog(catalogText: string): string {
+  const core = CatalogCoreSchema.parse(JSON.parse(catalogText));
+  return JSON.stringify(renderServicesDocument(core), undefined, 2);
+}
+
+/** Every edit to an existing file for a hosted service, in application order. */
 export function registrationEdits(
-  options: ServiceOptions,
+  options: ResolvedServiceScaffoldSpec,
+  errorsSeed?: ErrorsProjectSeedInfo,
 ): readonly RegistrationEdit[] {
-  const { name, title } = options;
-  const pascal = pascalCase(name);
+  const { name, title, kind, runtime, database, flags, errors, visibility } =
+    options;
+  const pascal = servicePascalCase(name);
   const catalog = "packages/ops-model/catalog-document.json";
-  return [
+
+  const edits: RegistrationEdit[] = [
     {
       file: "package.json",
       json: "compact",
@@ -254,9 +212,13 @@ export function registrationEdits(
         }),
     },
     {
+      file: "packages/README.md",
+      apply: (text) => addPackagesReadmeRow(text, options),
+    },
+    {
       file: "packages/version-catalog/src/image-registry.json",
       json: "compact",
-      apply: (text) => addOrReusePrivateImage(text, name),
+      apply: (text) => addOrReuseImageRegistryEntry(text, name, visibility),
     },
     {
       file: "packages/ops-model/src/image-targets.json",
@@ -269,8 +231,9 @@ export function registrationEdits(
         const infrastructure = z
           .array(z.string())
           .parse(document["infrastructure"]);
-        if (name in applications || infrastructure.includes(name))
+        if (name in applications || infrastructure.includes(name)) {
           throw new Error(`image-targets.json already declares ${name}`);
+        }
         return JSON.stringify({
           ...document,
           applications: { ...applications, [name]: `@shepherdjerred/${name}` },
@@ -309,18 +272,6 @@ export function registrationEdits(
       },
     },
     {
-      // `sources.test.ts` in ops-model holds this equal to the catalog's view.
-      file: "packages/ops-model/services.json",
-      json: "compact",
-      apply: (text) =>
-        addToList(text, {
-          file: "services.json",
-          key: "services",
-          entry: opsService(options),
-          identify: entryId,
-        }),
-    },
-    {
       file: "scripts/checks/service-registration-exemptions.json",
       json: "expanded",
       apply: (text) => exemptPreparedChart(text, name),
@@ -356,4 +307,61 @@ export function registrationEdits(
         ),
     },
   ];
+
+  if (kind === "console") {
+    edits.push({
+      file: "scripts/checks/console-stack-rules.ts",
+      apply: (text) => addConsoleRuleEntry(text, options),
+    });
+  }
+
+  if (errors) {
+    edits.push({
+      file: "packages/errors/src/infrastructure/seed-projects.ts",
+      apply: (text) =>
+        addSeedProjectEntry(
+          text,
+          options,
+          errorsSeed ?? computeErrorsProjectSeed(text, name),
+        ),
+    });
+  }
+
+  if (flags) {
+    edits.push(
+      {
+        file: "packages/feature-flags/src/deployments.ts",
+        apply: (text) => addFlagDeploymentEntry(text, name),
+      },
+      {
+        file: "packages/feature-flags/src/managed-flag-inventory.json",
+        json: "expanded",
+        apply: (text) =>
+          addToList(text, {
+            file: "managed-flag-inventory.json",
+            key: "namespaces",
+            entry: {
+              key: name,
+              name: title,
+              description: `${title} feature flags.`,
+            },
+            identify: entryKey,
+          }),
+      },
+      {
+        file: "scripts/generate/flag-usage-scopes.json",
+        json: "expanded",
+        apply: (text) => addFlagUsageScope(text, name),
+      },
+    );
+  }
+
+  if (database === "postgres" && runtime === "bun") {
+    edits.push({
+      file: "turbo.json",
+      apply: (text) => addKnipGenerateDependency(text, name),
+    });
+  }
+
+  return edits;
 }

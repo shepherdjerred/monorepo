@@ -1,0 +1,112 @@
+.service-scaffold-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--ui-space-5);
+  align-items: start;
+  padding: var(--ui-space-4) var(--ui-gutter) var(--ui-space-6);
+}
+
+.service-scaffold-form,
+.service-scaffold-preview {
+  display: grid;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+
+.service-scaffold-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-3) var(--ui-space-4);
+}
+
+.service-scaffold-command-row {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.service-scaffold-command-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.service-scaffold-file-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.service-scaffold-file-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: var(--ui-space-1) 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.service-scaffold-file-path {
+  font-family: var(--ui-font-mono);
+  word-break: break-word;
+}
+
+.service-scaffold-file-purpose {
+  color: var(--ui-muted);
+}
+
+.service-scaffold-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+@layer ui.app {
+  .service-scaffold-form input:user-invalid {
+    border-color: var(--ui-sev-error);
+  }
+}
+
+.delivery-readiness-envs {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+
+.delivery-readiness-env-card {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+}
+
+.delivery-readiness-env-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.delivery-readiness-edges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.delivery-readiness-edge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+@media (max-width: 900px) {
+  .service-scaffold-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

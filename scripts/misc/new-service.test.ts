@@ -4,6 +4,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { format } from "oxfmt";
 import { z } from "zod";
+import { conformanceProblems } from "../../packages/console-ui/src/testing/conformance.ts";
+import {
+  ServiceScaffoldSpecSchema,
+  type ResolvedServiceScaffoldSpec,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import { deviationsFor } from "../checks/check-console-stack.ts";
+import {
+  hostedFirstPartyServices,
+  inventoryFindings,
+} from "../checks/error-reporting.ts";
 import {
   formatChecklist,
   registrationFindings,
@@ -12,59 +22,98 @@ import {
   loadRegistrationInputs,
   parseBakeTargets,
 } from "../checks/service-registration/inputs.ts";
-import { deviationsFor } from "../checks/check-console-stack.ts";
+import { FlagUsageScopesSchema } from "../generate/flag-usage.ts";
+import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
+import {
+  activateService,
+  addCatalogEdges,
+  bumpRevisionIdsForV2Paths,
+} from "./new-service-activate.ts";
+import { parseCliCommand, parseServiceOptions } from "./new-service-options.ts";
+import { registrationEdits } from "./new-service-registrations.ts";
 import {
   cliWrittenFiles,
   DOCKERHUB_SYNTH_OUTPUT,
+  formatGeneratedFile,
+  parseMissingEdgesFromCatalogOutput,
   postScaffoldCommands,
   scaffoldService,
 } from "./new-service.ts";
-import {
-  parseServiceOptions,
-  type ServiceOptions,
-} from "./new-service-options.ts";
-import { registrationEdits } from "./new-service-registrations.ts";
-import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
 
 /**
- * The scaffolder's contract is the registration-completeness check: a service
- * it writes is completely registered, and each piece it writes is one the
- * check would otherwise ask for. Each case scaffolds a throwaway service into
- * a temporary copy of the files the scaffolder and the check read.
+ * Clean-worktree round-trip verification for every supported scaffolder mode
+ * (`module`, `console`, `web`, `worker`, Rust `web`/`worker`/`console`) and
+ * mechanical `activate`. Every case runs inside an isolated temp copy of the
+ * repository files touched by scaffolding and repository checks.
  */
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const HELM_ROOT = "packages/homelab/src/cdk8s/helm";
 const RECIPE_ROOT = "packages/delivery/registrations/v2";
 
-const WEB: ServiceOptions = {
+const MODULE: ResolvedServiceScaffoldSpec = ServiceScaffoldSpecSchema.parse({
+  name: "fixture-runbooks",
+  kind: "module",
+  title: "Fixture runbooks",
+});
+
+const WEB: ResolvedServiceScaffoldSpec = ServiceScaffoldSpecSchema.parse({
   name: "fixture-notes",
   kind: "web",
   port: 7400,
   host: "fixture-notes",
   title: "Fixture notes",
-};
-const WORKER: ServiceOptions = {
+});
+
+const WORKER: ResolvedServiceScaffoldSpec = ServiceScaffoldSpecSchema.parse({
   name: "fixture-worker",
   kind: "worker",
   port: 7401,
   title: "Fixture worker",
-};
+});
 
-const CONSOLE: ServiceOptions = {
+const CONSOLE: ResolvedServiceScaffoldSpec = ServiceScaffoldSpecSchema.parse({
   name: "fixture-console",
-  kind: "web",
+  kind: "console",
   port: 7410,
   host: "fixture-console",
   title: "Fixture console",
-  console: true,
-};
+});
+
+const RUST_WEB: ResolvedServiceScaffoldSpec = ServiceScaffoldSpecSchema.parse({
+  name: "fixture-rust-web",
+  kind: "web",
+  runtime: "rust",
+  port: 7420,
+  host: "fixture-rust-web",
+  title: "Fixture rust web",
+});
+
+const RUST_WORKER: ResolvedServiceScaffoldSpec =
+  ServiceScaffoldSpecSchema.parse({
+    name: "fixture-rust-worker",
+    kind: "worker",
+    runtime: "rust",
+    port: 7421,
+    title: "Fixture rust worker",
+  });
+
+const RUST_CONSOLE: ResolvedServiceScaffoldSpec =
+  ServiceScaffoldSpecSchema.parse({
+    name: "fixture-rust-console",
+    kind: "console",
+    runtime: "rust",
+    port: 7422,
+    host: "fixture-rust-console",
+    title: "Fixture rust console",
+  });
 
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
-  for (const directory of temporaryDirectories.splice(0))
+  for (const directory of temporaryDirectories.splice(0)) {
     await rm(directory, { force: true, recursive: true });
+  }
 });
 
 async function glob(pattern: string, directory: string): Promise<string[]> {
@@ -76,7 +125,7 @@ async function glob(pattern: string, directory: string): Promise<string[]> {
   return files.map((file) => path.join(directory, file));
 }
 
-/** A copy of every file the scaffolder edits and the check reads. */
+/** A temp copy of every file the scaffolder, activation, and repo checks touch. */
 async function fixtureTree(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "new-service-"));
   temporaryDirectories.push(root);
@@ -85,15 +134,24 @@ async function fixtureTree(): Promise<string> {
   ).text();
   const files = new Set([
     DEFAULT_BAKE_PATH,
-    ...registrationEdits(WEB).map((edit) => edit.file),
+    ...registrationEdits(CONSOLE).map((edit) => edit.file),
+    "packages/ops-model/services.json",
+    "packages/homelab/src/platform-model.json",
+    "scripts/checks/error-reporting-inventory.json",
+    "packages/charts/Dockerfile",
+    "packages/alert-dashboard/architecture.config.ts",
+    "packages/alert-dashboard/src/client/modules.ts",
+    "packages/alert-dashboard/src/client/router.tsx",
+    "packages/alert-dashboard/src/server/modules.ts",
     ...[...parseBakeTargets(bake).values()].map((target) => target.dockerfile),
     ...(await glob("*/Chart.yaml", HELM_ROOT)),
     ...(await glob("**/recipe.json", RECIPE_ROOT)),
   ]);
-  for (const file of files)
+  for (const file of files) {
     await cp(path.join(REPOSITORY_ROOT, file), path.join(root, file), {
       recursive: true,
     });
+  }
   return root;
 }
 
@@ -123,13 +181,90 @@ function withoutLines(matching: RegExp): (text: string) => string {
       .join("\n");
 }
 
-describe("scaffoldService", () => {
+async function assertOxfmtClean(
+  root: string,
+  files: readonly string[],
+  prefix: string,
+): Promise<void> {
+  const sources = files.filter(
+    (file) => file.startsWith(prefix) && /\.(?:tsx?|json|html)$/u.test(file),
+  );
+  expect(sources.length).toBeGreaterThan(0);
+  for (const file of sources) {
+    const configured = path.join(REPOSITORY_ROOT, file);
+    const text = await Bun.file(path.join(root, file)).text();
+    const result = await format(configured, text, {
+      printWidth: 80,
+      sortPackageJson: false,
+    });
+    expect(result.errors, file).toEqual([]);
+    expect(result.code, file).toBe(text);
+  }
+}
+
+async function assertFlagScopeConsistency(
+  root: string,
+  serviceName: string,
+): Promise<void> {
+  const inventory = z
+    .object({ namespaces: z.array(z.looseObject({ key: z.string() })) })
+    .parse(
+      await Bun.file(
+        path.join(
+          root,
+          "packages/feature-flags/src/managed-flag-inventory.json",
+        ),
+      ).json(),
+    );
+  const scopes = FlagUsageScopesSchema.parse(
+    await Bun.file(
+      path.join(root, "scripts/generate/flag-usage-scopes.json"),
+    ).json(),
+  );
+  expect(inventory.namespaces.some((ns) => ns.key === serviceName)).toBe(true);
+  expect(scopes[serviceName]).toEqual([`packages/${serviceName}`]);
+  const deployments = await Bun.file(
+    path.join(root, "packages/feature-flags/src/deployments.ts"),
+  ).text();
+  expect(deployments).toContain(`id: "${serviceName}/prod"`);
+}
+
+async function assertConsoleStackClean(
+  root: string,
+  base: string,
+  rule: {
+    readonly id: string;
+    readonly label: string;
+    readonly kind: "typescript" | "rust-client";
+  },
+) {
+  const manifest = z
+    .object({
+      name: z.string(),
+      dependencies: z.record(z.string(), z.string()).optional(),
+      devDependencies: z.record(z.string(), z.string()),
+    })
+    .parse(await Bun.file(path.join(root, base, "package.json")).json());
+  const rootManifest = z
+    .object({ catalog: z.record(z.string(), z.string()) })
+    .parse(await Bun.file(path.join(REPOSITORY_ROOT, "package.json")).json());
+  expect(
+    deviationsFor(
+      { ...rule, directory: base },
+      manifest,
+      new Map(Object.entries(rootManifest.catalog)),
+    ),
+  ).toEqual([]);
+  return manifest;
+}
+
+describe("scaffoldService — hosted Bun & Rust round-trip", () => {
   test("the fixture tree is completely registered before scaffolding", async () => {
     expect(await checklist(await fixtureTree())).toBe("");
   });
 
-  test.each([WEB, WORKER])(
-    "a scaffolded $kind service is completely registered",
+  test.each([WEB, WORKER, CONSOLE, RUST_WEB, RUST_WORKER, RUST_CONSOLE])(
+    "scaffolding $kind ($runtime) passes check-service-registration and flag scopes with zero manual edits",
     async (options) => {
       const root = await fixtureTree();
       const files = await scaffoldService(root, options);
@@ -148,32 +283,47 @@ describe("scaffoldService", () => {
       expect(files).toEqual(
         expect.arrayContaining([
           "packages/version-catalog/src/image-registry.json",
+          "packages/README.md",
+          `packages/${options.name}/README.md`,
           `packages/${options.name}/Dockerfile`,
           `packages/${options.name}/package.json`,
-          `packages/${options.name}/src/index.ts`,
           `${HELM_ROOT}/${options.name}/Chart.yaml`,
           `packages/homelab/src/cdk8s/src/cdk8s-charts/${options.name}.ts`,
           `packages/homelab/src/cdk8s/src/resources/${options.name}/index.ts`,
           `packages/homelab/src/cdk8s/src/resources/argo-applications/apps/${options.name}.ts`,
         ]),
       );
-      expect(cliWrittenFiles(files)).toContain(DOCKERHUB_SYNTH_OUTPUT);
+      expect(cliWrittenFiles(files, options.kind)).toContain(
+        DOCKERHUB_SYNTH_OUTPUT,
+      );
       expect(
-        postScaffoldCommands("/repo").map((step) => step.command.join(" ")),
+        postScaffoldCommands("/repo", options.kind).map((step) =>
+          step.command.join(" "),
+        ),
       ).toEqual([
         "bun install",
         "bun run --cwd packages/homelab-cdktn synth",
         "bun run generate:catalog",
       ]);
-      for (const file of files)
+
+      for (const file of files) {
         expect(await Bun.file(path.join(root, file)).exists(), file).toBe(true);
+      }
+      await assertOxfmtClean(root, files, `packages/${options.name}/`);
+      await assertFlagScopeConsistency(root, options.name);
+
+      const seedProjects = await Bun.file(
+        path.join(root, "packages/errors/src/infrastructure/seed-projects.ts"),
+      ).text();
+      expect(seedProjects).toContain(`slug: "${options.name}"`);
     },
   );
 
-  test("uses the construct that matches the kind, behind the activation gate", async () => {
+  test("uses the matching CDK8s construct, hardening defaults, and activation gate", async () => {
     const root = await fixtureTree();
     await scaffoldService(root, WEB);
     await scaffoldService(root, WORKER);
+
     const targets = parseBakeTargets(
       await Bun.file(path.join(root, DEFAULT_BAKE_PATH)).text(),
     );
@@ -183,19 +333,36 @@ describe("scaffoldService", () => {
     expect(targets.get(WORKER.name)?.dockerfile).toBe(
       "packages/fixture-worker/Dockerfile",
     );
+
     const source = "packages/homelab/src/cdk8s/src";
     const read = async (file: string) =>
       Bun.file(path.join(root, source, file)).text();
 
     const web = await read("resources/fixture-notes/index.ts");
     expect(web).toContain("new FirstPartyWebService(");
-    expect(web).toContain(
-      'host: "fixture-notes",\n            namespace: "fixture-notes",\n            exposure: "ingress",',
-    );
     expect(web).toContain("export const FIXTURE_NOTES_ACTIVE = false;");
+    expect(web).toContain("defineEndpoint(");
+    expect(web).toContain("bunServerEnv(");
+    expect(web).toContain("flagsEnv(");
+    expect(web).toContain("automountServiceAccountToken: false");
+    expect(web).toContain('name: "ndots"');
+    expect(web).toContain('ready: "/readyz"');
+    expect(web).toContain('probePath: "/readyz"');
+
+    const webServer = await Bun.file(
+      path.join(root, "packages/fixture-notes/src/server.ts"),
+    ).text();
+    expect(webServer).toContain('"/healthz"');
+    expect(webServer).toContain('"/readyz"');
+    expect(webServer).toContain('"/metrics"');
+
     const worker = await read("resources/fixture-worker/index.ts");
     expect(worker).toContain("new FirstPartyWorker(");
     expect(worker).not.toContain("tailscale");
+    const workerEntry = await Bun.file(
+      path.join(root, "packages/fixture-worker/src/worker.ts"),
+    ).text();
+    expect(workerEntry).toContain("startWorker");
 
     expect(await read("cdk8s-charts/fixture-notes.ts")).toContain(
       "if (!active) return closeActivationGate(chart);",
@@ -215,8 +382,6 @@ describe("scaffoldService", () => {
       const edited = await Bun.file(path.join(root, file)).text();
       const before = original.split("\n");
       const after = edited.split("\n");
-      // Every original line survives in order, give or take the comma a new
-      // last entry puts on the line before it.
       let cursor = 0;
       const missing = before.filter((line) => {
         const found = after.findIndex(
@@ -305,17 +470,382 @@ describe("scaffoldService", () => {
   });
 });
 
+describe("scaffoldService — Hub module (--kind module)", () => {
+  test("creates a conformant Hub module with zero new Docker/chart/catalog files", async () => {
+    const root = await fixtureTree();
+    const files = await scaffoldService(root, MODULE);
+
+    expect(cliWrittenFiles(files, "module")).not.toContain(
+      DOCKERHUB_SYNTH_OUTPUT,
+    );
+    expect(postScaffoldCommands("/repo", "module")).toEqual([]);
+    expect(
+      files.some(
+        (file) =>
+          file.includes("Dockerfile") ||
+          file.includes("Chart.yaml") ||
+          file.includes("catalog-document.json"),
+      ),
+    ).toBe(false);
+
+    const modDir = "packages/alert-dashboard/src/modules/fixture-runbooks";
+    expect(files).toEqual(
+      expect.arrayContaining([
+        `${modDir}/client.tsx`,
+        `${modDir}/page.tsx`,
+        `${modDir}/server.ts`,
+        `${modDir}/server.test.ts`,
+        `${modDir}/conformance.test.ts`,
+        `${modDir}/page.browser.test.tsx`,
+        "packages/alert-dashboard/architecture-fixtures/modules-fixture-runbooks-imports-domain.ts",
+        "packages/alert-dashboard/architecture.config.ts",
+        "packages/alert-dashboard/src/client/modules.ts",
+        "packages/alert-dashboard/src/client/router.tsx",
+        "packages/alert-dashboard/src/server/modules.ts",
+      ]),
+    );
+
+    const arch = await Bun.file(
+      path.join(root, "packages/alert-dashboard/architecture.config.ts"),
+    ).text();
+    expect(arch).toContain('"fixture-runbooks"');
+    const router = await Bun.file(
+      path.join(root, "packages/alert-dashboard/src/client/router.tsx"),
+    ).text();
+    expect(router).toContain("fixtureRunbooksRoute");
+
+    await assertOxfmtClean(root, files, `${modDir}/`);
+    expect(await conformanceProblems(path.join(root, modDir))).toEqual([]);
+  });
+});
+
+describe("scaffoldService — Bun console (--kind console)", () => {
+  test("meets console-stack, console-ui conformance, clean Prisma, and Dockerfile contract", async () => {
+    const root = await fixtureTree();
+    const files = await scaffoldService(root, CONSOLE);
+    const base = "packages/fixture-console";
+    const read = async (file: string) =>
+      Bun.file(path.join(root, base, file)).text();
+
+    expect(files).toEqual(
+      expect.arrayContaining([
+        `${base}/package.json`,
+        `${base}/prisma/schema.prisma`,
+        `${base}/prisma/migrations/0001_init/migration.sql`,
+        `${base}/prisma.config.ts`,
+        `${base}/vitest.browser.config.ts`,
+        `${base}/src/client/conformance.test.ts`,
+        `${base}/src/client/conformance-allowlist.json`,
+        `${base}/src/client/routes.browser.test.tsx`,
+        "scripts/checks/console-stack-rules.ts",
+        "turbo.json",
+      ]),
+    );
+
+    // Clean Prisma schema without throwaway Example model.
+    const schema = await read("prisma/schema.prisma");
+    expect(schema).toContain('provider = "postgresql"');
+    expect(schema).not.toContain("model Example");
+
+    // ConsoleShell + CommandPalette + zero eslint-disable comments.
+    const routes = await read("src/client/routes.tsx");
+    expect(routes).toContain("ConsoleShell");
+    expect(routes).toContain("CommandPalette");
+    expect(routes).not.toContain("eslint-disable");
+
+    // Anti-FOUC ops-theme cookie bootstrap in index.html.
+    expect(await read("index.html")).toContain("ops-theme");
+
+    // Dockerfile runs prisma generate in build AND runtime stages + ARG VERSION.
+    const dockerfile = await read("Dockerfile");
+    expect(dockerfile).toContain("ARG VERSION=dev");
+    expect(dockerfile).toContain("VITE_RELEASE");
+    expect(dockerfile).toContain("bun run generate");
+    expect(dockerfile).toContain(
+      "CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate",
+    );
+    expect(dockerfile).toContain("packages/console-ui");
+
+    // Console stack rules check + turbo //#knip dependency.
+    const rulesText = await Bun.file(
+      path.join(root, "scripts/checks/console-stack-rules.ts"),
+    ).text();
+    expect(rulesText).toContain('id: "fixture-console"');
+    expect(rulesText).toContain('kind: "typescript"');
+    expect(await Bun.file(path.join(root, "turbo.json")).text()).toContain(
+      '"@shepherdjerred/fixture-console#generate"',
+    );
+
+    // Check console-stack deviations === [] and catalog: pin enforcement.
+    const manifest = await assertConsoleStackClean(root, base, {
+      id: "fixture-console",
+      label: "Fixture console",
+      kind: "typescript",
+    });
+    const rootManifest = z
+      .object({ catalog: z.record(z.string(), z.string()) })
+      .parse(await Bun.file(path.join(REPOSITORY_ROOT, "package.json")).json());
+    const catalogMap = new Map(Object.entries(rootManifest.catalog));
+    for (const [dep, version] of Object.entries({
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+    })) {
+      if (catalogMap.has(dep)) {
+        expect(version, `${dep} must use catalog:`).toBe("catalog:");
+      }
+    }
+
+    // Zero console-ui conformance issues.
+    expect(
+      await conformanceProblems(path.join(root, base, "src/client")),
+    ).toEqual([]);
+
+    // Console server passes valid ConsoleServerOptions (`name`, `trpc.createContext`, `health.ready`, `staticDir`).
+    const serverSource = await read("src/server.ts");
+    expect(serverSource).toContain('name: "fixture-console"');
+    expect(serverSource).toContain(
+      "createContext: ({ identity, requestId }) => ({ identity, requestId })",
+    );
+    expect(serverSource).toContain("health: { ready: options.ready }");
+    expect(serverSource).toContain("staticDir: options.clientRoot");
+    expect(serverSource).not.toContain('service: "fixture-console"');
+    expect(serverSource).not.toContain("registry: createConsoleRegistry");
+    expect(serverSource).not.toContain("static: { root:");
+    expect(await read("src/router.ts")).toContain(
+      "createConsoleTRPC<ConsoleTRPCContext>()",
+    );
+  });
+
+  test("safely encodes display titles containing quotes and HTML characters across templates", async () => {
+    const title = `Bob's "Notes" & <Ops>`;
+    const cases: readonly ResolvedServiceScaffoldSpec[] = [
+      { ...MODULE, title },
+      { ...CONSOLE, title },
+      { ...RUST_CONSOLE, title },
+    ];
+    for (const spec of cases) {
+      const root = await fixtureTree();
+      const files = await scaffoldService(root, spec);
+      for (const file of files) {
+        if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
+        const source = await Bun.file(path.join(root, file)).text();
+        const transpiler = new Bun.Transpiler({
+          loader: file.endsWith(".tsx") ? "tsx" : "ts",
+        });
+        expect(
+          () => transpiler.transformSync(source),
+          `${spec.kind}/${spec.runtime}: ${file} must parse cleanly`,
+        ).not.toThrow();
+      }
+      if (spec.kind === "console") {
+        const html = await Bun.file(
+          path.join(root, `packages/${spec.name}/index.html`),
+        ).text();
+        expect(html).toContain(
+          `<title>Bob's "Notes" &amp; &lt;Ops&gt;</title>`,
+        );
+      }
+    }
+  });
+});
+
+describe("scaffoldService — Rust runtime (--runtime rust)", () => {
+  test("Rust console satisfies rust-client stack rules, Clippy deny lints, sccache Dockerfile, and conformance", async () => {
+    const root = await fixtureTree();
+    await scaffoldService(root, RUST_CONSOLE);
+    const base = "packages/fixture-rust-console";
+    const read = async (file: string) =>
+      Bun.file(path.join(root, base, file)).text();
+
+    const cargo = await read("Cargo.toml");
+    expect(cargo).toContain('edition = "2024"');
+    expect(cargo).toContain('unsafe_code = "deny"');
+    expect(cargo).toContain('unwrap_used = "deny"');
+    expect(cargo).toContain('expect_used = "deny"');
+    expect(cargo).toContain('panic = "deny"');
+
+    const mainRs = await read("src/main.rs");
+    expect(mainRs).toContain("--smoke");
+    expect(mainRs).toContain('"/healthz"');
+    expect(mainRs).toContain('"/readyz"');
+    expect(mainRs).toContain('"/metrics"');
+
+    const dockerfile = await read("Dockerfile");
+    expect(dockerfile).toContain("sccache");
+    expect(dockerfile).toContain("debian:trixie-slim");
+    expect(dockerfile).toContain("/usr/local/bin/fixture-rust-console --smoke");
+
+    const ciTests = await read("ci-tests.json");
+    expect(ciTests).toContain('"runner": "cargo"');
+    expect(await read("turbo.json")).toContain('"!target/**"');
+
+    const smokeScript = await Bun.file(
+      path.join(root, "ci/scripts/images/smoke-app-in-image.ts"),
+    ).text();
+    expect(smokeScript).toContain(
+      'command: "/usr/local/bin/fixture-rust-console --smoke"',
+    );
+
+    const rulesText = await Bun.file(
+      path.join(root, "scripts/checks/console-stack-rules.ts"),
+    ).text();
+    expect(rulesText).toContain('id: "fixture-rust-console"');
+    expect(rulesText).toContain('kind: "rust-client"');
+
+    await assertConsoleStackClean(root, base, {
+      id: "fixture-rust-console",
+      label: "Fixture rust console",
+      kind: "rust-client",
+    });
+
+    expect(await conformanceProblems(path.join(root, base, "client"))).toEqual(
+      [],
+    );
+  });
+});
+
+describe("activateService — mechanical activation round-trip", () => {
+  test("activates a prepared service and passes error-reporting inventory + revision bumping", async () => {
+    const root = await fixtureTree();
+    await scaffoldService(root, CONSOLE);
+
+    const result = await activateService(
+      root,
+      CONSOLE.name,
+      formatGeneratedFile,
+    );
+    expect(result.host).toBe("fixture-console");
+    expect(result.files).toEqual(
+      expect.arrayContaining([
+        "packages/homelab/src/cdk8s/src/resources/fixture-console/index.ts",
+        "packages/ops-model/catalog-document.json",
+        "packages/ops-model/services.json",
+        "packages/homelab/src/platform-model.json",
+        "scripts/checks/service-registration-exemptions.json",
+        "scripts/checks/error-reporting-inventory.json",
+        "packages/delivery/registrations/ordinary/fixture-console/environment.json",
+        "packages/delivery/registrations/ordinary/fixture-console/pipeline.json",
+      ]),
+    );
+
+    const resource = await Bun.file(
+      path.join(
+        root,
+        "packages/homelab/src/cdk8s/src/resources/fixture-console/index.ts",
+      ),
+    ).text();
+    expect(resource).toContain("export const FIXTURE_CONSOLE_ACTIVE = true;");
+    expect(resource).toContain('host: tailnetService("fixture-console")');
+    expect(resource).toContain('from "homelab/src/platform-model.ts"');
+
+    const platformModel = z
+      .object({
+        tailnetServices: z.array(z.looseObject({ host: z.string() })),
+      })
+      .parse(
+        await Bun.file(
+          path.join(root, "packages/homelab/src/platform-model.json"),
+        ).json(),
+      );
+    expect(
+      platformModel.tailnetServices.some((s) => s.host === "fixture-console"),
+    ).toBe(true);
+
+    const exemptions = z
+      .object({ chartsWithoutRecipe: z.record(z.string(), z.string()) })
+      .parse(
+        await Bun.file(
+          path.join(
+            root,
+            "scripts/checks/service-registration-exemptions.json",
+          ),
+        ).json(),
+      );
+    expect(exemptions.chartsWithoutRecipe["fixture-console"]).toBeUndefined();
+
+    // Error-reporting inventory check: activated service has 0 errors and 0 gaps!
+    const catalogRaw = z
+      .object({
+        services: z.array(
+          z.object({
+            id: z.string(),
+            lifecycle: z.string(),
+            components: z.array(
+              z.object({ name: z.string(), producer: z.string() }),
+            ),
+          }),
+        ),
+        environments: z.array(z.object({ id: z.string() })),
+      })
+      .parse(
+        await Bun.file(
+          path.join(root, "packages/ops-model/catalog-document.json"),
+        ).json(),
+      );
+    const inventoryRaw = z
+      .record(z.string(), z.unknown())
+      .parse(
+        await Bun.file(
+          path.join(root, "scripts/checks/error-reporting-inventory.json"),
+        ).json(),
+      );
+    expect(hostedFirstPartyServices(catalogRaw)).toContain("fixture-console");
+    const entry = z
+      .strictObject({
+        kind: z.literal("components"),
+        components: z.record(
+          z.string(),
+          z.strictObject({
+            kind: z.literal("project"),
+            project: z.string(),
+            source: z.string(),
+          }),
+        ),
+      })
+      .parse(inventoryRaw["fixture-console"]);
+    const findings = inventoryFindings(
+      ["fixture-console"],
+      { "fixture-console": entry },
+      new Set(["fixture-console"]),
+      (source) => source === "packages/fixture-console/src/observability.ts",
+    );
+    expect(findings).toEqual({ errors: [], gaps: [] });
+
+    // Edge insertion + missing edge parser + immutable v2 revision bumping.
+    const catalogText = await Bun.file(
+      path.join(root, "packages/ops-model/catalog-document.json"),
+    ).text();
+    const parsedEdges = parseMissingEdgesFromCatalogOutput(
+      'missing edge: { dependent: "fixture-console/prod", prerequisite: "argocd/prod", rule: "any-accepted" }',
+    );
+    expect(parsedEdges).toEqual([
+      {
+        dependent: "fixture-console/prod",
+        prerequisite: "argocd/prod",
+        rule: "any-accepted",
+      },
+    ]);
+    const withEdge = addCatalogEdges(catalogText, parsedEdges);
+    expect(withEdge.added).toBe(1);
+    expect(addCatalogEdges(withEdge.text, parsedEdges).added).toBe(0);
+
+    const bumped = bumpRevisionIdsForV2Paths(withEdge.text, [
+      "packages/delivery/registrations/v2/fixture-console/prod/configuration.json",
+    ]);
+    expect(bumped.bumped).toEqual([
+      "fixture-console/prod/1 -> fixture-console/prod/2",
+    ]);
+  });
+});
+
 describe("scaffoldService collisions and pre-provisioned images", () => {
   test("refuses existing services and images already registered elsewhere", async () => {
     const root = await fixtureTree();
     await scaffoldService(root, WEB);
     const catalog = path.join(root, "packages/ops-model/catalog-document.json");
     const before = await Bun.file(catalog).text();
-    await expect(scaffoldService(root, WEB)).rejects.toThrow(
-      "packages/fixture-notes/package.json already exists",
-    );
+    await expect(scaffoldService(root, WEB)).rejects.toThrow("already exists");
 
-    // An image the registry already names for another service or as public is refused.
     await expect(
       scaffoldService(root, {
         ...WORKER,
@@ -350,7 +880,7 @@ describe("scaffoldService collisions and pre-provisioned images", () => {
       (text) => {
         const parsed = RegistryDoc.parse(JSON.parse(text));
         parsed.images.push({ name: WEB.name, visibility: "private" });
-        return JSON.stringify(parsed, null, 2);
+        return JSON.stringify(parsed, undefined, 2);
       },
     );
     await rewrite(
@@ -359,7 +889,7 @@ describe("scaffoldService collisions and pre-provisioned images", () => {
       (text) => {
         const parsed = ExemptionsDoc.parse(JSON.parse(text));
         parsed.pendingPrivateImages[WEB.name] = "pre-provisioned";
-        return JSON.stringify(parsed, null, 2);
+        return JSON.stringify(parsed, undefined, 2);
       },
     );
     expect(await checklist(preprovRoot)).toBe("");
@@ -377,132 +907,36 @@ describe("scaffoldService collisions and pre-provisioned images", () => {
   });
 });
 
-describe("scaffoldService with --console", () => {
-  test("a --console service is registered and carries the console stack", async () => {
-    const root = await fixtureTree();
-    const files = await scaffoldService(root, CONSOLE);
-    const inputs = await loadRegistrationInputs(root);
-    expect(formatChecklist(registrationFindings(inputs))).toBe("");
-
-    const base = "packages/fixture-console";
-    expect(files).toEqual(
-      expect.arrayContaining([
-        `${base}/package.json`,
-        `${base}/prisma/schema.prisma`,
-        `${base}/prisma.config.ts`,
-        `${base}/index.html`,
-        `${base}/vite.config.ts`,
-        `${base}/src/router.ts`,
-        `${base}/src/db.ts`,
-        `${base}/src/server.ts`,
-        `${base}/src/server.test.ts`,
-        `${base}/src/client/main.tsx`,
-        `${base}/src/client/routes.tsx`,
-        `${base}/src/client/routes.test.tsx`,
-        `${base}/src/client/trpc.ts`,
-      ]),
-    );
-    const read = async (file: string) =>
-      Bun.file(path.join(root, base, file)).text();
-
-    const server = await read("src/server.ts");
-    expect(server).toContain("new Hono()");
-    expect(server).toContain('"/healthz"');
-    expect(server).toContain("fetchRequestHandler");
-    expect(await read("src/router.ts")).toContain("initTRPC.create()");
-    expect(await read("prisma/schema.prisma")).toContain(
-      'provider = "postgresql"',
-    );
-    const routes = await read("src/client/routes.tsx");
-    expect(routes).toContain("createRootRoute");
-    expect(routes).toContain("validateSearch");
-    expect(routes).toContain("ShellFrame");
-    expect(routes).toContain("HeaderBar");
-    expect(routes).toContain("eslint-disable-next-line");
-    expect(routes).toContain("interface Register");
-    expect(await read("src/client/trpc.ts")).toContain(
-      "createTRPCContext<AppRouter>()",
-    );
-    // The console's image builds the client, which imports console-ui.
-    expect(await read("Dockerfile")).toContain("packages/console-ui");
-  });
-
-  test("every generated source file is oxfmt-formatted", async () => {
-    const root = await fixtureTree();
-    const files = await scaffoldService(root, CONSOLE);
-    const sources = files.filter(
-      (file) =>
-        file.startsWith("packages/fixture-console/") &&
-        /\.(?:tsx?|json|html)$/u.test(file),
-    );
-    expect(sources.length).toBeGreaterThan(10);
-    for (const file of sources) {
-      const configured = path.join(REPOSITORY_ROOT, file);
-      const text = await Bun.file(path.join(root, file)).text();
-      const result = await format(configured, text, {
-        printWidth: 80,
-        sortPackageJson: false,
-      });
-      expect(result.errors, file).toEqual([]);
-      expect(result.code, file).toBe(text);
-    }
-  });
-
-  test("a --console service's package.json meets the stack check", async () => {
-    const root = await fixtureTree();
-    await scaffoldService(root, CONSOLE);
-    const manifest = z
-      .object({
-        name: z.string(),
-        dependencies: z.record(z.string(), z.string()),
-        devDependencies: z.record(z.string(), z.string()),
-      })
-      .parse(
-        await Bun.file(
-          path.join(root, "packages/fixture-console/package.json"),
-        ).json(),
-      );
-    const rootManifest = z
-      .object({ catalog: z.record(z.string(), z.string()) })
-      .parse(await Bun.file(path.join(REPOSITORY_ROOT, "package.json")).json());
-    const deviations = deviationsFor(
-      { id: "fixture", label: "Fixture", directory: "x", kind: "typescript" },
-      manifest,
-      new Map(Object.entries(rootManifest.catalog)),
-    );
-    expect(deviations).toEqual([]);
-  });
-
-  test("a plain web service stays a health-only server", async () => {
-    const root = await fixtureTree();
-    await scaffoldService(root, WEB);
-    const server = await Bun.file(
-      path.join(root, "packages/fixture-notes/src/server.ts"),
-    ).text();
-    expect(server).toContain("Bun.serve({ port, hostname, fetch: handle })");
+describe("parseCliCommand and parseServiceOptions", () => {
+  test("parses module, console, web, worker, rust, legacy --console, and --activate", () => {
     expect(
-      await Bun.file(
-        path.join(root, "packages/fixture-notes/src/router.ts"),
-      ).exists(),
-    ).toBe(false);
-  });
-});
+      parseServiceOptions(["--name", "runbooks", "--kind", "module"]),
+    ).toMatchObject({
+      name: "runbooks",
+      kind: "module",
+      runtime: "bun",
+      database: "none",
+      flags: false,
+      errors: false,
+      otel: false,
+    });
 
-describe("parseServiceOptions", () => {
-  test("reads a web service and a worker", () => {
     expect(
       parseServiceOptions(
         "--name fixture-notes --kind web --port 7400 --host notes".split(" "),
       ),
-    ).toEqual({ ...WEB, host: "notes" });
-    expect(
-      parseServiceOptions(
-        "--name fixture-worker --kind worker --port 7401".split(" "),
-      ),
-    ).toEqual(WORKER);
-  });
+    ).toMatchObject({
+      name: "fixture-notes",
+      kind: "web",
+      runtime: "bun",
+      port: 7400,
+      smokePort: 17_400,
+      host: "notes",
+      flags: true,
+      errors: true,
+      otel: true,
+    });
 
-  test("reads --console for a web service", () => {
     expect(
       parseServiceOptions([
         "--name=fixture-console",
@@ -513,18 +947,48 @@ describe("parseServiceOptions", () => {
         "--console",
       ]),
     ).toEqual(CONSOLE);
+
+    expect(
+      parseServiceOptions([
+        "--name",
+        "blob-ui",
+        "--kind",
+        "console",
+        "--runtime",
+        "rust",
+        "--port",
+        "7492",
+        "--host",
+        "blob-ui",
+      ]),
+    ).toMatchObject({
+      name: "blob-ui",
+      kind: "console",
+      runtime: "rust",
+      database: "none",
+    });
+
+    expect(
+      parseCliCommand(["--activate", "fixture-notes", "--dry-run"]),
+    ).toEqual({
+      action: "activate",
+      name: "fixture-notes",
+      dryRun: true,
+      json: false,
+    });
   });
 
   test.each([
     ["--name notes --kind worker --port 7400 --console", "--console applies"],
+    ["--name runbooks --kind module --runtime rust", "require runtime bun"],
     ["--kind web --port 7400 --host notes", "--name is required"],
     ["--name Bad_Name --kind web --port 7400 --host notes", "kebab-name"],
-    ["--name notes --kind job --port 7400", "--kind must be web or worker"],
-    ["--name notes --kind web --port 80 --host notes", "--port must be"],
-    ["--name notes --kind web --port 60000 --host notes", "--port must be"],
-    ["--name notes --kind web --port 7400", "--host is required"],
+    ["--name notes --kind job --port 7400", "--kind must be"],
+    ["--name notes --kind web --port 80 --host notes", "1024"],
+    ["--name notes --kind web --port 60000 --host notes", "55535"],
+    ["--name notes --kind web --port 7400", "host"],
     ["--name notes --kind worker --port 7400 --host notes", "no ingress"],
-    ["--name notes --kind web --port 7400 --host Notes.example", "--host must"],
+    ["--name notes --kind web --port 7400 --host Notes.example", "host"],
   ])("rejects %s", (argv, message) => {
     expect(() => parseServiceOptions(argv.split(" "))).toThrow(message);
   });

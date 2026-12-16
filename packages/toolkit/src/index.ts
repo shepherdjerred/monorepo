@@ -71,6 +71,7 @@ Monorepo workflows:
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
   deployed [SELECTOR]          Trace a commit or service to the live homelab
   deploy <COMMAND>            Select, promote, approve, and inspect releases
+  service <new|activate>      Scaffold a Hub module or hosted service, or activate a prepared one
   screenshot <PKG> [ROUTE]     Start a site and capture a browser screenshot
   screenshot-server <PKG>      Start a site without browser credentials
   alerts <list|show>           Query the durable alert ledger
@@ -185,6 +186,11 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
   [
     "deploy",
     () => import("./handlers/deploy.ts").then((m) => m.handleDeployCommand),
+  ],
+  [
+    "service",
+    () =>
+      import("./handlers/service/index.ts").then((m) => m.handleServiceCommand),
   ],
   [
     "alerts",
