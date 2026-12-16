@@ -5,6 +5,8 @@
     "application-secrets": { "mode": "validate-only", "prerequisites": [] },
     "anthropic": { "mode": "reviewed-plan", "prerequisites": [] },
     "anthropic-federation": { "mode": "operator-only", "prerequisites": [] },
+    "apple": { "mode": "operator-only", "prerequisites": [] },
+    "apple-portal": { "mode": "operator-only", "prerequisites": [] },
     "argocd": { "mode": "operator-only", "prerequisites": [] },
     "arr": { "mode": "automatic", "prerequisites": ["tofu:tailscale"] },
     "asuswrt": { "mode": "operator-only", "prerequisites": [] },

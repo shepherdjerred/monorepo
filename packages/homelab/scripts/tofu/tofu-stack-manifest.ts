@@ -94,6 +94,43 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       },
     ],
   },
+  // Operator-applied only (local Go provider backed by pinned asc CLI). Uses
+  // the App Store Connect .p8 API key — zero 2FA, so read-only plans can run
+  // unattended via 1Password service account.
+  apple: {
+    externalFiles: [],
+    localProvider: "shepherdjerred/apple",
+    encrypted: true,
+    operatorOnly: true,
+    credentials: [
+      { source: "ASC_ISSUER_ID", target: "TF_VAR_asc_issuer_id" },
+      { source: "ASC_KEY_ID", target: "TF_VAR_asc_key_id" },
+      { source: "ASC_PRIVATE_KEY", target: "TF_VAR_asc_private_key" },
+      {
+        source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+        target: "TF_VAR_tofu_state_encryption_passphrase",
+      },
+    ],
+  },
+  // Operator-applied only. Uses an interactive 2FA Apple Account web session
+  // cached by `asc web auth login` (plus optional CLOUDKIT_MANAGEMENT_TOKEN).
+  "apple-portal": {
+    externalFiles: [],
+    localProvider: "shepherdjerred/apple",
+    encrypted: true,
+    operatorOnly: true,
+    credentials: [
+      { source: "ASC_WEB_APPLE_ID", target: "TF_VAR_apple_id" },
+      {
+        source: "XCODE_CLOUD_WEBHOOK_TOKEN",
+        target: "TF_VAR_xcode_cloud_webhook_token",
+      },
+      {
+        source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+        target: "TF_VAR_tofu_state_encryption_passphrase",
+      },
+    ],
+  },
   // The tofu-argocd account's token, never the operator's own ARGOCD_AUTH_TOKEN:
   // that account can only read and issue tokens for the accounts this stack
   // mints. Operator-run until Delivery Jobs have a 1Password write path.

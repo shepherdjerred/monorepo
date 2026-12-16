@@ -1,0 +1,247 @@
+{
+  "check": {
+    "provisioning_profiles_active": {
+      "assert": {
+        "condition": "${length([for p in data.apple_profiles.profiles.profiles : p if p.profile_state != \"ACTIVE\"]) == 0}",
+        "error_message": "One or more Apple provisioning profiles are INVALID or expired. Regenerate affected profiles before the next signed build."
+      }
+    },
+    "signing_certificates_not_expiring_soon": {
+      "assert": {
+        "condition": "${length([for c in data.apple_certificates.certificates.certificates : c if c.days_until_expiry > 0 && c.days_until_expiry < 30]) == 0}",
+        "error_message": "One or more Apple signing certificates expire in under 30 days. Rotate them in Apple Developer Portal / Xcode."
+      }
+    }
+  },
+  "data": {
+    "apple_certificates": { "certificates": {} },
+    "apple_devices": { "devices": {} },
+    "apple_profiles": { "profiles": {} }
+  },
+  "import": [
+    { "id": "4Z4R945939", "to": "apple_bundle_id.facet_ios" },
+    {
+      "id": "4Z4R945939/APP_GROUPS",
+      "to": "apple_bundle_id_capability.facet_ios_app_groups"
+    },
+    { "id": "XQMCH8AU4V", "to": "apple_bundle_id.facet_ios_widget" },
+    {
+      "id": "XQMCH8AU4V/APP_GROUPS",
+      "to": "apple_bundle_id_capability.facet_ios_widget_app_groups"
+    },
+    { "id": "X8483B33DP", "to": "apple_bundle_id.facet_ios_share_extension" },
+    {
+      "id": "X8483B33DP/APP_GROUPS",
+      "to": "apple_bundle_id_capability.facet_ios_share_extension_app_groups"
+    },
+    { "id": "NFCP87KM4P", "to": "apple_bundle_id.facet_watch" },
+    {
+      "id": "NFCP87KM4P/APP_GROUPS",
+      "to": "apple_bundle_id_capability.facet_watch_app_groups"
+    },
+    { "id": "NSY6YUG5SN", "to": "apple_bundle_id.facet_watch_widgets" },
+    {
+      "id": "NSY6YUG5SN/APP_GROUPS",
+      "to": "apple_bundle_id_capability.facet_watch_widgets_app_groups"
+    },
+    { "id": "CU5U2GN3KC", "to": "apple_bundle_id.hkctl" },
+    {
+      "id": "CU5U2GN3KC/HOMEKIT",
+      "to": "apple_bundle_id_capability.hkctl_homekit"
+    },
+    { "id": "6761585663/en-US", "to": "apple_app_metadata.facet_ios_metadata" },
+    {
+      "id": "6761585663/2396b443-4959-429a-afa9-3536dc7c0280",
+      "to": "apple_beta_group.facet_ios_development"
+    }
+  ],
+  "output": {
+    "certificate_count": {
+      "description": "Number of active signing certificates on the team.",
+      "value": "${length(data.apple_certificates.certificates.certificates)}"
+    },
+    "device_count": {
+      "description": "Number of registered Apple test devices on the team.",
+      "value": "${length(data.apple_devices.devices.devices)}"
+    },
+    "profile_count": {
+      "description": "Number of provisioning profiles on the team.",
+      "value": "${length(data.apple_profiles.profiles.profiles)}"
+    }
+  },
+  "provider": {
+    "apple": [
+      {
+        "auth_mode": "api_key",
+        "issuer_id": "${var.asc_issuer_id}",
+        "key_id": "${var.asc_key_id}",
+        "private_key": "${var.asc_private_key}",
+        "team_id": "63ZAG7X889"
+      }
+    ]
+  },
+  "resource": {
+    "apple_app_metadata": {
+      "facet_ios_metadata": {
+        "app_id": "6761585663",
+        "lifecycle": { "prevent_destroy": true },
+        "locale": "en-US",
+        "primary_locale": "en-US"
+      }
+    },
+    "apple_beta_group": {
+      "facet_ios_development": {
+        "app_id": "6761585663",
+        "feedback_enabled": true,
+        "has_access_to_all_builds": true,
+        "is_internal_group": true,
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Development",
+        "public_link_enabled": false,
+        "public_link_limit": 0,
+        "public_link_limit_enabled": false
+      }
+    },
+    "apple_bundle_id": {
+      "brim_quotabar": {
+        "identifier": "com.sjerred.QuotaBar",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Brim QuotaBar",
+        "platform": "UNIVERSAL"
+      },
+      "facet_ios": {
+        "identifier": "org.reactjs.native.example.TasksForObsidian",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "TasksForObsidian created by Xcode Cloud",
+        "platform": "UNIVERSAL"
+      },
+      "facet_ios_share_extension": {
+        "identifier": "org.reactjs.native.example.TasksForObsidian.ShareExtension",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "TasksForObsidian ShareExtension",
+        "platform": "UNIVERSAL"
+      },
+      "facet_ios_widget": {
+        "identifier": "org.reactjs.native.example.TasksForObsidian.TasksWidget",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "TasksForObsidian TasksWidget",
+        "platform": "UNIVERSAL"
+      },
+      "facet_macos": {
+        "identifier": "red.sjer.tasknotes.mac",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Facet macOS",
+        "platform": "UNIVERSAL"
+      },
+      "facet_watch": {
+        "identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "TasksForObsidian FacetWatch",
+        "platform": "UNIVERSAL"
+      },
+      "facet_watch_widgets": {
+        "identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "TasksForObsidian FacetWatchWidgets",
+        "platform": "UNIVERSAL"
+      },
+      "hkctl": {
+        "identifier": "red.sjer.hkctl",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "XC red sjer hkctl",
+        "platform": "UNIVERSAL"
+      },
+      "machine_vitals": {
+        "identifier": "red.sjer.machine-vitals",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Machine Vitals",
+        "platform": "UNIVERSAL"
+      }
+    },
+    "apple_bundle_id_capability": {
+      "facet_ios_app_groups": {
+        "bundle_id": "${apple_bundle_id.facet_ios.id}",
+        "capability_type": "APP_GROUPS"
+      },
+      "facet_ios_share_extension_app_groups": {
+        "bundle_id": "${apple_bundle_id.facet_ios_share_extension.id}",
+        "capability_type": "APP_GROUPS"
+      },
+      "facet_ios_widget_app_groups": {
+        "bundle_id": "${apple_bundle_id.facet_ios_widget.id}",
+        "capability_type": "APP_GROUPS"
+      },
+      "facet_watch_app_groups": {
+        "bundle_id": "${apple_bundle_id.facet_watch.id}",
+        "capability_type": "APP_GROUPS"
+      },
+      "facet_watch_widgets_app_groups": {
+        "bundle_id": "${apple_bundle_id.facet_watch_widgets.id}",
+        "capability_type": "APP_GROUPS"
+      },
+      "hkctl_homekit": {
+        "bundle_id": "${apple_bundle_id.hkctl.id}",
+        "capability_type": "HOMEKIT"
+      }
+    }
+  },
+  "terraform": {
+    "backend": {
+      "s3": {
+        "bucket": "homelab-tofu-state",
+        "endpoints": { "s3": "https://seaweedfs-s3.tailnet-1a49.ts.net" },
+        "key": "apple/terraform.tfstate",
+        "region": "auto",
+        "skip_credentials_validation": true,
+        "skip_metadata_api_check": true,
+        "skip_region_validation": true,
+        "skip_requesting_account_id": true,
+        "skip_s3_checksum": true,
+        "use_lockfile": true,
+        "use_path_style": true
+      }
+    },
+    "encryption": {
+      "key_provider": {
+        "pbkdf2": {
+          "state": { "passphrase": "${var.tofu_state_encryption_passphrase}" }
+        }
+      },
+      "method": {
+        "aes_gcm": { "encrypted": { "keys": "${key_provider.pbkdf2.state}" } }
+      },
+      "plan": { "enforced": true, "method": "method.aes_gcm.encrypted" },
+      "state": { "enforced": true, "method": "method.aes_gcm.encrypted" }
+    },
+    "required_providers": {
+      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" }
+    },
+    "required_version": ">= 1.11.0"
+  },
+  "variable": {
+    "asc_issuer_id": {
+      "description": "App Store Connect API Key Issuer ID. Set via TF_VAR_asc_issuer_id.",
+      "type": "string"
+    },
+    "asc_key_id": {
+      "description": "App Store Connect API Key ID. Set via TF_VAR_asc_key_id.",
+      "type": "string"
+    },
+    "asc_private_key": {
+      "description": "App Store Connect .p8 private key PEM contents. Set via TF_VAR_asc_private_key.",
+      "sensitive": true,
+      "type": "string"
+    },
+    "tofu_state_encryption_passphrase": {
+      "description": "Passphrase for client-side AES-GCM encryption of the apple OpenTofu state and saved plans.",
+      "sensitive": true,
+      "type": "string",
+      "validation": [
+        {
+          "condition": "${(length(var.tofu_state_encryption_passphrase) >= 16)}",
+          "error_message": "tofu_state_encryption_passphrase must be at least 16 characters."
+        }
+      ]
+    }
+  }
+}

@@ -4,6 +4,8 @@ import { OPENTOFU_TARGET_VERSION } from "#src/homelab-stack.ts";
 import type { HomelabStack } from "#src/homelab-stack.ts";
 import { AnthropicFederationStack } from "#src/stacks/anthropic-federation.ts";
 import { AnthropicStack } from "#src/stacks/anthropic.ts";
+import { ApplePortalStack } from "#src/stacks/apple-portal.ts";
+import { AppleStack } from "#src/stacks/apple.ts";
 import { ApplicationSecretsStack } from "#src/stacks/application-secrets.ts";
 import { ArgocdStack } from "#src/stacks/argocd.ts";
 import { ArrStack } from "#src/stacks/arr.ts";
@@ -28,6 +30,8 @@ import { TailscaleStack } from "#src/stacks/tailscale.ts";
 export const SYNTHESIZED_STACKS = [
   "anthropic",
   "anthropic-federation",
+  "apple",
+  "apple-portal",
   "application-secrets",
   "argocd",
   "arr",
@@ -51,6 +55,8 @@ const STACKS: Record<SynthesizedStack, new (scope: Construct) => HomelabStack> =
   {
     anthropic: AnthropicStack,
     "anthropic-federation": AnthropicFederationStack,
+    apple: AppleStack,
+    "apple-portal": ApplePortalStack,
     "application-secrets": ApplicationSecretsStack,
     argocd: ArgocdStack,
     arr: ArrStack,

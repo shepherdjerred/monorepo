@@ -12,6 +12,8 @@ and handoff previews support review without CI vault-write access.
 
 ```text
 tofu/
+├── apple/               # Official App Store Connect API (.p8, local-run only)
+├── apple-portal/        # Interactive 2FA Apple Developer Portal, CloudKit & Xcode Cloud (local-run only)
 ├── application-secrets/ # Application credential adoption (validate-only)
 ├── argocd/              # Scoped ArgoCD account tokens, stored in 1Password
 ├── arr/                 # Radarr/Sonarr/Prowlarr config, imported from the live instances
@@ -37,7 +39,7 @@ in its TypeScript source and holds them in `main.tf.json`.
 
 ### Stacks synthesized from TypeScript
 
-`anthropic`, `anthropic-federation`, `application-secrets`, `argocd`, `asuswrt`, `arr`, `backblaze`, `cloudflare`, `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `github`, `google`, `openai`, `seaweedfs` and `tailscale` have no root `.tf` files.
+`anthropic`, `anthropic-federation`, `apple`, `apple-portal`, `application-secrets`, `argocd`, `asuswrt`, `arr`, `backblaze`, `cloudflare`, `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `github`, `google`, `openai`, `seaweedfs` and `tailscale` have no root `.tf` files.
 Their configuration is
 `main.tf.json`, synthesized by the [CDK Terrain](https://cdktn.io/docs) app in
 [`packages/homelab-cdktn`](../../../homelab-cdktn) and committed next to the stack's `.terraform.lock.hcl`.
@@ -98,6 +100,8 @@ To add a stack, follow `packages/homelab-cdktn/README.md`.
   - `cloudflare` — `CLOUDFLARE_API_TOKEN`, `TF_VAR_cloudflare_account_id`
   - `github` — `TF_VAR_github_token` (fine-grained PAT, classic PAT, or GitHub App token)
   - `tailscale` — `TAILSCALE_OAUTH_CLIENT_ID` / `TAILSCALE_OAUTH_CLIENT_SECRET` (scope `acl`)
+  - `apple` — `ASC_ISSUER_ID`, `ASC_KEY_ID`, `ASC_PRIVATE_KEY`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE` (`apple.env`; unattended `.p8` key, zero 2FA)
+  - `apple-portal` — `ASC_WEB_APPLE_ID` (cached `asc web auth login` 2FA session), `XCODE_CLOUD_WEBHOOK_TOKEN`, optional `TF_VAR_cloudkit_management_token`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE` (`apple-portal.env`)
   - `argocd` — the `tofu-argocd` account's token as `TOFU_ARGOCD_AUTH_TOKEN` (`argocd.env`) plus `OP_SERVICE_ACCOUNT_TOKEN` for 1Password item writes
   - `dockerhub` — `DOCKERHUB_USERNAME`, the repository-management PAT `DOCKERHUB_MANAGEMENT_TOKEN`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `arr` — Radarr/Sonarr/Prowlarr API credentials (see `packages/homelab-cdktn/src/stacks/arr.ts`)
@@ -622,6 +626,10 @@ stays operator-run until Delivery Jobs have a 1Password write path. Delivery
 consumes its token separately from its API machine credentials so OpenTofu
 remains the token lifecycle owner.
 
+### Apple (`apple` and `apple-portal`)
+
+Apple Developer Team `63ZAG7X889` resources for all five monorepo Apple apps (`tasks-for-obsidian`, `tasknotes-macos`, `macos-ai-subscription-tracker`, `hkctl`, `macos-machine-vitals`), synthesized from [`packages/homelab/src/apple-apps.json`](../apple-apps.json) through the in-repo [`terraform-provider-apple`](../../../terraform-provider-apple/) backed by the `.mise.toml`-pinned `asc` CLI. Split into unattended `.p8` API resources (`apple/README.md`) and interactive 2FA Developer Portal, CloudKit, and Xcode Cloud resources (`apple-portal/README.md`).
+
 ### Asus routers
 
 The RT-AX88U Pro router and the RT-AX88U / RT-BE86U access points — system settings, DHCP static leases, port forwards, and wireless networks — through the in-repo [`terraform-provider-asuswrt`](../../../terraform-provider-asuswrt/), installed via a local filesystem mirror. Local-run only; see [`asuswrt/README.md`](asuswrt/README.md) for the device table, the import flow, and the wireless write-path caveats.
@@ -647,7 +655,7 @@ To import existing Cloudflare records into state, use [`cf-terraforming`](https:
 
 State is stored in a self-hosted SeaweedFS S3 bucket
 (`homelab-tofu-state`), split by module. The `anthropic`,
-`anthropic-federation`, `application-secrets`, `backblaze`,
+`anthropic-federation`, `apple`, `apple-portal`, `application-secrets`, `backblaze`,
 `cloudflare-tokens`, `discord`, `dockerhub`, `dockerhub-tokens`, `google`,
 and `openai` states enforce client-side AES-GCM encryption for
 state and saved plans, with no plaintext fallback.
