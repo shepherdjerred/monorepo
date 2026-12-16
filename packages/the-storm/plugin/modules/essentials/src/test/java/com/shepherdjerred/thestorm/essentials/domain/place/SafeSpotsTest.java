@@ -131,6 +131,76 @@ final class SafeSpotsTest {
   }
 
   @Test
+  void findPrefersAdjacentTunnelOverHighCavernInOriginalColumn() {
+    var nether = new HeightRange(0, 128);
+    // Original column (0, *, 0): lava at y=15, solid netherrack y=16..97, open cavern above y=97.
+    // Adjacent column (1, *, 0): dry strip-mine tunnel with floor at y=14 and open air y=15..16.
+    var overrides =
+        Map.of(
+            new BlockPos(0, 15, 0), Ground.HAZARD,
+            new BlockPos(1, 15, 0), Ground.OPEN,
+            new BlockPos(1, 16, 0), Ground.OPEN);
+    SafeSpots.BlockView tunnel =
+        (x, y, z) ->
+            overrides.getOrDefault(new BlockPos(x, y, z), y <= 97 ? Ground.FLOOR : Ground.OPEN);
+
+    assertThat(SafeSpots.find(tunnel, nether, new BlockPos(0, 15, 0)))
+        .contains(new BlockPos(1, 15, 0));
+  }
+
+  @Test
+  void findPrefersNearbyShoreOverHighOverhangingCeiling() {
+    var nether = new HeightRange(0, 128);
+    // Lava ocean up to y=31, overhanging ceiling safe at y=72, shore 5 blocks away at (5, 32, 0).
+    SafeSpots.BlockView lavaSea =
+        (x, y, z) -> {
+          if (x == 5 && z == 0 && y == 31) return Ground.FLOOR;
+          if (y <= 31) return Ground.HAZARD;
+          if (y == 71) return Ground.FLOOR;
+          return Ground.OPEN;
+        };
+
+    assertThat(SafeSpots.find(lavaSea, nether, new BlockPos(0, 32, 0)))
+        .contains(new BlockPos(5, 32, 0));
+  }
+
+  @Test
+  void findPrefersAdjacentHorizontalSpotOverLargerVerticalJump() {
+    // Original column safe at y=17 (dy=+2, d^2=4); adjacent column safe at y=15 (dx=1, d^2=1).
+    SafeSpots.BlockView view =
+        (x, y, z) -> {
+          if (x == 0 && z == 0) {
+            return y <= 16 ? Ground.FLOOR : Ground.OPEN;
+          }
+          if (x == 1 && z == 0) {
+            return y <= 14 ? Ground.FLOOR : Ground.OPEN;
+          }
+          return Ground.FLOOR;
+        };
+
+    assertThat(SafeSpots.find(view, RANGE, new BlockPos(0, 15, 0)))
+        .contains(new BlockPos(1, 15, 0));
+  }
+
+  @Test
+  void findPrefersOriginalColumnOnExactDistanceTie() {
+    // (0, 16, 0) has d^2=1, horizSq=0; (1, 15, 0) has d^2=1, horizSq=1.
+    SafeSpots.BlockView view =
+        (x, y, z) -> {
+          if (x == 0 && z == 0) {
+            return y <= 15 ? Ground.FLOOR : Ground.OPEN;
+          }
+          if (x == 1 && z == 0) {
+            return y <= 14 ? Ground.FLOOR : Ground.OPEN;
+          }
+          return Ground.FLOOR;
+        };
+
+    assertThat(SafeSpots.find(view, RANGE, new BlockPos(0, 15, 0)))
+        .contains(new BlockPos(0, 16, 0));
+  }
+
+  @Test
   void findNeverSendsAPlayerIntoLavaOrTheVoid() {
     var lavaLake = new Column().fill(50, 63, Ground.HAZARD);
     assertThat(SafeSpots.find(lavaLake, RANGE, at(64))).isEmpty();

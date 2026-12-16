@@ -35,6 +35,9 @@ final class SafeLocations {
           Material.END_PORTAL,
           Material.END_GATEWAY);
 
+  /** Feet y of a player standing on top of the vanilla Nether bedrock roof (y = 127). */
+  private static final int NETHER_ROOF_Y = 128;
+
   private SafeLocations() {}
 
   /** What {@code material} means for a player standing in or on it. */
@@ -49,17 +52,17 @@ final class SafeLocations {
   static boolean isSafe(Location feet) {
     var world = feet.getWorld();
     var at = BlockPos.of(Positions.of(feet));
-    return SafeSpots.isSafe(view(world, at), range(world), at);
+    return SafeSpots.isSafe(view(world, at), range(world, at), at);
   }
 
   /**
-   * {@code target} moved to the nearest safe standing position, preferring its own full-height
-   * column and then nearby columns while keeping its facing.
+   * {@code target} moved to the nearest safe standing position in 3D, staying on the destination's
+   * side of the Nether bedrock roof while keeping its facing.
    */
   static Optional<Location> nearestSafe(Location target) {
     var world = target.getWorld();
     var at = BlockPos.of(Positions.of(target));
-    return SafeSpots.find(view(world, at), range(world), at)
+    return SafeSpots.find(view(world, at), range(world, at), at)
         .map(spot -> {
           var safe = target.clone();
           if (spot.x() != target.getBlockX()) safe.setX(spot.x() + 0.5);
@@ -83,7 +86,16 @@ final class SafeLocations {
     };
   }
 
-  private static HeightRange range(World world) {
-    return new HeightRange(world.getMinHeight(), world.getMaxHeight());
+  private static HeightRange range(World world, BlockPos origin) {
+    var min = world.getMinHeight();
+    var max = world.getMaxHeight();
+    if (world.getEnvironment() == World.Environment.NETHER
+        && NETHER_ROOF_Y > min
+        && NETHER_ROOF_Y < max) {
+      return origin.y() < NETHER_ROOF_Y
+          ? new HeightRange(min, NETHER_ROOF_Y)
+          : new HeightRange(NETHER_ROOF_Y - 1, max);
+    }
+    return new HeightRange(min, max);
   }
 }

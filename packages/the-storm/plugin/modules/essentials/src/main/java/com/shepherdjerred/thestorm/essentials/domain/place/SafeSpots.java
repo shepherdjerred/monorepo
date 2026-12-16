@@ -84,50 +84,128 @@ public final class SafeSpots {
   }
 
   /**
-   * The nearest safe spot in {@code start}'s full-height column, then in nearby columns up to
-   * {@link #HORIZONTAL_SEARCH_DISTANCE} blocks away. Empty if no safe standing space exists.
+   * The nearest safe spot in 3D Euclidean distance within {@link #HORIZONTAL_SEARCH_DISTANCE}
+   * horizontal blocks and {@code range} vertically. Ties prefer staying closer to the original
+   * column, then moving upward over downward, then smaller coordinates. Empty if no safe standing
+   * space exists.
    */
   public static Optional<BlockPos> find(BlockView view, HeightRange range, BlockPos start) {
-    var original = findInColumn(view, range, start);
-    if (original.isPresent()) return original;
-    for (var radius = 1; radius <= HORIZONTAL_SEARCH_DISTANCE; radius++) {
-      var nearby = findInRing(view, range, start, radius);
-      if (nearby.isPresent()) return nearby;
+    if (isSafe(view, range, start)) {
+      return Optional.of(start);
     }
-    return Optional.empty();
+    return new Search(view, range, start).run();
   }
 
-  private static Optional<BlockPos> findInRing(
-      BlockView view, HeightRange range, BlockPos start, int radius) {
-    var best = Optional.<BlockPos>empty();
-    for (var x = start.x() - radius; x <= start.x() + radius; x++) {
-      for (var z = start.z() - radius; z <= start.z() + radius; z++) {
-        if (Math.max(Math.abs(x - start.x()), Math.abs(z - start.z())) != radius) continue;
-        var nearby = findInColumn(view, range, new BlockPos(x, start.y(), z));
-        best = nearerHeight(best, nearby, start);
+  private static final class Search {
+    private final BlockView view;
+    private final HeightRange range;
+    private final BlockPos start;
+    private final int maxReach;
+    private Optional<BlockPos> best = Optional.empty();
+    private long bestDistSq = Long.MAX_VALUE;
+    private long bestHorizSq = Long.MAX_VALUE;
+
+    Search(BlockView view, HeightRange range, BlockPos start) {
+      this.view = view;
+      this.range = range;
+      this.start = start;
+      this.maxReach = verticalReach(range, start);
+    }
+
+    Optional<BlockPos> run() {
+      consider(findInColumn(start.x(), start.z(), maxReach));
+      for (var radius = 1; radius <= HORIZONTAL_SEARCH_DISTANCE; radius++) {
+        if ((long) radius * radius >= bestDistSq) {
+          break;
+        }
+        searchRing(radius);
+      }
+      return best;
+    }
+
+    private void searchRing(int radius) {
+      for (var x = start.x() - radius; x <= start.x() + radius; x++) {
+        for (var z = start.z() - radius; z <= start.z() + radius; z++) {
+          if (Math.max(Math.abs(x - start.x()), Math.abs(z - start.z())) == radius) {
+            checkColumn(x, z);
+          }
+        }
       }
     }
-    return best;
-  }
 
-  private static Optional<BlockPos> nearerHeight(
-      Optional<BlockPos> current, Optional<BlockPos> candidate, BlockPos start) {
-    if (candidate.isEmpty()) return current;
-    if (current.isEmpty()) return candidate;
-    var currentDistance = Math.abs(current.orElseThrow().y() - start.y());
-    var candidateDistance = Math.abs(candidate.orElseThrow().y() - start.y());
-    return candidateDistance < currentDistance ? candidate : current;
-  }
-
-  private static Optional<BlockPos> findInColumn(
-      BlockView view, HeightRange range, BlockPos start) {
-    var distance = Math.max(start.y() - range.min(), range.max() - 1 - start.y());
-    for (var offset = 0; offset <= distance; offset++) {
-      var above = start.up(offset);
-      if (isSafe(view, range, above)) return Optional.of(above);
-      var below = start.up(-offset);
-      if (offset > 0 && isSafe(view, range, below)) return Optional.of(below);
+    private void checkColumn(int x, int z) {
+      var horizSq = horizontalSquared(start, x, z);
+      if (horizSq >= bestDistSq) {
+        return;
+      }
+      var maxDy = maxAllowedDy(bestDistSq, horizSq, maxReach);
+      consider(findInColumn(x, z, maxDy));
     }
-    return Optional.empty();
+
+    private void consider(Optional<BlockPos> candidate) {
+      if (candidate.isEmpty()) {
+        return;
+      }
+      var spot = candidate.orElseThrow();
+      if (best.isEmpty() || isBetter(spot, best.orElseThrow())) {
+        best = candidate;
+        bestDistSq = distanceSquared(start, spot);
+        bestHorizSq = horizontalSquared(start, spot.x(), spot.z());
+      }
+    }
+
+    private boolean isBetter(BlockPos candidate, BlockPos current) {
+      var distSq = distanceSquared(start, candidate);
+      if (distSq != bestDistSq) return distSq < bestDistSq;
+      var horizSq = horizontalSquared(start, candidate.x(), candidate.z());
+      if (horizSq != bestHorizSq) return horizSq < bestHorizSq;
+      var candidateUp = candidate.y() >= start.y();
+      var currentUp = current.y() >= start.y();
+      if (candidateUp != currentUp) return candidateUp;
+      if (candidate.x() != current.x()) return candidate.x() < current.x();
+      return candidate.z() < current.z();
+    }
+
+    private Optional<BlockPos> findInColumn(int x, int z, int maxDy) {
+      var columnStart = new BlockPos(x, start.y(), z);
+      for (var offset = 0; offset <= maxDy; offset++) {
+        var above = columnStart.up(offset);
+        if (isSafe(view, range, above)) return Optional.of(above);
+        if (offset > 0) {
+          var below = columnStart.up(-offset);
+          if (isSafe(view, range, below)) return Optional.of(below);
+        }
+      }
+      return Optional.empty();
+    }
+  }
+
+  private static int verticalReach(HeightRange range, BlockPos start) {
+    var reach =
+        Math.max(
+            Math.abs((long) start.y() - range.min()), Math.abs((long) range.max() - 1 - start.y()));
+    return (int) Math.min(Integer.MAX_VALUE, reach);
+  }
+
+  private static int maxAllowedDy(long bestDistSq, long horizSq, int maxReach) {
+    if (bestDistSq == Long.MAX_VALUE) {
+      return maxReach;
+    }
+    var remaining = bestDistSq - horizSq;
+    if (remaining <= 0) {
+      return 0;
+    }
+    return (int) Math.min(maxReach, (long) Math.sqrt((double) remaining));
+  }
+
+  private static long horizontalSquared(BlockPos start, int x, int z) {
+    var dx = (long) x - start.x();
+    var dz = (long) z - start.z();
+    return dx * dx + dz * dz;
+  }
+
+  private static long distanceSquared(BlockPos start, BlockPos candidate) {
+    var dy = (long) candidate.y() - start.y();
+    return horizontalSquared(start, candidate.x(), candidate.z()) + dy * dy;
   }
 }

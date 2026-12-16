@@ -17,6 +17,7 @@ import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.damage.DamageSource;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 final class GravesPaperTest {
 
@@ -901,6 +903,35 @@ final class GravesPaperTest {
     loadGraveChunk();
 
     assertThat(labels()).hasSize(1);
+  }
+
+  @Test
+  void netherDeathUnderBedrockCeilingNeverPlacesGraveOnRoof() {
+    var nether = new WorldMock(Material.AIR, 0, 256, 0);
+    nether.setName("world_nether");
+    nether.setEnvironment(World.Environment.NETHER);
+    harness.server.addWorld(nether);
+    for (var x = -5; x <= 5; x++) {
+      for (var z = -5; z <= 5; z++) {
+        for (var y = 120; y <= 126; y++) {
+          nether.getBlockAt(x, y, z).setType(Material.NETHERRACK);
+        }
+        nether.getBlockAt(x, 127, z).setType(Material.BEDROCK);
+      }
+    }
+    // Single open spot below the bedrock ceiling at (2, 125, 0), further from (0, 126, 0) than the
+    // roof (0, 128, 0).
+    nether.getBlockAt(2, 125, 0).setType(Material.AIR);
+    var alice = harness.server.addPlayer("Alice");
+    alice.teleport(new Location(nether, 0.5, 126, 0.5));
+    alice.getInventory().setItem(0, new ItemStack(Material.DIAMOND_SWORD));
+
+    alice.setHealth(0);
+    harness.until(() -> harness.graves.ownedBy(alice.getUniqueId()).size() == 1);
+
+    var grave = harness.graves.ownedBy(alice.getUniqueId()).getFirst();
+    assertThat(grave.pos().y()).isLessThan(128);
+    assertThat(grave.pos()).isEqualTo(new GravePos("world_nether", 2, 125, 0));
   }
 
   @Test

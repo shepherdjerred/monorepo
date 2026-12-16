@@ -38,6 +38,9 @@ import org.bukkit.inventory.ItemStack;
  */
 final class GraveDeaths {
 
+  /** Y level on top of the vanilla Nether bedrock roof (y = 127). */
+  private static final int NETHER_ROOF_Y = 128;
+
   private final QolRuntime runtime;
   private final GraveParts parts;
   private final LastSafeSpots safe;
@@ -244,9 +247,21 @@ final class GraveDeaths {
     }
     return parts
         .placement()
-        .find(
-            view(world, owner), new HeightRange(world.getMinHeight(), world.getMaxHeight()), origin)
+        .find(view(world, owner), heightRange(world, origin.y()), origin)
         .map(pos -> world.getBlockAt(pos.x(), pos.y(), pos.z()));
+  }
+
+  static HeightRange heightRange(World world, int originY) {
+    var min = world.getMinHeight();
+    var max = world.getMaxHeight();
+    if (world.getEnvironment() == World.Environment.NETHER
+        && NETHER_ROOF_Y > min
+        && NETHER_ROOF_Y < max) {
+      return originY < NETHER_ROOF_Y
+          ? new HeightRange(min, NETHER_ROOF_Y)
+          : new HeightRange(NETHER_ROOF_Y - 1, max);
+    }
+    return new HeightRange(min, max);
   }
 
   /** Blocks as a grave sees them: taken spots and air the owner may not build in are blocked. */
