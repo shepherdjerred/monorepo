@@ -39,7 +39,7 @@ public final class Claiming {
             new UnclaimedRule(),
             new AdjacentRule(),
             new BufferRule(policy.buffer()),
-            new LimitRule(limits));
+            new LimitRule(limits, policy.limits()));
     this.manageRules = List.of(new ManagerRule(), new OwnClaimRule());
     this.unclaimRules = List.of(new ManagerRule(), new OwnClaimRule(), new ConnectedRemovalRule());
   }

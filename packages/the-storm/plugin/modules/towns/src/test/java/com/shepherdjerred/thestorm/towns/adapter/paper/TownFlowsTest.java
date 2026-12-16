@@ -189,6 +189,57 @@ final class TownFlowsTest extends AegisServer {
   }
 
   @Test
+  void campCapAndGovernorPurchaseGuideTheOwnerToCharter() throws InterruptedException {
+    run(bob, "camp create");
+    awaitLine(bob, "Created your camp.");
+    for (var cx = 30; cx < 46; cx++) {
+      bob.teleport(new Location(world, cx * 16 + 8, Y, 30 * 16 + 8));
+      run(bob, "claim");
+      awaitLine(bob, "Claimed chunk " + cx + ", 30 for Bob.");
+    }
+
+    bob.teleport(new Location(world, 46 * 16 + 8, Y, 30 * 16 + 8));
+    run(bob, "claim");
+    awaitLine(
+        bob,
+        "Your camp is at its 16-chunk limit. To claim up to 50 chunks: (1) train Governor I in"
+            + " /perks, then (2) run /camp charter <name> to turn your camp into a town.");
+
+    run(bob, "camp");
+    awaitLine(
+        bob,
+        "To claim more than 16 chunks: (1) train Governor I in /perks, then (2) run /camp charter"
+            + " <name>.");
+
+    plugin.governor.put(bob.getUniqueId(), 2);
+    bob.addAttachment(plugin, Track.GOVERNOR.permission(1), true);
+    bob.addAttachment(plugin, Track.GOVERNOR.permission(2), true);
+    plugin.trackSignals.purchased(bob.getUniqueId(), Track.GOVERNOR, 2);
+    awaitLine(
+        bob,
+        "Your camp stays capped at 16 chunks until you turn it into a town. Run /camp charter"
+            + " <name> to keep your land and raise your limit to 100 chunks.");
+
+    run(bob, "claim");
+    awaitLine(
+        bob,
+        "Your camp is at its 16-chunk limit. You have Governor — run /camp charter <name> (pick"
+            + " any town name) to turn your camp into a town and raise your limit to 100 chunks.");
+
+    run(bob, "camp");
+    awaitLine(
+        bob,
+        "Ready to upgrade: run /camp charter <name> to turn your camp into a town (raises your"
+            + " limit to 100 chunks and stops the inactivity clock).");
+
+    run(bob, "camp charter Oakwood");
+    awaitLine(bob, "Oakwood is a town now.");
+
+    run(bob, "claim");
+    awaitLine(bob, "Claimed chunk 46, 30 for Oakwood.");
+  }
+
+  @Test
   void theArenaLetsInOnlyItsOwnMobs() {
     var zombie = world.spawnEntity(new Location(world, WILD_X - 5, Y, Z), EntityType.ZOMBIE);
     zombie.teleport(new Location(world, 540, Y, 540));

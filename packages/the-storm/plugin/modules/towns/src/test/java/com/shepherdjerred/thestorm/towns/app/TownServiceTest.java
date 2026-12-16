@@ -314,7 +314,7 @@ final class TownServiceTest {
     }
 
     assertThat(service.claim(ASSISTANT, chunk(12, 0)))
-        .isEqualTo(Result.err(List.of(new ClaimProblem.LimitReached(12))));
+        .isEqualTo(Result.err(List.of(new ClaimProblem.LimitReached(12, 13))));
     assertThat(service.maxClaims(state.town(TOWN_A).orElseThrow())).isEqualTo(12);
 
     online.put(OWNER, 5);
@@ -331,7 +331,7 @@ final class TownServiceTest {
     online.put(OWNER, 0);
 
     assertThat(service.claim(OWNER, chunk(12, 0)))
-        .isEqualTo(Result.err(List.of(new ClaimProblem.LimitReached(10))));
+        .isEqualTo(Result.err(List.of(new ClaimProblem.LimitReached(10, 11))));
     assertThat(state.claimCount(TOWN_A)).isEqualTo(12);
   }
 

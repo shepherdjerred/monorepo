@@ -37,7 +37,8 @@ public final class Explanations {
       case ClaimProblem.AlreadyClaimed(var town) ->
           "This chunk already belongs to " + townName.apply(town) + ".";
       case ClaimProblem.NotAdjacent() ->
-          "New claims must share an edge with your town's land; corners do not count.";
+          "Stand directly next to one of your claimed chunks (north, south, east, or west — not"
+              + " diagonal) to claim here. Run /claim show to see your borders.";
       case ClaimProblem.WouldDisconnect() ->
           "You cannot unclaim this chunk because it would split your town's land.";
       case ClaimProblem.TooCloseToTown(var town, var buffer) ->
@@ -48,8 +49,28 @@ public final class Explanations {
               + " of "
               + townName.apply(town)
               + ".";
-      case ClaimProblem.LimitReached(var limit) ->
-          "Your town already holds " + limit + " chunks, the most it may.";
+      case ClaimProblem.LimitReached(var limit, var nextLimit) ->
+          nextLimit > limit
+              ? "Your town is at its "
+                  + limit
+                  + "-chunk limit. Train the next Governor level in /perks to raise your limit to "
+                  + nextLimit
+                  + " chunks."
+              : "Your town already holds " + limit + " chunks, the maximum allowed.";
+      case ClaimProblem.CampLimitReached(var limit, var ownerHasGovernor, var townLimit) ->
+          ownerHasGovernor
+              ? "Your camp is at its "
+                  + limit
+                  + "-chunk limit. You have Governor — run /camp charter <name> (pick any town"
+                  + " name) to turn your camp into a town and raise your limit to "
+                  + townLimit
+                  + " chunks."
+              : "Your camp is at its "
+                  + limit
+                  + "-chunk limit. To claim up to "
+                  + townLimit
+                  + " chunks: (1) train Governor I in /perks, then (2) run /camp charter <name> to"
+                  + " turn your camp into a town.";
       case ClaimProblem.NotClaimed() -> "Nobody has claimed this chunk.";
       case ClaimProblem.OwnedByOtherTown(var town) ->
           "This chunk belongs to " + townName.apply(town) + ", not your town.";

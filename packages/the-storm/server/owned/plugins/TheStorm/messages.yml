@@ -90,7 +90,7 @@ announcements:
       # Camps, towns & locks
       - "Protect your first build for free with a camp: run <#4DCCC4>/camp create</#4DCCC4> and <#4DCCC4>/claim</#4DCCC4> (up to 16 chunks), or check a chunk with <#4DCCC4>/claim info</#4DCCC4>."
       - "Share a camp with up to 8 friends via <#4DCCC4>/camp invite</#4DCCC4> — use <#4DCCC4>/claim personal</#4DCCC4> to reserve your own chunk or <#4DCCC4>/claim shared</#4DCCC4> for the group."
-      - "Ready to outgrow a camp? Unlock Governor I in <#4DCCC4>/perks</#4DCCC4> and graduate it into a town with <#4DCCC4>/camp graduate</#4DCCC4> — higher Governor levels expand your land up to 80 chunks."
+      - "Ready to outgrow a camp? Train Governor I in <#4DCCC4>/perks</#4DCCC4>, then run <#4DCCC4>/camp charter</#4DCCC4> with a town name — higher Governor levels expand your land up to 500 chunks."
       - "Chests, barrels, and doors lock automatically when you place them. Use <#4DCCC4>/lock</#4DCCC4> to trust friends or <#4DCCC4>/unlock</#4DCCC4> to open them up."
       - "Beyond private locks, look at a container and try <#4DCCC4>/lock donation</#4DCCC4>, <#4DCCC4>/lock supply</#4DCCC4>, <#4DCCC4>/lock display</#4DCCC4>, or <#4DCCC4>/lock password</#4DCCC4> — inspect any lock with <#4DCCC4>/lock info</#4DCCC4>."
       - "Building a redstone farm or hopper line? Toggle <#4DCCC4>/lock hopper on</#4DCCC4> or <#4DCCC4>/lock redstone on</#4DCCC4> on shared land, and use <#4DCCC4>/lock mode persist</#4DCCC4> to copy settings across chests."

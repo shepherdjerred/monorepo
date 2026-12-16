@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.towns.TownsModule;
 import com.shepherdjerred.thestorm.towns.app.FakeWallets;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
+import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -74,6 +75,9 @@ public class TownsTestPlugin extends JavaPlugin {
 
   /** Governor levels by player, as the tracks module would report them. */
   final Map<UUID, Integer> governor = new HashMap<>();
+
+  /** Track purchase signals, as the tracks module would fire them. */
+  final TrackSignals trackSignals = new TrackSignals();
 
   /** Everyone who has "joined", by lowercase name. */
   final Map<String, KnownPlayer> known = new HashMap<>();
@@ -147,6 +151,7 @@ public class TownsTestPlugin extends JavaPlugin {
             return true;
           }
         });
+    services.provide(TrackSignals.class, trackSignals);
     services.provide(PlayerDirectory.class, new Directory());
     services.provide(
         com.shepherdjerred.thestorm.core.players.VisitPass.class,
