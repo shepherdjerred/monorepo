@@ -274,15 +274,40 @@ describe("alert dashboard network paths", () => {
     ).toBe(true);
   });
 
-  it("uses the backup-enabled SQLite PVC without PostgreSQL resources", () => {
-    const app = new App({ outdir: ".test-synth-alert-dashboard-sqlite" });
+  it("provisions Hub's PostgreSQL cluster with NetworkPolicy and retains the legacy SQLite PVC for cutover", () => {
+    const app = new App({ outdir: ".test-synth-alert-dashboard-postgres" });
     createAlertDashboardChart(app);
     const yaml = app.synthYaml();
 
     expect(yaml).toContain("name: alert-dashboard-data");
-    expect(yaml).toContain("file:/data/alert-dashboard.db");
-    expect(yaml).not.toContain("alert-dashboard-postgresql");
-    expect(yaml).not.toContain("alert-dashboard-postgres-netpol");
+    expect(yaml).toContain("name: alert-dashboard-postgresql");
+    expect(yaml).toContain("name: alert-dashboard-pg-netpol");
+    expect(yaml).not.toContain("file:/data/alert-dashboard.db");
+
+    const pgPolicy = findPolicy(yaml, "alert-dashboard-pg-netpol");
+    expect(
+      (pgPolicy.spec.ingress ?? []).some(
+        (rule) =>
+          hasPort(rule, 5432) &&
+          (rule.from ?? []).some(
+            (peer) =>
+              peer.podSelector?.matchLabels?.["app"] === "alert-dashboard",
+          ),
+      ),
+    ).toBe(true);
+
+    const appPolicy = findPolicy(yaml, "alert-dashboard-app-netpol");
+    expect(
+      (appPolicy.spec.egress ?? []).some(
+        (rule) =>
+          hasPort(rule, 5432) &&
+          (rule.to ?? []).some(
+            (peer) =>
+              peer.podSelector?.matchLabels?.["cluster-name"] ===
+              "alert-dashboard-postgresql",
+          ),
+      ),
+    ).toBe(true);
   });
 
   it("reaches Tempo and the SeaweedFS S3 gateway for the LLM trace viewer", () => {

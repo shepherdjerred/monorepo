@@ -93,10 +93,10 @@ function alertWhere(input: AlertListInput): Prisma.AlertOccurrenceWhereInput {
   if (input.search !== undefined)
     predicates.push({
       OR: [
-        { summary: { contains: input.search } },
-        { alertname: { contains: input.search } },
-        { fingerprint: { contains: input.search } },
-        { namespace: { contains: input.search } },
+        { summary: { contains: input.search, mode: "insensitive" } },
+        { alertname: { contains: input.search, mode: "insensitive" } },
+        { fingerprint: { contains: input.search, mode: "insensitive" } },
+        { namespace: { contains: input.search, mode: "insensitive" } },
       ],
     });
   for (const [key, value] of Object.entries(input.label ?? {}))
@@ -166,9 +166,9 @@ export class PrismaReadRepository {
 
   /**
    * Projects scalar delivery columns and evaluates `rawPayload IS NOT NULL` in
-   * SQLite so multi-KB `rawPayload` JSON blobs are never transferred or parsed
-   * in JS. Applies the same `(receivedAtNs DESC, id DESC)` cursor window as
-   * `pageWindow`.
+   * PostgreSQL so multi-KB `rawPayload` JSONB blobs are never transferred or
+   * parsed in JS. Applies the same `(receivedAtNs DESC, id DESC)` cursor window
+   * as `pageWindow`.
    */
   async #listAlertDeliveries(input: AlertDetailInput) {
     const take = input.limit + 1;
@@ -184,7 +184,7 @@ export class PrismaReadRepository {
               d."truncatedAlerts",
               d."notificationReason",
               d."payloadHash",
-              CASE WHEN d."rawPayload" IS NOT NULL THEN 1 ELSE 0 END AS "rawPayloadRetained",
+              (d."rawPayload" IS NOT NULL) AS "rawPayloadRetained",
               d."rawExpiresAtNs"
             FROM "WebhookDeliveryOccurrence" link
             INNER JOIN "WebhookDelivery" d ON d."id" = link."deliveryId"
@@ -202,7 +202,7 @@ export class PrismaReadRepository {
               d."truncatedAlerts",
               d."notificationReason",
               d."payloadHash",
-              CASE WHEN d."rawPayload" IS NOT NULL THEN 1 ELSE 0 END AS "rawPayloadRetained",
+              (d."rawPayload" IS NOT NULL) AS "rawPayloadRetained",
               d."rawExpiresAtNs"
             FROM "WebhookDeliveryOccurrence" link
             INNER JOIN "WebhookDelivery" d ON d."id" = link."deliveryId"

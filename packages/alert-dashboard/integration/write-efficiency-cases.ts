@@ -7,14 +7,7 @@ import {
   type AlertmanagerSnapshotAlert,
 } from "#shared/schema";
 import { epochNanosecondsToInstantText } from "#shared/time";
-import {
-  databaseUrl,
-  input,
-  nanoseconds,
-  prisma,
-  repository,
-  webhook,
-} from "./sqlite-fixture.ts";
+import { input, nanoseconds, pgFixture, webhook } from "./postgres-fixture.ts";
 
 const SECOND = 1_000_000_000n;
 const MINUTE = 60n * SECOND;
@@ -22,10 +15,8 @@ const START = nanoseconds("2026-08-08T18:00:00Z");
 const GRACE = 5n * MINUTE;
 
 /**
- * libSQL opens a fresh connection for each transaction, so SQLite's
- * per-connection `changes()` counters cannot see the reconciler's writes. Row
- * triggers on the ledger tables count every insert, update, and delete instead,
- * whichever connection makes them.
+ * Row triggers on the ledger tables count every insert, update, and delete
+ * across pooled PostgreSQL connections.
  */
 const AUDITED_TABLES = [
   "AlertOccurrence",
@@ -35,40 +26,54 @@ const AUDITED_TABLES = [
   "WebhookDelivery",
   "WebhookDeliveryOccurrence",
 ] as const;
-const AUDITED_OPERATIONS = ["INSERT", "UPDATE", "DELETE"] as const;
 const AuditRowsSchema = z.array(
   z.object({ write: z.string(), count: z.coerce.number() }),
 );
-const PragmaRowsSchema = z.array(z.record(z.string(), z.coerce.number()));
 
 async function installWriteAudit(): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    'CREATE TABLE "WriteAudit" ("write" TEXT NOT NULL)',
+  await pgFixture.prisma.$executeRawUnsafe(
+    'CREATE TABLE IF NOT EXISTS "WriteAudit" ("write" TEXT NOT NULL)',
   );
-  for (const table of AUDITED_TABLES)
-    for (const operation of AUDITED_OPERATIONS)
-      await prisma.$executeRawUnsafe(
-        `CREATE TRIGGER "audit_${table}_${operation}" AFTER ${operation} ON "${table}" BEGIN INSERT INTO "WriteAudit" ("write") VALUES ('${table}:${operation}'); END`,
-      );
+  await pgFixture.prisma.$executeRawUnsafe('TRUNCATE TABLE "WriteAudit"');
+  await pgFixture.prisma.$executeRawUnsafe(`
+    CREATE OR REPLACE FUNCTION audit_ledger_write()
+    RETURNS trigger AS $$
+    BEGIN
+      INSERT INTO "WriteAudit" ("write") VALUES (TG_TABLE_NAME || ':' || TG_OP);
+      RETURN NULL;
+    END;
+    $$ LANGUAGE plpgsql
+  `);
+  for (const table of AUDITED_TABLES) {
+    await pgFixture.prisma.$executeRawUnsafe(
+      `DROP TRIGGER IF EXISTS "audit_${table}" ON "${table}"`,
+    );
+    await pgFixture.prisma.$executeRawUnsafe(
+      `CREATE TRIGGER "audit_${table}" AFTER INSERT OR UPDATE OR DELETE ON "${table}" FOR EACH ROW EXECUTE FUNCTION audit_ledger_write()`,
+    );
+  }
 }
 
 async function removeWriteAudit(): Promise<void> {
-  for (const table of AUDITED_TABLES)
-    for (const operation of AUDITED_OPERATIONS)
-      await prisma.$executeRawUnsafe(
-        `DROP TRIGGER IF EXISTS "audit_${table}_${operation}"`,
-      );
-  await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "WriteAudit"');
+  for (const table of AUDITED_TABLES) {
+    await pgFixture.prisma.$executeRawUnsafe(
+      `DROP TRIGGER IF EXISTS "audit_${table}" ON "${table}"`,
+    );
+  }
+  await pgFixture.prisma.$executeRawUnsafe(
+    "DROP FUNCTION IF EXISTS audit_ledger_write()",
+  );
+  await pgFixture.prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "WriteAudit"');
 }
 
 /** Row writes since the last call, keyed `Table:OPERATION`. */
 async function takeWrites(): Promise<Record<string, number>> {
   const rows = AuditRowsSchema.parse(
-    await prisma.$queryRawUnsafe(
+    await pgFixture.prisma.$queryRawUnsafe(
       'SELECT "write", COUNT(*) AS "count" FROM "WriteAudit" GROUP BY "write"',
     ),
   );
-  await prisma.$executeRawUnsafe('DELETE FROM "WriteAudit"');
+  await pgFixture.prisma.$executeRawUnsafe('DELETE FROM "WriteAudit"');
   return Object.fromEntries(rows.map((row) => [row.write, row.count]));
 }
 
@@ -104,7 +109,7 @@ async function reconcileAt(
   minute: bigint,
   alerts: readonly AlertmanagerSnapshotAlert[],
 ): Promise<void> {
-  await repository.reconcileSnapshot({
+  await pgFixture.repository.reconcileSnapshot({
     alerts,
     startedAtNs: START + minute * MINUTE,
     completedAtNs: completedAt(minute),
@@ -113,7 +118,7 @@ async function reconcileAt(
 }
 
 async function alertByFingerprint(fingerprint: string) {
-  const alerts = await repository.listAlerts({ limit: 100 });
+  const alerts = await pgFixture.repository.listAlerts({ limit: 100 });
   const alert = alerts.items.find((item) => item.fingerprint === fingerprint);
   if (alert === undefined) throw new Error(`expected ${fingerprint}`);
   return alert;
@@ -124,18 +129,8 @@ async function lastSeenAt(fingerprint: string): Promise<string> {
   return alert.lastSeenAt;
 }
 
-async function pragma(
-  client: Awaited<ReturnType<typeof createPrismaClient>>,
-  name: string,
-): Promise<number | undefined> {
-  const rows = PragmaRowsSchema.parse(
-    await client.$queryRawUnsafe(`PRAGMA ${name}`),
-  );
-  return rows[0]?.[name];
-}
-
 function registerWriteCases(): void {
-  describe("SQLite reconciliation writes", () => {
+  describe("PostgreSQL reconciliation writes", () => {
     beforeEach(installWriteAudit);
     afterEach(removeWriteAudit);
 
@@ -148,7 +143,7 @@ function registerWriteCases(): void {
 
       await reconcileAt(1n, alerts);
       expect(await takeWrites()).toEqual({ "SnapshotRun:INSERT": 1 });
-      const listed = await repository.listAlerts({ limit: 10 });
+      const listed = await pgFixture.repository.listAlerts({ limit: 10 });
       expect(listed.items.map((item) => item.lastSeenAt)).toEqual(
         Array.from({ length: 3 }, () =>
           epochNanosecondsToInstantText(completedAt(1n)),
@@ -186,13 +181,13 @@ function registerWriteCases(): void {
         namespace: "storage",
         pod: "replacement",
       });
-      const byLabel = await repository.listAlerts({
+      const byLabel = await pgFixture.repository.listAlerts({
         limit: 10,
         label: { pod: "replacement" },
       });
       expect(byLabel.items.map((item) => item.id)).toEqual([alert.id]);
       expect(
-        await repository.listAlerts({
+        await pgFixture.repository.listAlerts({
           limit: 10,
           label: { instance: "fp-a" },
         }),
@@ -202,7 +197,7 @@ function registerWriteCases(): void {
 }
 
 function registerLifecycleCases(): void {
-  describe("SQLite derived liveness", () => {
+  describe("PostgreSQL derived liveness", () => {
     it("keeps missing, resolve, and reopen semantics without per-cycle writes", async () => {
       const a = snapshotAlert("fp-a");
       const b = snapshotAlert("fp-b");
@@ -224,7 +219,7 @@ function registerLifecycleCases(): void {
       expect(await lastSeenAt("fp-b")).toBe(
         epochNanosecondsToInstantText(completedAt(3n)),
       );
-      const discrepancies = await repository.listEvents({
+      const discrepancies = await pgFixture.repository.listEvents({
         limit: 10,
         type: "reconciliation_discrepancy",
       });
@@ -267,14 +262,14 @@ function registerLifecycleCases(): void {
 }
 
 function registerRetentionCases(): void {
-  describe("SQLite retention", () => {
+  describe("PostgreSQL retention", () => {
     it("deletes expired deliveries with their links and bounds snapshot runs", async () => {
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(webhook("fp-retained", "firing"), "2026-08-08T18:00:01Z"),
       );
-      expect(await prisma.webhookDeliveryOccurrence.count()).toBe(1);
+      expect(await pgFixture.prisma.webhookDeliveryOccurrence.count()).toBe(1);
       // 2,500 old runs exercise several retention batches.
-      await prisma.snapshotRun.createMany({
+      await pgFixture.prisma.snapshotRun.createMany({
         data: Array.from({ length: 2500 }, (_, index) => ({
           id: crypto.randomUUID(),
           startedAtNs: START + BigInt(index) * SECOND,
@@ -286,22 +281,22 @@ function registerRetentionCases(): void {
         })),
       });
       await reconcileAt(60n, []);
-      await repository.recordSnapshotFailure(
+      await pgFixture.repository.recordSnapshotFailure(
         START + 61n * MINUTE,
         START + 61n * MINUTE + SECOND,
         "Alertmanager unavailable",
       );
 
       expect(
-        await repository.purgeExpiredRecords({
+        await pgFixture.repository.purgeExpiredRecords({
           nowNs: nanoseconds("2026-08-09T00:00:00Z"),
           snapshotRunCutoffNs: nanoseconds("2026-08-09T00:00:00Z"),
         }),
       ).toEqual({ webhookDeliveries: 1, snapshotRuns: 2500 });
-      expect(await prisma.webhookDelivery.count()).toBe(0);
-      expect(await prisma.webhookDeliveryOccurrence.count()).toBe(0);
-      expect(await prisma.alertOccurrence.count()).toBe(1);
-      const kept = await prisma.snapshotRun.findMany({
+      expect(await pgFixture.prisma.webhookDelivery.count()).toBe(0);
+      expect(await pgFixture.prisma.webhookDeliveryOccurrence.count()).toBe(0);
+      expect(await pgFixture.prisma.alertOccurrence.count()).toBe(1);
+      const kept = await pgFixture.prisma.snapshotRun.findMany({
         orderBy: { completedAtNs: "asc" },
         select: { status: true, completedAtNs: true },
       });
@@ -309,7 +304,10 @@ function registerRetentionCases(): void {
         { status: "success", completedAtNs: completedAt(60n) },
         { status: "error", completedAtNs: START + 61n * MINUTE + SECOND },
       ]);
-      const status = await repository.systemStatus(false, START + 62n * MINUTE);
+      const status = await pgFixture.repository.systemStatus(
+        false,
+        START + 62n * MINUTE,
+      );
       expect(status.lastReconciledAt).toBe(
         epochNanosecondsToInstantText(completedAt(60n)),
       );
@@ -317,36 +315,19 @@ function registerRetentionCases(): void {
   });
 }
 
-function registerPragmaCases(): void {
-  describe("SQLite connection pragmas", () => {
-    it("applies pragmas to every libSQL connection, including transactions", async () => {
-      const client = await createPrismaClient(databaseUrl);
+function registerConnectionCases(): void {
+  describe("PostgreSQL client boundary", () => {
+    it("rejects non-postgres URLs and runs interactive transactions on PostgreSQL", async () => {
+      expect(() =>
+        createPrismaClient("file:./data/alert-dashboard.db"),
+      ).toThrow(/postgres/u);
+      const client = createPrismaClient(pgFixture.databaseUrl);
       try {
-        // Each transaction takes the client's connection and libSQL opens a
-        // replacement; check a later transaction and the replacement.
-        await client.$transaction((transaction) =>
-          transaction.$queryRawUnsafe("SELECT 1"),
+        const rows = await client.$transaction(
+          (transaction) =>
+            transaction.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`,
         );
-        const inTransaction = await client.$transaction(
-          async (transaction) => ({
-            foreignKeys: PragmaRowsSchema.parse(
-              await transaction.$queryRawUnsafe("PRAGMA foreign_keys"),
-            )[0]?.["foreign_keys"],
-            busyTimeout: PragmaRowsSchema.parse(
-              await transaction.$queryRawUnsafe("PRAGMA busy_timeout"),
-            )[0]?.["timeout"],
-            synchronous: PragmaRowsSchema.parse(
-              await transaction.$queryRawUnsafe("PRAGMA synchronous"),
-            )[0]?.["synchronous"],
-          }),
-        );
-        expect(inTransaction).toEqual({
-          foreignKeys: 1,
-          busyTimeout: 5000,
-          synchronous: 1,
-        });
-        expect(await pragma(client, "foreign_keys")).toBe(1);
-        expect(await pragma(client, "synchronous")).toBe(1);
+        expect(rows[0]?.ok).toBe(1);
       } finally {
         await client.$disconnect();
       }
@@ -354,10 +335,10 @@ function registerPragmaCases(): void {
   });
 }
 
-/** Write-efficiency, retention, and connection cases for the SQLite ledger. */
+/** Write-efficiency, retention, and connection cases for the PostgreSQL ledger. */
 export function registerWriteEfficiencyCases(): void {
   registerWriteCases();
   registerLifecycleCases();
   registerRetentionCases();
-  registerPragmaCases();
+  registerConnectionCases();
 }

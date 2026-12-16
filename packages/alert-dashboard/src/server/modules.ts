@@ -3,13 +3,13 @@ import {
   type ArchiveConfig,
 } from "@shepherdjerred/llm-observability";
 import { createOperatorVerifier } from "@shepherdjerred/experiments/operator-identity";
-import { LlmTraceArchiveStore } from "@shepherdjerred/llm-observability/archive-index";
 import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 
 import type { AlertDashboardConfig } from "#infrastructure/config";
 import { mergeTrainConfig } from "#infrastructure/digest-flag";
 import type { ServerModule } from "#server/platform/module";
+import type { TraceArchiveStore } from "#shared/trace-archive-store";
 import {
   createAgentsOperatorCheck,
   createAgentsServerModule,
@@ -98,10 +98,10 @@ function configuredArchive(config: AlertDashboardConfig): ArchiveConfig | null {
  */
 export function createServerModules(
   config: AlertDashboardConfig,
+  traceStore: TraceArchiveStore,
   peerAddress: (request: Request) => string | null,
   verifyOperator: ExperimentsUpstream["verifyOperator"] | undefined,
 ): readonly ServerModule[] {
-  const store = LlmTraceArchiveStore.open(config.TRACES_INDEX_DB_PATH);
   const tempo =
     config.TEMPO_URL === undefined
       ? null
@@ -147,7 +147,7 @@ export function createServerModules(
       databaseUrl: config.SECURITY_DATABASE_URL,
     }),
     createTracesServerModule({
-      store,
+      store: traceStore,
       tempo,
       archive,
       archiveReader: readArchiveObject,

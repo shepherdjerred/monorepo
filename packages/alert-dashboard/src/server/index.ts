@@ -89,7 +89,8 @@ const {
   ops: opsRepository,
   ci: ciRepository,
   reports: reportRepository,
-} = await createPrismaRepositories(config.DATABASE_URL);
+  traces: traceArchiveStore,
+} = createPrismaRepositories(config.DATABASE_URL);
 const alertmanager = new AlertmanagerClient(config.ALERTMANAGER_URL);
 const grafanaPreviews = new GrafanaPreviewClient({
   baseUrl: config.GRAFANA_URL,
@@ -229,6 +230,7 @@ const peerAddress = (request: Request) => requestPeers.get(request) ?? null;
 const verifyHubOperator = configuredHubOperator(config, peerAddress);
 const serverModules = createServerModules(
   config,
+  traceArchiveStore,
   peerAddress,
   verifyHubOperator,
 );

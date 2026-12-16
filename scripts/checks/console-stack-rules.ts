@@ -311,33 +311,7 @@ export type AllowlistEntry = {
   readonly reason: string;
 };
 
-function entries(
-  app: string,
-  kind: AllowlistEntry["kind"],
-  libraries: readonly string[],
-  reason: string,
-): AllowlistEntry[] {
-  return libraries.map((library) => ({ app, kind, library, reason }));
-}
-
 /**
- * Today's deviations, exactly. Migration PRs delete entries; nothing adds one
- * without changing this file in review.
+ * Today's deviations, exactly. All 16 consoles are on the standard stack.
  */
-export const ALLOWLIST: readonly AllowlistEntry[] = [
-  // Hub: Prisma on SQLite; TanStack Router, tRPC and Hono are already in.
-  ...entries(
-    "hub",
-    "banned",
-    ["@prisma/adapter-libsql"],
-    "Prisma on SQLite until Hub's PostgreSQL move",
-  ),
-  ...entries(
-    "hub",
-    "missing",
-    ["@prisma/adapter-pg"],
-    "Prisma on SQLite until Hub's PostgreSQL move",
-  ),
-  // Feeds, Flags, Mail, Artifacts, Go link, Charts, and CI cache are on the standard stack:
-  // nothing left to allowlist for them.
-];
+export const ALLOWLIST: readonly AllowlistEntry[] = [];

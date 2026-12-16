@@ -76,7 +76,7 @@
         "@opentelemetry/sdk-node": "^0.223.2",
         "@opentelemetry/sdk-trace-base": "^2.12.0",
         "@opentelemetry/semantic-conventions": "^1.40.0",
-        "@prisma/adapter-libsql": "7.10.1",
+        "@prisma/adapter-pg": "catalog:",
         "@prisma/client": "catalog:",
         "@prisma/client-runtime-utils": "7.10.1",
         "@sentry/bun": "^11.18.0",

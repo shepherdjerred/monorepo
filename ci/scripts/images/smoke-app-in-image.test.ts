@@ -26,6 +26,8 @@ test("alert-dashboard in-image smoke env satisfies the Hub config contract", () 
   // The Hub refuses to boot when a required database URL is missing, so the
   // smoke env must satisfy the same contract the production server parses.
   expect(() => readConfig(env)).not.toThrow();
+  expect(env["DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
+  expect(env["INCIDENTS_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
   expect(env["SECURITY_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
 });
 

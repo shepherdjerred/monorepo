@@ -126,12 +126,15 @@ function shouldReopenOccurrence(
   alertResolvedAtNs: bigint | null,
   existing: AlertOccurrence,
   startedAtNs: bigint,
+  receivedAtNs: bigint,
 ): boolean {
   return (
     alertResolvedAtNs === null &&
     existing.lifecycleState === "resolved" &&
     existing.resolutionSource === "reconciled" &&
-    (existing.resolvedAtNs === null || startedAtNs > existing.resolvedAtNs)
+    (existing.resolvedAtNs === null ||
+      startedAtNs > existing.resolvedAtNs ||
+      receivedAtNs > existing.lastSeenAtNs)
   );
 }
 
@@ -199,6 +202,7 @@ async function updateOccurrence(
     alertResolvedAtNs,
     existing,
     startedAtNs,
+    receivedAtNs,
   );
   const reopenedAtNs =
     shouldReopen &&

@@ -16,7 +16,7 @@ The core module has two halves in one process:
 - **Ops overview.** The Temporal `ops-snapshot` workflow posts an
   [`@shepherdjerred/ops-model`](../ops-model/README.md) snapshot, change events,
   and optional typed `OpsFacets` every five minutes. The dashboard stores
-  snapshots and changes in SQLite, upserts each facet key as a latest-only
+  snapshots and changes in PostgreSQL, upserts each facet key as a latest-only
   `OpsFacet` row cached in memory, applies the freshness policy at read time (a
   stale snapshot is never green), and renders Home (`/`), Services
   (`/services`), Cluster (`/cluster`), Flow (`/flow`), Monorepo (`/monorepo`),
@@ -105,7 +105,7 @@ The core module has two halves in one process:
   local backfill post `ReportRunIngestBatch` payloads (`ReportEnvelopeV1`,
   rendered HTML/plain-text mail, semantic `@sjer.red` sender/recipient, and
   Mail delivery or quiet-skip metadata) to `POST /internal/v1/reports/runs`,
-  stored idempotently in the SQLite `ReportRun` table and broadcast over the
+  stored idempotently in the PostgreSQL `ReportRun` table and broadcast over the
   SSE `changes` bus (`reason: "reports"`). Completed daily and weekly `DigestRun`
   rows archive their `DigestReport` JSON, rendered HTML/plain-text bodies,
   subject, severity, signal counts, and `skipReason`. `/reports`
@@ -273,40 +273,36 @@ is shown as unavailable; viewing does not initialize a database. Receipt files
 must remain beneath the state directory. From another machine, forward the
 frontend port over your existing SSH connection.
 
-From the repository root, point `DATABASE_URL` at a local SQLite file and apply
-the Prisma migration, then:
+From the repository root, point `DATABASE_URL` at a local PostgreSQL 18 database
+and apply the Prisma migration, then:
 
 ```bash
 bun install
 cd packages/alert-dashboard
-export DATABASE_URL="file:$PWD/data/alert-dashboard.db"
+export DATABASE_URL="postgresql://alert-dashboard:alert-dashboard@127.0.0.1:5432/alert_dashboard_db"
 export FEATURE_FLAGS_MODE=disabled
-mkdir -p data
 bun run generate         # Prisma client
-bun run migrate:deploy   # create the SQLite schema
+bun run migrate:deploy   # apply the PostgreSQL schema
 bun run dev
 ```
 
-The package-local `data/` directory is ignored, including the primary database
-and SQLite's `-wal` and `-shm` companions, so this workflow does not leave
-retained alert data in the repository status.
-
-Required configuration is validated at startup: `DATABASE_URL` (a SQLite
-`file:` URL), `ALERTMANAGER_URL`, `ALERT_DASHBOARD_WEBHOOK_TOKEN`,
-`GRAFANA_URL`, `GRAFANA_API_KEY`, `OPS_INGEST_TOKEN` (at least 32 characters;
-the bearer token the Temporal workflow presents), and `PROMETHEUS_URL` (the
-in-cluster Prometheus, `http://prometheus-operated.prometheus:9090`),
-`INCIDENTS_DATABASE_URL` (a `postgres://` URL for the incidents module's own
-database; Hub refuses to start without it), and `SECURITY_DATABASE_URL` (a
-`postgres://` URL for the security attack-surface module's own database; Hub
-refuses to start without it). Temporal alert reporting uses the optional
-bootstrap DSN `TEMPORAL_BUGSINK_DSN`. Outbound mail uses the credential
-`MAIL_API_TOKEN` and bootstrap connection setting
-`MAIL_API_URL`. The `traces` module uses
-`TRACES_INDEX_DB_PATH` (default `/data/llm-traces-index.db`) plus optional
-`TEMPO_URL` (`http://tempo.tempo.svc.cluster.local:3200` in the cluster) and
-SeaweedFS `LLM_ARCHIVE_S3_BUCKET`, `LLM_ARCHIVE_S3_PREFIX`, `S3_ENDPOINT`,
-`AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
+Required configuration is validated at startup: `DATABASE_URL` (a `postgres://`
+or `postgresql://` URL for Hub's own PostgreSQL 18 database, which also stores
+the 365-day LLM trace archive index), `ALERTMANAGER_URL`,
+`ALERT_DASHBOARD_WEBHOOK_TOKEN`, `GRAFANA_URL`, `GRAFANA_API_KEY`,
+`OPS_INGEST_TOKEN` (at least 32 characters; the bearer token the Temporal
+workflow presents), and `PROMETHEUS_URL` (the in-cluster Prometheus,
+`http://prometheus-operated.prometheus:9090`), `INCIDENTS_DATABASE_URL` (a
+`postgres://` URL for the incidents module's own database; Hub refuses to start
+without it), and `SECURITY_DATABASE_URL` (a `postgres://` URL for the security
+attack-surface module's own database; Hub refuses to start without it). Temporal
+alert reporting uses the optional bootstrap DSN `TEMPORAL_BUGSINK_DSN`. Outbound
+mail uses the credential `MAIL_API_TOKEN` and bootstrap connection setting
+`MAIL_API_URL`. The `traces` module stores its archive index in Hub's PostgreSQL
+database (`archived_spans`, `archived_traces`, `archive_watermarks`) and uses
+optional `TEMPO_URL` (`http://tempo.tempo.svc.cluster.local:3200` in the
+cluster) and SeaweedFS `LLM_ARCHIVE_S3_BUCKET`, `LLM_ARCHIVE_S3_PREFIX`,
+`S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
 
 Incident mail uses `alert-dashboard-email-enabled` (default on). Incident
 sender and recipient come from `alert-dashboard-incident-email-from` /
@@ -370,7 +366,7 @@ service timelines run past their cap. `FIXTURE_OPS_FACETS`
 across all 13 `OpsFacets` keys (`renovate`, `github`, `analytics`, `bugsink`,
 `flags`, `tracker`, `cloudflare`, `tailscale`, `golink`, `monorepo`, `cluster`,
 `observability`, `temporal`); `src/dev.ts` attaches it to the local fixture
-ingest and the unit, route, and SQLite integration suites share it. While
+ingest and the unit, route, and PostgreSQL integration suites share it. While
 `OPS_FIXTURE` is set the fixture server re-ingests its snapshot every five
 minutes, as the collector does, so a long-running session never goes stale.
 Series charts and alert ledger pages show the fixture server's fixed sample
@@ -446,7 +442,7 @@ kept, plus the earliest sample in each UTC hour for
 `PrismaOpsRepository` (`src/infrastructure/prisma-ops-repository.ts`) upserts
 one row per `FacetKey` in the `OpsFacet` table inside the ingest transaction,
 retains no historical facet rows, and serves reads from an in-memory facet
-cache hydrated from SQLite on demand. `PrometheusSeries`
+cache hydrated from PostgreSQL on demand. `PrometheusSeries`
 (`src/infrastructure/prometheus-series.ts`) bounds upstream range queries with a
 6-concurrency abort-aware semaphore, singleflight deduplication across
 concurrent subscribers (aborting upstream only when all subscribers abort), and
@@ -468,41 +464,46 @@ records it missing. An unchanged snapshot writes only its `SnapshotRun` row.
 An hourly retention pass deletes webhook deliveries (with their occurrence
 links) once their 90-day raw-payload retention expires, and snapshot runs
 older than 24 hours, always keeping the latest run and latest successful run.
-It deletes in batches of 1,000 so it never holds the write lock for long.
-SQLite reuses the freed pages; it does not run `VACUUM`.
+It deletes in batches of 1,000 so each transaction stays short.
 
-Every libSQL connection gets `foreign_keys = ON`, `synchronous = NORMAL` (WAL),
-and a 5-second busy timeout. libSQL opens a new connection for each
-transaction, so `PrismaLibSqlWithConnectionPragmas` (`prisma-client.ts`) sets
-them on each connection rather than once at startup.
+Hub connects to PostgreSQL 18 via Prisma 7's `@prisma/adapter-pg` driver adapter
+(`prisma-client.ts`). During step 1 of the PostgreSQL cutover, the
+`sqlite-import` init container runs `bun run sqlite:import` against the legacy
+read-only `/data` PVC (`alert-dashboard.db` and `llm-traces-index.db`), copies
+all 17 tables in one PostgreSQL transaction, verifies exact row counts,
+field-level spot checks, and read-path parity, and records a
+`sqlite_cutover_state` completion marker so subsequent restarts exit
+immediately without touching SQLite.
 
 Webhook deliveries retain Alertmanager's `truncatedAlerts` count in their API
 evidence. Opening email lists at most 25 accepted occurrences and states both
 the remaining accepted count and any upstream Alertmanager truncation; every
-accepted occurrence remains in the SQLite ledger.
+accepted occurrence remains in the PostgreSQL ledger.
 
 ## Scripts
 
 Turbo's `generate` task produces the Prisma client before `build`, `test`,
 `typecheck`, and `lint`; run those through Turbo from the repository root, or
-run `bun run generate` first. `test:sqlite` runs alone in its own CI step and
-generates inline.
+run `bun run generate` first. `test:extended` / `test:postgres` run the
+PostgreSQL 18 ledger, trace archive, and SQLite cutover integration suites.
 
-| Command                      | What it does                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------- |
-| `bun run dev`                | API server + Vite dev server                                                          |
-| `bun run dev:fixture`        | Fixture server + Vite dev server; no database or credentials (see `OPS_FIXTURE`)      |
-| `bun run start`              | Production server (`src/server/index.ts`)                                             |
-| `bun run build`              | Vite production build                                                                 |
-| `bun run generate`           | Generate the Prisma client                                                            |
-| `bun run typecheck`          | TypeScript (native `tsc`)                                                             |
-| `bun run test`               | Unit tests (`bun run test src`)                                                       |
-| `bun run test:sqlite`        | SQLite integration test (`integration/sqlite.integration.test.ts`)                    |
-| `bun run test:e2e`           | Playwright tests against the fixture server (`e2e/server.ts`)                         |
-| `bun run lint`               | ESLint plus the architecture check                                                    |
-| `bun run check:architecture` | dependency-cruiser layering rules (`check-architecture` from `packages/architecture`) |
-| `bun run migrate:deploy`     | Apply Prisma migrations (`prisma migrate deploy`)                                     |
-| `bun run docker:build`       | Build the production image locally (`alert-dashboard:dev`)                            |
+| Command                      | What it does                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `bun run dev`                | API server + Vite dev server                                                                     |
+| `bun run dev:fixture`        | Fixture server + Vite dev server; no database or credentials (see `OPS_FIXTURE`)                 |
+| `bun run start`              | Production server (`src/server/index.ts`)                                                        |
+| `bun run build`              | Vite production build                                                                            |
+| `bun run generate`           | Generate the Prisma client                                                                       |
+| `bun run typecheck`          | TypeScript (native `tsc`)                                                                        |
+| `bun run test`               | Unit tests (`bun run test src`)                                                                  |
+| `bun run test:extended`      | Extended-tier PostgreSQL 18 integration tests (`postgres.integration.test.ts` & `sqlite-import`) |
+| `bun run test:postgres`      | Generate Prisma client and run PostgreSQL 18 + SQLite cutover integration suites                 |
+| `bun run test:e2e`           | Playwright tests against the fixture server (`e2e/server.ts`)                                    |
+| `bun run lint`               | Oxlint plus the architecture check                                                               |
+| `bun run check:architecture` | dependency-cruiser layering rules (`check-architecture` from `packages/architecture`)            |
+| `bun run migrate:deploy`     | Apply Prisma migrations (`prisma migrate deploy`)                                                |
+| `bun run sqlite:import`      | One-shot read-only SQLite -> PostgreSQL cutover importer and parity verifier                     |
+| `bun run docker:build`       | Build the production image locally (`alert-dashboard:dev`)                                       |
 
 ### Cancel incident email safely
 
@@ -520,7 +521,7 @@ that stale worker from recording the reclaimed row's result.
 
 ```bash
 bun run email:cancel-incident -- \
-  --database file:/data/alert-dashboard.db \
+  --database "$DATABASE_URL" \
   --from 2026-08-29T22:47:35Z \
   --to 2026-08-30T19:39:00Z \
   --operator <operator> \
@@ -716,7 +717,7 @@ when its database and worker credentials are absent. Run
 `src/modules/traces/` (`id: "traces"`, mounted at `/traces`, `/api/traces`, and
 `/readyz/traces`) is Hub's LLM trace viewer: it queries Tempo (`<=30d` OTLP
 traces) and SeaweedFS `llm-archive` (`0-365d` gzipped prompt/response envelopes
-indexed by Temporal's `llm-archive-index` schedule into
-`@shepherdjerred/llm-observability/archive-index`), normalizing trajectories
+indexed by Temporal's `llm-archive-index` schedule into Hub's PostgreSQL archive
+index via `PostgresLlmTraceArchiveStore`), normalizing trajectories
 through `@shepherdjerred/llm-observability/trajectory` and registering live
 `⌘K` trace ID jump and text search.

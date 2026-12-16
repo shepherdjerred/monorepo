@@ -21,7 +21,9 @@ const EnvironmentSchema = z
     ALERTMANAGER_URL: z.url(),
     TEMPORAL_BUGSINK_DSN: z.url().optional(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
-    DATABASE_URL: z.string().min(1),
+    DATABASE_URL: z
+      .string()
+      .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
     DAILY_DIGEST_QUIET_CLEAR: BooleanTextSchema.default(true),
     EMAIL_ENABLED: BooleanTextSchema.default(false),
     GRAFANA_PROMETHEUS_DATASOURCE_UID: z.string().min(1).default("prometheus"),
@@ -73,10 +75,6 @@ const EnvironmentSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     OTEL_SERVICE_NAME: z.string().min(1).default("alert-dashboard"),
     TEMPO_URL: z.url().optional(),
-    TRACES_INDEX_DB_PATH: z
-      .string()
-      .min(1)
-      .default("/data/llm-traces-index.db"),
     EXPERIMENTS_INTERNAL_URL: z.url().optional(),
     EXPERIMENTS_HUB_TOKEN: z.string().min(32).optional(),
     TRACKER_INTERNAL_URL: z.httpUrl().optional(),

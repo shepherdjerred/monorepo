@@ -216,7 +216,11 @@ SeaweedFS `llm-archive` holds the durable 365-day body record. For direct
 runtime spans, [`LlmArchiveSpanProcessor`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-span-processor.ts)
 writes envelopes to the same bucket and the
 [`llm-archive-index`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ops/llm-archive-index.ts)
-Temporal schedule indexes them every 15 minutes.
+Temporal schedule indexes them every 15 minutes into Hub's PostgreSQL archive
+index
+([`PostgresLlmTraceArchiveStore`](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/infrastructure/postgres-trace-archive-store.ts),
+tables `archived_spans`, `archived_traces`, and `archive_watermarks` in
+`alert-dashboard-postgresql`).
 
 Only credentials are masked before export — secret-shaped keys, configured
 secret values, `Bearer` tokens, and Discord webhook or invite URLs

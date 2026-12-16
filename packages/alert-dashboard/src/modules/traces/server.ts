@@ -3,7 +3,6 @@ import {
   readArchiveObject,
   type ArchiveConfig,
 } from "@shepherdjerred/llm-observability";
-import type { LlmTraceArchiveStore } from "@shepherdjerred/llm-observability/archive-index";
 import {
   normalizeArchivedTrace,
   normalizeOtlpTrace,
@@ -32,6 +31,7 @@ import type { Context } from "hono";
 import { hasBearer } from "#server/bearer";
 import type { ServerModule } from "#server/platform/module";
 import { systemClock, toContractDate } from "#shared/time";
+import type { TraceArchiveStore } from "#shared/trace-archive-store";
 
 import {
   detailToListItem,
@@ -48,7 +48,7 @@ const INGEST_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 export type TempoPort = Pick<TempoClient, "search" | "getTrace" | "health">;
 
 export type TracesServerModuleOptions = {
-  readonly store: LlmTraceArchiveStore;
+  readonly store: TraceArchiveStore;
   readonly tempo?: TempoPort | null | undefined;
   readonly archive?: ArchiveConfig | null | undefined;
   readonly archiveReader?: ArchiveReaderFn | undefined;
@@ -112,7 +112,7 @@ function upstreamErrorResponse(
 
 async function searchTempoTraces(input: {
   tempo: TempoPort;
-  store: LlmTraceArchiveStore;
+  store: TraceArchiveStore;
   query: TracesSearchQuery;
   nowMs: number;
   signal: AbortSignal;
@@ -137,9 +137,8 @@ async function searchTempoTraces(input: {
       });
     }
     const detail = normalizeOtlpTrace({ traceId: directId.data, trace: otlp });
-    const indexed = store
-      .summariesByTraceIds([directId.data])
-      .get(directId.data);
+    const summaries = await store.summariesByTraceIds([directId.data]);
+    const indexed = summaries.get(directId.data);
     const item = detailToListItem(detail, indexed);
     const items = matchesDirectTraceFilters(item, query) ? [item] : [];
     return TracesSearchResponseSchema.parse({
@@ -175,7 +174,7 @@ async function searchTempoTraces(input: {
     signal,
   );
 
-  const indexedById = store.summariesByTraceIds(
+  const indexedById = await store.summariesByTraceIds(
     searchResult.traces.map((trace) => trace.traceId),
   );
   const merged: TraceListItem[] = searchResult.traces
@@ -214,9 +213,9 @@ export function createTracesServerModule(
   return {
     id: "traces",
     register: (routes) => {
-      routes.get("/internal/watermarks", (context) =>
+      routes.get("/internal/watermarks", async (context) =>
         hasBearer(context.req.header("authorization"), opsIngestToken)
-          ? context.json(store.watermarks())
+          ? context.json(await store.watermarks())
           : unauthorized(context),
       );
 
@@ -239,11 +238,11 @@ export function createTracesServerModule(
             return context.json({ error: "Invalid request" }, 400);
           }
           const parsed = LlmArchiveIngestRequestSchema.parse(rawJson);
-          return context.json(store.ingest(parsed), 202);
+          return context.json(await store.ingest(parsed), 202);
         },
       );
 
-      routes.get("/facets", (context) => {
+      routes.get("/facets", async (context) => {
         const nowMs = now();
         const rawRange = context.req.query("range");
         const fromMs =
@@ -253,7 +252,7 @@ export function createTracesServerModule(
                 0,
                 nowMs - traceRangeDurationMs(TraceRangeSchema.parse(rawRange)),
               );
-        const summary = store.facets(fromMs, nowMs);
+        const summary = await store.facets(fromMs, nowMs);
         return context.json(
           TracesFacetsResponseSchema.parse({
             ...summary,
@@ -272,7 +271,7 @@ export function createTracesServerModule(
           tempo === null;
         if (useArchive) {
           return context.json(
-            store.searchTraces({ ...query, source: "archive" }, nowMs),
+            await store.searchTraces({ ...query, source: "archive" }, nowMs),
           );
         }
         try {
@@ -324,7 +323,7 @@ export function createTracesServerModule(
           }
         }
 
-        const rows = store.spansForTrace(traceId);
+        const rows = await store.spansForTrace(traceId);
         if (rows.length === 0) {
           return context.json({ error: "Trace not found" }, 404);
         }
@@ -339,10 +338,9 @@ export function createTracesServerModule(
       });
     },
     ready: async () =>
-      store.ping() && (tempo === null || (await tempo.health())),
-    close: () => {
-      store.close();
-      return Promise.resolve();
+      (await store.ping()) && (tempo === null || (await tempo.health())),
+    close: async () => {
+      await store.close();
     },
   };
 }
