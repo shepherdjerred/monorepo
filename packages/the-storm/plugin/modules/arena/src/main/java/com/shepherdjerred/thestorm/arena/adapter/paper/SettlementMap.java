@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.Settlement;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
@@ -86,7 +87,7 @@ final class SettlementMap {
     player.setFallDistance(0);
     player.setVelocity(new org.bukkit.util.Vector());
     player.setNoDamageTicks(40);
-    Texts.info(player, "Returned to the nearest safe route.");
+    Texts.info(player, ArenaCopy.survivalMapReturnedSafe());
   }
 
   Location rescue(UUID id, Location from, Predicate<Location> castDanger) {
@@ -175,7 +176,10 @@ final class SettlementMap {
   }
 
   void labels() {
-    content.arena().classSigns().forEach((id, block) -> label(block, id, "Select class", "", ""));
+    content
+        .arena()
+        .classSigns()
+        .forEach((id, block) -> label(block, id, ArenaCopy.survivalMapSignSelectClass(), "", ""));
     for (var zone : content.zones()) {
       zone.purchaseSigns()
           .forEach(p -> {
@@ -183,19 +187,34 @@ final class SettlementMap {
             else {
               world.setBlock(p, Material.OAK_SIGN);
               label(
-                  p, zone.name(), zone.emeralds() + " emeralds", "Click twice", "within 3 seconds");
+                  p,
+                  zone.name(),
+                  ArenaCopy.survivalMapSignEmeralds(zone.emeralds()),
+                  ArenaCopy.survivalMapSignClickTwice(),
+                  ArenaCopy.survivalMapSignWithinSeconds());
             }
           });
     }
     content
         .planeParts()
-        .forEach(p -> label(p.block(), p.name(), "Plane part / fuel", "Carry to airstrip", ""));
-    label(content.planeWorkbench(), "Airstrip", "Install / board", "Rounds continue", "");
+        .forEach(p ->
+            label(
+                p.block(),
+                p.name(),
+                ArenaCopy.survivalMapSignPlanePart(),
+                ArenaCopy.survivalMapSignCarryAirstrip(),
+                ""));
+    label(
+        content.planeWorkbench(),
+        ArenaCopy.survivalMapSignAirstrip(),
+        ArenaCopy.survivalMapSignInstallBoard(),
+        ArenaCopy.survivalMapSignRoundsContinue(),
+        "");
     label(
         content.expedition().returnSign(),
-        "Return flight",
-        "Back to Settlement",
-        "Rounds continue",
+        ArenaCopy.survivalMapSignReturnFlight(),
+        ArenaCopy.survivalMapSignBackSettlement(),
+        ArenaCopy.survivalMapSignRoundsContinue(),
         "");
   }
 

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitBook;
@@ -40,7 +41,7 @@ final class KitPicker {
                 member.orElseThrow().id(), kit, access.orElse(KitAccess.MILESTONE_ONE)));
     if (access.isEmpty() && refused.filter(MatchError.KIT_LOCKED::equals).isPresent()) {
       load(player.getUniqueId());
-      return Optional.of("Your kits are still loading; try again in a moment.");
+      return Optional.of(SndCopy.kitMenuKitsLoading());
     }
     return refused.map(Texts::describe);
   }

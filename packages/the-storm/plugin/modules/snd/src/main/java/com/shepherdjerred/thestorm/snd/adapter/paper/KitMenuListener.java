@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitBook;
 import org.bukkit.entity.Player;
@@ -90,7 +91,7 @@ final class KitMenuListener implements Listener {
       return;
     }
     if (lock.isPresent()) {
-      Texts.error(player, kit.name() + " is not offered to you.");
+      Texts.error(player, SndCopy.kitMenuNotOffered(kit.name()));
       return;
     }
     runner
@@ -113,7 +114,7 @@ final class KitMenuListener implements Listener {
             .map(access -> access.lock(kit.orElseThrow()).isPresent())
             .orElse(true);
     if (locked) {
-      Texts.error(player, "Buy " + kit.orElseThrow().name() + " to set its layout.");
+      Texts.error(player, SndCopy.kitMenuBuyForLayout(kit.orElseThrow().name()));
       return;
     }
     later(() -> menus.editLayout(player, kit.orElseThrow()));

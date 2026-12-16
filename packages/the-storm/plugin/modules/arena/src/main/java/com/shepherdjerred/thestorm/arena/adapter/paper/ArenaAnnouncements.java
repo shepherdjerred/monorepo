@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaHeadlines;
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements.Eligibility;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements.Kind;
@@ -52,25 +53,24 @@ public final class ArenaAnnouncements {
           Optional.of(
               new Announcement(
                   Kind.LOBBY_OPENED,
-                  arena + " lobby opened by " + player,
-                  "Join",
+                  ArenaCopy.announceLobbyOpened(arena, player),
+                  ArenaCopy.announceActionJoin(),
                   "/arena join " + arenaId));
       case ArenaHeadlines.Headline.Started(var _, var arena, var fighters) ->
           Optional.of(
               new Announcement(
                   Kind.STARTED,
-                  arena
-                      + " started with "
-                      + fighters.size()
-                      + (fighters.size() == 1 ? " player" : " players"),
-                  "Watch",
+                  fighters.size() == 1
+                      ? ArenaCopy.announceStartedSingular(arena, fighters.size())
+                      : ArenaCopy.announceStartedPlural(arena, fighters.size()),
+                  ArenaCopy.announceActionWatch(),
                   "/arena spec " + arenaId));
       case ArenaHeadlines.Headline.RunEnded run ->
           Optional.of(
               new Announcement(
                   Kind.FINISHED,
-                  run.arena() + " run reached wave " + run.furthest(),
-                  "Join next",
+                  ArenaCopy.announceRunEnded(run.arena(), run.furthest()),
+                  ArenaCopy.announceActionJoinNext(),
                   "/arena join " + arenaId));
       case ArenaHeadlines.Headline.BossWave _ -> Optional.empty();
     };

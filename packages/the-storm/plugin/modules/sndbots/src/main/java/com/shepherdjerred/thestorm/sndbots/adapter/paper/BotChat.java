@@ -353,8 +353,7 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
                   made -> {
                     made.setVisibleByDefault(false);
                     made.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-                    made.text(
-                        net.kyori.adventure.text.Component.text("typing…", NamedTextColor.GRAY));
+                    made.text(BotChatPresentation.typingIndicator());
                     made.setPersistent(false);
                   });
       speech = speech.withIndicator(display);

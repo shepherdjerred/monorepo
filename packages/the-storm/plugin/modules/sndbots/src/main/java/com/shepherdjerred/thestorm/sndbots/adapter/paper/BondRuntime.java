@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.sndbots.app.BondCache;
 import com.shepherdjerred.thestorm.sndbots.app.BondStore;
 import com.shepherdjerred.thestorm.sndbots.app.BondingGate;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
+import com.shepherdjerred.thestorm.sndbots.domain.SndbotsCopy;
 import com.shepherdjerred.thestorm.sndbots.domain.bond.BondLevel;
 import com.shepherdjerred.thestorm.sndbots.domain.bond.BondLevers;
 import com.shepherdjerred.thestorm.sndbots.domain.bond.BondLiveEvent;
@@ -62,7 +63,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class BondRuntime implements CombatModifiers, BotBondView {
 
-  private static final String LABEL = "BOND";
+  private static final String LABEL = SndbotsCopy.bondLabel();
   private static final int TICK_STRIDE = 10;
   private static final int SHARED_KILL_SPEED_TICKS = 60;
   private static final int SHARED_KILL_REGEN_TICKS = 40;
@@ -200,7 +201,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     if (bot.isEmpty() || lobbyReunited.contains(botUuid)) {
       return;
     }
-    var mapId = after.mapId().orElse("the arena");
+    var mapId = after.mapId().orElseGet(SndbotsCopy::bondDefaultMapLobby);
     for (var fighter : after.combatants()) {
       if (fighter.bot()) {
         continue;
@@ -398,39 +399,31 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
   public List<String> debugLines() {
     var lines = new ArrayList<String>();
     lines.add(
-        String.format(
-            Locale.ROOT,
-            "bonding %s (config %s, flag %s); cached records %d",
-            active() ? "active" : "inactive",
-            parts.configEnabled() ? "on" : "off",
-            enabled ? "on" : "off",
+        SndbotsCopy.adminBondsStatus(
+            active() ? SndbotsCopy.adminStateActive() : SndbotsCopy.adminStateInactive(),
+            parts.configEnabled() ? SndbotsCopy.adminStateOn() : SndbotsCopy.adminStateOff(),
+            enabled ? SndbotsCopy.adminStateOn() : SndbotsCopy.adminStateOff(),
             parts.cache().size()));
     var current = tracker;
     if (current == null) {
-      lines.add("no active match bond tracker");
+      lines.add(SndbotsCopy.adminBondsNoTracker());
       return List.copyOf(lines);
     }
     var stands = current.activeStandKills();
     lines.add(
-        String.format(
-            Locale.ROOT,
-            "active match %s on %s; active stands %d",
-            activeMatchId,
-            activeMapId,
-            stands.size()));
+        SndbotsCopy.adminBondsActiveMatch(
+            String.valueOf(activeMatchId), activeMapId, stands.size()));
     for (var bot : parts.roster().live()) {
       current
           .activeAura(bot.uuid())
           .ifPresent(aura ->
               lines.add(
-                  String.format(
-                      Locale.ROOT,
-                      "%s (%s): aura %s (Lv %d, dmg %.2f, fuse +%ds)",
+                  SndbotsCopy.adminBondsAura(
                       bot.name(),
                       bot.personalityId(),
                       aura.level().title(),
                       aura.level().rank(),
-                      aura.level().incomingDamageMultiplier(),
+                      String.format(Locale.ROOT, "%.2f", aura.level().incomingDamageMultiplier()),
                       aura.level().bonusFuseSeconds())));
     }
     return List.copyOf(lines);
@@ -641,11 +634,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
                   player,
                   Source.BOT,
                   Component.text(
-                      "✦ You and "
-                          + botName
-                          + " held off "
-                          + stand.enemyCount()
-                          + " enemies together!",
+                      SndbotsCopy.bondActionbarStand(botName, stand.enemyCount()),
                       NamedTextColor.GOLD));
         });
   }
@@ -747,7 +736,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
                   player,
                   Source.BOT,
                   Component.text(
-                      "✦ " + aura.level().title() + " synergy active with " + botName,
+                      SndbotsCopy.bondActionbarSynergy(aura.level().title(), botName),
                       NamedTextColor.AQUA));
           if (aura.level().rank() >= 4) {
             player
@@ -784,27 +773,19 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
                 HouseStyle.info(
                     LABEL,
                     Component.text(
-                        "Bond with "
-                            + botName
-                            + " reached Lv "
-                            + reached.rank()
-                            + " ("
-                            + reached.title()
-                            + ")! Use /snd bonds "
-                            + botName
-                            + " to inspect perks.")));
+                        SndbotsCopy.bondLevelUp(botName, reached.rank(), reached.title()))));
           }
           for (var milestone : outcome.newlyUnlocked()) {
             player.sendMessage(
                 HouseStyle.info(
                     LABEL,
-                    Component.text(
-                        "Milestone unlocked with " + botName + ": " + milestone.title())));
+                    Component.text(SndbotsCopy.bondMilestoneUnlocked(botName, milestone.title()))));
           }
           for (var memory : outcome.newlyFormedMemories()) {
             player.sendMessage(
                 HouseStyle.info(
-                    LABEL, Component.text(botName + " formed a memory: " + memory.describe())));
+                    LABEL,
+                    Component.text(SndbotsCopy.bondMemoryFormed(botName, memory.describe()))));
           }
         });
     if (botUuid == null) {
@@ -901,7 +882,9 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     var personality = parts.catalog().byId(record.personalityId());
     var name = personality.map(Personality::name).orElseGet(record::personalityId);
     var archetype =
-        personality.map(p -> p.archetype().name().toLowerCase(Locale.ROOT)).orElse("unknown");
+        personality
+            .map(p -> p.archetype().name().toLowerCase(Locale.ROOT))
+            .orElseGet(SndbotsCopy::bondArchetypeUnknown);
     var nextPoints = record.level().next().map(BondLevel::minPoints).orElseGet(record::points);
     var milestones = record.milestones().stream().map(BondMilestone::title).sorted().toList();
     return new Summary(
@@ -929,7 +912,8 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     var missing =
         Arrays.stream(BondMilestone.values())
             .filter(milestone -> !record.milestones().contains(milestone))
-            .map(milestone -> milestone.title() + " — " + milestone.requirement())
+            .map(milestone ->
+                SndbotsCopy.bondMilestoneMissing(milestone.title(), milestone.requirement()))
             .toList();
     var memories =
         record.memories().stream()

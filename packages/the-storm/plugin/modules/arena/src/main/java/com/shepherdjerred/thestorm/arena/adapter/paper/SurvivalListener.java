@@ -525,7 +525,7 @@ final class SurvivalListener implements Listener {
               r -> !r.items().weaponsFit(player, java.util.List.of(event.getItem().getItemStack())))
           .ifPresent(_ -> {
             event.setCancelled(true);
-            Texts.info(player, "Carry up to four weapons. Store one in your bank locker first.");
+            Texts.weaponLimit(player);
           });
   }
 

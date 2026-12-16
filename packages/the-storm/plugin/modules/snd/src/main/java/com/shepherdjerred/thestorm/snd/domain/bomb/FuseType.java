@@ -3,14 +3,16 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.bomb;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
+
 /**
  * The bonus a Bomb Fuse may carry. Each level takes a second off the arm or defuse time: {@code
  * BOMB_SPEED} on both, the others only on their own action.
  */
 public enum FuseType {
-  BOMB_ARMING("Bomb Arming"),
-  BOMB_DEFUSING("Bomb Defusing"),
-  BOMB_SPEED("Bomb Speed");
+  BOMB_ARMING(SndCopy.fuseBonusArming()),
+  BOMB_DEFUSING(SndCopy.fuseBonusDefusing()),
+  BOMB_SPEED(SndCopy.fuseBonusSpeed());
 
   private final String loreName;
 

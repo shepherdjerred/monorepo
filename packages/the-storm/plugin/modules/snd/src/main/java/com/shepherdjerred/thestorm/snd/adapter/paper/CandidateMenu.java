@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.match.Ballot;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,9 @@ final class CandidateMenu implements InventoryHolder {
     maps = ballot.candidates().stream().map(Ballot.Candidate::mapId).toList();
     inventory =
         server.createInventory(
-            this, SIZE, Component.text("Visit maps and vote", NamedTextColor.DARK_BLUE));
+            this,
+            SIZE,
+            Component.text(SndCopy.lobbyCandidateMenuTitle(), NamedTextColor.DARK_BLUE));
     for (var index = 0; index < maps.size(); index++) {
       var mapId = maps.get(index);
       var map =
@@ -45,31 +48,41 @@ final class CandidateMenu implements InventoryHolder {
       var definition = map.definition();
       var column = 10 + index * 3;
       var lore = new ArrayList<>(wrap(definition.description()));
-      lore.add("by " + definition.author());
-      lore.add(ballot.count(mapId) + " votes");
+      lore.add(SndCopy.lobbyCandidateAuthor(definition.author()));
+      lore.add(SndCopy.lobbyCandidateVotes(ballot.count(mapId)));
       inventory.setItem(column, item(Material.PAPER, definition.name(), lore));
       inventory.setItem(
           column + 9,
           item(
               Material.FEATHER,
-              "Visit " + definition.name(),
+              SndCopy.lobbyCandidateVisitTitle(definition.name()),
               List.of(
                   map.visitReady()
-                      ? "Fly freely; you cannot take damage"
-                      : "Terrain is still preparing",
-                  "Visit independently of other players")));
+                      ? SndCopy.lobbyCandidateVisitReady()
+                      : SndCopy.lobbyCandidateVisitPreparing(),
+                  SndCopy.lobbyCandidateVisitIndependent())));
       inventory.setItem(
           column + 18,
           item(
               Material.LODESTONE,
-              "Vote for " + definition.name(),
+              SndCopy.lobbyCandidateVoteTitle(definition.name()),
               List.of(
-                  ballot.closed() ? "Voting has closed" : "Click to cast or change your vote")));
+                  ballot.closed()
+                      ? SndCopy.lobbyCandidateVoteClosed()
+                      : SndCopy.lobbyCandidateVoteOpen())));
     }
     inventory.setItem(
-        RETURN, item(Material.OAK_DOOR, "Return to lobby", List.of("Keep your kit and vote")));
+        RETURN,
+        item(
+            Material.OAK_DOOR,
+            SndCopy.lobbyCandidateReturnTitle(),
+            List.of(SndCopy.lobbyCandidateReturnLore())));
     inventory.setItem(
-        KITS, item(Material.NETHER_STAR, "Choose kit", List.of("Browse kits while visiting")));
+        KITS,
+        item(
+            Material.NETHER_STAR,
+            SndCopy.lobbyCandidateKitsTitle(),
+            List.of(SndCopy.lobbyCandidateKitsLore())));
   }
 
   int generation() {

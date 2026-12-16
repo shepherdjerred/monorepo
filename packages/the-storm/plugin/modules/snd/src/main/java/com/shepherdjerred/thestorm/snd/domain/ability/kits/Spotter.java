@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -32,7 +33,7 @@ public final class Spotter implements Ability {
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(self.id(), "Your spyglass has not recharged yet!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), SndCopy.abilitySpotterNotReady(), AbilityEffect.Tone.REFUSED);
       return;
     }
     var marked =
@@ -52,11 +53,9 @@ public final class Spotter implements Ability {
     var allies = arena.allies(self).stream().map(Fighter::id).toList();
     arena.say(
         allies,
-        self.name()
-            + " spotted "
-            + marked.size()
-            + (marked.size() == 1 ? " enemy" : " enemies")
-            + "!",
+        marked.size() == 1
+            ? SndCopy.abilitySpotterSpottedOne(self.name(), marked.size())
+            : SndCopy.abilitySpotterSpottedMany(self.name(), marked.size()),
         AbilityEffect.Tone.INFO);
   }
 }

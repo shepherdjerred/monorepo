@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.app.ActionRefusal;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.map.BombSite;
@@ -182,13 +183,13 @@ final class PlayerListener implements Listener {
     if (runner.memberOf(id).isPresent() || watchers.watching(id)) {
       if (!toRwf || !to.equals(player.getWorld())) {
         event.setCancelled(true);
-        Texts.error(player, "You cannot leave the match that way. Use /snd leave.");
+        Texts.error(player, SndCopy.lobbyLeaveCommandOnly());
       }
       return;
     }
     if (toRwf && !inWorld(player) && !Staff.exempt(player)) {
       event.setCancelled(true);
-      Texts.error(player, "Join Search and Destroy with /snd join.");
+      Texts.error(player, SndCopy.lobbyJoinCommandHint());
     }
   }
 

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalPerk;
 import java.time.Instant;
@@ -44,8 +45,8 @@ final class SurvivalAmbience {
     power.text(
         Component.text(
             runner.machines().powered()
-                ? "Generator · POWERED"
-                : "Generator · 4 iron + 4 redstone"));
+                ? ArenaCopy.survivalAmbienceGeneratorPowered()
+                : ArenaCopy.survivalAmbienceGeneratorUnpowered()));
     var active =
         runner.map().content().boxSites().stream()
             .filter(s -> s.id().equals(runner.machines().box().active()))
@@ -58,7 +59,7 @@ final class SurvivalAmbience {
         Component.text(
             runner.machines().powered()
                 ? runner.machines().box().landmark()
-                : "Runic cache · needs power"));
+                : ArenaCopy.survivalAmbienceCacheNeedsPower()));
   }
 
   private TextDisplay label(

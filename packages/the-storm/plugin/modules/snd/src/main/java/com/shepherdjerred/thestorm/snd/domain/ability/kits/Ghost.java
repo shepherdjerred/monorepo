@@ -3,6 +3,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -10,7 +11,6 @@ import com.shepherdjerred.thestorm.snd.domain.ability.Arena;
 import com.shepherdjerred.thestorm.snd.domain.ability.Fighter;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitCue;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitState;
-import com.shepherdjerred.thestorm.snd.domain.ability.KitText;
 import com.shepherdjerred.thestorm.snd.domain.ability.Motion;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import java.time.Duration;
@@ -63,10 +63,7 @@ public class Ghost implements Ability {
     if (!hurt.type().has(AttackType.Flag.PROJECTILE)) {
       return;
     }
-    arena.say(
-        self.id(),
-        KitText.AQUA + KitText.MAGIC + "sd" + KitText.AQUA + "You were slammed with a arrow!",
-        AbilityEffect.Tone.INFO);
+    arena.say(self.id(), SndCopy.abilityGhostArrowHit(), AbilityEffect.Tone.INFO);
     var arrows = new ArrayList<>(ghost(self, arena).arrows());
     arrows.add(arena.now());
     keep(self, arena, new State(arrows));

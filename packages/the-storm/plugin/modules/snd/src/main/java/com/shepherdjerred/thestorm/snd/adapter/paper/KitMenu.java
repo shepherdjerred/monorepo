@@ -3,6 +3,7 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitBrowser;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitSpec;
@@ -51,7 +52,7 @@ final class KitMenu implements InventoryHolder {
   static final int ACCESS = 51;
   static final int STREAKS = 52;
 
-  static final Component TITLE = Component.text("Pick a kit", NamedTextColor.DARK_BLUE);
+  static final Component TITLE = Component.text(SndCopy.kitMenuTitle(), NamedTextColor.DARK_BLUE);
 
   private final Inventory inventory;
   private final Map<Integer, String> kits = new HashMap<>();
@@ -72,10 +73,11 @@ final class KitMenu implements InventoryHolder {
       inventory.setItem(i, items.menuIcon(kit, view.state(kit)));
     }
     if (page > 0) {
-      inventory.setItem(PREVIOUS, control(Material.ARROW, "Previous page", List.of()));
+      inventory.setItem(
+          PREVIOUS, control(Material.ARROW, SndCopy.kitMenuPreviousPage(), List.of()));
     }
     if (page < pages - 1) {
-      inventory.setItem(NEXT, control(Material.ARROW, "Next page", List.of()));
+      inventory.setItem(NEXT, control(Material.ARROW, SndCopy.kitMenuNextPage(), List.of()));
     }
     showCredits(view.credits());
     inventory.setItem(ROTATION, rotation(view));
@@ -83,36 +85,34 @@ final class KitMenu implements InventoryHolder {
         STREAKS,
         control(
             Material.FIREWORK_ROCKET,
-            "Choose killstreaks",
-            List.of("Pick three rewards before the round starts")));
+            SndCopy.kitMenuStreaksName(),
+            List.of(SndCopy.kitMenuStreaksLore())));
     inventory.setItem(
         SORT,
         control(
             Material.HOPPER,
-            "Sort: " + query.sort().displayName(),
-            List.of("Click to change order")));
+            SndCopy.kitMenuSortName(query.sort().displayName()),
+            List.of(SndCopy.kitMenuSortLore())));
     inventory.setItem(
         CATEGORY,
-        control(Material.BOOK, query.categoryLabel(), List.of("Click to change category")));
+        control(Material.BOOK, query.categoryLabel(), List.of(SndCopy.kitMenuCategoryLore())));
     inventory.setItem(
         ACCESS,
         control(
             Material.IRON_DOOR,
             query.access().displayName(),
-            List.of("Click to change access filter")));
+            List.of(SndCopy.kitMenuAccessLore())));
     inventory.setItem(
         PAGE,
         control(
             Material.PAPER,
-            "Page " + (page + 1) + " / " + pages,
-            List.of(filtered.size() + " matching kits")));
+            SndCopy.kitMenuPageName(page + 1, pages),
+            List.of(SndCopy.kitMenuPageLore(filtered.size()))));
     if (filtered.isEmpty()) {
       inventory.setItem(
           13,
           control(
-              Material.BARRIER,
-              "No matching kits",
-              List.of("Change category or access filter below")));
+              Material.BARRIER, SndCopy.kitMenuEmptyName(), List.of(SndCopy.kitMenuEmptyLore())));
     }
   }
 
@@ -126,8 +126,9 @@ final class KitMenu implements InventoryHolder {
         CREDITS,
         control(
             Material.EMERALD,
-            "Credits: " + credits.map(String::valueOf).orElse("..."),
-            List.of("Earned in Search and Destroy matches:", "3 for a win, 1 for a loss")));
+            SndCopy.kitMenuCreditsName(
+                credits.map(String::valueOf).orElseGet(SndCopy::kitMenuCreditsLoading)),
+            SndCopy.kitMenuCreditsLore()));
   }
 
   /**
@@ -205,10 +206,10 @@ final class KitMenu implements InventoryHolder {
   private static ItemStack rotation(View view) {
     var lines = new ArrayList<String>();
     for (var kit : view.rotation()) {
-      lines.add(kit.name() + " (" + kit.tier().displayName() + ")");
+      lines.add(SndCopy.kitMenuRotationEntry(kit.name(), kit.tier().displayName()));
     }
-    lines.add("Changes in " + left(view.rotationLeft()));
-    return control(Material.CLOCK, "Free this week", lines);
+    lines.add(SndCopy.kitMenuRotationChangesIn(left(view.rotationLeft())));
+    return control(Material.CLOCK, SndCopy.kitMenuRotationTitle(), lines);
   }
 
   /** {@code left} as days and hours, or hours and minutes under a day. */

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.snd.app.shop.KitPrefs;
 import com.shepherdjerred.thestorm.snd.app.shop.KitShop;
 import com.shepherdjerred.thestorm.snd.app.shop.Purchase;
 import com.shepherdjerred.thestorm.snd.app.shop.ShopError;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitLayout;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitPool;
@@ -175,7 +176,7 @@ final class Armory {
           waiting.remove(player);
           var online = context.server().getPlayer(player);
           if (online != null) {
-            Texts.error(online, "Your kits could not be loaded; try again in a moment.");
+            Texts.error(online, SndCopy.kitMenuKitsLoadFailed());
           }
         },
         "load the rwf kits of " + player);

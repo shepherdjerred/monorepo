@@ -11,11 +11,13 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.snd.adapter.content.SndConfig;
 import com.shepherdjerred.thestorm.snd.app.BotBondView;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.JoinGate;
 import com.shepherdjerred.thestorm.snd.app.SealedParticipants;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.killstreak.Killstreak;
 import com.shepherdjerred.thestorm.snd.domain.killstreak.StreakLoadout;
@@ -41,7 +43,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -173,11 +174,7 @@ final class SndCommands {
               .toList();
       runner.streakPicker().select(player, new StreakLoadout(choices));
     } catch (IllegalArgumentException _) {
-      Texts.error(
-          player,
-          "Choose three known rewards with distinct kill thresholds: "
-              + String.join(", ", rewardIds())
-              + ".");
+      Texts.error(player, SndCopy.commandKillstreaksInvalid(String.join(", ", rewardIds())));
     }
   }
 
@@ -359,53 +356,53 @@ final class SndCommands {
   private void showBonds(Player player) {
     var view = context.services().find(BotBondView.class);
     if (view.isEmpty()) {
-      Texts.error(player, "Bot bonding is not available right now.");
+      Texts.error(player, SndCopy.commandBondsUnavailable());
       return;
     }
     var summaries = view.orElseThrow().bondsOf(player.getUniqueId(), BONDS_LIMIT);
     if (summaries.isEmpty()) {
-      Texts.info(
-          player,
-          "You have not bonded with any bots yet. Fight alongside bots in Search and Destroy"
-              + " matches to build bonds, earn perks, and unlock memories.");
+      Texts.info(player, SndCopy.commandBondsEmpty());
       return;
     }
-    Texts.info(player, "Your bot bonds (" + summaries.size() + "):");
+    Texts.info(player, SndCopy.commandBondsHeader(summaries.size()));
     for (var summary : summaries) {
       player.sendMessage(HouseStyle.info(Texts.LABEL, bondSummaryLine(summary)));
     }
-    Texts.info(player, "Use /snd bonds <bot> for bio, perks, milestones, and memories.");
+    Texts.info(player, SndCopy.commandBondsFooter());
   }
 
   private static Component bondSummaryLine(BotBondView.Summary summary) {
-    var line =
-        Component.text(summary.displayName(), NamedTextColor.WHITE)
-            .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
-            .append(
-                Component.text(
-                    " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
-            .append(
-                Component.text(
-                    " (" + bondProgress(summary) + "), " + summary.matchesTogether() + " together",
-                    NamedTextColor.GRAY));
-    return summary
-        .headlineMemory()
-        .filter(memory -> !memory.isBlank())
-        .map(memory -> line.append(Component.text(" - \"" + memory + "\"", NamedTextColor.YELLOW)))
-        .orElse(line);
+    var memory = summary.headlineMemory().filter(value -> !value.isBlank());
+    if (memory.isPresent()) {
+      return MiniCopy.render(
+          SndCopy.richBondSummaryMemory(),
+          MiniCopy.text("name", summary.displayName()),
+          MiniCopy.text("archetype", summary.archetype()),
+          MiniCopy.text("level", summary.level()),
+          MiniCopy.text("title", summary.levelTitle()),
+          MiniCopy.text("progress", bondProgress(summary)),
+          MiniCopy.text("together", summary.matchesTogether()),
+          MiniCopy.text("memory", memory.orElseThrow()));
+    }
+    return MiniCopy.render(
+        SndCopy.richBondSummary(),
+        MiniCopy.text("name", summary.displayName()),
+        MiniCopy.text("archetype", summary.archetype()),
+        MiniCopy.text("level", summary.level()),
+        MiniCopy.text("title", summary.levelTitle()),
+        MiniCopy.text("progress", bondProgress(summary)),
+        MiniCopy.text("together", summary.matchesTogether()));
   }
 
   private void showBondDetail(Player player, String botNameOrId) {
     var view = context.services().find(BotBondView.class);
     if (view.isEmpty()) {
-      Texts.error(player, "Bot bonding is not available right now.");
+      Texts.error(player, SndCopy.commandBondsUnavailable());
       return;
     }
     var found = view.orElseThrow().detail(player.getUniqueId(), botNameOrId);
     if (found.isEmpty()) {
-      Texts.error(
-          player,
-          "No bond found for \"" + botNameOrId + "\". Use /snd bonds to see your bonded bots.");
+      Texts.error(player, SndCopy.commandBondsNotFound(botNameOrId));
       return;
     }
     var detail = found.orElseThrow();
@@ -413,65 +410,67 @@ final class SndCommands {
     player.sendMessage(
         HouseStyle.info(
             Texts.LABEL,
-            Component.text(summary.displayName(), NamedTextColor.WHITE)
-                .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
-                .append(
-                    Component.text(
-                        " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
-                .append(Component.text(" (" + bondProgress(summary) + ")", NamedTextColor.GRAY))));
+            MiniCopy.render(
+                SndCopy.richBondDetailHeader(),
+                MiniCopy.text("name", summary.displayName()),
+                MiniCopy.text("archetype", summary.archetype()),
+                MiniCopy.text("level", summary.level()),
+                MiniCopy.text("title", summary.levelTitle()),
+                MiniCopy.text("progress", bondProgress(summary)))));
     if (!detail.bio().isBlank()) {
-      Texts.info(player, "Bio: " + detail.bio());
+      Texts.info(player, SndCopy.commandBondsBio(detail.bio()));
     }
     Texts.info(player, bondRecordLine(summary));
     Texts.info(
         player,
-        "Perks: "
-            + (detail.perks().isEmpty() ? "none unlocked yet" : String.join("; ", detail.perks())));
+        SndCopy.commandBondsPerks(
+            detail.perks().isEmpty()
+                ? SndCopy.commandBondsPerksNone()
+                : String.join("; ", detail.perks())));
     showBondMilestones(player, detail);
     showBondMemories(player, detail.memories());
   }
 
   private static String bondProgress(BotBondView.Summary summary) {
     return summary.nextLevelPoints() > summary.points()
-        ? summary.points() + "/" + summary.nextLevelPoints() + " pts"
-        : summary.points() + " pts (max)";
+        ? SndCopy.commandBondsProgress(summary.points(), summary.nextLevelPoints())
+        : SndCopy.commandBondsProgressMax(summary.points());
   }
 
   private static String bondRecordLine(BotBondView.Summary summary) {
-    return "Record: "
-        + summary.matchesTogether()
-        + " together, "
-        + summary.matchesAgainst()
-        + " against, "
-        + summary.sharedKills()
-        + " shared kills, "
-        + summary.clutchSaves()
-        + " clutch saves, "
-        + summary.coObjectives()
-        + " co-objectives, "
-        + summary.clutchWins()
-        + " clutch wins, best stand "
-        + summary.bestStandKills();
+    return SndCopy.commandBondsRecord(
+        summary.matchesTogether(),
+        summary.matchesAgainst(),
+        summary.sharedKills(),
+        summary.clutchSaves(),
+        summary.coObjectives(),
+        summary.clutchWins(),
+        summary.bestStandKills());
   }
 
   private static void showBondMilestones(Player player, BotBondView.Detail detail) {
     var unlocked = detail.summary().milestones();
     Texts.info(
         player,
-        "Unlocked milestones: " + (unlocked.isEmpty() ? "none yet" : String.join(", ", unlocked)));
+        SndCopy.commandBondsMilestonesUnlocked(
+            unlocked.isEmpty()
+                ? SndCopy.commandBondsMilestonesNone()
+                : String.join(", ", unlocked)));
     var remaining = detail.missingMilestones();
     Texts.info(
         player,
-        "Remaining milestones: "
-            + (remaining.isEmpty() ? "all complete" : String.join(", ", remaining)));
+        SndCopy.commandBondsMilestonesRemaining(
+            remaining.isEmpty()
+                ? SndCopy.commandBondsMilestonesComplete()
+                : String.join(", ", remaining)));
   }
 
   private static void showBondMemories(Player player, List<BotBondView.MemoryLine> memories) {
     if (memories.isEmpty()) {
-      Texts.info(player, "Memories: none recorded yet.");
+      Texts.info(player, SndCopy.commandBondsMemoriesEmpty());
       return;
     }
-    Texts.info(player, "Memories:");
+    Texts.info(player, SndCopy.commandBondsMemoriesHeader());
     for (var memory : memories) {
       Texts.info(player, formatMemory(memory));
     }
@@ -480,7 +479,7 @@ final class SndCommands {
   private static String formatMemory(BotBondView.MemoryLine memory) {
     var date = BOND_DAY.format(memory.recordedAt());
     var mapPart = memory.mapId().isBlank() ? "" : " | " + memory.mapId();
-    return "- [" + date + mapPart + " | " + memory.kind() + "] " + memory.description();
+    return SndCopy.commandBondsMemoryLine(date, mapPart, memory.kind(), memory.description());
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> spectate(String literal) {
@@ -508,52 +507,65 @@ final class SndCommands {
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> admin() {
-    return Commands.literal("admin")
-        .requires(permission(SndPermissions.ADMIN))
-        .then(sizeCommand())
-        .then(experience.admin())
-        .then(Commands.literal("status").executes(ctx -> status(ctx.getSource().getSender())))
-        .then(Commands.literal("repair").executes(ctx -> repair(ctx.getSource().getSender())))
-        .then(
-            Commands.literal("loadtest")
-                .then(
-                    Commands.argument(
-                            "bots", IntegerArgumentType.integer(1, config.match().maxCombatants()))
-                        .executes(ctx ->
-                            loadTest(
-                                ctx.getSource().getSender(),
-                                IntegerArgumentType.getInteger(ctx, "bots")))))
-        .then(
-            Commands.literal("showcase")
-                .executes(
-                    ctx -> showcase(ctx.getSource().getSender(), config.match().targetCombatants()))
-                .then(
-                    Commands.argument(
-                            "count", IntegerArgumentType.integer(2, config.match().maxCombatants()))
-                        .executes(ctx ->
-                            showcase(
-                                ctx.getSource().getSender(),
-                                IntegerArgumentType.getInteger(ctx, "count")))))
-        .then(
-            run("start")
-                .executes(ctx -> refusal(ctx, new MatchEvent.ForceStart(runner.now()), "Started.")))
-        .then(run("stop").executes(ctx -> refusal(ctx, new MatchEvent.Stop(), "Stopped.")))
-        .then(run("forcestop").executes(ctx -> forceStop(ctx.getSource().getSender())))
-        .then(
-            run("skip")
-                .executes(ctx -> refusal(ctx, new MatchEvent.Skip(runner.now()), "Moved on.")))
-        .then(
-            run("extend")
-                .then(
-                    Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
-                        .executes(ctx ->
-                            refusal(
-                                ctx,
-                                new MatchEvent.Extend(
-                                    Duration.ofSeconds(
-                                        IntegerArgumentType.getInteger(ctx, "seconds"))),
-                                "Extended."))))
-        .then(
+    var root =
+        Commands.literal("admin")
+            .requires(permission(SndPermissions.ADMIN))
+            .then(sizeCommand())
+            .then(experience.admin())
+            .then(Commands.literal("status").executes(ctx -> status(ctx.getSource().getSender())))
+            .then(Commands.literal("repair").executes(ctx -> repair(ctx.getSource().getSender())))
+            .then(
+                Commands.literal("loadtest")
+                    .then(
+                        Commands.argument(
+                                "bots",
+                                IntegerArgumentType.integer(1, config.match().maxCombatants()))
+                            .executes(ctx ->
+                                loadTest(
+                                    ctx.getSource().getSender(),
+                                    IntegerArgumentType.getInteger(ctx, "bots")))))
+            .then(
+                Commands.literal("showcase")
+                    .executes(ctx ->
+                        showcase(ctx.getSource().getSender(), config.match().targetCombatants()))
+                    .then(
+                        Commands.argument(
+                                "count",
+                                IntegerArgumentType.integer(2, config.match().maxCombatants()))
+                            .executes(ctx ->
+                                showcase(
+                                    ctx.getSource().getSender(),
+                                    IntegerArgumentType.getInteger(ctx, "count")))))
+            .then(
+                run("start")
+                    .executes(ctx ->
+                        refusal(
+                            ctx, new MatchEvent.ForceStart(runner.now()), SndCopy.adminStarted())))
+            .then(
+                run("stop")
+                    .executes(ctx -> refusal(ctx, new MatchEvent.Stop(), SndCopy.adminStopped())))
+            .then(run("forcestop").executes(ctx -> forceStop(ctx.getSource().getSender())))
+            .then(
+                run("skip")
+                    .executes(ctx ->
+                        refusal(ctx, new MatchEvent.Skip(runner.now()), SndCopy.adminMovedOn())))
+            .then(
+                run("extend")
+                    .then(
+                        Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
+                            .executes(ctx ->
+                                refusal(
+                                    ctx,
+                                    new MatchEvent.Extend(
+                                        Duration.ofSeconds(
+                                            IntegerArgumentType.getInteger(ctx, "seconds"))),
+                                    SndCopy.adminExtended()))));
+    return adminMapCommands(root);
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> adminMapCommands(
+      LiteralArgumentBuilder<CommandSourceStack> root) {
+    return root.then(
             run("setmap")
                 .then(
                     Commands.argument("map", StringArgumentType.word())
@@ -613,14 +625,7 @@ final class SndCommands {
   }
 
   private static int usage(CommandSender sender) {
-    Texts.info(
-        sender,
-        "/snd join, /snd leave, /snd restart, /snd kit <kit>, /snd kits, /snd buy <kit>, /snd"
-            + " rotation, /snd credits, /snd maps, /snd visit <map>, /snd return, /snd vote <map>,"
-            + " /snd time,"
-            + " /snd who, /snd size, /snd teamchat, /snd stats, /snd top, /snd history, /snd"
-            + " bonds [bot], /snd recording, /snd settings, /snd options, /snd killstreaks, /snd"
-            + " spectate [next|previous], /snd goto <player>, /suicide");
+    Texts.info(sender, SndCopy.commandUsage());
     return OK;
   }
 
@@ -674,91 +679,65 @@ final class SndCommands {
 
   private int setSize(CommandSender sender, LobbySizing.Selection selection) {
     if (!runner.ready()) {
-      Texts.error(sender, "The match is still being prepared.");
+      Texts.error(sender, SndCopy.commandMatchPreparing());
       return 0;
     }
     var teams = sizingMap().map(map -> map.teams().size()).orElse(2);
     if (selection.mode() == LobbySizing.Mode.TEAM
         && (long) selection.count() * teams > config.match().maxCombatants()) {
-      Texts.error(sender, "That team size exceeds the combatant cap for this map.");
+      Texts.error(sender, SndCopy.adminSizeExceedsCap());
       return 0;
     }
     runner.lobbySizes().select(selection);
-    Texts.info(
-        sender,
-        "Lobby preference saved until restart; applies when the next countdown drafts bots.");
+    Texts.info(sender, SndCopy.adminSizeSaved());
     return size(sender);
   }
 
   private int size(CommandSender sender) {
     if (!runner.ready()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, SndCopy.commandMatchPreparing());
       return OK;
     }
     var chosen = sizingMap();
     if (chosen.isEmpty()) {
-      Texts.info(sender, "The next map is not chosen yet; sizes follow it once the vote closes.");
+      Texts.info(sender, SndCopy.commandSizeNoMap());
       return OK;
     }
     var map = chosen.orElseThrow();
     var sizes = LobbySizing.recommend(map, config.match().maxCombatants());
     var teams = map.teams().size();
+    Texts.info(sender, SndCopy.commandSizeMap(map.name(), teams, sizes.footprint()));
     Texts.info(
         sender,
-        map.name()
-            + ": "
-            + teams
-            + " teams, "
-            + sizes.footprint()
-            + " blocks of horizontal footprint.");
-    Texts.info(
-        sender,
-        "Presets: small "
-            + presetDescription(sizes.small(), teams)
-            + ", medium "
-            + presetDescription(sizes.medium(), teams)
-            + ", large "
-            + presetDescription(sizes.large(), teams)
-            + ". Auto uses large.");
+        SndCopy.commandSizePresets(
+            presetDescription(sizes.small(), teams),
+            presetDescription(sizes.medium(), teams),
+            presetDescription(sizes.large(), teams)));
     var preference = runner.lobbySizes().selection();
     var target = runner.lobbySizes().target(map);
     Texts.info(
         sender,
-        "Next draft: "
-            + preference.mode().name().toLowerCase(Locale.ROOT)
-            + (preference.mode() == LobbySizing.Mode.TEAM ? " " + preference.count() : "")
-            + ", "
-            + sizeDescription(target, teams)
-            + ", up to "
-            + Math.max(0, target - runner.humans())
-            + " bots with "
-            + runner.humans()
-            + " humans. Server cap "
-            + config.match().maxCombatants()
-            + ".");
+        SndCopy.commandSizeNextDraft(
+            preference.mode().name().toLowerCase(Locale.ROOT),
+            preference.mode() == LobbySizing.Mode.TEAM ? " " + preference.count() : "",
+            sizeDescription(target, teams),
+            Math.max(0, target - runner.humans()),
+            runner.humans(),
+            config.match().maxCombatants()));
     if (runner.lobbySizes().drafted() > 0) {
-      Texts.info(
-          sender,
-          "This countdown's target is already "
-              + runner.lobbySizes().drafted()
-              + "; changes affect the next draft.");
+      Texts.info(sender, SndCopy.commandSizeAlreadyDrafted(runner.lobbySizes().drafted()));
     }
     return OK;
   }
 
   private static String sizeDescription(int total, int teams) {
-    return total
-        + " total ("
-        + total / teams
-        + (total % teams == 0 ? "" : "-" + (total / teams + 1))
-        + "/team)";
+    return SndCopy.commandSizeDescription(
+        total, total / teams, total % teams == 0 ? "" : "-" + (total / teams + 1));
   }
 
   private String presetDescription(int total, int teams) {
-    return sizeDescription(total, teams)
-        + ", up to "
-        + Math.max(0, total - runner.humans())
-        + " bots";
+    return SndCopy.commandSizePresetDescription(
+        sizeDescription(total, teams), Math.max(0, total - runner.humans()));
   }
 
   private void recordingStatus(Player player) {
@@ -781,14 +760,14 @@ final class SndCommands {
         gate.allows(player.getUniqueId()),
         allowed -> {
           if (!allowed) {
-            Texts.error(player, "Search and Destroy is not open to you yet.");
+            Texts.error(player, SndCopy.commandJoinNotOpen());
             return;
           }
           if (!player.isOnline()) {
             return;
           }
           if (outside(player)) {
-            Texts.error(player, "Leave the sealed world before joining Search and Destroy.");
+            Texts.error(player, SndCopy.commandJoinSealedWorld());
             return;
           }
           if (rejoins(player)) {
@@ -804,7 +783,7 @@ final class SndCommands {
                 .watchThenJoin(player)
                 .ifPresentOrElse(
                     message -> Texts.error(player, message),
-                    () -> Texts.info(player, "A match is under way: you join the next one."));
+                    () -> Texts.info(player, SndCopy.commandJoinUnderWay()));
             return;
           }
           runner.admit(player).ifPresent(message -> Texts.error(player, message));
@@ -831,14 +810,14 @@ final class SndCommands {
         gate.allows(player.getUniqueId()),
         allowed -> {
           if (!allowed) {
-            Texts.error(player, "Search and Destroy is not open to you yet.");
+            Texts.error(player, SndCopy.commandJoinNotOpen());
             return;
           }
           if (!player.isOnline()) {
             return;
           }
           if (outside(player)) {
-            Texts.error(player, "Leave the sealed world before joining Search and Destroy.");
+            Texts.error(player, SndCopy.commandJoinSealedWorld());
             return;
           }
           watchers.watch(player).ifPresent(message -> Texts.error(player, message));
@@ -874,15 +853,14 @@ final class SndCommands {
     var free = armory.rotation(now);
     Texts.info(
         sender,
-        "Free this week: "
-            + String.join(
+        SndCopy.commandRotationLine(
+            String.join(
                 ", ",
                 free.stream()
-                    .map(kit -> kit.name() + " (" + kit.tier().displayName() + ")")
-                    .toList())
-            + ". Changes in "
-            + KitMenu.left(KitMenu.until(now, armory.rotationEnds(now)))
-            + ".");
+                    .map(kit ->
+                        SndCopy.commandRotationKitEntry(kit.name(), kit.tier().displayName()))
+                    .toList()),
+            KitMenu.left(KitMenu.until(now, armory.rotationEnds(now)))));
     return OK;
   }
 
@@ -895,16 +873,15 @@ final class SndCommands {
             credits ->
                 Texts.info(
                     player,
-                    "You have "
-                        + credits
-                        + (credits == 1 ? " credit" : " credits")
-                        + ". Win a match for 3, lose one for 1."));
+                    credits == 1
+                        ? SndCopy.commandCreditsBalanceOne(credits)
+                        : SndCopy.commandCreditsBalanceMany(credits)));
   }
 
   /** {@code /suicide}: a living member in a live match dies, credited as a suicide. */
   private void killSelf(Player player) {
     if (!runner.fighting(player.getUniqueId())) {
-      Texts.error(player, "You can only do that while fighting in a Search and Destroy match.");
+      Texts.error(player, SndCopy.commandSuicideNotFighting());
       return;
     }
     runner.suicide(player);
@@ -912,7 +889,7 @@ final class SndCommands {
 
   private void vote(Player player, String mapId) {
     if (!runner.features().matchFlow()) {
-      Texts.error(player, "Map voting is not open yet.");
+      Texts.error(player, SndCopy.commandVoteNotOpen());
       return;
     }
     runner.vote(player, mapId).ifPresent(error -> Texts.error(player, error));
@@ -921,21 +898,21 @@ final class SndCommands {
   private int ballot(CommandSender sender) {
     var ballot = runner.match().ballot().filter(Ballot::opened);
     if (ballot.isEmpty() || !runner.features().matchFlow()) {
-      Texts.info(sender, "There is no map vote open.");
+      Texts.info(sender, SndCopy.commandBallotNone());
       return OK;
     }
     for (var line : LobbyDisplays.ballotLines(ballot.orElseThrow())) {
       Texts.info(sender, line);
     }
     var ids = ballot.orElseThrow().candidates().stream().map(Ballot.Candidate::mapId).toList();
-    Texts.info(sender, "Vote with /snd vote <" + String.join("|", ids) + ">.");
+    Texts.info(sender, SndCopy.commandBallotVoteHint(String.join("|", ids)));
     return OK;
   }
 
   private int time(CommandSender sender) {
     var snapshot = runner.current();
     if (snapshot.isEmpty()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, SndCopy.commandMatchPreparing());
       return OK;
     }
     var view = snapshot.orElseThrow();
@@ -952,35 +929,35 @@ final class SndCommands {
         view.startsAt()
             .map(at -> Duration.between(view.now(), at))
             .filter(left -> !left.isNegative())
-            .map(left -> ": " + left.toSeconds() + "s left");
+            .map(left -> SndCopy.commandTimeUntil(left.toSeconds()));
     var poison =
-        view.poison().map(p -> ", poison in " + Math.max(0, p.untilDamage().toSeconds()) + "s");
-    Texts.info(sender, "Phase " + phase + until.orElse("") + poison.orElse(""));
+        view.poison()
+            .map(p -> SndCopy.commandTimePoisonIn(Math.max(0, p.untilDamage().toSeconds())));
+    Texts.info(sender, SndCopy.commandTimePhase(phase, until.orElse(""), poison.orElse("")));
     return OK;
   }
 
   private int who(CommandSender sender) {
     var snapshot = runner.current();
     if (snapshot.isEmpty()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, SndCopy.commandMatchPreparing());
       return OK;
     }
     var view = snapshot.orElseThrow();
     Texts.info(
         sender,
-        "Phase: "
-            + view.phase().name().toLowerCase(Locale.ROOT)
-            + view.mapId().map(map -> " on " + map).orElse("")
-            + ", "
-            + view.combatants().size()
-            + " combatants");
+        SndCopy.commandWhoHeader(
+            view.phase().name().toLowerCase(Locale.ROOT),
+            view.mapId().map(SndCopy::commandWhoOnMap).orElse(""),
+            view.combatants().size()));
     // Teams are dealt as the match freezes; before that everyone is in the lobby.
     if (view.teams().isEmpty() || view.combatants().stream().allMatch(c -> c.team().isEmpty())) {
-      Texts.info(sender, "In the lobby: " + names(view, Optional.empty()));
+      Texts.info(sender, SndCopy.commandWhoLobby(names(view, Optional.empty())));
       return OK;
     }
     for (var team : view.teams()) {
-      Texts.info(sender, team.displayName() + ": " + names(view, Optional.of(team)));
+      Texts.info(
+          sender, SndCopy.commandWhoTeam(team.displayName(), names(view, Optional.of(team))));
     }
     return OK;
   }
@@ -992,112 +969,97 @@ final class SndCommands {
             .map(c ->
                 c.name()
                     + (c.id().isBot() ? Scoreboards.BOT_SUFFIX : "")
-                    + c.kit().map(kit -> " [" + kit + "]").orElse("")
-                    + (c.alive() ? "" : " (out)"))
+                    + c.kit().map(SndCopy::commandWhoKitTag).orElse("")
+                    + (c.alive() ? "" : SndCopy.commandWhoOutTag()))
             .toList();
-    return joined.isEmpty() ? "nobody" : String.join(", ", joined);
+    return joined.isEmpty() ? SndCopy.commandWhoNobody() : String.join(", ", joined);
   }
 
   private int status(CommandSender sender) {
     var match = runner.match();
     Texts.info(
         sender,
-        "Ready: "
-            + runner.ready()
-            + ", phase: "
-            + match.phase().getClass().getSimpleName()
-            + ", features: "
-            + runner.features());
+        SndCopy.adminStatusReady(
+            runner.ready(), match.phase().getClass().getSimpleName(), runner.features()));
     Texts.info(
         sender,
-        "Match "
-            + match.matchId()
-            + ", map "
-            + match.map().map(m -> m.id()).orElse("none")
-            + ", "
-            + runner.humans()
-            + " humans, "
-            + (match.members().size() - runner.humans())
-            + " bots, bot roster "
-            + (bots.roster().isPresent() ? "present" : "absent"));
+        SndCopy.adminStatusMatch(
+            match.matchId(),
+            match.map().map(m -> m.id()).orElseGet(SndCopy::adminStatusNone),
+            runner.humans(),
+            match.members().size() - runner.humans(),
+            bots.roster().isPresent()
+                ? SndCopy.adminStatusPresent()
+                : SndCopy.adminStatusAbsent()));
     var session = runner.session();
     Texts.info(
         sender,
-        "Bot tier: "
-            + runner.population().tier().map(BotDifficulty::key).orElse("none")
-            + ", host selected: "
-            + session.selected().difficulty().key()
-            + (session.locked() ? " (next round)" : ""));
+        SndCopy.adminStatusBotTier(
+            runner.population().tier().map(BotDifficulty::key).orElseGet(SndCopy::adminStatusNone),
+            session.selected().difficulty().key(),
+            session.locked() ? SndCopy.adminStatusNextRound() : ""));
     if (runner.features().botCheats()) {
       Texts.info(
           sender,
-          "Bot cheats: "
-              + Texts.cheatList(runner.population().cheats())
-              + ", host selected: "
-              + Texts.cheatList(session.selected().cheats())
-              + (session.locked() ? " (next round)" : ""));
+          SndCopy.adminStatusBotCheats(
+              BotCopy.cheatList(runner.population().cheats()),
+              BotCopy.cheatList(session.selected().cheats()),
+              session.locked() ? SndCopy.adminStatusNextRound() : ""));
     }
     Texts.info(
         sender,
-        "Watchers: "
-            + watchers.count()
-            + ", showcase: "
-            + (runner.showcase() ? "yes" : "no")
-            + ", bots arriving: "
-            + runner.arriving()
-            + ", playable maps: "
-            + runner.rotation().playable().size());
+        SndCopy.adminStatusWatchers(
+            watchers.count(),
+            runner.showcase() ? SndCopy.adminStatusYes() : SndCopy.adminStatusNo(),
+            runner.arriving(),
+            runner.rotation().playable().size()));
     runner
         .currentMap()
         .ifPresent(map ->
-            Texts.info(
-                sender,
-                "Map "
-                    + map.id()
-                    + " busy: "
-                    + map.busy()
-                    + ", cratered blocks: "
-                    + map.crateredBlocks()));
+            Texts.info(sender, SndCopy.adminStatusMap(map.id(), map.busy(), map.crateredBlocks())));
     var lobby = runner.lobbyRoom();
-    Texts.info(sender, "Lobby ready: " + lobby.ready() + ", busy: " + lobby.busy());
+    Texts.info(sender, SndCopy.adminStatusLobby(lobby.ready(), lobby.busy()));
     return OK;
   }
 
   private int repair(CommandSender sender) {
     if (!runner.ready() || runner.match().phase().started()) {
-      Texts.error(sender, "Repair only between matches, once the lobby is ready.");
+      Texts.error(sender, SndCopy.adminRepairBetweenMatches());
       return OK;
     }
     var lobby = runner.lobbyRoom();
     var current = runner.currentMap();
     if (lobby.busy() || current.filter(MapWorld::busy).isPresent()) {
-      Texts.error(sender, "The map or the lobby is already being verified or pasted.");
+      Texts.error(sender, SndCopy.adminRepairBusy());
       return OK;
     }
     Texts.info(
-        sender, "Verifying the lobby" + current.map(m -> " and " + m.id()).orElse("") + "...");
+        sender,
+        SndCopy.adminRepairVerifying(
+            current.map(m -> SndCopy.adminRepairAndMap(m.id())).orElse("")));
     lobby.verifyAndRepair(intact -> {
-      Texts.info(sender, intact ? "The lobby is intact." : "Lobby repair failed; see the log.");
+      Texts.info(
+          sender, intact ? SndCopy.adminRepairLobbyIntact() : SndCopy.adminRepairLobbyFailed());
       current.ifPresent(map ->
           map.verifyAndRepair(ok ->
               Texts.info(
                   sender,
-                  ok ? "Map " + map.id() + " is intact." : "Map repair failed; see the log.")));
+                  ok ? SndCopy.adminRepairMapIntact(map.id()) : SndCopy.adminRepairMapFailed())));
     });
     return OK;
   }
 
   private int loadTest(CommandSender sender, int count) {
     if (!config.loadtest().enabled()) {
-      Texts.error(sender, "The load test is disabled in snd.yml.");
+      Texts.error(sender, SndCopy.adminLoadtestDisabled());
       return OK;
     }
     if (bots.roster().isEmpty()) {
-      Texts.error(sender, "No bot roster is provided; enable the rwfbots module.");
+      Texts.error(sender, SndCopy.adminLoadtestNoRoster());
       return OK;
     }
     var joined = runner.loadTest(count);
-    Texts.info(sender, "Added " + joined + " bots to the lobby.");
+    Texts.info(sender, SndCopy.adminLoadtestAdded(joined));
     return OK;
   }
 
@@ -1106,12 +1068,7 @@ final class SndCommands {
     if (refusal.isPresent()) {
       Texts.error(sender, refusal.orElseThrow());
     } else {
-      Texts.info(
-          sender,
-          "Showcase of "
-              + count
-              + " bots is starting after map preparation; it counts down and plays like any match. Watch with /snd"
-              + " spectate.");
+      Texts.info(sender, SndCopy.adminShowcaseStarted(count));
     }
     return OK;
   }
@@ -1120,7 +1077,7 @@ final class SndCommands {
   private int refusal(CommandContext<CommandSourceStack> ctx, MatchEvent event, String done) {
     var sender = ctx.getSource().getSender();
     if (!runner.ready()) {
-      Texts.error(sender, "The match is still being prepared.");
+      Texts.error(sender, SndCopy.commandMatchPreparing());
       return OK;
     }
     runner
@@ -1132,14 +1089,14 @@ final class SndCommands {
   /** Stops the match even while it resets: everyone carried over is let go too. */
   private int forceStop(CommandSender sender) {
     runner.forceStop();
-    Texts.info(sender, "Stopped; everyone in the match was let go.");
+    Texts.info(sender, SndCopy.adminForceStopped());
     return OK;
   }
 
   private int setMap(CommandSender sender, String mapId) {
     var map = runner.rotation().byId(mapId);
     if (map.isEmpty()) {
-      Texts.error(sender, "There is no map " + mapId + " in the rotation.");
+      Texts.error(sender, SndCopy.adminMapNotInRotation(mapId));
       return OK;
     }
     var definition = map.orElseThrow().definition();
@@ -1149,7 +1106,7 @@ final class SndCommands {
                 new Ballot.Candidate(definition.id(), definition.name(), definition.author())))
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
-            () -> Texts.info(sender, "The next match is played on " + definition.name() + "."));
+            () -> Texts.info(sender, SndCopy.adminSetmapDone(definition.name())));
     return OK;
   }
 
@@ -1159,7 +1116,7 @@ final class SndCommands {
             .filter(color -> color.name().equalsIgnoreCase(teamName))
             .findFirst();
     if (team.isEmpty()) {
-      Texts.error(sender, "There is no team " + teamName + ".");
+      Texts.error(sender, SndCopy.adminTeamUnknown(teamName));
       return OK;
     }
     var member = runner.match().members().stream().filter(m -> m.name().equals(name)).findFirst();
@@ -1172,7 +1129,8 @@ final class SndCommands {
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
             () ->
-                Texts.info(sender, name + " plays for " + team.orElseThrow().displayName() + "."));
+                Texts.info(
+                    sender, SndCopy.adminTeamAssigned(name, team.orElseThrow().displayName())));
     return OK;
   }
 
@@ -1186,18 +1144,18 @@ final class SndCommands {
         .handle(new MatchEvent.ForceKit(member.orElseThrow().id(), kit))
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
-            () -> Texts.info(sender, name + " now uses " + kit + "."));
+            () -> Texts.info(sender, SndCopy.adminForcekitDone(name, kit)));
     return OK;
   }
 
   private int quarantine(CommandSender sender, String mapId) {
     try {
       if (!runner.rotation().quarantine(mapId)) {
-        Texts.error(sender, "There is no map " + mapId + " in the rotation.");
+        Texts.error(sender, SndCopy.adminMapNotInRotation(mapId));
         return OK;
       }
     } catch (IllegalStateException last) {
-      Texts.error(sender, "The last playable map cannot be quarantined.");
+      Texts.error(sender, SndCopy.adminQuarantineLastMap());
       return OK;
     }
     runner
@@ -1208,25 +1166,19 @@ final class SndCommands {
     context.onMain(
         quarantines.quarantine(
             mapId, "quarantined by an operator", sender.getName(), context.time().instant()),
-        ignored ->
-            Texts.info(
-                sender,
-                mapId
-                    + " is out of every ballot, across restarts, until /snd admin unquarantine "
-                    + mapId
-                    + "."),
+        ignored -> Texts.info(sender, SndCopy.adminQuarantineDone(mapId)),
         "quarantine rwf map " + mapId);
     return OK;
   }
 
   private int unquarantine(CommandSender sender, String mapId) {
     if (!runner.rotation().release(mapId)) {
-      Texts.error(sender, mapId + " is not quarantined by an operator.");
+      Texts.error(sender, SndCopy.adminUnquarantineNotQuarantined(mapId));
       return OK;
     }
     context.onMain(
         quarantines.release(mapId),
-        ignored -> Texts.info(sender, mapId + " is back in the rotation."),
+        ignored -> Texts.info(sender, SndCopy.adminUnquarantineDone(mapId)),
         "release rwf map " + mapId);
     return OK;
   }
@@ -1264,7 +1216,7 @@ final class SndCommands {
       action.accept(player);
       return OK;
     }
-    Texts.error(ctx.getSource().getSender(), "Only players can do that.");
+    Texts.error(ctx.getSource().getSender(), SndCopy.commandPlayersOnly());
     return 0;
   }
 

@@ -233,7 +233,7 @@ public final class ChatDirector {
     }
     var member = botMember.orElseThrow();
     var bot = member.bot().orElseThrow();
-    var humanName = scene.member(reunion.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName = ChatLineRenderer.humanName(scene, reunion.human());
     var kind = reunion.sameTeam() ? BondLines.Kind.ALLY_REUNION : BondLines.Kind.ENEMY_REUNION;
     var prompt =
         new BondLines.Prompt(
@@ -267,7 +267,7 @@ public final class ChatDirector {
       return List.of();
     }
     var bot = member.bot().orElseThrow();
-    var humanName = scene.member(event.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName = ChatLineRenderer.humanName(scene, event.human());
     var prompt =
         new BondLines.Prompt(
             event.kind(),
@@ -388,7 +388,7 @@ public final class ChatDirector {
     if (intent == HumanIntent.OTHER) {
       return inLobby ? speak(replies(scene, said.human(), Moment.LOBBY), false, now) : List.of();
     }
-    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName = ChatLineRenderer.humanName(scene, said.human());
     return replyToIntent(new IntentReply(said, intent, humanName), scene, now);
   }
 
@@ -416,7 +416,7 @@ public final class ChatDirector {
     }
     var speaker = pickBot(eligible, said.bondedBots());
     var bot = speaker.bot().orElseThrow();
-    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName = ChatLineRenderer.humanName(scene, said.human());
     var bonded = said.bondedBots().contains(speaker.uuid());
     var context = new ExpandedChatLines.ReplyContext(HumanIntent.DIRECT_MENTION, humanName, bonded);
     var moment =
@@ -829,16 +829,7 @@ public final class ChatDirector {
 
   /** {@code template} with each placeholder replaced by its value. */
   static String fill(String template, Map<Placeholder, String> values) {
-    var text = template;
-    for (var placeholder : Lines.placeholdersOf(template)) {
-      var value = values.get(placeholder);
-      if (value == null) {
-        throw new IllegalArgumentException(
-            "no value for {" + placeholder.key() + "} in: '" + template + "'");
-      }
-      text = text.replace("{" + placeholder.key() + "}", value);
-    }
-    return text;
+    return ChatLineRenderer.fill(template, values);
   }
 
   private Duration reaction() {

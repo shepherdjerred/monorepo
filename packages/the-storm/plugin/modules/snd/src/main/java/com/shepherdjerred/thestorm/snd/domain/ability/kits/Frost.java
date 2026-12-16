@@ -3,6 +3,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -11,7 +12,6 @@ import com.shepherdjerred.thestorm.snd.domain.ability.Death;
 import com.shepherdjerred.thestorm.snd.domain.ability.Fighter;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitCue;
 import com.shepherdjerred.thestorm.snd.domain.ability.KitState;
-import com.shepherdjerred.thestorm.snd.domain.ability.Legacy;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combat.DamageFormula;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
@@ -34,16 +34,13 @@ public final class Frost implements Ability {
   public static final double PER_PIECE = 0.125;
 
   /** What a frozen victim is told, Red Warfare's scrambled "ab" first. */
-  public static final String FROZEN_MESSAGE =
-      Legacy.AQUA + Legacy.MAGIC + "ab" + Legacy.AQUA + " Your hands were covered in frost!";
+  public static final String FROZEN_MESSAGE = SndCopy.abilityFrostFrozen();
 
   /** What a frozen victim is told when it tries its offhand holding something. */
-  public static final String OFFHAND_MESSAGE =
-      Legacy.AQUA + Legacy.MAGIC + "ab" + Legacy.AQUA + " Your weaker hand has been frozen!";
+  public static final String OFFHAND_MESSAGE = SndCopy.abilityFrostOffhand();
 
   /** What a victim is told when its hands thaw. */
-  public static final String THAWED_MESSAGE =
-      Legacy.RED + Legacy.MAGIC + "ab" + Legacy.RED + " You thawed out";
+  public static final String THAWED_MESSAGE = SndCopy.abilityFrostThawed();
 
   /**
    * Who is frozen, by every Frost together.

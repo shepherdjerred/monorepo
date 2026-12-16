@@ -3,6 +3,7 @@
 // DemolitionsAbility.java and Landmine.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.snd.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.Ability;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityInput;
@@ -108,8 +109,7 @@ public final class Demolitions implements Ability {
                   Optional.of(arena.now()),
                   Optional.empty()));
           arena.effect(new AbilityEffect.CueAt(mine.block(), KitCue.MINE_ARMED));
-          arena.say(
-              self.id(), KitText.GREEN + "Your landmine is now armed!", AbilityEffect.Tone.GOOD);
+          arena.say(self.id(), SndCopy.abilityDemolitionsArmed(), AbilityEffect.Tone.GOOD);
         }
       } else if (mine.triggeredAt().isPresent()
           && arena.now().isAfter(mine.triggeredAt().orElseThrow().plus(FUSE))) {
@@ -175,21 +175,14 @@ public final class Demolitions implements Ability {
         new Placed.Mine(
             mine.owner(), mine.block(), mine.placedAt(), mine.armedAt(), Optional.of(arena.now())));
     arena.effect(new AbilityEffect.CueAt(mine.block(), KitCue.MINE_TRIGGERED));
-    arena.say(
-        owner.id(), KitText.GOLD + "One of your landmines just went off", AbilityEffect.Tone.INFO);
+    arena.say(owner.id(), SndCopy.abilityDemolitionsTriggered(), AbilityEffect.Tone.INFO);
   }
 
   /** Anyone striking a mine, its owner too, is told whose it is; it stays where it is. */
   private static void broken(Fighter owner, Fighter actor, Arena arena) {
     arena.say(
         actor.id(),
-        KitText.GOLD
-            + "This is "
-            + KitText.team(owner.team())
-            + owner.name()
-            + "'s "
-            + KitText.GOLD
-            + "landmine",
+        SndCopy.abilityDemolitionsOwner(KitText.team(owner.team()), owner.name()),
         AbilityEffect.Tone.INFO);
   }
 

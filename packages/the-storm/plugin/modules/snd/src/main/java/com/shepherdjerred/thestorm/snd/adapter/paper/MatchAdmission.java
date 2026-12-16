@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchError;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
@@ -80,13 +81,13 @@ final class MatchAdmission {
 
   private Optional<String> admission(Player player) {
     if (!runner.ready()) {
-      return Optional.of("The match is still being prepared; try again in a moment.");
+      return Optional.of(SndCopy.lobbyAdmissionPreparing());
     }
     if (runner.memberOf(player.getUniqueId()).isPresent()) {
       return Optional.of(Texts.describe(MatchError.ALREADY_JOINED));
     }
     if (runner.showcase()) {
-      return Optional.of("This match is a bot showcase; watch it with /snd spectate.");
+      return Optional.of(SndCopy.lobbyAdmissionShowcase());
     }
     return Optional.empty();
   }
@@ -97,20 +98,19 @@ final class MatchAdmission {
         .refusal(player.getUniqueId())
         .map(refusal ->
             switch (refusal) {
-              case NOT_LOADED -> "The match is still starting up; try again in a moment.";
+              case NOT_LOADED -> SndCopy.lobbyAdmissionNotLoaded();
               case CLEANUP_PENDING -> {
                 snapshots.whenClean(
                     player.getUniqueId(),
                     () -> {
                       if (player.isOnline()) retry.run();
                     });
-                yield "Your belongings from your last match are still being saved; trying again in a moment.";
+                yield SndCopy.lobbyAdmissionCleanupPending();
               }
-              case CLEANUP_STALLED ->
-                  "Your restored belongings could not be confirmed as saved. Reconnect to finish recovery.";
+              case CLEANUP_STALLED -> SndCopy.lobbyAdmissionCleanupStalled();
               case RESTORE_PENDING -> {
                 snapshots.recoverWhileOnline(player);
-                yield "Your belongings from your last match were restored first; try again.";
+                yield SndCopy.lobbyAdmissionRestorePending();
               }
             });
   }
@@ -126,7 +126,7 @@ final class MatchAdmission {
         player,
         stored -> {
           if (!stored) {
-            Texts.error(player, "Your belongings could not be saved, so you were not let in.");
+            Texts.error(player, SndCopy.lobbyAdmissionSnapshotFailed());
             runner.handle(new MatchEvent.Leave(id, runner.now()));
           }
         });

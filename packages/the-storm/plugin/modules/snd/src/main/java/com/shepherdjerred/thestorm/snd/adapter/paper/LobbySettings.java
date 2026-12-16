@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.adapter.content.SndConfig;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.match.Combatant;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -26,10 +27,7 @@ final class LobbySettings {
         .ifPresent(member ->
             runner
                 .humanEntities()
-                .forEach(player ->
-                    Texts.info(
-                        player,
-                        member.name() + " is the host. Open Match settings with the comparator.")));
+                .forEach(player -> Texts.info(player, SndCopy.lobbyHostChanged(member.name()))));
   }
 
   void open(Player player) {
@@ -38,7 +36,11 @@ final class LobbySettings {
       return;
     }
     var host =
-        session.host().flatMap(runner::memberOf).map(Combatant::name).orElse("Waiting for players");
+        session
+            .host()
+            .flatMap(runner::memberOf)
+            .map(Combatant::name)
+            .orElseGet(SndCopy::lobbyHudWaitingForPlayers);
     SettingsMenu.open(
         context.server(),
         player,
@@ -100,8 +102,8 @@ final class LobbySettings {
     Texts.info(
         player,
         runner.session().locked()
-            ? "Settings saved for the next round."
-            : "Settings saved for this round.");
+            ? SndCopy.lobbySettingsSavedNext()
+            : SndCopy.lobbySettingsSavedThis());
   }
 
   void change(Player player, int slot, int step) {
@@ -117,7 +119,7 @@ final class LobbySettings {
       return;
     }
     if (!session.hosts(player.getUniqueId())) {
-      Texts.info(player, "Only the host can change settings.");
+      Texts.info(player, SndCopy.lobbySettingsHostOnly());
       open(player);
       return;
     }

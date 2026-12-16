@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.LegendaryWeapon;
 import java.time.Instant;
 import java.util.HashMap;
@@ -171,7 +172,7 @@ final class LegendaryCombat {
       destination = candidate;
     }
     if (destination.distanceSquared(start) < .25 || !player.teleport(destination)) {
-      Texts.info(player, "Find open ground for your dash.");
+      Texts.info(player, ArenaCopy.survivalLegendaryDashBlocked());
       return true;
     }
     dashReady.put(player.getUniqueId(), now.plusSeconds(6));
@@ -201,7 +202,7 @@ final class LegendaryCombat {
     if (!runner.isFighter(player.getUniqueId())
         || now.isBefore(staffReady.getOrDefault(player.getUniqueId(), Instant.MIN))) {
       runner.feedback().play(player, SurvivalFeedback.Cue.FAILURE);
-      Texts.info(player, "Graviton recharges in five seconds.");
+      Texts.info(player, ArenaCopy.survivalLegendaryGravitonCooldown());
       return true;
     }
     var block = player.getTargetBlockExact(12);
@@ -210,7 +211,7 @@ final class LegendaryCombat {
             ? player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(12))
             : block.getLocation().add(.5, 1, .5);
     if (!runner.map().combat(aim)) {
-      Texts.error(player, "Aim at an open combat route within twelve blocks.");
+      Texts.error(player, ArenaCopy.survivalLegendaryGravitonAim());
       return true;
     }
     if (!runner.items().spend(player, Map.of("REDSTONE", 1))) return true;

@@ -6,6 +6,8 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.hud.SidebarSlots;
 import com.shepherdjerred.thestorm.core.hud.SidebarSlots.Owner;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.lobby.LobbyStatus;
@@ -121,13 +123,13 @@ final class Scoreboards {
     var sidebar = board.registerNewObjective(OBJECTIVE, Criteria.DUMMY, LOBBY_TITLE);
     sidebar.numberFormat(NumberFormat.blank());
     sidebar.setDisplaySlot(DisplaySlot.SIDEBAR);
-    var _ = board.registerNewObjective(KILLS, Criteria.DUMMY, Component.text("Kills"));
+    var _ =
+        board.registerNewObjective(
+            KILLS, Criteria.DUMMY, Component.text(SndCopy.scoreboardKillsTitle()));
     if (medic) {
       var health =
           board.registerNewObjective(
-              HEALTH,
-              Criteria.DUMMY,
-              Component.text("% ").append(Component.text("❤", NamedTextColor.DARK_RED)));
+              HEALTH, Criteria.DUMMY, MiniCopy.render(SndCopy.richScoreboardHealthTitle()));
       health.setDisplaySlot(DisplaySlot.BELOW_NAME);
     }
     shown.put(board, List.of());
@@ -454,10 +456,12 @@ final class Scoreboards {
   }
 
   /** The sidebar's title before a match goes live: Red Warfare's lobby board. */
-  static final Component LOBBY_TITLE = Component.text("Search and Destroy", NamedTextColor.RED);
+  static final Component LOBBY_TITLE =
+      Component.text(SndCopy.scoreboardLobbyTitle(), NamedTextColor.RED);
 
   /** The sidebar's title while a match is live and over: Red Warfare's game board. */
-  static final Component GAME_TITLE = Component.text("Teams", NamedTextColor.GOLD);
+  static final Component GAME_TITLE =
+      Component.text(SndCopy.scoreboardGameTitle(), NamedTextColor.GOLD);
 
   /** Red Warfare dropped the blank lines once a board grew past this many. */
   static final int MAX_LINES = 15;
@@ -540,36 +544,28 @@ final class Scoreboards {
     var lines = new ArrayList<Component>();
     lines.add(Component.empty());
     lines.add(
-        Component.text("Map: ", NamedTextColor.GOLD)
-            .append(Component.text(status.map().orElse("Voting.."), NamedTextColor.YELLOW)));
+        MiniCopy.render(
+            SndCopy.richScoreboardLobbyMap(),
+            MiniCopy.text("map", status.map().orElseGet(SndCopy::scoreboardLobbyMapVoting))));
     lines.add(
-        Component.text("Players: ", NamedTextColor.GOLD)
-            .append(
-                Component.text(
-                    String.valueOf(status.humans() + status.bots()), NamedTextColor.YELLOW)));
-    status
-        .botStatus()
-        .ifPresent(value -> {
-          // A sidebar entry holds 40 characters with its colour and line codes: the bots' tier
-          // takes its own line rather than overflowing the population's.
-          var parts = value.split(BotPopulation.TIER_SEPARATOR, 2);
-          lines.add(Component.text(parts[0], NamedTextColor.GRAY));
-          if (parts.length == 2) {
-            lines.add(Component.text("Bot tier: " + parts[1], NamedTextColor.GRAY));
-          }
-        });
+        MiniCopy.render(
+            SndCopy.richScoreboardLobbyPlayers(),
+            MiniCopy.text("players", status.humans() + status.bots())));
+    status.botStatus().ifPresent(value -> ScoreboardBotStatus.add(lines, value));
     lines.add(Component.empty());
     lines.add(
         Component.text(
             switch (status.stage()) {
               case EMPTY, WAITING ->
-                  "Waiting for " + status.needed() + " player" + (status.needed() == 1 ? "" : "s");
-              case COUNTDOWN, FREEZE -> "Game starting in " + status.secondsLeft();
-              case PREPARING -> "Map loading..";
-              case CANDIDATES -> "Preparing visits..";
-              case VOTING -> "Visit / vote: " + status.secondsLeft() + "s";
-              case PREVIEW -> "Preview ends in " + status.secondsLeft();
-              case RESETTING -> "Resetting the map";
+                  status.needed() == 1
+                      ? SndCopy.scoreboardLobbyWaitingOne(status.needed())
+                      : SndCopy.scoreboardLobbyWaitingMany(status.needed());
+              case COUNTDOWN, FREEZE -> SndCopy.scoreboardLobbyStarting(status.secondsLeft());
+              case PREPARING -> SndCopy.scoreboardLobbyLoading();
+              case CANDIDATES -> SndCopy.scoreboardLobbyCandidates();
+              case VOTING -> SndCopy.scoreboardLobbyVoting(status.secondsLeft());
+              case PREVIEW -> SndCopy.scoreboardLobbyPreview(status.secondsLeft());
+              case RESETTING -> SndCopy.scoreboardLobbyResetting();
               case LIVE, ENDED -> "";
             },
             NamedTextColor.YELLOW));
@@ -607,10 +603,10 @@ final class Scoreboards {
           switch (nuke.state()) {
             case MatchSnapshot.BombView.State.Armed armed ->
                 Component.text(
-                    "Nuke " + armed.remaining(),
+                    SndCopy.scoreboardNukeArmed(armed.remaining()),
                     nuke.team().map(Scoreboards::color).orElse(NamedTextColor.WHITE),
                     TextDecoration.BOLD);
-            default -> Component.text("Nuke", Style.style(TextDecoration.BOLD));
+            default -> Component.text(SndCopy.scoreboardNuke(), Style.style(TextDecoration.BOLD));
           });
     }
     if (lines.size() > MAX_LINES) {
@@ -627,7 +623,7 @@ final class Scoreboards {
       MatchSnapshot snapshot, TeamColor team, Predicate<MatchSnapshot.BombView> concealed) {
     var lines = new ArrayList<Component>();
     lines.add(Component.text(team.displayName(), color(team), TextDecoration.BOLD));
-    lines.add(Component.text(alive(snapshot, team) + " alive"));
+    lines.add(Component.text(SndCopy.scoreboardTeamAlive(alive(snapshot, team))));
     for (var bomb : snapshot.bombs()) {
       if (!bomb.nuke() && bomb.team().filter(team::equals).isPresent()) {
         bombLine(team, bomb, concealed.test(bomb)).ifPresent(lines::add);
@@ -645,8 +641,10 @@ final class Scoreboards {
     if (concealed) {
       // A Saboteur's team armed it: its owners know it burns, not how long it has left.
       return Optional.of(
-          Component.text("Bomb ", color(team))
-              .append(Component.text("??", color(team), TextDecoration.BOLD)));
+          Component.text(SndCopy.scoreboardBombPrefix(), color(team))
+              .append(
+                  Component.text(
+                      SndCopy.scoreboardBombConcealedTime(), color(team), TextDecoration.BOLD)));
     }
     return switch (bomb.state()) {
       case MatchSnapshot.BombView.State.Armed armed ->
@@ -662,7 +660,7 @@ final class Scoreboards {
                                   color(team),
                                   TextDecoration.BOLD)))
                   .orElseGet(() ->
-                      Component.text("Bomb ", color(team))
+                      Component.text(SndCopy.scoreboardBombPrefix(), color(team))
                           .append(
                               Component.text(
                                   String.valueOf(armed.remaining()),
@@ -670,7 +668,7 @@ final class Scoreboards {
                                   TextDecoration.BOLD))));
       case MatchSnapshot.BombView.State.Destroyed _ -> Optional.empty();
       case MatchSnapshot.BombView.State.Idle _, MatchSnapshot.BombView.State.Arming _ ->
-          Optional.of(Component.text("Bomb is Safe"));
+          Optional.of(Component.text(SndCopy.scoreboardBombSafe()));
     };
   }
 

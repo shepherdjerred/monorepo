@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.discord.app.SndDeathEvent;
 import com.shepherdjerred.thestorm.discord.app.SndMatchResult;
 import com.shepherdjerred.thestorm.snd.app.MatchHeadlines;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
@@ -46,9 +47,17 @@ public final class SndDiscordPosts {
       case MatchHeadlines.Headline.Killstreak(var player, var kills, var reward) ->
           relay.onRwfKillstreak(player, kills, reward);
       case MatchHeadlines.Headline.BombArmed(var players, var owner, var nuke) ->
-          relay.onRwfBombArmed(players, nuke ? "a nuke" : owner.orElseThrow() + "'s bomb");
+          relay.onRwfBombArmed(
+              players,
+              nuke
+                  ? SndCopy.discordBombArmedNuke()
+                  : SndCopy.discordBombArmedTeam(owner.orElseThrow()));
       case MatchHeadlines.Headline.BombDefused(var players, var owner, var nuke) ->
-          relay.onRwfBombDefused(players, nuke ? owner.orElseThrow() + "'s nuke" : "their bomb");
+          relay.onRwfBombDefused(
+              players,
+              nuke
+                  ? SndCopy.discordBombDefusedNuke(owner.orElseThrow())
+                  : SndCopy.discordBombDefusedTeam());
       case MatchHeadlines.Headline.BombExploded(var team, var nuke) ->
           relay.onRwfBombExploded(team, nuke);
       case MatchHeadlines.Headline.LastManStanding(var player, var team) ->

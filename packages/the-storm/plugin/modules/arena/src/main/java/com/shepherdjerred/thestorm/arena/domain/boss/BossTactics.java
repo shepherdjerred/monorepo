@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.domain.boss;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.wave.AbilitySpec;
 import com.shepherdjerred.thestorm.arena.domain.wave.AbilityType;
 import java.time.Duration;
@@ -37,13 +38,13 @@ public final class BossTactics {
 
   public static String warning(AbilityType type) {
     return switch (type) {
-      case LIGHTNING_AURA -> "Lightning storm — leave the marked circle!";
-      case CHAIN_LIGHTNING -> "Chain lightning — spread out and get away!";
-      case DISORIENT -> "Hex — leave the marked circle!";
-      case SUMMON_ADDS -> "Reinforcements incoming!";
-      case KNOCKBACK_SLAM -> "Ground slam — leave the marked circle!";
-      case SHIELD_BREAK -> "Shield shatter — leave the marked circle!";
-      case HEART -> "The heart is moving!";
+      case LIGHTNING_AURA -> ArenaCopy.bossWarnLightningAura();
+      case CHAIN_LIGHTNING -> ArenaCopy.bossWarnChainLightning();
+      case DISORIENT -> ArenaCopy.bossWarnDisorient();
+      case SUMMON_ADDS -> ArenaCopy.bossWarnSummonAdds();
+      case KNOCKBACK_SLAM -> ArenaCopy.bossWarnKnockbackSlam();
+      case SHIELD_BREAK -> ArenaCopy.bossWarnShieldBreak();
+      case HEART -> ArenaCopy.bossWarnHeart();
     };
   }
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.bond;
 
+import com.shepherdjerred.thestorm.sndbots.domain.SndbotsCopy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -11,34 +12,58 @@ import java.util.Optional;
 public enum BondMilestone {
   FIRST_FIGHT(
       "first_fight",
-      "First Fight",
-      "Score 2 shared kills, 1 co-objective, or win a match together",
+      SndbotsCopy.bondMilestoneFirstFightTitle(),
+      SndbotsCopy.bondMilestoneFirstFightRequirement(),
       Tier.BASIC),
   HELD_THE_LINE(
-      "held_the_line", "Held the Line", "Defeat 4 enemies in a single stand together", Tier.BASIC),
+      "held_the_line",
+      SndbotsCopy.bondMilestoneHeldTheLineTitle(),
+      SndbotsCopy.bondMilestoneHeldTheLineRequirement(),
+      Tier.BASIC),
   WATCH_YOUR_BACK(
-      "watch_your_back", "Watch Your Back", "Complete 1 clutch save together", Tier.BASIC),
+      "watch_your_back",
+      SndbotsCopy.bondMilestoneWatchYourBackTitle(),
+      SndbotsCopy.bondMilestoneWatchYourBackRequirement(),
+      Tier.BASIC),
   OBJECTIVE_PARTNER(
-      "objective_partner", "Objective Partner", "Complete 2 bomb objectives together", Tier.BASIC),
-  THREE_MATCHES("three_matches", "Regular Squad", "Play 3 matches together", Tier.BASIC),
+      "objective_partner",
+      SndbotsCopy.bondMilestoneObjectivePartnerTitle(),
+      SndbotsCopy.bondMilestoneObjectivePartnerRequirement(),
+      Tier.BASIC),
+  THREE_MATCHES(
+      "three_matches",
+      SndbotsCopy.bondMilestoneThreeMatchesTitle(),
+      SndbotsCopy.bondMilestoneThreeMatchesRequirement(),
+      Tier.BASIC),
   HOLD_SEVEN(
-      "hold_seven", "Unbroken Line", "Defeat 7 enemies in a single stand together", Tier.HEROIC),
-  CLUTCH_SAVIOR("clutch_savior", "Clutch Savior", "Complete 3 clutch saves together", Tier.HEROIC),
+      "hold_seven",
+      SndbotsCopy.bondMilestoneHoldSevenTitle(),
+      SndbotsCopy.bondMilestoneHoldSevenRequirement(),
+      Tier.HEROIC),
+  CLUTCH_SAVIOR(
+      "clutch_savior",
+      SndbotsCopy.bondMilestoneClutchSaviorTitle(),
+      SndbotsCopy.bondMilestoneClutchSaviorRequirement(),
+      Tier.HEROIC),
   CLUTCH_VICTORY(
       "clutch_victory",
-      "Clutch Victory",
-      "Win a match together after fighting back outnumbered",
+      SndbotsCopy.bondMilestoneClutchVictoryTitle(),
+      SndbotsCopy.bondMilestoneClutchVictoryRequirement(),
       Tier.HEROIC),
   STAND_OF_TEN(
       "stand_of_ten",
-      "Stand of Ten",
-      "Defeat 10 enemies in a single stand together",
+      SndbotsCopy.bondMilestoneStandOfTenTitle(),
+      SndbotsCopy.bondMilestoneStandOfTenRequirement(),
       Tier.LEGENDARY),
-  FIVE_SAVES("five_saves", "Guardian Angel", "Complete 5 clutch saves together", Tier.LEGENDARY),
+  FIVE_SAVES(
+      "five_saves",
+      SndbotsCopy.bondMilestoneFiveSavesTitle(),
+      SndbotsCopy.bondMilestoneFiveSavesRequirement(),
+      Tier.LEGENDARY),
   VETERAN_DUO(
       "veteran_duo",
-      "Veteran Duo",
-      "Play 10 matches and score 25 shared kills together",
+      SndbotsCopy.bondMilestoneVeteranDuoTitle(),
+      SndbotsCopy.bondMilestoneVeteranDuoRequirement(),
       Tier.LEGENDARY);
 
   /** Difficulty tier of a milestone, gating upper bond levels. */

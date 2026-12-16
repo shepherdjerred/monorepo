@@ -3,11 +3,11 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import static java.util.Map.entry;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.snd.app.ActionRefusal;
-import com.shepherdjerred.thestorm.snd.app.BotCheats;
-import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.MatchRestart;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchError;
 import com.shepherdjerred.thestorm.snd.domain.match.Notice;
@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,12 +32,10 @@ import org.jspecify.annotations.Nullable;
 /** Renders the match's messages in the house style, with Red Warfare's wording. */
 final class Texts {
 
-  static final String LABEL = "SND";
+  static final String LABEL = SndCopy.label();
 
   /** Told to every human as they enter, as the recording disclosure. */
-  static final String RECORDING_DISCLOSURE =
-      "Matches are recorded (positions, actions, results) under a pseudonym for review and bot"
-          + " training. Leave with /snd leave if you would rather not be recorded.";
+  static final String RECORDING_DISCLOSURE = SndCopy.noticeRecordingDisclosure();
 
   private static final Set<NoticeKind> GOOD =
       EnumSet.of(
@@ -61,80 +60,38 @@ final class Texts {
           NoticeKind.STOPPED,
           NoticeKind.AFK_PENALTY);
 
-  private static final Map<NoticeKind, String> TEMPLATES =
-      Map.ofEntries(
-          entry(NoticeKind.JOINED, "{player} joined the match."),
-          entry(NoticeKind.LEFT, "{player} left the match."),
-          entry(NoticeKind.KIT_PICKED, "Now using kit {kit}"),
-          entry(NoticeKind.COUNTDOWN, "The game will begin in {time}"),
-          entry(NoticeKind.COUNTDOWN_CANCELLED, "The countdown stopped: not enough players."),
-          entry(NoticeKind.GAME_BEGUN, "The game has begun!"),
-          entry(NoticeKind.YOU_ARE_IN_TEAM, "You are in {team}"),
-          entry(NoticeKind.TEAM_SIZE, "There are {count} {players} in {team}"),
-          entry(NoticeKind.BOMB_ARMED, "ab {team} just armed {owner}'s bomb! ab"),
-          entry(NoticeKind.NUKE_ARMED, "ab {team} just armed a nuke! ab"),
-          entry(NoticeKind.BOMB_DEFUSED, "{team} has just defused their bomb!"),
-          entry(NoticeKind.NUKE_DEFUSED, "{team} has just defused {owner}'s nuke!"),
-          entry(NoticeKind.FUSE_WARNING, "{time} left until {team}'s {bomb} goes off!"),
-          entry(NoticeKind.BOMB_EXPLODED, "{team}'s bomb exploded!"),
-          entry(NoticeKind.NUKE_EXPLODED, "{team}'s nuke exploded! Everyone but them annihilated!"),
-          entry(NoticeKind.TEAM_DEFEATED, "{team} was defeated!"),
-          entry(NoticeKind.LAST_MAN_STANDING, "{player} is last man standing!"),
-          entry(NoticeKind.POISON_WARNING, "One minute until players start dying!"),
-          entry(NoticeKind.POISON_BEGUN, "Don't say I didn't warn you!"),
-          entry(NoticeKind.TEAM_WINS, "{team} wins!"),
-          entry(NoticeKind.DRAW, "No one won!"),
-          entry(NoticeKind.STOPPED, "The match was stopped."),
-          entry(NoticeKind.CREDITS_GIVEN, "Given {credits} {creditWord}"),
-          entry(
-              NoticeKind.AFK_PENALTY,
-              "You were AFK all match: you earned nothing and {credits} credits were taken."),
-          entry(NoticeKind.DEATH, "{template}"),
-          entry(NoticeKind.KILL_ASSIST, "Scored a kill assist worth {share}!"),
-          entry(NoticeKind.STOLEN_KILL, "Stolen a kill!"),
-          entry(NoticeKind.KILLER_HEALTH, "Your killer has {hearts} ❤ left."),
-          entry(NoticeKind.BALLOT_OPEN, "Vote for the next map with /snd vote: {maps}."),
-          entry(NoticeKind.VOTED, "You voted for {map}."),
-          entry(NoticeKind.MAP_CHOSEN, "{map} by {author} won the vote with {votes} votes."),
-          entry(NoticeKind.MAP_FAILED, "{map} could not be loaded; the vote goes on without it."),
-          entry(NoticeKind.PREVIEW, "Previewing {map} by {author}. Change kit while you look."),
-          entry(NoticeKind.FREEZE, "Get ready: the match starts in {seconds} seconds."),
-          entry(NoticeKind.REJOINED, "You rejoined {team} as a spectator until the next match."));
-
   private static final Map<MatchError, String> ERRORS =
       Map.ofEntries(
-          entry(MatchError.ALREADY_JOINED, "You are already in the match."),
-          entry(MatchError.IN_PROGRESS, "A match is under way. Wait for the next one."),
-          entry(MatchError.FULL, "The match is full."),
-          entry(MatchError.NOT_A_MEMBER, "You are not in the match."),
-          entry(MatchError.NOT_PRE_GAME, "You can only do that before the match starts."),
-          entry(MatchError.UNKNOWN_KIT, "There is no such kit."),
-          entry(
-              MatchError.KIT_LOCKED,
-              "You do not own that kit. Buy it from the kit menu or with /snd buy."),
-          entry(MatchError.NO_MAP, "No map is ready yet."),
-          entry(MatchError.MAP_LOCKED, "The map cannot change once the match has started."),
-          entry(MatchError.TOO_FEW_PLAYERS, "Too few players to start."),
-          entry(MatchError.NOT_LIVE, "The match is not live."),
-          entry(MatchError.NOT_ALIVE, "You are not alive."),
-          entry(MatchError.UNKNOWN_BOMB, "There is no such bomb."),
-          entry(MatchError.BOMB_DESTROYED, "That bomb is gone."),
-          entry(MatchError.CANNOT_ARM_OWN_BOMB, "You cannot arm your own bomb!"),
-          entry(MatchError.CANNOT_DEFUSE_ENEMY_BOMB, "You cannot disarm the enemy's bomb!"),
-          entry(MatchError.CANNOT_DEFUSE_OWN_NUKE, "You cannot disarm your team's nuke!"),
-          entry(MatchError.NOT_RESETTING, "The map is not resetting."),
-          entry(MatchError.ALREADY_RESETTING, "The map is already resetting."),
-          entry(MatchError.NO_BALLOT, "There is no map vote open."),
-          entry(MatchError.BALLOT_ALREADY_OPEN, "A map vote is already open."),
-          entry(MatchError.NOT_ON_BALLOT, "That map is not on the ballot."),
-          entry(MatchError.VOTE_CLOSED, "The map vote has closed."),
-          entry(MatchError.NOTHING_TO_SKIP, "Nothing is waiting that could be moved on."),
-          entry(MatchError.UNKNOWN_TEAM, "That team does not play on this map."));
+          entry(MatchError.ALREADY_JOINED, SndCopy.errorAlreadyJoined()),
+          entry(MatchError.IN_PROGRESS, SndCopy.errorInProgress()),
+          entry(MatchError.FULL, SndCopy.errorFull()),
+          entry(MatchError.NOT_A_MEMBER, SndCopy.errorNotAMember()),
+          entry(MatchError.NOT_PRE_GAME, SndCopy.errorNotPreGame()),
+          entry(MatchError.UNKNOWN_KIT, SndCopy.errorUnknownKit()),
+          entry(MatchError.KIT_LOCKED, SndCopy.errorKitLocked()),
+          entry(MatchError.NO_MAP, SndCopy.errorNoMap()),
+          entry(MatchError.MAP_LOCKED, SndCopy.errorMapLocked()),
+          entry(MatchError.TOO_FEW_PLAYERS, SndCopy.errorTooFewPlayers()),
+          entry(MatchError.NOT_LIVE, SndCopy.errorNotLive()),
+          entry(MatchError.NOT_ALIVE, SndCopy.errorNotAlive()),
+          entry(MatchError.UNKNOWN_BOMB, SndCopy.errorUnknownBomb()),
+          entry(MatchError.BOMB_DESTROYED, SndCopy.errorBombDestroyed()),
+          entry(MatchError.CANNOT_ARM_OWN_BOMB, SndCopy.errorCannotArmOwnBomb()),
+          entry(MatchError.CANNOT_DEFUSE_ENEMY_BOMB, SndCopy.errorCannotDefuseEnemyBomb()),
+          entry(MatchError.CANNOT_DEFUSE_OWN_NUKE, SndCopy.errorCannotDefuseOwnNuke()),
+          entry(MatchError.NOT_RESETTING, SndCopy.errorNotResetting()),
+          entry(MatchError.ALREADY_RESETTING, SndCopy.errorAlreadyResetting()),
+          entry(MatchError.NO_BALLOT, SndCopy.errorNoBallot()),
+          entry(MatchError.BALLOT_ALREADY_OPEN, SndCopy.errorBallotAlreadyOpen()),
+          entry(MatchError.NOT_ON_BALLOT, SndCopy.errorNotOnBallot()),
+          entry(MatchError.VOTE_CLOSED, SndCopy.errorVoteClosed()),
+          entry(MatchError.NOTHING_TO_SKIP, SndCopy.errorNothingToSkip()),
+          entry(MatchError.UNKNOWN_TEAM, SndCopy.errorUnknownTeam()));
 
   private static final Map<ActionRefusal, String> REFUSALS =
       Map.ofEntries(
           entry(ActionRefusal.NOT_A_MEMBER, describe(MatchError.NOT_A_MEMBER)),
-          entry(ActionRefusal.NO_ENTITY, "You are not in the world."),
+          entry(ActionRefusal.NO_ENTITY, SndCopy.refusalNoEntity()),
           entry(ActionRefusal.NOT_ALIVE, describe(MatchError.NOT_ALIVE)),
           entry(ActionRefusal.NOT_LIVE, describe(MatchError.NOT_LIVE)),
           entry(ActionRefusal.NOT_PRE_GAME, describe(MatchError.NOT_PRE_GAME)),
@@ -147,17 +104,17 @@ final class Texts {
               ActionRefusal.CANNOT_DEFUSE_ENEMY_BOMB,
               describe(MatchError.CANNOT_DEFUSE_ENEMY_BOMB)),
           entry(ActionRefusal.CANNOT_DEFUSE_OWN_NUKE, describe(MatchError.CANNOT_DEFUSE_OWN_NUKE)),
-          entry(ActionRefusal.BOMB_OUT_OF_REACH, "You are too far from the bomb."),
-          entry(ActionRefusal.NO_FUSE, "You have no Bomb Fuse."),
-          entry(ActionRefusal.OUT_OF_REACH, "Your target is out of reach."),
-          entry(ActionRefusal.NO_LINE_OF_SIGHT, "You cannot see your target."),
-          entry(ActionRefusal.SAME_TEAM, "That is your team mate."),
-          entry(ActionRefusal.HIT_WINDOW, "Your target was hit too recently."),
-          entry(ActionRefusal.NO_BOW, "You are not holding a bow with arrows."),
-          entry(ActionRefusal.BAD_FORCE, "The bow force must be between 0 and 1."),
-          entry(ActionRefusal.NOTHING_TO_CONSUME, "There is nothing to eat in that slot."),
-          entry(ActionRefusal.FULL_HEALTH, "You are too healthy to eat that."),
-          entry(ActionRefusal.NO_TIME_MACHINE, "You have no Time Machine."),
+          entry(ActionRefusal.BOMB_OUT_OF_REACH, SndCopy.refusalBombOutOfReach()),
+          entry(ActionRefusal.NO_FUSE, SndCopy.refusalNoFuse()),
+          entry(ActionRefusal.OUT_OF_REACH, SndCopy.refusalOutOfReach()),
+          entry(ActionRefusal.NO_LINE_OF_SIGHT, SndCopy.refusalNoLineOfSight()),
+          entry(ActionRefusal.SAME_TEAM, SndCopy.refusalSameTeam()),
+          entry(ActionRefusal.HIT_WINDOW, SndCopy.refusalHitWindow()),
+          entry(ActionRefusal.NO_BOW, SndCopy.refusalNoBow()),
+          entry(ActionRefusal.BAD_FORCE, SndCopy.refusalBadForce()),
+          entry(ActionRefusal.NOTHING_TO_CONSUME, SndCopy.refusalNothingToConsume()),
+          entry(ActionRefusal.FULL_HEALTH, SndCopy.refusalFullHealth()),
+          entry(ActionRefusal.NO_TIME_MACHINE, SndCopy.refusalNoTimeMachine()),
           entry(
               ActionRefusal.COOLING_DOWN,
               com.shepherdjerred.thestorm.snd.domain.ability.kits.Rewind.UNSTABLE),
@@ -166,26 +123,18 @@ final class Texts {
               com.shepherdjerred.thestorm.snd.domain.ability.kits.Rewind.NO_LANDING));
 
   /** The name of the item that starts a new match, as the hotbar and the hints call it. */
-  static final String RESTART_ITEM = "Start new match";
+  static final String RESTART_ITEM = SndCopy.restartItem();
 
   /** What a fallen member asking to join or watch is told while starting a new match is on. */
-  static final String OUT_OF_MATCH =
-      "You are out of this match. Once no player is left fighting, start a new one with /snd"
-          + " restart or the "
-          + RESTART_ITEM
-          + " item in your hotbar.";
+  static final String OUT_OF_MATCH = SndCopy.restartOutOfMatch(RESTART_ITEM);
 
   private static final Map<MatchRestart.Refusal, String> RESTART_REFUSALS =
       Map.ofEntries(
-          entry(MatchRestart.Refusal.DISABLED, "Starting a new match is not open yet."),
-          entry(
-              MatchRestart.Refusal.NOT_UNDER_WAY,
-              "No match is being fought; /snd join plays the next one."),
-          entry(MatchRestart.Refusal.SHOWCASE, "A bot showcase plays on until it ends."),
-          entry(MatchRestart.Refusal.HUMAN_FIGHTING, "A player is still fighting."),
-          entry(
-              MatchRestart.Refusal.NOT_OUT,
-              "Only players out of this match, or watching it, can start a new one."));
+          entry(MatchRestart.Refusal.DISABLED, SndCopy.restartRefusalDisabled()),
+          entry(MatchRestart.Refusal.NOT_UNDER_WAY, SndCopy.restartRefusalNotUnderWay()),
+          entry(MatchRestart.Refusal.SHOWCASE, SndCopy.restartRefusalShowcase()),
+          entry(MatchRestart.Refusal.HUMAN_FIGHTING, SndCopy.restartRefusalHumanFighting()),
+          entry(MatchRestart.Refusal.NOT_OUT, SndCopy.restartRefusalNotOut()));
 
   private Texts() {}
 
@@ -248,34 +197,86 @@ final class Texts {
     error(to, describe(refusal));
   }
 
+  private static final Map<NoticeKind, Function<Notice, String>> NOTICE_RENDERERS =
+      Map.ofEntries(
+          entry(NoticeKind.JOINED, n -> SndCopy.noticeJoined(value(n, "player"))),
+          entry(NoticeKind.LEFT, n -> SndCopy.noticeLeft(value(n, "player"))),
+          entry(NoticeKind.KIT_PICKED, n -> SndCopy.noticeKitPicked(value(n, "kit"))),
+          entry(
+              NoticeKind.COUNTDOWN,
+              n -> SndCopy.noticeCountdown(time(Long.parseLong(value(n, "seconds"))))),
+          entry(NoticeKind.COUNTDOWN_CANCELLED, n -> SndCopy.noticeCountdownCancelled()),
+          entry(NoticeKind.GAME_BEGUN, n -> SndCopy.noticeGameBegun()),
+          entry(NoticeKind.YOU_ARE_IN_TEAM, n -> SndCopy.noticeYouAreInTeam(value(n, "team"))),
+          entry(
+              NoticeKind.TEAM_SIZE,
+              n -> SndCopy.noticeTeamSize(value(n, "count"), playersWord(n), value(n, "team"))),
+          entry(
+              NoticeKind.BOMB_ARMED,
+              n -> SndCopy.noticeBombArmed(value(n, "team"), value(n, "owner"))),
+          entry(NoticeKind.NUKE_ARMED, n -> SndCopy.noticeNukeArmed(value(n, "team"))),
+          entry(NoticeKind.BOMB_DEFUSED, n -> SndCopy.noticeBombDefused(value(n, "team"))),
+          entry(
+              NoticeKind.NUKE_DEFUSED,
+              n -> SndCopy.noticeNukeDefused(value(n, "team"), value(n, "owner"))),
+          entry(
+              NoticeKind.FUSE_WARNING,
+              n ->
+                  SndCopy.noticeFuseWarning(
+                      time(Long.parseLong(value(n, "seconds"))),
+                      value(n, "team"),
+                      value(n, "bomb"))),
+          entry(NoticeKind.BOMB_EXPLODED, n -> SndCopy.noticeBombExploded(value(n, "team"))),
+          entry(NoticeKind.NUKE_EXPLODED, n -> SndCopy.noticeNukeExploded(value(n, "team"))),
+          entry(NoticeKind.TEAM_DEFEATED, n -> SndCopy.noticeTeamDefeated(value(n, "team"))),
+          entry(
+              NoticeKind.LAST_MAN_STANDING, n -> SndCopy.noticeLastManStanding(value(n, "player"))),
+          entry(NoticeKind.POISON_WARNING, n -> SndCopy.noticePoisonWarning()),
+          entry(NoticeKind.POISON_BEGUN, n -> SndCopy.noticePoisonBegun()),
+          entry(NoticeKind.TEAM_WINS, n -> SndCopy.noticeTeamWins(value(n, "team"))),
+          entry(NoticeKind.DRAW, n -> SndCopy.noticeDraw()),
+          entry(NoticeKind.STOPPED, n -> SndCopy.noticeStopped()),
+          entry(
+              NoticeKind.CREDITS_GIVEN,
+              n -> SndCopy.noticeCreditsGiven(value(n, "credits"), creditWord(n))),
+          entry(NoticeKind.AFK_PENALTY, n -> SndCopy.noticeAfkPenalty(value(n, "credits"))),
+          entry(NoticeKind.DEATH, Texts::renderDeath),
+          entry(NoticeKind.KILL_ASSIST, n -> SndCopy.noticeKillAssist(value(n, "share"))),
+          entry(NoticeKind.STOLEN_KILL, n -> SndCopy.noticeStolenKill()),
+          entry(NoticeKind.KILLER_HEALTH, n -> SndCopy.noticeKillerHealth(value(n, "hearts"))),
+          entry(NoticeKind.BALLOT_OPEN, n -> SndCopy.noticeBallotOpen(value(n, "maps"))),
+          entry(NoticeKind.VOTED, n -> SndCopy.noticeVoted(value(n, "map"))),
+          entry(
+              NoticeKind.MAP_CHOSEN,
+              n -> SndCopy.noticeMapChosen(value(n, "map"), value(n, "author"), value(n, "votes"))),
+          entry(NoticeKind.MAP_FAILED, n -> SndCopy.noticeMapFailed(value(n, "map"))),
+          entry(
+              NoticeKind.PREVIEW, n -> SndCopy.noticePreview(value(n, "map"), value(n, "author"))),
+          entry(NoticeKind.FREEZE, n -> SndCopy.noticeFreeze(value(n, "seconds"))),
+          entry(NoticeKind.REJOINED, n -> SndCopy.noticeRejoined(value(n, "team"))));
+
   /** The message for {@code notice}, placeholders filled, as plain text. */
   static String render(Notice notice) {
-    var text = Objects.requireNonNull(TEMPLATES.get(notice.kind()), "every notice has a template");
-    for (var entry : derived(notice).entrySet()) {
-      text = text.replace("{" + entry.getKey() + "}", entry.getValue());
-    }
-    for (var entry : notice.values().entrySet()) {
-      text = text.replace("{" + entry.getKey() + "}", entry.getValue());
-    }
-    if (notice.kind() == NoticeKind.DEATH) {
-      text =
-          text.replace(KILLED, notice.values().getOrDefault("killed", "?"))
-              .replace(KILLER, notice.values().getOrDefault("killer", "?"));
-    }
-    return text;
+    return Objects.requireNonNull(NOTICE_RENDERERS.get(notice.kind())).apply(notice);
   }
 
-  /** The values Red Warfare's wording needs that a notice carries in another form. */
-  private static Map<String, String> derived(Notice notice) {
-    return switch (notice.kind()) {
-      case COUNTDOWN, FUSE_WARNING ->
-          Map.of("time", time(Long.parseLong(value(notice, "seconds"))));
-      case TEAM_SIZE ->
-          Map.of("players", "1".equals(value(notice, "count")) ? "player" : "players");
-      case CREDITS_GIVEN ->
-          Map.of("creditWord", "1".equals(value(notice, "credits")) ? "credit" : "credits");
-      default -> Map.of();
-    };
+  private static String renderDeath(Notice n) {
+    return n.values()
+        .getOrDefault("template", "{template}")
+        .replace(KILLED, n.values().getOrDefault("killed", "?"))
+        .replace(KILLER, n.values().getOrDefault("killer", "?"));
+  }
+
+  private static String playersWord(Notice notice) {
+    return "1".equals(value(notice, "count"))
+        ? SndCopy.noticeWordPlayer()
+        : SndCopy.noticeWordPlayers();
+  }
+
+  private static String creditWord(Notice notice) {
+    return "1".equals(value(notice, "credits"))
+        ? SndCopy.noticeWordCredit()
+        : SndCopy.noticeWordCredits();
   }
 
   /**
@@ -285,17 +286,22 @@ final class Texts {
   static String time(long seconds) {
     var parts = new ArrayList<String>();
     long[][] units = {{3600, 0}, {60, 1}, {1, 2}};
-    String[] names = {"hour", "minute", "second"};
+    String[] names = {
+      SndCopy.noticeUnitHour(), SndCopy.noticeUnitMinute(), SndCopy.noticeUnitSecond()
+    };
     var left = Math.abs(seconds);
     for (var unit : units) {
       var amount = left / unit[0];
       left %= unit[0];
       if (amount > 0) {
         var name = names[(int) unit[1]];
-        parts.add(amount + " " + name + (amount == 1 ? "" : "s"));
+        parts.add(
+            amount == 1
+                ? SndCopy.noticeTimePart(amount, name)
+                : SndCopy.noticeTimePartPlural(amount, name));
       }
     }
-    return parts.isEmpty() ? "no time at all" : String.join(", ", parts);
+    return parts.isEmpty() ? SndCopy.noticeTimeNone() : String.join(", ", parts);
   }
 
   /**
@@ -332,54 +338,61 @@ final class Texts {
     var gold = NamedTextColor.GOLD;
     return switch (notice.kind()) {
       case YOU_ARE_IN_TEAM ->
-          Component.text("You are in ", gold).append(team(value(notice, "team")));
+          MiniCopy.render(
+              SndCopy.richNoticeYouAreInTeam(),
+              MiniCopy.component("team", team(value(notice, "team"))));
       case TEAM_SIZE ->
-          Component.text(
-                  "There are "
-                      + value(notice, "count")
-                      + " "
-                      + value(derived(notice), "players")
-                      + " in ",
-                  gold)
-              .append(team(value(notice, "team")));
+          MiniCopy.render(
+              SndCopy.richNoticeTeamSize(),
+              MiniCopy.text("count", value(notice, "count")),
+              MiniCopy.text("players", playersWord(notice)),
+              MiniCopy.component("team", team(value(notice, "team"))));
       case BOMB_ARMED ->
           Component.empty()
               .decoration(TextDecoration.OBFUSCATED, false)
               .append(magic())
               .append(named(" ", value(notice, "team"), ""))
-              .append(Component.text(" just armed ", gold))
+              .append(Component.text(SndCopy.noticeBombArmedVerb(), gold))
               .append(named("", value(notice, "owner"), "'s"))
-              .append(Component.text(" bomb! ", gold))
+              .append(Component.text(SndCopy.noticeBombArmedSuffix(), gold))
               .append(magic());
       case NUKE_ARMED ->
           Component.empty()
               .decoration(TextDecoration.OBFUSCATED, false)
               .append(magic())
               .append(named(" ", value(notice, "team"), ""))
-              .append(Component.text(" just armed a nuke! ", gold))
+              .append(Component.text(SndCopy.noticeNukeArmedSuffix(), gold))
               .append(magic());
       case BOMB_DEFUSED ->
-          team(value(notice, "team")).append(Component.text(" has just defused their bomb!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeBombDefused(),
+              MiniCopy.component("team", team(value(notice, "team"))));
       case NUKE_DEFUSED ->
-          team(value(notice, "team"))
-              .append(Component.text(" has just defused ", gold))
-              .append(named("", value(notice, "owner"), "'s "))
-              .append(Component.text("nuke!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeNukeDefused(),
+              MiniCopy.component("team", team(value(notice, "team"))),
+              MiniCopy.component("owner", named("", value(notice, "owner"), "'s ")));
       case FUSE_WARNING ->
-          Component.text(value(derived(notice), "time") + " left until ", gold)
-              .append(named("", value(notice, "team"), "'s "))
-              .append(Component.text(value(notice, "bomb") + " goes off!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeFuseWarning(),
+              MiniCopy.text("time", time(Long.parseLong(value(notice, "seconds")))),
+              MiniCopy.component("team", named("", value(notice, "team"), "'s ")),
+              MiniCopy.text("bomb", value(notice, "bomb")));
       case BOMB_EXPLODED ->
-          named("", value(notice, "team"), "'s ").append(Component.text("bomb exploded!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeBombExploded(),
+              MiniCopy.component("team", named("", value(notice, "team"), "'s ")));
       case NUKE_EXPLODED ->
-          named("", value(notice, "team"), "'s ")
-              .append(Component.text("nuke exploded! Everyone but them annihilated!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeNukeExploded(),
+              MiniCopy.component("team", named("", value(notice, "team"), "'s ")));
       case TEAM_DEFEATED ->
-          team(value(notice, "team")).append(Component.text(" was defeated!", gold));
+          MiniCopy.render(
+              SndCopy.richNoticeTeamDefeated(),
+              MiniCopy.component("team", team(value(notice, "team"))));
       case KILLER_HEALTH ->
-          Component.text("Your killer has ", NamedTextColor.GRAY)
-              .append(Component.text(value(notice, "hearts") + " ❤", NamedTextColor.DARK_RED))
-              .append(Component.text(" left.", NamedTextColor.GRAY));
+          MiniCopy.render(
+              SndCopy.richNoticeKillerHealth(), MiniCopy.text("hearts", value(notice, "hearts")));
       default -> null;
     };
   }
@@ -391,14 +404,13 @@ final class Texts {
   static List<Component> timeProgress(Duration running, Optional<Duration> untilPoison) {
     var lines = new ArrayList<Component>();
     lines.add(
-        Component.text(
-            "The game has been in progress for " + time(running.toSeconds()), NamedTextColor.GRAY));
+        Component.text(SndCopy.noticeTimeProgress(time(running.toSeconds())), NamedTextColor.GRAY));
     untilPoison
         .filter(left -> !left.isNegative() && !left.isZero())
         .ifPresent(left ->
             lines.add(
                 Component.text(
-                    "Poison will begin in " + time(left.toSeconds()), NamedTextColor.GRAY)));
+                    SndCopy.noticeTimePoison(time(left.toSeconds())), NamedTextColor.GRAY)));
     return List.copyOf(lines);
   }
 
@@ -413,7 +425,8 @@ final class Texts {
 
   /** Red Warfare's obfuscated "ab" around an arming announcement. */
   private static Component magic() {
-    return Component.text("ab", NamedTextColor.GOLD, TextDecoration.OBFUSCATED);
+    return Component.text(
+        SndCopy.noticeBombArmedMagic(), NamedTextColor.GOLD, TextDecoration.OBFUSCATED);
   }
 
   /** {@code team}'s name in its colour. */
@@ -443,7 +456,7 @@ final class Texts {
    * and the killer in their team colours.
    */
   static Component death(Notice notice) {
-    var template = notice.values().getOrDefault("template", "%Killed% died");
+    var template = notice.values().getOrDefault("template", SndCopy.deathFallback());
     var line = Component.text();
     var rest = template;
     while (!rest.isEmpty()) {
@@ -460,7 +473,7 @@ final class Texts {
       var isVictim = next == killed;
       var name = notice.values().getOrDefault(isVictim ? "killed" : "killer", "");
       var team = notice.values().getOrDefault(isVictim ? "killedTeam" : "killerTeam", "");
-      line.append(Component.text(name.isEmpty() ? "someone" : name, teamColor(team)));
+      line.append(Component.text(name.isEmpty() ? SndCopy.deathSomeone() : name, teamColor(team)));
       rest = rest.substring(next + (isVictim ? KILLED.length() : KILLER.length()));
     }
     return line.build();
@@ -492,41 +505,5 @@ final class Texts {
 
   static String describe(ActionRefusal refusal) {
     return Objects.requireNonNull(REFUSALS.get(refusal), "every refusal has wording");
-  }
-
-  /** The host menu's one-line description of a bot difficulty tier. */
-  static String describe(BotDifficulty difficulty) {
-    return switch (difficulty) {
-      case EASY -> "Bots miss often and react late";
-      case NORMAL -> "An even fight for most players";
-      case HARD -> "Sharp aim and quick reactions";
-      case EXPERT -> "Punishes every mistake";
-      case MASTER -> "The best a fair bot can play";
-    };
-  }
-
-  /** Every tier in the host menu's cycle order, such as {@code Easy / Normal / Hard}. */
-  static String difficultyCycle() {
-    return String.join(
-        " / ", Arrays.stream(BotDifficulty.values()).map(BotDifficulty::displayName).toList());
-  }
-
-  /** The host menu's one-line description of a bot cheat. */
-  static String describe(BotCheats.Cheat cheat) {
-    return switch (cheat) {
-      case SUPERHUMAN_REFLEXES -> "Instant reactions and pinpoint aim";
-      case WALLHACKS -> "Bots know where you are through walls";
-      case STAT_BUFFS -> "More damage, less taken, faster and quicker bows";
-      case NO_HUMAN_HELPERS -> "Your own team's bots never help you";
-    };
-  }
-
-  /**
-   * The cheats that are on, by name, such as {@code Wallhacks, Stat buffs}; {@code none} if none.
-   */
-  static String cheatList(BotCheats cheats) {
-    return cheats.any()
-        ? String.join(", ", cheats.active().stream().map(BotCheats.Cheat::displayName).toList())
-        : "none";
   }
 }

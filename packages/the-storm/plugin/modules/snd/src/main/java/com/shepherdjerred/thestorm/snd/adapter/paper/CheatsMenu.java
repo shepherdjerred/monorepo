@@ -44,7 +44,7 @@ final class CheatsMenu implements InventoryHolder {
           item(
               on ? Material.LIME_DYE : Material.GRAY_DYE,
               cheat.displayName() + ": " + (on ? "On" : "Off"),
-              Texts.describe(cheat),
+              BotCopy.describe(cheat),
               view.editable() ? "Click to turn " + (on ? "off" : "on") : "Host only"));
     }
     inventory.setItem(BACK, item(Material.ARROW, "Back", "Return to Match settings"));

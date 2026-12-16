@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.discord;
 
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
@@ -35,8 +36,8 @@ public final class ArenaTopCommand {
   public DiscordCommand command() {
     return new DiscordCommand(
         "arena-top",
-        "Best Mob Arena waves",
-        List.of(new DiscordCommand.Option("arena", "Arena name; every arena when left out", false)),
+        ArenaCopy.discordTopCommandDescription(),
+        List.of(new DiscordCommand.Option("arena", ArenaCopy.discordTopOptionDescription(), false)),
         Duration.ZERO,
         this::answer);
   }
@@ -54,7 +55,7 @@ public final class ArenaTopCommand {
         .findFirst()
         .ifPresentOrElse(
             arena -> oneArena(arena, reply),
-            () -> reply.accept("There is no arena called " + DiscordRelay.escape(requested) + "."));
+            () -> reply.accept(ArenaCopy.commandUnknownArena(DiscordRelay.escape(requested))));
   }
 
   private void oneArena(ArenaDefinition arena, Consumer<String> reply) {
@@ -90,6 +91,6 @@ public final class ArenaTopCommand {
 
   private void failed(Consumer<String> reply, Throwable failure) {
     logger.error(Component.text("arena: reading the leaderboard for Discord failed"), failure);
-    reply.accept("Could not read the arena leaderboard right now.");
+    reply.accept(ArenaCopy.discordTopFailed());
   }
 }

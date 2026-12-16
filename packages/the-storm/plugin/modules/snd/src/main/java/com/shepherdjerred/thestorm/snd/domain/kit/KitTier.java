@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.snd.domain.kit;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
+
 /**
  * How involved a kit is to play, shown in the kit menu and used by the weekly rotation, which
  * offers one or two {@link #BASIC} kits and fills the rest with {@link #MID} and {@link #ADVANCED}
@@ -33,9 +35,9 @@ public enum KitTier {
   /** The name shown in the menu. */
   public String displayName() {
     return switch (this) {
-      case BASIC -> "Basic";
-      case MID -> "Mid";
-      case ADVANCED -> "Advanced";
+      case BASIC -> SndCopy.kitBrowserTierBasic();
+      case MID -> SndCopy.kitBrowserTierMid();
+      case ADVANCED -> SndCopy.kitBrowserTierAdvanced();
     };
   }
 }

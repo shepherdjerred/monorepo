@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.snd.app.MatchRecording;
 import com.shepherdjerred.thestorm.snd.app.Pseudonyms;
 import com.shepherdjerred.thestorm.snd.app.Recorder;
 import com.shepherdjerred.thestorm.snd.app.RecordingSummary;
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.snd.domain.combat.CombatRules;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
@@ -77,12 +78,14 @@ final class Recordings {
 
   List<String> status(Player player) {
     var lines = new ArrayList<String>();
-    var state = enabled() ? "enabled; waiting for a match" : "disabled";
-    if (active()) state = "active";
-    lines.add("Match recording: " + state + ".");
+    var state =
+        enabled()
+            ? SndCopy.commandRecordingStateEnabled()
+            : SndCopy.commandRecordingStateDisabled();
+    if (active()) state = SndCopy.commandRecordingStateActive();
+    lines.add(SndCopy.commandRecordingStatus(state));
     lines.addAll(inputs.recordingStatus(player));
-    lines.add(
-        "Training requires manual Trooper duels; whole-match eligibility is checked after recording.");
+    lines.add(SndCopy.commandRecordingTrainingNote());
     return List.copyOf(lines);
   }
 

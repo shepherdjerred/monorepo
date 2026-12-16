@@ -4,6 +4,7 @@ import static java.util.Comparator.comparing;
 import static java.util.Comparator.comparingInt;
 import static java.util.Objects.requireNonNull;
 
+import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,10 +13,10 @@ public final class KitBrowser {
   private KitBrowser() {}
 
   public enum Sort {
-    ORIGINAL("Original order"),
-    NAME("Name"),
-    PRICE("Price"),
-    TIER("Tier");
+    ORIGINAL(SndCopy.kitBrowserSortOriginal()),
+    NAME(SndCopy.kitBrowserSortName()),
+    PRICE(SndCopy.kitBrowserSortPrice()),
+    TIER(SndCopy.kitBrowserSortTier());
 
     private final String displayName;
 
@@ -29,10 +30,10 @@ public final class KitBrowser {
   }
 
   public enum Access {
-    ALL("All kits"),
-    AVAILABLE("Available now"),
-    OWNED("Owned / always free"),
-    ROTATION("Free this week");
+    ALL(SndCopy.kitBrowserAccessAll()),
+    AVAILABLE(SndCopy.kitBrowserAccessAvailable()),
+    OWNED(SndCopy.kitBrowserAccessOwned()),
+    ROTATION(SndCopy.kitBrowserAccessRotation());
 
     private final String displayName;
 
@@ -95,7 +96,7 @@ public final class KitBrowser {
     }
 
     public String categoryLabel() {
-      return category.map(KitCategory::displayName).orElse("All categories");
+      return category.map(KitCategory::displayName).orElseGet(SndCopy::kitBrowserAllCategories);
     }
 
     public List<KitSpec> select(List<KitSpec> kits, KitAccess allowed) {
