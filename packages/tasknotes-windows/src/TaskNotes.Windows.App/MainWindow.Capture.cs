@@ -1,4 +1,3 @@
-using Microsoft.UI.Xaml;
 using TaskNotes.Windows.App.Windows;
 
 namespace TaskNotes.Windows.App;

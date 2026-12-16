@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using System.Windows.Automation;
 using TaskNotes.Windows.App.Acceptance;
 

@@ -146,7 +146,7 @@
                                                         Background="{x:Bind Converter={StaticResource ConfiguredColorConverter}, ConverterParameter=tint}"
                                                         BorderBrush="{x:Bind Converter={StaticResource ConfiguredColorConverter}}"
                                                         Click="BoardCompletion_Click"
-                                                        IsChecked="{x:Bind IsCompleted, Mode=OneWay}"
+                                                        IsChecked="{x:Bind IsCompleted}"
                                                         Style="{StaticResource FacetCircularCheckBoxStyle}"
                                                         Tag="{x:Bind}" />
                                                     <StackPanel Grid.Column="1" Spacing="4">

@@ -34,7 +34,7 @@ public sealed partial class StandaloneProductionScenarios
         UiAutomationSession.ActivateProtocol("tasknotes-e2e://kanban");
         _ = session.WaitForAutomationId(AutomationIds.Board, cancellation);
         UiAutomationSession.ActivateProtocol("tasknotes-e2e://settings");
-        _ = session.WaitForAutomationId(AutomationIds.SettingsServerUrl, cancellation);
+        _ = session.WaitForAutomationId(AutomationIds.ServerUrl, cancellation);
         passed.Add("activation.fixed");
 
         UiAutomationSession.ActivateProtocol("tasknotes-e2e://search?q=existing");

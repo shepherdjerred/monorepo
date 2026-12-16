@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
@@ -11,6 +12,7 @@ namespace TaskNotes.Windows.E2E;
 /// <summary>Drives a live <c>tasknotes-server</c> instance for Windows UI Automation E2E verification.</summary>
 internal sealed class LiveServerFixture : IAsyncDisposable
 {
+    private static readonly string[] SeededLabelIds = ["tmp-lbl-e2e"];
     private readonly string _serverPackageDirectory;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private Process? _process;
@@ -140,7 +142,7 @@ internal sealed class LiveServerFixture : IAsyncDisposable
                             project_id = "tmp-proj-e2e",
                             section_id = "tmp-sec-e2e",
                             priority = 2,
-                            label_ids = new[] { "tmp-lbl-e2e" },
+                            label_ids = SeededLabelIds,
                         },
                     },
                 },
