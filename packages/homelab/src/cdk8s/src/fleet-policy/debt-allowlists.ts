@@ -29,11 +29,11 @@ export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set();
  * edge/GitOps namespaces remain here for isolated single-namespace rollouts.
  */
 export const UPSTREAM_NAMESPACES_WITHOUT_INGRESS_POLICY: ReadonlySet<string> =
-  new Set(["argocd", "cloudflare-operator-system", "tailscale"]);
+  new Set(["argocd", "tailscale"]);
 
 /** As above, for Egress. */
 export const UPSTREAM_NAMESPACES_WITHOUT_EGRESS_POLICY: ReadonlySet<string> =
-  new Set(["argocd", "cloudflare-operator-system", "tailscale"]);
+  new Set(["argocd", "tailscale"]);
 
 /**
  * Long-running containers that declare a port but have neither a readiness nor
