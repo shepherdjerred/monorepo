@@ -12,7 +12,9 @@ const DEFAULT_ALERTNAME = "TemporalWorkflowFailed";
 
 export const CancelIncidentArgsSchema = z
   .object({
-    database: z.string().startsWith("file:"),
+    database: z
+      .string()
+      .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
     // Left optional so the contradiction below can be judged on what the
     // operator actually typed. Defaulting here first would make an explicit
     // `--alertname TemporalWorkflowFailed` indistinguishable from omitting it,

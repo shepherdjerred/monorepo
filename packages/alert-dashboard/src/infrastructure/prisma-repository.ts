@@ -21,7 +21,6 @@ import {
   type AlertOccurrenceRecord,
 } from "#domain/alert";
 import { PrismaReadRepository } from "#infrastructure/prisma-read-repository";
-import { AsyncMutex } from "#infrastructure/async-mutex";
 import { createPrismaClient } from "#infrastructure/prisma-client";
 import { reconcileSnapshotRows } from "#infrastructure/prisma-reconcile";
 import { ingestWebhookAlert } from "#infrastructure/prisma-webhook-ingest";
@@ -58,124 +57,126 @@ import {
 const RECONCILIATION_TRANSACTION_MAX_WAIT_MS = 15_000;
 const RECONCILIATION_TRANSACTION_TIMEOUT_MS = 60_000;
 /**
- * Rows deleted per retention transaction. Small batches keep each write-lock
+ * PostgreSQL transaction-scoped advisory lock key for alert-ledger state
+ * transitions (webhook ingest, snapshot reconciliation, and outbox claims).
+ * Released automatically on COMMIT/ROLLBACK; does not block readers.
+ */
+const LEDGER_WRITE_LOCK_KEY = 7_341_001;
+/**
+ * Rows deleted per retention transaction. Small batches keep each transaction
  * hold short, so a large first prune never stalls reconciliation.
  */
 const RETENTION_BATCH_SIZE = 1000;
 
-export async function createPrismaRepository(
+async function acquireLedgerWriteLock(
+  transaction: Prisma.TransactionClient,
+): Promise<void> {
+  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${LEDGER_WRITE_LOCK_KEY})`;
+}
+
+export function createPrismaRepository(
   databaseUrl: string,
-): Promise<PrismaAlertLedgerRepository> {
-  return new PrismaAlertLedgerRepository(await createPrismaClient(databaseUrl));
+): PrismaAlertLedgerRepository {
+  return new PrismaAlertLedgerRepository(createPrismaClient(databaseUrl));
 }
 
 export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
   readonly #prisma: PrismaClient;
   readonly #read: PrismaReadRepository;
-  readonly #writeMutex: AsyncMutex;
 
-  /**
-   * `writeMutex` is shared with every other repository over the same client:
-   * SQLite admits one writer, and interleaved interactive transactions on one
-   * connection would otherwise contend.
-   */
-  constructor(prisma: PrismaClient, writeMutex = new AsyncMutex()) {
+  constructor(prisma: PrismaClient) {
     this.#prisma = prisma;
     this.#read = new PrismaReadRepository(prisma);
-    this.#writeMutex = writeMutex;
   }
 
   async ingestWebhook(input: IngestWebhookInput): Promise<IngestWebhookResult> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction(async (transaction) => {
-        const deliveryId = DeliveryIdSchema.parse(crypto.randomUUID());
-        let opened = 0;
-        let resolved = 0;
-        const newlyNotified: AlertOccurrenceRecord[] = [];
-        const observedOccurrenceIds = new Set<string>();
-        for (const alert of input.payload.alerts) {
-          const result = await ingestWebhookAlert(
-            transaction,
-            alert,
-            input.receivedAtNs,
-          );
-          opened += result.opened;
-          resolved += result.resolved;
-          if (result.occurrenceId !== undefined) {
-            observedOccurrenceIds.add(result.occurrenceId);
-          }
-          if (result.notified !== null) newlyNotified.push(result.notified);
+    return this.#prisma.$transaction(async (transaction) => {
+      await acquireLedgerWriteLock(transaction);
+      const deliveryId = DeliveryIdSchema.parse(crypto.randomUUID());
+      let opened = 0;
+      let resolved = 0;
+      const newlyNotified: AlertOccurrenceRecord[] = [];
+      const observedOccurrenceIds = new Set<string>();
+      for (const alert of input.payload.alerts) {
+        const result = await ingestWebhookAlert(
+          transaction,
+          alert,
+          input.receivedAtNs,
+        );
+        opened += result.opened;
+        resolved += result.resolved;
+        if (result.occurrenceId !== undefined) {
+          observedOccurrenceIds.add(result.occurrenceId);
         }
+        if (result.notified !== null) newlyNotified.push(result.notified);
+      }
 
-        await transaction.webhookDelivery.create({
+      await transaction.webhookDelivery.create({
+        data: {
+          id: deliveryId,
+          receivedAtNs: input.receivedAtNs,
+          groupKey: input.payload.groupKey,
+          status: input.payload.status,
+          receiver: input.payload.receiver,
+          truncatedAlerts: input.payload.truncatedAlerts,
+          ...(input.payload.notification_reason === undefined
+            ? {}
+            : { notificationReason: input.payload.notification_reason }),
+          payloadHash: input.payloadHash,
+          occurrenceIds: [...observedOccurrenceIds],
+          rawPayload: input.rawPayload,
+          rawExpiresAtNs: input.rawExpiresAtNs,
+          occurrenceLinks: {
+            create: [...observedOccurrenceIds].map((linkedOccurrenceId) => ({
+              occurrence: { connect: { id: linkedOccurrenceId } },
+            })),
+          },
+        },
+      });
+
+      let emailQueued = false;
+      const truncationOnly =
+        newlyNotified.length === 0 && input.payload.truncatedAlerts > 0;
+      if (input.emailEnabled && (truncationOnly || newlyNotified.length > 0)) {
+        const outboxId = OutboxIdSchema.parse(crypto.randomUUID());
+        const message = truncationOnly
+          ? truncationEmail(input.payload.truncatedAlerts, outboxId)
+          : openingEmail(
+              newlyNotified,
+              input.payload.truncatedAlerts,
+              outboxId,
+            );
+        await transaction.emailOutbox.create({
           data: {
-            id: deliveryId,
-            receivedAtNs: input.receivedAtNs,
-            groupKey: input.payload.groupKey,
-            status: input.payload.status,
-            receiver: input.payload.receiver,
-            truncatedAlerts: input.payload.truncatedAlerts,
-            ...(input.payload.notification_reason === undefined
-              ? {}
-              : { notificationReason: input.payload.notification_reason }),
-            payloadHash: input.payloadHash,
-            occurrenceIds: [...observedOccurrenceIds],
-            rawPayload: input.rawPayload,
-            rawExpiresAtNs: input.rawExpiresAtNs,
-            occurrenceLinks: {
-              create: [...observedOccurrenceIds].map((linkedOccurrenceId) => ({
-                occurrence: { connect: { id: linkedOccurrenceId } },
-              })),
-            },
+            id: outboxId,
+            createdAtNs: input.receivedAtNs,
+            nextAttemptAtNs: input.receivedAtNs,
+            messageId: `<alerts-${deliveryId}@sjer.red>`,
+            deliveryId,
+            occurrenceIds: newlyNotified.map((alert) => alert.id),
+            subject: message.subject,
+            htmlBody: message.htmlBody,
+            plainBody: message.plainBody,
           },
         });
-
-        let emailQueued = false;
-        const truncationOnly =
-          newlyNotified.length === 0 && input.payload.truncatedAlerts > 0;
-        if (
-          input.emailEnabled &&
-          (truncationOnly || newlyNotified.length > 0)
-        ) {
-          const outboxId = OutboxIdSchema.parse(crypto.randomUUID());
-          const message = truncationOnly
-            ? truncationEmail(input.payload.truncatedAlerts, outboxId)
-            : openingEmail(
-                newlyNotified,
-                input.payload.truncatedAlerts,
-                outboxId,
-              );
-          await transaction.emailOutbox.create({
-            data: {
-              id: outboxId,
-              createdAtNs: input.receivedAtNs,
-              nextAttemptAtNs: input.receivedAtNs,
-              messageId: `<alerts-${deliveryId}@sjer.red>`,
-              deliveryId,
-              occurrenceIds: newlyNotified.map((alert) => alert.id),
-              subject: message.subject,
-              htmlBody: message.htmlBody,
-              plainBody: message.plainBody,
-            },
-          });
-          emailQueued = true;
-        }
-        return { deliveryId, opened, resolved, emailQueued };
-      }),
-    );
+        emailQueued = true;
+      }
+      return { deliveryId, opened, resolved, emailQueued };
+    });
   }
 
   async reconcileSnapshot(
     input: ReconcileSnapshotInput,
   ): Promise<ReconcileSnapshotResult> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction(
-        (transaction) => reconcileSnapshotRows(transaction, input),
-        {
-          maxWait: RECONCILIATION_TRANSACTION_MAX_WAIT_MS,
-          timeout: RECONCILIATION_TRANSACTION_TIMEOUT_MS,
-        },
-      ),
+    return this.#prisma.$transaction(
+      async (transaction) => {
+        await acquireLedgerWriteLock(transaction);
+        return reconcileSnapshotRows(transaction, input);
+      },
+      {
+        maxWait: RECONCILIATION_TRANSACTION_MAX_WAIT_MS,
+        timeout: RECONCILIATION_TRANSACTION_TIMEOUT_MS,
+      },
     );
   }
 
@@ -184,20 +185,18 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
     completedAtNs: bigint,
     error: string,
   ): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.snapshotRun.create({
-        data: {
-          id: SnapshotRunIdSchema.parse(crypto.randomUUID()),
-          startedAtNs,
-          completedAtNs,
-          status: "error",
-          activeCount: 0,
-          openedCount: 0,
-          resolvedCount: 0,
-          error,
-        },
-      }),
-    );
+    await this.#prisma.snapshotRun.create({
+      data: {
+        id: SnapshotRunIdSchema.parse(crypto.randomUUID()),
+        startedAtNs,
+        completedAtNs,
+        status: "error",
+        activeCount: 0,
+        openedCount: 0,
+        resolvedCount: 0,
+        error,
+      },
+    });
   }
 
   async listAlerts(input: AlertListInput): Promise<AlertListResponse> {
@@ -259,36 +258,30 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
     limit: number,
     sendingAtNs: bigint,
   ): Promise<readonly ClaimedPendingEmail[]> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        claimPendingEmailRows(transaction, nowNs, limit, sendingAtNs),
-      ),
-    );
+    return this.#prisma.$transaction(async (transaction) => {
+      await acquireLedgerWriteLock(transaction);
+      return claimPendingEmailRows(transaction, nowNs, limit, sendingAtNs);
+    });
   }
 
   async cancelPendingEmails(
     input: CancelPendingEmailsInput,
   ): Promise<CancelPendingEmailsResult> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        cancelPendingEmails(transaction, input),
-      ),
-    );
+    return this.#prisma.$transaction(async (transaction) => {
+      await acquireLedgerWriteLock(transaction);
+      return cancelPendingEmails(transaction, input);
+    });
   }
 
   async markEmailSent(input: EmailSendSuccessInput): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        markEmailSentRow(transaction, input),
-      ),
+    await this.#prisma.$transaction((transaction) =>
+      markEmailSentRow(transaction, input),
     );
   }
 
   async markEmailFailed(input: EmailSendFailureInput): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        markEmailFailedRow(transaction, input),
-      ),
+    await this.#prisma.$transaction((transaction) =>
+      markEmailFailedRow(transaction, input),
     );
   }
 
@@ -297,30 +290,25 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
     limit: number,
     sendingAtNs: bigint,
   ): Promise<readonly ClaimedHomeAssistantOutboxItem[]> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        claimPendingHaRows(transaction, nowNs, limit, sendingAtNs),
-      ),
-    );
+    return this.#prisma.$transaction(async (transaction) => {
+      await acquireLedgerWriteLock(transaction);
+      return claimPendingHaRows(transaction, nowNs, limit, sendingAtNs);
+    });
   }
 
   async markHomeAssistantSent(
     input: HomeAssistantSendSuccessInput,
   ): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        markHaSentRow(transaction, input),
-      ),
+    await this.#prisma.$transaction((transaction) =>
+      markHaSentRow(transaction, input),
     );
   }
 
   async markHomeAssistantFailed(
     input: HomeAssistantSendFailureInput,
   ): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        markHaFailedRow(transaction, input),
-      ),
+    await this.#prisma.$transaction((transaction) =>
+      markHaFailedRow(transaction, input),
     );
   }
 
@@ -340,9 +328,7 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
   ): Promise<number> {
     let total = 0;
     for (;;) {
-      const deleted = await this.#writeMutex.runExclusive(() =>
-        this.#prisma.$transaction(deleteBatch),
-      );
+      const deleted = await this.#prisma.$transaction(deleteBatch);
       total += deleted;
       if (deleted < RETENTION_BATCH_SIZE) return total;
     }

@@ -134,8 +134,10 @@ For traces older than Tempo's 30-day retention (`31–365` days), the
 [`llm-archive-index`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ops/llm-archive-index.ts)
 Temporal schedule scans new `.json.gz` envelopes in `s3://llm-archive` every 15
 minutes on `temporal-infra-worker` and pushes compact span metadata into Hub's
-[`LlmTraceArchiveStore`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-index-store.ts)
-(`/data/llm-traces-index.db`). Gunzipping multi-megabyte historical envelopes on
+PostgreSQL archive index
+([`PostgresLlmTraceArchiveStore`](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/infrastructure/postgres-trace-archive-store.ts),
+tables `archived_spans`, `archived_traces`, and `archive_watermarks` in
+`alert-dashboard-postgresql`). Gunzipping multi-megabyte historical envelopes on
 the 6 GiB worker keeps Hub's web pod lean; Hub hydrates individual S3 objects on
 demand only when a user opens an archived trace, normalizing all four repository
 span shapes through [`trajectory`](https://github.com/shepherdjerred/monorepo/tree/main/packages/llm-observability/src/trajectory).

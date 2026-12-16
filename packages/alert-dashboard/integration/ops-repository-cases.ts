@@ -6,19 +6,12 @@ import { DigestReportSchema } from "#shared/ops-schema";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { fixtureReportIngestBatch } from "#test-fixtures/reports-fixture";
 import { AlertmanagerWebhookSchema } from "#shared/schema";
-import {
-  input,
-  nanoseconds,
-  opsRepository,
-  reportRepository,
-  repository,
-  webhook,
-} from "./sqlite-fixture.ts";
+import { input, nanoseconds, pgFixture, webhook } from "./postgres-fixture.ts";
 
 function storeAt(generatedAt: string) {
   const body = fixtureOpsIngest(generatedAt);
   const generatedAtNs = nanoseconds(generatedAt);
-  return opsRepository.storeSnapshot({
+  return pgFixture.opsRepository.storeSnapshot({
     snapshot: body.snapshot,
     generatedAtNs,
     receivedAtNs: generatedAtNs,
@@ -36,9 +29,9 @@ const DAILY: DigestRunKey = {
   messageId: "<ops-digest-daily-2026-09-24@sjer.red>",
 };
 
-/** SQLite cases for the ops repository; registered by the integration suite. */
+/** PostgreSQL cases for the ops repository; registered by the integration suite. */
 export function registerOpsRepositoryCases(): void {
-  describe("SQLite ops repository", () => {
+  describe("PostgreSQL ops repository", () => {
     it("keeps hourly samples plus the latest and upserts changes once", async () => {
       const start = Temporal.Instant.from("2026-09-24T10:00:00Z");
       let pruned = 0;
@@ -48,19 +41,19 @@ export function registerOpsRepositoryCases(): void {
         );
         pruned += result.pruned;
       }
-      const rows = await opsRepository.snapshotAtOrBefore(
+      const rows = await pgFixture.opsRepository.snapshotAtOrBefore(
         nanoseconds("2026-09-24T10:59:59Z"),
       );
       expect(rows?.generatedAtNs).toBe(nanoseconds("2026-09-24T10:00:00Z"));
-      const latest = await opsRepository.latestSnapshot();
+      const latest = await pgFixture.opsRepository.latestSnapshot();
       expect(latest?.generatedAtNs).toBe(nanoseconds("2026-09-24T11:05:00Z"));
       expect(latest?.snapshot.schemaVersion).toBe(1);
       // 14 snapshots across 10:00-11:05 keep 10:00, 11:00, and 11:05.
       expect(pruned).toBe(11);
-      const changes = await opsRepository.listChanges({ limit: 100 });
+      const changes = await pgFixture.opsRepository.listChanges({ limit: 100 });
       expect(changes).toHaveLength(3);
       expect(
-        await opsRepository.countChanges({
+        await pgFixture.opsRepository.countChanges({
           kind: "deploy",
           sinceNs: 0n,
           untilNs: nanoseconds("2027-01-01T00:00:00Z"),
@@ -69,18 +62,18 @@ export function registerOpsRepositoryCases(): void {
     });
 
     it("round-trips cursors", async () => {
-      expect(await opsRepository.getCursor("web")).toBeNull();
-      await opsRepository.putCursor({
+      expect(await pgFixture.opsRepository.getCursor("web")).toBeNull();
+      await pgFixture.opsRepository.putCursor({
         consumer: "web",
         lastSeenAtNs: 1n,
         seenSignalIds: ["a", "b"],
       });
-      await opsRepository.putCursor({
+      await pgFixture.opsRepository.putCursor({
         consumer: "web",
         lastSeenAtNs: 2n,
         seenSignalIds: ["c"],
       });
-      expect(await opsRepository.getCursor("web")).toEqual({
+      expect(await pgFixture.opsRepository.getCursor("web")).toEqual({
         consumer: "web",
         lastSeenAtNs: 2n,
         seenSignalIds: ["c"],
@@ -88,34 +81,47 @@ export function registerOpsRepositoryCases(): void {
     });
 
     it("claims a digest period once and reclaims only failed or stale sends", async () => {
-      expect(await opsRepository.claimDigestRun(DAILY, 100n, 0n)).toEqual({
+      expect(
+        await pgFixture.opsRepository.claimDigestRun(DAILY, 100n, 0n),
+      ).toEqual({
         outcome: "claimed",
       });
-      expect(await opsRepository.claimDigestRun(DAILY, 110n, 50n)).toEqual({
+      expect(
+        await pgFixture.opsRepository.claimDigestRun(DAILY, 110n, 50n),
+      ).toEqual({
         outcome: "busy",
       });
-      expect(await opsRepository.claimDigestRun(DAILY, 500n, 200n)).toEqual({
+      expect(
+        await pgFixture.opsRepository.claimDigestRun(DAILY, 500n, 200n),
+      ).toEqual({
         outcome: "claimed",
       });
-      await opsRepository.markDigestFailed(DAILY, "Mail API returned 500");
-      expect(await opsRepository.claimDigestRun(DAILY, 510n, 400n)).toEqual({
+      await pgFixture.opsRepository.markDigestFailed(
+        DAILY,
+        "Mail API returned 500",
+      );
+      expect(
+        await pgFixture.opsRepository.claimDigestRun(DAILY, 510n, 400n),
+      ).toEqual({
         outcome: "claimed",
       });
-      await opsRepository.markDigestSent(DAILY, {
+      await pgFixture.opsRepository.markDigestSent(DAILY, {
         sentAtNs: 520n,
         subject: "digest",
       });
-      expect(await opsRepository.claimDigestRun(DAILY, 600n, 0n)).toEqual({
+      expect(
+        await pgFixture.opsRepository.claimDigestRun(DAILY, 600n, 0n),
+      ).toEqual({
         outcome: "done",
         status: "sent",
       });
     });
 
     it("derives alert changes and incident stats from the ledger", async () => {
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(webhook("fingerprint-ops", "firing"), "2026-08-08T18:00:01Z"),
       );
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(webhook("fingerprint-ops", "resolved"), "2026-08-08T18:10:01Z"),
       );
       const houseBase = webhook("fingerprint-house-chore", "firing");
@@ -131,7 +137,7 @@ export function registerOpsRepositoryCases(): void {
           },
         })),
       });
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(houseWebhook, "2026-08-08T18:05:01Z", false),
       );
       const houseResolved = AlertmanagerWebhookSchema.parse({
@@ -143,10 +149,10 @@ export function registerOpsRepositoryCases(): void {
           endsAt: "2026-08-08T18:15:00Z",
         })),
       });
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(houseResolved, "2026-08-08T18:15:01Z", false),
       );
-      const changes = await opsRepository.alertChanges({
+      const changes = await pgFixture.opsRepository.alertChanges({
         namespaces: ["storage"],
         limit: 10,
       });
@@ -155,9 +161,12 @@ export function registerOpsRepositoryCases(): void {
         "opened",
       ]);
       expect(
-        await opsRepository.alertChanges({ namespaces: ["other"], limit: 10 }),
+        await pgFixture.opsRepository.alertChanges({
+          namespaces: ["other"],
+          limit: 10,
+        }),
       ).toEqual([]);
-      const stats = await opsRepository.incidentStats({
+      const stats = await pgFixture.opsRepository.incidentStats({
         sinceNs: nanoseconds("2026-08-08T00:00:00Z"),
         untilNs: nanoseconds("2026-08-09T00:00:00Z"),
       });
@@ -165,11 +174,11 @@ export function registerOpsRepositoryCases(): void {
       expect(stats.resolveDurationsNs).toHaveLength(1);
     });
 
-    it("persists ReportRun batches, DigestRun archives, and EmailOutbox Hub deep links in SQLite", async () => {
+    it("persists ReportRun batches, DigestRun archives, and EmailOutbox Hub deep links in PostgreSQL", async () => {
       const now = Temporal.Instant.from("2026-11-22T18:00:00Z");
       const batch = fixtureReportIngestBatch(now);
       expect(
-        await reportRepository.upsertReportRuns(
+        await pgFixture.reportRepository.upsertReportRuns(
           batch.items,
           now.epochNanoseconds,
         ),
@@ -178,21 +187,21 @@ export function registerOpsRepositoryCases(): void {
       // Upsert update preserves htmlBody when omitted on a subsequent status update.
       const firstItem = batch.items[0];
       if (firstItem === undefined) throw new Error("expected fixture item");
-      await reportRepository.upsertReportRuns(
+      await pgFixture.reportRepository.upsertReportRuns(
         [{ ...firstItem, htmlBody: "<!DOCTYPE html><p>stored</p>" }],
         now.epochNanoseconds + 1n,
       );
-      await reportRepository.upsertReportRuns(
+      await pgFixture.reportRepository.upsertReportRuns(
         [firstItem],
         now.epochNanoseconds + 2n,
       );
-      const fetchedRun = await reportRepository.getReportRun(
+      const fetchedRun = await pgFixture.reportRepository.getReportRun(
         firstItem.report.reportRunId,
       );
       expect(fetchedRun?.htmlBody).toBe("<!DOCTYPE html><p>stored</p>");
 
       const latestPerSchedule =
-        await reportRepository.listLatestRunsPerSchedule([
+        await pgFixture.reportRepository.listLatestRunsPerSchedule([
           "link-rot-scan-weekly",
           "main-vuln-scan-weekly",
         ]);
@@ -227,8 +236,8 @@ export function registerOpsRepositoryCases(): void {
         incidents: { opened: 0, resolved: 0, medianMinutesToResolve: null },
         trends: [],
       });
-      await opsRepository.claimDigestRun(day1, 1000n, 0n);
-      await opsRepository.markDigestSent(day1, {
+      await pgFixture.opsRepository.claimDigestRun(day1, 1000n, 0n);
+      await pgFixture.opsRepository.markDigestSent(day1, {
         sentAtNs: 1010n,
         subject: "Daily digest: All clear (Nov 20)",
         severity: "ok",
@@ -240,7 +249,9 @@ export function registerOpsRepositoryCases(): void {
         plainBody: "clear\n",
       });
       expect(
-        await opsRepository.previousCompletedDailyDigest("2026-11-21"),
+        await pgFixture.opsRepository.previousCompletedDailyDigest(
+          "2026-11-21",
+        ),
       ).toEqual({
         periodKey: "2026-11-20",
         status: "sent",
@@ -249,8 +260,8 @@ export function registerOpsRepositoryCases(): void {
         attentionCount: 0,
       });
 
-      await opsRepository.claimDigestRun(day2, 2000n, 0n);
-      await opsRepository.markDigestSkipped(day2, {
+      await pgFixture.opsRepository.claimDigestRun(day2, 2000n, 0n);
+      await pgFixture.opsRepository.markDigestSkipped(day2, {
         skipReason: "unchanged-clear",
         subject: "Daily digest: All clear (Nov 21)",
         severity: "ok",
@@ -261,7 +272,7 @@ export function registerOpsRepositoryCases(): void {
         htmlBody: "<p>clear 2</p>",
         plainBody: "clear 2\n",
       });
-      const storedSkipped = await reportRepository.getDigestRun(
+      const storedSkipped = await pgFixture.reportRepository.getDigestRun(
         "daily",
         "2026-11-21",
       );
@@ -269,14 +280,16 @@ export function registerOpsRepositoryCases(): void {
       expect(storedSkipped?.skipReason).toBe("unchanged-clear");
 
       // EmailOutbox incident mail + Hub deep link verification
-      await repository.ingestWebhook(
+      await pgFixture.repository.ingestWebhook(
         input(
           webhook("fingerprint-mail-hub-link", "firing"),
           "2026-11-22T17:00:00Z",
           true,
         ),
       );
-      const mails = await reportRepository.listIncidentMails({ limit: 10 });
+      const mails = await pgFixture.reportRepository.listIncidentMails({
+        limit: 10,
+      });
       expect(mails).toHaveLength(1);
       const mail = mails[0];
       if (mail === undefined) throw new Error("expected queued incident mail");
@@ -284,9 +297,11 @@ export function registerOpsRepositoryCases(): void {
       expect(mail.plainBody).toContain(
         `View mail in Hub: https://hub.tailnet-1a49.ts.net/reports/mail/${mail.id}`,
       );
-      const mailDetail = await reportRepository.getIncidentMail(mail.id);
+      const mailDetail = await pgFixture.reportRepository.getIncidentMail(
+        mail.id,
+      );
       expect(mailDetail?.occurrences).toHaveLength(1);
-      expect(await reportRepository.incidentOutboxCounts()).toEqual({
+      expect(await pgFixture.reportRepository.incidentOutboxCounts()).toEqual({
         pending: 1,
         failed: 0,
       });

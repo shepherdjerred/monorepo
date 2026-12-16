@@ -30,7 +30,6 @@ import type {
   StoredReportRun,
 } from "#application/reports/report-ports";
 import { DigestStatusSchema } from "#domain/ops-facet-mappers";
-import type { AsyncMutex } from "#infrastructure/async-mutex";
 import { DigestReportSchema } from "#shared/ops-schema";
 import type { IncidentMailOccurrence } from "#shared/reports-schema";
 import { JsonObjectSchema } from "#shared/schema";
@@ -158,43 +157,37 @@ function toStoredIncidentMail(row: PrismaEmailOutboxRow): StoredIncidentMail {
 
 export class PrismaReportRepository implements ReportRepository {
   readonly #prisma: PrismaClient;
-  readonly #writeMutex: AsyncMutex;
 
-  constructor(prisma: PrismaClient, writeMutex: AsyncMutex) {
+  constructor(prisma: PrismaClient) {
     this.#prisma = prisma;
-    this.#writeMutex = writeMutex;
   }
 
   async upsertReportRuns(
     items: readonly ReportRunIngestItem[],
     receivedAtNs: bigint,
   ): Promise<{ accepted: number }> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction(async (transaction) => {
-        for (const item of items) {
-          const { report } = item;
-          const sharedFields = {
-            ...toReportRunScalarFields(item, receivedAtNs),
-            envelope: JsonObjectSchema.parse(report),
-          };
-          await transaction.reportRun.upsert({
-            where: { id: report.reportRunId },
-            create: {
-              id: report.reportRunId,
-              ...sharedFields,
-              htmlBody: item.htmlBody ?? null,
-            },
-            update: {
-              ...sharedFields,
-              ...(item.htmlBody === undefined
-                ? {}
-                : { htmlBody: item.htmlBody }),
-            },
-          });
-        }
-        return { accepted: items.length };
-      }),
-    );
+    return this.#prisma.$transaction(async (transaction) => {
+      for (const item of items) {
+        const { report } = item;
+        const sharedFields = {
+          ...toReportRunScalarFields(item, receivedAtNs),
+          envelope: JsonObjectSchema.parse(report),
+        };
+        await transaction.reportRun.upsert({
+          where: { id: report.reportRunId },
+          create: {
+            id: report.reportRunId,
+            ...sharedFields,
+            htmlBody: item.htmlBody ?? null,
+          },
+          update: {
+            ...sharedFields,
+            ...(item.htmlBody === undefined ? {} : { htmlBody: item.htmlBody }),
+          },
+        });
+      }
+      return { accepted: items.length };
+    });
   }
 
   async listReportRuns(options?: {

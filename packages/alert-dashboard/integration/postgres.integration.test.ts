@@ -6,7 +6,6 @@ import {
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
 import { Hono } from "hono";
 
-import { AsyncMutex } from "#infrastructure/async-mutex";
 import { PrismaCiDashboardRepository } from "#infrastructure/prisma-ci-dashboard-repository";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";
 import { registerCiDashboardRoutes } from "#server/ci-dashboard-routes";
@@ -23,20 +22,19 @@ import { readAnalyticsSiteCount } from "#test-fixtures/analytics-sites-registry"
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import {
-  disconnectDatabase,
   IndexRowSchema,
   input,
   nanoseconds,
-  opsRepository,
-  prisma,
+  pgFixture,
   reconcileSnapshotAbsence,
-  repository,
   resetDatabase,
+  setupPostgresFixture,
+  teardownPostgresFixture,
   temporalFailureWebhook,
-  waitForDatabase,
   webhook,
-} from "./sqlite-fixture.ts";
+} from "./postgres-fixture.ts";
 import { registerOpsRepositoryCases } from "./ops-repository-cases.ts";
+import { registerTraceArchiveCases } from "./trace-archive-cases.ts";
 import { registerWriteEfficiencyCases } from "./write-efficiency-cases.ts";
 import {
   ignoresZeroDurationResolvedWithoutOpenOccurrence,
@@ -47,30 +45,34 @@ import {
 
 async function expectNormalizedIndexes(): Promise<void> {
   const indexes = IndexRowSchema.parse(
-    await prisma.$queryRaw`
-      SELECT name AS indexname
-      FROM sqlite_master
-      WHERE type = 'index'
-        AND (
-          tbl_name = 'AlertOccurrenceLabel' OR
-          tbl_name = 'WebhookDeliveryOccurrence'
+    await pgFixture.prisma.$queryRaw`
+      SELECT indexname
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename IN (
+          'AlertOccurrenceLabel',
+          'WebhookDeliveryOccurrence',
+          'archived_spans',
+          'archived_traces'
         )
     `,
   );
-  expect(indexes.map((row) => row.indexname)).toContain(
-    "AlertOccurrenceLabel_key_value_occurrenceId_idx",
-  );
-  expect(indexes.map((row) => row.indexname)).toContain(
+  const names = indexes.map((row) => row.indexname);
+  expect(names).toContain("AlertOccurrenceLabel_key_value_occurrenceId_idx");
+  expect(names).toContain(
     "WebhookDeliveryOccurrence_occurrenceId_deliveryId_idx",
   );
+  expect(names).toContain("idx_archived_spans_trace_id");
+  expect(names).toContain("idx_archived_traces_started");
 }
 
-beforeAll(waitForDatabase);
+beforeAll(setupPostgresFixture, 60_000);
 beforeEach(resetDatabase);
-afterAll(disconnectDatabase);
+afterAll(teardownPostgresFixture, 60_000);
 
 registerOpsRepositoryCases();
 registerWriteEfficiencyCases();
+registerTraceArchiveCases();
 
 describe("CI dashboard ingest and reads", () => {
   it("keeps newer samples and preserves last-known sources independently of timing history", async () => {
@@ -79,10 +81,7 @@ describe("CI dashboard ingest and reads", () => {
     const token = "ci-fixture-token";
     const internal = "/internal/v1/ops/ci";
     const address = "/api/v1/ops/ci";
-    const ciRepository = new PrismaCiDashboardRepository(
-      prisma,
-      new AsyncMutex(),
-    );
+    const ciRepository = new PrismaCiDashboardRepository(pgFixture.prisma);
     let clock = fixedClock(nextSample);
     let enabled = true;
     const app = new Hono();
@@ -155,9 +154,11 @@ describe("CI dashboard ingest and reads", () => {
       unavailableSources: ["queue", "jobs"],
       estimates: { runs: {}, workflows: {} },
     });
-    await expect(opsRepository.getAllFacets()).resolves.toMatchObject({
-      facets: {},
-    });
+    await expect(pgFixture.opsRepository.getAllFacets()).resolves.toMatchObject(
+      {
+        facets: {},
+      },
+    );
 
     clock = fixedClock("2026-09-24T15:03:01Z");
     await expect(read()).resolves.toMatchObject({ stale: true });
@@ -166,11 +167,13 @@ describe("CI dashboard ingest and reads", () => {
   });
 });
 
-describe("SQLite email cancellation", () => {
+describe("PostgreSQL email cancellation", () => {
   it("dry-runs and audits cancellation of only pending incident email", async () => {
     const incident = temporalFailureWebhook("fingerprint-temporal");
-    await repository.ingestWebhook(input(incident, "2026-08-08T18:00:01Z"));
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
+      input(incident, "2026-08-08T18:00:01Z"),
+    );
+    await pgFixture.repository.ingestWebhook(
       input(webhook("fingerprint-unrelated", "firing"), "2026-08-08T18:00:02Z"),
     );
     const cancellation = {
@@ -183,25 +186,31 @@ describe("SQLite email cancellation", () => {
     };
 
     expect(
-      await repository.cancelPendingEmails({
+      await pgFixture.repository.cancelPendingEmails({
         ...cancellation,
         confirm: false,
       }),
     ).toMatchObject({ matched: 1, canceled: 0 });
     expect(
-      await repository.pendingEmails(nanoseconds("2026-08-08T18:03:00Z"), 10),
+      await pgFixture.repository.pendingEmails(
+        nanoseconds("2026-08-08T18:03:00Z"),
+        10,
+      ),
     ).toHaveLength(2);
 
     expect(
-      await repository.cancelPendingEmails({
+      await pgFixture.repository.cancelPendingEmails({
         ...cancellation,
         confirm: true,
       }),
     ).toMatchObject({ matched: 1, canceled: 1 });
     expect(
-      await repository.pendingEmails(nanoseconds("2026-08-08T18:03:00Z"), 10),
+      await pgFixture.repository.pendingEmails(
+        nanoseconds("2026-08-08T18:03:00Z"),
+        10,
+      ),
     ).toHaveLength(1);
-    const canceled = await prisma.emailOutbox.findFirstOrThrow({
+    const canceled = await pgFixture.prisma.emailOutbox.findFirstOrThrow({
       where: { canceledAtNs: { not: null } },
     });
     expect(canceled.canceledBy).toBe("incident-operator");
@@ -211,13 +220,13 @@ describe("SQLite email cancellation", () => {
   });
 
   it("cancels every pending row in the window when no alertname is given", async () => {
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         temporalFailureWebhook("fingerprint-temporal"),
         "2026-08-08T18:00:01Z",
       ),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook("fingerprint-unrelated", "firing"), "2026-08-08T18:00:02Z"),
     );
     const window = {
@@ -231,7 +240,7 @@ describe("SQLite email cancellation", () => {
     // Targeting one alertname reaches only its own row, which is what leaves
     // everything else stranded.
     expect(
-      await repository.cancelPendingEmails({
+      await pgFixture.repository.cancelPendingEmails({
         ...window,
         alertname: "TemporalWorkflowFailed",
         confirm: false,
@@ -240,17 +249,25 @@ describe("SQLite email cancellation", () => {
 
     // Omitting it reaches both.
     expect(
-      await repository.cancelPendingEmails({ ...window, confirm: true }),
+      await pgFixture.repository.cancelPendingEmails({
+        ...window,
+        confirm: true,
+      }),
     ).toMatchObject({ matched: 2, canceled: 2 });
     expect(
-      await repository.pendingEmails(nanoseconds("2026-08-08T18:03:00Z"), 10),
+      await pgFixture.repository.pendingEmails(
+        nanoseconds("2026-08-08T18:03:00Z"),
+        10,
+      ),
     ).toHaveLength(0);
   });
 
   it("does not cancel an email after the sender claims it", async () => {
     const incident = temporalFailureWebhook("fingerprint-claimed");
-    await repository.ingestWebhook(input(incident, "2026-08-08T18:00:01Z"));
-    const claimed = await repository.claimPendingEmails(
+    await pgFixture.repository.ingestWebhook(
+      input(incident, "2026-08-08T18:00:01Z"),
+    );
+    const claimed = await pgFixture.repository.claimPendingEmails(
       nanoseconds("2026-08-08T18:01:00Z"),
       10,
       nanoseconds("2026-08-08T18:01:00Z"),
@@ -258,7 +275,7 @@ describe("SQLite email cancellation", () => {
     expect(claimed).toHaveLength(1);
 
     await expect(
-      repository.cancelPendingEmails({
+      pgFixture.repository.cancelPendingEmails({
         alertname: "TemporalWorkflowFailed",
         fromNs: nanoseconds("2026-08-08T18:00:00Z"),
         toNs: nanoseconds("2026-08-08T18:01:00Z"),
@@ -272,20 +289,22 @@ describe("SQLite email cancellation", () => {
 
   it("reclaims expired claims and rejects the stale sender", async () => {
     const incident = temporalFailureWebhook("fingerprint-reclaim");
-    await repository.ingestWebhook(input(incident, "2026-08-08T18:00:01Z"));
-    const first = await repository.claimPendingEmails(
+    await pgFixture.repository.ingestWebhook(
+      input(incident, "2026-08-08T18:00:01Z"),
+    );
+    const first = await pgFixture.repository.claimPendingEmails(
       nanoseconds("2026-08-08T18:01:00Z"),
       10,
       nanoseconds("2026-08-08T18:01:00Z"),
     );
     const firstClaim = first[0];
     if (firstClaim === undefined) throw new Error("expected initial claim");
-    await prisma.emailOutbox.update({
+    await pgFixture.prisma.emailOutbox.update({
       where: { id: firstClaim.id },
       data: { sendingAtNs: nanoseconds("2026-08-08T17:54:00Z") },
     });
 
-    const reclaimed = await repository.claimPendingEmails(
+    const reclaimed = await pgFixture.repository.claimPendingEmails(
       nanoseconds("2026-08-08T18:06:00Z"),
       10,
       nanoseconds("2026-08-08T18:06:00Z"),
@@ -294,13 +313,13 @@ describe("SQLite email cancellation", () => {
     if (reclaimedClaim === undefined) throw new Error("expected reclaim");
     expect(reclaimedClaim.sendClaimId).not.toBe(firstClaim.sendClaimId);
     await expect(
-      repository.markEmailSent({
+      pgFixture.repository.markEmailSent({
         id: firstClaim.id,
         sendClaimId: firstClaim.sendClaimId,
         sentAtNs: nanoseconds("2026-08-08T18:00:01Z"),
       }),
     ).rejects.toThrow("Email send claim changed before success");
-    await repository.markEmailSent({
+    await pgFixture.repository.markEmailSent({
       id: reclaimedClaim.id,
       sendClaimId: reclaimedClaim.sendClaimId,
       sentAtNs: nanoseconds("2026-08-08T18:00:02Z"),
@@ -308,24 +327,24 @@ describe("SQLite email cancellation", () => {
   });
 });
 
-describe("SQLite alert ledger", () => {
+describe("PostgreSQL alert ledger", () => {
   it("serializes concurrent webhook retries into one lifecycle and one email", async () => {
     const delivery = input(
       webhook("fingerprint-concurrent", "firing"),
       "2026-08-08T18:00:01Z",
     );
     const results = await Promise.all([
-      repository.ingestWebhook(delivery),
-      repository.ingestWebhook(delivery),
+      pgFixture.repository.ingestWebhook(delivery),
+      pgFixture.repository.ingestWebhook(delivery),
     ]);
     expect(results.filter((result) => result.emailQueued)).toHaveLength(1);
-    const summary = await repository.summary();
+    const summary = await pgFixture.repository.summary();
     expect(summary.open).toBe(1);
     expect(summary.warning).toBe(1);
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     const id = alerts.items[0]?.id;
     if (id === undefined) throw new Error("expected one occurrence");
-    const detail = await repository.getAlert({ id, limit: 1 });
+    const detail = await pgFixture.repository.getAlert({ id, limit: 1 });
     expect(detail?.events.map((event) => event.type)).toEqual(["opened"]);
     expect(detail?.deliveries).toHaveLength(1);
     expect(detail?.deliveries[0]?.truncatedAlerts).toBe(0);
@@ -333,7 +352,7 @@ describe("SQLite alert ledger", () => {
     if (detail === null) throw new Error("expected alert detail");
     if (detail.deliveriesNextCursor === null)
       throw new Error("expected a delivery evidence cursor");
-    const olderEvidence = await repository.getAlert({
+    const olderEvidence = await pgFixture.repository.getAlert({
       id,
       cursor: detail.deliveriesNextCursor,
       limit: 1,
@@ -342,7 +361,10 @@ describe("SQLite alert ledger", () => {
     expect(olderEvidence?.deliveries[0]?.id).not.toBe(detail.deliveries[0]?.id);
     expect(olderEvidence?.deliveriesNextCursor).toBeNull();
     expect(
-      await repository.pendingEmails(nanoseconds("2026-08-08T18:01:00Z"), 10),
+      await pgFixture.repository.pendingEmails(
+        nanoseconds("2026-08-08T18:01:00Z"),
+        10,
+      ),
     ).toHaveLength(1);
   });
 
@@ -351,20 +373,20 @@ describe("SQLite alert ledger", () => {
       ...webhook("fingerprint-truncated", "firing"),
       truncatedAlerts: 37,
     });
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(payload, "2026-08-08T18:00:01Z", true),
     );
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     const id = alerts.items[0]?.id;
     if (id === undefined) throw new Error("expected a truncated occurrence");
 
-    const detail = await repository.getAlert({ id, limit: 10 });
+    const detail = await pgFixture.repository.getAlert({ id, limit: 10 });
 
     expect(detail?.deliveries[0]?.truncatedAlerts).toBe(37);
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(payload, "2026-08-08T18:00:02Z", true),
     );
-    const outbox = await prisma.emailOutbox.findMany({
+    const outbox = await pgFixture.prisma.emailOutbox.findMany({
       orderBy: { createdAtNs: "asc" },
       select: { occurrenceIds: true },
     });
@@ -385,7 +407,7 @@ describe("SQLite alert ledger", () => {
     const observedAt = nanoseconds("2026-08-08T18:00:01Z");
 
     const [webhookResult, snapshotResult] = await Promise.all([
-      repository.ingestWebhook(
+      pgFixture.repository.ingestWebhook(
         input(
           webhook(
             "fingerprint-cross-source-concurrent",
@@ -395,7 +417,7 @@ describe("SQLite alert ledger", () => {
           "2026-08-08T18:00:01Z",
         ),
       ),
-      repository.reconcileSnapshot({
+      pgFixture.repository.reconcileSnapshot({
         alerts: [snapshot],
         startedAtNs: observedAt,
         completedAtNs: observedAt,
@@ -404,26 +426,26 @@ describe("SQLite alert ledger", () => {
     ]);
 
     expect(webhookResult.opened + snapshotResult.opened).toBe(1);
-    const summary = await repository.summary();
+    const summary = await pgFixture.repository.summary();
     expect(summary.open).toBe(1);
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(alerts.items).toHaveLength(1);
     const id = alerts.items[0]?.id;
     if (id === undefined) throw new Error("expected concurrent occurrence");
-    const detail = await repository.getAlert({ id, limit: 10 });
+    const detail = await pgFixture.repository.getAlert({ id, limit: 10 });
     expect(detail?.events.map((event) => event.type)).toEqual(["opened"]);
     expect(detail?.deliveries).toHaveLength(1);
   });
 
   it("keeps refreshed start times in one open lifecycle", async () => {
     const fingerprint = "fingerprint-refreshed-start";
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook(fingerprint, "firing", "2026-08-08T18:00:00Z"),
         "2026-08-08T18:00:01Z",
       ),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook(fingerprint, "firing", "2026-08-08T18:05:00Z"),
         "2026-08-08T18:05:01Z",
@@ -442,30 +464,30 @@ describe("SQLite alert ledger", () => {
         state: "suppressed",
       },
     });
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [refreshedSnapshot],
       startedAtNs: nanoseconds("2026-08-08T18:07:01Z"),
       completedAtNs: nanoseconds("2026-08-08T18:07:01Z"),
       missingGraceNs: 300_000_000_000n,
     });
-    const refreshed = await repository.listAlerts({ limit: 10 });
+    const refreshed = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(refreshed.items).toHaveLength(1);
     expect(refreshed.items[0]?.openedAt).toBe(
       InstantTextSchema.parse("2026-08-08T18:00:00Z"),
     );
     expect(refreshed.items[0]?.suppressionState).toBe("silenced");
-    const suppressedSummary = await repository.summary();
+    const suppressedSummary = await pgFixture.repository.summary();
     expect(suppressedSummary.warning).toBe(0);
     expect(suppressedSummary.open).toBe(0);
     expect(suppressedSummary.silenced).toBe(1);
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook(fingerprint, "resolved", "2026-08-08T18:10:00Z"),
         "2026-08-08T18:10:01Z",
       ),
     );
 
-    const resolved = await repository.listAlerts({ limit: 10 });
+    const resolved = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(resolved.items).toHaveLength(1);
     expect(resolved.items[0]?.lifecycleState).toBe("resolved");
     expect(resolved.items[0]?.openedAt).toBe(
@@ -474,16 +496,19 @@ describe("SQLite alert ledger", () => {
     const resolvedId = resolved.items[0]?.id;
     if (resolvedId === undefined)
       throw new Error("expected resolved occurrence");
-    const detail = await repository.getAlert({ id: resolvedId, limit: 10 });
+    const detail = await pgFixture.repository.getAlert({
+      id: resolvedId,
+      limit: 10,
+    });
     expect(detail?.deliveries).toHaveLength(3);
 
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook(fingerprint, "firing", "2026-08-08T19:00:00Z"),
         "2026-08-08T19:00:01Z",
       ),
     );
-    const reopened = await repository.listAlerts({ limit: 10 });
+    const reopened = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(reopened.items).toHaveLength(2);
     expect(
       reopened.items.filter(
@@ -493,23 +518,23 @@ describe("SQLite alert ledger", () => {
   });
 
   it("handles reordered resolve and fire deliveries without reopening or emailing", async () => {
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook("fingerprint-reordered", "resolved"),
         "2026-08-08T18:10:01Z",
       ),
     );
-    const lateFire = await repository.ingestWebhook(
+    const lateFire = await pgFixture.repository.ingestWebhook(
       input(webhook("fingerprint-reordered", "firing"), "2026-08-08T18:11:00Z"),
     );
     expect(lateFire.emailQueued).toBe(false);
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(alerts.items[0]?.lifecycleState).toBe("resolved");
     expect(alerts.items[0]?.resolutionSource).toBe("webhook");
   });
 });
 
-describe("SQLite snapshot reconciliation", () => {
+describe("PostgreSQL snapshot reconciliation", () => {
   it("serializes a firing webhook with an older snapshot absence pass", async () => {
     const fingerprint = "fingerprint-overlapping-absence";
     const alert = AlertmanagerSnapshotAlertSchema.parse({
@@ -523,27 +548,27 @@ describe("SQLite snapshot reconciliation", () => {
     });
     const start = nanoseconds("2026-08-08T18:00:00Z");
     const minute = 60_000_000_000n;
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [alert],
       startedAtNs: start,
       completedAtNs: start,
       missingGraceNs: 5n * minute,
     });
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [],
       startedAtNs: start + minute,
       completedAtNs: start + minute,
       missingGraceNs: 5n * minute,
     });
     await Promise.all([
-      repository.ingestWebhook(
+      pgFixture.repository.ingestWebhook(
         input(
           webhook(fingerprint, "firing", "2026-08-08T18:07:00Z", "warning"),
           "2026-08-08T18:07:01Z",
           false,
         ),
       ),
-      repository.reconcileSnapshot({
+      pgFixture.repository.reconcileSnapshot({
         alerts: [],
         startedAtNs: start + 6n * minute,
         completedAtNs: start + 8n * minute,
@@ -551,12 +576,12 @@ describe("SQLite snapshot reconciliation", () => {
       }),
     ]);
 
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(alerts.items).toHaveLength(1);
     expect(alerts.items[0]?.lifecycleState).toBe("open");
     const id = alerts.items[0]?.id;
     if (id === undefined) throw new Error("expected overlapping occurrence");
-    const detail = await repository.getAlert({ id, limit: 10 });
+    const detail = await pgFixture.repository.getAlert({ id, limit: 10 });
     const resolvedIndex =
       detail?.events.findIndex((event) => event.type === "resolved") ?? -1;
     if (resolvedIndex >= 0)
@@ -583,14 +608,14 @@ describe("SQLite snapshot reconciliation", () => {
     const minute = 60_000_000_000n;
     const start = nanoseconds("2026-08-08T18:00:00Z");
     await reconcileSnapshotAbsence(alert, start);
-    const alerts = await repository.listAlerts({ limit: 10 });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(alerts.items[0]?.lifecycleState).toBe("resolved");
     expect(alerts.items[0]?.resolutionSource).toBe("reconciled");
     expect(
-      await repository.pendingEmails(start + 8n * minute, 10),
+      await pgFixture.repository.pendingEmails(start + 8n * minute, 10),
     ).toHaveLength(0);
 
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook(
           "fingerprint-snapshot",
@@ -602,7 +627,7 @@ describe("SQLite snapshot reconciliation", () => {
         false,
       ),
     );
-    const afterReopen = await repository.listAlerts({ limit: 10 });
+    const afterReopen = await pgFixture.repository.listAlerts({ limit: 10 });
     const reopened = afterReopen.items.find(
       (item) => item.fingerprint === "fingerprint-snapshot",
     );
@@ -610,7 +635,7 @@ describe("SQLite snapshot reconciliation", () => {
     expect(reopened.lifecycleState).toBe("open");
     expect(reopened.resolvedAt).toBeNull();
     expect(reopened.resolutionSource).toBeNull();
-    const reopenedDetail = await repository.getAlert({
+    const reopenedDetail = await pgFixture.repository.getAlert({
       id: reopened.id,
       limit: 100,
     });
@@ -619,10 +644,10 @@ describe("SQLite snapshot reconciliation", () => {
       source: "webhook",
     });
     expect(
-      await repository.pendingEmails(start + 9n * minute, 10),
+      await pgFixture.repository.pendingEmails(start + 9n * minute, 10),
     ).toHaveLength(0);
 
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook("fingerprint-webhook-authoritative", "resolved"),
         "2026-08-08T18:10:01Z",
@@ -633,13 +658,13 @@ describe("SQLite snapshot reconciliation", () => {
       fingerprint: "fingerprint-webhook-authoritative",
       labels: { ...alert.labels, alertname: "WebhookAuthoritative" },
     });
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [alert, authoritativeSnapshot],
       startedAtNs: start + 10n * minute,
       completedAtNs: start + 10n * minute,
       missingGraceNs: 5n * minute,
     });
-    const afterAuthoritativeSnapshot = await repository.listAlerts({
+    const afterAuthoritativeSnapshot = await pgFixture.repository.listAlerts({
       limit: 10,
     });
     const authoritative = afterAuthoritativeSnapshot.items.find(
@@ -652,18 +677,18 @@ describe("SQLite snapshot reconciliation", () => {
   });
 });
 
-describe("SQLite queries and outbox", () => {
+describe("PostgreSQL queries and outbox", () => {
   it("supports lifecycle pagination, indexed label queries, outbox transitions, and raw retention", async () => {
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook("fingerprint-a", "firing"), "2026-08-08T18:00:01Z"),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook("fingerprint-b", "firing", "2026-08-08T19:00:00Z"),
         "2026-08-08T19:00:01Z",
       ),
     );
-    const first = await repository.listAlerts({
+    const first = await pgFixture.repository.listAlerts({
       limit: 1,
       label: { namespace: "storage" },
     });
@@ -671,18 +696,18 @@ describe("SQLite queries and outbox", () => {
     expect(first.nextCursor).not.toBeNull();
     if (first.nextCursor === null)
       throw new Error("expected a pagination cursor");
-    const second = await repository.listAlerts({
+    const second = await pgFixture.repository.listAlerts({
       limit: 1,
       cursor: first.nextCursor,
     });
     expect(second.items).toHaveLength(1);
-    const pending = await repository.pendingEmails(
+    const pending = await pgFixture.repository.pendingEmails(
       nanoseconds("2026-08-08T20:00:00Z"),
       10,
     );
     expect(pending).toHaveLength(2);
     expect(pending[0]?.plainBody).toContain("Disk is full");
-    const claimed = await repository.claimPendingEmails(
+    const claimed = await pgFixture.repository.claimPendingEmails(
       nanoseconds("2026-08-08T20:00:00Z"),
       1,
       nanoseconds("2026-08-08T20:00:01Z"),
@@ -691,22 +716,25 @@ describe("SQLite queries and outbox", () => {
     const claimedEmail = claimed[0];
     if (claimedEmail === undefined) throw new Error("expected pending email");
     expect(claimedEmail.plainBody).toContain("Disk is full");
-    const pendingStatus = await repository.systemStatus(
+    const pendingStatus = await pgFixture.repository.systemStatus(
       true,
       nanoseconds("2026-08-08T20:00:00Z"),
     );
     expect(pendingStatus.oldestPendingEmailAt).toBe(
       InstantTextSchema.parse("2026-08-08T18:00:01Z"),
     );
-    await repository.markEmailSent({
+    await pgFixture.repository.markEmailSent({
       id: claimedEmail.id,
       sendClaimId: claimedEmail.sendClaimId,
       sentAtNs: nanoseconds("2026-08-08T20:01:00Z"),
     });
     expect(
-      await repository.pendingEmails(nanoseconds("2026-08-08T20:02:00Z"), 10),
+      await pgFixture.repository.pendingEmails(
+        nanoseconds("2026-08-08T20:02:00Z"),
+        10,
+      ),
     ).toHaveLength(1);
-    const afterSendStatus = await repository.systemStatus(
+    const afterSendStatus = await pgFixture.repository.systemStatus(
       true,
       nanoseconds("2026-08-08T20:02:00Z"),
     );
@@ -714,7 +742,7 @@ describe("SQLite queries and outbox", () => {
       InstantTextSchema.parse("2026-08-08T19:00:01Z"),
     );
     expect(
-      await repository.purgeExpiredRecords({
+      await pgFixture.repository.purgeExpiredRecords({
         nowNs: nanoseconds("2026-08-08T21:00:00Z"),
         snapshotRunCutoffNs: nanoseconds("2026-08-08T21:00:00Z"),
       }),
@@ -723,18 +751,18 @@ describe("SQLite queries and outbox", () => {
   });
   it("reports the latest successful reconciliation separately from later failures", async () => {
     const successAt = nanoseconds("2026-08-08T18:00:01Z");
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [],
       startedAtNs: nanoseconds("2026-08-08T18:00:00Z"),
       completedAtNs: successAt,
       missingGraceNs: 300_000_000_000n,
     });
-    await repository.recordSnapshotFailure(
+    await pgFixture.repository.recordSnapshotFailure(
       nanoseconds("2026-08-08T18:01:00Z"),
       nanoseconds("2026-08-08T18:01:01Z"),
       "Alertmanager unavailable",
     );
-    const status = await repository.systemStatus(
+    const status = await pgFixture.repository.systemStatus(
       false,
       nanoseconds("2026-08-08T18:01:02Z"),
     );
@@ -746,33 +774,36 @@ describe("SQLite queries and outbox", () => {
 
   it("projects delivery scalars with cursor pagination and single-pass summary counts", async () => {
     const fingerprint = "fingerprint-scalar-deliveries";
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook(fingerprint, "firing"), "2026-08-08T18:00:01Z", false),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook(fingerprint, "firing"), "2026-08-08T18:00:02Z", false),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook(fingerprint, "firing"), "2026-08-08T18:00:03Z", false),
     );
-    const listed = await repository.listAlerts({ limit: 10 });
+    const listed = await pgFixture.repository.listAlerts({ limit: 10 });
     const occurrenceId = listed.items[0]?.id;
     if (occurrenceId === undefined) throw new Error("expected occurrence");
 
-    const deliveries = await prisma.webhookDelivery.findMany({
+    const deliveries = await pgFixture.prisma.webhookDelivery.findMany({
       orderBy: { receivedAtNs: "desc" },
       select: { id: true },
     });
     const middleDeliveryId = deliveries[1]?.id;
     if (middleDeliveryId === undefined)
       throw new Error("expected middle delivery");
-    await prisma.$executeRaw`
+    await pgFixture.prisma.$executeRaw`
       UPDATE "WebhookDelivery"
       SET "rawPayload" = NULL
       WHERE "id" = ${middleDeliveryId}
     `;
 
-    const firstPage = await repository.getAlert({ id: occurrenceId, limit: 2 });
+    const firstPage = await pgFixture.repository.getAlert({
+      id: occurrenceId,
+      limit: 2,
+    });
     expect(firstPage?.deliveries).toHaveLength(2);
     expect(
       firstPage?.deliveries.map((entry) => entry.rawPayloadRetained),
@@ -782,7 +813,7 @@ describe("SQLite queries and outbox", () => {
     if (nextDeliveryCursor === null)
       throw new Error("expected delivery cursor");
 
-    const secondPage = await repository.getAlert({
+    const secondPage = await pgFixture.repository.getAlert({
       id: occurrenceId,
       cursor: nextDeliveryCursor,
       limit: 2,
@@ -791,7 +822,7 @@ describe("SQLite queries and outbox", () => {
     expect(secondPage?.deliveries[0]?.rawPayloadRetained).toBe(true);
     expect(secondPage?.deliveriesNextCursor).toBeNull();
 
-    await repository.reconcileSnapshot({
+    await pgFixture.repository.reconcileSnapshot({
       alerts: [
         AlertmanagerSnapshotAlertSchema.parse({
           annotations: { summary: "Critical active" },
@@ -830,7 +861,7 @@ describe("SQLite queries and outbox", () => {
       missingGraceNs: 300_000_000_000n,
     });
 
-    const summary = await repository.summary();
+    const summary = await pgFixture.repository.summary();
     expect(summary).toMatchObject({
       open: 2,
       resolved: 0,
@@ -843,7 +874,7 @@ describe("SQLite queries and outbox", () => {
     });
   });
 });
-describe("SQLite webhook authority", () => {
+describe("PostgreSQL webhook authority", () => {
   it(
     "matches a refreshed-start resolution to its reconciled occurrence",
     matchesRefreshedResolution,
@@ -885,9 +916,9 @@ function customWebhook(options: {
   });
 }
 
-describe("SQLite reconciler hygiene, scoped reads, and Home Assistant outbox", () => {
+describe("PostgreSQL reconciler hygiene, scoped reads, and Home Assistant outbox", () => {
   it("skips Watchdog, InfoInhibitor, info severity, and null-only receivers across webhook and snapshot", async () => {
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-watchdog",
@@ -897,7 +928,7 @@ describe("SQLite reconciler hygiene, scoped reads, and Home Assistant outbox", (
         "2026-08-08T18:00:01Z",
       ),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-inhibitor",
@@ -907,14 +938,14 @@ describe("SQLite reconciler hygiene, scoped reads, and Home Assistant outbox", (
         "2026-08-08T18:00:02Z",
       ),
     );
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         webhook("fp-info-webhook", "firing", "2026-08-08T18:00:00Z", "info"),
         "2026-08-08T18:00:03Z",
       ),
     );
 
-    const reconcileResult = await repository.reconcileSnapshot({
+    const reconcileResult = await pgFixture.repository.reconcileSnapshot({
       alerts: [
         AlertmanagerSnapshotAlertSchema.parse({
           annotations: { summary: "Watchdog" },
@@ -948,12 +979,12 @@ describe("SQLite reconciler hygiene, scoped reads, and Home Assistant outbox", (
     });
 
     expect(reconcileResult).toEqual({ active: 0, opened: 0, resolved: 0 });
-    const allAlerts = await repository.listAlerts({ limit: 10 });
+    const allAlerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(allAlerts.items).toEqual([]);
   });
 });
 
-describe("SQLite Home Assistant outbox and scoped reads", () => {
+describe("PostgreSQL Home Assistant outbox and scoped reads", () => {
   it("queues HA notifications once for non-pet-care household alerts, queues dismiss on resolve, and scopes queries", async () => {
     const roborockLabels = {
       alertname: "RoborockConsumableDue",
@@ -962,7 +993,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       service: "roborock",
       vacuum: "Downstairs Roborock",
     };
-    const roborockIngest = await repository.ingestWebhook(
+    const roborockIngest = await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-roborock",
@@ -975,7 +1006,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       ),
     );
     expect(roborockIngest.emailQueued).toBe(false);
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-roborock",
@@ -987,7 +1018,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
         true,
       ),
     );
-    const petCareIngest = await repository.ingestWebhook(
+    const petCareIngest = await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-pet-care",
@@ -1004,23 +1035,26 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       ),
     );
     expect(petCareIngest.emailQueued).toBe(true);
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(webhook("fp-ops-alert", "firing"), "2026-08-08T18:00:03Z", false),
     );
 
-    const opsSummary = await repository.summary({ scope: "ops" });
-    const houseSummary = await repository.summary({ scope: "house" });
-    const allSummary = await repository.summary({ scope: "all" });
+    const opsSummary = await pgFixture.repository.summary({ scope: "ops" });
+    const houseSummary = await pgFixture.repository.summary({ scope: "house" });
+    const allSummary = await pgFixture.repository.summary({ scope: "all" });
     expect(opsSummary).toMatchObject({ open: 1, critical: 0, warning: 1 });
     expect(houseSummary).toMatchObject({ open: 2, critical: 1, warning: 1 });
     expect(allSummary).toMatchObject({ open: 3, critical: 1, warning: 2 });
 
-    const opsAlerts = await repository.listAlerts({ limit: 10, scope: "ops" });
-    const houseAlerts = await repository.listAlerts({
+    const opsAlerts = await pgFixture.repository.listAlerts({
+      limit: 10,
+      scope: "ops",
+    });
+    const houseAlerts = await pgFixture.repository.listAlerts({
       limit: 10,
       scope: "house",
     });
-    const houseEvents = await repository.listEvents({
+    const houseEvents = await pgFixture.repository.listEvents({
       limit: 10,
       scope: "house",
     });
@@ -1034,11 +1068,12 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       houseEvents.items.map((item) => item.alert.fingerprint).toSorted(),
     ).toEqual(["fp-pet-care", "fp-roborock"]);
 
-    const claimed = await repository.claimPendingHomeAssistantNotifications(
-      nanoseconds("2026-08-09T06:01:00Z"),
-      10,
-      nanoseconds("2026-08-09T06:01:00Z"),
-    );
+    const claimed =
+      await pgFixture.repository.claimPendingHomeAssistantNotifications(
+        nanoseconds("2026-08-09T06:01:00Z"),
+        10,
+        nanoseconds("2026-08-09T06:01:00Z"),
+      );
     expect(claimed).toHaveLength(1);
     expect(claimed[0]?.notification).toEqual({
       action: "notify",
@@ -1048,13 +1083,13 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
     });
     const firstClaim = claimed[0];
     if (firstClaim === undefined) throw new Error("expected HA claim");
-    await repository.markHomeAssistantSent({
+    await pgFixture.repository.markHomeAssistantSent({
       id: firstClaim.id,
       sendClaimId: firstClaim.sendClaimId,
       sentAtNs: nanoseconds("2026-08-09T06:01:05Z"),
     });
 
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-roborock",
@@ -1067,7 +1102,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       ),
     );
     const dismissClaim =
-      await repository.claimPendingHomeAssistantNotifications(
+      await pgFixture.repository.claimPendingHomeAssistantNotifications(
         nanoseconds("2026-08-09T06:11:00Z"),
         10,
         nanoseconds("2026-08-09T06:11:00Z"),
@@ -1098,7 +1133,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
       start,
     );
 
-    const snapRows = await prisma.homeAssistantOutbox.findMany({
+    const snapRows = await pgFixture.prisma.homeAssistantOutbox.findMany({
       where: { notificationId: "hub-house-fp-snap-chore" },
       orderBy: { createdAtNs: "asc" },
     });
@@ -1116,7 +1151,7 @@ describe("SQLite Home Assistant outbox and scoped reads", () => {
   });
 });
 
-describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
+describe("PostgreSQL Home Assistant outbox concurrent resolution ordering", () => {
   it("holds dismiss until an in-flight notify settles and cancels failed notify on a resolved occurrence", async () => {
     const labels = {
       alertname: "RoborockFilterDue",
@@ -1124,7 +1159,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
       severity: "warning",
       service: "roborock",
     };
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-inflight-chore",
@@ -1138,7 +1173,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
     );
 
     const notifyClaims =
-      await repository.claimPendingHomeAssistantNotifications(
+      await pgFixture.repository.claimPendingHomeAssistantNotifications(
         nanoseconds("2026-08-09T08:00:05Z"),
         10,
         nanoseconds("2026-08-09T08:00:05Z"),
@@ -1148,7 +1183,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
     if (notifyClaim === undefined) throw new Error("expected notify claim");
 
     // Occurrence resolves while notifyClaim is still in-flight
-    await repository.ingestWebhook(
+    await pgFixture.repository.ingestWebhook(
       input(
         customWebhook({
           fingerprint: "fp-inflight-chore",
@@ -1163,7 +1198,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
 
     // Dismiss must NOT race ahead while notify is still claimed
     const duringInflight =
-      await repository.claimPendingHomeAssistantNotifications(
+      await pgFixture.repository.claimPendingHomeAssistantNotifications(
         nanoseconds("2026-08-09T08:00:12Z"),
         10,
         nanoseconds("2026-08-09T08:00:12Z"),
@@ -1171,7 +1206,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
     expect(duringInflight).toEqual([]);
 
     // In-flight notify fails -> canceled because occurrence is already resolved
-    await repository.markHomeAssistantFailed({
+    await pgFixture.repository.markHomeAssistantFailed({
       id: notifyClaim.id,
       sendClaimId: notifyClaim.sendClaimId,
       failedAtNs: nanoseconds("2026-08-09T08:00:15Z"),
@@ -1181,7 +1216,7 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
 
     // Even past nextAttemptAtNs, notify is never retried and dismiss now claims cleanly
     const afterFailure =
-      await repository.claimPendingHomeAssistantNotifications(
+      await pgFixture.repository.claimPendingHomeAssistantNotifications(
         nanoseconds("2026-08-09T08:01:00Z"),
         10,
         nanoseconds("2026-08-09T08:01:00Z"),
@@ -1194,13 +1229,13 @@ describe("SQLite Home Assistant outbox concurrent resolution ordering", () => {
   });
 });
 
-describe("SQLite ops facets, cache, and change retention", () => {
+describe("PostgreSQL ops facets, cache, and change retention", () => {
   beforeEach(async () => {
-    await prisma.opsFacet.deleteMany();
+    await pgFixture.prisma.opsFacet.deleteMany();
   });
 
   it("persists facets, serves from in-memory cache, hydrates cold starts, and prunes expired changes", async () => {
-    const writer = new PrismaOpsRepository(prisma, new AsyncMutex());
+    const writer = new PrismaOpsRepository(pgFixture.prisma);
     expect(await writer.latestSnapshotReceivedAtNs()).toBeNull();
     expect(await writer.getFacet("renovate")).toBeNull();
     expect(await writer.getAllFacets()).toEqual({
@@ -1251,8 +1286,8 @@ describe("SQLite ops facets, cache, and change retention", () => {
       [...FACET_KEYS].toSorted(),
     );
 
-    // Cold-start repository hydrates directly from SQLite and validates schemas.
-    const coldReader = new PrismaOpsRepository(prisma, new AsyncMutex());
+    // Cold-start repository hydrates directly from PostgreSQL and validates schemas.
+    const coldReader = new PrismaOpsRepository(pgFixture.prisma);
     const coldRenovate = await coldReader.getFacet("renovate");
     expect(coldRenovate?.generatedAtNs).toBe(generatedAtNs);
     expect(coldRenovate?.data.openPrCount).toBe(3);

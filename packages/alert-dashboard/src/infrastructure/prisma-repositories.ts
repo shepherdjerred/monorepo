@@ -1,23 +1,24 @@
-import { AsyncMutex } from "#infrastructure/async-mutex";
 import { createPrismaClient } from "#infrastructure/prisma-client";
+import { PostgresLlmTraceArchiveStore } from "#infrastructure/postgres-trace-archive-store";
 import { PrismaCiDashboardRepository } from "#infrastructure/prisma-ci-dashboard-repository";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";
 import { PrismaAlertLedgerRepository } from "#infrastructure/prisma-repository";
 import { PrismaReportRepository } from "#infrastructure/reports/prisma-report-repository";
 
-/** All repositories over one SQLite client and one write lock. */
-export async function createPrismaRepositories(databaseUrl: string): Promise<{
+/** All Hub repositories over one PostgreSQL Prisma client. */
+export function createPrismaRepositories(databaseUrl: string): {
   ledger: PrismaAlertLedgerRepository;
   ops: PrismaOpsRepository;
   ci: PrismaCiDashboardRepository;
   reports: PrismaReportRepository;
-}> {
-  const prisma = await createPrismaClient(databaseUrl);
-  const writeMutex = new AsyncMutex();
+  traces: PostgresLlmTraceArchiveStore;
+} {
+  const prisma = createPrismaClient(databaseUrl);
   return {
-    ledger: new PrismaAlertLedgerRepository(prisma, writeMutex),
-    ops: new PrismaOpsRepository(prisma, writeMutex),
-    ci: new PrismaCiDashboardRepository(prisma, writeMutex),
-    reports: new PrismaReportRepository(prisma, writeMutex),
+    ledger: new PrismaAlertLedgerRepository(prisma),
+    ops: new PrismaOpsRepository(prisma),
+    ci: new PrismaCiDashboardRepository(prisma),
+    reports: new PrismaReportRepository(prisma),
+    traces: new PostgresLlmTraceArchiveStore(prisma, { ownsClient: false }),
   };
 }

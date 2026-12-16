@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model AlertOccurrence {
@@ -253,4 +253,79 @@ model OpsFacet {
   payload       Json
 
   @@index([receivedAtNs])
+}
+
+model ArchivedSpan {
+  s3Key               String  @id @map("s3_key")
+  traceId             String  @map("trace_id")
+  spanId              String  @map("span_id")
+  capturedAtMs        BigInt  @map("captured_at_ms")
+  service             String
+  provider            String
+  callSite            String  @map("call_site")
+  requestModel        String? @map("request_model")
+  responseModel       String? @map("response_model")
+  responseId          String? @map("response_id")
+  finishReason        String? @map("finish_reason")
+  inputTokens         Int     @map("input_tokens")
+  outputTokens        Int     @map("output_tokens")
+  cacheReadTokens     Int     @map("cache_read_tokens")
+  cacheCreationTokens Int     @map("cache_creation_tokens")
+  hasToolIo           Boolean @map("has_tool_io")
+  bytesCompressed     Int     @map("bytes_compressed")
+  bytesUncompressed   Int     @map("bytes_uncompressed")
+
+  @@index([traceId, capturedAtMs, spanId], map: "idx_archived_spans_trace_id")
+  @@index([capturedAtMs], map: "idx_archived_spans_captured_at")
+  @@map("archived_spans")
+}
+
+model ArchivedTrace {
+  traceId             String   @id @map("trace_id")
+  startedAtMs         BigInt   @map("started_at_ms")
+  endedAtMs           BigInt   @map("ended_at_ms")
+  spanCount           Int      @map("span_count")
+  errorCount          Int      @map("error_count")
+  primaryService      String   @map("primary_service")
+  primaryProvider     String   @map("primary_provider")
+  primaryCallSite     String   @map("primary_call_site")
+  primaryModel        String?  @map("primary_model")
+  services            String[]
+  providers           String[]
+  callSites           String[] @map("call_sites")
+  models              String[]
+  inputTokens         BigInt   @map("input_tokens")
+  outputTokens        BigInt   @map("output_tokens")
+  cacheReadTokens     BigInt   @map("cache_read_tokens")
+  cacheCreationTokens BigInt   @map("cache_creation_tokens")
+  hasToolIo           Boolean  @map("has_tool_io")
+  bytesCompressed     BigInt   @map("bytes_compressed")
+  bytesUncompressed   BigInt   @map("bytes_uncompressed")
+
+  @@index([startedAtMs(sort: Desc), traceId(sort: Desc)], map: "idx_archived_traces_started")
+  @@index([primaryService, startedAtMs(sort: Desc)], map: "idx_archived_traces_service")
+  @@index([primaryCallSite, startedAtMs(sort: Desc)], map: "idx_archived_traces_workload")
+  @@index([primaryProvider, startedAtMs(sort: Desc)], map: "idx_archived_traces_provider")
+  @@index([primaryModel, startedAtMs(sort: Desc)], map: "idx_archived_traces_model")
+  @@map("archived_traces")
+}
+
+model ArchiveWatermark {
+  prefix      String @id
+  lastDateKey String @map("last_date_key")
+  updatedAtMs BigInt @map("updated_at_ms")
+
+  @@map("archive_watermarks")
+}
+
+model SqliteCutoverState {
+  key              String  @id
+  status           String
+  completedAtNs    BigInt  @map("completed_at_ns")
+  ledgerSourcePath String? @map("ledger_source_path")
+  tracesSourcePath String? @map("traces_source_path")
+  tableCounts      Json    @map("table_counts")
+  parityVerified   Boolean @map("parity_verified")
+
+  @@map("sqlite_cutover_state")
 }
