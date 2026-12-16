@@ -2,9 +2,21 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/ingest-events.ts";
 import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
-import { imageSmokeCommand } from "./smoke-app-in-image.ts";
+import { imageSmokeCommand, imageSmokeTargets } from "./smoke-app-in-image.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+
+test("parallel image smoke targets have distinct fixed listener ports", () => {
+  const listeners = new Map<string, string>();
+  for (const target of imageSmokeTargets) {
+    for (const [key, port] of Object.entries(imageSmokeCommand(target).env)) {
+      if (port === "0" || !/(?:^|_)PORT$/u.test(key)) continue;
+      const name = `${target}.${key}`;
+      expect(listeners.get(port), `${name} also binds ${port}`).toBeUndefined();
+      listeners.set(port, name);
+    }
+  }
+});
 
 test("alert-dashboard in-image smoke env satisfies the Hub config contract", () => {
   const { env } = imageSmokeCommand("alert-dashboard");
