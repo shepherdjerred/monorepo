@@ -3,6 +3,7 @@
 # moby/buildkit v0.35.1 is commit 412cc86ad3c4252b82e929f9b1b1ad167376ded8.
 # The release tag, this commit, the version string and the FROM digest below
 # move together (buildkitd.test.ts checks them against the version catalog).
+ARG SMOKE_SOURCE=image
 FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/moby/buildkit.git \
@@ -25,5 +26,5 @@ FROM moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf
 COPY --from=builder /out/buildkitd /usr/bin/buildkitd
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 
-FROM image AS smoke
+FROM ${SMOKE_SOURCE} AS smoke
 RUN ["/usr/bin/buildkitd", "--version"]

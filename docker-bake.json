@@ -40,6 +40,7 @@
     },
     "infra": {
       "targets": [
+        "buildkitd",
         "caddy-s3proxy",
         "glitter-boys-launcher",
         "redlib",
@@ -449,6 +450,17 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/llm-gateway:buildcache"
+      ],
+      "cache-to": []
+    },
+    "buildkitd": {
+      "context": "packages/homelab/images/buildkitd",
+      "target": "image",
+      "tags": [
+        "buildkitd:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/buildkitd:buildcache"
       ],
       "cache-to": []
     },

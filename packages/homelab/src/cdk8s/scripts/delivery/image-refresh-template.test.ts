@@ -67,6 +67,8 @@ for (const name of [
           `delivery.image=docker.io/shepherdjerred/delivery@sha256:${"c".repeat(64)}`,
           "--set-string",
           `delivery.images.delivery-control-plane=docker.io/shepherdjerred/temporal-worker@sha256:${"c".repeat(64)}`,
+          "--set-string",
+          `delivery.dependencies.buildkitd=docker.io/shepherdjerred/buildkitd@sha256:${"c".repeat(64)}`,
           ...(runner === undefined
             ? []
             : ["--set-string", `delivery.imageRefreshRunner=${runner}`]),
