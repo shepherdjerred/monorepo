@@ -102,7 +102,13 @@ export type FirstPartyWebServiceProps = {
    * the claim's name. The mount is listed ahead of `/tmp` unless `afterTmp`
    * is set, which keeps the order of a pod that predates this construct.
    */
-  data?: { id: string; storage: Size; path: string; afterTmp?: true };
+  data?: {
+    id: string;
+    storage: Size;
+    path: string;
+    afterTmp?: true;
+    readOnly?: true;
+  };
   /**
    * `false` leaves out the emptyDir at `/tmp`, for a service whose root
    * filesystem is writable.
@@ -146,6 +152,7 @@ function sharedMounts(
         `${props.data.id}-volume`,
         dataVolume.claim,
       ),
+      ...(props.data.readOnly === true ? { readOnly: true } : {}),
     });
   if (props.tmp === false) return mounts;
   const tmp = {

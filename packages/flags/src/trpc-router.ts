@@ -18,7 +18,6 @@ import {
 } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { HISTORY_PAGE_LIMIT } from "./audit.ts";
 import { actorOf } from "./audit-routes.ts";
 import { archiveView, historyView, metadataView } from "./audit-views.ts";
 import { principalOf } from "./auth.ts";
@@ -27,12 +26,17 @@ import {
   CreateMissingBodySchema,
   RetireBodySchema,
 } from "./schema.ts";
-import type { ApplyFailure, DeploymentDocument, FlagStore } from "./store.ts";
+import type { FlagsRepository } from "./repository.ts";
+import {
+  HISTORY_PAGE_LIMIT,
+  type ApplyFailure,
+  type DeploymentDocument,
+} from "./store-shared.ts";
 import { usageView, type FlagsUsageTracker } from "./usage.ts";
 
 export type FlagsTRPCContext = ConsoleTRPCContext &
   FlagsEvaluationContext & {
-    readonly store: FlagStore;
+    readonly store: FlagsRepository;
     readonly usage: FlagsUsageTracker;
     /** `X-Flags-Actor`: a machine caller's advisory audit label. */
     readonly actorLabel: string | undefined;
@@ -90,8 +94,11 @@ function unknownDeployment(): TRPCError {
   return new TRPCError({ code: "NOT_FOUND", message: "unknown deployment" });
 }
 
-function documentOf(store: FlagStore, id: string): DeploymentDocument {
-  const document = store.document(id);
+async function documentOf(
+  store: FlagsRepository,
+  id: string,
+): Promise<DeploymentDocument> {
+  const document = await store.document(id);
   if (document === undefined) throw unknownDeployment();
   return document;
 }
@@ -122,15 +129,17 @@ function refusal(failure: ApplyFailure): FlagsWriteRefusal {
 }
 
 /** Every deployment compared with its inventory projection. */
-export function diffView(store: FlagStore) {
+export async function diffView(store: FlagsRepository) {
   return {
-    deployments: flagDeployments.map((deployment) => {
-      const document = store.document(deployment.id);
-      if (document === undefined) {
-        throw new Error(`seeded deployment ${deployment.id} is missing`);
-      }
-      return diffProjectedDeploymentFlags(deployment, document);
-    }),
+    deployments: await Promise.all(
+      flagDeployments.map(async (deployment) => {
+        const document = await store.document(deployment.id);
+        if (document === undefined) {
+          throw new Error(`seeded deployment ${deployment.id} is missing`);
+        }
+        return diffProjectedDeploymentFlags(deployment, document);
+      }),
+    ),
   };
 }
 
@@ -153,14 +162,14 @@ export const flagsRouter = router({
     metadata: operatorProcedure
       .input(DeploymentInputSchema)
       .output(FlagsMetadataResponseSchema)
-      .query(({ ctx, input }) =>
-        metadataView(ctx.store, documentOf(ctx.store, input.deployment)),
+      .query(async ({ ctx, input }) =>
+        metadataView(ctx.store, await documentOf(ctx.store, input.deployment)),
       ),
     /** Writes flags at `expectedRevision`; nothing is written on a refusal. */
     applyFlags: operatorProcedure
       .input(ApplyBodySchema.extend({ deployment: DeploymentIdSchema }))
-      .mutation(({ ctx, input }) => {
-        const result = ctx.store.apply(
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.store.apply(
           input.deployment,
           input.expectedRevision,
           input.flags,
@@ -173,8 +182,8 @@ export const flagsRouter = router({
     /** Inserts absent keys; an existing body is left as it is. */
     createMissing: operatorProcedure
       .input(CreateMissingBodySchema.extend({ deployment: DeploymentIdSchema }))
-      .mutation(({ ctx, input }) => {
-        const result = ctx.store.createMissing(
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.store.createMissing(
           input.deployment,
           input.flags,
           ctx.actor(),
@@ -190,8 +199,8 @@ export const flagsRouter = router({
     /** Deletes keys at `expectedRevision`; every key must be live. */
     retire: operatorProcedure
       .input(RetireBodySchema.extend({ deployment: DeploymentIdSchema }))
-      .mutation(({ ctx, input }) => {
-        const result = ctx.store.retire(
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.store.retire(
           input.deployment,
           input.expectedRevision,
           input.keys,
@@ -209,10 +218,10 @@ export const flagsRouter = router({
     /** One live flag and its document's revision. */
     get: operatorProcedure
       .input(DeploymentInputSchema.extend({ key: z.string().min(1) }))
-      .query(({ ctx, input }) => {
-        const found = ctx.store.flag(input.deployment, input.key);
+      .query(async ({ ctx, input }) => {
+        const found = await ctx.store.flag(input.deployment, input.key);
         if (found !== undefined) return found;
-        if (ctx.store.revision(input.deployment) === undefined) {
+        if ((await ctx.store.revision(input.deployment)) === undefined) {
           throw unknownDeployment();
         }
         throw new TRPCError({ code: "NOT_FOUND", message: "FLAG_NOT_FOUND" });
@@ -232,8 +241,8 @@ export const flagsRouter = router({
         }),
       )
       .output(FlagsHistoryResponseSchema)
-      .query(({ ctx, input }) => {
-        documentOf(ctx.store, input.deployment);
+      .query(async ({ ctx, input }) => {
+        await documentOf(ctx.store, input.deployment);
         return historyView(ctx.store, input.deployment, input.key, {
           before: input.cursor ?? undefined,
           limit: input.limit,

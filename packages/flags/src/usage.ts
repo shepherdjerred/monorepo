@@ -3,7 +3,7 @@ import {
   type FlagsUsageResponse,
 } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import flagUsageJson from "./flag-usage.generated.json" with { type: "json" };
-import type { FlagStore } from "./store.ts";
+import type { FlagsRepository } from "./repository.ts";
 
 /**
  * Where each managed flag is read, from the committed index that
@@ -89,13 +89,14 @@ export function createFlagsUsageTracker(
 }
 
 /** `GET /v1/usage`: every stored deployment's fetch liveness, plus the index. */
-export function usageView(
+export async function usageView(
   tracker: FlagsUsageTracker,
-  store: FlagStore,
-): FlagsUsageResponse {
+  store: FlagsRepository,
+): Promise<FlagsUsageResponse> {
+  const deployments = await store.list();
   return {
     since: tracker.since.toISOString(),
-    deployments: store.list().map(({ id }) => {
+    deployments: deployments.map(({ id }) => {
       const counts = tracker.fetches(id);
       return {
         id,

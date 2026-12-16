@@ -7,21 +7,26 @@ A document is a list of boolean flags with ordered segment rollouts, or
 variant flags whose value is one string, encoded and typed per key by the
 value-schema registry in `@shepherdjerred/feature-flags`.
 
-`FLAGS_ACTIVE` is `true`, so Delivery deploys `flags/prod` on its own ZFS NVMe
-SQLite volume at `/var/lib/flags` as the authoritative feature-flag service.
+`FLAGS_ACTIVE` is `true`, so Delivery deploys `flags/prod` on its own PostgreSQL
+cluster (`flags-postgresql`, 32Gi `zfs-ssd-lz4`, backed up by Velero as
+`pgdata-flags-postgresql-0`) through Prisma 7 (`@prisma/adapter-pg`) as the
+authoritative feature-flag service. During the SQLite-to-PostgreSQL cutover
+(step 1), the legacy `flags-data` volume stays mounted read-only at
+`/var/lib/flags` for the one-shot verified importer.
 
 ## Releases
 
 A release keeps evaluation available. The Deployment rolls with `maxSurge: 1`
-and `maxUnavailable: 0`: the incoming pod mounts the same volume and opens the
-same SQLite file beside the outgoing pod, and the kubelet's readiness probe is
-`GET /readyz` on the evaluation listener (`7361`).
+and `maxUnavailable: 0`: the incoming pod shares `flags-postgresql` beside the
+outgoing pod, and the kubelet's readiness probe is `GET /readyz` on the
+evaluation listener (`7361`).
 
-- **Store.** `PRAGMA busy_timeout` (5 s) and `BEGIN IMMEDIATE` on every write
-  serialize the two processes' writes; a write gated on a revision the other
-  process replaced is a revision conflict, never a lost update. Reads check the
-  stored revision, so a document cached by either process is replaced as soon
-  as the other writes it.
+- **Store.** On PostgreSQL, writes lock the deployment row with `FOR UPDATE` in
+  one transaction; in SQLite fallback mode, `PRAGMA busy_timeout` (5 s) and
+  `BEGIN IMMEDIATE` serialize concurrent writers. In both stores, a write gated
+  on a revision another process replaced is a revision conflict, never a lost
+  update, and reads check the stored revision so cached documents follow
+  another pod's writes.
 - **Drain.** `FLAGS_POD_NAME` (the downward API) turns on the shutdown drain
   (`src/drain.ts`). On `SIGTERM` both listeners keep serving, `/readyz` on each
   returns 503 `draining`, and every response carries `Connection: close` so
@@ -282,14 +287,47 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
   `bun run check-flag-usage`. The server parses it strictly at startup.
 
 Startup seeds missing deployments from the managed inventory once. Any document
-already stored in SQLite is left alone across restarts. Namespace and
+already stored in the database is left alone across restarts. Namespace and
 environment pairs that no deployment reads, including unused beta copies, are
 reported and not seeded.
+
+## Storage, Prisma migrations, and SQLite cutover
+
+When `FLAGS_DATABASE_URL` or `DATABASE_URL` is set, the server opens
+`PostgresFlagsStore` (`src/postgres-store.ts`) against PostgreSQL via Prisma 7
+(`@prisma/adapter-pg`). When neither is set (unit tests and local development),
+it falls back to the SQLite `FlagStore` on `FLAGS_DATABASE_PATH` (default
+`:memory:`).
+
+- **Schema & migrations:** `prisma/schema.prisma` mirrors the four SQLite
+  tables (`deployment`, `flag`, `flag_audit`, `store_meta`) column for column,
+  keeping epoch-millisecond `BIGINT` audit timestamps and `COLLATE "C"`
+  bytewise ordering for deployment IDs and flag keys. Run `bun run generate` to
+  regenerate `generated/prisma`, and `bun run migrate:deploy` (run by the
+  `prisma-migrate` init container before the server starts) to apply migrations
+  under `prisma/migrations/`.
+- **One-shot cutover importer:** `src/migration/import-sqlite.ts` copies every
+  table from `/var/lib/flags/flags.sqlite` (staging a local temporary copy so
+  the source PVC stays mounted `readOnly: true` even in WAL mode) into
+  PostgreSQL in a single transaction, advances the `flag_audit` sequence to the
+  SQLite high-water mark, and verifies row-by-row table parity plus every
+  application read path (`src/migration/verify-sqlite-import.ts`).
+  - Rehearsal (without `--cutover`): replaces PostgreSQL rows, prints a JSON
+    parity report, and refuses to run once `store_meta.storage_cutover` exists.
+  - Cutover (`--cutover`, run by the `sqlite-import` init container after
+    `prisma-migrate`): stops on any parity mismatch without writing the marker
+    (failing pod start and leaving SQLite untouched). Once verified, it writes
+    `store_meta.storage_cutover`; subsequent restarts see the marker and exit
+    without writing.
+- **Step 2 cleanup gate:** Do not delete the `flags-data` PVC, SQLite fallback,
+  or `sqlite-import` init container until production runs on `flags-postgresql`,
+  the `storage_cutover` marker and live read/write parity are verified, and a
+  scheduled Velero backup of `pgdata-flags-postgresql-0` has succeeded.
 
 ## Audit
 
 Every write that changes a flag appends a `flag_audit` row inside the write's
-own SQLite transaction. If the write is refused, conflicts or fails, no row is
+own database transaction. If the write is refused, conflicts or fails, no row is
 recorded. Each row holds the time, deployment, key, action, actor, the document
 revision after the write, and the before and after bodies.
 
@@ -317,23 +355,13 @@ typecheck:
   warning that does not include the header value.
 - `system`: `seed`, for the startup inventory seed.
 
-### Migrations
+### Legacy SQLite migrations
 
-`src/migrations.ts` holds numbered, additive steps gated by
-`PRAGMA user_version`. On open, after the WAL pragma and the original
-`CREATE TABLE IF NOT EXISTS` statements, each pending step runs in one
-`BEGIN IMMEDIATE` transaction together with its `user_version` bump, so a
-failed step leaves the schema and version unchanged and the process fails to
-start. A database whose version is newer than the image knows is refused.
-Version 1 adds `flag_audit`, its `(deployment_id, key, id)` index, and
-`store_meta` with `audit_started_at`, the time the step ran. Existing
-`deployment` and `flag` rows are untouched, so the production database at
-`/var/lib/flags/flags.sqlite` upgrades in place on the next start. A release
-runs the outgoing image on the migrated file until the incoming pod is ready,
-so a step must leave the schema usable by the previous image; each step
-re-reads `user_version` under the write lock, so a step another process
-already applied is skipped. Changes made
-before `audit_started_at` have no history.
+`src/migrations.ts` holds the numbered, additive SQLite steps (`PRAGMA
+user_version`, re-checked under `BEGIN IMMEDIATE`) used when the store runs in
+SQLite fallback mode (unit tests) and verified by the cutover importer before
+reading a legacy SQLite file. Production PostgreSQL schema changes use Prisma
+migrations under `prisma/migrations/` instead.
 
 ### Legacy added dates
 

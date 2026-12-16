@@ -1,6 +1,6 @@
 import { createConsoleRegistry } from "@shepherdjerred/console-server";
 import { Counter, Gauge, type Registry } from "prom-client";
-import type { FlagStore } from "./store.ts";
+import { toFlagsRepository, type FlagsStoreInput } from "./repository.ts";
 
 export type FlagsSurface = "management" | "evaluation";
 
@@ -98,9 +98,10 @@ export function classifyFlagsRoute(
  * read from `store` on every scrape.
  */
 export function createFlagsMetrics(
-  store: FlagStore,
+  storeInput: FlagsStoreInput,
   registry: Registry = createConsoleRegistry("flags"),
 ): FlagsMetrics {
+  const store = toFlagsRepository(storeInput);
   const requests = new Counter({
     name: "flags_http_requests_total",
     help: "Requests to the flags /v1 API and evaluation tRPC procedures on either listener.",
@@ -111,17 +112,19 @@ export function createFlagsMetrics(
     name: "flags_deployments",
     help: "Stored feature-flag deployment documents.",
     registers: [registry],
-    collect() {
-      this.set(store.list().length);
+    async collect() {
+      const deployments = await store.list();
+      this.set(deployments.length);
     },
   });
   new Gauge({
     name: "flags_defined_total",
     help: "Stored flag definitions across all deployments.",
     registers: [registry],
-    collect() {
+    async collect() {
+      const deployments = await store.list();
       this.set(
-        store.list().reduce((sum, deployment) => sum + deployment.flagCount, 0),
+        deployments.reduce((sum, deployment) => sum + deployment.flagCount, 0),
       );
     },
   });
@@ -130,9 +133,10 @@ export function createFlagsMetrics(
     help: "Stored flag definitions per deployment.",
     labelNames: ["deployment"] as const,
     registers: [registry],
-    collect() {
+    async collect() {
+      const deployments = await store.list();
       this.reset();
-      for (const deployment of store.list()) {
+      for (const deployment of deployments) {
         this.set({ deployment: deployment.id }, deployment.flagCount);
       }
     },
@@ -142,9 +146,10 @@ export function createFlagsMetrics(
     help: "Stored document revision per deployment.",
     labelNames: ["deployment"] as const,
     registers: [registry],
-    collect() {
+    async collect() {
+      const deployments = await store.list();
       this.reset();
-      for (const deployment of store.list()) {
+      for (const deployment of deployments) {
         this.set({ deployment: deployment.id }, deployment.revision);
       }
     },

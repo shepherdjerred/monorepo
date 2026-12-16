@@ -35,7 +35,7 @@ FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/oxlint-config packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/llm-models packages/ops-model packages/loaded ./
-RUN cd packages/flags && bun run build
+RUN cd packages/flags && bun run generate && bun run build
 
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
@@ -49,12 +49,18 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/flags /app/packages/flags
-COPY --parents packages/feature-flags packages/console-server packages/bugsink-config ./
+COPY --parents tsconfig.base.json packages/feature-flags packages/console-server packages/bugsink-config ./
+# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
+RUN cd packages/flags && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
+ && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/flags
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
 ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
+# The Prisma CLI runs at container start (migrations); keep its update-check
+# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
+ENV CHECKPOINT_DISABLE=1
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7360
 USER 1000:1000
@@ -64,6 +70,7 @@ FROM runtime AS smoke
 COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
 ARG SMOKE_TARGET=flags
 ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN bunx --no-install prisma --version && \
+    bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image

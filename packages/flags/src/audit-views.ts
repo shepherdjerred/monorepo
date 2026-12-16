@@ -12,7 +12,8 @@ import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag
 import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
 import type { FlagAuditEntry } from "./audit.ts";
 import { legacyFlagDate } from "./legacy-flag-dates.ts";
-import type { DeploymentDocument, FlagStore } from "./store.ts";
+import type { FlagsRepository } from "./repository.ts";
+import type { DeploymentDocument } from "./store-shared.ts";
 
 type ArchiveFlag = FlagsArchiveResponse["deployments"][number]["flags"][number];
 type MetadataFlag = FlagsMetadataResponse["flags"][number];
@@ -25,13 +26,16 @@ function deploymentById(id: string): FlagDeployment | undefined {
   return flagDeployments.find((deployment) => deployment.id === id);
 }
 
-export function historyView(
-  store: FlagStore,
+export async function historyView(
+  store: FlagsRepository,
   deploymentId: string,
   key: string,
   page: { readonly before?: number | undefined; readonly limit: number },
-): FlagsHistoryResponse {
-  const { entries, nextBefore } = store.audit.history(deploymentId, key, page);
+): Promise<FlagsHistoryResponse> {
+  const [{ entries, nextBefore }, startedAt] = await Promise.all([
+    store.audit.history(deploymentId, key, page),
+    store.audit.startedAt(),
+  ]);
   return {
     entries: entries.map((entry) => ({
       id: entry.id,
@@ -43,16 +47,16 @@ export function historyView(
       after: entry.after,
     })),
     nextBefore,
-    auditStartedAt: store.audit.startedAt().toISOString(),
+    auditStartedAt: startedAt.toISOString(),
   };
 }
 
-function createdAtFor(
-  store: FlagStore,
+async function createdAtFor(
+  store: FlagsRepository,
   deploymentId: string,
   key: string,
-): Pick<MetadataFlag, "createdAt" | "createdAtBasis"> {
-  const recorded = store.audit.createdAt(deploymentId, key);
+): Promise<Pick<MetadataFlag, "createdAt" | "createdAtBasis">> {
+  const recorded = await store.audit.createdAt(deploymentId, key);
   if (recorded !== undefined) {
     return { createdAt: recorded.toISOString(), createdAtBasis: "recorded" };
   }
@@ -66,41 +70,50 @@ function createdAtFor(
 }
 
 /** Inventory metadata, added time and last change for every live key. */
-export function metadataView(
-  store: FlagStore,
+export async function metadataView(
+  store: FlagsRepository,
   document: DeploymentDocument,
-): FlagsMetadataResponse {
+): Promise<FlagsMetadataResponse> {
   const deployment = deploymentById(document.id);
   const declared = new Set(
     deployment === undefined
       ? []
       : projectDeploymentFlags(deployment).map((flag) => flag.key),
   );
+  const [startedAt, flags] = await Promise.all([
+    store.audit.startedAt(),
+    Promise.all(
+      document.flags.map(async (flag) => {
+        const inventory = inventoryByKey.get(flag.key);
+        const [last, created] = await Promise.all([
+          store.audit.lastChange(document.id, flag.key),
+          createdAtFor(store, document.id, flag.key),
+        ]);
+        return {
+          key: flag.key,
+          ...(inventory === undefined
+            ? {}
+            : {
+                purpose: inventory.purpose,
+                owner: inventory.owner,
+                namespace: inventory.namespace,
+                source: inventory.source,
+              }),
+          declared: declared.has(flag.key),
+          ...created,
+          lastChangedAt: last?.at.toISOString() ?? null,
+          lastChangedBy:
+            last === undefined
+              ? null
+              : { kind: last.actor.kind, id: last.actor.id },
+        };
+      }),
+    ),
+  ]);
   return {
     deployment: document.id,
-    auditStartedAt: store.audit.startedAt().toISOString(),
-    flags: document.flags.map((flag) => {
-      const inventory = inventoryByKey.get(flag.key);
-      const last = store.audit.lastChange(document.id, flag.key);
-      return {
-        key: flag.key,
-        ...(inventory === undefined
-          ? {}
-          : {
-              purpose: inventory.purpose,
-              owner: inventory.owner,
-              namespace: inventory.namespace,
-              source: inventory.source,
-            }),
-        declared: declared.has(flag.key),
-        ...createdAtFor(store, document.id, flag.key),
-        lastChangedAt: last?.at.toISOString() ?? null,
-        lastChangedBy:
-          last === undefined
-            ? null
-            : { kind: last.actor.kind, id: last.actor.id },
-      };
-    }),
+    auditStartedAt: startedAt.toISOString(),
+    flags,
   };
 }
 
@@ -120,15 +133,17 @@ function recordedArchiveFlag(entry: FlagAuditEntry): ArchiveFlag {
  * `retiredFlagDeclarations` retires from a stored deployment and that were
  * deleted before the audit trail (no retire row, final value not recorded).
  */
-export function archiveView(store: FlagStore): FlagsArchiveResponse {
+export async function archiveView(
+  store: FlagsRepository,
+): Promise<FlagsArchiveResponse> {
   const byDeployment = new Map<string, ArchiveFlag[]>();
-  for (const entry of store.audit.archive()) {
+  for (const entry of await store.audit.archive()) {
     const flags = byDeployment.get(entry.deploymentId) ?? [];
     flags.push(recordedArchiveFlag(entry));
     byDeployment.set(entry.deploymentId, flags);
   }
   for (const deployment of flagDeployments) {
-    const document = store.document(deployment.id);
+    const document = await store.document(deployment.id);
     if (document === undefined) continue;
     const live = new Set(document.flags.map((flag) => flag.key));
     const flags = byDeployment.get(deployment.id) ?? [];

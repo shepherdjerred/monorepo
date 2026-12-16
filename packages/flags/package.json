@@ -6,10 +6,16 @@
   "exports": {
     "./*": "./src/*"
   },
+  "imports": {
+    "#generated/*": "./generated/*"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
@@ -17,10 +23,14 @@
     "generate-legacy-flag-dates": "bun scripts/generate-legacy-flag-dates.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",
+    "prisma": "catalog:",
     "prom-client": "^15.1.3",
     "zod": "catalog:"
   },
@@ -31,6 +41,7 @@
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@trpc/client": "catalog:",
