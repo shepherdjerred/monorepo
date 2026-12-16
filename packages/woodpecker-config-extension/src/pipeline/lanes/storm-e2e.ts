@@ -103,7 +103,7 @@ function stormSmokeStep(images: CiImages): CiStep {
       "bun --no-install packages/the-storm/tests/e2e/prepare-sidecar.ts",
       `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
       "exit_code=0; bun --no-install run --cwd packages/the-storm test:smoke || exit_code=$?",
-      `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-junit-file.ts "${junitReport}" "@shepherdjerred/the-storm"; fi`,
+      `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-playwright-reports.ts --file "${junitReport}" "@shepherdjerred/the-storm"; fi`,
       'exit "$exit_code"',
     ]),
     environment: {

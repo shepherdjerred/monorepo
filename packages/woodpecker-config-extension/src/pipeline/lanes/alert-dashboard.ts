@@ -43,7 +43,7 @@ export function alertDashboardSteps(images: CiImages): CiStep[] {
           "bun --no-install run --cwd packages/alert-dashboard generate",
           "bun --no-install run --cwd packages/alert-dashboard migrate:deploy",
           `exit_code=0; (cd packages/alert-dashboard && bun --no-install --bun vitest --config ../../vitest.config.ts run ./integration/sqlite.integration.test.ts --reporter=default --reporter=junit --outputFile="../../${junitReport}") || exit_code=$?`,
-          `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-junit-file.ts "${junitReport}" "@shepherdjerred/alert-dashboard"; fi`,
+          `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-playwright-reports.ts --file "${junitReport}" "@shepherdjerred/alert-dashboard"; fi`,
           'exit "$exit_code"',
         ]),
       ],

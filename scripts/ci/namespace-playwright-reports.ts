@@ -19,6 +19,27 @@ const BROWSER_REPORT_GLOBS = [
   "**/playwright-shard-*.xml",
 ] as const;
 
+if (process.argv[2] === "--file") {
+  const [reportPath, workspace] = process.argv.slice(3);
+  if (
+    reportPath === undefined ||
+    workspace === undefined ||
+    reportPath.length === 0 ||
+    workspace.length === 0
+  ) {
+    throw new Error(
+      "Usage: bun scripts/ci/namespace-playwright-reports.ts --file <report-path> <workspace>",
+    );
+  }
+  const file = Bun.file(reportPath);
+  if (!(await file.exists()) || file.size === 0) {
+    throw new Error(`JUnit report missing or empty: ${reportPath}`);
+  }
+  await Bun.write(reportPath, namespaceJUnit(await file.text(), workspace));
+  console.log(`namespaced ${reportPath} with ${workspace}::`);
+  process.exit(0);
+}
+
 const reportsRoot =
   process.argv[2] ?? path.join(process.cwd(), ".ci-reports", "junit");
 

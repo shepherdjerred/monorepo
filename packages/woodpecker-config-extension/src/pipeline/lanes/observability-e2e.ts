@@ -41,7 +41,7 @@ export function observabilityE2eSteps(images: CiImages): CiStep[] {
         'ci/scripts/bun-install.sh --frozen-lockfile --filter "@shepherdjerred/llm-observability" --filter "@shepherdjerred/root-scripts"',
         `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
         "exit_code=0; bun --no-install run --cwd packages/llm-observability test:e2e:ci || exit_code=$?",
-        `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-junit-file.ts "${junitReport}" "@shepherdjerred/llm-observability"; fi`,
+        `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-playwright-reports.ts --file "${junitReport}" "@shepherdjerred/llm-observability"; fi`,
         'exit "$exit_code"',
       ]),
       timeoutMinutes: 30,
