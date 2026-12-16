@@ -156,6 +156,7 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
   const remaining = budget - crawledToday;
   if (remaining <= 0) {
     crawlBudgetRefusalsTotal.inc({ reason: "daily-match-budget" });
+    await recordFrontierMetrics(deps, start);
     return idleTickResult(
       "budget-exhausted",
       deps.now().getTime() - start.getTime(),

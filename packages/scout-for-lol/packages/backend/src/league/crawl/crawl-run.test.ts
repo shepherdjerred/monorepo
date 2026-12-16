@@ -14,6 +14,7 @@ import {
   crawlBudgetRefusalsTotal,
   crawlEligibleFrontier,
   crawlMatchesToday,
+  crawlOldestEligibleAge,
 } from "#src/metrics/crawl.ts";
 import {
   CRAWL_MATCHES_PER_COMMIT,
@@ -318,7 +319,7 @@ describe("runCrawlTick", () => {
     expect(store.commits).toEqual([]);
   });
 
-  test("stops at the daily match budget and counts the refusal", async () => {
+  test("stops at the daily match budget and still measures the frontier", async () => {
     store.matches.set("NA1_9", { crawledAt: NOW, depth: 0 });
     const riot = fakeRiot({});
     seedPlayer("p1");
@@ -328,6 +329,8 @@ describe("runCrawlTick", () => {
     expect(result.status).toBe("budget-exhausted");
     expect(result.stopReason).toBe("daily-budget");
     expect(riot.calls).toEqual([]);
+    const oldest = await crawlOldestEligibleAge.get();
+    expect(oldest.values).toContainEqual({ labels: { depth: "0" }, value: 1 });
     const metric = await crawlBudgetRefusalsTotal.get();
     expect(
       metric.values.some((value) =>
