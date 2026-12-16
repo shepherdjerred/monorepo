@@ -102,8 +102,20 @@ export function buildGeneralTraceQl(input: {
   readonly status: "all" | "ok" | "error";
   readonly minDurationMs?: number | undefined;
 }): string {
+  const filterClauses: string[] = [];
+  if (input.status === "error") {
+    filterClauses.push("status = error");
+  } else if (input.status === "ok") {
+    filterClauses.push("status = ok");
+  }
+  if (input.minDurationMs !== undefined && input.minDurationMs > 0) {
+    filterClauses.push(
+      `duration >= ${String(Math.round(input.minDurationMs))}ms`,
+    );
+  }
   if (input.query !== undefined && input.query !== "") {
-    return input.query;
+    if (filterClauses.length === 0) return input.query;
+    return `${input.query} && { ${filterClauses.join(" && ")} }`;
   }
   const clauses: string[] = [];
   if (input.service !== undefined && input.service !== "") {
@@ -112,14 +124,7 @@ export function buildGeneralTraceQl(input: {
       .replaceAll('"', String.raw`\"`);
     clauses.push(`resource.service.name = "${escaped}"`);
   }
-  if (input.status === "error") {
-    clauses.push("status = error");
-  } else if (input.status === "ok") {
-    clauses.push("status = ok");
-  }
-  if (input.minDurationMs !== undefined && input.minDurationMs > 0) {
-    clauses.push(`duration >= ${String(Math.round(input.minDurationMs))}ms`);
-  }
+  clauses.push(...filterClauses);
   return clauses.length === 0 ? "{}" : `{ ${clauses.join(" && ")} }`;
 }
 

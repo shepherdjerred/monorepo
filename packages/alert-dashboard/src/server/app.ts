@@ -19,6 +19,7 @@ import {
 } from "#server/ci-dashboard-routes";
 import {
   registerInvestigateRoutes,
+  type InvestigateOperatorVerifier,
   type InvestigateTempoPort,
   type LokiProxyPort,
 } from "#server/investigate-routes";
@@ -63,6 +64,7 @@ type AppOptions = {
     readonly loki?: LokiProxyPort | undefined;
     readonly tempo?: InvestigateTempoPort | null | undefined;
     readonly grafanaUids?: GrafanaDatasourceUids | undefined;
+    readonly verifyOperator?: InvestigateOperatorVerifier | undefined;
   };
   onWebhookIngested?: () => void;
   reportError?: (error: unknown) => void;
@@ -299,13 +301,15 @@ export function createApp(options: AppOptions): Hono {
     service: options.service,
     ops: options.ops,
     upstreams: options.searchUpstreams,
+    verifyOperator: options.verifyHubOperator,
   });
   registerInvestigateRoutes(app, {
     series: options.investigate?.series,
     loki: options.investigate?.loki,
     tempo: options.investigate?.tempo,
     grafanaUids: options.investigate?.grafanaUids,
-    verifyOperator: options.verifyHubOperator,
+    verifyOperator:
+      options.verifyHubOperator ?? options.investigate?.verifyOperator,
   });
   app.post("/api/theme", async (context) => {
     const parsed = z

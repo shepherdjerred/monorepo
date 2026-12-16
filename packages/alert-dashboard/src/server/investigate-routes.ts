@@ -122,7 +122,9 @@ async function authorizeInvestigate(
   context: Context,
   verifyOperator: InvestigateOperatorVerifier | undefined,
 ): Promise<Response | null> {
-  if (verifyOperator === undefined) return null;
+  if (verifyOperator === undefined) {
+    return context.json({ error: "Investigation is not configured" }, 503);
+  }
   const result = await verifyOperator(context.req.raw);
   if ("error" in result) {
     return context.json({ error: result.error }, result.status);
@@ -270,7 +272,11 @@ export function registerInvestigateRoutes(
     }
 
     const { parsed, range, namespaces } = prepared;
-    const expr = parsed.query ?? buildDefaultLogQl(namespaces, parsed.search);
+    const baseExpr = parsed.query ?? buildDefaultLogQl(namespaces, undefined);
+    const expr =
+      parsed.search === undefined || parsed.search === ""
+        ? baseExpr
+        : `${baseExpr} |= ${JSON.stringify(parsed.search)}`;
 
     const raw = await semaphore.run(() =>
       lokiPort.queryLokiRange({

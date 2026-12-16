@@ -1,7 +1,21 @@
 import type { HubFederatedSearchItem } from "@shepherdjerred/console-client";
+import { EXPERIMENTS_OPERATOR_HEADER } from "@shepherdjerred/experiments/contract";
 import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { z } from "zod";
+import type { z } from "zod";
+
+import {
+  AgentsDiscoverSchema,
+  DeliverySearchResponseSchema,
+  ErrorsIssueListSchema,
+  ExperimentsListSchema,
+  IncidentsListSchema,
+  SecurityFindingsListSchema,
+  TracesSearchSchema,
+  TrackerForumSearchResultSchema,
+  TrackerIssueSearchResultSchema,
+  TrpcDataEnvelopeSchema,
+} from "./search-source-schemas.ts";
 
 export const PER_SOURCE_LIMIT = 6;
 const ERRORS_LIMIT = 8;
@@ -23,110 +37,18 @@ export type SourceRequestOptions = {
   readonly query: string;
   readonly signal: AbortSignal;
   readonly token?: string | undefined;
+  readonly operatorLogin?: string | undefined;
 };
-
-const TrpcDataEnvelopeSchema = z.object({
-  result: z.object({ data: z.unknown() }),
-});
-
-const TrackerIssueSearchResultSchema = z.array(
-  z.object({
-    identifier: z.string().min(1),
-    title: z.string().min(1),
-    team: z.object({ key: z.string().min(1) }).optional(),
-    state: z.object({ name: z.string().min(1) }).optional(),
-  }),
-);
-
-const TrackerForumSearchResultSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.string().min(1),
-      identifier: z.string().min(1).optional(),
-      kind: z.string().optional(),
-      title: z.string().min(1),
-      status: z.string().optional(),
-    }),
-  ),
-});
-
-const ErrorsIssueListSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.string().min(1),
-      type: z.string().min(1).optional(),
-      value: z.string().optional(),
-      title: z.string().optional(),
-      projectSlug: z.string().optional(),
-      status: z.string().optional(),
-    }),
-  ),
-});
-
-const DeliverySearchResponseSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.string().min(1),
-      label: z.string().min(1),
-      path: z.string().startsWith("/"),
-      detail: z.string().optional(),
-    }),
-  ),
-});
-
-const IncidentsListSchema = z.array(
-  z.object({
-    id: z.string().min(1),
-    number: z.number().int().positive(),
-    identifier: z.string().min(1),
-    title: z.string().min(1),
-    severity: z.string().optional(),
-    status: z.string().optional(),
-  }),
-);
-
-const SecurityFindingsListSchema = z.array(
-  z.object({
-    id: z.string().min(1),
-    identifier: z.string().min(1),
-    title: z.string().min(1),
-    severity: z.string().optional(),
-    status: z.string().optional(),
-    projectSlug: z.string().min(1),
-  }),
-);
-
-const itemsOf = <T extends z.ZodType>(item: T) =>
-  z.object({ items: z.array(item) });
-
-const TracesSearchSchema = itemsOf(
-  z.object({
-    traceId: z.string().min(1),
-    rootServiceName: z.string().nullable().optional(),
-    rootTraceName: z.string().nullable().optional(),
-    status: z.string().optional(),
-  }),
-);
-
-const AgentsDiscoverSchema = itemsOf(
-  z.object({
-    key: z.string().min(1),
-    name: z.string().min(1),
-    status: z.string().optional(),
-    harness: z.string().nullable().optional(),
-  }),
-);
-
-const ExperimentsListSchema = itemsOf(
-  z.object({
-    id: z.string().min(1),
-    title: z.string().min(1),
-    status: z.string().optional(),
-  }),
-);
 
 export function absoluteHref(origin: string, path: string): string {
   return new URL(path, `${origin.replace(/\/+$/u, "")}/`).toString();
+}
+
+function optionalDetail(
+  ...parts: readonly (string | null | undefined)[]
+): { readonly detail: string } | Record<string, never> {
+  const joined = parts.filter(Boolean).join(" · ");
+  return joined === "" ? {} : { detail: joined };
 }
 
 async function fetchUpstreamJson(params: {
@@ -134,6 +56,7 @@ async function fetchUpstreamJson(params: {
   readonly url: URL;
   readonly signal: AbortSignal;
   readonly token?: string | undefined;
+  readonly extraHeaders?: Readonly<Record<string, string>> | undefined;
 }): Promise<unknown> {
   const response = await params.fetchImpl(params.url, {
     method: "GET",
@@ -142,6 +65,7 @@ async function fetchUpstreamJson(params: {
       ...(params.token === undefined
         ? {}
         : { authorization: `Bearer ${params.token}` }),
+      ...params.extraHeaders,
     },
     signal: params.signal,
   });
@@ -198,7 +122,7 @@ async function fetchInternalTrpc<T extends z.ZodType>(params: {
 export async function searchTrackerSource(
   options: SourceRequestOptions,
 ): Promise<readonly HubFederatedSearchItem[]> {
-  const [issues, forum] = await Promise.all([
+  const [issuesResult, forumResult] = await Promise.allSettled([
     fetchTrpcQuery({
       fetchImpl: options.fetchImpl,
       baseUrl: options.baseUrl,
@@ -216,44 +140,44 @@ export async function searchTrackerSource(
       signal: options.signal,
     }),
   ]);
-  const issueItems: HubFederatedSearchItem[] = issues
-    .slice(0, PER_SOURCE_LIMIT)
-    .map((issue) => {
-      const teamKey = issue.team?.key ?? issue.identifier.split("-")[0] ?? "AI";
-      return {
-        id: `tracker:${issue.identifier}`,
-        category: "Tracker",
-        label: `${issue.identifier} · ${issue.title}`,
-        ...(issue.state?.name === undefined
-          ? {}
-          : { detail: issue.state.name }),
-        href: absoluteHref(
-          APP_HOSTS.tracker,
-          `/${encodeURIComponent(teamKey)}/issues/${encodeURIComponent(issue.identifier)}`,
-        ),
-        icon: "list-todo",
-      };
-    });
-  const forumItems: HubFederatedSearchItem[] = forum.items
-    .slice(0, PER_SOURCE_LIMIT)
-    .map((post) => {
-      const ref = post.identifier ?? post.id;
-      return {
-        id: `forum:${ref}`,
-        category: "Forum",
-        label: `${ref} · ${post.title}`,
-        ...(post.kind === undefined && post.status === undefined
-          ? {}
-          : {
-              detail: [post.kind, post.status].filter(Boolean).join(" · "),
-            }),
-        href: absoluteHref(
-          APP_HOSTS.tracker,
-          `/forum/${encodeURIComponent(ref)}`,
-        ),
-        icon: "list-todo",
-      };
-    });
+  if (issuesResult.status === "rejected" && forumResult.status === "rejected") {
+    throw issuesResult.reason;
+  }
+  const issueItems: HubFederatedSearchItem[] =
+    issuesResult.status === "fulfilled"
+      ? issuesResult.value.items.slice(0, PER_SOURCE_LIMIT).map((issue) => {
+          const teamKey =
+            issue.team?.key ?? issue.identifier.split("-")[0] ?? "AI";
+          return {
+            id: `tracker:${issue.identifier}`,
+            category: "Tracker",
+            label: `${issue.identifier} · ${issue.title}`,
+            ...optionalDetail(issue.state?.name),
+            href: absoluteHref(
+              APP_HOSTS.tracker,
+              `/${encodeURIComponent(teamKey)}/issues/${encodeURIComponent(issue.identifier)}`,
+            ),
+            icon: "list-todo",
+          };
+        })
+      : [];
+  const forumItems: HubFederatedSearchItem[] =
+    forumResult.status === "fulfilled"
+      ? forumResult.value.items.slice(0, PER_SOURCE_LIMIT).map((post) => {
+          const ref = post.identifier ?? post.id;
+          return {
+            id: `forum:${ref}`,
+            category: "Forum",
+            label: `${ref} · ${post.title}`,
+            ...optionalDetail(post.kind, post.status),
+            href: absoluteHref(
+              APP_HOSTS.tracker,
+              `/forum/${encodeURIComponent(ref)}`,
+            ),
+            icon: "list-todo",
+          };
+        })
+      : [];
   return [...issueItems, ...forumItems];
 }
 
@@ -264,7 +188,7 @@ export async function searchErrorsSource(
     fetchImpl: options.fetchImpl,
     baseUrl: options.baseUrl,
     procedure: "issues.list",
-    input: { query: options.query, limit: ERRORS_LIMIT },
+    input: { q: options.query, limit: ERRORS_LIMIT },
     schema: ErrorsIssueListSchema,
     signal: options.signal,
     token: options.token,
@@ -272,14 +196,11 @@ export async function searchErrorsSource(
   return data.items.slice(0, ERRORS_LIMIT).map((issue) => {
     const fallback = [issue.type, issue.value].filter(Boolean).join(": ");
     const label = issue.title ?? (fallback === "" ? issue.id : fallback);
-    const detail = [issue.projectSlug, issue.status]
-      .filter(Boolean)
-      .join(" · ");
     return {
       id: `errors:${issue.id}`,
       category: "Errors",
       label: label === "" ? issue.id : label,
-      ...(detail === "" ? {} : { detail }),
+      ...optionalDetail(issue.projectSlug, issue.status),
       href: absoluteHref(
         APP_HOSTS.errors,
         `/issues/${encodeURIComponent(issue.id)}`,
@@ -342,13 +263,7 @@ export async function searchInternalIncidents(
       id: `incident:${incident.identifier}`,
       category: "Incidents",
       label: `${incident.identifier} · ${incident.title}`,
-      ...(incident.severity === undefined && incident.status === undefined
-        ? {}
-        : {
-            detail: [incident.severity, incident.status]
-              .filter(Boolean)
-              .join(" · "),
-          }),
+      ...optionalDetail(incident.severity, incident.status),
       href: absoluteHref(APP_HOSTS.hub, `/incidents/${incident.identifier}`),
       icon: "bell-ring",
     }));
@@ -431,17 +346,24 @@ export async function searchAgentsSource(
     signal: options.signal,
     token: options.token,
   });
-  return data.items.slice(0, PER_SOURCE_LIMIT).map((agent) => ({
-    id: `agent:${agent.key}`,
-    category: "Agents",
-    label: agent.name,
-    detail: [agent.harness, agent.status].filter(Boolean).join(" · "),
-    href: absoluteHref(
-      APP_HOSTS.hub,
-      `/agents/${encodeURIComponent(agent.key)}`,
-    ),
-    icon: "bot",
-  }));
+  return data.hits.slice(0, PER_SOURCE_LIMIT).map((hit) => {
+    const fallbackPath =
+      hit.agentKey === null || hit.agentKey === undefined
+        ? "/agents"
+        : `/agents/${encodeURIComponent(hit.agentKey)}`;
+    const href =
+      hit.url?.startsWith("http") === true
+        ? hit.url
+        : absoluteHref(APP_HOSTS.hub, hit.url ?? fallbackPath);
+    return {
+      id: `agent:${hit.kind}:${hit.id}`,
+      category: "Agents",
+      label: hit.title,
+      ...optionalDetail(hit.kind, hit.subtitle),
+      href,
+      icon: "bot",
+    };
+  });
 }
 
 export async function searchExperimentsSource(
@@ -457,6 +379,13 @@ export async function searchExperimentsSource(
     url,
     signal: options.signal,
     token: options.token,
+    ...(options.operatorLogin === undefined
+      ? {}
+      : {
+          extraHeaders: {
+            [EXPERIMENTS_OPERATOR_HEADER]: options.operatorLogin,
+          },
+        }),
   });
   const parsed = ExperimentsListSchema.parse(json);
   return parsed.items.slice(0, PER_SOURCE_LIMIT).map((exp) => ({

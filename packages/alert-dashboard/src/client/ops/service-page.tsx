@@ -168,10 +168,7 @@ function ServiceBody({
 
       {activeTab === "investigate" ? (
         <Section title="Investigate telemetry">
-          <InvestigatePanel
-            serviceId={detail.service.id}
-            namespace={detail.service.namespaces[0]}
-          />
+          <InvestigatePanel serviceId={detail.service.id} />
         </Section>
       ) : null}
 

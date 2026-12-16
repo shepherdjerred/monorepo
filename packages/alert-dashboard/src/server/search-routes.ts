@@ -81,12 +81,20 @@ export type SearchOpsPort = {
   } | null>;
 };
 
+export type SearchOperatorVerifier = (
+  request: Request,
+) => Promise<
+  | { readonly login: string; readonly displayName?: string | null }
+  | { readonly status: 401 | 403 | 503; readonly error: string }
+>;
+
 export type SearchRoutesOptions = {
   readonly service: SearchAlertPort;
   readonly ops: SearchOpsPort;
   readonly services?: ServiceIndex | undefined;
   readonly upstreams?: FederatedSearchUpstreams | undefined;
   readonly internalRequest?: InternalRequestFn | undefined;
+  readonly verifyOperator?: SearchOperatorVerifier | undefined;
   readonly now?: (() => string) | undefined;
 };
 
@@ -103,13 +111,30 @@ async function runSource(params: {
     signal: AbortSignal,
   ) => Promise<readonly HubFederatedSearchItem[]>;
 }): Promise<readonly HubFederatedSearchItem[]> {
+  const signal = combineTimeout(params.parentSignal, params.timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<{ readonly ok: false }>((resolve) => {
+    timer = setTimeout(() => {
+      resolve({ ok: false });
+    }, params.timeoutMs);
+  });
+  const runLoad = async (): Promise<
+    | { readonly ok: true; readonly items: readonly HubFederatedSearchItem[] }
+    | { readonly ok: false }
+  > => {
+    try {
+      return { ok: true, items: await params.load(signal) };
+    } catch {
+      return { ok: false };
+    }
+  };
   try {
-    return await params.load(
-      combineTimeout(params.parentSignal, params.timeoutMs),
-    );
-  } catch {
+    const outcome = await Promise.race([runLoad(), deadline]);
+    if (outcome.ok) return outcome.items;
     params.degraded.push(params.name);
     return [];
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -211,6 +236,86 @@ function deriveRailStatusFromOps(
  * - `GET /api/v1/search?q=<query>&scope=<scope>`
  * - `GET /api/v1/rail-status`
  */
+function enqueueUpstreamSearches(params: {
+  readonly scope: SearchScope;
+  readonly query: string;
+  readonly upstreams: FederatedSearchUpstreams;
+  readonly fetchImpl: FetchLike;
+  readonly verifyOperator: SearchOperatorVerifier | undefined;
+  readonly rawRequest: Request;
+  readonly add: (
+    name: string,
+    load: (signal: AbortSignal) => Promise<readonly HubFederatedSearchItem[]>,
+  ) => void;
+}): void {
+  const include = (target: SearchScope): boolean =>
+    params.scope === "all" || params.scope === target;
+  const { upstreams, fetchImpl, query, add } = params;
+
+  if (include("tracker") && upstreams.trackerInternalUrl !== undefined) {
+    const baseUrl = upstreams.trackerInternalUrl;
+    add("tracker", (signal) =>
+      searchTrackerSource({ fetchImpl, baseUrl, query, signal }),
+    );
+  }
+  if (include("errors") && upstreams.errorsInternalUrl !== undefined) {
+    const baseUrl = upstreams.errorsInternalUrl;
+    add("errors", (signal) =>
+      searchErrorsSource({
+        fetchImpl,
+        baseUrl,
+        query,
+        signal,
+        token: upstreams.errorsReadToken,
+      }),
+    );
+  }
+  if (include("deployments") && upstreams.deliveryInternalUrl !== undefined) {
+    const baseUrl = upstreams.deliveryInternalUrl;
+    add("deployments", (signal) =>
+      searchDeliverySource({
+        fetchImpl,
+        baseUrl,
+        query,
+        signal,
+        token: upstreams.deliveryReadToken,
+      }),
+    );
+  }
+  if (
+    params.scope === "all" &&
+    upstreams.experimentsInternalUrl !== undefined &&
+    params.verifyOperator !== undefined
+  ) {
+    const baseUrl = upstreams.experimentsInternalUrl;
+    const verifyOperator = params.verifyOperator;
+    add("experiments", async (signal) => {
+      const verified = await verifyOperator(params.rawRequest);
+      if ("error" in verified) return [];
+      return searchExperimentsSource({
+        fetchImpl,
+        baseUrl,
+        query,
+        signal,
+        token: upstreams.experimentsHubToken,
+        operatorLogin: verified.login,
+      });
+    });
+  }
+  if (include("agents") && upstreams.agentsInternalUrl !== undefined) {
+    const baseUrl = upstreams.agentsInternalUrl;
+    add("agents", (signal) =>
+      searchAgentsSource({
+        fetchImpl,
+        baseUrl,
+        query,
+        signal,
+        token: upstreams.agentsHubToken,
+      }),
+    );
+  }
+}
+
 export function registerSearchRoutes(
   app: Hono,
   options: SearchRoutesOptions,
@@ -288,39 +393,6 @@ export function registerSearchRoutes(
       });
     }
 
-    if (include("tracker") && upstreams.trackerInternalUrl !== undefined) {
-      const baseUrl = upstreams.trackerInternalUrl;
-      add("tracker", (signal) =>
-        searchTrackerSource({ fetchImpl, baseUrl, query: parsed.q, signal }),
-      );
-    }
-
-    if (include("errors") && upstreams.errorsInternalUrl !== undefined) {
-      const baseUrl = upstreams.errorsInternalUrl;
-      add("errors", (signal) =>
-        searchErrorsSource({
-          fetchImpl,
-          baseUrl,
-          query: parsed.q,
-          signal,
-          token: upstreams.errorsReadToken,
-        }),
-      );
-    }
-
-    if (include("deployments") && upstreams.deliveryInternalUrl !== undefined) {
-      const baseUrl = upstreams.deliveryInternalUrl;
-      add("deployments", (signal) =>
-        searchDeliverySource({
-          fetchImpl,
-          baseUrl,
-          query: parsed.q,
-          signal,
-          token: upstreams.deliveryReadToken,
-        }),
-      );
-    }
-
     if (include("incidents")) {
       add("incidents", (signal) =>
         searchInternalIncidents(internalRequest, parsed.q, signal),
@@ -334,32 +406,17 @@ export function registerSearchRoutes(
       add("traces", (signal) =>
         searchInternalTraces(internalRequest, parsed.q, signal),
       );
-      if (upstreams.experimentsInternalUrl !== undefined) {
-        const baseUrl = upstreams.experimentsInternalUrl;
-        add("experiments", (signal) =>
-          searchExperimentsSource({
-            fetchImpl,
-            baseUrl,
-            query: parsed.q,
-            signal,
-            token: upstreams.experimentsHubToken,
-          }),
-        );
-      }
     }
 
-    if (include("agents") && upstreams.agentsInternalUrl !== undefined) {
-      const baseUrl = upstreams.agentsInternalUrl;
-      add("agents", (signal) =>
-        searchAgentsSource({
-          fetchImpl,
-          baseUrl,
-          query: parsed.q,
-          signal,
-          token: upstreams.agentsHubToken,
-        }),
-      );
-    }
+    enqueueUpstreamSearches({
+      scope,
+      query: parsed.q,
+      upstreams,
+      fetchImpl,
+      verifyOperator: options.verifyOperator,
+      rawRequest: context.req.raw,
+      add,
+    });
 
     const settled = await Promise.all(tasks);
     return context.json(

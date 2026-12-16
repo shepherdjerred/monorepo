@@ -6,6 +6,7 @@ import { toContractDate } from "#shared/time";
 /** Fixture PromQL, Loki, and Tempo backends for `bun run dev:fixture` and e2e. */
 export function createFixtureInvestigateOptions(): InvestigateRoutesOptions {
   return {
+    verifyOperator: () => Promise.resolve({ login: "fixture" }),
     series: {
       range: (req) => {
         const points: [number, number][] = [];

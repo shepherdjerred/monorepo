@@ -160,10 +160,21 @@ export function serviceLinks(
       {
         kind: "profiles",
         label: "Profiles",
-        url: grafanaPyroscopeExploreUrl({
-          grafanaUrl: TOOL_HOSTS.grafana,
-          namespace: primaryNamespace,
-        }),
+        url:
+          range === undefined
+            ? grafanaPyroscopeExploreUrl({
+                grafanaUrl: TOOL_HOSTS.grafana,
+                namespace: primaryNamespace,
+              })
+            : exploreUrl(
+                { type: "grafana-pyroscope-datasource", uid: "pyroscope" },
+                {
+                  queryType: "both",
+                  profileTypeId: "process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+                  labelSelector: `{namespace=${JSON.stringify(primaryNamespace)}}`,
+                },
+                range,
+              ),
       },
     );
   }

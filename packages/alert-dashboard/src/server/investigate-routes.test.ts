@@ -45,6 +45,18 @@ describe("Interactive observability investigation routes (/api/v1/investigate/*)
       { headers: { "x-test-ok": "1" } },
     );
     expect(tooWide.status).toBe(400);
+
+    const unconfigured = new Hono();
+    registerInvestigateRoutes(unconfigured, {
+      series: {
+        range: () => Promise.resolve([]),
+        scalar: () => Promise.resolve(null),
+      },
+    });
+    const deniedUnconfigured = await unconfigured.request(
+      "/api/v1/investigate/metrics?query=up",
+    );
+    expect(deniedUnconfigured.status).toBe(503);
   });
 
   test("queries metrics, logs (via Grafana proxy), and general non-LLM traces with range-preserving Grafana Explore URLs", async () => {
@@ -53,6 +65,7 @@ describe("Interactive observability investigation routes (/api/v1/investigate/*)
     const app = new Hono();
 
     registerInvestigateRoutes(app, {
+      verifyOperator: () => Promise.resolve({ login: "jerred" }),
       series: {
         range: (req) => {
           expect(req.promql).toContain("container_cpu_usage_seconds_total");
@@ -174,5 +187,44 @@ describe("Interactive observability investigation routes (/api/v1/investigate/*)
       spanId: "span-root",
       status: "error",
     });
+  });
+
+  test("preserves search filter with custom LogQL and status/duration filters with custom TraceQL", async () => {
+    let seenLogQuery = "";
+    let seenTraceQuery = "";
+    const app = new Hono();
+    registerInvestigateRoutes(app, {
+      verifyOperator: () => Promise.resolve({ login: "jerred" }),
+      loki: {
+        queryLokiRange: (req) => {
+          seenLogQuery = req.query;
+          return Promise.resolve({
+            status: "success",
+            data: { resultType: "streams", result: [] },
+          });
+        },
+      },
+      tempo: {
+        search: (req) => {
+          seenTraceQuery = req.query;
+          return Promise.resolve({ truncated: false, traces: [] });
+        },
+        getTrace: () => Promise.resolve(null),
+      },
+    });
+
+    const logRes = await app.request(
+      `/api/v1/investigate/logs?query=${encodeURIComponent('{namespace="hub"}')}&search=timeout`,
+    );
+    expect(logRes.status).toBe(200);
+    expect(seenLogQuery).toBe('{namespace="hub"} |= "timeout"');
+
+    const traceRes = await app.request(
+      `/api/v1/investigate/traces?query=${encodeURIComponent('{ resource.service.name = "hub" }')}&status=error&minDurationMs=250`,
+    );
+    expect(traceRes.status).toBe(200);
+    expect(seenTraceQuery).toBe(
+      '{ resource.service.name = "hub" } && { status = error && duration >= 250ms }',
+    );
   });
 });

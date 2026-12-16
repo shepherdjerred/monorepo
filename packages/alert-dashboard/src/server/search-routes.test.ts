@@ -88,6 +88,101 @@ function stubOpsService(): SearchOpsPort {
   };
 }
 
+function createMockUpstreamFetch(): (
+  input: string | URL,
+  init?: RequestInit,
+) => Promise<Response> {
+  return async (input, init) => {
+    const url = String(input);
+    if (url.includes("tracker.internal") && url.includes("search.query")) {
+      return Response.json({
+        result: {
+          data: {
+            items: [
+              {
+                identifier: "AI-42",
+                title: "Scout latency regression",
+                team: { key: "AI" },
+                state: { name: "Triage" },
+              },
+            ],
+            nextCursor: null,
+            total: 1,
+          },
+        },
+      });
+    }
+    if (url.includes("tracker.internal") && url.includes("forum.search")) {
+      return Response.json({
+        result: {
+          data: {
+            items: [
+              {
+                id: "fm-1",
+                identifier: "FM-905",
+                kind: "discussion",
+                title: "Scout coordination",
+                status: "open",
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (url.includes("errors.internal")) {
+      expect(url).toContain(encodeURIComponent('"q":"scout"'));
+      // Simulate a slow upstream that ignores AbortSignal to verify deadline racing.
+      return new Promise<Response>((resolve) => {
+        setTimeout(() => {
+          resolve(new Response("too late", { status: 200 }));
+        }, 5000);
+      });
+    }
+    if (url.includes("delivery.internal")) {
+      return Response.json({
+        items: [
+          {
+            id: "deployment:dep_1",
+            kind: "deployment",
+            label: "scout-for-lol (prod)",
+            detail: "succeeded · deploy",
+            path: "/deployments/dep_1",
+          },
+        ],
+      });
+    }
+    if (url.includes("agents.internal")) {
+      return Response.json({
+        result: {
+          data: {
+            query: "scout",
+            hits: [
+              {
+                kind: "agent",
+                id: "agent-1",
+                title: "Scout CI Driver",
+                subtitle: "codex · active",
+                agentKey: "codex:scout-1",
+                url: null,
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (url.includes("experiments.internal")) {
+      const headers = new Headers(init?.headers);
+      expect(headers.get("x-experiments-operator")).toBe("jerred");
+      return Response.json({
+        items: [
+          { id: "exp-1", title: "Scout cache tuning", status: "running" },
+        ],
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+}
+
 describe("Hub federated search & rail-status routes", () => {
   test("enforces strict tailnet read-only CORS on GET and OPTIONS", async () => {
     const app = new Hono();
@@ -135,70 +230,13 @@ describe("Hub federated search & rail-status routes", () => {
         trackerInternalUrl: "http://tracker.internal:7351",
         errorsInternalUrl: "http://errors.internal:7370",
         deliveryInternalUrl: "http://delivery.internal:7360",
+        agentsInternalUrl: "http://agents.internal:7371",
+        experimentsInternalUrl: "http://experiments.internal:7372",
+        experimentsHubToken: "exp-hub-token",
         sourceTimeoutMs: 40,
-        fetch: async (input, init) => {
-          const url = String(input);
-          if (
-            url.includes("tracker.internal") &&
-            url.includes("search.query")
-          ) {
-            return Response.json({
-              result: {
-                data: [
-                  {
-                    identifier: "AI-42",
-                    title: "Scout latency regression",
-                    team: { key: "AI" },
-                    state: { name: "Triage" },
-                  },
-                ],
-              },
-            });
-          }
-          if (
-            url.includes("tracker.internal") &&
-            url.includes("forum.search")
-          ) {
-            return Response.json({
-              result: {
-                data: {
-                  items: [
-                    {
-                      id: "fm-1",
-                      identifier: "FM-905",
-                      kind: "discussion",
-                      title: "Scout coordination",
-                      status: "open",
-                    },
-                  ],
-                },
-              },
-            });
-          }
-          if (url.includes("errors.internal")) {
-            // Simulate a slow upstream that exceeds the 40ms timeout.
-            return new Promise<Response>((_resolve, reject) => {
-              init?.signal?.addEventListener("abort", () => {
-                reject(new DOMException("Aborted", "AbortError"));
-              });
-            });
-          }
-          if (url.includes("delivery.internal")) {
-            return Response.json({
-              items: [
-                {
-                  id: "deployment:dep_1",
-                  kind: "deployment",
-                  label: "scout-for-lol (prod)",
-                  detail: "succeeded · deploy",
-                  path: "/deployments/dep_1",
-                },
-              ],
-            });
-          }
-          return new Response("not found", { status: 404 });
-        },
+        fetch: createMockUpstreamFetch(),
       },
+      verifyOperator: () => Promise.resolve({ login: "jerred" }),
     });
 
     const response = await app.request("/api/v1/search?q=scout", {
@@ -233,6 +271,61 @@ describe("Hub federated search & rail-status routes", () => {
           r.href === `${APP_HOSTS.delivery}/deployments/dep_1`,
       ),
     ).toBe(true);
+    expect(
+      body.results.some(
+        (r) =>
+          r.category === "Agents" &&
+          r.href === `${APP_HOSTS.hub}/agents/codex%3Ascout-1`,
+      ),
+    ).toBe(true);
+    expect(
+      body.results.some(
+        (r) =>
+          r.category === "Experiments" &&
+          r.href === `${APP_HOSTS.hub}/experiments/exp-1`,
+      ),
+    ).toBe(true);
+  });
+
+  test("keeps Tracker issue search results when forum.search fails (e.g. forum disabled)", async () => {
+    const app = new Hono();
+    registerSearchRoutes(app, {
+      service: stubAlertService(),
+      ops: stubOpsService(),
+      internalRequest: () =>
+        Promise.resolve(new Response(null, { status: 404 })),
+      upstreams: {
+        trackerInternalUrl: "http://tracker.internal:7351",
+        fetch: (input) => {
+          const url = String(input);
+          if (url.includes("search.query")) {
+            return Promise.resolve(
+              Response.json({
+                result: {
+                  data: {
+                    items: [
+                      {
+                        identifier: "SJ-7",
+                        title: "Tracker issue still returned",
+                        team: { key: "SJ" },
+                      },
+                    ],
+                  },
+                },
+              }),
+            );
+          }
+          return Promise.resolve(
+            new Response("forum disabled", { status: 403 }),
+          );
+        },
+      },
+    });
+    const res = await app.request("/api/v1/search?q=tracker&scope=tracker");
+    expect(res.status).toBe(200);
+    const body = HubFederatedSearchResponseSchema.parse(await res.json());
+    expect(body.degradedSources).toEqual([]);
+    expect(body.results.map((r) => r.id)).toEqual(["tracker:SJ-7"]);
   });
 
   test("returns rail-status payload with 30s cache headers matching HubRailStatusResponseSchema", async () => {

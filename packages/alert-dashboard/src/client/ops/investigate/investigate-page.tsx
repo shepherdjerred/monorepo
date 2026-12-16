@@ -40,11 +40,7 @@ export function InvestigatePage(): React.JSX.Element {
         </select>
       </PageHeading>
       <Section title="Telemetry">
-        <InvestigatePanel
-          key={serviceId}
-          serviceId={selectedService?.id}
-          namespace={selectedService?.namespaces[0]}
-        />
+        <InvestigatePanel key={serviceId} serviceId={selectedService?.id} />
       </Section>
     </main>
   );
