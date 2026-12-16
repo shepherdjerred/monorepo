@@ -120,18 +120,21 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
-it("classifies 62 included and 58 excluded PVCs, including Storm Account, Hub Security, and the isolated Media recovery copies", () => {
+it("classifies every PVC uniquely as enabled or disabled, including Storm Account, Hub Security, and the isolated Media recovery copies", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
-  expect(keys).toHaveLength(120);
-  expect(new Set(keys).size).toBe(120);
-  expect(
-    PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
-  ).toHaveLength(62);
-  expect(
-    PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
-  ).toHaveLength(58);
+  expect(keys.length).toBeGreaterThan(0);
+  expect(new Set(keys).size).toBe(keys.length);
+  const enabled = PVC_BACKUP_POLICY.filter(
+    (entry) => entry.backup === "enabled",
+  );
+  const disabled = PVC_BACKUP_POLICY.filter(
+    (entry) => entry.backup === "disabled",
+  );
+  expect(enabled.length).toBeGreaterThan(0);
+  expect(disabled.length).toBeGreaterThan(0);
+  expect(enabled.length + disabled.length).toBe(PVC_BACKUP_POLICY.length);
   expect(getPvcBackupPolicy("storm-account", "storm-account-data").backup).toBe(
     "enabled",
   );

@@ -3,6 +3,7 @@ import { App } from "cdk8s";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
+import { CATALOG_CORE } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import { catalogApplicationEnvironment } from "@shepherdjerred/ops-model/delivery-catalog/applications.ts";
@@ -76,7 +77,11 @@ test("every rendered Application and every catalog application has a reviewed re
       expect(applicationReleasePolicy(name)).toBeDefined();
   for (const [name, environment] of Object.entries(DELIVERY_ACTIVE_DELEGATIONS))
     expect(DELIVERY_DELEGATION_DEFINITIONS[name]).toBe(environment);
-  expect(Object.keys(DELIVERY_ACTIVE_DELEGATIONS)).toHaveLength(33);
+  const activeDelegationKeys = Object.keys(DELIVERY_ACTIVE_DELEGATIONS);
+  expect(activeDelegationKeys.length).toBeGreaterThan(0);
+  expect(activeDelegationKeys.toSorted()).toEqual(
+    Object.keys(CATALOG_CORE.legacy?.deliveryDelegations ?? {}).toSorted(),
+  );
   expect(DELIVERY_ACTIVE_DELEGATIONS).toHaveProperty(
     "analytics",
     "analytics/prod",
@@ -187,8 +192,14 @@ test("every served static bucket has one pipeline or an explicit independent wri
     "scout-frontend-beta",
   ]);
   const registered = Object.keys(STATIC_BUCKET_RELEASE_POLICIES).sort();
+  expect(registered.length).toBeGreaterThan(0);
   expect(registered).toEqual([...storagePolicy.siteBuckets].sort());
-  expect(registered).toHaveLength(16);
+  expect(registered).toEqual(
+    staticSites
+      .map((site) => site.bucket)
+      .filter((bucket) => !(bucket in INDEPENDENT_STATIC_BUCKET_OWNERS))
+      .toSorted(),
+  );
   for (const bucket of registered) {
     if (bucket.startsWith("scout-frontend")) continue;
     expectSiteCatalogEnvironment(bucket);

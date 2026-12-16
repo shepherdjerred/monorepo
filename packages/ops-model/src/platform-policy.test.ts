@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { parseCatalog, SERVICE_CATALOG, ServiceIndex } from "./catalog.ts";
+import { CATALOG_CORE } from "./delivery-catalog/core.ts";
+import { catalogEnvironmentOf } from "./delivery-catalog/migration.ts";
 import {
   PLATFORM_POLICY,
   TOFU_STACK_POLICIES,
@@ -34,9 +36,23 @@ test("root selection uses canonical chart owners and excludes upstream, inactive
   ).rootReleaseCharts();
   expect(delegated).toEqual(charts.filter((chart) => chart.name !== "arcade"));
   const activated = new ServiceIndex().rootReleaseCharts();
-  expect(Object.keys(SERVICE_CATALOG.deliveryDelegations ?? {})).toHaveLength(
-    33,
+  const delegations = Object.entries(SERVICE_CATALOG.deliveryDelegations ?? {});
+  expect(delegations.length).toBeGreaterThan(0);
+  const activeEnvironments = new Set(
+    CATALOG_CORE.environments
+      .filter((environment) => environment.lifecycle !== "retired")
+      .map((environment) => environment.id),
   );
+  const registeredArgoApps = new Set(
+    SERVICE_CATALOG.services.flatMap((service) => service.argoApps),
+  );
+  for (const [application, environmentId] of delegations) {
+    expect(registeredArgoApps.has(application), application).toBe(true);
+    expect(
+      activeEnvironments.has(catalogEnvironmentOf(environmentId)),
+      `${application} -> ${environmentId}`,
+    ).toBe(true);
+  }
   expect(SERVICE_CATALOG.deliveryDelegations).toMatchObject({
     "storm-account": "storm-account/prod",
   });

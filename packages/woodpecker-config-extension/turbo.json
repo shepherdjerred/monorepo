@@ -26,13 +26,15 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/homelab/src/delivery-storage-policy.json"
       ]
     },
     "test:ci": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/homelab/src/delivery-storage-policy.json"
       ]
     }
   }

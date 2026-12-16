@@ -50,8 +50,33 @@ describe("service summary", () => {
     });
   });
 
-  it("rejects a service neither model declares", () => {
+  it("rejects a service neither model declares when no database row is given", () => {
     expect(() => serviceSummary("no-such-service")).toThrow(DeliveryError);
+  });
+
+  it("falls back to the database service row when freshly reconciled before redeploy (AI-915)", () => {
+    expect(
+      serviceSummary("fresh-reconciled-svc", CATALOG_CORE, {
+        id: "fresh-reconciled-svc",
+        group: "platform-services",
+      }),
+    ).toEqual({
+      id: "fresh-reconciled-svc",
+      title: "fresh-reconciled-svc",
+      kind: "platform",
+      links: [],
+    });
+    expect(
+      serviceSummary("fresh-reconciled-svc", CATALOG_CORE, {
+        id: "fresh-reconciled-svc",
+        group: null,
+      }),
+    ).toEqual({
+      id: "fresh-reconciled-svc",
+      title: "fresh-reconciled-svc",
+      kind: "workload",
+      links: [],
+    });
   });
 
   it("fails loudly when a catalog service names an unknown group", () => {

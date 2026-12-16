@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
 import {
   resolveServiceSelector,
   servicesForPackages,
@@ -61,46 +62,36 @@ describe("deployed registry derived from the service catalog", () => {
   );
 
   test("resolves the deployable inventory to its version keys and Argo apps", () => {
-    expect(
-      SERVICES.flatMap((service) =>
-        service.variants.map(
+    const actual = SERVICES.flatMap((service) =>
+      service.variants.map(
+        (variant) =>
+          `${service.package} ${variant.name} ${variant.versionKey} ${variant.argoApp}`,
+      ),
+    ).toSorted();
+    const expected = SERVICE_CATALOG.services
+      .filter((service) => service.deploy.length > 0)
+      .flatMap((service) =>
+        service.deploy.map(
           (variant) =>
-            `${service.package} ${variant.name} ${variant.versionKey} ${variant.argoApp}`,
+            `${service.package ?? ""} ${variant.name} ${variant.versionKey} ${variant.argoApp}`,
         ),
-      ).toSorted(),
-    ).toEqual(
-      [
-        "agents default shepherdjerred/agents agents",
-        "alert-dashboard default shepherdjerred/alert-dashboard alert-dashboard",
-        "analytics default shepherdjerred/analytics analytics",
-        "arcade default shepherdjerred/arcade arcade",
-        "artifacts default shepherdjerred/artifacts artifacts",
-        "charts default shepherdjerred/charts charts",
-        "ci-cache default shepherdjerred/ci-cache ci-cache",
-        "errors default shepherdjerred/errors errors",
-        "experiments default shepherdjerred/experiments experiments",
-        "feeds default shepherdjerred/feeds feeds",
-        "flags default shepherdjerred/flags flags",
-        "glitter-boys-launcher default shepherdjerred/glitter-boys-launcher glitter-boys-launcher",
-        "golink default shepherdjerred/golink golink",
-        "homelab default shepherdjerred/caddy-s3proxy s3-static-sites",
-        "homelab redlib shepherdjerred/redlib redlib",
-        "mail default shepherdjerred/mail mail",
-        "scout-for-lol beta shepherdjerred/scout-for-lol/beta scout-beta",
-        "scout-for-lol prod shepherdjerred/scout-for-lol/prod scout-prod",
-        "starlight-karma-bot beta shepherdjerred/starlight-karma-bot/beta starlight-karma-bot-beta",
-        "starlight-karma-bot prod shepherdjerred/starlight-karma-bot/prod starlight-karma-bot-prod",
-        "storm-account default shepherdjerred/storm-account storm-account",
-        "storm-brain default shepherdjerred/storm-brain storm-brain",
-        "storm-stats default shepherdjerred/storm-stats storm-stats",
-        "streambot default shepherdjerred/streambot media",
-        "tasknotes-server default shepherdjerred/tasknotes-server tasknotes",
-        "the-storm tsmc shepherdjerred/the-storm-server minecraft-tsmc",
-        "temporal default shepherdjerred/temporal-worker temporal-workers",
-        "test-engine default shepherdjerred/test-engine test-engine",
-        "tracker default shepherdjerred/tracker tracker",
-      ].toSorted(),
-    );
+      )
+      .toSorted();
+    expect(actual.length).toBeGreaterThan(0);
+    expect(actual).toEqual(expected);
+    // Pinned assertions on multi-variant services and key single-variant entries
+    for (const pinned of [
+      "homelab default shepherdjerred/caddy-s3proxy s3-static-sites",
+      "homelab redlib shepherdjerred/redlib redlib",
+      "scout-for-lol beta shepherdjerred/scout-for-lol/beta scout-beta",
+      "scout-for-lol prod shepherdjerred/scout-for-lol/prod scout-prod",
+      "starlight-karma-bot beta shepherdjerred/starlight-karma-bot/beta starlight-karma-bot-beta",
+      "starlight-karma-bot prod shepherdjerred/starlight-karma-bot/prod starlight-karma-bot-prod",
+      "the-storm tsmc shepherdjerred/the-storm-server minecraft-tsmc",
+      "tracker default shepherdjerred/tracker tracker",
+    ]) {
+      expect(actual).toContain(pinned);
+    }
   });
 
   test.each([

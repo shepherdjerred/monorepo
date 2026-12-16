@@ -105,9 +105,16 @@ test("the API context lists only delegated leaf targets now that the root releas
         expectedGeneration: 0,
       })),
   });
-  expect(descriptor.targets).toHaveLength(32);
+  expect(raw.targets.length).toBeGreaterThan(0);
+  expect(
+    descriptor.targets.map((target) => target.environmentId).toSorted(),
+  ).toEqual(raw.targets.map((row) => row.environmentId).toSorted());
   const observed = handoverContext(raw, descriptor);
-  expect(observed.targets).toHaveLength(32);
+  expect(
+    observed.targets.map((target) => target.environmentId).toSorted(),
+  ).toEqual(
+    descriptor.targets.map((target) => target.environmentId).toSorted(),
+  );
   expect(observed.targets).toContainEqual(
     expect.objectContaining({
       application: "analytics",

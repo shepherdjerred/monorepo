@@ -31,9 +31,18 @@ test("reviewed registration pairs use canonical services, image owners and promo
   const environments = new Map(
     definitions.map((row) => [row.environment.id, row.environment]),
   );
+  expect(definitions.length).toBeGreaterThan(0);
   expect(environments.size).toBe(definitions.length);
+  expect(definitions.map((row) => row.file).toSorted()).toEqual(files);
   // Shared-site and root registrations are retired (X4, X6).
-  expect(definitions).toHaveLength(32);
+  for (const { file, environment } of definitions) {
+    if (environment.application !== undefined) {
+      expect(
+        catalog.catalog.deliveryDelegations?.[environment.application],
+        file,
+      ).toBe(environment.id);
+    }
+  }
   expect(environments.get("storm-account/prod")).toMatchObject({
     serviceId: "storm-account",
     application: "storm-account",

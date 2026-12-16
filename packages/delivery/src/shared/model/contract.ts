@@ -143,6 +143,10 @@ export const AttestationRequestSchema = routes.AttestationRequestSchema;
 export const ApproveTofuPlanSchema = routes.ApproveTofuPlanSchema;
 export type ApproveTofuPlan = routes.ApproveTofuPlan;
 export const CatalogReconcileResultSchema = routes.CatalogReconcileResultSchema;
+export const ReconcileMainCatalogRequestSchema =
+  routes.ReconcileMainCatalogRequestSchema;
+export const ReconcileMainCatalogResultSchema =
+  routes.ReconcileMainCatalogResultSchema;
 export const CatalogStateSchema = routes.CatalogStateSchema;
 export const RetireServiceRequestSchema = routes.RetireServiceRequestSchema;
 export const ServiceLifecycleViewSchema = routes.ServiceLifecycleViewSchema;
@@ -153,6 +157,8 @@ export type ApprovalQueueItem = routes.ApprovalQueueItem;
 export type RecoveryIntentRequest = routes.RecoveryIntentRequest;
 export type AttestationRequest = routes.AttestationRequest;
 export type CatalogReconcileResult = routes.CatalogReconcileResult;
+export type ReconcileMainCatalogRequest = routes.ReconcileMainCatalogRequest;
+export type ReconcileMainCatalogResult = routes.ReconcileMainCatalogResult;
 export type CatalogState = routes.CatalogState;
 export type RetireServiceRequest = routes.RetireServiceRequest;
 export type ServiceLifecycleView = routes.ServiceLifecycleView;

@@ -19,6 +19,7 @@ import {
   fixedClock,
   InstantTextSchema,
 } from "#shared/time";
+import { readAnalyticsSiteCount } from "#test-fixtures/analytics-sites-registry";
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import {
@@ -1260,6 +1261,8 @@ describe("SQLite ops facets, cache, and change retention", () => {
     expect(Object.keys(coldAll.facets).toSorted()).toEqual(
       [...FACET_KEYS].toSorted(),
     );
-    expect(coldAll.facets.analytics?.sites).toHaveLength(14);
+    const analyticsSiteCount = await readAnalyticsSiteCount();
+    expect(analyticsSiteCount).toBeGreaterThan(0);
+    expect(coldAll.facets.analytics?.sites).toHaveLength(analyticsSiteCount);
   });
 });

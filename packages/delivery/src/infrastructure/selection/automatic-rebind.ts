@@ -1,8 +1,11 @@
 import { RevisionIdSchema } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
+import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
+import { version } from "#infrastructure/delivery-data.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
+import { rebindEligibility } from "./selection.ts";
 import {
   lastTerminalId,
   submitAutomatic,
@@ -168,6 +171,20 @@ export async function reconcileAutomaticRebind(
     accepted.versionSetRevisionId,
     row.serviceId,
   );
+  // INC-121: defer automatic rebind when the accepted version set does not
+  // satisfy the new recipe's required components or current lineage.
+  const acceptedVersionSet = await version(this.database, versionSetId);
+  const reasons = await rebindEligibility(
+    this.database,
+    row,
+    acceptedVersionSet,
+    { id: row.pipelineRevisionId, definition },
+  );
+  if (reasons.length > 0)
+    throw new DeliveryError(
+      "CONFLICT",
+      `awaiting_complete_artifacts: ${reasons.join("; ")}`,
+    );
   return (await automaticRebindBlocked.call(
     this,
     { row, accepted, versionSetId, last },

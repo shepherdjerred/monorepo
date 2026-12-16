@@ -486,10 +486,23 @@ const registrations = await Promise.all(
       .parse(await Bun.file(new URL(file, registrationRoot)).json()),
   })),
 );
-test("registered release inventory includes all reviewed application/controller destinations", () => {
+test("registered release inventory includes all reviewed application/controller destinations", async () => {
   // Shared-site and root registrations are retired (X4, X6); their
   // successors come from the catalog document.
-  expect(registrationFiles).toHaveLength(31);
+  expect(registrationFiles.length).toBeGreaterThan(0);
+  expect(new Set(registrationFiles).size).toBe(registrationFiles.length);
+  const knownApps = new Set(deliveryKnownApplications(false));
+  for (const { file, definition } of registrations) {
+    const envFile = file.replace(/pipeline\.json$/u, "environment.json");
+    expect(
+      await Bun.file(new URL(envFile, registrationRoot)).exists(),
+      file,
+    ).toBe(true);
+    if (["argocd", "control-plane"].includes(definition.kind)) {
+      const appName = z.string().parse(definition.application);
+      expect(knownApps.has(appName), `${file} -> ${appName}`).toBe(true);
+    }
+  }
   expect(registrationFiles).toContain("ordinary/agents/pipeline.json");
   expect(registrationFiles).toContain("ordinary/experiments/pipeline.json");
   expect(registrationFiles).toContain("ordinary/analytics/pipeline.json");

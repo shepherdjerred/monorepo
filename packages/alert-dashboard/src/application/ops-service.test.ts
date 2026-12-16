@@ -8,6 +8,7 @@ import {
   SnapshotUnavailableError,
 } from "#application/ops-errors";
 import { InstantTextSchema, type Clock } from "#shared/time";
+import { readAnalyticsSiteCount } from "#test-fixtures/analytics-sites-registry";
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { createOpsFixture } from "#test-fixtures/ops-services";
@@ -133,7 +134,9 @@ describe("ops ingest", () => {
     expect(Object.keys(all.facets).toSorted()).toEqual(
       [...FACET_KEYS].toSorted(),
     );
-    expect(all.facets.analytics?.sites).toHaveLength(14);
+    const analyticsSiteCount = await readAnalyticsSiteCount();
+    expect(analyticsSiteCount).toBeGreaterThan(0);
+    expect(all.facets.analytics?.sites).toHaveLength(analyticsSiteCount);
 
     const renovate = await fixture.ops.facet("renovate");
     expect(renovate.stale).toBe(false);

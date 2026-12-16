@@ -80,6 +80,7 @@
         "$TURBO_ROOT$/docker-bake.json",
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
+        "$TURBO_ROOT$/packages/ops-model/services.json",
         "$TURBO_ROOT$/packages/ops-model/src/image-targets.json",
         // Error-reporting inventory checks source references across packages.
         "$TURBO_ROOT$/packages/**/src/**",
@@ -87,6 +88,7 @@
         "$TURBO_ROOT$/packages/homelab/src/delivery-target-policy.ts",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/helm/*/Chart.yaml",
         "$TURBO_ROOT$/packages/delivery/registrations/v2/**/recipe.json",
+        "$TURBO_ROOT$/packages/delivery/registrations/v2/**/configuration.json",
         // tools/knip.test.ts reads the root Knip graph and every workspace
         // Prisma schema, so a new client producer must rerun that test.
         "$TURBO_ROOT$/turbo.json",
@@ -139,12 +141,14 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
+        "$TURBO_ROOT$/packages/ops-model/services.json",
         // Error-reporting inventory checks source references across packages.
         "$TURBO_ROOT$/packages/**/src/**",
         "$TURBO_ROOT$/packages/version-catalog/src/image-registry.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-target-policy.ts",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/helm/*/Chart.yaml",
-        "$TURBO_ROOT$/packages/delivery/registrations/v2/**/recipe.json"
+        "$TURBO_ROOT$/packages/delivery/registrations/v2/**/recipe.json",
+        "$TURBO_ROOT$/packages/delivery/registrations/v2/**/configuration.json"
       ]
     }
   }

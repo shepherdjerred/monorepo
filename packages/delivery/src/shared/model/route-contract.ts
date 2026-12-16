@@ -214,6 +214,39 @@ export type CatalogReconcileResult = z.infer<
   typeof CatalogReconcileResultSchema
 >;
 
+/** `POST /catalog/reconcile-main`: CI names only its exact main push pipeline and commit. */
+export const ReconcileMainCatalogRequestSchema = z.strictObject({
+  pipelineNumber: z.number().int().positive(),
+  commitSha: z.string().regex(/^[a-f0-9]{40}$/u),
+});
+export type ReconcileMainCatalogRequest = z.infer<
+  typeof ReconcileMainCatalogRequestSchema
+>;
+
+/** `POST /catalog/reconcile-main`: reconciled forward or skipped when stale. */
+export const ReconcileMainCatalogResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("reconciled"),
+    pipelineNumber: z.number().int().positive(),
+    commitSha: z.string().regex(/^[a-f0-9]{40}$/u),
+    catalogRevision: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
+    created: CatalogReconcileResultSchema.shape.created,
+    unchanged: CountSchema,
+    refused: CatalogReconcileResultSchema.shape.refused,
+  }),
+  z.strictObject({
+    status: z.literal("skipped-stale"),
+    pipelineNumber: z.number().int().positive(),
+    commitSha: z.string().regex(/^[a-f0-9]{40}$/u),
+    lastReconciledPipelineNumber: z.number().int().positive(),
+    lastReconciledCommitSha: z.string().regex(/^[a-f0-9]{40}$/u),
+    lastCatalogRevision: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
+  }),
+]);
+export type ReconcileMainCatalogResult = z.infer<
+  typeof ReconcileMainCatalogResultSchema
+>;
+
 const IdListSchema = z.array(z.string().min(1));
 /**
  * What one catalog reconcile changed, by id: the record `catalog.reconciled`

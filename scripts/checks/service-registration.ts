@@ -42,6 +42,7 @@ import {
   collectImmutableRevisionFindings,
   resolveImmutableRevisionBase as computeImmutableRevisionBase,
 } from "../lib/delivery/immutable-revisions.ts";
+import { catalogDocumentFindings } from "./service-registration/catalog-document.ts";
 import {
   CATALOG,
   DELIVERY_POLICY,
@@ -272,14 +273,17 @@ export function formatChecklist(findings: readonly Finding[]): string {
 
 if (import.meta.main) {
   const inputs = await loadRegistrationInputs();
-  const [revisionFindings, privateImageFindings] = await Promise.all([
-    immutableRevisionFindings(),
-    privateImageProvisioningFindings({ inputs }),
-  ]);
+  const [revisionFindings, privateImageFindings, documentFindings] =
+    await Promise.all([
+      immutableRevisionFindings(),
+      privateImageProvisioningFindings({ inputs }),
+      catalogDocumentFindings(),
+    ]);
   const findings = [
     ...registrationFindings(inputs),
     ...revisionFindings,
     ...privateImageFindings,
+    ...documentFindings,
   ];
   if (findings.length > 0) {
     console.error(

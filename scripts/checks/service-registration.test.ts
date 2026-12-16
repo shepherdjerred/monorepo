@@ -8,6 +8,7 @@ import {
   immutableRevisionFindings,
   registrationFindings,
 } from "./service-registration.ts";
+import { catalogDocumentFindings } from "./service-registration/catalog-document.ts";
 import {
   loadRegistrationInputs,
   parseBakeTargets,
@@ -654,6 +655,125 @@ describe("privateImageProvisioningFindings", () => {
         }),
       );
       expect(await checkPendingProvisioning()).toEqual([]);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
+});
+
+function fixtureSiteRecipe(
+  id: string,
+  bucket: string,
+  archiveComponent: string,
+) {
+  return {
+    id,
+    definition: {
+      kind: "static-site",
+      bucket,
+      archiveComponent,
+      immutablePrefixes: [],
+      extraExcludes: [],
+      entrypoints: ["index.html"],
+      verification: {
+        url: `https://${bucket}.example.com/`,
+        expectedStatus: 200,
+      },
+    },
+  };
+}
+
+describe("catalogDocumentFindings", () => {
+  test("passes on the live repository catalog and registrations/v2", async () => {
+    expect(await catalogDocumentFindings()).toEqual([]);
+  });
+
+  test("catches missing configuration.json, cyclic edges, and undeclared recipe components", async () => {
+    const repo = await mkdtemp(path.join(tmpdir(), "catalog-doc-findings-"));
+    try {
+      const core = {
+        groups: [{ id: "demo", title: "Demo", kind: "product", aliases: [] }],
+        services: [
+          {
+            id: "demo",
+            title: "Demo",
+            group: "demo",
+            lifecycle: "active",
+            selfHosted: false,
+            components: [{ name: "archive:demo-a", producer: "first-party" }],
+          },
+        ],
+        environments: [
+          {
+            id: "demo/a",
+            role: "durable",
+            lifecycle: "active",
+            automatic: true,
+            approvalPolicy: "none",
+            recipeRevisionId: "demo/a/1",
+            configurationRevisionId: "demo/a/1",
+          },
+          {
+            id: "demo/b",
+            role: "durable",
+            lifecycle: "active",
+            automatic: true,
+            approvalPolicy: "none",
+            recipeRevisionId: "demo/b/1",
+            configurationRevisionId: "demo/b/1",
+          },
+        ],
+        edges: [
+          { dependent: "demo/a", prerequisite: "demo/b", rule: "any-accepted" },
+          { dependent: "demo/b", prerequisite: "demo/a", rule: "any-accepted" },
+        ],
+      };
+      await Bun.write(
+        path.join(repo, "packages/ops-model/catalog-document.json"),
+        JSON.stringify(core),
+      );
+      await Bun.write(
+        path.join(
+          repo,
+          "packages/delivery/registrations/v2/demo/a/recipe.json",
+        ),
+        JSON.stringify(
+          fixtureSiteRecipe("demo/a/1", "demo-a", "archive:demo-a"),
+        ),
+      );
+      // Missing configuration.json for demo/a and demo/b
+      const missingFiles = await catalogDocumentFindings(repo);
+      expect(missingFiles.length).toBeGreaterThan(0);
+      expect(missingFiles[0]?.item).toContain("missing");
+
+      await Bun.write(
+        path.join(
+          repo,
+          "packages/delivery/registrations/v2/demo/a/configuration.json",
+        ),
+        JSON.stringify({ id: "demo/a/1", content: {}, forwardOnly: [] }),
+      );
+      await Bun.write(
+        path.join(
+          repo,
+          "packages/delivery/registrations/v2/demo/b/recipe.json",
+        ),
+        JSON.stringify(
+          fixtureSiteRecipe("demo/b/1", "demo-b", "archive:undeclared"),
+        ),
+      );
+      await Bun.write(
+        path.join(
+          repo,
+          "packages/delivery/registrations/v2/demo/b/configuration.json",
+        ),
+        JSON.stringify({ id: "demo/b/1", content: {}, forwardOnly: [] }),
+      );
+
+      const cycleAndComponentFindings = await catalogDocumentFindings(repo);
+      const joined = cycleAndComponentFindings.map((f) => f.item).join("\n");
+      expect(joined).toMatch(/cycle/iu);
+      expect(joined).toMatch(/archive:undeclared/u);
     } finally {
       await rm(repo, { recursive: true, force: true });
     }

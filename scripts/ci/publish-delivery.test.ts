@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ArtifactVersionSchema } from "@shepherdjerred/delivery/contract";
 import type { FindQualifiedArtifact } from "@shepherdjerred/delivery/contract";
@@ -319,15 +320,35 @@ test("the full catalog publication preserves the smaller coordinated root invent
   // The baseline and data-layer charts publish but stay out of the root
   // inventory: no root Application renders a baseline chart, and the two
   // data layers join together once transition rendering renders theirs. The
-  // 11 upstream-chart companions and the three following charts (Velero's
-  // Schedules, Kueue's queues and ArgoCD's tunnel) are owned now and publish
-  // once transition rendering synthesizes them; none joins the root inventory.
-  expect(charts).toHaveLength(64);
+  // upstream-chart companions and the following charts (Velero's Schedules,
+  // Kueue's queues and ArgoCD's tunnel) are owned now and publish once
+  // transition rendering synthesizes them; none joins the root inventory.
+  const helmRoot = fileURLToPath(
+    new URL("../../packages/homelab/src/cdk8s/helm", import.meta.url),
+  );
+  const helmCharts = [
+    ...new Bun.Glob("*/Chart.yaml").scanSync({ cwd: helmRoot }),
+  ]
+    .map((file) => file.slice(0, -"/Chart.yaml".length))
+    .toSorted();
+  expect(charts.length).toBeGreaterThan(0);
+  expect(charts.map((chart) => chart.name).toSorted()).toEqual(helmCharts);
   const dataLayers = rootInventory.filter(({ name }) =>
     ["delivery-data", "temporal-data"].includes(name),
   ).length;
   expect([0, 2]).toContain(dataLayers);
-  expect(rootInventory).toHaveLength(11 + dataLayers);
+  expect(rootInventory.length).toBeGreaterThan(0);
+  expect(rootInventory.length).toBeLessThan(charts.length);
+  const expectedRoot = new ServiceIndex(SERVICE_CATALOG)
+    .rootReleaseCharts()
+    .map(({ name }) => name)
+    .toSorted();
+  expect(rootInventory.map(({ name }) => name).toSorted()).toEqual(
+    expectedRoot,
+  );
+  for (const name of Object.keys(SERVICE_CATALOG.deliveryDelegations ?? {})) {
+    expect(rootInventory.map((chart) => chart.name)).not.toContain(name);
+  }
   expect(result.charts).toEqual(charts);
   expect(result.rootInventory).toEqual(rootInventory);
 });

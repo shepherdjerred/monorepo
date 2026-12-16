@@ -56,6 +56,7 @@ import { registerImageRefreshRoutes } from "./image-refresh/image-refresh-routes
 import type { ImageRefreshRouteDependencies } from "./image-refresh/image-refresh-routes.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
 import type { RevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
+import type { MainCatalogReader } from "#infrastructure/catalog/main-reader.ts";
 import { registerOwnershipRoute } from "./ownership-route.ts";
 import { registerRecoveryRoute } from "./recovery-route.ts";
 import { registerHubRoutes, registerIntegrationRoutes } from "./hub-routes.ts";
@@ -82,6 +83,8 @@ type Options = {
   upstreamFetch?: UpstreamFetch;
   /** Reviews an acquisition against the catalog at its own main revision. */
   revisionCatalog?: RevisionCatalogReader;
+  /** Loads and verifies the catalog document at a main push commit for reconcile-main. */
+  mainCatalogReader?: MainCatalogReader;
   changeFeed?: ChangeFeed;
   enrichment?: Enrichment;
   /** The process's shutdown drain; a draining API reports itself unready. */
@@ -209,6 +212,7 @@ export function createApp(options: Options) {
         // Registering definitions has no effect on a running system (C3);
         // the cutover reconciles the catalog before writes resume.
         c.req.path === "/api/v1/catalog/reconcile" ||
+        c.req.path === "/api/v1/catalog/reconcile-main" ||
         /^\/api\/v1\/environments\/[^/]+\/removed$/.test(c.req.path);
       const settlesStage = await settlesExistingStage(
         options.delivery,
@@ -281,7 +285,7 @@ export function createApp(options: Options) {
       201,
     );
   });
-  registerDefinitionRoutes(app, delivery);
+  registerDefinitionRoutes(app, delivery, options.mainCatalogReader);
   registerWorkerRoutes(app, { delivery, enabled });
   registerPlatformRoutes(app, { delivery, enabled });
   registerClaimRoute(app, delivery, enabled);

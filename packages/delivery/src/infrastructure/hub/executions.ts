@@ -22,7 +22,7 @@ import { decodeCursor, olderThan, page, PAGE_SIZE } from "./cursor.ts";
 import { deploymentLinks } from "./links.ts";
 import { buildStatus, executionStatus } from "./status.ts";
 import { promotionOrder } from "./topology.ts";
-import { buildView, serviceSummary } from "./views.ts";
+import { buildView, resolveServiceSummary } from "./views.ts";
 
 type BuildViewInput = Parameters<typeof buildView>[0];
 type BuildRow = Prisma.BuildGetPayload<object>;
@@ -327,7 +327,7 @@ export async function serviceExecutions(
   serviceId: string,
   rawCursor: string | undefined,
 ) {
-  serviceSummary(serviceId);
+  await resolveServiceSummary(database, serviceId);
   const cursor = decodeCursor(rawCursor);
   const [builds, composed] = await Promise.all([
     database.build.findMany({
@@ -386,7 +386,7 @@ async function trace(
     ]),
   );
   return {
-    service: serviceSummary(serviceId),
+    service: await resolveServiceSummary(database, serviceId),
     status: executionStatus(
       build === null ? null : buildStatus(build.status),
       deploymentStatuses(deployments),

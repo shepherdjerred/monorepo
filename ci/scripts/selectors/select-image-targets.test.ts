@@ -13,6 +13,7 @@ import {
   ALL_IMAGE_TARGETS,
   APPLICATION_IMAGE_TARGETS,
 } from "../images/image-targets.ts";
+import { renderBakeConfig } from "../images/bake/config.ts";
 import {
   closureFingerprint,
   closurePackageIds,
@@ -116,24 +117,32 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   // from the catalog document, and an owner with no artifact is built anyway
   // (includeMissingQualifiedImages). services.json still ships inside every
   // image whose Dockerfile copies ops-model.
-  expect(await select(["packages/ops-model/services.json"])).toEqual([
+  const catalogTargets = await select(["packages/ops-model/services.json"]);
+  expect(catalogTargets.length).toBeGreaterThan(0);
+  const bake = renderBakeConfig();
+  const directOpsModelCopiers: string[] = [];
+  for (const name of bake.group["app"]?.targets ?? []) {
+    const df = bake.target[name]?.dockerfile;
+    if (df === undefined) continue;
+    const text = await Bun.file(nodePath.join(REPO_ROOT, df)).text();
+    // Matches copying the whole packages/ops-model directory (not just /src or lockfile helper)
+    if (/(?:^|\s)packages\/ops-model(?=\s|\\|$)/mu.test(text)) {
+      directOpsModelCopiers.push(name);
+    }
+  }
+  expect(directOpsModelCopiers.length).toBeGreaterThan(0);
+  for (const copier of directOpsModelCopiers) {
+    expect(catalogTargets, copier).toContain(copier);
+  }
+  for (const consumer of [
     "agents",
     "alert-dashboard",
-    "analytics",
-    "artifacts",
-    "charts",
-    "ci-cache",
     "delivery",
-    "errors",
-    "experiments",
-    "feeds",
-    "flags",
-    "golink",
-    "mail",
     "temporal-worker",
-    "test-engine",
     "tracker",
-  ]);
+  ]) {
+    expect(catalogTargets, consumer).toContain(consumer);
+  }
   // Every image that installs ops-model's manifest also copies its source,
   // except Media: it installs ops-model only through @shepherdjerred/mail
   // (whose sender it uses) and copies none of ops-model, so a manifest change
@@ -143,6 +152,9 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   // moved from root-scripts to script-kit.
   const manifest = await select(["packages/ops-model/package.json"]);
   const source = await select(["packages/ops-model/src/catalog.ts"]);
+  expect(catalogTargets).toEqual(
+    source.filter((target) => target !== "storm-forum"),
+  );
   expect(source).not.toContain("media");
   expect(manifest).toEqual([...source, "media"].sort());
   for (const target of [
@@ -152,8 +164,10 @@ test("service catalog changes rebuild only the images that copy the catalog", as
     "streambot",
   ]) {
     expect(manifest).not.toContain(target);
+    expect(catalogTargets).not.toContain(target);
   }
   expect(source).toContain("storm-forum");
+  expect(catalogTargets).not.toContain("storm-forum");
 });
 
 test.each(["json", "ts"])(

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { z } from "zod";
 import { siteSteps } from "#src/pipeline/lanes/sites.ts";
 
 const images = {
@@ -14,13 +15,27 @@ const images = {
     "plexinc/pms-docker": `plexinc/pms-docker:1.43.4.10903-e5521bd8c-amd64@sha256:${"c".repeat(64)}`,
   },
 };
-test("every static producer publishes immutable archives with no activation credential or deployment dependency", () => {
+test("every static producer publishes immutable archives with no activation credential or deployment dependency", async () => {
   const step = siteSteps(images).find((entry) => entry.key === "sites");
   if (step === undefined) throw new Error("Site producer missing");
   const builds = step.commands.filter((command) =>
     command.includes("scripts/release/deploy-site.ts"),
   );
-  expect(builds).toHaveLength(14);
+  const storagePolicy = z
+    .object({ siteBuckets: z.array(z.string()) })
+    .parse(
+      await Bun.file(
+        new URL(
+          "../../../homelab/src/delivery-storage-policy.json",
+          import.meta.url,
+        ),
+      ).json(),
+    );
+  const expectedNonScoutSites = storagePolicy.siteBuckets.filter(
+    (bucket) => !bucket.startsWith("scout-frontend"),
+  );
+  expect(expectedNonScoutSites.length).toBeGreaterThan(0);
+  expect(builds).toHaveLength(expectedNonScoutSites.length);
   for (const command of builds) expect(command).toContain(" --archive");
   expect(step.commands).toContain(
     "bun --no-install scripts/ci/write-site-archive-handoff.ts",

@@ -259,7 +259,7 @@ if (import.meta.main) {
     ),
     ...report.stale.map(
       (item) =>
-        `${keyOf(item)}: allowlisted but no longer a deviation; delete the entry from ALLOWLIST in scripts/checks/check-console-stack.ts`,
+        `${keyOf(item)}: allowlisted but no longer a deviation; delete the entry from ALLOWLIST in scripts/checks/console-stack-rules.ts`,
     ),
   ];
   console.log(

@@ -67,6 +67,7 @@ export function sourceReview(
 const GITHUB_READ_HOSTS: ReadonlySet<string> = new Set([
   "api.github.com",
   "codeload.github.com",
+  "raw.githubusercontent.com",
 ]);
 
 /**

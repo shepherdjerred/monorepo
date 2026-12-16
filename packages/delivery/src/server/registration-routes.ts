@@ -1,20 +1,27 @@
 import type { Hono } from "hono";
 import { z } from "zod";
+import { DeliveryError } from "#domain/error.ts";
 import {
   IdentifierSchema,
   PipelineDefinitionSchema,
   RegisterEnvironmentSchema,
   type Principal,
 } from "#shared/contract.ts";
-import { RetireServiceRequestSchema } from "#shared/model/route-contract.ts";
+import {
+  ReconcileMainCatalogRequestSchema,
+  ReconcileMainCatalogResultSchema,
+  RetireServiceRequestSchema,
+} from "#shared/model/route-contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
+import type { MainCatalogReader } from "#infrastructure/catalog/main-reader.ts";
 import { reconcileSummary } from "#infrastructure/catalog/result.ts";
 import { catalogState } from "#infrastructure/catalog/state.ts";
 
 export function registerDefinitionRoutes(
   app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
   delivery: Delivery,
+  mainCatalogReader?: MainCatalogReader,
 ) {
   app.post("/api/v1/pipelines", async (c) => {
     requireScope(c.get("principal"), "admin");
@@ -37,6 +44,26 @@ export function registerDefinitionRoutes(
     return c.json(
       reconcileSummary(
         await delivery.reconcileCatalog(body, c.get("principal")),
+      ),
+    );
+  });
+  app.post("/api/v1/catalog/reconcile-main", async (c) => {
+    const principal = c.get("principal");
+    if (!principal.scopes.includes("admin"))
+      requireScope(principal, "reconcile-catalog");
+    const input = ReconcileMainCatalogRequestSchema.parse(await c.req.json());
+    if (mainCatalogReader === undefined)
+      throw new DeliveryError(
+        "PAUSED",
+        "Main catalog reconciliation is not configured",
+      );
+    const document = await mainCatalogReader(input);
+    return c.json(
+      ReconcileMainCatalogResultSchema.parse(
+        await delivery.reconcileMainCatalog(
+          { raw: document, pipeline: input },
+          principal,
+        ),
       ),
     );
   });

@@ -543,3 +543,60 @@ describe("lint and typecheck as Turbo transit tasks", () => {
     ).toEqual(["packages/split missing lint script"]);
   });
 });
+
+describe("turbo.json //#knip #generate sync", () => {
+  test("flags missing Prisma generate dependencies and stale #generate entries", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "compliance-knip-"));
+    try {
+      await writeRootManifest(root, ["packages/svc"]);
+      await writeWorkspacePackage(root, "packages/svc", {
+        name: "@shepherdjerred/svc",
+        scripts: { ...compliantScripts, generate: "prisma generate" },
+        devDependencies: { "@typescript/native": "npm:typescript@7.0.2" },
+      });
+      await mkdir(`${root}/packages/svc/prisma`, { recursive: true });
+      await Bun.write(`${root}/packages/svc/prisma/schema.prisma`, "");
+      await Bun.write(
+        `${root}/turbo.json`,
+        JSON.stringify({
+          tasks: {
+            "//#knip": {
+              dependsOn: ["@shepherdjerred/removed#generate"],
+            },
+          },
+        }),
+      );
+      expect(await findComplianceErrors(root)).toEqual([
+        "turbo.json //#knip dependsOn is missing @shepherdjerred/svc#generate (workspace generates gitignored Prisma/CDKTN code)",
+        "turbo.json //#knip dependsOn lists stale @shepherdjerred/removed#generate (no workspace with a generate script has that name)",
+      ]);
+
+      await Bun.write(`${root}/turbo.json`, JSON.stringify({ tasks: {} }));
+      expect(await findComplianceErrors(root)).toEqual([
+        "turbo.json //#knip dependsOn is missing @shepherdjerred/svc#generate (workspace generates gitignored Prisma/CDKTN code)",
+      ]);
+
+      await Bun.write(
+        `${root}/turbo.json`,
+        JSON.stringify({ tasks: { "//#knip": {} } }),
+      );
+      expect(await findComplianceErrors(root)).toEqual([
+        "turbo.json //#knip dependsOn is missing @shepherdjerred/svc#generate (workspace generates gitignored Prisma/CDKTN code)",
+      ]);
+
+      await Bun.write(
+        `${root}/turbo.json`,
+        JSON.stringify({
+          tasks: {
+            "//#knip": {
+              dependsOn: ["@shepherdjerred/svc#generate"],
+            },
+          },
+        }),
+      );
+      expect(await findComplianceErrors(root)).toEqual([]);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+});

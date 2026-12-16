@@ -1,14 +1,10 @@
-import {
-  environmentService,
-  LifecycleSchema,
-} from "@shepherdjerred/ops-model/catalog-document-shape.ts";
+import { environmentService } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
 import {
   type CatalogDocument,
   CatalogDocumentSchema,
   catalogRevision,
-  serviceLineage,
 } from "#shared/model/catalog-contract.ts";
 import {
   V1_ENVIRONMENT_RENAMES,
@@ -24,15 +20,22 @@ import {
   environmentLifecycle,
   environmentOwned,
   holdUnrebindable,
-  holdUnrebindableService,
-  holdUnremovableService,
   refuseLifecycle,
   requireUnowned,
-  serviceOwned,
-  serviceSelfHosted,
 } from "./ownership.ts";
-import { declaredRevision, emptyResult, type Result } from "./result.ts";
+import {
+  reconcileSummary,
+  declaredRevision,
+  emptyResult,
+  type Result,
+} from "./result.ts";
 import { renameEnvironments } from "./rename.ts";
+import {
+  reconcileReferences,
+  reconcileServices,
+  requireForward,
+} from "./reconcile-services.ts";
+import type { ReconcileMainCatalogResult } from "#shared/model/route-contract.ts";
 
 /** The v1 environments the cutover carries onto catalog ids or retires (section 7). */
 export type CatalogMigration = {
@@ -55,28 +58,6 @@ export const V1_CATALOG_MIGRATION: CatalogMigration = {
     "tofu-posthog/prod",
   ],
 };
-type Lifecycle = "active" | "retired" | "removed";
-const LIFECYCLE_RANK = new Map<string, number>([
-  ["active", 0],
-  ["retired", 1],
-  ["removed", 2],
-]);
-
-/** Lifecycle moves forward only (4.2, 4.10). */
-function requireForward(entity: string, from: string, to: Lifecycle) {
-  const before = LIFECYCLE_RANK.get(from);
-  if (before === undefined)
-    throw new DeliveryError(
-      "INVALID",
-      `${entity} has unknown lifecycle ${from}`,
-    );
-  if ((LIFECYCLE_RANK.get(to) ?? 0) < before)
-    throw new DeliveryError(
-      "CONFLICT",
-      `${entity} cannot move from ${from} back to ${to}`,
-    );
-}
-
 /** The Application an environment's recipe names first; T6 is checked by the catalog. */
 export function primaryApplication(
   definition: RecipeDefinition,
@@ -99,131 +80,6 @@ export function primaryApplication(
     case "channel":
       return null;
   }
-}
-
-async function reconcileServices(
-  tx: Transaction,
-  document: CatalogDocument,
-  result: Result,
-) {
-  for (const service of document.services) {
-    const lineage = await serviceLineage(
-      service.components.map((component) => component.name),
-    );
-    const data = {
-      lifecycle: service.lifecycle,
-      selfHosted: service.selfHosted,
-      group: service.group,
-      components: service.components,
-      lineage,
-      catalogRevision: result.catalogRevision,
-    };
-    const existing = await tx.service.findUnique({
-      where: { id: service.id },
-    });
-    if (existing === null) {
-      await tx.service.create({ data: { id: service.id, ...data } });
-      result.services.created.push(service.id);
-      continue;
-    }
-    const { catalogRevision: _revision, ...declared } = data;
-    const mark = result.refused.length;
-    if (
-      fingerprint(declared) ===
-      fingerprint({
-        lifecycle: existing.lifecycle,
-        selfHosted: existing.selfHosted,
-        group: existing.group,
-        components: existing.components,
-        lineage: existing.lineage,
-      })
-    )
-      result.unchanged += 1;
-    requireForward(
-      `Service ${service.id}`,
-      existing.lifecycle,
-      service.lifecycle,
-    );
-    let lifecycle = service.lifecycle;
-    if (
-      existing.lifecycle !== service.lifecycle &&
-      (await serviceOwned(tx, service.id))
-    ) {
-      refuseLifecycle(result, {
-        id: service.id,
-        from: existing.lifecycle,
-        to: service.lifecycle,
-      });
-      lifecycle = LifecycleSchema.parse(existing.lifecycle);
-    } else if (
-      existing.lifecycle !== service.lifecycle &&
-      ((await holdUnrebindableService(
-        tx,
-        result,
-        service.id,
-        service.lifecycle,
-      )) ||
-        (service.lifecycle === "removed" &&
-          (await holdUnremovableService(tx, result, service.id))))
-    )
-      lifecycle = LifecycleSchema.parse(existing.lifecycle);
-    if (existing.lineage !== lineage) {
-      // A component-list change starts a new lineage and moves every
-      // environment's binding generation (C4, E1, S1).
-      await requireUnowned(tx, service.id, "A component-list change");
-      await tx.environment.updateMany({
-        where: { serviceId: service.id },
-        data: { generation: { increment: 1 } },
-      });
-      result.services.lineageChanged.push(service.id);
-    }
-    const selfHosted = await serviceSelfHosted(
-      tx,
-      existing,
-      service.selfHosted,
-      result,
-    );
-    await tx.service.update({
-      where: { id: service.id },
-      data: {
-        ...data,
-        lifecycle,
-        selfHosted,
-        catalogRevision: declaredRevision(
-          result,
-          service.id,
-          mark,
-          existing.catalogRevision,
-        ),
-      },
-    });
-  }
-}
-
-async function reconcileReferences(
-  tx: Transaction,
-  document: CatalogDocument,
-  result: Result,
-) {
-  await tx.componentReference.deleteMany({});
-  const rows = document.services.flatMap((service) =>
-    service.components.flatMap((component) =>
-      component.source === undefined
-        ? []
-        : [
-            {
-              serviceId: service.id,
-              component: component.name,
-              sourceServiceId: component.source.service,
-              sourceComponent: component.source.component,
-              mode: component.source.mode,
-              sourceEnvironment: component.source.environment ?? null,
-            },
-          ],
-    ),
-  );
-  await tx.componentReference.createMany({ data: rows });
-  result.references = rows.length;
 }
 
 /** Recipe and configuration revisions are immutable once registered (P1, F1). */
@@ -292,6 +148,15 @@ async function retireEnvironment(
   result.environments.retired.push(environmentId);
 }
 
+async function retireMigrationEnvironments(
+  tx: Transaction,
+  migration: CatalogMigration,
+  result: Result,
+) {
+  for (const environmentId of migration.retired)
+    await retireEnvironment(tx, environmentId, result);
+}
+
 async function upsertEnvironments(
   tx: Transaction,
   document: CatalogDocument,
@@ -300,7 +165,14 @@ async function upsertEnvironments(
   const recipes = new Map(
     document.recipes.map((recipe) => [recipe.id, recipe.definition]),
   );
-  for (const environment of document.environments) {
+  // Process non-active environments before active ones so retiring an old
+  // environment frees its active-only Argo Application unique-index slot for
+  // an active replacement in the same reconcile transaction (INC-119).
+  const ordered = [
+    ...document.environments.filter((env) => env.lifecycle !== "active"),
+    ...document.environments.filter((env) => env.lifecycle === "active"),
+  ];
+  for (const environment of ordered) {
     const definition = recipes.get(environment.recipeRevisionId);
     if (definition === undefined)
       throw new Error(
@@ -395,12 +267,9 @@ async function upsertEnvironments(
 async function retireOmitted(
   tx: Transaction,
   document: CatalogDocument,
-  migration: CatalogMigration,
   result: Result,
 ) {
   const declared = new Set(document.environments.map((env) => env.id));
-  for (const environmentId of migration.retired)
-    await retireEnvironment(tx, environmentId, result);
   const omitted = await tx.environment.findMany({
     where: { id: { notIn: [...declared] }, lifecycle: "active" },
     select: { id: true, serviceId: true },
@@ -462,6 +331,49 @@ async function reconcileEdges(
   result.unchanged += kept;
 }
 
+function parseCatalogInput(raw: unknown): CatalogDocument {
+  const parsed = CatalogDocumentSchema.safeParse(raw);
+  if (!parsed.success)
+    throw new DeliveryError(
+      "INVALID",
+      `Catalog document is invalid: ${parsed.error.issues
+        .slice(0, 5)
+        .map((issue) => issue.message)
+        .join("; ")}`,
+    );
+  return parsed.data;
+}
+
+async function applyCatalogTransaction(options: {
+  tx: Transaction;
+  document: CatalogDocument;
+  actor: Principal;
+  migration: CatalogMigration;
+  result: Result;
+  extraAudit?: Record<string, unknown>;
+}) {
+  const { tx, document, actor, migration, result, extraAudit } = options;
+  const refusedComponentServices = await reconcileServices(
+    tx,
+    document,
+    result,
+  );
+  await reconcileReferences(tx, document, result, refusedComponentServices);
+  await reconcileRevisions(tx, document, result);
+  await renameEnvironments(tx, migration.renames, result);
+  await retireMigrationEnvironments(tx, migration, result);
+  await upsertEnvironments(tx, document, result);
+  await carrySelections(tx, document, result, actor);
+  await retireOmitted(tx, document, result);
+  await reconcileEdges(tx, document, result);
+  await audit(tx, actor, {
+    action: "catalog.reconciled",
+    entityId: result.catalogRevision,
+    requestId: id(),
+    metadata: extraAudit === undefined ? result : { ...result, ...extraAudit },
+  });
+}
+
 /**
  * Make the record agree with one catalog document: services and their
  * component lists, references, immutable recipe and configuration
@@ -475,38 +387,89 @@ export async function reconcileCatalog(
   migration: CatalogMigration = V1_CATALOG_MIGRATION,
 ) {
   requireScope(actor, "admin");
-  const parsed = CatalogDocumentSchema.safeParse(raw);
-  if (!parsed.success)
-    throw new DeliveryError(
-      "INVALID",
-      `Catalog document is invalid: ${parsed.error.issues
-        .slice(0, 5)
-        .map((issue) => issue.message)
-        .join("; ")}`,
-    );
-  const document = parsed.data;
+  const document = parseCatalogInput(raw);
   const result = emptyResult(await catalogRevision(document));
   await this.database.$transaction(
     async (tx) => {
       // Serialised with admission so a lineage change cannot race a claim.
       await lock(tx, "delivery:claim");
       await lock(tx, "catalog");
-      await reconcileServices(tx, document, result);
-      await reconcileReferences(tx, document, result);
-      await reconcileRevisions(tx, document, result);
-      await renameEnvironments(tx, migration.renames, result);
-      await upsertEnvironments(tx, document, result);
-      await carrySelections(tx, document, result, actor);
-      await retireOmitted(tx, document, migration, result);
-      await reconcileEdges(tx, document, result);
-      await audit(tx, actor, {
-        action: "catalog.reconciled",
-        entityId: result.catalogRevision,
-        requestId: id(),
-        metadata: result,
-      });
+      await applyCatalogTransaction({ tx, document, actor, migration, result });
     },
     { timeout: 120_000 },
   );
   return result;
+}
+
+/**
+ * Reconcile a verified `main` push pipeline's catalog monotonically under the
+ * singleton `CatalogState` watermark (AI-428). Stale retries (`pipelineNumber <
+ * lastReconciledPipelineNumber`) return idempotent `skipped-stale` without
+ * reverting bindings, edges, or lineage.
+ */
+export async function reconcileMainCatalog(
+  this: Delivery,
+  input: {
+    raw: unknown;
+    pipeline: { pipelineNumber: number; commitSha: string };
+    migration?: CatalogMigration;
+  },
+  actor: Principal,
+): Promise<ReconcileMainCatalogResult> {
+  if (!actor.scopes.includes("admin")) requireScope(actor, "reconcile-catalog");
+  const { raw, pipeline, migration = V1_CATALOG_MIGRATION } = input;
+  const document = parseCatalogInput(raw);
+  const result = emptyResult(await catalogRevision(document));
+  return this.database.$transaction(
+    async (tx): Promise<ReconcileMainCatalogResult> => {
+      await lock(tx, "delivery:claim");
+      await lock(tx, "catalog");
+      const state = await tx.catalogState.findUnique({ where: { id: "main" } });
+      if (
+        state !== null &&
+        pipeline.pipelineNumber < state.lastReconciledPipelineNumber
+      ) {
+        return {
+          status: "skipped-stale",
+          pipelineNumber: pipeline.pipelineNumber,
+          commitSha: pipeline.commitSha,
+          lastReconciledPipelineNumber: state.lastReconciledPipelineNumber,
+          lastReconciledCommitSha: state.lastReconciledCommitSha,
+          lastCatalogRevision: state.lastCatalogRevision,
+        };
+      }
+      await applyCatalogTransaction({
+        tx,
+        document,
+        actor,
+        migration,
+        result,
+        extraAudit: {
+          pipelineNumber: pipeline.pipelineNumber,
+          commitSha: pipeline.commitSha,
+        },
+      });
+      await tx.catalogState.upsert({
+        where: { id: "main" },
+        create: {
+          id: "main",
+          lastReconciledPipelineNumber: pipeline.pipelineNumber,
+          lastReconciledCommitSha: pipeline.commitSha,
+          lastCatalogRevision: result.catalogRevision,
+        },
+        update: {
+          lastReconciledPipelineNumber: pipeline.pipelineNumber,
+          lastReconciledCommitSha: pipeline.commitSha,
+          lastCatalogRevision: result.catalogRevision,
+        },
+      });
+      return {
+        status: "reconciled",
+        pipelineNumber: pipeline.pipelineNumber,
+        commitSha: pipeline.commitSha,
+        ...reconcileSummary(result),
+      };
+    },
+    { timeout: 120_000 },
+  );
 }

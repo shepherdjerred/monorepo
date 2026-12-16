@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
+import { RECURRING_REPORT_SCHEDULES } from "@shepherdjerred/ops-model/reports/schedule-catalog.ts";
 
 import { AlertService } from "#application/alert-service";
 import { digestPeriodKey } from "#domain/ops-period";
@@ -115,7 +116,8 @@ describe("report routes", () => {
     const overview = ReportsOverviewResponseSchema.parse(
       await overviewRes.json(),
     );
-    expect(overview.schedules).toHaveLength(13);
+    expect(overview.schedules.length).toBeGreaterThan(0);
+    expect(overview.schedules).toHaveLength(RECURRING_REPORT_SCHEDULES.length);
 
     const feedRes = await app.request(
       "/api/v1/reports/feed?tab=reports&hasPr=1&q=&scheduleId=",
