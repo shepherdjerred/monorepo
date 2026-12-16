@@ -571,6 +571,19 @@ describe("turbo.json //#knip #generate sync", () => {
         "turbo.json //#knip dependsOn lists stale @shepherdjerred/removed#generate (no workspace with a generate script has that name)",
       ]);
 
+      await Bun.write(`${root}/turbo.json`, JSON.stringify({ tasks: {} }));
+      expect(await findComplianceErrors(root)).toEqual([
+        "turbo.json //#knip dependsOn is missing @shepherdjerred/svc#generate (workspace generates gitignored Prisma/CDKTN code)",
+      ]);
+
+      await Bun.write(
+        `${root}/turbo.json`,
+        JSON.stringify({ tasks: { "//#knip": {} } }),
+      );
+      expect(await findComplianceErrors(root)).toEqual([
+        "turbo.json //#knip dependsOn is missing @shepherdjerred/svc#generate (workspace generates gitignored Prisma/CDKTN code)",
+      ]);
+
       await Bun.write(
         `${root}/turbo.json`,
         JSON.stringify({

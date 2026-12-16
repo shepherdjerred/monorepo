@@ -1254,6 +1254,58 @@ describe("retired application reuse (INC-119) and freshly reconciled DB fallback
     expect(replacement.application).toBe("arcade");
   });
 
+  test("same-reconcile retirement frees Argo Application name for an active replacement (INC-119)", async () => {
+    const document = await catalogDocument();
+    await context.delivery.reconcileCatalog(
+      document,
+      testOperator,
+      NO_MIGRATION,
+    );
+    const prodEnv = document.environments.find(
+      (env) => env.id === "arcade/prod",
+    );
+    if (prodEnv === undefined) throw new Error("expected arcade/prod");
+
+    // Retiring via migration.retired while adding an active replacement with the
+    // same Argo Application in one reconcile must retire first so the active-only
+    // unique index admits the replacement.
+    const migrationReplaced: Document = {
+      ...document,
+      environments: [
+        { ...prodEnv, id: "arcade/prod-v2" },
+        ...document.environments.filter((env) => env.id !== "arcade/prod"),
+      ],
+      edges: document.edges.filter(
+        (edge) =>
+          edge.dependent !== "arcade/prod" &&
+          edge.prerequisite !== "arcade/prod",
+      ),
+    };
+    const migResult = await context.delivery.reconcileCatalog(
+      migrationReplaced,
+      testOperator,
+      { renames: {}, retired: ["arcade/prod"] },
+    );
+    expect(migResult.refused).toEqual([]);
+    expect(migResult.environments.retired).toContain("arcade/prod");
+    expect(migResult.environments.created).toContain("arcade/prod-v2");
+    const retired =
+      await context.cluster.database.environment.findUniqueOrThrow({
+        where: { id: "arcade/prod" },
+      });
+    expect(retired).toMatchObject({
+      lifecycle: "retired",
+      application: "arcade",
+    });
+    const active = await context.cluster.database.environment.findUniqueOrThrow(
+      { where: { id: "arcade/prod-v2" } },
+    );
+    expect(active).toMatchObject({
+      lifecycle: "active",
+      application: "arcade",
+    });
+  });
+
   test("freshly reconciled service not yet in bundled catalog resolves via DB fallback without 404 (AI-915)", async () => {
     const document = await catalogDocument();
     const withFresh = {

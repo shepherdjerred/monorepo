@@ -79,6 +79,11 @@ if (import.meta.main) {
     console.log(
       `Delivery catalog reconciled at pipeline ${String(result.pipelineNumber)} (${result.commitSha.slice(0, 10)}) -> ${result.catalogRevision}: +${String(result.created.services)} services, +${String(result.created.environments)} envs, +${String(result.created.recipes)} recipes, +${String(result.created.configurations)} configs, ${String(result.unchanged)} unchanged, ${String(result.refused.length)} refused`,
     );
+    // Per-entity refusals (S3/C4/D8, e.g. a component-list or lifecycle change
+    // deferred while an unrelated service has an owned deployment) intentionally
+    // commit the rest of the catalog and warn rather than failing the main
+    // pipeline for unrelated services; Delivery keeps the refused service's
+    // prior lineage/contract until the next reconcile after ownership clears.
     for (const refused of result.refused) {
       console.warn(`  refused ${refused.id}: ${refused.reason}`);
     }

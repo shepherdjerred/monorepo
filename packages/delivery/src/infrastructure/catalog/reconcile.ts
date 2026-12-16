@@ -148,6 +148,15 @@ async function retireEnvironment(
   result.environments.retired.push(environmentId);
 }
 
+async function retireMigrationEnvironments(
+  tx: Transaction,
+  migration: CatalogMigration,
+  result: Result,
+) {
+  for (const environmentId of migration.retired)
+    await retireEnvironment(tx, environmentId, result);
+}
+
 async function upsertEnvironments(
   tx: Transaction,
   document: CatalogDocument,
@@ -156,7 +165,14 @@ async function upsertEnvironments(
   const recipes = new Map(
     document.recipes.map((recipe) => [recipe.id, recipe.definition]),
   );
-  for (const environment of document.environments) {
+  // Process non-active environments before active ones so retiring an old
+  // environment frees its active-only Argo Application unique-index slot for
+  // an active replacement in the same reconcile transaction (INC-119).
+  const ordered = [
+    ...document.environments.filter((env) => env.lifecycle !== "active"),
+    ...document.environments.filter((env) => env.lifecycle === "active"),
+  ];
+  for (const environment of ordered) {
     const definition = recipes.get(environment.recipeRevisionId);
     if (definition === undefined)
       throw new Error(
@@ -251,12 +267,9 @@ async function upsertEnvironments(
 async function retireOmitted(
   tx: Transaction,
   document: CatalogDocument,
-  migration: CatalogMigration,
   result: Result,
 ) {
   const declared = new Set(document.environments.map((env) => env.id));
-  for (const environmentId of migration.retired)
-    await retireEnvironment(tx, environmentId, result);
   const omitted = await tx.environment.findMany({
     where: { id: { notIn: [...declared] }, lifecycle: "active" },
     select: { id: true, serviceId: true },
@@ -348,9 +361,10 @@ async function applyCatalogTransaction(options: {
   await reconcileReferences(tx, document, result, refusedComponentServices);
   await reconcileRevisions(tx, document, result);
   await renameEnvironments(tx, migration.renames, result);
+  await retireMigrationEnvironments(tx, migration, result);
   await upsertEnvironments(tx, document, result);
   await carrySelections(tx, document, result, actor);
-  await retireOmitted(tx, document, migration, result);
+  await retireOmitted(tx, document, result);
   await reconcileEdges(tx, document, result);
   await audit(tx, actor, {
     action: "catalog.reconciled",

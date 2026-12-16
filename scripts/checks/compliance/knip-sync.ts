@@ -59,8 +59,7 @@ export async function collectKnipGenerateSyncErrors(
   const turboConfig = RootTurboConfigSchema.parse(
     Bun.JSONC.parse(await turboFile.text()),
   );
-  const knipDependsOn = turboConfig.tasks?.["//#knip"]?.dependsOn;
-  if (knipDependsOn === undefined) return [];
+  const knipDependsOn = turboConfig.tasks?.["//#knip"]?.dependsOn ?? [];
 
   const generateDeps = new Set(
     knipDependsOn
