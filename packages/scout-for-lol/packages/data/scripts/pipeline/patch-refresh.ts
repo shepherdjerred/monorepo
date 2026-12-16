@@ -1,6 +1,7 @@
 // Refresh affected units in the published champion-tip corpus using the same
 // Sonnet generation, deterministic checks and independent judge as the full run.
 import { parseArgs } from "node:util";
+import { unlink } from "node:fs/promises";
 import { format } from "oxfmt";
 import { costForDecisionUsage, getModel } from "@shepherdjerred/llm-models";
 import { patchChanges } from "#src/data-dragon/patch-changes.ts";
@@ -29,13 +30,14 @@ import { createContext } from "./context.ts";
 import { toStored } from "./full-run.ts";
 import { generatePass } from "./generate.ts";
 import {
+  PatchRefreshProgressSchema,
   planPublishedTipRefresh,
-  tipNotesBetweenVersions,
 } from "./patch-refresh-plan.ts";
 import { triage } from "./triage.ts";
 import { loadUnit } from "./units.ts";
 
 const GENERATED = `${import.meta.dir}/../../src/tips/generated`;
+const PROGRESS = `${import.meta.dir}/patch-refresh-progress.json`;
 
 async function formatJson(path: string, value: unknown): Promise<string> {
   const result = await format(path, JSON.stringify(value), {
@@ -119,10 +121,18 @@ async function main(): Promise<void> {
     bytes.set(entry.key, file.size);
   }
 
-  const plan = planPublishedTipRefresh(
+  const progressFile = Bun.file(PROGRESS);
+  const hasProgress = await progressFile.exists();
+  const progress = hasProgress
+    ? PatchRefreshProgressSchema.parse(await progressFile.json())
+    : {};
+  const plan = planPublishedTipRefresh({
     files,
-    tipNotesBetweenVersions(patchChanges, index.patch, latestVersion),
-  );
+    notes: patchChanges,
+    fromDataDragon: index.patch,
+    throughDataDragon: latestVersion,
+    progress,
+  });
   console.log(
     `Published corpus: ${index.champions.length.toString()} champions; ${plan.candidates.length.toString()} affected and ${plan.current.toString()} unchanged units`,
   );
@@ -187,25 +197,21 @@ async function main(): Promise<void> {
         }
         await triage(ctx, [unit], "triage");
         const stored = toStored(ctx, unit);
-        const built =
-          stored === undefined
-            ? undefined
-            : buildChampionFiles(
-                [stored],
-                {
-                  model,
-                  patch: latestVersion,
-                  promptVersion: TIP_PROMPT_VERSION,
-                },
-                {
-                  index: refs,
-                  glossary: ctx.glossary,
-                  championKeyOf: (id) =>
-                    getChampionById(ChampionIdSchema.parse(id))?.key,
-                },
-              );
+        if (stored === undefined) {
+          summary.dropped += 1;
+          continue;
+        }
+        const built = buildChampionFiles(
+          [stored],
+          { model, patch: latestVersion, promptVersion: TIP_PROMPT_VERSION },
+          {
+            index: refs,
+            glossary: ctx.glossary,
+            championKeyOf: (id) =>
+              getChampionById(ChampionIdSchema.parse(id))?.key,
+          },
+        );
         if (
-          built === undefined ||
           built.failed.length > 0 ||
           built.files.size !== entry.championIds.length
         ) {
@@ -231,6 +237,10 @@ async function main(): Promise<void> {
           files.set(key, file);
           changed.add(key);
         }
+        progress[entry.key] = {
+          patch: latestVersion,
+          inputHash: stored.inputHash,
+        };
         summary.generated += 1;
       } catch (error) {
         if (!(error instanceof TipBudgetExceededError)) throw error;
@@ -263,10 +273,8 @@ async function main(): Promise<void> {
     );
     if (totalBytes > CHAMPION_TIPS_TOTAL_MAX_BYTES)
       throw new Error("Tips exceed the total size budget");
-    const patch =
-      summary.notStarted === 0 && summary.dropped === 0
-        ? latestVersion
-        : index.patch;
+    const complete = summary.notStarted === 0 && summary.dropped === 0;
+    const patch = complete ? latestVersion : index.patch;
     const nextIndex = buildIndex(files, bytes, {
       patch,
       model,
@@ -276,7 +284,15 @@ async function main(): Promise<void> {
       indexPath,
       await formatJson(indexPath, ChampionTipsIndexSchema.parse(nextIndex)),
     );
+    if (!complete) {
+      const sorted = Object.fromEntries(Object.entries(progress).toSorted());
+      outputs.set(
+        PROGRESS,
+        await formatJson(PROGRESS, PatchRefreshProgressSchema.parse(sorted)),
+      );
+    }
     for (const [path, text] of outputs) await Bun.write(path, text);
+    if (complete && hasProgress) await unlink(PROGRESS);
   }
 
   if (values["summary-path"] !== undefined) {

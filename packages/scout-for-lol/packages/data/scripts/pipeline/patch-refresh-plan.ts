@@ -10,6 +10,12 @@ import type {
 
 const Version = z.string().regex(/^\d{1,4}\.\d{1,4}(?:\.\d{1,4})?$/u);
 
+export const PatchRefreshProgressSchema = z.record(
+  z.string().min(1),
+  z.strictObject({ patch: Version, inputHash: z.hash("sha256") }),
+);
+export type PatchRefreshProgress = z.infer<typeof PatchRefreshProgressSchema>;
+
 function versionOrder(raw: string, calendarOffset: number): number {
   const [major = 0, minor = 0] = Version.parse(raw).split(".").map(Number);
   return (major + calendarOffset) * 10_000 + minor;
@@ -30,38 +36,86 @@ export function tipNotesBetweenVersions(
 }
 
 export type PatchTipUnit = {
+  key: string;
   lane: Lane;
   championIds: [ChampionId] | [ChampionId, ChampionId];
 };
 
-export function planPublishedTipRefresh(
-  files: ReadonlyMap<string, ChampionTipsFile>,
-  notes: readonly PatchChangeLine[],
-): { current: number; candidates: PatchTipUnit[] } {
+function collectChanges(notes: readonly PatchChangeLine[]) {
   const champions = new Set<number>();
   const items = new Set<string>();
   for (const { subject } of notes) {
     if (subject.kind === "champion") champions.add(subject.id);
     else items.add(String(subject.id));
   }
-  const changedItem = (tips: readonly OutputTip[]): boolean =>
-    tips.some(({ refs }) =>
-      refs.some((ref) => ref.kind === "item" && items.has(ref.key)),
-    );
+  return { champions, items };
+}
 
-  const candidates: PatchTipUnit[] = [];
+type PatchRefreshPlanInput = {
+  files: ReadonlyMap<string, ChampionTipsFile>;
+  notes: readonly PatchChangeLine[];
+  fromDataDragon: string;
+  throughDataDragon: string;
+  progress: PatchRefreshProgress;
+};
+
+export function planPublishedTipRefresh({
+  files,
+  notes,
+  fromDataDragon,
+  throughDataDragon,
+  progress,
+}: PatchRefreshPlanInput): { current: number; candidates: PatchTipUnit[] } {
+  const changesByPatch = new Map<string, ReturnType<typeof collectChanges>>();
+  const queued: { unit: PatchTipUnit; fromPatch: number }[] = [];
+  const baseline = versionOrder(fromDataDragon, 10);
   let current = 0;
   const seen = new Set<string>();
+
+  function consider(
+    unit: PatchTipUnit,
+    ...sets: { inputHash: string; tips: readonly OutputTip[] }[]
+  ): void {
+    const completed = progress[unit.key];
+    const fromPatch =
+      completed !== undefined &&
+      versionOrder(completed.patch, 10) > baseline &&
+      sets.every((set) => set.inputHash === completed.inputHash)
+        ? completed.patch
+        : fromDataDragon;
+    let changes = changesByPatch.get(fromPatch);
+    if (changes === undefined) {
+      changes = collectChanges(
+        tipNotesBetweenVersions(notes, fromPatch, throughDataDragon),
+      );
+      changesByPatch.set(fromPatch, changes);
+    }
+    const { champions, items } = changes;
+    const hasChangedItem = (tip: OutputTip): boolean =>
+      tip.refs.some((ref) => ref.kind === "item" && items.has(ref.key));
+    if (
+      unit.championIds.some((id) => champions.has(id)) ||
+      sets.some((set) => set.tips.some(hasChangedItem))
+    ) {
+      queued.push({ unit, fromPatch: versionOrder(fromPatch, 10) });
+    } else {
+      current += 1;
+    }
+  }
+
   for (const [key, file] of files) {
     const champion = getChampionByKey(key)?.id;
     if (champion === undefined)
       throw new Error(`No champion for published tips ${key}`);
     for (const set of file.general) {
-      if (champions.has(champion) || changedItem(set.tips)) {
-        candidates.push({ lane: set.lane, championIds: [champion] });
-      } else {
-        current += 1;
-      }
+      consider(
+        {
+          key: [set.lane, champion].join(":"),
+          lane: set.lane,
+          championIds: [champion],
+        },
+        set,
+      );
     }
     for (const set of file.matchups) {
       const opponent = getChampionByKey(set.opponent)?.id;
@@ -81,17 +135,17 @@ export function planPublishedTipRefresh(
           (other) => other.lane === set.lane && other.opponent === key,
         );
       if (reverse === undefined) continue;
-      if (
-        champions.has(champion) ||
-        champions.has(opponent) ||
-        changedItem(set.tips) ||
-        changedItem(reverse.tips)
-      ) {
-        candidates.push({ lane: set.lane, championIds: [...pair] });
-      } else {
-        current += 1;
-      }
+      consider(
+        { key: pairKey, lane: set.lane, championIds: [...pair] },
+        set,
+        reverse,
+      );
     }
   }
-  return { candidates, current };
+  return {
+    candidates: queued
+      .toSorted((left, right) => left.fromPatch - right.fromPatch)
+      .map(({ unit }) => unit),
+    current,
+  };
 }

@@ -451,7 +451,11 @@ published general and paired matchup units affected by those notes since the
 corpus patch. Sonnet regenerates those tips and the existing Decisions judge
 triages them. Unaffected units, combos, and combo references retain their
 content. If the budget stops the run, the index retains the previous patch so
-unfinished units remain eligible on a subsequent patch.
+unfinished units remain eligible on a subsequent patch. The pipeline records
+completed units in `scripts/pipeline/patch-refresh-progress.json` and checks
+those units only for newer changes. Later runs prioritize unfinished units
+from earlier patches. Once all affected units are current, the index advances
+and the progress file is removed.
 
 The schedule has a zero-dollar cap until an owner approves its recurring spend
 and provisions the Scout worker's provider credentials. Inspect the candidate

@@ -27,6 +27,8 @@ const DATA_ROOT = "packages/scout-for-lol/packages/data";
 const TIP_DIRECTORY = DATA_ROOT + "/src/tips/generated";
 const TIP_INDEX = TIP_DIRECTORY + "/index.json";
 const TIP_CHAMPIONS = TIP_DIRECTORY + "/champions";
+const TIP_PROGRESS =
+  DATA_ROOT + "/scripts/pipeline/patch-refresh-progress.json";
 const VERSION_PATH = DATA_ROOT + "/src/data-dragon/assets/version.json";
 const VersionFile = z.object({ version: DataDragonTipVersion });
 
@@ -134,9 +136,12 @@ export const scoutTipRefreshActivities = {
         throw new Error("Scout tip generator exceeded the approved budget");
       }
       const changed = () =>
-        changedAllowedFiles(repoDir, [TIP_INDEX], "Scout tip refresh", [
-          TIP_CHAMPIONS,
-        ]);
+        changedAllowedFiles(
+          repoDir,
+          [TIP_INDEX, TIP_PROGRESS],
+          "Scout tip refresh",
+          [TIP_CHAMPIONS],
+        );
       let files = await changed();
       if (files.length === 0) {
         return {
