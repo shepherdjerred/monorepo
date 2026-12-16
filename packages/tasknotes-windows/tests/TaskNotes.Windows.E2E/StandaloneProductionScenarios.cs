@@ -115,8 +115,8 @@ public sealed partial class StandaloneProductionScenarios
     )
     {
         session.InvokeByName("Settings");
-        session.SetValue(AutomationIds.SettingsServerUrl, "not-a-valid-url");
-        session.Invoke(AutomationIds.SettingsSave);
+        session.SetValue(AutomationIds.ServerUrl, "not-a-valid-url");
+        session.Invoke(AutomationIds.SaveSettings);
         _ = await session.WaitForTextAsync(
             AutomationIds.SettingsStatus,
             text => text.Contains("HTTP", StringComparison.OrdinalIgnoreCase),
@@ -124,9 +124,9 @@ public sealed partial class StandaloneProductionScenarios
         );
         passed.Add("settings.invalid-url");
 
-        session.SetValue(AutomationIds.SettingsServerUrl, server.BaseUrl.AbsoluteUri);
-        session.SetValue(AutomationIds.SettingsToken, "wrong-token");
-        session.Invoke(AutomationIds.SettingsSave);
+        session.SetValue(AutomationIds.ServerUrl, server.BaseUrl.AbsoluteUri);
+        session.SetValue(AutomationIds.Token, "wrong-token");
+        session.Invoke(AutomationIds.SaveSettings);
         _ = await session.WaitForTextAsync(
             AutomationIds.SettingsStatus,
             text =>
@@ -136,8 +136,8 @@ public sealed partial class StandaloneProductionScenarios
         );
         passed.Add("settings.authentication");
 
-        session.SetValue(AutomationIds.SettingsToken, server.AuthToken);
-        session.Invoke(AutomationIds.SettingsSave);
+        session.SetValue(AutomationIds.Token, server.AuthToken);
+        session.Invoke(AutomationIds.SaveSettings);
         _ = await session.WaitForTextAsync(
             AutomationIds.SettingsStatus,
             text => text.Contains("Connected", StringComparison.OrdinalIgnoreCase),

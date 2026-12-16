@@ -331,9 +331,9 @@ public sealed partial class MainWindow
         );
     }
 
-    private async Task MoveTasksInteractiveAsync(IReadOnlyList<TaskItem> rows)
+    private async Task MoveTasksInteractiveAsync(TaskItem[] rows)
     {
-        if (rows.Count == 0)
+        if (rows.Length == 0)
             return;
         MoveTasksDialogResult? result = await EntityDialogs.ShowMoveTasksDialogAsync(
             RootGrid.XamlRoot,

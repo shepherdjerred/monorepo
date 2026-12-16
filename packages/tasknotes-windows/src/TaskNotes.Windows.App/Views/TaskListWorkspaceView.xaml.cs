@@ -217,7 +217,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
             candidate is not null
             && _previousVisibleTaskIds.Length > 0
             && _previousVisibleTaskIds.Contains(candidate, StringComparer.Ordinal)
-            && !currentIds.Contains(candidate, StringComparison.Ordinal)
+            && !currentIds.Contains(candidate, StringComparer.Ordinal)
         )
         {
             string? focusTargetId = ShellViewModel.SelectFocusTargetAfterRemoval(
@@ -231,7 +231,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         }
         else if (
             _pendingRemovedTaskId is not null
-            && !currentIds.Contains(_pendingRemovedTaskId, StringComparison.Ordinal)
+            && !currentIds.Contains(_pendingRemovedTaskId, StringComparer.Ordinal)
         )
         {
             _pendingRemovedTaskId = null;
