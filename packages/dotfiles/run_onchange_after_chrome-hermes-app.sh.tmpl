@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+{{ if and (eq .chezmoi.os "darwin") (eq .profile "assistant-host") -}}
+# Builds ~/Applications/Chrome (Hermes).app so Spotlight and Finder can launch
+# the dedicated Hermes Chrome profile with CDP enabled on port 9222.
+app_dir="$HOME/Applications"
+app_path="$app_dir/Chrome (Hermes).app"
+mkdir -p "$app_dir"
+script_source='do shell script "open -na \"Google Chrome\" --args --user-data-dir='"$HOME"'/.hermes/chrome-main --remote-debugging-port=9222"'
+rm -rf "$app_path"
+printf '%s\n' "$script_source" | /usr/bin/osacompile -o "$app_path"
+{{ end -}}

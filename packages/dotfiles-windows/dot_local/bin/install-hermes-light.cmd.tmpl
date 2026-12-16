@@ -1,0 +1,10 @@
+@echo off
+rem Builds and installs the remote-only Hermes Light desktop client from source.
+setlocal
+set "BUN_EXE={{ joinPath .chezmoi.homeDir ".local" "bin" "bun.exe" }}"
+set "SCRIPT={{ joinPath (dir .chezmoi.sourceDir) "dotfiles" "bin" "executable_install_hermes_light.ts" }}"
+if exist "%BUN_EXE%" (
+  "%BUN_EXE%" "%SCRIPT%" %*
+) else (
+  bun "%SCRIPT%" %*
+)

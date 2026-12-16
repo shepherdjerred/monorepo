@@ -1,0 +1,36 @@
+#!/bin/sh
+# Sets the Hermes dashboard username + password. Stores only a scrypt hash in config.yaml.
+set -eu
+HERMES_REPO="$HOME/.hermes/hermes-agent"
+cd "$HERMES_REPO"
+PY=""
+for candidate in "$HOME"/.hermes/installs/*/environments/*/venv/bin/python; do
+    if [ -x "$candidate" ]; then
+        PY="$candidate"
+    fi
+done
+if [ -z "$PY" ]; then
+    echo "Could not find Hermes venv python under $HOME/.hermes/installs" >&2
+    exit 1
+fi
+printf "Dashboard username [%s]: " "$USER"
+read -r U
+U="${U:-$USER}"
+HASH="$("$PY" - <<'EOF'
+import getpass, sys
+from plugins.dashboard_auth.basic import hash_password
+p1 = getpass.getpass("Password: ", stream=sys.stderr)
+p2 = getpass.getpass("Confirm:  ", stream=sys.stderr)
+if not p1 or p1 != p2:
+    sys.exit("Passwords empty or don't match")
+print(hash_password(p1))
+EOF
+)"
+"$HOME/.local/bin/hermes" config set dashboard.basic_auth.username "$U" >/dev/null
+"$HOME/.local/bin/hermes" config set dashboard.basic_auth.password_hash "$HASH" >/dev/null
+echo "Saved login for '$U'. Restarting dashboard (if installed)..."
+GUI_SERVICE="gui/$(id -u)/com.hermes.dashboard"
+if launchctl print "$GUI_SERVICE" >/dev/null 2>&1; then
+    launchctl kickstart -k "$GUI_SERVICE"
+fi
+echo "Done."

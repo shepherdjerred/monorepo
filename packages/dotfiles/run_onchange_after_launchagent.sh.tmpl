@@ -17,8 +17,18 @@ reload_agent com.jerred.taildrop /opt/homebrew/bin/tailscale
 {{- end }}
 {{- if eq .profile "assistant-host" }}
 
-# Keeps the ChatGPT app open so a Dot can use this Mac.
-# {{ include "Library/LaunchAgents/com.jerred.chatgpt.plist" | sha256sum }}
-reload_agent com.jerred.chatgpt /usr/bin/open
+# Retire the legacy ChatGPT Dots LaunchAgent if still loaded.
+if launchctl print "$GUI_DOMAIN/com.jerred.chatgpt" >/dev/null 2>&1; then
+    launchctl bootout "$GUI_DOMAIN/com.jerred.chatgpt"
+    wait_for_unload "$GUI_DOMAIN/com.jerred.chatgpt"
+fi
+
+# Dedicated headful Chrome profile with local CDP for Hermes.
+# {{ include "Library/LaunchAgents/com.jerred.chrome-hermes.plist.tmpl" | sha256sum }}
+reload_agent com.jerred.chrome-hermes "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+# Pushes Hermes state.db LLM cost/token counters to tailnet otlp-metrics every 5m.
+# {{ include "Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist.tmpl" | sha256sum }}
+reload_agent com.jerred.hermes-metrics-exporter /usr/bin/python3
 {{- end }}
 {{ end -}}

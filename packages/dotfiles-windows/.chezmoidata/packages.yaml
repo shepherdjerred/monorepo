@@ -119,6 +119,8 @@ packages:
       note: Per-user install under %LOCALAPPDATA%\Programs\muse; self-updates on launch
     - name: herdr-core and herdr-app
       note: Per-user installs under %LOCALAPPDATA%\Programs\herdr-{core,app}
+    - name: Hermes Light
+      note: Remote-only desktop thin client built from NousResearch/hermes-agent (`HERMES_DESKTOP_VARIANT=light`) via `install-hermes-light` into %LOCALAPPDATA%\Programs\Hermes Light
     - name: woodpecker-cli
       note: Standalone binary in ~/.local/bin/woodpecker-cli.exe
     - name: .NET SDK and Windows SDK

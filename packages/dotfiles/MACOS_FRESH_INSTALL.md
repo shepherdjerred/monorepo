@@ -75,27 +75,42 @@ and `aws --profile seaweedfs s3 ls`.
 
 ## Assistant hosts
 
-An assistant host is a GUI Mac that a ChatGPT Dot uses as its connected
-computer; `jobs` is the first. A Dot can use a Mac only while the ChatGPT app is
-open there, and a ChatGPT account connects one Mac at a time. You administer
-the host over Tailscale SSH and Herdr, with a KVM for the console.
+An assistant host is a GUI Mac that runs the Hermes personal-assistant host
+(`jobs` is the first), exposing its dashboard and gateway over the tailnet so
+thin clients (`Hermes Light` on MacBook and Windows) and mobile messaging
+connect to one durable machine. You administer the host over Tailscale SSH and
+Herdr, with a KVM for the console.
 
 Install it with `DOTFILES_PROFILE=assistant-host bash install_macos.sh`. The
 profile installs only the taps, formulae, and casks in
-`.chezmoidata/assistant-host.yaml`: ChatGPT, 1Password, Google Chrome,
-Obsidian, Ghostty, and the shell and remote-administration tools. It carries no
-coding agents, language runtimes, homelab CLIs, or credentials, and keeps
-Atuin local-only. The `com.jerred.chatgpt` LaunchAgent starts ChatGPT at login
-and reopens it within a minute if it quits.
+`.chezmoidata/assistant-host.yaml` (including `ffmpeg`, `uv`, 1Password,
+Google Chrome, Obsidian, Ghostty, and the shell and remote-administration
+tools). It carries no coding agents, language runtimes, homelab CLIs, or
+homelab credentials, and keeps Atuin local-only.
+
+Chezmoi manages the durable Hermes host files on this profile:
+
+- `~/Library/LaunchAgents/com.jerred.chrome-hermes.plist` — starts a dedicated
+  headful Google Chrome profile (`~/.hermes/chrome-main`) with local CDP on
+  `127.0.0.1:9222`, plus `~/Applications/Chrome (Hermes).app` for Spotlight
+  and Finder launches.
+- `~/Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist` and
+  `~/.hermes/scripts/export-metrics.py` — pushes cumulative Hermes LLM cost
+  and token counters from `~/.hermes/state.db` to
+  `https://otlp-metrics.tailnet-1a49.ts.net/v1/metrics` every 5 minutes.
+- `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `msgs`) —
+  read-only SQLite + JXA / Facet personal-data CLIs.
+- `~/.hermes/scripts/heartbeat-monitor.py`, `~/.hermes/scripts/set-dashboard-login.sh`,
+  `~/.hermes/SOUL.md`, `~/HEARTBEAT.md`, and `~/PROACTIVE_PREFERENCES.md`.
 
 At the console (or KVM) once:
 
 1. Sign in with your Apple ID, turn on Messages in iCloud, and enable FileVault.
    Each reboot then needs a console unlock, which also logs in the user so
-   ChatGPT and Herdr core start.
+   Hermes, Chrome, and Herdr core start.
 2. Run `sudo pmset -a sleep 0 disksleep 0 autorestart 1 womp 1`, and set
    **Require password after screen saver begins or display is turned off** to
-   **Never** so a Dot can keep using the unlocked session. FileVault still
+   **Never** so Hermes can keep using the unlocked session. FileVault still
    protects the disk at rest.
 3. Bring up Tailscale SSH as described in [Tailscale SSH](#tailscale-ssh), then
    run `hc machine add <name> --install` from the Mac that drives Herdr.
@@ -104,28 +119,27 @@ At the console (or KVM) once:
 5. Sign in to the 1Password app for your own use. Set it to lock after one
    minute and on screen lock. Do not install the 1Password CLI or browser
    extension; no agent gets the vault.
-6. In Google Chrome, create a separate profile for the Dot and sign in to the
-   sites it should browse. Install the AntiCaptcha plugin in that profile only:
-   - Google removed it from the Chrome Web Store, so download the ZIP from
-     [antcpt.com](https://antcpt.com/eng/download/google-chrome-options/manual-zip.html)
-     (not the store's "Anti-Captcha Blocker Extension" or a mirror). Unzip it
-     to `~/Library/Application Support/anticaptcha-plugin`.
-   - In `chrome://extensions`, turn on **Developer mode**, choose **Load
-     unpacked**, and select that folder.
-   - Open the plugin's options, paste the anti-captcha.com API key next to
-     the lock icon, and choose **Save**.
-   - An unpacked plugin does not auto-update; replace the folder for a new
-     version.
-   - The plugin strips the `Content-Security-Policy` header from every site
-     in the profile so it can inject its solver. Keep it out of profiles
-     used for banking, primary email, or other high-stakes sites.
-7. Sign in to Obsidian Sync and open the vault.
-8. Sign in to ChatGPT. In the Dot's settings, under **Computers**, choose
-   **Allow access** for this Mac, then grant the Accessibility, Screen
-   Recording, and Automation prompts macOS shows.
-
-Account-level ChatGPT connectors (for example the Monarch and Home Assistant
-MCP servers) belong to the ChatGPT account, not to this Mac.
+6. Install Hermes from `NousResearch/hermes-agent` into `~/.hermes/hermes-agent`
+   (pinned to the `stable` channel; `hermes update --channel stable` upgrades it
+   in place and restarts `com.hermes.dashboard`). Populate `~/.hermes/.env` with
+   the dedicated Hermes-scoped keys from 1Password (`ANTHROPIC_API_KEY` from the
+   `hermes` Anthropic workspace, `OPENAI_API_KEY` / `VOICE_TOOLS_OPENAI_KEY`
+   from the `Hermes` OpenAI project, `MCP_FACET_API_KEY`, and Photon iMessage
+   credentials).
+7. Run `~/.hermes/scripts/set-dashboard-login.sh` to set the dashboard login
+   hash in `~/.hermes/config.yaml`, set `dashboard.public_url` to
+   `https://<host>.tailnet-1a49.ts.net`, and publish the local dashboard on the
+   tailnet with `tailscale serve --bg 9119`.
+8. Grant **Full Disk Access** (plus **Screen Recording** and **Accessibility**
+   as needed) in **System Settings > Privacy & Security** to Hermes's bundled
+   Python binary (`~/.hermes/tools/python-*/bin/python3`) so `~/.hermes/bin/`
+   CLIs can read Messages, Calendar, Mail, and Contacts without prompts.
+9. Sign in to Obsidian Sync and open the vault, and sign in to desired sites in
+   the dedicated `Chrome (Hermes).app` profile (never install 1Password in it).
+10. On workstation Macs (MacBook) and Windows (`desktop`), build and install the
+    remote-only `Hermes Light` thin client via `~/bin/install-hermes-light`
+    (macOS) or `install-hermes-light` (Windows) and connect it to
+    `https://jobs.tailnet-1a49.ts.net`.
 
 ## Before erasing the Mac
 

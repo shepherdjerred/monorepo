@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Assistant hosts only. Launches a dedicated headful Google Chrome instance for
+  Hermes with its own profile and local CDP port (127.0.0.1:9222).
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.jerred.chrome-hermes</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/open</string>
+        <string>-na</string>
+        <string>Google Chrome</string>
+        <string>--args</string>
+        <string>--user-data-dir={{ .chezmoi.homeDir }}/.hermes/chrome-main</string>
+        <string>--remote-debugging-port=9222</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
