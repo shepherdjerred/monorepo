@@ -18,6 +18,7 @@ import {
   humanArgoCdSettings,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/argocd-human-access.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { createArgoCdNetworkPolicies } from "./argocd-network-policies.ts";
 
 export const PROMETHEUS_HEALTH_LUA = `local hs = {
   status = "Progressing",
@@ -196,6 +197,7 @@ export function createArgoCdResources(chart: Chart): void {
     // comment below) — the blackbox probe needs the same TLS-skip treatment.
     probeModule: "https_2xx_insecure",
   });
+  createArgoCdNetworkPolicies(chart);
 }
 
 /**
@@ -245,6 +247,14 @@ export function createArgoCdApp(chart: Chart) {
   const argoCdValues: HelmValuesForChart<"argo-cd"> = {
     global: {
       domain: tailnetService("argocd").fqdn,
+      // Disable the upstream chart's default Ingress-only NetworkPolicies
+      // (which include wide-open `argocd-server` `ingress: [{}]` and
+      // `namespaceSelector: {}` on every metrics port) because NetworkPolicies
+      // are additive; `createArgoCdNetworkPolicies` (`argocd-companion`) owns
+      // both Ingress and Egress for every `argocd` component.
+      networkPolicy: {
+        create: false,
+      },
     },
     // Baseline requests (no limits) so ArgoCD isn't BestEffort — without them the
     // GitOps layer is first in line for eviction under memory pressure. Values
