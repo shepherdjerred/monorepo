@@ -3562,7 +3562,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/16"
+      "configurationRevisionId": "prometheus/prod/17"
     },
     {
       "id": "prometheus-adapter/prod",

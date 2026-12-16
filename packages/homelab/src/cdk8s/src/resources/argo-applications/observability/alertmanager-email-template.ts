@@ -38,7 +38,7 @@ const EMAIL_CSS = [
   "@media only screen and (max-width:520px){.e-pad{padding:20px 16px!important;}.e-h1{font-size:20px!important;}.e-outer{padding:12px 6px!important;}.e-dl-key{width:96px!important;} }",
 ].join("");
 
-const SECTION_LABEL = `font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${P.mutedLight};`;
+const DETAILS_HEADING = `font-size:13px;font-weight:650;color:${P.secondaryInkLight};`;
 const TABLE = "width:100%;border-collapse:collapse;border-spacing:0;";
 
 /** Details row text: `stringSlice` is an Alertmanager template function. */
@@ -126,7 +126,7 @@ export const ALERTMANAGER_EMAIL_TEMPLATE_RAW = [
   `<tr><td class="e-hl" style="width:18px;padding:17px 0 14px;vertical-align:top;border-top:1px solid ${P.hairlineLight};">{{ template "ops.email.dot" $sev }}</td><td class="e-hl" style="padding:12px 0 14px;vertical-align:top;border-top:1px solid ${P.hairlineLight};">`,
   `<div class="e-ink" style="font-size:15.5px;font-weight:650;line-height:1.4;color:${P.inkLight};">{{ $itemTitle }}</div>`,
   `{{- if ne $itemBody "" }}<p class="e-muted" style="margin:4px 0 0;font-size:14px;line-height:1.55;color:${P.mutedLight};">{{ $itemBody }}</p>{{- end }}`,
-  `<div style="margin-top:10px;"><div class="e-muted" style="margin-bottom:4px;${SECTION_LABEL}">Technical details</div>{{ template "ops.email.details" . }}</div>`,
+  `<div style="margin-top:10px;"><div class="e-sec" style="margin-bottom:4px;${DETAILS_HEADING}">Technical details</div>{{ template "ops.email.details" . }}</div>`,
   "</td></tr>",
   "{{- end }}",
   "",
@@ -188,7 +188,7 @@ export const ALERTMANAGER_EMAIL_TEMPLATE_RAW = [
   "{{- else if eq (len $alerts) 1 }}",
   "{{- $alert := index $alerts 0 }}",
   `<footer class="e-bd" style="margin-top:22px;padding-top:16px;border-top:1px solid ${P.borderLight};">`,
-  `<div class="e-muted" style="margin-bottom:8px;${SECTION_LABEL}">Technical details</div>`,
+  `<div class="e-sec" style="margin-bottom:8px;${DETAILS_HEADING}">Technical details</div>`,
   '{{ template "ops.email.details" $alert }}',
   "</footer>",
   "{{- end }}",
