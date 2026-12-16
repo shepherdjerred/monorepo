@@ -19,6 +19,7 @@ import {
   cacheFixture,
   detailFixture,
   issueFixture,
+  teamListKey,
   workspaceFixture,
 } from "#client/data/testing.ts";
 
@@ -132,7 +133,7 @@ function parentFixture() {
       },
     ],
   });
-  client.setQueryData<IssueListData>(["issues", { teamKey: "AI" }], {
+  client.setQueryData<IssueListData>(teamListKey, {
     pages: [
       {
         items: [issueFixture(1, { childCount: 1 }), child, issueFixture(3)],
@@ -148,7 +149,7 @@ const parentDetail = (client: ReturnType<typeof cacheFixture>) =>
   client.getQueryData<IssueDetailData>(issueKey("AI-1"));
 const parentRow = (client: ReturnType<typeof cacheFixture>) =>
   client
-    .getQueryData<IssueListData>(["issues", { teamKey: "AI" }])
+    .getQueryData<IssueListData>(teamListKey)
     ?.pages[0]?.items.find(({ identifier }) => identifier === "AI-1");
 
 describe("a cached parent follows its sub-issues", () => {

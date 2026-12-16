@@ -1,12 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
 import { MorphLink } from "#client/routes/navigation.tsx";
 import { Clock } from "lucide-react";
 import { Button, Chip, Section } from "@shepherdjerred/console-ui";
-import { api } from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
-import { notify, notifyError } from "#client/ui/toast.ts";
-import { useRefreshForum, type Post } from "./data.ts";
+import { useClaimForumPost, type Post } from "./data.ts";
 import { ForumPinnedChip } from "./forum-chips.tsx";
 import { OwnerChip, ScopeChips, UnreadMark } from "./forum-row.tsx";
 
@@ -21,20 +18,7 @@ export function ActiveNoticesStrip({
   onFocusRow: (identifier: string) => void;
 }) {
   const actor = useCurrentActor();
-  const refresh = useRefreshForum();
-  const claim = useMutation({
-    mutationFn: (id: string) =>
-      api.forum.claim.mutate({ actor: currentActor(), id }),
-    onSuccess: async (updated) => {
-      await refresh();
-      notify(`Claimed ${updated.identifier}`);
-    },
-    onError: (error) => {
-      notifyError(
-        error instanceof Error ? error.message : "Failed to claim notice",
-      );
-    },
-  });
+  const claim = useClaimForumPost("Failed to claim notice");
 
   if (notices.length === 0) {
     return null;
@@ -93,7 +77,10 @@ export function ActiveNoticesStrip({
                     disabled={claim.isPending}
                     aria-label={`Claim ${notice.identifier}`}
                     onClick={() => {
-                      claim.mutate(notice.identifier);
+                      claim.mutate({
+                        actor: currentActor(),
+                        id: notice.identifier,
+                      });
                     }}
                   >
                     Claim

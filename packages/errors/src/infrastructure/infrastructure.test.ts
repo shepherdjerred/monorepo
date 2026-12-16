@@ -115,12 +115,14 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
     );
   });
 
-  it("creates Tracker AI issues over tRPC HTTP", async () => {
+  it("creates Tracker AI issues over the typed tRPC client", async () => {
+    let capturedUrl = "";
     let capturedBody = "";
     const tracker = createTrackerIssueClient({
       apiUrl: "http://tracker.tracker.svc.cluster.local:7351",
       publicUrl: "https://tracker.tailnet-1a49.ts.net",
-      fetchFn: (_url, init) => {
+      fetchFn: (url, init) => {
+        capturedUrl = typeof url === "string" ? url : url.toString();
         if (typeof init?.body === "string") {
           capturedBody = init.body;
         }
@@ -144,9 +146,46 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
       identifier: "AI-599",
       url: "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-599",
     });
+    expect(capturedUrl).toBe(
+      "http://tracker.tracker.svc.cluster.local:7351/trpc/issues.create",
+    );
     expect(capturedBody).toContain('"teamKey":"AI"');
     expect(capturedBody).toContain('"kind":"runner"');
     expect(capturedBody).toContain('"key":"service:errors"');
+  });
+
+  it("surfaces tRPC errors when Tracker rejects issue creation", async () => {
+    const tracker = createTrackerIssueClient({
+      apiUrl: "http://tracker.tracker.svc.cluster.local:7351",
+      publicUrl: "https://tracker.tailnet-1a49.ts.net",
+      fetchFn: () =>
+        Promise.resolve(
+          Response.json(
+            {
+              error: {
+                message: "Team AI is unavailable",
+                code: -32_603,
+                data: {
+                  code: "INTERNAL_SERVER_ERROR",
+                  httpStatus: 500,
+                  path: "issues.create",
+                },
+              },
+            },
+            { status: 500 },
+          ),
+        ),
+    });
+
+    await expect(
+      tracker.createIssue({
+        title: "Scout for LoL: TypeError: Boom",
+        description: "# TypeError\nBoom",
+        urgency: "high",
+        impact: "medium",
+        effort: "s",
+      }),
+    ).rejects.toThrow("Team AI is unavailable");
   });
 });
 

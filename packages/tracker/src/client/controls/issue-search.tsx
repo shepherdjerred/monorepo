@@ -1,5 +1,5 @@
 import { Combobox } from "@shepherdjerred/console-ui";
-import { api } from "#client/data/api.ts";
+import { useTRPCClient } from "#client/data/api.ts";
 import { StateIcon } from "#client/ui/icons.tsx";
 
 /**
@@ -30,6 +30,7 @@ export function IssueSearchCombobox({
   onPick?: (identifier: string) => void;
   autoFocus?: boolean;
 }) {
+  const client = useTRPCClient();
   return (
     <Combobox
       freeText
@@ -44,7 +45,7 @@ export function IssueSearchCombobox({
       {...(onPick === undefined ? {} : { onPick })}
       loadOptions={async (query, signal) => {
         if (query === "") return [];
-        const found = await api.search.query.query({ query }, { signal });
+        const found = await client.search.query.query({ query }, { signal });
         return found.items
           .filter(({ identifier }) => !exclude.includes(identifier))
           .map((item) => ({

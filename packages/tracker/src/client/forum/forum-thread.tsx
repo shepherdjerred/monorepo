@@ -12,7 +12,11 @@ import {
   State,
   Textarea,
 } from "@shepherdjerred/console-ui";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
+import {
+  queryClient,
+  useTRPCClient,
+  type BootstrapData,
+} from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { Markdown } from "#client/ui/markdown.tsx";
@@ -112,19 +116,20 @@ function ResolutionForm({
   mode: "resolve" | "reopen";
   onDone: () => void;
 }) {
+  const client = useTRPCClient();
   const [note, setNote] = useState("");
   const [expectedRevision, setExpectedRevision] = useState(post.revision);
   const refresh = useRefreshForum();
   const mutateState = useMutation({
     mutationFn: () =>
       mode === "resolve"
-        ? api.forum.resolve.mutate({
+        ? client.forum.resolve.mutate({
             actor: currentActor(),
             id: post.id,
             expectedRevision,
             note,
           })
-        : api.forum.reopen.mutate({
+        : client.forum.reopen.mutate({
             actor: currentActor(),
             id: post.id,
             expectedRevision,
@@ -190,11 +195,12 @@ function ResolutionForm({
 }
 
 async function markPostReadAndRefresh(
+  client: ReturnType<typeof useTRPCClient>,
   postId: string,
   refresh: () => Promise<unknown>,
 ) {
   try {
-    await api.forum.markRead.mutate({ actor: currentActor(), id: postId });
+    await client.forum.markRead.mutate({ actor: currentActor(), id: postId });
     await refresh();
   } catch {
     // Best-effort read state sync.
@@ -301,6 +307,7 @@ function ForumThreadContent({
   post: PostDetail;
   bootstrap: BootstrapData;
 }) {
+  const client = useTRPCClient();
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
 
@@ -317,9 +324,9 @@ function ForumThreadContent({
       if (element === null || !post.unread) return;
       if (markedStampRef.current === stamp) return;
       markedStampRef.current = stamp;
-      void markPostReadAndRefresh(post.id, refresh);
+      void markPostReadAndRefresh(client, post.id, refresh);
     },
-    [post.unread, post.id, stamp, refresh],
+    [client, post.unread, post.id, stamp, refresh],
   );
 
   return (

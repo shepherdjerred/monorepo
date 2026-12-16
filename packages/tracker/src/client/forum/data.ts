@@ -1,6 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "#shared/contract.ts";
+import { trpc, useTRPC } from "#client/data/api.ts";
+import { forumPathKey } from "#client/data/cache.ts";
+import { notify, notifyError } from "#client/ui/toast.ts";
 
 type ForumOutputs = inferRouterOutputs<AppRouter>["forum"];
 
@@ -12,7 +15,7 @@ export type ForumReaction = Post["reactions"][number];
 export type ForumScopeItem = ForumOutputs["scopes"][number];
 
 export const forumPostKey = (idOrIdent: string, viewerActorKey: string) =>
-  ["forum", "post", idOrIdent, viewerActorKey] as const;
+  trpc.forum.byId.queryKey({ id: idOrIdent, viewerActorKey });
 
 /** A failed request's message, for a `State` or `Banner` line. */
 export const errorMessage = (error: unknown) =>
@@ -20,7 +23,23 @@ export const errorMessage = (error: unknown) =>
 
 export function useRefreshForum() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: ["forum"] });
+  return () => client.invalidateQueries({ queryKey: forumPathKey });
+}
+
+export function useClaimForumPost(errorFallback = "Failed to claim") {
+  const trpcHook = useTRPC();
+  const refresh = useRefreshForum();
+  return useMutation(
+    trpcHook.forum.claim.mutationOptions({
+      onSuccess: async (updated) => {
+        await refresh();
+        notify(`Claimed ${updated.identifier}`);
+      },
+      onError: (error) => {
+        notifyError(error instanceof Error ? error.message : errorFallback);
+      },
+    }),
+  );
 }
 
 /** Refresh at the next server-observed expiry, without trusting the browser clock. */

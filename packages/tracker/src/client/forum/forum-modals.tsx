@@ -10,7 +10,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { IdentifierSchema, TeamKeySchema } from "#shared/schema.ts";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
+import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey, listsKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { priorities } from "#client/data/priority-display.ts";
@@ -57,6 +57,7 @@ export function HandoffNoticeModal({
   post: PostDetail;
   bootstrap: BootstrapData;
 }) {
+  const trpc = useTRPC();
   const me = useCurrentActor();
   const refresh = useRefreshForum();
   const [targetMode, setTargetMode] = useState<string>(post.owner?.key ?? "");
@@ -67,32 +68,20 @@ export function HandoffNoticeModal({
     ? bootstrap.actors
     : [me, ...bootstrap.actors];
 
-  const handoff = useMutation({
-    mutationFn: () => {
-      const toActorKey =
-        targetMode === "__custom__"
-          ? customActorKey.trim() || null
-          : targetMode === ""
-            ? null
-            : targetMode;
-      return api.forum.handoff.mutate({
-        actor: currentActor(),
-        id: post.id,
-        toActorKey,
-        ...(note.trim() === "" ? {} : { note: note.trim() }),
-      });
-    },
-    onSuccess: async (updated) => {
-      await refresh();
-      notify(
-        updated.owner === null
-          ? `Cleared owner on ${updated.identifier}`
-          : `Handed off ${updated.identifier} to ${updated.owner.name}`,
-      );
-      setNote("");
-      onClose();
-    },
-  });
+  const handoff = useMutation(
+    trpc.forum.handoff.mutationOptions({
+      onSuccess: async (updated) => {
+        await refresh();
+        notify(
+          updated.owner === null
+            ? `Cleared owner on ${updated.identifier}`
+            : `Handed off ${updated.identifier} to ${updated.owner.name}`,
+        );
+        setNote("");
+        onClose();
+      },
+    }),
+  );
 
   return (
     <ForumDialog title="Handoff notice" open={open} onClose={onClose}>
@@ -100,7 +89,18 @@ export function HandoffNoticeModal({
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
-          handoff.mutate();
+          const toActorKey =
+            targetMode === "__custom__"
+              ? customActorKey.trim() || null
+              : targetMode === ""
+                ? null
+                : targetMode;
+          handoff.mutate({
+            actor: currentActor(),
+            id: post.id,
+            toActorKey,
+            ...(note.trim() === "" ? {} : { note: note.trim() }),
+          });
         }}
       >
         <Field label="Target owner" id="handoff-target-select">
@@ -172,29 +172,26 @@ export function LinkIssueModal({
   onClose: () => void;
   post: PostDetail;
 }) {
+  const trpc = useTRPC();
   const [target, setTarget] = useState("");
   const [tried, setTried] = useState(false);
   const refresh = useRefreshForum();
   const normalized = target.trim().toUpperCase();
   const valid = IdentifierSchema.safeParse(normalized).success;
-  const link = useMutation({
-    mutationFn: () =>
-      api.forum.linkIssue.mutate({
-        actor: currentActor(),
-        id: post.id,
-        issueIdentifier: normalized,
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        refresh(),
-        queryClient.invalidateQueries({ queryKey: issueKey(normalized) }),
-        queryClient.invalidateQueries({ queryKey: eventsKey(normalized) }),
-      ]);
-      notify(`Linked ${normalized}`);
-      setTarget("");
-      onClose();
-    },
-  });
+  const link = useMutation(
+    trpc.forum.linkIssue.mutationOptions({
+      onSuccess: async () => {
+        await Promise.all([
+          refresh(),
+          queryClient.invalidateQueries({ queryKey: issueKey(normalized) }),
+          queryClient.invalidateQueries({ queryKey: eventsKey(normalized) }),
+        ]);
+        notify(`Linked ${normalized}`);
+        setTarget("");
+        onClose();
+      },
+    }),
+  );
 
   return (
     <ForumDialog title="Link issue" open={open} onClose={onClose}>
@@ -204,7 +201,11 @@ export function LinkIssueModal({
           event.preventDefault();
           setTried(true);
           if (valid) {
-            link.mutate();
+            link.mutate({
+              actor: currentActor(),
+              id: post.id,
+              issueIdentifier: normalized,
+            });
           }
         }}
       >
@@ -270,6 +271,7 @@ export function PromoteToIssueModal({
   target: PromoteTarget;
   bootstrap: BootstrapData;
 }) {
+  const trpc = useTRPC();
   const navigate = useGo();
   const refresh = useRefreshForum();
   const isReply = target.replyId !== undefined;
@@ -287,31 +289,22 @@ export function PromoteToIssueModal({
   const [priority, setPriority] = useState(0);
   const [projectSlug, setProjectSlug] = useState(post.project?.slug ?? "");
 
-  const promote = useMutation({
-    mutationFn: () =>
-      api.forum.promoteToIssue.mutate({
-        actor: currentActor(),
-        id: post.id,
-        ...(target.replyId === undefined ? {} : { replyId: target.replyId }),
-        teamKey: TeamKeySchema.parse(teamKey),
-        title: title.trim(),
-        description,
-        priority,
-        projectSlug: projectSlug === "" ? null : projectSlug,
-      }),
-    onSuccess: async (result) => {
-      await Promise.all([
-        refresh(),
-        queryClient.invalidateQueries({ queryKey: listsKey }),
-        queryClient.invalidateQueries({
-          queryKey: issueKey(result.issue.identifier),
-        }),
-      ]);
-      notify(`Created ${result.issue.identifier}`);
-      onClose();
-      navigate(`/issues/${result.issue.identifier}`);
-    },
-  });
+  const promote = useMutation(
+    trpc.forum.promoteToIssue.mutationOptions({
+      onSuccess: async (result) => {
+        await Promise.all([
+          refresh(),
+          queryClient.invalidateQueries({ queryKey: listsKey }),
+          queryClient.invalidateQueries({
+            queryKey: issueKey(result.issue.identifier),
+          }),
+        ]);
+        notify(`Created ${result.issue.identifier}`);
+        onClose();
+        navigate(`/issues/${result.issue.identifier}`);
+      },
+    }),
+  );
 
   const activeProjects = bootstrap.projects.filter(
     ({ archivedAt }) => archivedAt === null,
@@ -323,7 +316,18 @@ export function PromoteToIssueModal({
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
-          promote.mutate();
+          promote.mutate({
+            actor: currentActor(),
+            id: post.id,
+            ...(target.replyId === undefined
+              ? {}
+              : { replyId: target.replyId }),
+            teamKey: TeamKeySchema.parse(teamKey),
+            title: title.trim(),
+            description,
+            priority,
+            projectSlug: projectSlug === "" ? null : projectSlug,
+          });
         }}
       >
         <div className="forum-form-row">

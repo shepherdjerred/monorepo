@@ -1,7 +1,9 @@
 import { api, queryClient, type IssueDetailData } from "./api.ts";
 import {
   cachedIssue,
+  eventsKey,
   invalidateIssue,
+  issueKey,
   optimistic,
   patchDetail,
   type Outcome,
@@ -174,7 +176,7 @@ export async function deleteComment(identifier: string, comment: Comment) {
     apply: () => {
       const index =
         queryClient
-          .getQueryData<IssueDetailData>(["issue", identifier])
+          .getQueryData<IssueDetailData>(issueKey(identifier))
           ?.comments.findIndex(({ id }) => id === comment.id) ?? 0;
       withComments(identifier, (comments) =>
         comments.filter(({ id }) => id !== comment.id),
@@ -275,7 +277,7 @@ export async function addRelation(
       }),
     settle: () => {
       invalidateIssue(queryClient, identifier);
-      void queryClient.invalidateQueries({ queryKey: ["issue", target] });
+      void queryClient.invalidateQueries({ queryKey: issueKey(target) });
     },
   });
   if (outcome.ok) {
@@ -297,7 +299,7 @@ export async function removeRelation(relation: Relation) {
       const restore = relationEnds(relation).map((end) => {
         const index =
           queryClient
-            .getQueryData<IssueDetailData>(["issue", end])
+            .getQueryData<IssueDetailData>(issueKey(end))
             ?.relations.findIndex(({ id }) => id === relation.id) ?? 0;
         withRelations(end, (relations) =>
           relations.filter(({ id }) => id !== relation.id),
@@ -318,8 +320,8 @@ export async function removeRelation(relation: Relation) {
       api.relations.delete.mutate({ actor: currentActor(), id: relation.id }),
     settle: () => {
       for (const end of relationEnds(relation)) {
-        void queryClient.invalidateQueries({ queryKey: ["issue", end] });
-        void queryClient.invalidateQueries({ queryKey: ["events", end] });
+        void queryClient.invalidateQueries({ queryKey: issueKey(end) });
+        void queryClient.invalidateQueries({ queryKey: eventsKey(end) });
       }
     },
   });

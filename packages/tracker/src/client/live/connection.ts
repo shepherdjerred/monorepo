@@ -7,13 +7,12 @@ import { createLiveSync } from "./live-sync.ts";
 import { ownRequests } from "./request-ids.ts";
 import { noteFreshRows, noteRemoteEdit } from "./remote-activity.ts";
 
-const streamUrl = "/api/events/stream";
 /** A tab hidden this long lets its stream go until it is shown again. */
 const hiddenPauseMs = 60_000;
 
 /**
  * `connecting` is the page's first attempt; `reconnecting` any later one,
- * including the browser's own retries; `off` is no stream at all.
+ * including `httpSubscriptionLink`'s own retries; `off` is no stream at all.
  */
 type LiveStatus = "off" | "connecting" | "live" | "reconnecting";
 type Snapshot = { status: LiveStatus; announcement: string };
@@ -44,7 +43,7 @@ const sync = createLiveSync({
 
 const listeners = new Set<() => void>();
 let snapshot: Snapshot = { status: "off", announcement: "" };
-let source: EventSource | undefined;
+let subscription: { unsubscribe: () => void } | undefined;
 let everOpened = false;
 let users = 0;
 let pauseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -68,40 +67,39 @@ function setStatus(status: LiveStatus) {
 }
 
 function disconnect() {
-  source?.close();
-  source = undefined;
+  subscription?.unsubscribe();
+  subscription = undefined;
   sync.dispose();
 }
 
-function receive(event: MessageEvent<unknown>) {
-  sync.receive({ event: event.type, data: event.data });
+function handleStopped() {
+  // A refused stream (404 while the flag is off) or server-side close is not
+  // retried. Bootstrap says whether the flag is still on; showing the tab
+  // again tries once more.
+  disconnect();
+  setStatus("off");
+  void queryClient.invalidateQueries({ queryKey: bootstrapKey });
 }
 
 function connect() {
   disconnect();
-  const stream = new EventSource(streamUrl);
-  source = stream;
   setStatus(everOpened ? "reconnecting" : "connecting");
-  stream.addEventListener("open", () => {
-    sync.opened(!everOpened);
-    everOpened = true;
-    setStatus("live");
-  });
-  stream.addEventListener("change", receive);
-  stream.addEventListener("resync", receive);
-  // The contract names every event, so an unnamed one is a broken frame.
-  stream.addEventListener("message", receive);
-  stream.addEventListener("error", () => {
-    if (stream.readyState !== EventSource.CLOSED) {
-      // The browser retries on its own, after the server's `retry`.
-      setStatus("reconnecting");
-      return;
-    }
-    // A refused stream (404 while the flag is off) is not retried. Bootstrap
-    // says whether the flag is still on; showing the tab again tries again.
-    disconnect();
-    setStatus("off");
-    void queryClient.invalidateQueries({ queryKey: bootstrapKey });
+  subscription = api.events.live.subscribe(undefined, {
+    onStarted: () => {
+      sync.opened(!everOpened);
+      everOpened = true;
+      setStatus("live");
+    },
+    onData: (data) => {
+      sync.receiveMessage(data);
+    },
+    onConnectionStateChange: (state) => {
+      if (state.state === "connecting" && state.error !== null) {
+        setStatus("reconnecting");
+      }
+    },
+    onError: handleStopped,
+    onComplete: handleStopped,
   });
 }
 
@@ -113,7 +111,7 @@ function onVisibility() {
       disconnect();
       setStatus("off");
     }, hiddenPauseMs);
-  } else if (source === undefined) {
+  } else if (subscription === undefined) {
     // The new connection's first resync refetches what went stale meanwhile.
     connect();
   }

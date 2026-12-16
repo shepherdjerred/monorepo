@@ -5,14 +5,21 @@ import {
   cachedIssue,
   eventsKey,
   issueKey,
+  listsKey,
   type IssueListData,
 } from "#client/data/cache.ts";
 import {
   cacheFixture,
   detailFixture,
   issueFixture,
+  teamListKey,
 } from "#client/data/testing.ts";
-import { createLiveSync, parseFrame, type LiveSyncDeps } from "./live-sync.ts";
+import {
+  createLiveSync,
+  parseFrame,
+  parseMessage,
+  type LiveSyncDeps,
+} from "./live-sync.ts";
 
 let sequence = 0;
 /** A `change` frame from another session unless overridden. */
@@ -68,11 +75,11 @@ function setup(
     },
     ...overrides,
   });
-  /** Invalidations of `["issues"]`, the lists every page of which refetch. */
+  /** Invalidations of `listsKey`, the lists every page of which refetch. */
   const listInvalidations = () =>
     invalidate.mock.calls.filter(
       ([filters]) =>
-        JSON.stringify(filters?.queryKey) === JSON.stringify(["issues"]),
+        JSON.stringify(filters?.queryKey) === JSON.stringify(listsKey),
     ).length;
   const invalidatedKeys = () =>
     invalidate.mock.calls.flatMap(([filters]) =>
@@ -133,7 +140,24 @@ describe("parsing stream frames", () => {
     expect(broken).toHaveLength(1);
     expect(fetched).toEqual([]);
     expect(invalidated(client, issueKey("AI-1"))).toBe(true);
-    expect(invalidated(client, ["issues", { teamKey: "AI" }])).toBe(true);
+    expect(invalidated(client, teamListKey)).toBe(true);
+  });
+
+  test("tRPC subscription messages validate against the contract", async () => {
+    expect(parseMessage({ type: "resync" })).toEqual({
+      ok: true,
+      message: { type: "resync" },
+    });
+    expect(parseMessage({ type: "change", eventId: "only" }).ok).toBe(false);
+    const { client, sync, broken, fetched } = setup();
+    sync.opened(false);
+    sync.receiveMessage({ type: "resync" });
+    sync.receiveMessage({ type: "bogus" });
+    await sync.flush();
+    expect(broken).toHaveLength(1);
+    expect(fetched).toEqual([]);
+    expect(invalidated(client, issueKey("AI-1"))).toBe(true);
+    expect(invalidated(client, teamListKey)).toBe(true);
   });
 });
 
@@ -175,7 +199,7 @@ describe("applying changes", () => {
       comments: [],
     });
     const row = client
-      .getQueryData<IssueListData>(["issues", { teamKey: "AI" }])
+      .getQueryData<IssueListData>(teamListKey)
       ?.pages[0]?.items.find((item) => item.identifier === "AI-1");
     expect(row).toMatchObject({ title: "Remote AI-1" });
     // A row never carries the detail's own fields.
@@ -186,7 +210,7 @@ describe("applying changes", () => {
   test("a sub-issue changed elsewhere also refreshes its cached parent", async () => {
     const client = cacheFixture();
     // AI-2 is a sub-issue of AI-1 in the cached list; AI-1's detail is cached.
-    client.setQueryData<IssueListData>(["issues", { teamKey: "AI" }], {
+    client.setQueryData<IssueListData>(teamListKey, {
       pages: [
         {
           items: [
@@ -311,7 +335,7 @@ describe("resync", () => {
     sync.receive(resync);
     await sync.flush();
     expect(invalidated(client, issueKey("AI-1"))).toBe(true);
-    expect(invalidated(client, ["issues", { teamKey: "AI" }])).toBe(true);
+    expect(invalidated(client, teamListKey)).toBe(true);
   });
 
   test("a change in the same window as the opening resync still applies", async () => {

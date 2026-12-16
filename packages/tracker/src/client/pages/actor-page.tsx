@@ -15,7 +15,7 @@ import {
   Section,
   Select,
 } from "@shepherdjerred/console-ui";
-import { api } from "#client/data/api.ts";
+import { useTRPC, type api } from "#client/data/api.ts";
 import {
   sortDirectionSummary,
   sortOptions,
@@ -61,14 +61,14 @@ const issueColumns = [
 
 /** One actor: facts, what they created and voted for, and their events. */
 export function ActorPage({ actor }: { actor: ActorRecord }) {
+  const trpc = useTRPC();
   const key = actor.key;
   const search = usePageSearch(actorsSearch);
   const write = useSearchWrite();
   const display = readDisplay(search);
-  const events = useQuery({
-    queryKey: ["actor-events", key],
-    queryFn: () => api.actors.activity.query({ actorKey: key, limit: 100 }),
-  });
+  const events = useQuery(
+    trpc.actors.activity.queryOptions({ actorKey: key, limit: 100 }),
+  );
   // Paged like every other issue list, so edits reach these rows too.
   const created = useIssuePages(
     IssueListSchema.parse({
@@ -82,10 +82,7 @@ export function ActorPage({ actor }: { actor: ActorRecord }) {
       limit: listPageSize,
     }),
   );
-  const votes = useQuery({
-    queryKey: ["actor-votes", key],
-    queryFn: () => api.actors.votes.query({ key }),
-  });
+  const votes = useQuery(trpc.actors.votes.queryOptions({ key }));
   const SortDirection =
     display.sortDir === "desc" ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 

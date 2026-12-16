@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { t, procedure, mutation } from "./rpc.ts";
 import { z } from "zod";
 import { forumRouter } from "./forum-router.ts";
@@ -415,7 +416,24 @@ export const appRouter = t.router({
       ),
     activity,
   }),
-  events: t.router({ list: activity }),
+  events: t.router({
+    list: activity,
+    /**
+     * Live stream of committed changes over SSE (`httpSubscriptionLink`).
+     * Starts with `resync` on every (re)connect, then emits each committed
+     * change. Shares one stream loop with the legacy `GET /api/events/stream`.
+     */
+    live: procedure
+      .use(async ({ ctx, next }) => {
+        if (ctx.liveEvents === undefined || !(await ctx.liveUpdatesEnabled())) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Not found" });
+        }
+        return next({ ctx: { ...ctx, liveEvents: ctx.liveEvents } });
+      })
+      .subscription(async function* live({ ctx, signal }) {
+        yield* ctx.liveEvents(signal ?? new AbortController().signal);
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

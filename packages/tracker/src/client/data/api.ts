@@ -1,6 +1,14 @@
-import { createTRPCClient, httpBatchLink, httpLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpLink,
+  httpSubscriptionLink,
+  splitLink,
+} from "@trpc/client";
 import { QueryClient } from "@tanstack/react-query";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { inferRouterOutputs } from "@trpc/server";
+import { createConsoleTRPCReact } from "@shepherdjerred/console-client";
 import type { AppRouter } from "#shared/contract.ts";
 import { CLIENT_REQUEST_ID_HEADER } from "#shared/contract.ts";
 import { ownRequests } from "#client/live/request-ids.ts";
@@ -17,12 +25,20 @@ function requestHeaders(calls: Call[]) {
   return { [CLIENT_REQUEST_ID_HEADER]: requestId };
 }
 
-const url = `${location.origin}/trpc`;
+const url = "/trpc";
 export const api = createTRPCClient<AppRouter>({
-  // Each HTTP request, batched or not, names itself so the live stream can
-  // tell this tab's own changes apart.
+  // Queries and mutations batch over HTTP and name themselves so the live
+  // stream can tell this tab's own changes apart; subscriptions stream over
+  // SSE (`httpSubscriptionLink`).
   links: [
-    httpBatchLink({ url, headers: ({ opList }) => requestHeaders(opList) }),
+    splitLink({
+      condition: (operation) => operation.type === "subscription",
+      true: httpSubscriptionLink({ url }),
+      false: httpBatchLink({
+        url,
+        headers: ({ opList }) => requestHeaders(opList),
+      }),
+    }),
   ],
 });
 /**
@@ -46,6 +62,18 @@ export const keepaliveApi = createTRPCClient<AppRouter>({
 });
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5000, retry: 1 } },
+});
+/** React TanStack Query bindings: `TRPCProvider`, `useTRPC`, `useTRPCClient`. */
+export const { TRPCProvider, useTRPC, useTRPCClient } =
+  createConsoleTRPCReact<AppRouter>();
+/**
+ * Imperative TanStack Query options and keys for non-React modules (cache
+ * patches, optimistic edits, live-sync invalidation). Produces the exact same
+ * keys as `useTRPC()`.
+ */
+export const trpc = createTRPCOptionsProxy<AppRouter>({
+  client: api,
+  queryClient,
 });
 type Output = inferRouterOutputs<AppRouter>;
 export type BootstrapData = Output["meta"]["bootstrap"];

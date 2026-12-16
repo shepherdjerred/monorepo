@@ -8,14 +8,13 @@ import {
   Select,
   type DescriptionItem,
 } from "@shepherdjerred/console-ui";
-import type { ForumEmoji } from "#shared/forum.ts";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
+import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { StateIcon } from "#client/ui/icons.tsx";
-import { notify, notifyError } from "#client/ui/toast.ts";
+import { notify } from "#client/ui/toast.ts";
 import { ActorChip, Swatch } from "#client/ui/ui.tsx";
-import { useRefreshForum, type PostDetail } from "./data.ts";
+import { useClaimForumPost, useRefreshForum, type PostDetail } from "./data.ts";
 import { EmojiReactionBar, UpvoteButton } from "./forum-reactions.tsx";
 import type { PromoteTarget } from "./forum-modals.tsx";
 import { ScopeChips } from "./forum-row.tsx";
@@ -33,44 +32,20 @@ export function ThreadEngagementBar({
   onEdit: () => void;
   onStateAction: (mode: "resolve" | "reopen") => void;
 }) {
+  const trpc = useTRPC();
   const refresh = useRefreshForum();
-  const vote = useMutation({
-    mutationFn: () =>
-      api.forum.vote.mutate({
-        actor: currentActor(),
-        id: post.id,
-        remove: post.viewerVoted,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const react = useMutation({
-    mutationFn: ({ emoji, remove }: { emoji: ForumEmoji; remove: boolean }) =>
-      api.forum.react.mutate({
-        actor: currentActor(),
-        id: post.id,
-        emoji,
-        remove,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const subscribe = useMutation({
-    mutationFn: (mode: "subscribed" | "muted" | null) =>
-      api.forum.subscribe.mutate({
-        actor: currentActor(),
-        id: post.id,
-        mode,
-      }),
-    onSuccess: () => refresh(),
-  });
-  const pin = useMutation({
-    mutationFn: () =>
-      api.forum.pin.mutate({
-        actor: currentActor(),
-        id: post.id,
-        pinned: post.pinnedAt === null,
-      }),
-    onSuccess: () => refresh(),
-  });
+  const vote = useMutation(
+    trpc.forum.vote.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const react = useMutation(
+    trpc.forum.react.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const subscribe = useMutation(
+    trpc.forum.subscribe.mutationOptions({ onSuccess: () => refresh() }),
+  );
+  const pin = useMutation(
+    trpc.forum.pin.mutationOptions({ onSuccess: () => refresh() }),
+  );
 
   const isSubscribed = post.viewerSubscription === "subscribed";
   const isMuted = post.viewerSubscription === "muted";
@@ -86,21 +61,34 @@ export function ThreadEngagementBar({
         count={post.voteCount}
         disabled={vote.isPending}
         onToggle={() => {
-          vote.mutate();
+          vote.mutate({
+            actor: currentActor(),
+            id: post.id,
+            remove: post.viewerVoted,
+          });
         }}
       />
       <EmojiReactionBar
         reactions={post.reactions}
         disabled={react.isPending}
         onToggle={(emoji, remove) => {
-          react.mutate({ emoji, remove });
+          react.mutate({
+            actor: currentActor(),
+            id: post.id,
+            emoji,
+            remove,
+          });
         }}
       />
       <Button
         aria-pressed={isSubscribed}
         disabled={subscribe.isPending}
         onClick={() => {
-          subscribe.mutate(isSubscribed ? null : "subscribed");
+          subscribe.mutate({
+            actor: currentActor(),
+            id: post.id,
+            mode: isSubscribed ? null : "subscribed",
+          });
         }}
       >
         <Bell aria-hidden="true" />
@@ -110,7 +98,11 @@ export function ThreadEngagementBar({
         aria-pressed={isMuted}
         disabled={subscribe.isPending}
         onClick={() => {
-          subscribe.mutate(isMuted ? null : "muted");
+          subscribe.mutate({
+            actor: currentActor(),
+            id: post.id,
+            mode: isMuted ? null : "muted",
+          });
         }}
       >
         <BellOff aria-hidden="true" />
@@ -120,7 +112,11 @@ export function ThreadEngagementBar({
         aria-pressed={post.pinnedAt !== null}
         disabled={pin.isPending}
         onClick={() => {
-          pin.mutate();
+          pin.mutate({
+            actor: currentActor(),
+            id: post.id,
+            pinned: post.pinnedAt === null,
+          });
         }}
       >
         <Pin aria-hidden="true" />
@@ -169,48 +165,31 @@ export function ThreadPropertiesRail({
   onLinkIssue: () => void;
   onPromote: (target: PromoteTarget) => void;
 }) {
+  const trpc = useTRPC();
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
+  const claim = useClaimForumPost();
 
-  const claim = useMutation({
-    mutationFn: () =>
-      api.forum.claim.mutate({ actor: currentActor(), id: post.id }),
-    onSuccess: async (updated) => {
-      await refresh();
-      notify(`Claimed ${updated.identifier}`);
-    },
-    onError: (error) => {
-      notifyError(error instanceof Error ? error.message : "Failed to claim");
-    },
-  });
+  const updateProject = useMutation(
+    trpc.forum.update.mutationOptions({ onSuccess: () => refresh() }),
+  );
 
-  const updateProject = useMutation({
-    mutationFn: (slug: string | null) =>
-      api.forum.update.mutate({
-        actor: currentActor(),
-        id: post.id,
-        expectedRevision: post.revision,
-        projectSlug: slug,
-      }),
-    onSuccess: () => refresh(),
-  });
-
-  const unlinkIssue = useMutation({
-    mutationFn: (issueIdentifier: string) =>
-      api.forum.unlinkIssue.mutate({
-        actor: currentActor(),
-        id: post.id,
-        issueIdentifier,
-      }),
-    onSuccess: async (_updated, issueIdentifier) => {
-      await Promise.all([
-        refresh(),
-        queryClient.invalidateQueries({ queryKey: issueKey(issueIdentifier) }),
-        queryClient.invalidateQueries({ queryKey: eventsKey(issueIdentifier) }),
-      ]);
-      notify(`Unlinked ${issueIdentifier}`);
-    },
-  });
+  const unlinkIssue = useMutation(
+    trpc.forum.unlinkIssue.mutationOptions({
+      onSuccess: async (_updated, variables) => {
+        await Promise.all([
+          refresh(),
+          queryClient.invalidateQueries({
+            queryKey: issueKey(variables.issueIdentifier),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: eventsKey(variables.issueIdentifier),
+          }),
+        ]);
+        notify(`Unlinked ${variables.issueIdentifier}`);
+      },
+    }),
+  );
 
   const activeProjects = bootstrap.projects.filter(
     ({ archivedAt }) => archivedAt === null,
@@ -229,7 +208,7 @@ export function ThreadPropertiesRail({
           <Button
             disabled={claim.isPending || post.owner?.key === actor.key}
             onClick={() => {
-              claim.mutate();
+              claim.mutate({ actor: currentActor(), id: post.id });
             }}
           >
             Claim
@@ -248,7 +227,12 @@ export function ThreadPropertiesRail({
         disabled={updateProject.isPending}
         value={post.project?.slug ?? noProject}
         onValueChange={(value) => {
-          updateProject.mutate(value === noProject ? null : value);
+          updateProject.mutate({
+            actor: currentActor(),
+            id: post.id,
+            expectedRevision: post.revision,
+            projectSlug: value === noProject ? null : value,
+          });
         }}
         options={[
           { value: noProject, label: "No project" },
@@ -295,7 +279,11 @@ export function ThreadPropertiesRail({
                   label={`Remove link to ${issue.identifier}`}
                   disabled={unlinkIssue.isPending}
                   onClick={() => {
-                    unlinkIssue.mutate(issue.identifier);
+                    unlinkIssue.mutate({
+                      actor: currentActor(),
+                      id: post.id,
+                      issueIdentifier: issue.identifier,
+                    });
                   }}
                 />
               </li>
