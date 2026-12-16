@@ -4,8 +4,11 @@ import {
   checkConformance,
   scanIndexHtml,
   scanModule,
+  scanPlatformShellAdoption,
   scanStylesheet,
+  scanThemeBootstrapHtml,
 } from "@shepherdjerred/console-ui/testing/conformance.ts";
+import { THEME_BOOTSTRAP_INLINE_SCRIPT } from "@shepherdjerred/console-ui/theme.ts";
 
 describe("scanStylesheet", () => {
   test("counts colour literals, token redefinitions and stray fonts", () => {
@@ -196,6 +199,57 @@ describe("checkConformance", () => {
       "index.html: 2 × theme-color, allowlist has 0. index.html has light and dark `theme-color` metas equal to the `bg` token.",
       "client/styles.css: no local-copy left; remove the allowlist entry.",
       "client/app.tsx: no made-up left; remove the allowlist entry.",
+    ]);
+  });
+
+  test("checks Option A platform shell adoption when requirePlatformShell is enabled", async () => {
+    expect(scanThemeBootstrapHtml("<html><head></head></html>")).toBe(1);
+    expect(
+      scanThemeBootstrapHtml(
+        `<html><head><script>${THEME_BOOTSTRAP_INLINE_SCRIPT}</script></head></html>`,
+      ),
+    ).toBe(0);
+    expect(
+      scanThemeBootstrapHtml(
+        `<html><head><script type="module">${THEME_BOOTSTRAP_INLINE_SCRIPT}</script></head></html>`,
+      ),
+    ).toBe(1);
+
+    expect(
+      Object.fromEntries(
+        scanPlatformShellAdoption([
+          "export const App = () => <ShellFrame sidebar={<Sidebar />} />;",
+        ]),
+      ),
+    ).toEqual({
+      "missing-console-shell": 1,
+      "missing-command-palette": 1,
+    });
+    expect(
+      Object.fromEntries(
+        scanPlatformShellAdoption([
+          "export const App = () => <><ConsoleShell /><ConsoleCommandPalette /></>;",
+        ]),
+      ),
+    ).toEqual({});
+
+    const problems = await checkConformance(
+      fixture,
+      [
+        {
+          rule: "colour-literal",
+          file: "client/styles.css",
+          count: 1,
+          reason: "x",
+        },
+        { rule: "theme-color", file: "index.html", count: 2, reason: "x" },
+      ],
+      { root, requirePlatformShell: true },
+    );
+    expect(problems).toEqual([
+      ".: 1 × missing-command-palette, allowlist has 0. Operator consoles wire `ConsoleCommandPalette` (or `CommandPalette`) for cross-console ⌘K.",
+      ".: 1 × missing-console-shell, allowlist has 0. Operator consoles mount `ConsoleShell` rather than raw `ShellFrame` + `Sidebar`.",
+      "index.html: 1 × missing-theme-bootstrap, allowlist has 0. index.html includes the synchronous `ops-theme` anti-FOUC bootstrap script before styles/modules.",
     ]);
   });
 });

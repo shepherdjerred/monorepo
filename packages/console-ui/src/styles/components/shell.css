@@ -1,12 +1,22 @@
 /*
- * The frame: a 228px sidebar beside one inset panel. The panel is the only
- * card; everything inside it is full-bleed and divided by hairlines.
+ * The Option A frame: optional 48px platform rail + collapsible 212px app
+ * sidebar beside one inset panel. The panel is the only card; everything
+ * inside it is full-bleed and divided by hairlines.
  */
 @layer ui.components {
   .ui-shell {
     display: grid;
     grid-template-columns: var(--ui-sidebar) minmax(0, 1fr);
     min-height: 100dvh;
+  }
+  .ui-shell[data-has-rail="true"] {
+    grid-template-columns: var(--ui-rail) var(--ui-sidebar) minmax(0, 1fr);
+  }
+  .ui-shell[data-has-rail="true"][data-sidebar-collapsed="true"] {
+    grid-template-columns: var(--ui-rail) minmax(0, 1fr);
+  }
+  .ui-shell[data-sidebar-collapsed="true"] > .ui-side {
+    display: none;
   }
   /* A column, so the page under the header bar can take `flex: 1` and
      reach the panel's foot without measuring the viewport. */
@@ -21,21 +31,35 @@
     /* Clips to the radius without becoming a scroll container. */
     overflow: clip;
   }
-  /* Below the sidebar breakpoint the phone top bar replaces the sidebar. */
+  .ui-shell[data-sidebar-collapsed="true"] > .ui-panel {
+    margin-left: var(--ui-space-2);
+  }
+  /* Full-bleed workspace pages (e.g. Artifacts boards) drop the card inset. */
+  .ui-shell[data-page-type="workspace"] > .ui-panel {
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+  }
+  /* Below the sidebar breakpoint the phone top bar replaces rail and sidebar. */
   @media (width <= 900px) {
-    .ui-shell {
+    .ui-shell,
+    .ui-shell[data-has-rail="true"],
+    .ui-shell[data-has-rail="true"][data-sidebar-collapsed="true"] {
       grid-template-columns: minmax(0, 1fr);
     }
+    .ui-shell > .ui-rail,
     .ui-shell > .ui-side {
       display: none;
     }
-    .ui-panel {
+    .ui-panel,
+    .ui-shell[data-sidebar-collapsed="true"] > .ui-panel {
       margin: var(--ui-space-2);
     }
   }
 
   @media (width <= 600px) {
-    .ui-panel {
+    .ui-panel,
+    .ui-shell[data-sidebar-collapsed="true"] > .ui-panel {
       margin: 0;
       border-width: 0;
       border-radius: 0;

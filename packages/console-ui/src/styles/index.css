@@ -11,6 +11,7 @@
 @import "./tokens.css";
 @import "./components/base.css";
 @import "./components/shell.css";
+@import "./components/rail.css";
 @import "./components/sidebar.css";
 @import "./components/menu.css";
 @import "./components/topbar.css";
@@ -54,3 +55,4 @@
 @import "./components/sheet.css";
 @import "./components/avatar.css";
 @import "./components/shortcuts.css";
+@import "./components/observability.css";

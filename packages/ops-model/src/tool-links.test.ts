@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_PLATFORM_SURFACES } from "@shepherdjerred/console-ui/components/shell/platform-surfaces-data.ts";
 import {
   APP_HOSTS,
+  CONSOLE_ERROR_PROJECTS,
   CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+  SERVICE_CONSOLE_MAP,
   TOOL_HOSTS,
   analyticsDashboardUrl,
   analyticsEventsUrl,
@@ -216,6 +220,119 @@ describe("tool links", () => {
         url: exploreHref,
       }).kind,
     ).toBe("profiles");
+  });
+});
+
+describe("PLATFORM_SURFACES", () => {
+  it("separates Hub modules, operator consoles, personal apps, and external tools in PLATFORM_SURFACES", () => {
+    expect(APP_HOSTS.agents).toBe("https://agents.tailnet-1a49.ts.net");
+    expect(APP_HOSTS.experiments).toBe(
+      "https://experiments.tailnet-1a49.ts.net",
+    );
+
+    expect(PLATFORM_SURFACES.hubModules.map((module) => module.id)).toEqual([
+      "core",
+      "incidents",
+      "traces",
+      "agents",
+      "brim",
+      "security",
+      "experiments",
+    ]);
+
+    expect(PLATFORM_SURFACES.operatorConsoles).toHaveLength(15);
+    const primary = PLATFORM_SURFACES.operatorConsoles.filter(
+      (console) => console.primaryRail,
+    );
+    const overflow = PLATFORM_SURFACES.operatorConsoles.filter(
+      (console) => !console.primaryRail,
+    );
+    expect(primary.map((console) => console.id)).toEqual([
+      "hub",
+      "tracker",
+      "delivery",
+      "errors",
+      "flags",
+      "analytics",
+    ]);
+    expect(overflow.map((console) => console.id)).toEqual([
+      "artifacts",
+      "test-engine",
+      "mail",
+      "feeds",
+      "golink",
+      "charts",
+      "ci-cache",
+      "agents",
+      "experiments",
+    ]);
+
+    expect(PLATFORM_SURFACES.personalApps.map((app) => app.id)).toEqual([
+      "media",
+      "tasknotes",
+    ]);
+    expect(PLATFORM_SURFACES.externalTools.map((tool) => tool.id)).toEqual([
+      "grafana",
+      "argocd",
+      "temporal",
+      "woodpecker",
+      "prometheus",
+      "alertmanager",
+      "homeassistant",
+      "github",
+    ]);
+
+    // Derived maps stay in sync with PLATFORM_SURFACES.
+    expect(Object.keys(SERVICE_CONSOLE_MAP)).toHaveLength(
+      PLATFORM_SURFACES.operatorConsoles.length,
+    );
+    expect(SERVICE_CONSOLE_MAP["ops-dashboard"]).toBe("hub");
+    expect(SERVICE_CONSOLE_MAP["outbound-mail"]).toBe("mail");
+    expect(SERVICE_CONSOLE_MAP["agents"]).toBe("agents");
+    expect(SERVICE_CONSOLE_MAP["experiments"]).toBe("experiments");
+
+    expect(Object.keys(CONSOLE_ERROR_PROJECTS)).toHaveLength(
+      PLATFORM_SURFACES.operatorConsoles.length,
+    );
+    expect(CONSOLE_ERROR_PROJECTS.errors).toBeNull();
+    expect(CONSOLE_ERROR_PROJECTS.delivery).toMatchObject({
+      consoleId: "delivery",
+      slug: "delivery",
+      hostname: "delivery.tailnet-1a49.ts.net",
+      projectId: 21,
+    });
+    expect(CONSOLE_ERROR_PROJECTS.golink?.hostname).toBe(
+      "go.tailnet-1a49.ts.net",
+    );
+    expect(CONSOLE_ERROR_PROJECTS["test-engine"]).toMatchObject({
+      consoleId: "test-engine",
+      slug: "test-engine",
+      hostname: "tests.tailnet-1a49.ts.net",
+      projectId: null,
+      publicKey: null,
+    });
+
+    // CONSOLE_LINKS contains every operator console, personal app, and tool.
+    expect(CONSOLE_LINKS).toHaveLength(
+      PLATFORM_SURFACES.operatorConsoles.length +
+        PLATFORM_SURFACES.personalApps.length +
+        PLATFORM_SURFACES.externalTools.length,
+    );
+    expect(CONSOLE_LINKS.find((link) => link.id === "agents")).toEqual({
+      id: "agents",
+      label: "Agents",
+      url: "https://agents.tailnet-1a49.ts.net",
+      group: "Apps",
+    });
+    expect(CONSOLE_LINKS.find((link) => link.id === "experiments")).toEqual({
+      id: "experiments",
+      label: "Experiments",
+      url: "https://experiments.tailnet-1a49.ts.net",
+      group: "Apps",
+    });
+
+    // console-ui default surface inventory stays in lockstep with ops-model.
+    expect(DEFAULT_PLATFORM_SURFACES).toEqual(PLATFORM_SURFACES);
   });
 
   it("supports expanded link kinds and metric units", () => {

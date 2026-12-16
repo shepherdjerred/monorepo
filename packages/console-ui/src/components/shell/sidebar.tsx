@@ -1,11 +1,13 @@
 import { useId, type ReactNode } from "react";
 
 export type SidebarProps = {
-  /** The row above the navigation: an `<AppSwitcher>` and optional `<IconButton>`s. */
+  /** The row above the navigation: app title/slug header and optional actions. */
   readonly top?: ReactNode;
+  /** Full-width search / ⌘K trigger placed directly beneath the header. */
+  readonly search?: ReactNode;
   /** `<SidebarGroup>`s. */
   readonly children: ReactNode;
-  /** Pinned to the bottom, usually a `<ThemeRow>`. */
+  /** Pinned to the bottom of the sidebar. */
   readonly footer?: ReactNode;
   readonly navLabel?: string;
   /** Names the `<aside>` landmark, usually the app's name. */
@@ -14,6 +16,7 @@ export type SidebarProps = {
 
 export function Sidebar({
   top,
+  search,
   children,
   footer,
   navLabel = "Primary",
@@ -22,6 +25,7 @@ export function Sidebar({
   return (
     <aside className="ui-side" aria-label={label}>
       {top === undefined ? null : <div className="ui-side-top">{top}</div>}
+      {search}
       <nav className="ui-nav" aria-label={navLabel}>
         {children}
       </nav>

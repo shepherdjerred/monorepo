@@ -28,6 +28,7 @@
     "@tanstack/react-virtual": "catalog:",
     "clsx": "catalog:",
     "lucide-react": "catalog:",
+    "uplot": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {

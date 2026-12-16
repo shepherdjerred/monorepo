@@ -55,11 +55,15 @@ describe("ConsoleShell", () => {
   test("draws the phone top bar with its search and theme buttons", () => {
     expect(html).toContain('<header class="ui-topbar">');
     expect(html).toContain('aria-label="Open navigation"');
-    expect(html.match(/aria-label="Search"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Search"');
+    expect(html).toContain('<span class="ui-side-search-text">Search</span>');
   });
 
-  test("declares the navigation once, in the sidebar while the drawer is shut", () => {
-    expect(html.match(/<nav /g)).toHaveLength(1);
+  test("renders the platform rail and app sidebar once while the drawer is shut", () => {
+    expect(html.match(/<nav /g)).toHaveLength(2);
+    expect(html).toContain(
+      '<nav class="ui-rail" aria-label="Platform consoles">',
+    );
     expect(html).toContain('<aside class="ui-side" aria-label="Hub">');
     expect(html).toContain('aria-current="page"');
   });
@@ -84,8 +88,9 @@ describe("ConsoleShell", () => {
     expect(calls).toBeGreaterThan(0);
   });
 
-  test("puts the theme row in the sidebar footer and the page in the panel", () => {
-    expect(html).toContain('class="ui-nav-item ui-theme-row"');
+  test("puts the theme toggle in the rail footer and the page in the panel", () => {
+    expect(html).toContain('class="ui-rail-foot"');
+    expect(html).toContain('aria-label="Theme: system. Switch to light."');
     expect(html).toContain('<div class="ui-panel"><main id="main">page</main>');
   });
 });

@@ -37,6 +37,30 @@
     height: 14px;
     flex: none;
   }
+  .ui-return-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 var(--ui-space-2);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-sev-info-soft);
+    color: var(--ui-sev-info-text);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ui-return-chip svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+  .ui-return-chip:hover {
+    background: var(--ui-active);
+    color: var(--ui-ink);
+  }
   .ui-header-title {
     min-width: 0;
     margin: 0;

@@ -102,3 +102,46 @@ test("reports React boundary errors", () => {
   expect(logged).toEqual([error]);
   log.mockRestore();
 });
+
+test("derives all operator console error projects from PLATFORM_SURFACES", () => {
+  // Newly covered consoles (delivery, feeds, artifacts) initialize cleanly on their canonical host.
+  initConsoleBrowserErrors({
+    service: "delivery",
+    production: true,
+    hostname: "delivery.tailnet-1a49.ts.net",
+    release: "r2",
+  });
+  expect(sentry.init).toHaveBeenCalledOnce();
+  const deliveryConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
+  expect(deliveryConfig.dsn).toBe(
+    "https://07285f0ba934411f8e6402c748b2d365@logging.sjer.red/21",
+  );
+
+  sentry.init.mockClear();
+  initConsoleBrowserErrors({
+    service: "feeds",
+    production: true,
+    hostname: "feeds.tailnet-1a49.ts.net",
+    release: "r2",
+  });
+  const feedsConfig: BrowserOptions = sentry.init.mock.calls[0]?.[0];
+  expect(feedsConfig.dsn).toBe(
+    "https://3acbef2bbdad474e83425a05b0a7033f@logging.sjer.red/41",
+  );
+
+  // Excluded (`errors`) and unseeded (`test-engine`) consoles safely no-op.
+  sentry.init.mockClear();
+  initConsoleBrowserErrors({
+    service: "errors",
+    production: true,
+    hostname: "errors.tailnet-1a49.ts.net",
+    release: "r2",
+  });
+  initConsoleBrowserErrors({
+    service: "test-engine",
+    production: true,
+    hostname: "tests.tailnet-1a49.ts.net",
+    release: "r2",
+  });
+  expect(sentry.init).not.toHaveBeenCalled();
+});

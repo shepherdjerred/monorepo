@@ -7,7 +7,9 @@ import {
   ActivityIcon,
   AlertOctagonIcon,
   BarChart3Icon,
+  BeakerIcon,
   BellRingIcon,
+  BotIcon,
   ChartLineIcon,
   ClapperboardIcon,
   FlagIcon,
@@ -44,9 +46,11 @@ export type ExternalEntry = {
  */
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   analytics: BarChart3Icon,
+  agents: BotIcon,
   artifacts: PresentationIcon,
   delivery: RocketIcon,
   errors: AlertOctagonIcon,
+  experiments: BeakerIcon,
   flags: FlagIcon,
   feeds: RssIcon,
   golink: LinkIcon,
