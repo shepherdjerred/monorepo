@@ -26,7 +26,6 @@ export const QuotaProviderSchema = z.enum([
   "cursor",
   "kimi",
 ]);
-export type QuotaProvider = z.infer<typeof QuotaProviderSchema>;
 
 export const BillingModeSchema = z.enum(["api", "subscription"]);
 export type BillingMode = z.infer<typeof BillingModeSchema>;
@@ -63,9 +62,6 @@ export const CreateVirtualKeyResponseSchema = z.object({
   key: VirtualKeyRecordSchema,
   plaintext_key: z.string().min(1),
 });
-export type CreateVirtualKeyResponse = z.infer<
-  typeof CreateVirtualKeyResponseSchema
->;
 
 export const ToggleKeyRequestSchema = z.object({
   enabled: z.boolean().nullish(),
@@ -76,7 +72,6 @@ export const ToggleKeyResponseSchema = z.object({
   id: z.uuid(),
   enabled: z.boolean(),
 });
-export type ToggleKeyResponse = z.infer<typeof ToggleKeyResponseSchema>;
 
 export const BudgetPeriodSchema = z.enum(["daily", "weekly", "monthly"]);
 export type BudgetPeriod = z.infer<typeof BudgetPeriodSchema>;
@@ -130,7 +125,6 @@ export const ModelAliasSchema = z.object({
 export type ModelAlias = z.infer<typeof ModelAliasSchema>;
 
 export const AliasSlugSchema = z.string().regex(/^[\w.-]+$/u);
-export type AliasSlug = z.infer<typeof AliasSlugSchema>;
 
 export const UpsertAliasRequestSchema = z.object({
   alias: AliasSlugSchema,
@@ -257,9 +251,6 @@ export const TracePayloadHydrationSourceSchema = z.enum([
   "both",
   "none",
 ]);
-export type TracePayloadHydrationSource = z.infer<
-  typeof TracePayloadHydrationSourceSchema
->;
 
 export const TracePayloadHydrationSchema = z.object({
   trace_id: z.string().min(1),
@@ -271,12 +262,10 @@ export const TracePayloadHydrationSchema = z.object({
 export type TracePayloadHydration = z.infer<typeof TracePayloadHydrationSchema>;
 
 export const TraceIdParamSchema = z.string().regex(/^[0-9a-f-]{8,64}$/iu);
-export type TraceIdParam = z.infer<typeof TraceIdParamSchema>;
 
 export const BudgetsQuerySchema = z.object({
   key_id: z.uuid().optional(),
 });
-export type BudgetsQuery = z.infer<typeof BudgetsQuerySchema>;
 
 export const TracesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).optional(),
@@ -301,4 +290,3 @@ export const ArchiveKeyQuerySchema = z
     (value) => !value.startsWith("/") && !value.split("/").includes(".."),
     "archive_key must be a safe relative object key",
   );
-export type ArchiveKeyQuery = z.infer<typeof ArchiveKeyQuerySchema>;
