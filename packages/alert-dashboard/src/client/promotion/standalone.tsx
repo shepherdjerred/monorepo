@@ -1,6 +1,7 @@
 import { ThemeRow } from "@shepherdjerred/console-ui";
 import { themeStore } from "#client/theme.ts";
 import { PromotionContent } from "./page.tsx";
+import { PromotionTransportContext } from "./transport.tsx";
 
 /**
  * The promotion report for the standalone local launcher, which serves this
@@ -18,7 +19,9 @@ export function StandalonePromotion() {
         <ThemeRow store={themeStore} />
       </header>
       <div className="app-content">
-        <PromotionContent />
+        <PromotionTransportContext value="rest">
+          <PromotionContent />
+        </PromotionTransportContext>
       </div>
     </div>
   );

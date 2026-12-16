@@ -220,3 +220,31 @@ export const promotionFixture: PromotionOverview = {
   },
   redditOutreach: redditOutreachFixture,
 };
+
+export function createPromotionFixtureFetch(): (
+  input: string | URL | Request,
+) => Promise<Response> {
+  return (input) => {
+    const url =
+      input instanceof URL
+        ? input
+        : new URL(typeof input === "string" ? input : input.url);
+    if (url.pathname === "/api/v1/promotion") {
+      return Promise.resolve(Response.json(promotionFixture));
+    }
+    if (url.pathname === "/api/v1/promotion/reddit-posts") {
+      const params = url.searchParams;
+      return Promise.resolve(
+        Response.json(
+          redditOutreachPostsFixture(params.get("runId"), params.get("offset")),
+        ),
+      );
+    }
+    if (url.pathname === "/api/v1/promotion/history") {
+      return Promise.resolve(Response.json({ items: [], nextCursor: null }));
+    }
+    return Promise.resolve(
+      Response.json({ error: "Not found" }, { status: 404 }),
+    );
+  };
+}

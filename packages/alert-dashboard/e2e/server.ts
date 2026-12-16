@@ -30,10 +30,7 @@ import { MERGE_OPS_FACETS } from "#test-fixtures/merge-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { volumeOpsIngest } from "#test-fixtures/ops-snapshot-volume";
 import { createOpsFixture } from "#test-fixtures/ops-services";
-import {
-  promotionFixture,
-  redditOutreachPostsFixture,
-} from "#test-fixtures/promotion";
+import { createPromotionFixtureFetch } from "#test-fixtures/promotion";
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
@@ -391,6 +388,8 @@ const app = createApp({
   digests: opsFixture.digests,
   reports: opsFixture.reports,
   opsIngestToken,
+  promotionStatusUrl: "http://promotion.fixture.internal",
+  promotionFetch: createPromotionFixtureFetch(),
   investigate: createFixtureInvestigateOptions(),
   modules: [
     await createFixtureIncidentsServerModule(),
@@ -410,16 +409,5 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
 Bun.serve({
   hostname: "127.0.0.1",
   port,
-  routes: {
-    "/api/v1/promotion": { GET: () => Response.json(promotionFixture) },
-    "/api/v1/promotion/reddit-posts": {
-      GET: (request) => {
-        const params = new URL(request.url).searchParams;
-        return Response.json(
-          redditOutreachPostsFixture(params.get("runId"), params.get("offset")),
-        );
-      },
-    },
-  },
   fetch: app.fetch,
 });

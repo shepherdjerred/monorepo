@@ -14,7 +14,6 @@ import {
   SOURCE_NOT_COLLECTED,
   triggerDigest,
   type OpsCollectorOutcome,
-  type OpsPoster,
 } from "./ops-publish.ts";
 
 const now = new Date("2026-09-24T12:00:00.000Z");
@@ -248,12 +247,8 @@ describe("helpers", () => {
 });
 
 describe("delivery to the dashboard", () => {
-  test("posts the ingest with the bearer token and summarizes it", async () => {
-    const posts: Parameters<OpsPoster>[0][] = [];
-    const post: OpsPoster = (input) => {
-      posts.push(input);
-      return Promise.resolve();
-    };
+  test("posts the ingest over tRPC with the bearer token and summarizes it", async () => {
+    const calls: { url: string; auth: string | null; body: unknown }[] = [];
     const ingest = buildOpsIngest({
       outcomes: outcomes({ talos: "talosctl exited 1" }),
       now,
@@ -264,11 +259,28 @@ describe("delivery to the dashboard", () => {
       ingest,
       dashboardUrl: "http://alert-dashboard:7341",
       token: "ingest-token",
-      post,
+      fetchImpl: async (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        calls.push({
+          url,
+          auth: new Headers(init?.headers).get("authorization"),
+          body: JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+        });
+        return Response.json({
+          result: {
+            data: { snapshotId: "snap-1", changesUpserted: 0, pruned: 0 },
+          },
+        });
+      },
     });
-    expect(posts[0]).toMatchObject({
-      url: "http://alert-dashboard:7341/internal/v1/ops/snapshots",
-      token: "ingest-token",
+    expect(calls[0]).toMatchObject({
+      url: "http://alert-dashboard:7341/trpc/ops.ingestSnapshot",
+      auth: "Bearer ingest-token",
       body: ingest,
     });
     expect(summary).toMatchObject({
@@ -286,7 +298,7 @@ describe("delivery to the dashboard", () => {
   ])(
     "a digest trigger preserves $status and duplicate=$duplicate",
     async (outcome) => {
-      const urls: string[] = [];
+      const calls: { url: string; body: unknown }[] = [];
       const result = {
         kind: "weekly",
         periodKey: "weekly:2026-09-21",
@@ -297,15 +309,28 @@ describe("delivery to the dashboard", () => {
           kind: "weekly",
           dashboardUrl: "http://alert-dashboard:7341",
           token: "t",
-          post: ({ url, responseType }) => {
-            urls.push(url);
-            expect(responseType).toBe("json");
-            return Promise.resolve(result);
+          fetchImpl: async (input, init) => {
+            const url =
+              typeof input === "string"
+                ? input
+                : input instanceof URL
+                  ? input.href
+                  : input.url;
+            calls.push({
+              url,
+              body: JSON.parse(
+                typeof init?.body === "string" ? init.body : "{}",
+              ),
+            });
+            return Response.json({ result: { data: result } });
           },
         }),
       ).resolves.toEqual(result);
-      expect(urls).toEqual([
-        "http://alert-dashboard:7341/internal/v1/digests/weekly",
+      expect(calls).toEqual([
+        {
+          url: "http://alert-dashboard:7341/trpc/ops.triggerDigest",
+          body: { kind: "weekly" },
+        },
       ]);
     },
   );
@@ -325,7 +350,7 @@ describe("delivery to the dashboard", () => {
         kind: "weekly",
         dashboardUrl: "http://alert-dashboard:7341",
         token: "t",
-        post: () => Promise.resolve(result),
+        fetchImpl: async () => Response.json({ result: { data: result } }),
       }),
     ).rejects.toThrow();
   });
@@ -342,8 +367,18 @@ describe("delivery to the dashboard", () => {
         ingest,
         dashboardUrl: "http://alert-dashboard:7341",
         token: "t",
-        post: () => Promise.reject(new Error("POST returned HTTP 503")),
+        fetchImpl: async () =>
+          Response.json(
+            {
+              error: {
+                message: "Service unavailable",
+                code: -32_603,
+                data: { code: "SERVICE_UNAVAILABLE", httpStatus: 503 },
+              },
+            },
+            { status: 503 },
+          ),
       }),
-    ).rejects.toThrow(/503/);
+    ).rejects.toThrow(/Service unavailable/);
   });
 });

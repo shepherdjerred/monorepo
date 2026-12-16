@@ -4,6 +4,7 @@ import {
   type ReportRunIngestItem,
 } from "@shepherdjerred/ops-model/reports/report-ingest.ts";
 import { resolveMailAddressesForReport } from "#config/mail.ts";
+import { createHubTrpcClient, extractTrpcHttpStatus } from "#lib/hub-client.ts";
 import { log } from "#observability/log.ts";
 import { reportHubIngestTotal } from "#observability/metrics-report.ts";
 import {
@@ -88,15 +89,6 @@ export function buildHubReportIngestItem(input: {
   });
 }
 
-async function readResponseDetail(response: Response): Promise<string> {
-  try {
-    const text = await response.text();
-    return text.slice(0, 500);
-  } catch {
-    return "";
-  }
-}
-
 export async function pushReportRunsToHub(
   items: readonly ReportRunIngestItem[],
   deps: HubReportIngestDependencies = {},
@@ -112,7 +104,24 @@ export async function pushReportRunsToHub(
 
   const fetchImpl: HubIngestFetch =
     deps.fetchImpl ?? ((url, init) => fetch(url, init));
-  const endpoint = `${config.baseUrl}/internal/v1/reports/runs`;
+  let lastHttpStatus: number | undefined;
+  const readLastHttpStatus = (): number | undefined => lastHttpStatus;
+  const hubClient = createHubTrpcClient({
+    baseUrl: config.baseUrl,
+    token: config.token,
+    timeoutMs: HUB_REPORT_INGEST_TIMEOUT_MS,
+    fetchImpl: async (target, init) => {
+      const url =
+        typeof target === "string"
+          ? target
+          : target instanceof URL
+            ? target.toString()
+            : target.url;
+      const response = await fetchImpl(url, init ?? {});
+      lastHttpStatus = response.status;
+      return response;
+    },
+  });
   let pushed = 0;
 
   for (
@@ -122,19 +131,15 @@ export async function pushReportRunsToHub(
   ) {
     const chunk = items.slice(offset, offset + HUB_REPORT_INGEST_BATCH_LIMIT);
     const batch = ReportRunIngestBatchSchema.parse({ items: chunk });
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(batch),
-      signal: AbortSignal.timeout(HUB_REPORT_INGEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      const detail = await readResponseDetail(response);
+    lastHttpStatus = undefined;
+    try {
+      await hubClient.reports.ingestRuns.mutate(batch);
+    } catch (error) {
+      const status = readLastHttpStatus() ?? extractTrpcHttpStatus(error);
+      const detail = error instanceof Error ? error.message.slice(0, 500) : "";
       throw new Error(
-        `Hub report ingest HTTP ${String(response.status)}: ${detail}`,
+        `Hub report ingest HTTP ${String(status ?? "error")}: ${detail}`,
+        { cause: error },
       );
     }
     reportHubIngestTotal.inc({ outcome: "succeeded" });

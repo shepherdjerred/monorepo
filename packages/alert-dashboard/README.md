@@ -376,29 +376,69 @@ minutes, as the collector does, so a long-running session never goes stale.
 Series charts and alert ledger pages show the fixture server's fixed sample
 data.
 
-| Route                                           | Purpose                                                                                                                                                              |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /internal/v1/alertmanager/events`         | Alertmanager v4 webhook (bearer `ALERT_DASHBOARD_WEBHOOK_TOKEN`)                                                                                                     |
-| `POST /internal/v1/ops/snapshots`               | Collector ingest `{snapshot, changes, facets?}` (bearer `OPS_INGEST_TOKEN`, 8 MiB limit); validates with `parseOpsIngest`, upserts `OpsFacet` rows & changes, prunes |
-| `POST /internal/v1/ops/ci`                      | Latest one-minute Woodpecker and Kueue sample (`OPS_INGEST_TOKEN`). Duplicate and older samples return `stored: false`.                                              |
-| `GET` and `POST /internal/v1/ops/ci/timings`    | Read and update the bounded timing history (`OPS_INGEST_TOKEN`).                                                                                                     |
-| `POST /internal/v1/digests/:kind`               | `daily` or `weekly` digest (bearer `OPS_INGEST_TOKEN`); idempotent per Los Angeles date or ISO week                                                                  |
-| `POST /internal/v1/reports/runs`                | `ReportRunIngestBatch` upsert (bearer `OPS_INGEST_TOKEN`, 8 MiB limit); persists `ReportRun` envelopes/mail and emits `changes` (`"reports"`)                        |
-| `GET /api/v1/reports/overview`                  | `/reports` KPIs and 13 recurring report/digest schedules with freshness and 30-day Pacific activity cells                                                            |
-| `GET /api/v1/reports/feed`                      | Unified filterable feed (`tab`, `scheduleId`, `mailbox`, `verdict`, `delivery`, `hasPr`, `q`, `limit`) across reports, digests, agent tasks, and incident mail       |
-| `GET /api/v1/reports/runs/:id`                  | Full `ReportEnvelopeV1` inspector payload, rendered HTML/plain-text mail, Mail receipt/skip metadata, and recent sibling runs                                        |
-| `GET /api/v1/reports/digests/:kind/:periodKey`  | Archived `DigestRun` payload and rendered email, or a live preview when `:periodKey` is the active period                                                            |
-| `GET /api/v1/reports/incidents/:id`             | Incident `EmailOutbox` metadata, linked `/alerts/:id` occurrences, and rendered HTML/plain-text email                                                                |
-| `GET /api/v1/ops/snapshot?consumer=`            | Latest snapshot with freshness applied; `503 snapshot_unavailable` before the first ingest; `consumer=web` annotates `newSignalIds`                                  |
-| `GET /api/v1/ops/facets`                        | All stored latest-only facets `{generatedAt, receivedAt, stale, facets}` with the snapshot staleness budget applied                                                  |
-| `GET /api/v1/ops/facets/:key`                   | Single facet `{key, generatedAt, receivedAt, stale, data}` for a validated `FacetKey` (`data: null` before first ingest; `400` on invalid key)                       |
-| `GET /api/v1/ops/ci`                            | Latest CI sample with source availability, freshness, and estimated finish ranges. `alert-dashboard-ci-jobs-enabled` controls dashboard visibility.                  |
-| `GET /api/v1/ops/changes`                       | Change timeline (`service`, `since`, `limit`), stored events merged with alert openings and resolutions                                                              |
-| `GET /api/v1/ops/services/:id`                  | Catalog entry, its signals, recent changes, and Grafana Explore, dashboard, and Argo CD links                                                                        |
-| `GET /api/v1/ops/series?preset=&range=&target=` | Named Prometheus preset (`src/domain/ops-series.ts`) over `24h`, `7d`, `30d`, or `90d`, optionally scoped by a validated `target` regex (`SeriesTargetSchema`)       |
-| `PUT /api/v1/ops/cursor`                        | `{consumer: "web", seenSignalIds}` for "mark all seen"                                                                                                               |
-| `GET /api/v1/ops/review?kind=`                  | The digest report for the current period, as JSON                                                                                                                    |
-| `GET /api/v1/{summary,alerts,events}`           | Alert ledger reads                                                                                                                                                   |
+### API surface (tRPC primary, REST serve-both)
+
+Hub's browser UI (`@trpc/tanstack-react-query`), `packages/toolkit` (`alerts`, `ops`, `promotion news`), and `packages/temporal` Hub publishers call Hub's typed tRPC router at `/trpc` (contract exported as `@shepherdjerred/alert-dashboard/trpc-contract`). All legacy REST endpoints stay mounted beside tRPC sharing the exact same underlying services, auth guards, and metrics until Prometheus confirms zero requests on each deprecated route.
+
+#### tRPC procedures (`/trpc`)
+
+| Namespace / Procedure                                                                                     | Kind         | Auth / guard                                     | Purpose                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `summary.get`, `alerts.list`, `alerts.byId`, `events.list`, `previews.get`, `system.status`               | query        | Tailnet read                                     | Alert ledger, Grafana alert previews, and system health                                               |
+| `events.live`, `changes`                                                                                  | subscription | Tailnet SSE (`ChangeBus`, 15 s ping)             | Shared live invalidation stream (`webhook`, `reconciliation`, `email`, `retention`, `ops`, `reports`) |
+| `retention.purge`                                                                                         | mutation     | Bearer `OPS_INGEST_TOKEN`                        | Prunes expired webhook deliveries and snapshot runs                                                   |
+| `ops.snapshot`, `ops.facets`, `ops.facet`, `ops.changes`, `ops.serviceDetail`, `ops.series`, `ops.review` | query        | Tailnet read                                     | Ops overview, latest-only facets, change timeline, service detail, Prometheus series, review          |
+| `ops.putCursor`                                                                                           | mutation     | Tailnet write (`consumer: "web"`)                | Updates the browser's "mark all seen" cursor                                                          |
+| `ops.ingestSnapshot`, `ops.triggerDigest`                                                                 | mutation     | Bearer `OPS_INGEST_TOKEN` (8 MiB body cap)       | Temporal snapshot/facet ingest and idempotent daily/weekly digest trigger                             |
+| `ci.get`                                                                                                  | query        | Tailnet read (`alert-dashboard-ci-jobs-enabled`) | Latest Woodpecker/Kueue sample and finish estimates                                                   |
+| `ci.ingestSample`, `ci.getTimings`, `ci.storeTimings`                                                     | query/mut    | Bearer `OPS_INGEST_TOKEN`                        | Temporal CI dashboard collector sample and timing history sync                                        |
+| `reports.overview`, `reports.feed`, `reports.runById`, `reports.digestByPeriod`, `reports.incidentById`   | query        | Tailnet read                                     | `/reports` overview, unified feed, and run/digest/incident-mail inspectors                            |
+| `reports.ingestRuns`                                                                                      | mutation     | Bearer `OPS_INGEST_TOKEN` (8 MiB body cap)       | Temporal report run batch upsert                                                                      |
+| `investigate.metrics`, `investigate.logs`, `investigate.traces`, `investigate.traceById`                  | query        | Operator verification + shared 6-slot semaphore  | Interactive PromQL, LogQL, and Tempo TraceQL queries                                                  |
+| `promotion.overview`, `promotion.history`, `promotion.redditPosts`                                        | query        | Tailnet read (forwarded with `OPS_INGEST_TOKEN`) | The Storm promotion overview, history, and Reddit outreach post decisions                             |
+| `promotion.newsDraft`, `promotion.newsReview`                                                             | query/mut    | Operator verification (24 KB cap on review)      | Private Storm news draft read and operator review actions                                             |
+| `search.query`, `search.railStatus`                                                                       | query        | Tailnet read                                     | Federated Hub command-palette search and shell rail status                                            |
+
+#### Remaining HTTP / REST routes and deletion gate
+
+Every HTTP request records `alert_dashboard_http_request_duration_seconds{method,route,status}` (with bounded Hono route templates) and every tRPC call records `alert_dashboard_trpc_requests_total{procedure,type,result}`. Before deleting any **Serve-both (deprecated)** route below, verify its deletion gate reads zero over a full scrape/schedule window (at least 7 days):
+
+```promql
+sum by (method, route) (
+  increase(alert_dashboard_http_request_duration_seconds_count{route=~"/api/v1/.*|/internal/v1/.*"}[7d])
+)
+```
+
+| Route                                                                 | Lifecycle status                        | tRPC replacement / reason kept                                                                                                  |
+| --------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /healthz`, `GET /readyz`, `GET /readyz/:id`, `GET /metrics`      | **Keep (fixed outside protocol)**       | Kubernetes liveness/readiness probes and Prometheus scrape                                                                      |
+| `POST /internal/v1/alertmanager/events`                               | **Keep (fixed outside protocol)**       | Alertmanager v4 webhook (bearer `ALERT_DASHBOARD_WEBHOOK_TOKEN`)                                                                |
+| `POST /api/theme`                                                     | **Keep (fixed cross-console protocol)** | Shared cross-console server theme cookie                                                                                        |
+| `GET /api/v1/search`, `GET /api/v1/rail-status`                       | **Keep (cross-console Option A CORS)**  | Served with `tailnetReadOnlyCors` for standalone consoles' Option A shell (`search.query` / `search.railStatus` for Hub itself) |
+| `GET /api/v1/promotion/evidence/:hash`                                | **Keep (binary/file download)**         | Sandboxed evidence file link opened directly by the browser                                                                     |
+| `POST /internal/v1/retention/purge`                                   | **Serve-both (delete at 0 reqs)**       | Replaced by `retention.purge`; gate on `route="/internal/v1/retention/purge"`                                                   |
+| `POST /internal/v1/ops/snapshots`                                     | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.ingestSnapshot`; gate on `route="/internal/v1/ops/snapshots"`                                                  |
+| `POST /internal/v1/ops/ci`                                            | **Serve-both (delete at 0 reqs)**       | Replaced by `ci.ingestSample`; gate on `route="/internal/v1/ops/ci"`                                                            |
+| `GET` & `POST /internal/v1/ops/ci/timings`                            | **Serve-both (delete at 0 reqs)**       | Replaced by `ci.getTimings` / `ci.storeTimings`; gate on `route="/internal/v1/ops/ci/timings"`                                  |
+| `POST /internal/v1/digests/:kind`                                     | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.triggerDigest`; gate on `route="/internal/v1/digests/:kind"`                                                   |
+| `POST /internal/v1/reports/runs`                                      | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.ingestRuns`; gate on `route="/internal/v1/reports/runs"`                                                   |
+| `GET /api/v1/reports/overview`                                        | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.overview`; gate on `route="/api/v1/reports/overview"`                                                      |
+| `GET /api/v1/reports/feed`                                            | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.feed`; gate on `route="/api/v1/reports/feed"`                                                              |
+| `GET /api/v1/reports/runs/:id`                                        | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.runById`; gate on `route="/api/v1/reports/runs/:id"`                                                       |
+| `GET /api/v1/reports/digests/:kind/:periodKey`                        | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.digestByPeriod`; gate on `route="/api/v1/reports/digests/:kind/:periodKey"`                                |
+| `GET /api/v1/reports/incidents/:id`                                   | **Serve-both (delete at 0 reqs)**       | Replaced by `reports.incidentById`; gate on `route="/api/v1/reports/incidents/:id"`                                             |
+| `GET /api/v1/ops/snapshot`                                            | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.snapshot`; gate on `route="/api/v1/ops/snapshot"`                                                              |
+| `GET /api/v1/ops/facets`                                              | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.facets`; gate on `route="/api/v1/ops/facets"`                                                                  |
+| `GET /api/v1/ops/facets/:key`                                         | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.facet`; gate on `route="/api/v1/ops/facets/:key"`                                                              |
+| `GET /api/v1/ops/ci`                                                  | **Serve-both (delete at 0 reqs)**       | Replaced by `ci.get`; gate on `route="/api/v1/ops/ci"`                                                                          |
+| `GET /api/v1/ops/changes`                                             | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.changes`; gate on `route="/api/v1/ops/changes"`                                                                |
+| `GET /api/v1/ops/services/:id`                                        | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.serviceDetail`; gate on `route="/api/v1/ops/services/:id"`                                                     |
+| `GET /api/v1/ops/series`                                              | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.series`; gate on `route="/api/v1/ops/series"`                                                                  |
+| `PUT /api/v1/ops/cursor`                                              | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.putCursor`; gate on `route="/api/v1/ops/cursor"`                                                               |
+| `GET /api/v1/ops/review`                                              | **Serve-both (delete at 0 reqs)**       | Replaced by `ops.review`; gate on `route="/api/v1/ops/review"`                                                                  |
+| `GET /api/v1/{summary,alerts,alerts/:id,events}`                      | **Serve-both (delete at 0 reqs)**       | Replaced by `summary.get`, `alerts.{list,byId}`, `events.list`; gate on each `route="/api/v1/..."`                              |
+| `GET /api/v1/investigate/{metrics,logs,traces,traces/:traceId}`       | **Serve-both (delete at 0 reqs)**       | Replaced by `investigate.{metrics,logs,traces,traceById}`; gate on each `route="/api/v1/investigate/..."`                       |
+| `GET/POST /api/v1/promotion`, `/api/v1/promotion/*` (except evidence) | **Serve-both (delete at 0 reqs)**       | Replaced by `promotion.{overview,history,redditPosts,newsDraft,newsReview}`; gate on `route="/api/v1/promotion*"`               |
 
 Snapshot retention runs inside ingest, not on a timer: the latest snapshot is
 kept, plus the earliest sample in each UTC hour for
@@ -411,6 +451,8 @@ cache hydrated from SQLite on demand. `PrometheusSeries`
 6-concurrency abort-aware semaphore, singleflight deduplication across
 concurrent subscribers (aborting upstream only when all subscribers abort), and
 a 30-second TTL cache (up to 256 entries). `/metrics` adds
+`alert_dashboard_http_request_duration_seconds{method,route,status}`,
+`alert_dashboard_trpc_requests_total{procedure,type,result}`,
 `alert_dashboard_ops_ingest_total{result}`,
 `alert_dashboard_ops_last_ingest_timestamp_seconds`,
 `alert_dashboard_ops_digest_total{kind,result}`, and the shared
