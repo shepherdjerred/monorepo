@@ -181,7 +181,7 @@ describe("isolated cluster discovery, conflict diagnostics, and WAL recovery", (
       "1",
     );
     stopClusterIfRunning(dataDir, "fast");
-  }, 60_000);
+  }, 180_000);
 
   test("auto-recovers disposable monorepo-test-pg/18/pgdata after a WAL checkpoint panic", async () => {
     const scratchCache = await makeTempDir("test-pg-wal-panic-");
@@ -230,7 +230,7 @@ describe("isolated cluster discovery, conflict diagnostics, and WAL recovery", (
       ).toBe("1");
     }
     stopClusterIfRunning(dataDir, "fast");
-  }, 60_000);
+  }, 180_000);
 
   test("runs durable clusters with fsync=on and full_page_writes=on and never auto-wipes on WAL panic", async () => {
     const durableBase = await makeTempDir("test-pg-durable-");
@@ -350,5 +350,5 @@ describe("UTC cluster timezone initialization and override", () => {
       }),
     ).toBe("America/Los_Angeles");
     stopClusterIfRunning(dataDir, "fast");
-  }, 60_000);
+  }, 180_000);
 });

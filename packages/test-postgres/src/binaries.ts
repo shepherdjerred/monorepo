@@ -26,23 +26,29 @@ export function sanitizedEnv(
   return result;
 }
 
+export type SyncStdio = "pipe" | "ignore";
+
 export function runCommandSync(
   argv: readonly string[],
   options?: {
     readonly cwd?: string | undefined;
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly stdin?: SyncStdio | undefined;
+    readonly stdout?: SyncStdio | undefined;
+    readonly stderr?: SyncStdio | undefined;
   },
 ): RunResult {
   const result = Bun.spawnSync([...argv], {
     ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
     env: sanitizedEnv(options?.env),
-    stdout: "pipe",
-    stderr: "pipe",
+    ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),
+    stdout: options?.stdout ?? "pipe",
+    stderr: options?.stderr ?? "pipe",
   });
   return {
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout === undefined ? "" : result.stdout.toString(),
+    stderr: result.stderr === undefined ? "" : result.stderr.toString(),
   };
 }
 

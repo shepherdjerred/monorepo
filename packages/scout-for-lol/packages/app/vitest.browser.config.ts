@@ -7,5 +7,9 @@ import packageJson from "./package.json" with { type: "json" };
 export default scoutBrowserTestConfig({
   packageName: packageJson.name,
   plugins: [tailwindcss(), scoutAssetsPlugin()],
-  provider: playwright(),
+  provider: playwright({
+    launchOptions: {
+      args: ["--disable-dev-shm-usage"],
+    },
+  }),
 });

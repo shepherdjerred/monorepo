@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   discoverPostgresBinDir,
+  joinForPlatform,
   POSTGRES_MAJOR,
   postgresBinaryPath,
   runCommandSync,
@@ -84,13 +85,12 @@ function defaultNonRootDataRoots(
     platform === "win32" ? trimmedEnv(env, "LOCALAPPDATA") : undefined;
 
   const candidates: string[] = [];
+  const join = (...parts: string[]) => joinForPlatform(platform, ...parts);
   if (winAppData !== undefined) {
-    candidates.push(path.join(winAppData, DISPOSABLE_TEST_PG_DIR_NAME, major));
+    candidates.push(join(winAppData, DISPOSABLE_TEST_PG_DIR_NAME, major));
   }
   if (home !== undefined) {
-    candidates.push(
-      path.join(home, ".cache", DISPOSABLE_TEST_PG_DIR_NAME, major),
-    );
+    candidates.push(join(home, ".cache", DISPOSABLE_TEST_PG_DIR_NAME, major));
   }
   if (candidates.length === 0) {
     throw new Error(
