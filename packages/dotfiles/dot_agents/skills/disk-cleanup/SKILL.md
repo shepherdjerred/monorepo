@@ -30,22 +30,26 @@ from warm caches or user data.
 2. **Protect live work transitively:** Never remove a checkout owned by an open
    Herdr space (check **both** `mac-current` and `desktop` UIs), a live `hc`
    terminal or foreground CWD, a transitive Claude Code / Codex / Antigravity
-   subagent or team, a live non-watcher OS/WSL process, an open PR branch, a
-   Git lock, a Herdr pool slot (`.herdr/worktrees/.pool/*`), an active Tend
-   lease, or an open Tracker Forum notice. If the Central Agent Registry is
-   unreachable (e.g. HTTP 502) or paginated/incomplete, **hold** ambiguous
-   worktrees instead of assuming unowned.
+   subagent or team, a live non-watcher OS/WSL process, a running
+   Docker/OrbStack container bind mount, an open PR branch, a Git lock, a Herdr
+   pool slot (`.herdr/worktrees/.pool/*`), an active Tend lease, or an open
+   Tracker Forum notice. If the Central Agent Registry is unreachable (e.g.
+   HTTP 502) or paginated/incomplete, **hold** ambiguous worktrees instead of
+   assuming unowned.
 3. **Zero data loss:** Preserve named branches in `.git` and verify every
    removed branch ref still resolves to its original SHA. Before removing any
    dirty or unmerged-detached worktree or standalone clone, create and verify a
    lossless rescue commit under `refs/rescue/cleanup-YYYYMMDD/*` in the main
-   repository (or back up modified files to
-   `~/.local/state/disk-cleanup-patches/` when a `--shared` clone's alternate
-   is missing).
+   repository (capturing any multi-entry `git stash list` entries in order, or
+   backing up modified files to `~/.local/state/disk-cleanup-patches/` when a
+   `--shared` clone's alternate is missing). Before deleting archived packs
+   during archive compaction, verify compact `git bundle` restores against the
+   canonical repository and leave any failed shallow archive intact.
 4. **Separate pure bloat from warm caches and user data:** Never delete
    installed games (Steam, Riot, XboxGames, `~/Games`), `LarpCity\cache` and
-   `~/Git/larp` on Windows, Docker build-cache volumes, or warm tool/package/shader
-   caches (`~/.bun`, `mise`, `uv`, `pip`, `.gradle`, `.rustup`, `.nuget`,
+   `~/Git/larp` on Windows, macOS Aerial Wallpapers when `Shuffle All Aerials`
+   is active, Docker build-cache volumes, or warm tool/package/shader caches
+   (`~/.bun`, `mise`, `uv`, `pip`, `.gradle`, `.rustup`, `.nuget`,
    `.terraform.d`, `NVIDIA\DXCache`, Homebrew) without explicit user approval.
    Present opt-in candidates as a lettered menu (`A`, `B`, `C`...) with exact
    sizes and trade-offs.
@@ -94,10 +98,13 @@ candidates:
   CWD `~` prefix-match worktrees under `~`, and do **not** let `~/git/monorepo`
   auto-protect unrelated nested `.claude/worktrees/*`.
 - **External holds & cross-checks:** Open GitHub PRs (`gh pr list --state
-  open`), active `toolkit tend lease list --json`, open Tracker Forum notices,
+  open`), running container bind mounts (`docker inspect` `.Mounts[].Source`),
+  active `toolkit tend lease list --json`, open Tracker Forum notices,
   Git-locked worktrees, and `toolkit tend worktrees --verbose --json` (note
   that `tend` holds worktrees `<3d` old and does not see standalone clones in
-  `~/.cache` or Temp).
+  `~/.cache` or Temp; use `--worktree-min-age 0s` for wider dry runs and
+  temporary `toolkit tend lease` entries to exclude kept paths, releasing
+  temporary leases afterward).
 - **Resolved-incident `hc` orphans:** Check `incident-inc-*` worktrees held
   only by idle `brim`/`muse` terminals against live `toolkit incident check
   --json` (exit code `10` means open incidents exist). Never kill terminals
@@ -112,10 +119,10 @@ branch tips outside `origin/main` ancestry:
   worktrees (it walks `node_modules` and hangs). Use
   `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1` plus
   a shallow root `os.scandir` check for sensitive local files (`.env*`
-  excluding `.env.example`, `*.sqlite*`, `*.db`, `*.pem`, `*.key`, `*.p12`,
-  `*.dump`, `*.sql`, archives); reserve `--ignored=matching` for single-tree
-  checks. Use `max(tend_age, dir_mtime)` for effective age and hold `<24h`
-  checkouts unless explicitly authorized.
+  excluding `.env.example`, `*.tfstate*`, `*.sqlite*`, `*.db`, `*.pem`,
+  `*.key`, `*.p12`, `*.dump`, `*.sql`, archives); reserve `--ignored=matching`
+  for single-tree checks. Use `max(tend_age, dir_mtime)` for effective age and
+  hold `<24h` checkouts unless explicitly authorized.
 
 | Category | Verification | Safe Action |
 | --- | --- | --- |
@@ -135,6 +142,7 @@ before mutations and resolve it afterward.
   worktrees (detached/merged/closed with preserved branches), stale worktree
   metadata (`git worktree prune`), unregistered merged-PR clones, verified
   merged-PR Temp clones and Git bundles (`gh pr view` confirms `MERGED`),
+  idle `$TMPDIR/media-file-activity-*` fixtures (after checking open handles),
   verified `origin/main` TARs, and `.dmp` crash dumps (keeping adjacent `.txt`
   reports).
 - **Ask before touching (lettered menu `A`, `B`, `C`...):** Dirty/unmerged

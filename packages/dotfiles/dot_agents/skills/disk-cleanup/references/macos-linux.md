@@ -103,7 +103,19 @@ Combine all of the following before treating any checkout as unused:
 5. **External holds:**
    - Open PR branches:
      `gh pr list --repo shepherdjerred/monorepo --state open --limit 1000 --json headRefName,number`
-   - Active Tend leases: `toolkit tend lease list --json`
+   - Running container bind mounts (a container can mount a worktree with no
+     local shell CWD inside it):
+
+     ```bash
+     for cid in $(docker --context orbstack ps -q); do
+       docker --context orbstack inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$cid"
+     done
+     ```
+
+   - Active Tend leases: `toolkit tend lease list --json` (when using
+     `toolkit tend worktrees --worktree-min-age 0s` for wider dry runs, protect
+     paths outside the approved sweep with temporary `toolkit tend lease`
+     entries and release them afterward).
    - Open Forum notices: `toolkit forum list --limit 100 --json` (extract paths
      referenced in open `kind == "notice"` threads).
    - Git-locked worktrees (`locked` attribute in `git worktree list --porcelain -z`).
@@ -140,7 +152,9 @@ and remove the worktree with the standard rescue check.
 - Use `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1`
   for tracked/untracked state, and a shallow Python `os.scandir` check at the
   worktree root for sensitive local data (`.env*` excluding `.env.example`,
-  `*.sqlite*`, `*.db`, `*.pem`, `*.key`, `*.p12`, `*.dump`, `*.sql`, archives).
+  `*.tfstate*`, `*.sqlite*`, `*.db`, `*.pem`, `*.key`, `*.p12`, `*.dump`,
+  `*.sql`, archives). Local Terraform/OpenTofu state (`terraform.tfstate*`) is
+  irreplaceable and must hold the checkout.
 - Check squash-merged and closed PRs with
   `gh pr list --state all --head <branch> --json number,state,mergedAt` so
   squash-merged branches are not misclassified as unmerged.
@@ -200,6 +214,18 @@ object directory was already removed, skip automatic deletion during the bulk
 pass; on explicit follow-up approval, copy modified files into
 `~/.local/state/disk-cleanup-patches/<slug>/` before removing the directory.
 
+### Multi-Entry Stashes & Old Cleanup Archive Compaction
+
+- Before removing a standalone clone (e.g. Renovate checkouts) or compacting
+  prior `~/.local/state/worktree-cleanup/*` archives, inspect `git stash list`
+  and preserve every stash entry in order alongside branch tips.
+- Compact large archived Git pack stores into verified bundles against
+  `~/git/monorepo` (`git bundle verify` and confirm unique objects restore
+  before removing redundant packs). Leave any shallow archive intact if
+  recovery verification fails.
+- Record removed paths, rescue refs, and verified bundles in a run manifest
+  under `~/.local/state/worktree-cleanup/<run-id>/manifest.json`.
+
 ## 5. Safe Cache & Platform Trims (Opt-In)
 
 ### OrbStack Docker (Preserve Warm Build Volumes & Experimental Builders)
@@ -219,24 +245,40 @@ docker --context orbstack image prune --force
 docker --context orbstack buildx prune --builder orbstack --max-used-space 25000000000 --force
 ```
 
-### Turborepo `.turbo/cache` Oldest-First Cap
+### Turborepo `.turbo/cache` Eviction & Remote Cache
 
-Turborepo's `TURBO_CACHE_MAX_SIZE` evicts in a background thread that stops as
-soon as `turbo run` exits, so a 1–2s single-package task evicts only a small
-slice of a 100+ GiB cache. For a reliable one-time cap (e.g. 30 GB):
+Root `turbo.json` configures native local eviction (`cacheMaxAge: "14d"`,
+`cacheMaxSize: "15GB"`), and developer shells (`macbook`, `karpathy`,
+`desktop`) route Turborepo through `toolkit turbo` (`TURBO_BINARY_PATH`) with
+read-only remote cache (`ci-cache.tailnet-1a49.ts.net`,
+`TURBO_CACHE=local:rw,remote:r`, 8 s timeout), so local `.turbo/cache` entries
+are safely refetchable from CI.
 
-- Group files in `.turbo/cache` by leading hash prefix (`<hash>.tar.zst`,
-  `<hash>-meta.json`, `<hash>-manifest.json`).
-- Sort complete groups by newest `mtime` ascending (oldest first).
-- Unlink complete groups until remaining bytes `<= 30_000_000_000`, skipping
-  any group modified in the last 10 minutes so active runs are never disturbed.
+- **Native eviction caveat:** Turborepo's evictor runs in a background thread
+  during `local:rw` writes and exits as soon as `turbo run` completes. A
+  multi-second `local:rw` task (e.g. `typecheck`/`lint`) auto-evicts a 100+ GiB
+  cache down to `15 GB`, whereas `--cache=remote:r` (no local writes) or
+  sub-second `FULL TURBO` hits do not complete eviction.
+- **Manual oldest-first fallback:** Check `du -sh .turbo/cache` first. If the
+  cache is still oversized (older checkout or no recent `local:rw` build), cap
+  it directly to `15 GB` (`15_000_000_000` bytes) to match `turbo.json`:
+  - Group files in `.turbo/cache` by leading hash prefix (`<hash>.tar.zst`,
+    `<hash>-meta.json`, `<hash>-manifest.json`).
+  - Sort complete groups by newest `mtime` ascending (oldest first).
+  - Unlink complete groups until remaining bytes `<= 15_000_000_000`, skipping
+    any group modified in the last 10 minutes so active runs are never
+    disturbed.
 
 ### Other macOS / Linux Surfaces
 
 | Surface | Inspection | Safe Handling |
 | --- | --- | --- |
 | APFS local Time Machine snapshots | `tmutil listlocalsnapshots /` | Ask before thinning (`tmutil thinlocalsnapshots / ...`) |
-| Xcode DerivedData & Simulators | `dust -d 2 ~/Library/Developer` | `DerivedData` and `xcrun simctl delete unavailable` are rebuildable; ask before removing active runtimes |
+| Xcode DerivedData & retired Simulators | `dust -d 2 ~/Library/Developer` and `xcrun simctl list devices -j` | `DerivedData` and `xcrun simctl delete unavailable` are rebuildable; also audit per-UDID `du -sh ~/Library/Developer/CoreSimulator/Devices/*` for retired project test devices (e.g. old `Facet Live Sync` simulators still marked "available" holding 30+ GiB of file-private APFS blocks), verify `Shutdown` + idle, and remove by exact UDID while keeping standard devices and iOS runtimes |
+| Orphaned Chrome / Canary code-signing clones | `dust -d 2 ~/Library/Caches` / `CodeSignClone` | APFS-shared copies can show 80+ GiB nominal in `dust` with smaller per-file private allocation; check Chrome/Canary processes and `lsof` before removing orphaned signing copies, preserving browser profiles and `.app` bundles |
+| Idle temp media fixtures & nested e2e clones | `dust -d 1 "${TMPDIR%/}"` (`media-file-activity-*`) and worktree `.turbo`/e2e scratch dirs | Fast zero-risk headroom after confirming no open file handles via `lsof` |
+| macOS Aerial Wallpapers | `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` | Check whether `Shuffle All Aerials` is enabled before flagging ~20 GiB of aerial videos as unused bloat |
+| Retained inactive worktrees (APFS dedup) | `toolkit tend` APFS dedup preview | Deduplicate shared blocks on worktrees that must stay on disk |
 | Homebrew old kegs & downloads | `brew cleanup -n` | Keep warm caches unless low; `brew cleanup --prune=14` removes old versions only |
 | Finished Antigravity scratch dirs | `dust -d 1 -n 15 ~/.gemini/antigravity-cli/brain` | Check `transcript.jsonl` mtime; ask before removing non-trivial outputs |
 
