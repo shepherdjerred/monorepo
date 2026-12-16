@@ -186,4 +186,29 @@ final class HistoricalLiftProtectionTest {
         .isFalse();
     assertThat(PaperProtection.serverSpawnLift(new Land.Wilderness())).isFalse();
   }
+
+  @Test
+  void spawnProfessionAccessExcludesPlotsClaimsAndRestoration() {
+    var shop = (Land.HeritageLand) land(ParcelKind.PERMANENT_SHOP, ProtectedParcel.Phase.ACTIVE);
+    var site = shop.site();
+    var spawn = site.asRegion();
+    assertThat(PaperProtection.serverSpawnResourceLand(new Land.Wilderness())).isFalse();
+    assertThat(PaperProtection.serverSpawnResourceLand(shop)).isFalse();
+    assertThat(
+            PaperProtection.serverSpawnResourceLand(
+                new Land.HeritageLand(site, Set.of(), new Land.WorkLand(spawn))))
+        .isFalse();
+    assertThat(
+            PaperProtection.serverSpawnResourceLand(
+                new Land.HeritageLand(site, Set.of(OWNER), new Land.Wilderness())))
+        .isFalse();
+    assertThat(
+            PaperProtection.serverSpawnResourceLand(
+                new Land.HeritageLand(site, Set.of(), new Land.Wilderness())))
+        .isTrue();
+    assertThat(
+            PaperProtection.serverSpawnResourceLand(
+                new Land.HeritageLand(site, Set.of(), new Land.RegionLand(spawn))))
+        .isTrue();
+  }
 }

@@ -1,0 +1,67 @@
+# Cosmetic equipment belongs to each named NPC and never drops as loot.
+outfits:
+  town-watch:
+    npcs:
+      [
+        market-guard,
+        tavern-guard,
+        windmill-guard,
+        north-guard,
+        southeast-guard,
+        gate-guard,
+        shop-guard,
+        harbor-guard,
+        east-guard,
+        west-guard,
+      ]
+    items:
+      { HAND: IRON_SWORD, CHEST: CHAINMAIL_CHESTPLATE, FEET: LEATHER_BOOTS }
+  outriders:
+    npcs: [shop-outrider, west-outrider, east-outrider]
+    items:
+      {
+        HAND: IRON_SWORD,
+        HEAD: LEATHER_HELMET,
+        CHEST: CHAINMAIL_CHESTPLATE,
+        LEGS: CHAINMAIL_LEGGINGS,
+        FEET: IRON_BOOTS,
+      }
+  captain:
+    npcs: [guard-captain]
+    items:
+      {
+        HAND: IRON_SWORD,
+        CHEST: IRON_CHESTPLATE,
+        LEGS: CHAINMAIL_LEGGINGS,
+        FEET: CHAINMAIL_BOOTS,
+      }
+  field-workers:
+    npcs: [hale, martha]
+    items: { HAND: IRON_HOE }
+  woodcutters:
+    npcs: [bryn, rowan]
+    items: { HAND: IRON_AXE }
+  mine-workers:
+    npcs: [cole, dorran]
+    items: { HAND: IRON_PICKAXE, OFF_HAND: LANTERN }
+  smith:
+    npcs: [thomas]
+    items: { HAND: LANTERN, FEET: LEATHER_BOOTS }
+  fisherman:
+    npcs: [finn]
+    items: { HAND: FISHING_ROD }
+  baker:
+    npcs: [malachi]
+    items: { HAND: BREAD }
+  innkeeper:
+    npcs: [nat]
+    items: { HAND: HONEY_BOTTLE }
+  errand-runner:
+    npcs: [pip]
+    items: { HAND: BOOK }
+  harbor-master:
+    npcs: [corvin]
+    items: { HAND: SPYGLASS }
+pets:
+  nat: CAT
+  rowan: DOG

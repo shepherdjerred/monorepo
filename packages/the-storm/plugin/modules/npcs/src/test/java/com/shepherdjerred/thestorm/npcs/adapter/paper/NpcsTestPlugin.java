@@ -154,7 +154,8 @@ public class NpcsTestPlugin extends JavaPlugin {
                 () -> source(data),
                 Runnable::run,
                 new MemoryState(),
-                ambience),
+                ambience,
+                java.util.Optional.empty()),
             new NpcsPaper.Hooks(new Tickets(), new Presenter(), testBodies));
   }
 

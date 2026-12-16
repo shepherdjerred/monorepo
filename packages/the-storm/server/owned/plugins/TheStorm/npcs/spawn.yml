@@ -197,15 +197,21 @@ schedules:
   east-guard:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home east-road-west home east-road-east
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home east-road-east
   west-guard:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home west-road-east home west-road-south
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home west-road-south
 
 # Conversations. A node has either `next: <node>` (a Continue button) and no
 # options, or `next: none` and up to six options. An option's `then` is

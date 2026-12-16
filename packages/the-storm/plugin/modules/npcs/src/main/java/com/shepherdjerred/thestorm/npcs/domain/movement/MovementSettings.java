@@ -11,6 +11,8 @@ package com.shepherdjerred.thestorm.npcs.domain.movement;
  * @param dwellMinTicks the shortest pause between wander or patrol legs, also used for blocked
  *     trips
  * @param dwellMaxTicks the longest pause between wander or patrol legs
+ * @param guardPatrolDwellMinTicks the shortest pause at a watch stop
+ * @param guardPatrolDwellMaxTicks the longest pause at a watch stop
  */
 public record MovementSettings(
     double speed,
@@ -19,7 +21,9 @@ public record MovementSettings(
     int pathAttempts,
     int maxReplans,
     int dwellMinTicks,
-    int dwellMaxTicks) {
+    int dwellMaxTicks,
+    int guardPatrolDwellMinTicks,
+    int guardPatrolDwellMaxTicks) {
 
   /** The fastest step that still reads as walking. */
   public static final double MAX_SPEED = 0.2;
@@ -44,6 +48,10 @@ public record MovementSettings(
     if (dwellMinTicks < 0 || dwellMaxTicks < dwellMinTicks) {
       throw new IllegalArgumentException(
           "need 0 <= dwellMinTicks <= dwellMaxTicks: " + dwellMinTicks + ", " + dwellMaxTicks);
+    }
+    if (guardPatrolDwellMinTicks < 1 || guardPatrolDwellMaxTicks < guardPatrolDwellMinTicks) {
+      throw new IllegalArgumentException(
+          "need 1 <= guardPatrolDwellMinTicks <= guardPatrolDwellMaxTicks");
     }
   }
 }

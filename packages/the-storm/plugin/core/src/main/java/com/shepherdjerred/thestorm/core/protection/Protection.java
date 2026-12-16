@@ -51,6 +51,11 @@ public interface Protection {
     return false;
   }
 
+  /** Whether an exact, surveyed NPC resource block can be worked on public Spawn heritage land. */
+  default boolean mayWorkSpawnResource(Location location) {
+    return false;
+  }
+
   /** Trusted, exact-catalog shop restoration only; does not grant any player access. */
   default boolean mayRestoreHistoricalShop(Location location) {
     return false;

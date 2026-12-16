@@ -313,69 +313,102 @@ schedules:
   market-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home market-nw market-ne market-se
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home market-se market-ne market-nw market
   tavern-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home tavern-mid tavern-butcher tavern-mid home tavern-south
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home tavern-mid tavern-butcher tavern-mid
   windmill-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home windmill-west home windmill-east
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home windmill-east
   north-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
+        activity: patrol home north-south home north-bridge-s
+      - from: "18:00"
+        to: "06:00"
         activity: patrol home north-south home north-bridge-s north-bridge-mid north-bridge-s
   southeast-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home se-plaza-edge home se-windmill-approach
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home se-windmill-approach
   gate-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home gate-road-south home gate-road-west
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home gate-road-west tavern-south gate-road-west home gate-road-south
   shop-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home shop-ave-far-n home shop-ave-south
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home shop-ave-south
   harbor-watch:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home harbor-east home harbor-west
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home harbor-east north-bridge-s harbor-east home harbor-west
   shop-perimeter:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home shop-n-mid shop-ne shop-e-mid1 shop-e-mid2 shop-se shop-s-mid shop-s-jct shop-c-s shop-c-n home shop-nw-1 shop-nw-2 shop-nw-bridge shop-nw-2 shop-nw-1
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home shop-nw-1 shop-nw-2 shop-nw-bridge shop-nw-2 shop-nw-1 home shop-c-n shop-c-s shop-s-jct shop-s-mid shop-se shop-e-mid2 shop-e-mid1 shop-ne shop-n-mid
   west-perimeter:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home wp-north home wp-mid-s wp-sw-bend wp-s-west wp-s-mid wp-s-east wp-s-mid wp-s-west wp-sw-bend wp-mid-s
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home wp-mid-s wp-sw-bend wp-s-west wp-s-mid wp-s-east wp-s-mid wp-s-west wp-sw-bend wp-mid-s
   east-causeway:
     shelter: none
     slots:
-      - from: "00:00"
-        to: "00:00"
+      - from: "06:00"
+        to: "18:00"
         activity: patrol home ec-bridge-mid ec-colosseum-end ec-bridge-mid home ec-shop-bridge ec-shop-south ec-shop-bridge home ec-watch-west
+      - from: "18:00"
+        to: "06:00"
+        activity: patrol home ec-watch-west home ec-shop-bridge ec-shop-south ec-shop-bridge home ec-bridge-mid ec-colosseum-end ec-bridge-mid
 
 dialogues:
   town-watch:

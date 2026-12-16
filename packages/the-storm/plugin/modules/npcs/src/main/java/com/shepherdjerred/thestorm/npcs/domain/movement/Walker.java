@@ -23,13 +23,20 @@ public record Walker(Intent intent, int stop, Phase phase) {
     record Planning(Vec3 target, long deadline, double startDistance, int replans)
         implements Phase {}
 
+    /** Resting somewhere short of a blocked patrol stop before moving on to the next stop. */
+    record Blocked(long until) implements Phase {}
+
     /**
      * Following a real path. The initial distance determines whether a short path made progress.
      */
     record Following(Vec3 target, double startDistance, int replans) implements Phase {}
 
     /** Waiting in place before another attempt at the same destination. */
-    record Retrying(Vec3 target, long at) implements Phase {}
+    record Retrying(Vec3 target, long at, int attempt) implements Phase {
+      Retrying(Vec3 target, long at) {
+        this(target, at, 0);
+      }
+    }
   }
 
   /** The destination the navigator should find a path to, while one is wanted. */
@@ -37,7 +44,7 @@ public record Walker(Intent intent, int stop, Phase phase) {
     return switch (phase) {
       case Phase.Planning(var target, var _, var _, var _) -> Optional.of(target);
       case Phase.Following(var target, var _, var _) -> Optional.of(target);
-      case Phase.Resting _, Phase.Retrying _ -> Optional.empty();
+      case Phase.Resting _, Phase.Blocked _, Phase.Retrying _ -> Optional.empty();
     };
   }
 

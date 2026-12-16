@@ -277,6 +277,7 @@ test("the West Outrider walks its first patrol leg while mounted", async ({
   try {
     await rcon.command("fill -63 68 -4 -57 68 31 minecraft:stone");
     await rcon.command("fill -63 69 -4 -57 74 31 minecraft:air");
+    await rcon.command("time set 1000");
     // Earlier players can advance the patrol. Begin with the scheduled dawn return at home.
     expect(
       await rcon.command(`damage ${rider} 100 minecraft:generic`),
