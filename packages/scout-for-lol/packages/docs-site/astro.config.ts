@@ -202,6 +202,8 @@ export default defineConfig({
     },
     plugins: [scoutAssetsPlugin()],
     server: {
+      // The browser audit needs a stable page during keyboard and visual checks.
+      ...(env.CI === "true" ? { hmr: false } : {}),
       proxy: {
         "/trpc": {
           target: env.PUBLIC_APP_ORIGIN ?? "http://localhost:5180",

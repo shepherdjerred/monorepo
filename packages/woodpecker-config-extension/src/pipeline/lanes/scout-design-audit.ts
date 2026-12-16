@@ -20,7 +20,7 @@ import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
  *   surface: the golden routes of that surface on the desktop and mobile
  *   Chromium viewports, checked against the committed goldens and never
  *   updating them. A change to the shared design system or to the audit
- *   itself selects every surface.
+ *   itself or their session backend selects every surface.
  *
  * The audit boots its own servers (`scripts/run-ci.ts`) and needs no secrets
  * beyond the install token, so the browser lane's Turbo cache and artifact
@@ -58,7 +58,7 @@ export function designAuditCommands(
     ([name, value]) => `${name}=${value}`,
   );
   return [
-    // Postgres scope: the seeded app boots a local PostgreSQL cluster.
+    // The seeded session backend boots a local PostgreSQL cluster.
     "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
     `bash ${AUDIT_PACKAGE}/scripts/prepare-ci.sh`,
     // Playwright configs use CI=true for the JUnit reporter and one worker;
@@ -90,8 +90,13 @@ const SHARED_INPUTS = [
   "ci/scripts/toolchain.sh",
   "scripts/ci/namespace-playwright-reports.ts",
   "scripts/ci/write-ci-report-index.ts",
+  `${SCOUT}/packages/backend/**`,
   `${SCOUT}/packages/data/**`,
   `${SCOUT}/packages/design-system/**`,
+  `${SCOUT}/packages/domain/**`,
+  `${SCOUT}/packages/report/**`,
+  `${SCOUT}/packages/temporal/**`,
+  `${SCOUT}/scripts/dev/**`,
   `${AUDIT_PACKAGE}/**`,
   `${SCOUT}/package.json`,
   `${SCOUT}/tsconfig.base.json`,
@@ -103,7 +108,6 @@ const SURFACES = [
     label: "Scout design audit (public site)",
     inputs: [
       `${SCOUT}/packages/frontend/**`,
-      `${SCOUT}/packages/report/**`,
       "packages/astro-opengraph-images/**",
     ],
   },
@@ -118,20 +122,14 @@ const SURFACES = [
   {
     surface: "app",
     label: "Scout design audit (app)",
-    // The seeded fixture and the routes the app serves live in the backend.
-    inputs: [
-      `${SCOUT}/packages/app/**`,
-      `${SCOUT}/packages/backend/**`,
-      `${SCOUT}/packages/report/**`,
-      `${SCOUT}/scripts/dev/**`,
-    ],
+    inputs: [`${SCOUT}/packages/app/**`],
   },
 ] as const;
 
 /**
- * The pull-request subset: one workflow per touched surface, so a docs-only
- * change never boots the seeded app. Check mode only; `playwright.config.ts`
- * refuses to write a golden under `CI=true`.
+ * The pull-request subset: one workflow per touched surface. Public and docs
+ * start the session backend for their `/trpc` proxy. Each workflow checks its
+ * committed goldens.
  */
 export function scoutDesignAuditPullRequestSteps(images: CiImages): CiStep[] {
   return SURFACES.map(({ surface, label, inputs }) => ({

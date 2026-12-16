@@ -104,8 +104,17 @@ describe("pull-request design audit", () => {
     [`${SCOUT}/frontend/src/pages/index.astro`, ["public"]],
     [`${SCOUT}/docs-site/src/content/docs/index.md`, ["docs"]],
     [`${SCOUT}/app/src/routes/reports/report-detail.tsx`, ["app"]],
-    [`${SCOUT}/backend/scripts/seed-design-audit.ts`, ["app"]],
-    [`${SCOUT}/report/src/index.ts`, ["public", "app"]],
+    [
+      `${SCOUT}/backend/scripts/seed-design-audit.ts`,
+      ["public", "docs", "app"],
+    ],
+    [
+      `${SCOUT}/backend/src/trpc/router/auth.router.ts`,
+      ["public", "docs", "app"],
+    ],
+    [`${SCOUT}/domain/src/identity/brands.ts`, ["public", "docs", "app"]],
+    [`${SCOUT}/report/src/index.ts`, ["public", "docs", "app"]],
+    [`${SCOUT}/temporal/src/index.ts`, ["public", "docs", "app"]],
     [`${SCOUT}/data/src/index.ts`, ["public", "docs", "app"]],
     [`${SCOUT}/design-system/styles/components.css`, ["public", "docs", "app"]],
     ["packages/astro-opengraph-images/src/index.ts", ["public", "docs"]],
@@ -114,7 +123,10 @@ describe("pull-request design audit", () => {
       `${SCOUT}/design-audit/tests/__screenshots__/design-audit.spec.ts-snapshots/home-modern-dark-chromium-desktop.png`,
       ["public", "docs", "app"],
     ],
-    ["packages/scout-for-lol/scripts/dev/dev-web.ts", ["app"]],
+    [
+      "packages/scout-for-lol/scripts/dev/dev-web.ts",
+      ["public", "docs", "app"],
+    ],
   ])("%s selects %j", (file, surfaces) => {
     expect(auditKeys([file])).toEqual(
       surfaces.map((surface) => `scout-design-audit-${surface}`),

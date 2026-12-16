@@ -2,7 +2,11 @@ import path from "node:path";
 import type { AuditSurface } from "#src/app-routes.ts";
 import { parseCiShardPlan } from "#src/ci-shards.ts";
 import { CHAMPION_META_FIXTURE_INDEX } from "#src/constants.ts";
-import { parseAuditSelection } from "#src/selection.ts";
+import {
+  auditCiBackendArgs,
+  CI_APP_ORIGIN,
+  parseAuditSelection,
+} from "#src/selection.ts";
 
 const POLL_INTERVAL_MS = 250;
 const REQUEST_TIMEOUT_MS = 2000;
@@ -110,7 +114,11 @@ async function runAudit(): Promise<number> {
   const designAuditRoot = path.join(import.meta.dir, "..");
   const scoutRoot = path.join(designAuditRoot, "..", "..");
   const packagesRoot = path.join(scoutRoot, "packages");
-  const specs: Record<AuditSurface, ServerSpec> = {
+  const astroEnvironment = {
+    ...Bun.env,
+    ASTRO_DEV_BACKGROUND: "0",
+  };
+  const astroSpecs: Record<Exclude<AuditSurface, "app">, ServerSpec> = {
     public: {
       name: "Scout marketing site",
       command: [
@@ -129,8 +137,7 @@ async function runAudit(): Promise<number> {
       readyUrl: "http://127.0.0.1:4321/",
       timeoutMs: 120_000,
       environment: {
-        ...Bun.env,
-        ASTRO_DEV_BACKGROUND: "0",
+        ...astroEnvironment,
         CHAMPION_META_SNAPSHOT_FILE: CHAMPION_META_FIXTURE_INDEX,
       },
     },
@@ -151,20 +158,26 @@ async function runAudit(): Promise<number> {
       cwd: path.join(packagesRoot, "docs-site"),
       readyUrl: "http://127.0.0.1:4322/docs/",
       timeoutMs: 120_000,
-      environment: { ...Bun.env, ASTRO_DEV_BACKGROUND: "0" },
+      environment: astroEnvironment,
     },
-    app: {
-      name: "Scout app and backend",
+  };
+  const selectedAstroSpecs = selection.surfaces
+    .filter((surface) => surface !== "app")
+    .map((surface) => astroSpecs[surface]);
+  const servers = [
+    ...selectedAstroSpecs,
+    {
+      name: "Scout session backend",
       command: [
         "bun",
         "--no-install",
         "run",
         "dev:design-audit",
         "--",
-        "--no-discord-gateway",
+        ...auditCiBackendArgs(selection.surfaces),
       ],
       cwd: scoutRoot,
-      readyUrl: "http://localhost:5180/api/version",
+      readyUrl: `${CI_APP_ORIGIN}/api/version`,
       timeoutMs: 300_000,
       environment: {
         ...Bun.env,
@@ -172,12 +185,7 @@ async function runAudit(): Promise<number> {
         SCOUT_DESIGN_AUDIT_NOW: auditNow,
       },
     },
-  };
-  // Only the surfaces being audited are booted; a pull-request lane for the
-  // docs site has no use for the seeded app, which is the slow one.
-  const servers = selection.surfaces.map((surface) =>
-    spawnServer(specs[surface]),
-  );
+  ].map((spec) => spawnServer(spec));
 
   const stop = (): void => {
     for (const server of servers) {
@@ -209,7 +217,7 @@ async function runAudit(): Promise<number> {
           cwd: designAuditRoot,
           env: {
             ...Bun.env,
-            SCOUT_DESIGN_AUDIT_APP_URL: "http://localhost:5180",
+            SCOUT_DESIGN_AUDIT_APP_URL: CI_APP_ORIGIN,
             SCOUT_DESIGN_AUDIT_DOCS_URL: "http://127.0.0.1:4322",
             SCOUT_DESIGN_AUDIT_MODE: "nightly",
             SCOUT_DESIGN_AUDIT_NOW: auditNow,

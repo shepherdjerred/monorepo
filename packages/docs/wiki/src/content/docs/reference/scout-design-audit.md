@@ -72,14 +72,14 @@ Firefox is not part of the supported browser boundary.
 
 ## CI lanes
 
-The workflows run `test:e2e:ci` in the pinned `ci-playwright` image. The command
-boots the selected surfaces and checks their committed goldens. A changed or
-missing golden fails the case.
+The workflows run `test:e2e:ci` in the pinned `ci-playwright` image. The public
+and docs sites proxy session requests to the seeded backend. The app check
+also boots the SPA. A changed or missing golden fails its case.
 
-| Lane                                                                             | Runs                                                                                                                               | Cases                                                            | Failure                                         |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
-| `scout-design-audit-nightly`                                                     | Nightly extended request on newest verified main                                                                                   | All 934, in 16 sequential shards, one worker                     | Fails the extended request and raises the alert |
-| `scout-design-audit-public`, `scout-design-audit-docs`, `scout-design-audit-app` | PRs that change the surface or its dependencies. Shared data, design system, audit, and Playwright image changes select all three. | Selected golden routes in Chromium desktop and mobile, one shard | Blocks PR completion                            |
+| Lane                                                                             | Runs                                                                                                                                              | Cases                                                            | Failure                                         |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| `scout-design-audit-nightly`                                                     | Nightly extended request on newest verified main                                                                                                  | All 934, in 16 sequential shards, one worker                     | Fails the extended request and raises the alert |
+| `scout-design-audit-public`, `scout-design-audit-docs`, `scout-design-audit-app` | PRs that change the surface or its dependencies. Changes to the shared backend, data, design system, audit, or Playwright image select all three. | Selected golden routes in Chromium desktop and mobile, one shard | Blocks PR completion                            |
 
 ## Related
 

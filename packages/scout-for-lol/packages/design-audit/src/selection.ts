@@ -1,7 +1,7 @@
 import type { AuditRoute, AuditSurface } from "#src/app-routes.ts";
 import { auditProjects } from "#src/matrix.ts";
 
-/** Every surface the audit can boot, in boot order. */
+/** Every surface whose routes the audit can register, in boot order. */
 export const AUDIT_SURFACES = [
   "public",
   "docs",
@@ -9,7 +9,7 @@ export const AUDIT_SURFACES = [
 ] as const satisfies readonly AuditSurface[];
 
 export type AuditSelection = {
-  /** Surfaces whose routes are registered (and whose servers boot in CI). */
+  /** Surfaces whose routes are registered. */
   readonly surfaces: readonly AuditSurface[];
   /** Only the `@golden` routes. */
   readonly goldenOnly: boolean;
@@ -31,7 +31,7 @@ function list(value: string | undefined): string[] {
  * complete matrix, so the nightly and a local `test:e2e` are unaffected.
  *
  * - `SCOUT_DESIGN_AUDIT_SURFACES` takes a comma-separated list of surfaces
- *   and registers only their routes, and `scripts/run-ci.ts` boots only their servers.
+ *   and registers only their routes.
  * - `SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true` keeps only the `@golden` routes.
  * - `SCOUT_DESIGN_AUDIT_PROJECTS` takes a comma-separated list of Playwright
  *   project names and runs only those.
@@ -76,4 +76,23 @@ export function selectedAuditRoutes(
       selection.surfaces.includes(route.surface) &&
       (!selection.goldenOnly || route.golden),
   );
+}
+
+const CI_APP_PORT = "5180";
+export const CI_APP_ORIGIN = `http://localhost:${CI_APP_PORT}`;
+
+/** Astro's `/trpc` proxy always targets the app port. */
+export function auditCiBackendArgs(
+  surfaces: readonly AuditSurface[],
+): string[] {
+  const startApp = surfaces.includes("app");
+  return [
+    "--backend-port",
+    startApp ? "3000" : CI_APP_PORT,
+    "--no-discord-gateway",
+    // The dev launcher reserves a distinct SPA port even with the SPA disabled.
+    "--web-port",
+    startApp ? CI_APP_PORT : "5181",
+    ...(startApp ? [] : ["--no-web"]),
+  ];
 }

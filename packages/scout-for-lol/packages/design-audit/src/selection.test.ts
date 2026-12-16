@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { auditRoutes } from "./routes.ts";
 import {
   AUDIT_SURFACES,
+  auditCiBackendArgs,
   parseAuditSelection,
   selectedAuditRoutes,
 } from "./selection.ts";
@@ -62,5 +63,31 @@ describe("parseAuditSelection", () => {
     expect(() => parseAuditSelection(environment)).toThrow(
       "SCOUT_DESIGN_AUDIT",
     );
+  });
+});
+
+describe("auditCiBackendArgs", () => {
+  test.each(["public", "docs"] as const)(
+    "%s proxies session state to the isolated backend without starting the SPA",
+    (surface) => {
+      expect(auditCiBackendArgs([surface])).toEqual([
+        "--backend-port",
+        "5180",
+        "--no-discord-gateway",
+        "--web-port",
+        "5181",
+        "--no-web",
+      ]);
+    },
+  );
+
+  test("the app and both Astro sites can share one app and backend boot", () => {
+    expect(auditCiBackendArgs(AUDIT_SURFACES)).toEqual([
+      "--backend-port",
+      "3000",
+      "--no-discord-gateway",
+      "--web-port",
+      "5180",
+    ]);
   });
 });
