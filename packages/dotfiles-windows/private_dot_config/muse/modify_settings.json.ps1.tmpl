@@ -1,2 +1,3 @@
 {{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
+{{- $_ := set $prefs.muse.json.set "schema_version" 1 -}}
 {{- template "modify-json.ps1.tmpl" $prefs.muse.json -}}
