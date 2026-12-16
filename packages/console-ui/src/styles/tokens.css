@@ -33,8 +33,9 @@
     --ui-group-row: 32px;
     --ui-row: 36px;
     --ui-header: 48px;
-    --ui-topbar: 52px;
-    --ui-sidebar: 228px;
+    --ui-topbar: 48px;
+    --ui-rail: 48px;
+    --ui-sidebar: 212px;
     --ui-z-sticky: 10;
     --ui-z-backdrop: 20;
     --ui-z-overlay: 21;

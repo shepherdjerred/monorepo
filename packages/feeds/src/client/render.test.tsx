@@ -175,7 +175,7 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
   );
   expect(html).toContain("Feeds");
   expect(html).toContain(">R<");
-  expect(html).toContain("switch app");
+  expect(html).toContain('aria-label="Platform consoles"');
   expect(html).toMatch(/>Views<\/p>/);
   expect(html).toMatch(/>Categories<\/p>/);
   expect(html).toMatch(/>Unread<\/span><span class="ui-nav-count">18</);

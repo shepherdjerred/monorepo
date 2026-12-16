@@ -48,6 +48,8 @@ export type PopoverProps = PopoverPlacement & {
   readonly initialFocus?: RefObject<HTMLElement | null>;
   readonly side?: "top" | "bottom" | "left" | "right";
   readonly align?: "start" | "center" | "end";
+  /** Traps focus inside the popover and keeps Base UI focus guards out of axe checks. */
+  readonly modal?: boolean | "trap-focus";
   /**
    * `sm` 240px, `md` 320px (default), `lg` 400px, `xl` 500px (a date's
    * choices beside its month); never wider than the screen.
@@ -81,6 +83,7 @@ export function Popover({
   onOpenChangeComplete,
   side = "bottom",
   align = "start",
+  modal,
   size = "md",
   initialFocus,
 }: PopoverProps): React.JSX.Element {
@@ -89,6 +92,7 @@ export function Popover({
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
       {...(onOpenChangeComplete === undefined ? {} : { onOpenChangeComplete })}
+      {...(modal === undefined ? {} : { modal })}
     >
       {trigger === undefined ? null : (
         <PopoverPrimitive.Trigger render={trigger} />

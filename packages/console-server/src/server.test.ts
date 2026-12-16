@@ -9,6 +9,7 @@ import {
   machineToken,
   tailscaleIdentity,
 } from "./identity.ts";
+import { buildServerThemeCookie, tailnetReadOnlyCors } from "./cors.ts";
 import { createConsoleServer, type RequestLogLine } from "./server.ts";
 import { createConsoleTRPC, type ConsoleTRPCContext } from "./trpc.ts";
 
@@ -478,5 +479,117 @@ describe("trpc.maxBodyBytes", () => {
     });
     const chunked = await send(stream, { duplex: "half" });
     expect(chunked.status).toBe(413);
+  });
+});
+
+describe("POST /api/theme and tailnetReadOnlyCors", () => {
+  it("refreshes the shared ops-theme domain cookie on tailnet hosts and expires on system", async () => {
+    const { app } = harness();
+    const dark = await app.request("/api/theme", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-host": "hub.tailnet-1a49.ts.net",
+        "x-forwarded-proto": "https",
+      },
+      body: JSON.stringify({ theme: "dark" }),
+    });
+    expect(dark.status).toBe(200);
+    expect(await dark.json()).toEqual({ ok: true, theme: "dark" });
+    expect(dark.headers.get("set-cookie")).toBe(
+      "ops-theme=dark; Domain=tailnet-1a49.ts.net; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+    );
+
+    const system = await app.request("/api/theme", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "tracker.tailnet-1a49.ts.net",
+      },
+      body: JSON.stringify({ theme: "system" }),
+    });
+    expect(system.status).toBe(200);
+    expect(system.headers.get("set-cookie")).toBe(
+      "ops-theme=; Domain=tailnet-1a49.ts.net; Path=/; Max-Age=0; SameSite=Lax; Secure",
+    );
+
+    const local = buildServerThemeCookie({
+      theme: "light",
+      hostname: "localhost:5173",
+      secure: false,
+    });
+    expect(local).toBe(
+      "ops-theme=light; Path=/; Max-Age=31536000; SameSite=Lax",
+    );
+
+    const invalid = await app.request("/api/theme", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ theme: "neon" }),
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it("allows only exact APP_HOSTS origins on GET/OPTIONS and never sets credentials or write CORS", async () => {
+    const server = createConsoleServer({
+      name: "cors-test",
+      port: 0,
+      routes: (app) => {
+        app.use(
+          "/api/v1/search",
+          tailnetReadOnlyCors({
+            hub: "https://hub.tailnet-1a49.ts.net",
+            tracker: "https://tracker.tailnet-1a49.ts.net",
+          }),
+        );
+        app.get("/api/v1/search", (c) => c.json({ results: [] }));
+        app.post("/api/v1/search", (c) => c.json({ ok: true }));
+      },
+    });
+
+    // Allowed GET
+    const okGet = await server.app.request("/api/v1/search", {
+      headers: { origin: "https://tracker.tailnet-1a49.ts.net" },
+    });
+    expect(okGet.status).toBe(200);
+    expect(okGet.headers.get("access-control-allow-origin")).toBe(
+      "https://tracker.tailnet-1a49.ts.net",
+    );
+    expect(okGet.headers.get("vary")).toContain("Origin");
+    expect(okGet.headers.get("access-control-allow-credentials")).toBeNull();
+
+    // Disallowed GET
+    const badGet = await server.app.request("/api/v1/search", {
+      headers: { origin: "https://evil.example.com" },
+    });
+    expect(badGet.status).toBe(200);
+    expect(badGet.headers.get("access-control-allow-origin")).toBeNull();
+    expect(badGet.headers.get("vary")).toContain("Origin");
+
+    // Allowed OPTIONS preflight
+    const okOpt = await server.app.request("/api/v1/search", {
+      method: "OPTIONS",
+      headers: { origin: "https://tracker.tailnet-1a49.ts.net" },
+    });
+    expect(okOpt.status).toBe(204);
+    expect(okOpt.headers.get("access-control-allow-methods")).toBe(
+      "GET, OPTIONS",
+    );
+    expect(okOpt.headers.get("access-control-allow-credentials")).toBeNull();
+
+    // Disallowed OPTIONS preflight
+    const badOpt = await server.app.request("/api/v1/search", {
+      method: "OPTIONS",
+      headers: { origin: "https://evil.example.com" },
+    });
+    expect(badOpt.status).toBe(403);
+    expect(badOpt.headers.get("access-control-allow-origin")).toBeNull();
+
+    // POST never receives CORS headers even from an allowlisted origin
+    const postRes = await server.app.request("/api/v1/search", {
+      method: "POST",
+      headers: { origin: "https://tracker.tailnet-1a49.ts.net" },
+    });
+    expect(postRes.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

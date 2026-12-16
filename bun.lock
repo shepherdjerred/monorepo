@@ -550,6 +550,7 @@
       "dependencies": {
         "@sentry/browser": "^11.18.0",
         "@shepherdjerred/bugsink-config": "workspace:*",
+        "@shepherdjerred/ops-model": "workspace:*",
         "@tanstack/react-query": "^5.101.2",
         "@tanstack/react-router": "1.170.46",
         "@trpc/client": "^11.18.0",
@@ -618,6 +619,7 @@
         "@tanstack/react-virtual": "catalog:",
         "clsx": "catalog:",
         "lucide-react": "catalog:",
+        "uplot": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

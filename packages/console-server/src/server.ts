@@ -13,7 +13,9 @@ import { HTTPException } from "hono/http-exception";
 import { matchedRoutes } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
 import type { Registry } from "prom-client";
+import { z } from "zod";
 import { peerAddressOf, type ConsoleEnv } from "./context.ts";
+import { buildServerThemeCookie } from "./cors.ts";
 import {
   consoleErrorReporter,
   flushConsoleReporting,
@@ -102,6 +104,10 @@ export type ConsoleServer = {
 };
 
 const PROBE_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
+
+const ThemeSyncBodySchema = z.object({
+  theme: z.enum(["system", "light", "dark"]),
+});
 
 function defaultLog(line: RequestLogLine): void {
   console.warn(JSON.stringify(line));
@@ -261,6 +267,37 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     return c.body(await registry.metrics(), 200, {
       "Content-Type": registry.contentType,
     });
+  });
+
+  app.post("/api/theme", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON body" }, 400);
+    }
+    const parsed = ThemeSyncBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Invalid theme preference" }, 400);
+    }
+    const forwardedHost = c.req.header("x-forwarded-host");
+    const hostHeader = c.req.header("host");
+    const reqUrl = new URL(c.req.url);
+    const hostname =
+      forwardedHost?.split(",")[0]?.trim() ??
+      hostHeader?.trim() ??
+      reqUrl.hostname;
+    const forwardedProto = c.req
+      .header("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    const secure = forwardedProto === "https" || reqUrl.protocol === "https:";
+    c.header(
+      "Set-Cookie",
+      buildServerThemeCookie({ theme: parsed.data.theme, hostname, secure }),
+    );
+    return c.json({ ok: true, theme: parsed.data.theme }, 200);
   });
 
   if (options.trpc !== undefined) {

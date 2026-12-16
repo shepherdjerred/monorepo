@@ -1,3 +1,7 @@
+import {
+  loadPlatformSurfaces,
+  type RawPlatformSurfaces,
+} from "./surfaces/platform-surfaces-schema.ts";
 import type { Link } from "./snapshot.ts";
 
 /**
@@ -22,6 +26,7 @@ export const TOOL_HOSTS = {
  */
 export const APP_HOSTS = {
   hub: "https://hub.tailnet-1a49.ts.net",
+  agents: "https://agents.tailnet-1a49.ts.net",
   analytics: "https://analytics.tailnet-1a49.ts.net",
   tracker: "https://tracker.tailnet-1a49.ts.net",
   artifacts: "https://artifacts.tailnet-1a49.ts.net",
@@ -41,14 +46,42 @@ export const APP_HOSTS = {
 
 export const EXPERIMENTS_REVIEW_PATH = "/experiments?view=due";
 
-export type ConsoleLinkGroup = "Apps" | "Tools";
+const parsedSurfaces: RawPlatformSurfaces = loadPlatformSurfaces();
+
+export type HubModuleSurface = RawPlatformSurfaces["hubModules"][number];
+export type OperatorConsoleSurface = Omit<
+  RawPlatformSurfaces["operatorConsoles"][number],
+  "errorsProject"
+>;
+export type PersonalAppSurface = RawPlatformSurfaces["personalApps"][number];
+export type ExternalToolSurface = RawPlatformSurfaces["externalTools"][number];
+export type PlatformIconKey = OperatorConsoleSurface["icon"];
+export type HubModuleId = HubModuleSurface["id"];
+export type OperatorConsoleId = OperatorConsoleSurface["id"];
+export type PersonalAppId = PersonalAppSurface["id"];
+export type ExternalToolId = ExternalToolSurface["id"];
+export type PlatformSurfaces = {
+  readonly hubModules: readonly HubModuleSurface[];
+  readonly operatorConsoles: readonly OperatorConsoleSurface[];
+  readonly personalApps: readonly PersonalAppSurface[];
+  readonly externalTools: readonly ExternalToolSurface[];
+};
 
 /**
- * One entry in the app switcher shared by the consoles (Hub, Delivery,
- * Tracker, Go link, Flags), and in Hub's launcher and command palette. `id`
- * is stable so each console can mark itself as current and attach its own
- * icon.
+ * Single authoritative inventory of first-party Hub modules, tailnet operator
+ * consoles, personal apps, and external ops tools.
  */
+export const PLATFORM_SURFACES: PlatformSurfaces = {
+  hubModules: parsedSurfaces.hubModules,
+  operatorConsoles: parsedSurfaces.operatorConsoles.map(
+    ({ errorsProject: _errorsProject, ...rest }) => rest,
+  ),
+  personalApps: parsedSurfaces.personalApps,
+  externalTools: parsedSurfaces.externalTools,
+};
+
+export type ConsoleLinkGroup = "Apps" | "Tools";
+
 export type ConsoleLink = {
   readonly id: string;
   readonly label: string;
@@ -56,81 +89,90 @@ export type ConsoleLink = {
   readonly group: ConsoleLinkGroup;
 };
 
-/**
- * Every first-party app and outside tool the consoles link to, in display
- * order. Go link lists every other tailnet service, so it is the catch-all
- * for anything not named here.
- */
+/** Every first-party app and outside tool the consoles link to, derived from `PLATFORM_SURFACES`. */
 export const CONSOLE_LINKS: readonly ConsoleLink[] = [
-  { id: "hub", label: "Hub", url: APP_HOSTS.hub, group: "Apps" },
-  {
-    id: "analytics",
-    label: "Analytics",
-    url: APP_HOSTS.analytics,
+  ...PLATFORM_SURFACES.operatorConsoles.map((entry): ConsoleLink => ({
+    id: entry.id,
+    label: entry.label,
+    url: entry.host,
     group: "Apps",
-  },
-  {
-    id: "artifacts",
-    label: "Artifacts",
-    url: APP_HOSTS.artifacts,
+  })),
+  ...PLATFORM_SURFACES.personalApps.map((entry): ConsoleLink => ({
+    id: entry.id,
+    label: entry.label,
+    url: entry.host,
     group: "Apps",
-  },
-  { id: "delivery", label: "Delivery", url: APP_HOSTS.delivery, group: "Apps" },
-  { id: "errors", label: "Errors", url: APP_HOSTS.errors, group: "Apps" },
-  { id: "flags", label: "Flags", url: APP_HOSTS.flags, group: "Apps" },
-  { id: "golink", label: "Go links", url: APP_HOSTS.golink, group: "Apps" },
-  { id: "feeds", label: "Feeds", url: APP_HOSTS.feeds, group: "Apps" },
-  { id: "tracker", label: "Tracker", url: APP_HOSTS.tracker, group: "Apps" },
-  { id: "media", label: "Media", url: APP_HOSTS.media, group: "Apps" },
-  {
-    id: "tasknotes",
-    label: "TaskNotes",
-    url: APP_HOSTS.tasknotes,
-    group: "Apps",
-  },
-  { id: "mail", label: "Mail", url: APP_HOSTS.mail, group: "Apps" },
-  { id: "charts", label: "Charts", url: APP_HOSTS.charts, group: "Apps" },
-  { id: "ci-cache", label: "CI cache", url: APP_HOSTS.ciCache, group: "Apps" },
-  {
-    id: "test-engine",
-    label: "Test Engine",
-    url: APP_HOSTS.testEngine,
-    group: "Apps",
-  },
-  { id: "grafana", label: "Grafana", url: TOOL_HOSTS.grafana, group: "Tools" },
-  { id: "argocd", label: "Argo CD", url: TOOL_HOSTS.argocd, group: "Tools" },
-  {
-    id: "temporal",
-    label: "Temporal",
-    url: TOOL_HOSTS.temporal,
+  })),
+  ...PLATFORM_SURFACES.externalTools.map((entry): ConsoleLink => ({
+    id: entry.id,
+    label: entry.label,
+    url: entry.host,
     group: "Tools",
-  },
-  {
-    id: "woodpecker",
-    label: "Woodpecker",
-    url: TOOL_HOSTS.woodpecker,
-    group: "Tools",
-  },
-  { id: "github", label: "GitHub", url: TOOL_HOSTS.github, group: "Tools" },
-  {
-    id: "prometheus",
-    label: "Prometheus",
-    url: TOOL_HOSTS.prometheus,
-    group: "Tools",
-  },
-  {
-    id: "alertmanager",
-    label: "Alertmanager",
-    url: TOOL_HOSTS.alertmanager,
-    group: "Tools",
-  },
-  {
-    id: "homeassistant",
-    label: "Home Assistant",
-    url: TOOL_HOSTS.homeassistant,
-    group: "Tools",
-  },
+  })),
 ];
+
+/** Maps catalog `serviceId` to its operator console `id`, derived from `PLATFORM_SURFACES`. */
+export const SERVICE_CONSOLE_MAP: Readonly<Record<string, OperatorConsoleId>> =
+  Object.fromEntries(
+    PLATFORM_SURFACES.operatorConsoles.map((entry) => [
+      entry.serviceId,
+      entry.id,
+    ]),
+  );
+
+export type ConsoleErrorProject = {
+  readonly consoleId: OperatorConsoleId;
+  readonly slug: string;
+  readonly host: string;
+  readonly hostname: string;
+  readonly projectId: number | null;
+  readonly publicKey: string | null;
+};
+
+function buildConsoleErrorProject(
+  consoleId: OperatorConsoleId,
+): ConsoleErrorProject | null {
+  const entry = parsedSurfaces.operatorConsoles.find(
+    (item) => item.id === consoleId,
+  );
+  if (
+    entry?.errorsProjectSlug === undefined ||
+    entry.errorsProjectSlug === null
+  ) {
+    return null;
+  }
+  const creds = entry.errorsProject;
+  return {
+    consoleId,
+    slug: entry.errorsProjectSlug,
+    host: entry.host,
+    hostname: new URL(entry.host).hostname,
+    projectId: creds?.id ?? null,
+    publicKey:
+      creds === null ? null : `${creds.keyParts[0]}${creds.keyParts[1]}`,
+  };
+}
+
+/** Browser error-reporting metadata for every operator console, derived from `PLATFORM_SURFACES`. */
+export const CONSOLE_ERROR_PROJECTS: Readonly<
+  Record<OperatorConsoleId, ConsoleErrorProject | null>
+> = {
+  hub: buildConsoleErrorProject("hub"),
+  tracker: buildConsoleErrorProject("tracker"),
+  delivery: buildConsoleErrorProject("delivery"),
+  errors: buildConsoleErrorProject("errors"),
+  flags: buildConsoleErrorProject("flags"),
+  analytics: buildConsoleErrorProject("analytics"),
+  artifacts: buildConsoleErrorProject("artifacts"),
+  "test-engine": buildConsoleErrorProject("test-engine"),
+  mail: buildConsoleErrorProject("mail"),
+  feeds: buildConsoleErrorProject("feeds"),
+  golink: buildConsoleErrorProject("golink"),
+  charts: buildConsoleErrorProject("charts"),
+  "ci-cache": buildConsoleErrorProject("ci-cache"),
+  agents: buildConsoleErrorProject("agents"),
+  experiments: buildConsoleErrorProject("experiments"),
+};
 
 const WOODPECKER_REPOSITORY_ID = 1;
 const TEMPORAL_NAMESPACE = "prod";
@@ -211,11 +253,7 @@ export function temporalWorkflowLink(workflowId: string): Link {
 }
 
 export function bugsinkLink(): Link {
-  return {
-    kind: "bugsink",
-    label: "Errors",
-    url: url(APP_HOSTS.errors, ""),
-  };
+  return { kind: "bugsink", label: "Errors", url: url(APP_HOSTS.errors, "") };
 }
 
 export function analyticsUrl(path = ""): string {
@@ -249,11 +287,7 @@ export function analyticsEventsUrl(siteKey?: string): string {
 }
 
 export function analyticsLink(label = "Analytics", path = ""): Link {
-  return {
-    kind: "analytics",
-    label,
-    url: analyticsUrl(path),
-  };
+  return { kind: "analytics", label, url: analyticsUrl(path) };
 }
 
 export function hubReportsUrl(): string {
@@ -279,11 +313,7 @@ export function hubIncidentMailUrl(outboxId: string): string {
 }
 
 export function hubReportsLink(): Link {
-  return {
-    kind: "hub",
-    label: "Hub Reports",
-    url: hubReportsUrl(),
-  };
+  return { kind: "hub", label: "Hub Reports", url: hubReportsUrl() };
 }
 
 export function hubReportRunLink(reportRunId: string): Link {
@@ -322,11 +352,7 @@ export function hubTraceDetailUrl(traceId: string): string {
 }
 
 export function hubTracesLink(): Link {
-  return {
-    kind: "hub",
-    label: "Hub Traces",
-    url: hubTracesUrl(),
-  };
+  return { kind: "hub", label: "Hub Traces", url: hubTracesUrl() };
 }
 
 export function hubTraceDetailLink(traceId: string): Link {
@@ -345,10 +371,7 @@ function buildGrafanaExploreUrl(grafanaUrl: string, panes: unknown): string {
   return explore.toString();
 }
 
-/**
- * Grafana Explore Loki log query targeting correlated logs (`llm.provider.response`
- * and structured span logs) for a given `traceId`.
- */
+/** Grafana Explore Loki log query targeting correlated logs for a given `traceId`. */
 export function grafanaLokiTraceExploreUrl(input: {
   grafanaUrl: string;
   traceId: string;
@@ -392,11 +415,7 @@ export function chartmuseumChartLink(name: string, version: string): Link {
   };
 }
 
-/**
- * Grafana Explore flamegraph link targeting the in-cluster Pyroscope continuous
- * profiling datasource (`uid: "pyroscope"`, `type: "grafana-pyroscope-datasource"`),
- * scoped to `{namespace="<namespace>"}`.
- */
+/** Grafana Explore flamegraph link targeting Pyroscope scoped to `{namespace="<namespace>"}`. */
 export function grafanaPyroscopeExploreUrl(input: {
   grafanaUrl: string;
   namespace: string;
@@ -406,7 +425,7 @@ export function grafanaPyroscopeExploreUrl(input: {
     type: "grafana-pyroscope-datasource",
     uid: "pyroscope",
   };
-  const panes = {
+  return buildGrafanaExploreUrl(input.grafanaUrl, {
     a: {
       datasource: datasource.uid,
       queries: [
@@ -420,6 +439,5 @@ export function grafanaPyroscopeExploreUrl(input: {
       ],
       range: { from: "now-1h", to: "now" },
     },
-  };
-  return buildGrafanaExploreUrl(input.grafanaUrl, panes);
+  });
 }

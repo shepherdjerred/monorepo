@@ -166,7 +166,7 @@ describe("GolinkShell", () => {
 
   test("shows Go links as the current app and a theme row", () => {
     expect(html).toContain("Go links");
-    expect(html).toContain('aria-label="Theme: system"');
+    expect(html).toContain('aria-label="Theme: system. Switch to light."');
   });
 });
 

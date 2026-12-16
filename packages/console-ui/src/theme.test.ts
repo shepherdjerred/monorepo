@@ -1,10 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
+  THEME_BOOTSTRAP_INLINE_SCRIPT,
+  THEME_STORAGE_KEY,
+  buildThemeCookieHeader,
   createThemeStore,
   migrateLegacyTheme,
   nextThemePreference,
   parseThemePreference,
-  THEME_STORAGE_KEY,
+  readThemeCookie,
+  tailnetCookieDomain,
   type ThemeEnvironment,
 } from "@shepherdjerred/console-ui/theme.ts";
 import { tokens } from "@shepherdjerred/console-ui/tokens.ts";
@@ -206,5 +210,90 @@ describe("migrateLegacyTheme", () => {
     const storage = memoryStorage({});
     migrateLegacyTheme(LEGACY, storage);
     expect(storage.data.size).toBe(0);
+  });
+});
+
+describe("cross-origin tailnet theme cookies", () => {
+  test("detects *.ts.net tailnet cookie domains and stays host-only on localhost", () => {
+    expect(tailnetCookieDomain("hub.tailnet-1a49.ts.net")).toBe(
+      "tailnet-1a49.ts.net",
+    );
+    expect(tailnetCookieDomain("TRACKER.TAILNET-1A49.TS.NET")).toBe(
+      "tailnet-1a49.ts.net",
+    );
+    expect(tailnetCookieDomain("localhost")).toBeNull();
+    expect(tailnetCookieDomain("127.0.0.1")).toBeNull();
+  });
+
+  test("builds and parses domain cookies cleanly", () => {
+    expect(
+      buildThemeCookieHeader("dark", {
+        hostname: "hub.tailnet-1a49.ts.net",
+        secure: true,
+      }),
+    ).toBe(
+      "ops-theme=dark; Domain=tailnet-1a49.ts.net; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+    );
+    expect(
+      buildThemeCookieHeader("light", {
+        hostname: "localhost",
+        secure: false,
+      }),
+    ).toBe("ops-theme=light; Path=/; Max-Age=31536000; SameSite=Lax");
+    expect(
+      buildThemeCookieHeader("system", {
+        hostname: "tracker.tailnet-1a49.ts.net",
+        secure: true,
+      }),
+    ).toBe(
+      "ops-theme=; Domain=tailnet-1a49.ts.net; Path=/; Max-Age=0; SameSite=Lax; Secure",
+    );
+    expect(readThemeCookie("foo=1; ops-theme=dark; bar=2")).toBe("dark");
+    expect(readThemeCookie("ops-theme=invalid")).toBeNull();
+    expect(THEME_BOOTSTRAP_INLINE_SCRIPT).toContain("ops-theme");
+    expect(THEME_BOOTSTRAP_INLINE_SCRIPT).toContain("dataset.theme");
+  });
+
+  test("persists to domain cookie, syncs on focus, and notifies optional keep-alive endpoint", () => {
+    const fake = fakeEnvironment();
+    let cookieJar = "ops-theme=light";
+    const writtenCookies: string[] = [];
+    const endpointCalls: string[] = [];
+    const focusListeners: (() => void)[] = [];
+    const schemeMeta = { content: "light dark" };
+
+    const store = createThemeStore(THEME_STORAGE_KEY, {
+      ...fake.environment,
+      location: { hostname: "tracker.tailnet-1a49.ts.net", protocol: "https:" },
+      readCookie: () => cookieJar,
+      writeCookie: (cookie) => {
+        writtenCookies.push(cookie);
+        const kv = cookie.split(";")[0] ?? "";
+        cookieJar = kv.endsWith("=") ? "" : kv;
+      },
+      onFocusSync: (listener) => {
+        focusListeners.push(listener);
+      },
+      colorSchemeMeta: () => schemeMeta,
+      notifyThemeEndpoint: (pref) => {
+        endpointCalls.push(pref);
+      },
+    });
+
+    expect(store.getPreference()).toBe("light");
+    expect(fake.dataset["theme"]).toBe("light");
+    expect(schemeMeta.content).toBe("light");
+
+    store.setThemePreference("dark");
+    expect(writtenCookies.at(-1)).toContain("Domain=tailnet-1a49.ts.net");
+    expect(writtenCookies.at(-1)).toContain("ops-theme=dark");
+    expect(endpointCalls).toEqual(["dark"]);
+
+    // Another console on another origin flips the shared domain cookie to light.
+    cookieJar = "ops-theme=light";
+    for (const listener of focusListeners) listener();
+    expect(store.getPreference()).toBe("light");
+    expect(fake.dataset["theme"]).toBe("light");
+    expect(fake.stored.get(THEME_STORAGE_KEY)).toBe("light");
   });
 });

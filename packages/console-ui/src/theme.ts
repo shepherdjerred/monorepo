@@ -11,12 +11,70 @@ export const THEME_PREFERENCES: readonly ThemePreference[] = [
 ];
 
 /**
- * The one storage key every console shares, so choosing a theme in one
- * console carries to the others on the same host.
+ * The one storage and cookie key every console shares, so choosing a theme in
+ * one console carries across every `*.tailnet-1a49.ts.net` origin.
  */
 export const THEME_STORAGE_KEY = "ops-theme";
+export const THEME_COOKIE_MAX_AGE_SECONDS = 31_536_000;
+
+const TAILNET_DOMAIN_PATTERN = /\.([^.]+\.ts\.net)$/i;
 
 type ThemeStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/**
+ * Extracts the shared Tailscale tailnet suffix (e.g. `tailnet-1a49.ts.net`)
+ * from a console hostname so the theme cookie applies across all tailnet
+ * origins. Returns `null` on localhost or other hosts (host-only cookie).
+ */
+export function tailnetCookieDomain(hostname: string): string | null {
+  const match = TAILNET_DOMAIN_PATTERN.exec(hostname.trim());
+  return match?.[1]?.toLowerCase() ?? null;
+}
+
+/** Reads an explicit `"light"` or `"dark"` preference from a cookie header. */
+export function readThemeCookie(
+  cookieString: string,
+  key: string = THEME_STORAGE_KEY,
+): ResolvedTheme | null {
+  const prefix = `${key}=`;
+  for (const part of cookieString.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    const raw = trimmed.slice(prefix.length).trim();
+    if (raw === "light" || raw === "dark") return raw;
+  }
+  return null;
+}
+
+/** Formats the `document.cookie` / `Set-Cookie` assignment for a theme choice. */
+export function buildThemeCookieHeader(
+  preference: ThemePreference,
+  options: {
+    readonly key?: string;
+    readonly hostname: string;
+    readonly secure: boolean;
+  },
+): string {
+  const key = options.key ?? THEME_STORAGE_KEY;
+  const domain = tailnetCookieDomain(options.hostname);
+  const parts = [
+    preference === "system" ? `${key}=` : `${key}=${preference}`,
+    ...(domain === null ? [] : [`Domain=${domain}`]),
+    "Path=/",
+    `Max-Age=${preference === "system" ? "0" : String(THEME_COOKIE_MAX_AGE_SECONDS)}`,
+    "SameSite=Lax",
+    ...(options.secure ? ["Secure"] : []),
+  ];
+  return parts.join("; ");
+}
+
+/**
+ * Tiny synchronous anti-FOUC bootstrap script for `<head>` (must run before
+ * stylesheets/modules, NOT `defer` or `type="module"`). Reads the shared
+ * `ops-theme` cookie first, falls back to `localStorage["ops-theme"]`, and
+ * leaves `data-theme` unset when following `prefers-color-scheme`.
+ */
+export const THEME_BOOTSTRAP_INLINE_SCRIPT = `(function(){try{var k="${THEME_STORAGE_KEY}",m=document.cookie.match(/(?:^|;\\s*)ops-theme=(light|dark)(?:;|$)/),t=m?m[1]:localStorage.getItem(k);if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var c=document.querySelector('meta[name="color-scheme"]');if(c)c.content=t;}}catch(_){}})();`;
 
 /**
  * Moves a preference an app stored under its own old key onto the shared
@@ -73,6 +131,18 @@ export type ThemeEnvironment = {
   ) => void;
   /** The page's `theme-color` metas, kept equal to the `bg` token on screen. */
   readonly themeColorMetas?: () => Iterable<ThemeColorMeta>;
+  /** Optional `<meta name="color-scheme">` kept aligned with the override. */
+  readonly colorSchemeMeta?: () => { content: string } | null;
+  /** Reads `document.cookie` for cross-origin tailnet theme sync. */
+  readonly readCookie?: () => string;
+  /** Writes a cookie assignment string to `document.cookie`. */
+  readonly writeCookie?: (cookie: string) => void;
+  /** Hostname and protocol used to scope the shared tailnet domain cookie. */
+  readonly location?: { readonly hostname: string; readonly protocol: string };
+  /** Re-syncs cross-origin tabs when the document becomes visible or focused. */
+  readonly onFocusSync?: (listener: () => void) => void;
+  /** Optional non-blocking `POST /api/theme` keep-alive refresh on toggle. */
+  readonly notifyThemeEndpoint?: (preference: ThemePreference) => void;
 };
 
 export type ThemeStore = {
@@ -106,6 +176,28 @@ function headlessEnvironment(): ThemeEnvironment {
   };
 }
 
+async function postThemeKeepAlive(preference: ThemePreference): Promise<void> {
+  try {
+    await globalThis.fetch("/api/theme", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ theme: preference }),
+      keepalive: true,
+    });
+  } catch {
+    // Optional keep-alive endpoint; swallows offline or unsupported-route errors.
+  }
+}
+
+function sendThemeKeepAlive(preference: ThemePreference): void {
+  if (typeof globalThis.fetch !== "function" || !("location" in globalThis)) {
+    return;
+  }
+  const { protocol } = globalThis.location;
+  if (protocol !== "https:" && protocol !== "http:") return;
+  void postThemeKeepAlive(preference);
+}
+
 function browserEnvironment(): ThemeEnvironment {
   if (
     !("document" in globalThis) ||
@@ -124,6 +216,23 @@ function browserEnvironment(): ThemeEnvironment {
     },
     themeColorMetas: () =>
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+    colorSchemeMeta: () =>
+      document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]'),
+    readCookie: () => {
+      const value: unknown = Reflect.get(document, "cookie");
+      return typeof value === "string" ? value : "";
+    },
+    writeCookie: (cookie) => {
+      Reflect.set(document, "cookie", cookie);
+    },
+    location: globalThis.location,
+    onFocusSync: (listener) => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") listener();
+      });
+      globalThis.addEventListener("focus", listener);
+    },
+    notifyThemeEndpoint: sendThemeKeepAlive,
   };
 }
 
@@ -140,11 +249,13 @@ function themeColor(
 
 /**
  * A theme preference persisted under `storageKey` (every console uses the
- * default, `ops-theme`) and reflected as `html[data-theme]`. `system`
- * removes the attribute, so the stylesheet's `prefers-color-scheme` rule
- * decides. The page's `theme-color` metas follow the `bg` token on screen.
- * Storage failures (private mode, blocked site data) are tolerated, and
- * without a DOM the store keeps the preference in memory.
+ * default, `ops-theme`) in both a shared tailnet domain cookie and
+ * `localStorage`, and reflected as `html[data-theme]`. `system` removes the
+ * attribute and expires the cookie, so the stylesheet's `prefers-color-scheme`
+ * rule decides. Background tabs across origins converge on `visibilitychange`
+ * and `window.focus`. Storage and cookie failures (private mode, blocked site
+ * data) are tolerated, and without a DOM the store keeps the preference in
+ * memory.
  */
 export function createThemeStore(
   storageKey: string = THEME_STORAGE_KEY,
@@ -152,12 +263,27 @@ export function createThemeStore(
 ): ThemeStore {
   const listeners = new Set<() => void>();
 
-  function read(): ThemePreference {
+  function readCookiePreference(): ResolvedTheme | null {
+    if (environment.readCookie === undefined) return null;
+    try {
+      return readThemeCookie(environment.readCookie(), storageKey);
+    } catch {
+      return null;
+    }
+  }
+
+  function readStoragePreference(): ThemePreference {
     try {
       return parseThemePreference(environment.storage().getItem(storageKey));
     } catch {
       return "system";
     }
+  }
+
+  function read(): ThemePreference {
+    const fromCookie = readCookiePreference();
+    if (fromCookie !== null) return fromCookie;
+    return readStoragePreference();
   }
 
   let preference = read();
@@ -170,6 +296,10 @@ export function createThemeStore(
   function apply(): void {
     if (preference === "system") delete environment.root.dataset["theme"];
     else environment.root.dataset["theme"] = preference;
+    const schemeMeta = environment.colorSchemeMeta?.();
+    if (schemeMeta !== null && schemeMeta !== undefined) {
+      schemeMeta.content = preference === "system" ? "light dark" : preference;
+    }
     const resolved = getResolvedTheme();
     for (const meta of environment.themeColorMetas?.() ?? []) {
       meta.content = themeColor(meta, preference, resolved);
@@ -180,7 +310,7 @@ export function createThemeStore(
     for (const listener of listeners) listener();
   }
 
-  function persist(next: ThemePreference): void {
+  function writeStorage(next: ThemePreference): void {
     try {
       const storage = environment.storage();
       if (next === "system") storage.removeItem(storageKey);
@@ -188,6 +318,34 @@ export function createThemeStore(
     } catch {
       // Storage can be unavailable; the choice still applies to this page.
     }
+  }
+
+  function persist(next: ThemePreference): void {
+    writeStorage(next);
+    if (environment.writeCookie !== undefined) {
+      try {
+        const hostname = environment.location?.hostname ?? "";
+        const secure = environment.location?.protocol === "https:";
+        environment.writeCookie(
+          buildThemeCookieHeader(next, { key: storageKey, hostname, secure }),
+        );
+      } catch {
+        // Cookie writes may be blocked; localStorage and in-memory state remain.
+      }
+    }
+    environment.notifyThemeEndpoint?.(next);
+  }
+
+  function syncFromCrossOrigin(): void {
+    const next: ThemePreference =
+      environment.readCookie === undefined
+        ? readStoragePreference()
+        : (readCookiePreference() ?? "system");
+    if (next === preference) return;
+    preference = next;
+    writeStorage(next);
+    apply();
+    notify();
   }
 
   apply();
@@ -201,6 +359,7 @@ export function createThemeStore(
     apply();
     notify();
   });
+  environment.onFocusSync?.(syncFromCrossOrigin);
 
   const getPreference = (): ThemePreference => preference;
   const subscribe = (listener: () => void): (() => void) => {

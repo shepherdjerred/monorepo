@@ -1,0 +1,320 @@
+{
+  "hubModules": [
+    { "id": "core", "label": "Home", "path": "/", "icon": "layout-grid" },
+    {
+      "id": "incidents",
+      "label": "Incidents",
+      "path": "/incidents",
+      "icon": "alert-octagon"
+    },
+    {
+      "id": "traces",
+      "label": "Traces",
+      "path": "/traces",
+      "icon": "activity"
+    },
+    { "id": "agents", "label": "Agents", "path": "/agents", "icon": "bot" },
+    { "id": "brim", "label": "Brim", "path": "/brim", "icon": "cpu" },
+    {
+      "id": "security",
+      "label": "Security",
+      "path": "/security",
+      "icon": "shield"
+    },
+    {
+      "id": "experiments",
+      "label": "Experiments",
+      "path": "/experiments",
+      "icon": "beaker"
+    }
+  ],
+  "operatorConsoles": [
+    {
+      "id": "hub",
+      "label": "Hub",
+      "mark": "H",
+      "icon": "layout-grid",
+      "serviceId": "ops-dashboard",
+      "host": "https://hub.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "hub",
+      "errorsProject": {
+        "id": 40,
+        "keyParts": ["2a8abe289fff4fe1", "83bb9c642f9f12fd"]
+      }
+    },
+    {
+      "id": "tracker",
+      "label": "Tracker",
+      "mark": "Tr",
+      "icon": "list-todo",
+      "serviceId": "tracker",
+      "host": "https://tracker.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "tracker",
+      "errorsProject": {
+        "id": 18,
+        "keyParts": ["5ea9915ab9634c00", "974ab227acc47c7e"]
+      }
+    },
+    {
+      "id": "delivery",
+      "label": "Delivery",
+      "mark": "Dl",
+      "icon": "rocket",
+      "serviceId": "delivery",
+      "host": "https://delivery.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "delivery",
+      "errorsProject": {
+        "id": 21,
+        "keyParts": ["07285f0ba934411f", "8e6402c748b2d365"]
+      }
+    },
+    {
+      "id": "errors",
+      "label": "Errors",
+      "mark": "Er",
+      "icon": "alert-octagon",
+      "serviceId": "errors",
+      "host": "https://errors.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": null,
+      "errorsProject": null
+    },
+    {
+      "id": "flags",
+      "label": "Flags",
+      "mark": "Fl",
+      "icon": "flag",
+      "serviceId": "flags",
+      "host": "https://flags.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "flags",
+      "errorsProject": {
+        "id": 26,
+        "keyParts": ["17e7d46b1f724a77", "97dd3f2f4bb12353"]
+      }
+    },
+    {
+      "id": "analytics",
+      "label": "Analytics",
+      "mark": "An",
+      "icon": "bar-chart-3",
+      "serviceId": "analytics",
+      "host": "https://analytics.tailnet-1a49.ts.net",
+      "primaryRail": true,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "analytics",
+      "errorsProject": {
+        "id": 27,
+        "keyParts": ["8c0c295663c742de", "a50ac3311b5a9517"]
+      }
+    },
+    {
+      "id": "artifacts",
+      "label": "Artifacts",
+      "mark": "Ar",
+      "icon": "presentation",
+      "serviceId": "artifacts",
+      "host": "https://artifacts.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "artifacts",
+      "errorsProject": {
+        "id": 25,
+        "keyParts": ["c87b47830d9148cc", "840deb371d159205"]
+      }
+    },
+    {
+      "id": "test-engine",
+      "label": "Test Engine",
+      "mark": "Te",
+      "icon": "flask-conical",
+      "serviceId": "test-engine",
+      "host": "https://tests.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "test-engine",
+      "errorsProject": null
+    },
+    {
+      "id": "mail",
+      "label": "Mail",
+      "mark": "Ml",
+      "icon": "mail",
+      "serviceId": "outbound-mail",
+      "host": "https://mail.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "mail",
+      "errorsProject": {
+        "id": 29,
+        "keyParts": ["d6331ba09fdc4cba", "aa14f88f1ce7c8f9"]
+      }
+    },
+    {
+      "id": "feeds",
+      "label": "Feeds",
+      "mark": "Fd",
+      "icon": "rss",
+      "serviceId": "feeds",
+      "host": "https://feeds.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "feeds",
+      "errorsProject": {
+        "id": 41,
+        "keyParts": ["3acbef2bbdad474e", "83425a05b0a7033f"]
+      }
+    },
+    {
+      "id": "golink",
+      "label": "Go links",
+      "mark": "Go",
+      "icon": "link",
+      "serviceId": "golink",
+      "host": "https://go.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "golink",
+      "errorsProject": {
+        "id": 19,
+        "keyParts": ["baf62c99f1654ba0", "a602031b354ca4d3"]
+      }
+    },
+    {
+      "id": "charts",
+      "label": "Charts",
+      "mark": "Ch",
+      "icon": "package",
+      "serviceId": "charts",
+      "host": "https://charts.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "charts",
+      "errorsProject": {
+        "id": 42,
+        "keyParts": ["fab44c6c7b5346f1", "af1ef2cd88f2a612"]
+      }
+    },
+    {
+      "id": "ci-cache",
+      "label": "CI cache",
+      "mark": "Cc",
+      "icon": "hard-drive",
+      "serviceId": "ci-cache",
+      "host": "https://ci-cache.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "ci-cache",
+      "errorsProject": {
+        "id": 43,
+        "keyParts": ["405c4ee693144119", "8ca0044e5fa076d8"]
+      }
+    },
+    {
+      "id": "agents",
+      "label": "Agents",
+      "mark": "Ag",
+      "icon": "bot",
+      "serviceId": "agents",
+      "host": "https://agents.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "agents",
+      "errorsProject": {
+        "id": 30,
+        "keyParts": ["8f7335cd64e1416b", "bdfdc2ec6fa1b671"]
+      }
+    },
+    {
+      "id": "experiments",
+      "label": "Experiments",
+      "mark": "Ex",
+      "icon": "beaker",
+      "serviceId": "experiments",
+      "host": "https://experiments.tailnet-1a49.ts.net",
+      "primaryRail": false,
+      "hasStandaloneConsole": true,
+      "errorsProjectSlug": "experiments",
+      "errorsProject": {
+        "id": 28,
+        "keyParts": ["eecf81cb169b4d2b", "8bc000d1fa211a44"]
+      }
+    }
+  ],
+  "personalApps": [
+    {
+      "id": "media",
+      "label": "Media",
+      "mark": "Md",
+      "icon": "clapperboard",
+      "serviceId": "streambot",
+      "host": "https://media.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "tasknotes",
+      "label": "TaskNotes",
+      "mark": "Tn",
+      "icon": "notebook-pen",
+      "serviceId": "tasknotes-server",
+      "host": "https://tasknotes.tailnet-1a49.ts.net"
+    }
+  ],
+  "externalTools": [
+    {
+      "id": "grafana",
+      "label": "Grafana",
+      "icon": "chart-line",
+      "host": "https://grafana.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "argocd",
+      "label": "Argo CD",
+      "icon": "refresh-cw",
+      "host": "https://argocd.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "temporal",
+      "label": "Temporal",
+      "icon": "workflow",
+      "host": "https://temporal-ui.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "woodpecker",
+      "label": "Woodpecker",
+      "icon": "hammer",
+      "host": "https://woodpecker.sjer.red"
+    },
+    {
+      "id": "prometheus",
+      "label": "Prometheus",
+      "icon": "activity",
+      "host": "https://prometheus.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "alertmanager",
+      "label": "Alertmanager",
+      "icon": "bell-ring",
+      "host": "https://alertmanager.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "homeassistant",
+      "label": "Home Assistant",
+      "icon": "house",
+      "host": "https://homeassistant.tailnet-1a49.ts.net"
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "icon": "git-branch",
+      "host": "https://github.com/shepherdjerred/monorepo"
+    }
+  ]
+}

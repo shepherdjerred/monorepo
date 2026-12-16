@@ -26,3 +26,20 @@ export {
   type SearchPatch,
   type SearchUpdateOptions,
 } from "./navigation.tsx";
+export {
+  HubFederatedSearchItemSchema,
+  HubFederatedSearchResponseSchema,
+  HubRailStatusEntrySchema,
+  HubRailStatusResponseSchema,
+  RAIL_STATUS_CACHE_KEY,
+  RAIL_STATUS_CACHE_TTL_MS,
+  fetchHubFederatedSearch,
+  fetchHubRailStatus,
+  type HubFederatedSearchItem,
+  type HubFederatedSearchResponse,
+  type HubFetch,
+  type HubRailStatusEntry,
+  type HubRailStatusMap,
+  type HubRailStatusOptions,
+  type HubSearchOptions,
+} from "./hub-search.ts";

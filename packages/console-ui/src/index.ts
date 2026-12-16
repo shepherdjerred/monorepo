@@ -12,20 +12,7 @@ export {
   type ThemeTokens,
   type TokenName,
 } from "@shepherdjerred/console-ui/tokens.ts";
-export {
-  THEME_PREFERENCES,
-  THEME_STORAGE_KEY,
-  createThemeStore,
-  migrateLegacyTheme,
-  migrateLegacyThemeInBrowser,
-  nextThemePreference,
-  parseThemePreference,
-  type ResolvedTheme,
-  type ThemeColorMeta,
-  type ThemeEnvironment,
-  type ThemePreference,
-  type ThemeStore,
-} from "@shepherdjerred/console-ui/theme.ts";
+export * from "@shepherdjerred/console-ui/theme.ts";
 export {
   ICONS,
   THEME_ICON,
@@ -68,10 +55,11 @@ export {
   type CommandPaletteSection,
   type CommandPaletteStore,
 } from "@shepherdjerred/console-ui/components/command-palette.tsx";
-export {
-  ConsoleShell,
-  type ConsoleShellProps,
-} from "@shepherdjerred/console-ui/components/shell/console-shell.tsx";
+export * from "@shepherdjerred/console-ui/components/shell/console-shell.tsx";
+export * from "@shepherdjerred/console-ui/components/shell/platform-rail.tsx";
+export * from "@shepherdjerred/console-ui/components/shell/platform-surfaces-data.ts";
+export * from "@shepherdjerred/console-ui/components/shell/platform-surfaces.ts";
+export * from "@shepherdjerred/console-ui/components/shell/return-context.tsx";
 export {
   Dialog,
   DialogClose,
@@ -478,3 +466,7 @@ export {
   type RecentCommands,
   type RecentCommandsOptions,
 } from "@shepherdjerred/console-ui/components/palette/recent-commands.ts";
+export * from "@shepherdjerred/console-ui/components/palette/console-palette.tsx";
+export * from "@shepherdjerred/console-ui/components/observability/metric-chart.tsx";
+export * from "@shepherdjerred/console-ui/components/observability/log-stream-viewer.tsx";
+export * from "@shepherdjerred/console-ui/components/observability/trace-waterfall.tsx";

@@ -1,9 +1,18 @@
 import { useCallback, type ReactNode } from "react";
+import {
+  ReturnChip,
+  type ReturnContext,
+} from "@shepherdjerred/console-ui/components/shell/return-context.tsx";
 
 export type HeaderBarProps = {
   readonly title: ReactNode;
   /** Before the title: a back link or a breadcrumb trail. */
   readonly lead?: ReactNode;
+  /**
+   * Optional cross-origin return context (`?from=<appId>&returnTo=<path>`),
+   * rendered as a compact `← Back to <Origin>` return chip before the title.
+   */
+  readonly returnContext?: ReturnContext | null;
   /**
    * `id` of the `<h1>`, e.g. for `aria-labelledby` or to return focus to
    * the title after a dialog closes.
@@ -35,6 +44,7 @@ export type HeaderBarProps = {
 export function HeaderBar({
   title,
   lead,
+  returnContext,
   titleId,
   titleAs = "h1",
   tabs,
@@ -52,6 +62,9 @@ export function HeaderBar({
   );
   return (
     <header className="ui-header">
+      {returnContext === undefined || returnContext === null ? null : (
+        <ReturnChip context={returnContext} />
+      )}
       {lead === undefined ? null : <div className="ui-header-lead">{lead}</div>}
       <Title
         className="ui-header-title"

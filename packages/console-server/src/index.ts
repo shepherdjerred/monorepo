@@ -46,3 +46,8 @@ export {
   reportConsoleError,
   runWithConsoleErrorReporting,
 } from "./error-reporting.ts";
+export {
+  buildServerThemeCookie,
+  tailnetReadOnlyCors,
+  type ServerThemePreference,
+} from "./cors.ts";

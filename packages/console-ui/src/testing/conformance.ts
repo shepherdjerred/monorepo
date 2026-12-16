@@ -42,6 +42,12 @@ export const CONFORMANCE_RULES = {
     "`createThemeStore()` takes the shared default key (`ops-theme`).",
   "theme-color":
     "index.html has light and dark `theme-color` metas equal to the `bg` token.",
+  "missing-console-shell":
+    "Operator consoles mount `ConsoleShell` rather than raw `ShellFrame` + `Sidebar`.",
+  "missing-command-palette":
+    "Operator consoles wire `ConsoleCommandPalette` (or `CommandPalette`) for cross-console ⌘K.",
+  "missing-theme-bootstrap":
+    "index.html includes the synchronous `ops-theme` anti-FOUC bootstrap script before styles/modules.",
 } as const;
 
 export type ConformanceRule = keyof typeof CONFORMANCE_RULES;
@@ -77,6 +83,13 @@ export type ConformanceOptions = {
    * index.html; defaults to the nearest directory with a package.json.
    */
   readonly root?: string;
+  /**
+   * Enforces Option A platform shell adoption (`missing-console-shell`,
+   * `missing-command-palette`, `missing-theme-bootstrap`). Defaults to false
+   * while consoles migrate; also automatically enabled if any of those three
+   * rules is named in the allowlist.
+   */
+  readonly requirePlatformShell?: boolean;
 };
 
 const DEPRECATED_EXPORTS = new Set([
@@ -289,6 +302,58 @@ export function scanIndexHtml(html: string): number {
   return (has("light") ? 0 : 1) + (has("dark") ? 0 : 1) + unscoped.length;
 }
 
+const PLATFORM_SHELL_RULES: ReadonlySet<string> = new Set([
+  "missing-console-shell",
+  "missing-command-palette",
+  "missing-theme-bootstrap",
+]);
+
+/**
+ * Checks that `index.html` contains a synchronous inline `<script>` reading
+ * `ops-theme` (cookie or storage) to apply `data-theme` before paint.
+ */
+export function scanThemeBootstrapHtml(html: string): number {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const hasBootstrap = scripts.some((match) => {
+    const attrs = (match[1] ?? "").toLowerCase();
+    const body = match[2] ?? "";
+    if (
+      attrs.includes("src=") ||
+      attrs.includes("defer") ||
+      attrs.includes("async") ||
+      /type\s*=\s*["']module["']/.test(attrs)
+    ) {
+      return false;
+    }
+    return (
+      body.includes("ops-theme") &&
+      (body.includes("dataset.theme") ||
+        body.includes('dataset["theme"]') ||
+        body.includes("data-theme"))
+    );
+  });
+  return hasBootstrap ? 0 : 1;
+}
+
+/**
+ * Scans all client TS/TSX sources in an operator console to ensure it mounts
+ * `ConsoleShell` and wires `ConsoleCommandPalette` (or `CommandPalette`).
+ */
+export function scanPlatformShellAdoption(
+  sources: readonly string[],
+): Map<ConformanceRule, number> {
+  const found = new Map<ConformanceRule, number>();
+  const usesConsoleShell = sources.some((source) =>
+    /<ConsoleShell\b/.test(source),
+  );
+  const usesPalette = sources.some((source) =>
+    /<(?:Console)?CommandPalette\b/.test(source),
+  );
+  if (!usesConsoleShell) found.set("missing-console-shell", 1);
+  if (!usesPalette) found.set("missing-command-palette", 1);
+  return found;
+}
+
 const SKIPPED_DIRECTORIES = new Set([
   "node_modules",
   "dist",
@@ -332,11 +397,33 @@ export async function packageRootOf(directory: string): Promise<string> {
   return current;
 }
 
-async function scanFile(file: string): Promise<Map<ConformanceRule, number>> {
-  const text = await Bun.file(file).text();
-  return file.endsWith(".css")
-    ? scanStylesheet(text)
-    : scanModule(text, file.endsWith(".tsx"));
+function appendIndexAndPlatformCounts(
+  indexHtmlText: string | null,
+  moduleSources: readonly string[],
+  requirePlatformShell: boolean,
+  results: ConformanceCount[],
+): void {
+  if (indexHtmlText !== null) {
+    const themeColor = scanIndexHtml(indexHtmlText);
+    if (themeColor > 0) {
+      results.push({
+        rule: "theme-color",
+        file: "index.html",
+        count: themeColor,
+      });
+    }
+  }
+  if (!requirePlatformShell) return;
+  for (const [rule, amount] of scanPlatformShellAdoption(moduleSources)) {
+    results.push({ rule, file: ".", count: amount });
+  }
+  if (indexHtmlText !== null && scanThemeBootstrapHtml(indexHtmlText) > 0) {
+    results.push({
+      rule: "missing-theme-bootstrap",
+      file: "index.html",
+      count: 1,
+    });
+  }
 }
 
 /**
@@ -358,23 +445,28 @@ export async function scanConformance(
     for (const file of await sourceFiles(scanned)) files.add(file);
   }
   const results: ConformanceCount[] = [];
+  const moduleSources: string[] = [];
   for (const file of [...files].toSorted((a, b) => a.localeCompare(b))) {
     const relative = path.relative(root, file).split(path.sep).join("/");
-    for (const [rule, amount] of await scanFile(file)) {
+    const text = await Bun.file(file).text();
+    const counts = file.endsWith(".css")
+      ? scanStylesheet(text)
+      : scanModule(text, file.endsWith(".tsx"));
+    if (!file.endsWith(".css")) moduleSources.push(text);
+    for (const [rule, amount] of counts) {
       results.push({ rule, file: relative, count: amount });
     }
   }
   const indexHtml = Bun.file(path.join(root, "index.html"));
-  const themeColor = (await indexHtml.exists())
-    ? scanIndexHtml(await indexHtml.text())
-    : 0;
-  if (themeColor > 0) {
-    results.push({
-      rule: "theme-color",
-      file: "index.html",
-      count: themeColor,
-    });
-  }
+  const indexHtmlText = (await indexHtml.exists())
+    ? await indexHtml.text()
+    : null;
+  appendIndexAndPlatformCounts(
+    indexHtmlText,
+    moduleSources,
+    options.requirePlatformShell === true,
+    results,
+  );
   return results.toSorted(
     (a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule),
   );
@@ -404,7 +496,13 @@ export async function checkConformance(
     }
     allowed.set(key(entry.rule, entry.file), entry);
   }
-  const found = await scanConformance(directory, options);
+  const requirePlatformShell =
+    options.requirePlatformShell === true ||
+    allowlist.some((entry) => PLATFORM_SHELL_RULES.has(entry.rule));
+  const found = await scanConformance(directory, {
+    ...options,
+    requirePlatformShell,
+  });
   const seen = new Set<string>();
   for (const result of found) {
     const id = key(result.rule, result.file);

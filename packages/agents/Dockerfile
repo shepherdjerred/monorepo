@@ -39,6 +39,7 @@ COPY --parents \
   packages/console-client \
   packages/bugsink-config \
   packages/console-ui \
+  packages/ops-model \
   packages/oxlint-config \
   packages/loaded \
   ./
