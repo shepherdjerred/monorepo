@@ -180,6 +180,21 @@
   padding: 0 var(--ui-gutter) var(--ui-space-2);
   margin: 0;
 }
+.credit-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.spend-accounts-summary {
+  cursor: pointer;
+  padding: var(--ui-space-2) var(--ui-gutter);
+}
+.spend-accounts-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .list-empty,
 .inline-error {
   padding: var(--ui-space-1) var(--ui-gutter) var(--ui-space-4);

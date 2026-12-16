@@ -87,7 +87,7 @@ function fetchCostsOnly(costs: (url: URL) => unknown) {
   });
 }
 
-test("reads capped Temporal projects and skips projects with no limit", async () => {
+test("reads capped active projects and skips projects with no limit", async () => {
   const { fetcher, seen } = router({
     "/v1/organization/projects": () => ({
       data: [
@@ -102,17 +102,26 @@ test("reads capped Temporal projects and skips projects with no limit", async ()
       currency: "USD",
       interval: "month",
     }),
+    "/v1/organization/projects/proj_c/spend_limit": () => ({
+      threshold_amount: 2500,
+      currency: "USD",
+      interval: "month",
+    }),
   });
   const result = await fetchOpenAiProjectCaps({
     adminKey: "k",
     fetcher,
     cancellationSignal: undefined,
   });
-  expect([...result]).toEqual([["Temporal / renovate-enrichment", 30]]);
+  expect([...result]).toEqual([
+    ["Temporal / renovate-enrichment", 30],
+    ["Scout", 25],
+  ]);
   expect(seen.map((url) => url.pathname)).toEqual([
     "/v1/organization/projects",
     "/v1/organization/projects/proj_a/spend_limit",
     "/v1/organization/projects/proj_b/spend_limit",
+    "/v1/organization/projects/proj_c/spend_limit",
   ]);
 });
 

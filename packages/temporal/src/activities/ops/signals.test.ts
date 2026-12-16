@@ -330,35 +330,6 @@ describe("ai", () => {
     ).toBe(true);
   });
 
-  test("an expired grant is stale even if verified recently; missing renewal dates are supported", () => {
-    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
-      JSON.stringify({
-        receiptsReconciledAt: now.toISOString(),
-        credits: {
-          openai: {
-            balanceCents: 2000,
-            verifiedAt: hoursAgo(1),
-            expiresAt: now.toISOString(),
-          },
-          anthropic: { balanceCents: 0, verifiedAt: hoursAgo(1) },
-        },
-        receipts: [],
-      }),
-    );
-    const result = mapAi(ai({}), now, ledger);
-    const signals = new Map(
-      result.signals.map((signal) => [signal.id, signal]),
-    );
-    expect(signals.get("ai:api-credit:openai")).toMatchObject({
-      severity: "unknown",
-      attributes: { expiresAt: now.toISOString(), stale: true },
-    });
-    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
-      severity: "warning",
-      attributes: { balanceUsd: 0 },
-    });
-  });
-
   test("counts paid charges across providers in the UTC month", () => {
     const receipt = {
       provider: "openai" as const,
@@ -396,6 +367,9 @@ describe("ai", () => {
         },
       ],
     };
+    const parsedLedger = flagValueSchema("temporal-api-credit-ledger").parse(
+      JSON.stringify(ledger),
+    );
     const result = mapAi(
       ai({
         clusterMtd: [sample(1.5)],
@@ -419,9 +393,7 @@ describe("ai", () => {
         billed7d: [sample(72.5, { provider: "anthropic", account: "default" })],
       }),
       now,
-      flagValueSchema("temporal-api-credit-ledger").parse(
-        JSON.stringify(ledger),
-      ),
+      parsedLedger,
     );
     expect(
       result.metrics.find((m) => m.id === "ai.cash.top_ups_month_to_date_usd"),
@@ -431,7 +403,7 @@ describe("ai", () => {
     );
     expect(signals.get("ai:api-credit:openai")).toMatchObject({
       severity: "warning",
-      attributes: { balanceUsd: 0 },
+      attributes: { balanceUsd: 0, exhausted: true },
     });
     expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
       severity: "unknown",
@@ -446,7 +418,14 @@ describe("ai", () => {
     expect(
       signals.get("ai:api-project-spend:openai:Temporal / renovate-enrichment")
         ?.attributes,
-    ).toEqual({ provider: "openai", monthToDateUsd: 12.5, capUsd: 30 });
+    ).toEqual({
+      provider: "openai",
+      account: "Temporal / renovate-enrichment",
+      monthToDateUsd: 12.5,
+      capUsd: 30,
+      remainingUsd: 17.5,
+      capStatus: "api-managed",
+    });
     expect(signals.get("ai:budget")).toMatchObject({
       severity: "error",
       needsMe: true,
@@ -459,13 +438,210 @@ describe("ai", () => {
     const afterRollover = mapAi(
       ai({}),
       new Date("2026-10-01T00:00:00Z"),
-      ledger,
+      parsedLedger,
     );
     expect(
       afterRollover.metrics.find(
         (m) => m.id === "ai.cash.top_ups_month_to_date_usd",
       )?.value,
     ).toBeNull();
+  });
+});
+
+describe("ai credit debt and project caps", () => {
+  test("an expired grant is stale even if verified recently; missing renewal dates are supported", () => {
+    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
+      JSON.stringify({
+        receiptsReconciledAt: now.toISOString(),
+        credits: {
+          openai: {
+            balanceCents: 2000,
+            verifiedAt: hoursAgo(1),
+            expiresAt: now.toISOString(),
+          },
+          anthropic: { balanceCents: 0, verifiedAt: hoursAgo(1) },
+        },
+        receipts: [],
+      }),
+    );
+    const result = mapAi(ai({}), now, ledger);
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(signals.get("ai:api-credit:openai")).toMatchObject({
+      severity: "unknown",
+      attributes: { expiresAt: now.toISOString(), stale: true },
+    });
+    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
+      severity: "warning",
+      needsMe: true,
+      title: "Anthropic free API credits exhausted",
+      attributes: { balanceUsd: 0, exhausted: true },
+    });
+    expect(
+      signals.get("ai:api-credit:anthropic")?.attributes,
+    ).not.toHaveProperty("outstandingBalanceUsd");
+  });
+
+  test("warns on exhausted credits and unpaid balance due without counting debt as paid receipts", () => {
+    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
+      JSON.stringify({
+        receiptsReconciledAt: now.toISOString(),
+        credits: {
+          openai: {
+            balanceCents: 15_570,
+            outstandingBalanceCents: 25,
+            verifiedAt: hoursAgo(1),
+          },
+          anthropic: {
+            balanceCents: 0,
+            outstandingBalanceCents: 19,
+            verifiedAt: hoursAgo(1),
+            renewsAt: "2026-10-03T00:00:00Z",
+          },
+        },
+        receipts: [],
+      }),
+    );
+    const result = mapAi(ai({}), now, ledger);
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
+      severity: "warning",
+      needsMe: true,
+      title: "Anthropic free API credits exhausted ($0.19 balance due)",
+      attributes: {
+        provider: "anthropic",
+        balanceUsd: 0,
+        exhausted: true,
+        outstandingBalanceUsd: 0.19,
+        stale: false,
+      },
+    });
+    expect(signals.get("ai:api-credit:openai")).toMatchObject({
+      severity: "warning",
+      needsMe: true,
+      title: "OpenAI free API credits ($0.25 balance due)",
+      attributes: {
+        provider: "openai",
+        balanceUsd: 155.7,
+        exhausted: false,
+        outstandingBalanceUsd: 0.25,
+        stale: false,
+      },
+    });
+    expect(
+      result.metrics.find((m) => m.id === "ai.cash.top_ups_month_to_date_usd"),
+    ).toMatchObject({ value: 0, severity: "ok" });
+    expect(signals.has("ai:budget")).toBe(false);
+  });
+
+  test("tracks remaining allowance, cap verification status, and warns on unverified or exceeded active accounts", () => {
+    const freshTs = Date.parse(hoursAgo(0.25)) / 1000;
+    const result = mapAi(
+      ai({
+        billedFreshness: [
+          sample(freshTs, { provider: "openai" }),
+          sample(freshTs, { provider: "anthropic" }),
+        ],
+        billedMtd: [
+          sample(11.35, {
+            provider: "openai",
+            account: "Temporal / renovate-enrichment",
+          }),
+          sample(12, { provider: "anthropic", account: "beta" }),
+          sample(6.4, { provider: "anthropic", account: "prod" }),
+          sample(55.6, { provider: "anthropic", account: "default" }),
+          sample(0, { provider: "anthropic", account: "hermes" }),
+        ],
+        projectCaps: [
+          sample(30, {
+            provider: "openai",
+            account: "Temporal / renovate-enrichment",
+            cap_status: "api-managed",
+          }),
+          sample(10, {
+            provider: "anthropic",
+            account: "prod",
+            cap_status: "manually-verified",
+          }),
+          sample(10, {
+            provider: "anthropic",
+            account: "beta",
+            cap_status: "manually-verified",
+          }),
+        ],
+      }),
+      now,
+    );
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(
+      signals.get("ai:api-project-spend:openai:Temporal / renovate-enrichment"),
+    ).toMatchObject({
+      severity: "ok",
+      needsMe: false,
+      title: "Temporal / renovate-enrichment",
+      attributes: {
+        provider: "openai",
+        account: "Temporal / renovate-enrichment",
+        monthToDateUsd: 11.35,
+        capUsd: 30,
+        remainingUsd: 18.65,
+        capStatus: "api-managed",
+      },
+    });
+    expect(signals.get("ai:api-project-spend:anthropic:prod")).toMatchObject({
+      severity: "ok",
+      needsMe: false,
+      title: "prod",
+      attributes: {
+        provider: "anthropic",
+        account: "prod",
+        monthToDateUsd: 6.4,
+        capUsd: 10,
+        remainingUsd: 3.6,
+        capStatus: "manually-verified",
+      },
+    });
+    expect(signals.get("ai:api-project-spend:anthropic:beta")).toMatchObject({
+      severity: "warning",
+      needsMe: true,
+      title: "Anthropic beta: MTD spend ($12.00) exceeds $10.00 cap",
+      attributes: {
+        provider: "anthropic",
+        account: "beta",
+        monthToDateUsd: 12,
+        capUsd: 10,
+        remainingUsd: 0,
+        capStatus: "manually-verified",
+      },
+    });
+    expect(signals.get("ai:api-project-spend:anthropic:default")).toMatchObject(
+      {
+        severity: "warning",
+        needsMe: true,
+        title: "Anthropic default: unverified monthly cap ($55.60 MTD)",
+        attributes: {
+          provider: "anthropic",
+          account: "default",
+          monthToDateUsd: 55.6,
+          capStatus: "unverified",
+        },
+      },
+    );
+    expect(signals.get("ai:api-project-spend:anthropic:hermes")).toMatchObject({
+      severity: "ok",
+      needsMe: false,
+      attributes: {
+        provider: "anthropic",
+        account: "hermes",
+        monthToDateUsd: 0,
+        capStatus: "unverified",
+      },
+    });
   });
 });
 

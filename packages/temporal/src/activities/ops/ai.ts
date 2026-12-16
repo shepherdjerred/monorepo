@@ -36,7 +36,8 @@ export function aiQueries(window: string) {
     billed7d: 'sum by (provider, account) (llm_billed_cost_usd{window="7d"})',
     billedFreshness:
       "max by (provider) (llm_billed_reconciliation_last_success_timestamp_seconds)",
-    projectCaps: "max by (provider, account) (llm_billed_project_cap_usd)",
+    projectCaps:
+      "max by (provider, account, cap_status) (llm_billed_project_cap_usd)",
     codexApiKeyMtd: `sum(increase(llm_codex_catalog_cost_usd_total{credential_kind="openai-api-key"}[${window}]))`,
     /** Mac-side usage priced at API rates, by tool; mostly subscription use. */
     macCostMtd: `sum by (source) (increase(ai_usage_cost_usd_total[${window}]))`,

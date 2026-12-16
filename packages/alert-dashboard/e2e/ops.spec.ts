@@ -36,7 +36,7 @@ test("home answers what is wrong, where, and what waits on me", async ({
   await expect(houseTile).not.toHaveAttribute("data-sev", /./u);
   await expect(houseTile.getByRole("link")).toHaveAttribute("href", "/house");
   const waitingTile = figure(glance, /Waiting on you/u);
-  await expect(waitingTile).toContainText("4");
+  await expect(waitingTile).toContainText("6");
   await expect(waitingTile.getByRole("link")).toHaveAttribute(
     "href",
     "/?show=waiting",
@@ -64,13 +64,13 @@ test("home answers what is wrong, where, and what waits on me", async ({
   const all = filter.getByRole("radio", { name: /^All/u });
   const waiting = filter.getByRole("radio", { name: /^Waiting on you/u });
   await expect(all).toHaveAttribute("aria-checked", "true");
-  await expect(waiting).toContainText("4");
+  await expect(waiting).toContainText("6");
   await expect(attention.locator(".signal").first()).toContainText(
     "Velero backup is 41 hours old",
   );
   await waiting.click();
   await expect(waiting).toHaveAttribute("aria-checked", "true");
-  await expect(attention.locator(".signal")).toHaveCount(4);
+  await expect(attention.locator(".signal")).toHaveCount(6);
   await expect(page).toHaveURL(/\/\?show=waiting$/u);
   await all.click();
   await expect(all).toHaveAttribute("aria-checked", "true");
@@ -94,7 +94,7 @@ test("the waiting tile filters the attention panel and brings it into view", asy
       .getByRole("radiogroup", { name: "Needs attention filter" })
       .getByRole("radio", { name: /^Waiting on you/u }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(attention.locator(".signal")).toHaveCount(4);
+  await expect(attention.locator(".signal")).toHaveCount(6);
   await expect(heading).toBeInViewport();
 });
 
@@ -425,7 +425,9 @@ test("AI page explains its status, groups quota by provider and ranks tools", as
   // The verdict sits with the section summary that explains it.
   const status = page.locator(".page-status");
   await expect(status).toContainText("Warning");
-  await expect(status).toContainText("1 issue · Metrics need attention");
+  await expect(status).toContainText(
+    "3 issues · 2 waiting on you · Metrics need attention",
+  );
 
   const quota = page.getByRole("table", { name: /^Subscription quota/u });
   await expect(quota.getByRole("columnheader")).toHaveText([

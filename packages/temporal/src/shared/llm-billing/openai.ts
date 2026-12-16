@@ -145,15 +145,43 @@ function openAiProjectNames(input: {
   });
 }
 
-export function isTemporalBillingAccount(account: string): boolean {
-  return account === "Temporal" || account.startsWith("Temporal / ");
-}
-
 const ProjectSpendLimitSchema = z.object({
   threshold_amount: z.number().int().nonnegative(),
   currency: z.literal("USD"),
   interval: z.literal("month"),
 });
+
+const PROJECT_CAP_CONCURRENCY = 6;
+
+async function fetchSingleOpenAiProjectCap(input: {
+  readonly id: string;
+  readonly account: string;
+  readonly adminKey: string;
+  readonly fetcher: BillingFetch;
+  readonly cancellationSignal: AbortSignal | undefined;
+}): Promise<readonly [string, number] | null> {
+  const timeout = AbortSignal.timeout(10_000);
+  const response = await input.fetcher(
+    new URL(
+      `https://api.openai.com/v1/organization/projects/${encodeURIComponent(input.id)}/spend_limit`,
+    ),
+    {
+      headers: { authorization: `Bearer ${input.adminKey}` },
+      signal:
+        input.cancellationSignal === undefined
+          ? timeout
+          : AbortSignal.any([input.cancellationSignal, timeout]),
+    },
+  );
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(
+      `OpenAI project cap request returned HTTP ${String(response.status)}`,
+    );
+  }
+  const data = ProjectSpendLimitSchema.parse(await response.json());
+  return [input.account, data.threshold_amount / 100] as const;
+}
 
 export async function fetchOpenAiProjectCaps(input: {
   readonly adminKey: string;
@@ -166,34 +194,30 @@ export async function fetchOpenAiProjectCaps(input: {
     fetcher,
     includeArchived: false,
   });
-  const projects = [...names].filter(([, account]) =>
-    isTemporalBillingAccount(account),
-  );
-  const caps = await Promise.all(
-    projects.map(async ([id, account]) => {
-      const timeout = AbortSignal.timeout(10_000);
-      const response = await fetcher(
-        new URL(
-          `https://api.openai.com/v1/organization/projects/${encodeURIComponent(id)}/spend_limit`,
-        ),
-        {
-          headers: { authorization: `Bearer ${input.adminKey}` },
-          signal:
-            input.cancellationSignal === undefined
-              ? timeout
-              : AbortSignal.any([input.cancellationSignal, timeout]),
-        },
-      );
-      if (response.status === 404) return null;
-      if (!response.ok)
-        throw new Error(
-          `OpenAI project cap request returned HTTP ${String(response.status)}`,
-        );
-      const data = ProjectSpendLimitSchema.parse(await response.json());
-      return [account, data.threshold_amount / 100] as const;
-    }),
-  );
-  return new Map(caps.filter((entry) => entry !== null));
+  const projects = [...names];
+  const entries: (readonly [string, number])[] = [];
+  for (
+    let start = 0;
+    start < projects.length;
+    start += PROJECT_CAP_CONCURRENCY
+  ) {
+    const batch = projects.slice(start, start + PROJECT_CAP_CONCURRENCY);
+    const resolved = await Promise.all(
+      batch.map(([id, account]) =>
+        fetchSingleOpenAiProjectCap({
+          id,
+          account,
+          adminKey: input.adminKey,
+          fetcher,
+          cancellationSignal: input.cancellationSignal,
+        }),
+      ),
+    );
+    for (const entry of resolved) {
+      if (entry !== null) entries.push(entry);
+    }
+  }
+  return new Map(entries);
 }
 
 function addUsageRow(

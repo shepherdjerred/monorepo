@@ -768,6 +768,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "outstandingBalanceCents": {
+                      "default": 0,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "verifiedAt": {
                       "type": "string",
                       "format": "date-time",
@@ -806,6 +812,12 @@
                   "type": "object",
                   "properties": {
                     "balanceCents": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "outstandingBalanceCents": {
+                      "default": 0,
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991

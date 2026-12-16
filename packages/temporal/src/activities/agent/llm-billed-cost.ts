@@ -105,7 +105,10 @@ export const llmBilledCostActivities = {
     llmBilledProjectCapUsd.reset();
     if (projectCapResult.status === "fulfilled") {
       for (const [account, cap] of projectCapResult.value) {
-        llmBilledProjectCapUsd.set({ provider: "openai", account }, cap);
+        llmBilledProjectCapUsd.set(
+          { provider: "openai", account, cap_status: "api-managed" },
+          cap,
+        );
       }
     } else {
       errors.push(

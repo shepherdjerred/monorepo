@@ -43,8 +43,8 @@ export const llmBilledCostUsd = new Gauge({
 
 export const llmBilledProjectCapUsd = new Gauge({
   name: "llm_billed_project_cap_usd",
-  help: "Provider-enforced monthly API spend cap for each Temporal billing account",
-  labelNames: ["provider", "account"] as const,
+  help: "Provider-enforced monthly API spend cap for each billing account",
+  labelNames: ["provider", "account", "cap_status"] as const,
   registers: [register],
 });
 

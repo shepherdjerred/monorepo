@@ -85,7 +85,14 @@ describe("reconcileLlmBilledCost", () => {
     expect(anthropicLastSuccess).toBeGreaterThan(0);
     expect(await providerLastSuccess("openai")).toBeUndefined();
     const capMetric = await llmBilledProjectCapUsd.get();
-    expect(capMetric.values[0]?.value).toBe(30);
+    expect(capMetric.values[0]).toMatchObject({
+      value: 30,
+      labels: {
+        provider: "openai",
+        account: "Temporal / renovate-enrichment",
+        cap_status: "api-managed",
+      },
+    });
     expect(await costValue("anthropic", anthropicCost.account, "today")).toBe(
       anthropicCost.todayUsd,
     );
