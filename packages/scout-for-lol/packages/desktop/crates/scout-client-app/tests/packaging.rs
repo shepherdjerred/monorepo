@@ -61,9 +61,35 @@ fn each_installer_config_matches_its_release_profile() -> Result<(), Box<dyn Err
 #[test]
 fn only_the_stable_installer_removes_the_old_scout_client() -> Result<(), Box<dyn Error>> {
     let stable = read("packaging/stable.json")?;
+    let stable_profile = read("release-profiles/stable.json")?;
     let hook = text(&stable["nsis"], "preinstallSection")?;
     assert!(hook.contains("Uninstall\\Scout Client"));
     assert!(hook.contains("/S _?="));
+
+    let autostart_name = text(&stable_profile, "autostart_name")?;
+    let backend_origin = text(&stable_profile, "backend_origin")?;
+    let run_read = format!(
+        "ReadRegStr $R7 HKCU \"Software\\Microsoft\\Windows\\CurrentVersion\\Run\" \"{autostart_name}\""
+    );
+    let run_write = format!(
+        "WriteRegStr HKCU \"Software\\Microsoft\\Windows\\CurrentVersion\\Run\" \"{autostart_name}\" \"$INSTDIR\\scout-client.exe$R5\""
+    );
+    let read_pos = hook
+        .find(&run_read)
+        .ok_or("preinstallSection must read HKCU Run entry into $R7")?;
+    let guard_pos = hook
+        .find("${If} $R7 != \"\"")
+        .ok_or("preinstallSection must guard Run rewrite on non-empty $R7")?;
+    let write_pos = hook.find(&run_write).ok_or(
+        "preinstallSection must rewrite HKCU Run entry using auto-launch v0.6 unquoted format",
+    )?;
+    assert!(read_pos < guard_pos && guard_pos < write_pos);
+    assert!(hook.contains(&format!("--background --server={backend_origin}")));
+    assert!(
+        !hook.contains("\\\"$INSTDIR\\scout-client.exe\\\""),
+        "auto-launch v0.6 writes the Run path unquoted before args"
+    );
+
     let beta = read("packaging/beta.json")?;
     assert!(beta["nsis"].get("preinstallSection").is_none());
     Ok(())

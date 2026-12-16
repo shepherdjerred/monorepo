@@ -149,7 +149,9 @@ test("discards staging left behind by an interrupted copy", async () => {
   await copySeedInto(lake);
 
   expect(await publishedBuildId(lake)).toBe("seed-0001");
-  expect(await Bun.file(`${lake}.seeding/CURRENT`).exists()).toBe(false);
+  expect(await Bun.file(path.join(`${lake}.seeding`, "CURRENT")).exists()).toBe(
+    false,
+  );
 });
 
 test("refuses a relative destination rather than resolving it here", async () => {
@@ -222,24 +224,26 @@ test("resolves a relative REPORT_LAKE_DIR against the backend's cwd, not the cal
   // backend runs from `packages/backend`, so seeding the caller-relative path
   // would copy into — and, since the copy removes the destination first, delete
   // — a directory the backend never opens.
-  expect(
-    resolveBackendLakeDir("/repo/packages/backend", "./alternate-lake"),
-  ).toBe("/repo/packages/backend/alternate-lake");
+  const backendCwd = path.resolve("/repo/packages/backend");
+  expect(resolveBackendLakeDir(backendCwd, "./alternate-lake")).toBe(
+    path.join(backendCwd, "alternate-lake"),
+  );
 });
 
 test("uses the backend's own default when REPORT_LAKE_DIR is unset or empty", () => {
-  expect(resolveBackendLakeDir("/repo/packages/backend", undefined)).toBe(
-    "/repo/packages/backend/report-lake",
+  const backendCwd = path.resolve("/repo/packages/backend");
+  expect(resolveBackendLakeDir(backendCwd, undefined)).toBe(
+    path.join(backendCwd, "report-lake"),
   );
-  expect(resolveBackendLakeDir("/repo/packages/backend", "")).toBe(
-    "/repo/packages/backend/report-lake",
+  expect(resolveBackendLakeDir(backendCwd, "")).toBe(
+    path.join(backendCwd, "report-lake"),
   );
 });
 
 test("leaves an absolute REPORT_LAKE_DIR exactly where it points", () => {
-  expect(
-    resolveBackendLakeDir("/repo/packages/backend", "/srv/shared/report-lake"),
-  ).toBe("/srv/shared/report-lake");
+  const backendCwd = path.resolve("/repo/packages/backend");
+  const sharedLake = path.resolve("/srv/shared/report-lake");
+  expect(resolveBackendLakeDir(backendCwd, sharedLake)).toBe(sharedLake);
 });
 
 test("classifies current, missing, corrupt, retired-predecessor, and stale build fingerprints", async () => {
