@@ -6,11 +6,17 @@ test("serves the bundled Berkeley Mono as a font instead of the SPA fallback", a
 }) => {
   const home = await request.get("/");
   const html = await home.text();
-  const stylesheet = /href="(\/assets\/[^"]+\.css)"/u.exec(html)?.[1];
-  expect(stylesheet).toBeDefined();
-  const sheet = await request.get(stylesheet ?? "");
-  const css = await sheet.text();
-  const font = /\/assets\/BerkeleyMono-Regular-[\w-]+\.woff2/u.exec(css)?.[0];
+  const stylesheets = [
+    ...html.matchAll(/href="(\/assets\/[^"]+\.css)"/gu),
+  ].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
+  expect(stylesheets.length).toBeGreaterThan(0);
+  let font: string | undefined;
+  for (const stylesheet of stylesheets) {
+    const sheet = await request.get(stylesheet);
+    expect(sheet.status()).toBe(200);
+    const css = await sheet.text();
+    font ??= /\/assets\/BerkeleyMono-Regular-[\w-]+\.woff2/u.exec(css)?.[0];
+  }
   expect(font).toBeDefined();
   const response = await request.get(font ?? "");
   const bytes = await response.body();

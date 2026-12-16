@@ -27,19 +27,59 @@ test("alert-dashboard in-image smoke env satisfies the Hub config contract", () 
   expect(env["SECURITY_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
 });
 
-function extractStormStatsProbeScript(): string {
-  const { command } = imageSmokeCommand("storm-stats");
+function extractProbeScript(target: string): string {
+  const { command } = imageSmokeCommand(target);
   const match = /\bbun -e '([^']+)'/u.exec(command);
   if (match?.[1] === undefined) {
     throw new Error(
-      "Could not extract storm-stats bun -e probe script from smoke command",
+      `Could not extract ${target} bun -e probe script from smoke command`,
     );
   }
   return match[1];
 }
 
+test("alert-dashboard in-image smoke inspects all linked stylesheets for Berkeley Mono", async () => {
+  const probeScript = extractProbeScript("alert-dashboard");
+  const harness = [
+    "const fetched = [];",
+    "globalThis.fetch = async (input) => {",
+    "  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;",
+    "  fetched.push(url);",
+    "  if (url === 'http://127.0.0.1:17341/') {",
+    '    return new Response(\'<div id="root"></div><link rel="stylesheet" href="/assets/src-uplot.css"><link rel="stylesheet" href="/assets/index-main.css">\', { status: 200 });',
+    "  }",
+    "  if (url === 'http://127.0.0.1:17341/assets/src-uplot.css') return new Response('.uplot{}', { status: 200 });",
+    "  if (url === 'http://127.0.0.1:17341/assets/index-main.css') return new Response('@font-face{src:url(/assets/BerkeleyMono-Regular-abc123.woff2)}', { status: 200 });",
+    "  if (url === 'http://127.0.0.1:17341/assets/BerkeleyMono-Regular-abc123.woff2') {",
+    "    return new Response(new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x00]), { status: 200, headers: { 'content-type': 'font/woff2' } });",
+    "  }",
+    "  throw new Error(`Unexpected smoke fetch URL: ${url}`);",
+    "};",
+    probeScript,
+    "console.log(JSON.stringify(fetched));",
+  ].join("\n");
+
+  const child = Bun.spawn(["bun", "-e", harness], {
+    cwd: repoRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  expect(exitCode, `${stdout}\n${stderr}`).toBe(0);
+  expect(JSON.parse(stdout)).toEqual([
+    "http://127.0.0.1:17341/",
+    "http://127.0.0.1:17341/assets/src-uplot.css",
+    "http://127.0.0.1:17341/assets/index-main.css",
+    "http://127.0.0.1:17341/assets/BerkeleyMono-Regular-abc123.woff2",
+  ]);
+});
+
 test("storm-stats in-image smoke ingest payload satisfies IngestBatchSchema", async () => {
-  const probeScript = extractStormStatsProbeScript();
+  const probeScript = extractProbeScript("storm-stats");
   const harness = [
     "let capturedIngestBody;",
     "globalThis.fetch = async (input, init) => {",

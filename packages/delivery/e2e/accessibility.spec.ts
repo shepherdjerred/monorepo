@@ -70,25 +70,6 @@ test("console shell renders sidebar or mobile drawer, app switcher, and theme pe
   if (usesNavDrawer(page)) {
     const topbar = page.getByRole("banner");
     await expect(topbar).toBeVisible();
-    const switcher = topbar.getByRole("button", {
-      name: /^Delivery.*switch app$/u,
-    });
-    await switcher.click();
-    const menu = page.getByRole("menu");
-    await expect(
-      menu.getByRole("menuitem", { name: "Hub", exact: true }),
-    ).toBeVisible();
-    await expect(
-      menu.getByRole("menuitem", { name: "Flags", exact: true }),
-    ).toHaveAttribute("href", "https://flags.tailnet-1a49.ts.net");
-    await expect(
-      menu.getByRole("menuitem", { name: "Go links", exact: true }),
-    ).toHaveAttribute("href", "https://go.tailnet-1a49.ts.net");
-    await expect(
-      menu.getByRole("menuitem", { name: "Delivery", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
 
     // Closed, the drawer is not mounted so there is no hidden Main nav landmark.
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
@@ -118,47 +99,83 @@ test("console shell renders sidebar or mobile drawer, app switcher, and theme pe
       .toBe(0);
     await expectNoViolations(page, "mobile navigation drawer");
 
-    await drawer.getByRole("link", { name: "Pipelines" }).click();
+    const pinned = drawer.getByRole("region", { name: "Pinned consoles" });
+    await expect(
+      pinned.getByRole("link", { name: "Hub", exact: true }),
+    ).toBeVisible();
+    await expect(
+      pinned.getByRole("link", { name: "Delivery", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+
+    await drawer
+      .getByRole("button", { name: /^All consoles \(\d+\)$/u })
+      .click();
+    const allConsoles = drawer.locator(".ui-drawer-switcher-body");
+    await expect(
+      allConsoles.getByRole("link", { name: "Flags", exact: true }),
+    ).toHaveAttribute("href", "https://flags.tailnet-1a49.ts.net");
+    await expect(
+      allConsoles.getByRole("link", { name: "Go links", exact: true }),
+    ).toHaveAttribute("href", "https://go.tailnet-1a49.ts.net");
+
+    await drawer
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Pipelines" })
+      .click();
     await expect(drawer).toBeHidden();
     await expect(page).toHaveURL(/\/pipelines$/u);
   } else {
+    const rail = page.getByRole("navigation", { name: "Platform consoles" });
+    await expect(rail).toBeVisible();
+    const railBox = await rail.boundingBox();
+    expect(railBox).not.toBeNull();
+    if (railBox !== null) {
+      expect(Math.abs(railBox.width - 48)).toBeLessThanOrEqual(1);
+    }
+
     const sidebar = page.getByRole("complementary", { name: "Delivery" });
     await expect(sidebar).toBeVisible();
     const sideBox = await sidebar.boundingBox();
     expect(sideBox).not.toBeNull();
     if (sideBox !== null) {
-      expect(Math.abs(sideBox.width - 228)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sideBox.width - 212)).toBeLessThanOrEqual(1);
     }
 
     // Group labels stay paragraphs so they do not pollute the heading outline.
     await expect(sidebar.getByRole("heading")).toHaveCount(0);
 
-    const switcher = sidebar.getByRole("button", {
-      name: /^Delivery.*switch app$/u,
-    });
+    const switcher = rail.getByRole("button", { name: /^All \d+ consoles$/u });
     await switcher.click();
-    const menu = page.getByRole("menu");
+    const popover = page.getByRole("dialog", {
+      name: "All platform consoles and tools",
+    });
     await expect(
-      menu.getByRole("menuitem", { name: "Hub", exact: true }),
+      popover.getByRole("link", { name: "Hub", exact: true }),
     ).toBeVisible();
     await expect(
-      menu.getByRole("menuitem", { name: "Delivery", exact: true }),
+      popover.getByRole("link", { name: "Delivery", exact: true }),
     ).toHaveAttribute("aria-current", "page");
-    await expectNoViolations(page, "app switcher menu");
+    await expectNoViolations(page, "platform consoles popover");
     await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
+    await expect(popover).toBeHidden();
 
-    const themeBtn = sidebar.getByRole("button", { name: /^Theme: /u });
-    await expect(themeBtn).toHaveAccessibleName("Theme: system");
+    const themeBtn = rail.getByRole("button", { name: /^Theme: /u });
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: system. Switch to light.",
+    );
     await themeBtn.click();
-    await expect(themeBtn).toHaveAccessibleName("Theme: light");
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: light. Switch to dark.",
+    );
     expect(
       await page.evaluate(
         () => globalThis.document.documentElement.dataset["theme"],
       ),
     ).toBe("light");
     await themeBtn.click();
-    await expect(themeBtn).toHaveAccessibleName("Theme: dark");
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: dark. Switch to system.",
+    );
     expect(
       await page.evaluate(
         () => globalThis.document.documentElement.dataset["theme"],
