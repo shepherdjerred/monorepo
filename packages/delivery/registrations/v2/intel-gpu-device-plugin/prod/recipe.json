@@ -1,5 +1,5 @@
 {
-  "id": "intel-gpu-device-plugin/prod/1",
+  "id": "intel-gpu-device-plugin/prod/2",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -21,7 +21,7 @@
         "repoURL": "https://intel.github.io/helm-charts/",
         "chart": "intel-device-plugins-gpu"
       },
-      "syncOptions": [],
+      "syncOptions": ["CreateNamespace=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"

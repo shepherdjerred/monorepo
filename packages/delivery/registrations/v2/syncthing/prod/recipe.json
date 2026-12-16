@@ -1,5 +1,5 @@
 {
-  "id": "syncthing/prod/2",
+  "id": "syncthing/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -21,7 +21,7 @@
         "repoURL": "https://charts.tailnet-1a49.ts.net",
         "chart": "syncthing"
       },
-      "syncOptions": [],
+      "syncOptions": ["CreateNamespace=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"

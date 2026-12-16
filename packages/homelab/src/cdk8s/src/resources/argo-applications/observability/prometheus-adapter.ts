@@ -67,7 +67,7 @@ export function createPrometheusAdapterApp(chart: Chart) {
     targetRevision: versions["prometheus-adapter"],
     valuesObject: prometheusAdapterValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

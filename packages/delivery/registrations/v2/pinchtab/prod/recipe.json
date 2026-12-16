@@ -1,5 +1,5 @@
 {
-  "id": "pinchtab/prod/3",
+  "id": "pinchtab/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -21,7 +21,7 @@
         "repoURL": "https://charts.tailnet-1a49.ts.net",
         "chart": "pinchtab"
       },
-      "syncOptions": [],
+      "syncOptions": ["CreateNamespace=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"

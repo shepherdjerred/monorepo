@@ -29,7 +29,7 @@ export function createBlackboxExporterApp(chart: Chart) {
       releaseName: "prometheus-prometheus-blackbox-exporter",
     },
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

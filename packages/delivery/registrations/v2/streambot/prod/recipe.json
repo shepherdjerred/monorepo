@@ -1,5 +1,5 @@
 {
-  "id": "streambot/prod/4",
+  "id": "streambot/prod/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -21,7 +21,7 @@
         "repoURL": "https://charts.tailnet-1a49.ts.net",
         "chart": "media"
       },
-      "syncOptions": ["ServerSideApply=true"],
+      "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"

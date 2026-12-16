@@ -24,7 +24,8 @@ export function createIntelGpuDevicePluginApp(chart: Chart) {
       resourceManager: false,
     },
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

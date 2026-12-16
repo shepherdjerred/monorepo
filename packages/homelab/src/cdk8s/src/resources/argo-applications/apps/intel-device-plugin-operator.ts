@@ -68,7 +68,7 @@ export function createIntelDevicePluginOperatorApp(chart: Chart) {
     repoUrl: "https://intel.github.io/helm-charts/",
     targetRevision: versions["intel-device-plugins-operator"],
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

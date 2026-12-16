@@ -113,7 +113,7 @@ export function createOpenEBSApp(chart: Chart) {
     targetRevision: versions.openebs,
     valuesObject: openEBSValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

@@ -1,5 +1,5 @@
 {
-  "id": "home/prod/2",
+  "id": "home/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -21,7 +21,7 @@
         "repoURL": "https://charts.tailnet-1a49.ts.net",
         "chart": "home"
       },
-      "syncOptions": [],
+      "syncOptions": ["CreateNamespace=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"

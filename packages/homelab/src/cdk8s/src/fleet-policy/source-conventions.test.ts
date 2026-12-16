@@ -121,4 +121,11 @@ describe("Argo Application Helm values", () => {
       });
     expect(untyped).toEqual([]);
   });
+
+  test("never spells syncPolicy.automated as an empty object", () => {
+    const emptyAutomated = [...sources]
+      .filter(([, source]) => /\bautomated:\s*\{\s*\}/u.test(source))
+      .map(([file]) => file);
+    expect(emptyAutomated).toEqual([]);
+  });
 });

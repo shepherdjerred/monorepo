@@ -589,7 +589,7 @@ export async function createPrometheusApp(chart: Chart) {
     syncPolicy: {
       // Prune chart-owned resources retired by changes such as switching the
       // renderer from its generated Secret to the shared 1Password Secret.
-      automated: { enabled: true, prune: true },
+      automated: { enabled: true, prune: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true", "ServerSideApply=true"],
     },
   });

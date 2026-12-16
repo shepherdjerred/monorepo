@@ -28,11 +28,12 @@ export const DEFAULT_REVISION_HISTORY_LIMIT = 5;
 /**
  * What every Application states, whatever its source.
  *
- * `syncPolicy` is required and has no default: the fleet's policies differ
- * (`automated: {}` against `{ enabled: true }`, `prune`, `selfHeal`, a missing
- * `CreateNamespace`), and an Application body is a Delivery recipe revision,
- * so each call site spells out the policy it renders. Pass `undefined` for an
- * Application that renders no sync policy at all.
+ * `syncPolicy` is required and has no default: the fleet's policies differ by
+ * Application class (operator-run data layers, Delivery-managed first-party
+ * charts, and `selfHeal: true` upstream Helm charts, plus `prune` /
+ * `ServerSideApply` options), and an Application body is a Delivery recipe
+ * revision, so each call site spells out the policy it renders. Pass
+ * `undefined` for an Application that renders no sync policy at all.
  */
 export type ArgoApplicationOptions = {
   /** `metadata.name`, and the name its AppProject is looked up by. */

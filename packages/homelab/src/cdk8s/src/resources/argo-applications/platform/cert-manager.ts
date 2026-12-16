@@ -258,7 +258,7 @@ export function createCertManagerApp(chart: Chart) {
     targetRevision: versions["cert-manager"],
     valuesObject: certManagerValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

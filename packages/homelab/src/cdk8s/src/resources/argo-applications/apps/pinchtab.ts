@@ -7,6 +7,7 @@ export function createPinchtabApp(chart: Chart) {
     namespace: "pinchtab",
     syncPolicy: {
       automated: { enabled: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

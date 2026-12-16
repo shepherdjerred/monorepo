@@ -6,7 +6,7 @@ export function createStormBrainApp(chart: Chart) {
     name: "storm-brain",
     namespace: "storm-brain",
     syncPolicy: {
-      automated: {},
+      automated: { enabled: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

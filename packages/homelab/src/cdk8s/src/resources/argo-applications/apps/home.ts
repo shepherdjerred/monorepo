@@ -7,6 +7,7 @@ export function createHomeApp(chart: Chart) {
     namespace: "home",
     syncPolicy: {
       automated: { enabled: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

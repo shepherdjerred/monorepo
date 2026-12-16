@@ -6,7 +6,7 @@ export function createStashApp(chart: Chart) {
     name: "stash",
     namespace: "stash",
     syncPolicy: {
-      automated: {},
+      automated: { enabled: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });
