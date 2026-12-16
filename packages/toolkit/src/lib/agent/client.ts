@@ -14,13 +14,13 @@ import type {
 } from "@shepherdjerred/agent-identity/schema";
 import type { z } from "zod";
 import {
-  resolveCredentialValues,
-  type CredentialDeps,
-} from "#lib/credentials.ts";
-import {
-  loadToolkitConfig,
-  type ToolkitConfigOptions,
-} from "#lib/toolkit-config.ts";
+  AgentOrphansInputSchema,
+  AgentOrphansOutputSchema,
+  AgentOwnershipOutputSchema,
+  type AgentOrphansInput,
+  type AgentOrphansOutput,
+  type AgentOwnership,
+} from "@shepherdjerred/agent-identity/ownership-contract";
 import {
   AgentByKeyInputSchema,
   AgentPlanContentInputSchema,
@@ -224,6 +224,34 @@ export class AgentsClient {
     });
   }
 
+  ownership(
+    input: AgentByKeyInput,
+    options?: AgentsRegistryCallOptions,
+  ): Promise<AgentOwnership> {
+    return this.call({
+      method: "GET",
+      procedure: "agents.ownership",
+      inputSchema: AgentByKeyInputSchema,
+      outputSchema: AgentOwnershipOutputSchema,
+      rawInput: input,
+      options,
+    });
+  }
+
+  orphans(
+    input: AgentOrphansInput,
+    options?: AgentsRegistryCallOptions,
+  ): Promise<AgentOrphansOutput> {
+    return this.call({
+      method: "GET",
+      procedure: "agents.orphans",
+      inputSchema: AgentOrphansInputSchema,
+      outputSchema: AgentOrphansOutputSchema,
+      rawInput: input,
+      options,
+    });
+  }
+
   resolveTarget(
     input: ResolveTargetInput,
     options?: AgentsRegistryCallOptions,
@@ -416,60 +444,4 @@ export class AgentsClient {
       rawInput: spec.rawInput,
     });
   }
-}
-
-export type ResolveAgentsClientOptions = ToolkitConfigOptions & {
-  readonly baseUrl?: string | undefined;
-  readonly token?: string | undefined;
-  readonly timeoutMs?: number | null | undefined;
-  readonly fetch?: FetchLike | undefined;
-  readonly resolveBrokerToken?: boolean | undefined;
-  readonly credentialDeps?: CredentialDeps | undefined;
-};
-
-export async function resolveAgentsClientConfig(
-  options: ResolveAgentsClientOptions = {},
-): Promise<{ readonly baseUrl: string; readonly token: string | undefined }> {
-  const env = options.environment ?? Bun.env;
-  const config = await loadToolkitConfig(options);
-  const baseUrl =
-    nonEmpty(options.baseUrl) ??
-    nonEmpty(env["AGENTS_API_URL"]) ??
-    (await config.value("agentsApiUrl"));
-
-  let token =
-    nonEmpty(options.token) ??
-    nonEmpty(env["AGENTS_DEVICE_TOKEN"]) ??
-    nonEmpty(env["BRIM_DEVICE_TOKEN"]);
-
-  if (token === undefined && options.resolveBrokerToken !== false) {
-    for (const name of ["AGENTS_DEVICE_TOKEN", "BRIM_DEVICE_TOKEN"] as const) {
-      try {
-        const resolved = await resolveCredentialValues(
-          [name],
-          options.credentialDeps,
-        );
-        const candidate = nonEmpty(resolved[name]);
-        if (candidate !== undefined) {
-          token = candidate;
-          break;
-        }
-      } catch {
-        // Optional credential: tailnet human sessions authenticate via Tailscale headers.
-      }
-    }
-  }
-  return { baseUrl, token };
-}
-
-export async function createAgentsClient(
-  options: ResolveAgentsClientOptions = {},
-): Promise<AgentsClient> {
-  const resolved = await resolveAgentsClientConfig(options);
-  return new AgentsClient({
-    baseUrl: resolved.baseUrl,
-    token: resolved.token,
-    timeoutMs: options.timeoutMs,
-    fetch: options.fetch,
-  });
 }

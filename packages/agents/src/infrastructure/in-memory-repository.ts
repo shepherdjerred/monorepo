@@ -3,8 +3,8 @@ import {
   type AgentEnvelope,
   type AgentKey,
   type AgentLink,
+  type AgentOrphansInput,
   type AgentPlan,
-  type AgentProfile,
   type AgentRecord,
   type AgentSnapshot,
   type AgentStatus,
@@ -39,7 +39,11 @@ import {
 import { isAgentStale, predatesShellRecovery } from "#domain/staleness.ts";
 import { InMemoryBrimStore } from "#infrastructure/in-memory-brim.ts";
 import {
-  buildInMemoryAgentProfile,
+  orphansFromMemory,
+  ownershipFromMemory,
+} from "#infrastructure/in-memory-ownership.ts";
+import {
+  inMemoryAgentProfile,
   searchInMemoryEntities,
 } from "#infrastructure/in-memory-discover.ts";
 import {
@@ -55,6 +59,7 @@ import {
   unchangedRegistration,
 } from "#infrastructure/in-memory-mutations.ts";
 import {
+  countStoredAgentsByStatus,
   findInMemoryLinksByRef,
   listInMemoryAgents,
   resolveInMemoryTarget,
@@ -314,22 +319,26 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     const stored = this.#agentsByKey.get(key);
     return Promise.resolve(stored === undefined ? null : toAgentRecord(stored));
   };
-  getAgentProfile = (key: AgentKey): Promise<AgentProfile | null> => {
-    const stored = this.#agentsByKey.get(key);
-    if (stored === undefined) return Promise.resolve(null);
-    const priority =
-      stored.herdrCoreId === null || stored.hcTerminal === null
-        ? null
-        : this.#brim.findPriority(stored.herdrCoreId, stored.hcTerminal);
-    return Promise.resolve(
-      buildInMemoryAgentProfile({
-        stored,
+  getAgentProfile = (key: AgentKey) =>
+    Promise.resolve(
+      inMemoryAgentProfile({
+        stored: this.#agentsByKey.get(key),
         state: this.#snapshotState(),
         snapshots: this.#snapshots,
-        priority,
+        priorityFor: (coreId, terminal) =>
+          this.#brim.findPriority(coreId, terminal),
       }),
     );
-  };
+
+  getAgentOwnership = (key: AgentKey) =>
+    Promise.resolve(ownershipFromMemory(this.#snapshotState(), key));
+
+  listOrphans = (input: AgentOrphansInput) =>
+    Promise.resolve(orphansFromMemory(this.#snapshotState(), input));
+
+  listAgentKeys = () =>
+    Promise.resolve([...this.#agentsByKey.values()].map((agent) => agent.key));
+
   listAgents = (input: ListAgentsInput) =>
     Promise.resolve(listInMemoryAgents(this.#snapshotState(), input));
   resolveTarget = (target: string) =>
@@ -359,17 +368,8 @@ export class InMemoryAgentsRepository implements AgentsRepository {
     }
     return Promise.resolve({ sweptCount: sweptKeys.length, sweptKeys });
   };
-  countByStatus = (): Promise<Readonly<Record<AgentStatus, number>>> => {
-    const counts: Record<AgentStatus, number> = {
-      active: 0,
-      idle: 0,
-      blocked: 0,
-      ended: 0,
-      stale: 0,
-    };
-    for (const agent of this.#agentsByKey.values()) counts[agent.status] += 1;
-    return Promise.resolve(counts);
-  };
+  countByStatus = () =>
+    Promise.resolve(countStoredAgentsByStatus(this.#agentsByKey.values()));
 
   upsertLinks = (
     input: UpsertAgentLinksExpandedInput,

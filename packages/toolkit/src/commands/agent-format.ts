@@ -1,6 +1,10 @@
 import type { AgentEnvelope } from "@shepherdjerred/agent-identity/schema";
 import type { BackfillReport } from "#lib/agent/backfill.ts";
 import type {
+  AgentOrphansOutput,
+  AgentOwnership,
+} from "@shepherdjerred/agent-identity/ownership-contract";
+import type {
   AgentLink,
   AgentPlanContentOutput,
   AgentProfile,
@@ -247,6 +251,81 @@ export function formatLinks(links: readonly AgentLink[]): string {
       link.refId,
       link.title ?? "-",
       link.url ?? "-",
+    ]),
+  ]);
+}
+
+export function formatOwnership(result: AgentOwnership): string {
+  const childText =
+    result.children.length === 0
+      ? "-"
+      : result.children
+          .map((child) => `${child.key} (${child.status})`)
+          .join(", ");
+  const lines = [
+    `Agent:    ${result.agent.key} (${result.agent.status})`,
+    `Root:     ${result.root.key} (${result.root.status}${result.rootLive ? ", live" : ""})`,
+    `Children: ${childText}`,
+  ];
+  if (result.worktrees.length === 0) {
+    lines.push("Worktrees: -");
+  } else {
+    lines.push(
+      "Worktrees:",
+      renderTable([
+        ["AGENT", "HOST", "PATH", "STATUS"],
+        ...result.worktrees.map((worktree) => [
+          worktree.agentKey,
+          worktree.hostname,
+          worktree.path,
+          worktree.status,
+        ]),
+      ]),
+    );
+  }
+  if (result.links.length === 0) {
+    lines.push("Links: -");
+  } else {
+    lines.push(
+      "Links:",
+      renderTable([
+        ["AGENT", "KIND", "REF", "TITLE"],
+        ...result.links.map((link) => [
+          link.agentKey,
+          link.kind,
+          link.refId,
+          link.title ?? "-",
+        ]),
+      ]),
+    );
+  }
+  return lines.join("\n");
+}
+
+export function formatOrphans(result: AgentOrphansOutput): string {
+  if (result.kind === "worktree") {
+    if (result.items.length === 0) return "No orphan worktrees.";
+    return renderTable([
+      ["PATH", "HOST", "MACHINE", "AGENT", "ROOT", "ROOT STATUS"],
+      ...result.items.map((item) => [
+        item.path,
+        item.hostname,
+        item.machineId ?? "-",
+        item.agentKey,
+        item.rootKey,
+        item.rootStatus,
+      ]),
+    ]);
+  }
+  if (result.items.length === 0) return "No orphan pull requests.";
+  return renderTable([
+    ["PR", "TITLE", "STATUS", "AGENTS", "ROOTS"],
+    ...result.items.map((item) => [
+      item.refId,
+      item.title ?? "-",
+      item.status ?? "-",
+      item.agentKeys.join(","),
+      item.rootKeys.join(","),
     ]),
   ]);
 }

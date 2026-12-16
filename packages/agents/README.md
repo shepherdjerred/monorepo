@@ -27,8 +27,16 @@ All procedures use `@shepherdjerred/console-server` identity middleware
 (scoped bearer tokens or Tailscale identity headers).
 
 - **Agents**: `agents.register`, `agents.heartbeatBatch`, `agents.end`,
-  `agents.list`, `agents.discover`, `agents.byKey`, `agents.resolveTarget`,
-  `agents.transcript`, `agents.planContent`, `agents.sweepStale`.
+  `agents.list`, `agents.discover`, `agents.byKey`, `agents.ownership`,
+  `agents.orphans`, `agents.resolveTarget`, `agents.transcript`,
+  `agents.planContent`, `agents.sweepStale`. `agents.ownership` returns one
+  agent, the root reached by walking `parentKey`, whether that root is live
+  (`active`, `idle`, or `blocked`), direct children, and the worktrees and
+  `pr` / `plan` / `artifact` / `session_archive` links for that agent and its
+  descendants. `agents.orphans` lists active worktrees whose machine and path
+  have no live root, or PR links grouped by `refId` whose every linked root
+  is not live. Discover sets a transcript hit's `agentKey` when the source id
+  matches exactly one existing agent key.
 - **Links**: `links.upsert`, `links.byRef`.
 - **Worktrees**: `worktrees.report`, `worktrees.markRemoved`, `worktrees.list`.
 - **Plans**: `plans.upsert`, `plans.list`.

@@ -199,7 +199,8 @@ export async function registerSubmittedPrLinks(
     });
     let client = input.agentsClient;
     if (client === undefined) {
-      const { createAgentsClient } = await import("#lib/agent/client.ts");
+      const { createAgentsClient } =
+        await import("#lib/agent/client-config.ts");
       client = await createAgentsClient({
         timeoutMs: 2000,
         environment: input.env,

@@ -11,8 +11,27 @@ export const LIVE_AGENT_STATUSES: readonly AgentStatus[] = [
 
 const LIVE_STATUS_SET = new Set<AgentStatus>(LIVE_AGENT_STATUSES);
 
+const STATUS_RANK: Readonly<Record<AgentStatus, number>> = {
+  active: 0,
+  idle: 1,
+  blocked: 2,
+  stale: 3,
+  ended: 4,
+};
+
 export function isLiveAgentStatus(status: AgentStatus): boolean {
   return LIVE_STATUS_SET.has(status);
+}
+
+/** Live agents first, then the most recent heartbeat. Heartbeats are ISO strings. */
+export function compareAgentLiveness(
+  left: { readonly status: AgentStatus; readonly lastHeartbeatAt: string },
+  right: { readonly status: AgentStatus; readonly lastHeartbeatAt: string },
+): number {
+  const rankDiff = STATUS_RANK[left.status] - STATUS_RANK[right.status];
+  return rankDiff === 0
+    ? right.lastHeartbeatAt.localeCompare(left.lastHeartbeatAt)
+    : rankDiff;
 }
 
 export function predatesShellRecovery(

@@ -31,6 +31,7 @@ import {
   type DiscoverHit,
   type TranscriptMessage,
 } from "#shared/contract.ts";
+import { transcriptDiscoverHit } from "#domain/transcript-agent.ts";
 
 export const PLAN_BLOB_PREFIX = "plans/v1/";
 const AGE_HEADER_PREFIX = "age-encryption.org/v1\n";
@@ -50,6 +51,7 @@ export type AgentsArchive = {
   readonly searchTranscripts: (
     query: string,
     limit: number,
+    agentKeys?: readonly string[],
   ) => Promise<DiscoverHit[]>;
   readonly getTranscript: (
     lookup: TranscriptLookup,
@@ -254,7 +256,7 @@ export async function openBrimArchive(options: {
         },
         request,
       ),
-    searchTranscripts(query, limit): Promise<DiscoverHit[]> {
+    searchTranscripts(query, limit, agentKeys): Promise<DiscoverHit[]> {
       try {
         const records = index.search(query, {
           since: null,
@@ -262,20 +264,17 @@ export async function openBrimArchive(options: {
           limit,
         });
         return Promise.resolve(
-          records.map((record) => ({
-            kind: "transcript" as const,
-            id: `${record.source}:${record.sourceId}`,
-            title: record.title,
-            subtitle: [record.source, record.workspace]
-              .flatMap((part) => (part === null ? [] : [part]))
-              .join(" · "),
-            agentKey: null,
-            ref: record.sourceId,
-            url: null,
-            excerpt: record.excerpt,
-            timestamp: record.updatedAt,
-            score: 65,
-          })),
+          records.map((record) =>
+            transcriptDiscoverHit({
+              source: record.source,
+              sourceId: record.sourceId,
+              title: record.title,
+              workspace: record.workspace,
+              excerpt: record.excerpt,
+              timestamp: record.updatedAt,
+              agentKeys: agentKeys ?? [],
+            }),
+          ),
         );
       } catch {
         return Promise.resolve([]);
@@ -396,7 +395,7 @@ export function createMemoryBrimArchive(options?: {
           : options.onHistoryHttp(request),
       );
     },
-    searchTranscripts(query, limit): Promise<DiscoverHit[]> {
+    searchTranscripts(query, limit, agentKeys): Promise<DiscoverHit[]> {
       const needle = query.toLowerCase();
       const hits: DiscoverHit[] = [];
       for (const item of transcripts) {
@@ -408,20 +407,17 @@ export function createMemoryBrimArchive(options?: {
           item.title.toLowerCase().includes(needle) ||
           item.sessionId.toLowerCase().includes(needle)
         ) {
-          hits.push({
-            kind: "transcript",
-            id: `${item.source}:${item.sessionId}`,
-            title: item.title,
-            subtitle: [item.source, item.workspace]
-              .flatMap((part) => (part === null ? [] : [part]))
-              .join(" · "),
-            agentKey: null,
-            ref: item.sessionId,
-            url: null,
-            excerpt: matchedMessage?.text.slice(0, 200) ?? null,
-            timestamp: item.updatedAt,
-            score: 65,
-          });
+          hits.push(
+            transcriptDiscoverHit({
+              source: item.source,
+              sourceId: item.sessionId,
+              title: item.title,
+              workspace: item.workspace,
+              excerpt: matchedMessage?.text.slice(0, 200) ?? null,
+              timestamp: item.updatedAt,
+              agentKeys: agentKeys ?? [],
+            }),
+          );
         }
       }
       return Promise.resolve(hits.slice(0, limit));

@@ -98,6 +98,28 @@ export {
   SweepStaleOutputSchema,
   type SweepStaleOutput,
 } from "@shepherdjerred/agent-identity/registry-contract";
+export {
+  OWNERSHIP_LINK_KINDS,
+  OwnershipLinkKindSchema,
+  type OwnershipLinkKind,
+  AgentOwnershipWorktreeSchema,
+  type AgentOwnershipWorktree,
+  AgentOwnershipLinkSchema,
+  type AgentOwnershipLink,
+  AgentOwnershipOutputSchema,
+  type AgentOwnership,
+  ORPHAN_KINDS,
+  OrphanKindSchema,
+  type OrphanKind,
+  WorktreeOrphanSchema,
+  type WorktreeOrphan,
+  PrOrphanSchema,
+  type PrOrphan,
+  AgentOrphansInputSchema,
+  type AgentOrphansInput,
+  AgentOrphansOutputSchema,
+  type AgentOrphansOutput,
+} from "@shepherdjerred/agent-identity/ownership-contract";
 export * from "#shared/brim-contract.ts";
 
 export const AgentProfileSchema = BaseAgentProfileSchema.extend({

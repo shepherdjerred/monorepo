@@ -403,3 +403,17 @@ export function findInMemoryLinksByRef(
       : [];
   return { links: direct, derivedLinks };
 }
+
+export function countStoredAgentsByStatus(
+  agents: Iterable<Pick<StoredAgent, "status">>,
+): Record<AgentStatus, number> {
+  const counts: Record<AgentStatus, number> = {
+    active: 0,
+    idle: 0,
+    blocked: 0,
+    ended: 0,
+    stale: 0,
+  };
+  for (const agent of agents) counts[agent.status] += 1;
+  return counts;
+}

@@ -6,11 +6,8 @@ import {
   type FetchLike,
 } from "@shepherdjerred/agent-identity/client";
 import { afterEach, describe, expect, test } from "vitest";
-import {
-  AgentsClient,
-  DEFAULT_AGENTS_API_URL,
-  resolveAgentsClientConfig,
-} from "#lib/agent/client.ts";
+import { resolveAgentsClientConfig } from "#lib/agent/client-config.ts";
+import { AgentsClient, DEFAULT_AGENTS_API_URL } from "#lib/agent/client.ts";
 import { resolveBrimServiceUrl } from "#lib/brim/shared.ts";
 
 const tempDirs: string[] = [];
@@ -153,6 +150,27 @@ const FIXTURE_RESPONSES: Record<string, unknown> = {
     children: [],
     snapshots: [],
     priority: null,
+  },
+  "agents.ownership": {
+    agent: SAMPLE_AGENT,
+    root: SAMPLE_AGENT,
+    rootLive: true,
+    children: [],
+    worktrees: [SAMPLE_WORKTREE],
+    links: [{ ...SAMPLE_LINK, agentKey: SAMPLE_AGENT.key }],
+  },
+  "agents.orphans": {
+    kind: "pr" as const,
+    items: [
+      {
+        refId: SAMPLE_LINK.refId,
+        title: SAMPLE_LINK.title,
+        url: SAMPLE_LINK.url,
+        status: SAMPLE_LINK.status,
+        agentKeys: [SAMPLE_AGENT.key],
+        rootKeys: [SAMPLE_AGENT.key],
+      },
+    ],
   },
   "agents.resolveTarget": {
     parsed: { kind: "tracker_issue", refId: "AI-42" },
@@ -318,6 +336,10 @@ describe("AgentsClient", () => {
     expect(discovered.hits).toHaveLength(1);
     const profile = await client.byKey({ key: SAMPLE_AGENT.key });
     expect(profile.agent.key).toBe(SAMPLE_AGENT.key);
+    const ownership = await client.ownership({ key: SAMPLE_AGENT.key });
+    expect(ownership.rootLive).toBe(true);
+    const orphans = await client.orphans({ kind: "pr", limit: 10 });
+    expect(orphans.kind).toBe("pr");
     const resolved = await client.resolveTarget({ target: "AI-42" });
     expect(resolved.primaryAgent?.key).toBe(SAMPLE_AGENT.key);
     const transcript = await client.transcript({ agentKey: SAMPLE_AGENT.key });
@@ -334,7 +356,11 @@ describe("AgentsClient", () => {
     const plans = await client.listPlans({ agentKey: SAMPLE_AGENT.key });
     expect(plans.items).toHaveLength(1);
 
-    expect(calls).toHaveLength(9);
+    expect(calls).toHaveLength(11);
+    const orphansCall = calls.find((call) =>
+      call.url.includes("/agents.orphans"),
+    );
+    expect(orphansCall?.body).toMatchObject({ kind: "pr", limit: 10 });
     for (const call of calls) {
       expect(call.method).toBe("GET");
       expect(call.auth).toBe("Bearer dev-token-123");

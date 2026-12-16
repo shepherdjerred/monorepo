@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createAgentsClient } from "#lib/agent/client.ts";
+import { createAgentsClient } from "#lib/agent/client-config.ts";
 import {
   agentDaemonLaunchAgent,
   DEFAULT_AGENT_DAEMON_INTERVAL_SEC,
@@ -58,6 +58,9 @@ Commands:
                                          Fetch session transcript turns
   usage [LOCAL_TERMINAL...] [--json]      Read per-session usage for live Herdr terminals on this host
   plan <TARGET> [--json]                 Fetch preserved plan markdown
+  ownership <KEY> [--json]               Show root, children, worktrees, and links
+  orphans --kind worktree|pr [--limit N] [--json]
+                                         List worktrees or PR links with no live root
   reach <TARGET> [--to KEY|ADDR] [--json]
                                          Resolve target (packages/agents, fallback Tracker) & probe hc
   send <TARGET> <MESSAGE> [OPTIONS]      Deliver via hc send (issue/forum fallback preserved)

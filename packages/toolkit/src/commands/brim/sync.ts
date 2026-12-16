@@ -5,7 +5,7 @@ import {
 } from "#commands/brim/capture.ts";
 import { defaultBrimCapturePaths } from "#lib/brim/capture/paths.ts";
 import { loadBrimCaptureSettings } from "#lib/brim/capture/settings.ts";
-import { createAgentsClient } from "#lib/agent/client.ts";
+import { createAgentsClient } from "#lib/agent/client-config.ts";
 import { createResealer, createSealer } from "#lib/brim/sync/crypto.ts";
 import {
   printPlanSyncReport,
