@@ -4,7 +4,7 @@ WORKDIR /app
 
 FROM base AS manifests
 COPY --parents \
-  package.json scripts/package.json \
+  package.json bun.lock patches/ scripts/package.json \
   packages/*/package.json packages/*/packages/*/package.json \
   packages/docs/wiki/package.json \
   packages/homelab/src/cdk8s/package.json \
@@ -12,6 +12,7 @@ COPY --parents \
   /workspace/
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \
+  ci/scripts/images/install-projection/install-projection.ts \
   ci/scripts/selectors/select-image-targets-workspaces.ts \
   packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
@@ -19,7 +20,7 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/storm-account'
 
 FROM base AS build
-COPY --parents bun.lock bunfig.toml patches/ ./
+COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-account'
 COPY --parents tsconfig.base.json \

@@ -20,12 +20,14 @@ RUN bun -e '\
     await (await import("node:fs/promises")).chmod("/usr/local/bin/kubectl", 0o755); \
     ' && kubectl version --client
 
-# ── manifests: only the install closure's workspace manifests ───────────────
-# Every manifest reaches this cheap stage; installs copy only its output, so an
-# edit to a package outside the closure keeps their cache keys and layers.
+# ── manifests: the install closure's manifests and projected lockfile ───────
+# Every manifest, bun.lock and patch reaches this cheap stage; installs copy only
+# its output (the closure's manifests plus root package.json, bun.lock and
+# patches projected onto the closure), so a change outside the closure keeps
+# their cache keys and layers.
 FROM base AS manifests
 COPY --parents \
-  package.json scripts/package.json \
+  package.json bun.lock patches/ scripts/package.json \
   packages/*/package.json packages/*/packages/*/package.json \
   packages/docs/wiki/package.json \
   packages/homelab/src/cdk8s/package.json \
@@ -33,6 +35,7 @@ COPY --parents \
   /workspace/
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \
+  ci/scripts/images/install-projection/install-projection.ts \
   ci/scripts/selectors/select-image-targets-workspaces.ts \
   packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
@@ -40,7 +43,7 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/delivery'
 
 FROM base AS deps
-COPY --parents bun.lock bunfig.toml patches/ ./
+COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/delivery'
 
@@ -53,7 +56,7 @@ COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages
 RUN cd packages/delivery && bun run generate && bun run build
 
 FROM base AS prod-deps
-COPY --parents bun.lock bunfig.toml patches/ ./
+COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/delivery'
 # Bun can skip the .bin links between dependency-cycle members on a cold
@@ -64,7 +67,8 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=native-tools /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY package.json bun.lock bunfig.toml /app/
+COPY --from=manifests /closure/package.json /closure/bun.lock /app/
+COPY bunfig.toml /app/
 COPY --from=build --exclude=node_modules /app/packages/delivery /app/packages/delivery
 COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/bugsink-config ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
