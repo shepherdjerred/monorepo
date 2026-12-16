@@ -8,14 +8,17 @@ import { CloudkitSchema } from "#generated/providers/apple/cloudkit-schema/index
 import { IcloudContainer } from "#generated/providers/apple/icloud-container/index.ts";
 import { PortalBundleIdCapability } from "#generated/providers/apple/portal-bundle-id-capability/index.ts";
 import { AppleProvider } from "#generated/providers/apple/provider/index.ts";
-import { XcodeCloudEnvVar } from "#generated/providers/apple/xcode-cloud-env-var/index.ts";
-import { XcodeCloudWebhook } from "#generated/providers/apple/xcode-cloud-webhook/index.ts";
+import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { adopt, protect } from "#src/state-migrations.ts";
+import {
+  addPortalAppResources,
+  addPortalCloudKitResources,
+  addPortalKeysAndIdentifiers,
+} from "#src/stacks/apple-portal-helpers.ts";
 
 type BundleEntry = AppleAppsRegistry["bundleIds"][number];
-type AppEntry = AppleAppsRegistry["apps"][number];
 
 /**
  * Interactive 2FA Apple Developer Portal, CloudKit Console, and private Xcode
@@ -30,6 +33,9 @@ export class ApplePortalStack extends HomelabStack {
         apple: pinnedProviderVersion(
           "registry.opentofu.org/shepherdjerred/apple",
         ),
+        onepassword: pinnedProviderVersion(
+          "registry.opentofu.org/1password/onepassword",
+        ),
       },
     });
 
@@ -40,9 +46,14 @@ export class ApplePortalStack extends HomelabStack {
         "tofu_state_encryption_passphrase must be at least 16 characters.",
     });
 
-    const webhookToken = this.configureProvider();
+    const webhookToken = this.configureProviders();
     const appGroupResources = this.addAppGroups();
     const containerResources = this.addICloudContainers();
+    const secretVars = new Map<string, TerraformVariable>();
+
+    const bundleIdentifierByKey = new Map(
+      APPLE_APPS.bundleIds.map((bundle) => [bundle.key, bundle.identifier]),
+    );
 
     for (const bundle of APPLE_APPS.bundleIds) {
       this.addBundlePortalBindings(
@@ -51,13 +62,22 @@ export class ApplePortalStack extends HomelabStack {
         containerResources,
       );
     }
+
     this.addCloudKitSchemas(containerResources);
+    addPortalCloudKitResources(
+      this,
+      APPLE_APPS,
+      containerResources,
+      secretVars,
+    );
+    addPortalKeysAndIdentifiers(this, APPLE_APPS, secretVars);
+
     for (const app of APPLE_APPS.apps) {
-      this.addXcodeCloudResources(app, webhookToken);
+      addPortalAppResources(this, app, bundleIdentifierByKey, webhookToken);
     }
   }
 
-  private configureProvider(): TerraformVariable {
+  private configureProviders(): TerraformVariable {
     const appleId = new TerraformVariable(this, "apple_id", {
       description:
         "Apple Account email authenticated via `asc web auth login`. Set via TF_VAR_apple_id.",
@@ -91,6 +111,10 @@ export class ApplePortalStack extends HomelabStack {
       appleId: appleId.stringValue,
       cloudkitManagementToken: cloudkitToken.stringValue,
     });
+
+    // Supplied via OP_SERVICE_ACCOUNT_TOKEN when minting portal/CloudKit keys into 1Password.
+    new OnepasswordProvider(this, "onepassword");
+
     return webhookToken;
   }
 
@@ -178,6 +202,12 @@ export class ApplePortalStack extends HomelabStack {
           ...(cap.associationsJson === undefined
             ? {}
             : { associationsJson: cap.associationsJson }),
+          ...(cap.settingsJson === undefined
+            ? {}
+            : { settingsJson: cap.settingsJson }),
+          ...(cap.parentBundleId === undefined
+            ? {}
+            : { parentBundleId: cap.parentBundleId }),
         },
       );
       if (cap.importId !== undefined) {
@@ -202,39 +232,6 @@ export class ApplePortalStack extends HomelabStack {
         ...(containerDep === undefined ? {} : { dependsOn: [containerDep] }),
       });
       protect(resource);
-    }
-  }
-
-  private addXcodeCloudResources(
-    app: AppEntry,
-    webhookToken: TerraformVariable,
-  ): void {
-    const xc = app.xcodeCloud;
-    if (xc === undefined) return;
-
-    for (const envVar of xc.envVars) {
-      new XcodeCloudEnvVar(this, `${app.key}_xc_env_${envVar.key}`, {
-        productId: xc.productId,
-        name: envVar.name,
-        value: envVar.value,
-        isSecret: envVar.isSecret,
-        isLocked: envVar.isLocked,
-        ...(envVar.workflowIds.length === 0
-          ? {}
-          : { workflowIds: [...envVar.workflowIds] }),
-      });
-    }
-
-    if (xc.webhookHostname !== undefined && xc.webhookName !== undefined) {
-      const webhook = new XcodeCloudWebhook(this, `${app.key}_xc_webhook`, {
-        productId: xc.productId,
-        name: xc.webhookName,
-        url: `https://${xc.webhookHostname}/hook/${webhookToken.stringValue}`,
-        enabled: true,
-      });
-      if (xc.webhookImportId !== undefined) {
-        webhook.importFrom(`${xc.productId}/${xc.webhookImportId}`);
-      }
     }
   }
 }

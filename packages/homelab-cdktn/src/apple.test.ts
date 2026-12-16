@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { localProviderPin } from "homelab/scripts/tofu/local-providers.ts";
 import { APPLE_APPS } from "homelab/src/apple-apps.ts";
+import { pinnedProviderVersion } from "#src/homelab-stack.ts";
 import {
   ProviderBlocksSchema,
   VariablesSchema,
@@ -35,13 +36,20 @@ async function assertEncryptedAppleProvider(
     source: "shepherdjerred/apple",
     version: pin.version,
   });
+  expect(config.terraform.required_providers["onepassword"]).toEqual({
+    source: "1password/onepassword",
+    version: pinnedProviderVersion(
+      "registry.opentofu.org/1password/onepassword",
+    ),
+  });
   expect(config.terraform.encryption).toBeDefined();
   expect(config.provider["apple"]).toEqual([expectedProvider]);
+  expect(config.provider["onepassword"]).toEqual([{}]);
   return config;
 }
 
 describe("apple OpenTofu stacks", () => {
-  test("apple stack uses api_key mode, enforces AES-GCM state encryption, protects Bundle IDs, and defines signing checks", async () => {
+  test("apple stack uses api_key mode, enforces AES-GCM state encryption, adopts live team resources, and defines signing checks", async () => {
     const config = await assertEncryptedAppleProvider("apple", {
       auth_mode: "api_key",
       team_id: APPLE_APPS.teamId,
@@ -51,6 +59,7 @@ describe("apple OpenTofu stacks", () => {
     });
 
     const bundleIds = config.resource["apple_bundle_id"] ?? {};
+    expect(Object.keys(bundleIds)).toHaveLength(11);
     expect(Object.keys(bundleIds).toSorted()).toEqual(
       APPLE_APPS.bundleIds.map((b) => b.key).toSorted(),
     );
@@ -59,6 +68,16 @@ describe("apple OpenTofu stacks", () => {
         prevent_destroy: true,
       });
     }
+
+    const devices = config.resource["apple_device"] ?? {};
+    expect(Object.keys(devices).toSorted()).toEqual([
+      "jerred_ipad_pro",
+      "jerred_iphone",
+      "jerred_macbook_pro",
+    ]);
+    expect(devices["jerred_macbook_pro"]?.["name"]).toBe(
+      "Jerred\u{2019}s MacBook Pro",
+    );
 
     const capabilities = config.resource["apple_bundle_id_capability"] ?? {};
     expect(Object.keys(capabilities).toSorted()).toEqual([
@@ -73,6 +92,15 @@ describe("apple OpenTofu stacks", () => {
     expect(Object.keys(config.resource["apple_beta_group"] ?? {})).toEqual([
       "facet_ios_development",
     ]);
+    expect(Object.keys(config.resource["apple_beta_tester"] ?? {})).toEqual([
+      "facet_ios_tester_jerred",
+    ]);
+    expect(
+      Object.keys(config.resource["apple_age_rating_declaration"] ?? {}),
+    ).toEqual(["facet_ios_age_rating"]);
+    expect(
+      Object.keys(config.resource["apple_xcode_cloud_workflow"] ?? {}),
+    ).toEqual(["facet_ios_xc_workflow_archive_ios"]);
     expect(Object.keys(config.resource["apple_app_metadata"] ?? {})).toEqual([
       "facet_ios_metadata",
     ]);
@@ -83,6 +111,7 @@ describe("apple OpenTofu stacks", () => {
       "apple_profiles",
     ]);
     expect(Object.keys(config.check ?? {}).toSorted()).toEqual([
+      "no_legacy_g1_developer_id_certificates",
       "provisioning_profiles_active",
       "signing_certificates_not_expiring_soon",
     ]);
@@ -90,11 +119,23 @@ describe("apple OpenTofu stacks", () => {
     const importedAddresses = (config.import ?? []).map((entry) => entry.to);
     expect(importedAddresses).toContain("apple_bundle_id.facet_ios");
     expect(importedAddresses).toContain("apple_bundle_id.hkctl");
+    expect(importedAddresses).toContain("apple_device.jerred_ipad_pro");
+    expect(importedAddresses).toContain("apple_device.jerred_macbook_pro");
+    expect(importedAddresses).toContain("apple_device.jerred_iphone");
     expect(importedAddresses).toContain(
       "apple_bundle_id_capability.facet_ios_app_groups",
     );
     expect(importedAddresses).toContain(
       "apple_beta_group.facet_ios_development",
+    );
+    expect(importedAddresses).toContain(
+      "apple_beta_tester.facet_ios_tester_jerred",
+    );
+    expect(importedAddresses).toContain(
+      "apple_age_rating_declaration.facet_ios_age_rating",
+    );
+    expect(importedAddresses).toContain(
+      "apple_xcode_cloud_workflow.facet_ios_xc_workflow_archive_ios",
     );
     expect(importedAddresses).toContain(
       "apple_app_metadata.facet_ios_metadata",

@@ -107,6 +107,10 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       { source: "ASC_KEY_ID", target: "TF_VAR_asc_key_id" },
       { source: "ASC_PRIVATE_KEY", target: "TF_VAR_asc_private_key" },
       {
+        source: "OP_SERVICE_ACCOUNT_TOKEN",
+        target: "OP_SERVICE_ACCOUNT_TOKEN",
+      },
+      {
         source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
         target: "TF_VAR_tofu_state_encryption_passphrase",
       },
@@ -124,6 +128,10 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       {
         source: "XCODE_CLOUD_WEBHOOK_TOKEN",
         target: "TF_VAR_xcode_cloud_webhook_token",
+      },
+      {
+        source: "OP_SERVICE_ACCOUNT_TOKEN",
+        target: "OP_SERVICE_ACCOUNT_TOKEN",
       },
       {
         source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",

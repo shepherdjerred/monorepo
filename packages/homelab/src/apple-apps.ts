@@ -1,121 +1,38 @@
 /**
  * Authoritative declarative registry of every first-party Apple application,
  * Bundle ID, capability, App Group, iCloud container, CloudKit schema,
- * TestFlight group, and Xcode Cloud integration owned by this monorepo.
+ * TestFlight group/tester, signing device/certificate/profile, and Xcode Cloud
+ * integration owned by this monorepo.
  *
  * `packages/homelab-cdktn` synthesizes both the unattended `.p8` `apple` stack
  * and the interactive 2FA `apple-portal` stack from this file, and
  * `apple-manifest-sync.test.ts` cross-checks every entry against the live
- * XcodeGen `project.yml`, `Info.plist`, and `*.entitlements` files.
+ * XcodeGen `project.yml`, `Info.plist`, `*.entitlements`, and packaging files.
  */
 import { z } from "zod";
 import rawAppleApps from "./apple-apps.json" with { type: "json" };
-
-const TerraformKeySchema = z.string().regex(/^[a-z][a-z0-9_]*$/u);
-const TeamIDSchema = z.string().regex(/^[A-Z0-9]{10}$/u);
-const AppGroupIdentifierSchema = z.string().regex(/^group\.[A-Za-z0-9.-]+$/u);
-const ICloudContainerIdentifierSchema = z
-  .string()
-  .regex(/^iCloud\.[A-Za-z0-9.-]+$/u);
-
-const OfficialCapabilitySchema = z.strictObject({
-  type: z.string().min(1),
-  settingsJson: z.string().min(1).optional(),
-  importId: z.string().min(1).optional(),
-});
-
-const PortalCapabilitySchema = z.strictObject({
-  capabilityId: z.string().min(1),
-  associationsJson: z.string().min(1).optional(),
-  importId: z.string().min(1).optional(),
-});
-
-const AppGroupEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  identifier: AppGroupIdentifierSchema,
-  name: z.string().min(1),
-  importId: z.string().min(1).optional(),
-});
-
-const ICloudContainerEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  identifier: ICloudContainerIdentifierSchema,
-  name: z.string().min(1),
-  importId: z.string().min(1).optional(),
-});
-
-const CloudKitSchemaEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  containerIdentifier: ICloudContainerIdentifierSchema,
-  /** Repository-relative path to the authoritative `.ckdb` schema file. */
-  schemaFile: z.string().min(1),
-  allowDeletions: z.boolean().default(false),
-  deployToProduction: z.boolean().default(false),
-  failOnBreaking: z.boolean().default(true),
-});
-
-const BundleIDEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  package: z.string().min(1),
-  target: z.string().min(1),
-  identifier: z.string().min(1),
-  name: z.string().min(1),
-  platform: z.enum(["IOS", "MAC_OS", "UNIVERSAL"]),
-  importId: z.string().min(1).optional(),
-  capabilities: z.array(OfficialCapabilitySchema),
-  appGroups: z.array(AppGroupIdentifierSchema),
-  icloudContainers: z.array(ICloudContainerIdentifierSchema),
-  portalCapabilities: z.array(PortalCapabilitySchema),
-});
-
-const BetaGroupEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  name: z.string().min(1),
-  isInternalGroup: z.boolean().default(false),
-  hasAccessToAllBuilds: z.boolean().default(false),
-  publicLinkEnabled: z.boolean().default(false),
-  publicLinkLimitEnabled: z.boolean().default(false),
-  publicLinkLimit: z.number().int().nonnegative().default(0),
-  feedbackEnabled: z.boolean().default(true),
-  importId: z.string().min(1).optional(),
-});
-
-const BetaAppLocalizationEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  locale: z.string().min(2),
-  description: z.string().optional(),
-  feedbackEmail: z.string().optional(),
-  marketingUrl: z.url().optional(),
-  privacyPolicyUrl: z.url().optional(),
-  importId: z.string().min(1).optional(),
-});
-
-const XcodeCloudEnvVarEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  name: z.string().min(1),
-  value: z.string(),
-  isSecret: z.boolean().default(false),
-  isLocked: z.boolean().default(false),
-  workflowIds: z.array(z.string().min(1)).default([]),
-});
-
-const XcodeCloudEntrySchema = z.strictObject({
-  productId: z.string().min(1),
-  webhookHostname: z.string().min(1).optional(),
-  webhookName: z.string().min(1).optional(),
-  webhookImportId: z.string().min(1).optional(),
-  envVars: z.array(XcodeCloudEnvVarEntrySchema).default([]),
-});
-
-const AppEntrySchema = z.strictObject({
-  key: TerraformKeySchema,
-  bundleIdKey: TerraformKeySchema,
-  appId: z.string().min(1),
-  primaryLocale: z.string().min(2),
-  betaGroups: z.array(BetaGroupEntrySchema),
-  betaAppLocalizations: z.array(BetaAppLocalizationEntrySchema),
-  xcodeCloud: XcodeCloudEntrySchema.optional(),
-});
+import {
+  ApiKeyEntrySchema,
+  AppEntrySchema,
+  AppGroupEntrySchema,
+  BundleIDEntrySchema,
+  CertificateEntrySchema,
+  CloudKitKeyEntrySchema,
+  CloudKitSchemaEntrySchema,
+  CloudKitSubscriptionEntrySchema,
+  CloudKitTokenEntrySchema,
+  DeviceEntrySchema,
+  ICloudContainerEntrySchema,
+  IdentifierNameEntrySchema,
+  ProfileEntrySchema,
+  PushKeyEntrySchema,
+  SandboxTesterEntrySchema,
+  ServiceIdEntrySchema,
+  SignInKeyEntrySchema,
+  TeamIDSchema,
+  UserEntrySchema,
+  UserInvitationEntrySchema,
+} from "./apple-apps-schemas.ts";
 
 function checkDeclared(
   values: readonly string[],
@@ -130,22 +47,130 @@ function checkDeclared(
   }
 }
 
-export const AppleAppsRegistrySchema = z
-  .strictObject({
-    schemaVersion: z.literal(1),
-    teamId: TeamIDSchema,
-    appGroups: z.array(AppGroupEntrySchema),
-    icloudContainers: z.array(ICloudContainerEntrySchema),
-    cloudkitSchemas: z.array(CloudKitSchemaEntrySchema),
-    bundleIds: z.array(BundleIDEntrySchema).min(1),
-    apps: z.array(AppEntrySchema),
-  })
-  .superRefine((registry, ctx) => {
+const BaseAppleAppsRegistrySchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  teamId: TeamIDSchema,
+  devices: z.array(DeviceEntrySchema).default([]),
+  certificates: z.array(CertificateEntrySchema).default([]),
+  profiles: z.array(ProfileEntrySchema).default([]),
+  merchantIds: z.array(IdentifierNameEntrySchema).default([]),
+  passTypeIds: z.array(IdentifierNameEntrySchema).default([]),
+  users: z.array(UserEntrySchema).default([]),
+  userInvitations: z.array(UserInvitationEntrySchema).default([]),
+  appGroups: z.array(AppGroupEntrySchema),
+  icloudContainers: z.array(ICloudContainerEntrySchema),
+  cloudkitSchemas: z.array(CloudKitSchemaEntrySchema),
+  cloudkitKeys: z.array(CloudKitKeyEntrySchema).default([]),
+  cloudkitTokens: z.array(CloudKitTokenEntrySchema).default([]),
+  cloudkitSubscriptions: z.array(CloudKitSubscriptionEntrySchema).default([]),
+  pushKeys: z.array(PushKeyEntrySchema).default([]),
+  signInKeys: z.array(SignInKeyEntrySchema).default([]),
+  serviceIds: z.array(ServiceIdEntrySchema).default([]),
+  websitePushIds: z.array(IdentifierNameEntrySchema).default([]),
+  apiKeys: z.array(ApiKeyEntrySchema).default([]),
+  sandboxTesters: z.array(SandboxTesterEntrySchema).default([]),
+  bundleIds: z.array(BundleIDEntrySchema).min(1),
+  apps: z.array(AppEntrySchema),
+});
+
+type BaseRegistry = z.infer<typeof BaseAppleAppsRegistrySchema>;
+
+function validateCloudKitReferences(
+  registry: BaseRegistry,
+  containers: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  const containerRefs = [
+    ...registry.cloudkitSchemas.map((s) => ({
+      kind: "CloudKit schema",
+      id: s.containerIdentifier,
+    })),
+    ...registry.cloudkitKeys.map((k) => ({
+      kind: "CloudKit key",
+      id: k.containerIdentifier,
+    })),
+    ...registry.cloudkitTokens.map((t) => ({
+      kind: "CloudKit token",
+      id: t.containerIdentifier,
+    })),
+    ...registry.cloudkitSubscriptions.map((s) => ({
+      kind: "CloudKit subscription",
+      id: s.containerIdentifier,
+    })),
+  ];
+  for (const ref of containerRefs) {
+    if (!containers.has(ref.id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${ref.kind} references undeclared iCloud container ${ref.id}`,
+      });
+    }
+  }
+}
+
+function validateProfileReferences(
+  registry: BaseRegistry,
+  bundleKeys: ReadonlySet<string>,
+  deviceKeys: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  for (const profile of registry.profiles) {
+    checkDeclared(
+      [profile.bundleIdKey],
+      bundleKeys,
+      (key) => `Profile ${profile.key} references unknown bundleIdKey ${key}`,
+      ctx,
+    );
+    checkDeclared(
+      profile.deviceKeys ?? [],
+      deviceKeys,
+      (key) => `Profile ${profile.key} references unknown deviceKey ${key}`,
+      ctx,
+    );
+  }
+}
+
+function validateAppReferences(
+  app: BaseRegistry["apps"][number],
+  bundleKeys: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+): void {
+  checkDeclared(
+    [app.bundleIdKey],
+    bundleKeys,
+    (key) => `App ${app.key} references unknown bundleIdKey ${key}`,
+    ctx,
+  );
+  const betaGroupKeys = new Set(app.betaGroups.map((g) => g.key));
+  for (const tester of app.betaTesters) {
+    checkDeclared(
+      tester.groupKeys,
+      betaGroupKeys,
+      (key) =>
+        `App ${app.key} beta tester ${tester.key} references unknown betaGroup key ${key}`,
+      ctx,
+    );
+  }
+  const subGroupKeys = new Set(app.subscriptionGroups.map((g) => g.key));
+  for (const sub of app.subscriptions) {
+    checkDeclared(
+      [sub.groupKey],
+      subGroupKeys,
+      (key) =>
+        `App ${app.key} subscription ${sub.key} references unknown subscriptionGroup key ${key}`,
+      ctx,
+    );
+  }
+}
+
+export const AppleAppsRegistrySchema = BaseAppleAppsRegistrySchema.superRefine(
+  (registry, ctx) => {
     const appGroups = new Set(registry.appGroups.map((g) => g.identifier));
     const containers = new Set(
       registry.icloudContainers.map((c) => c.identifier),
     );
     const bundleKeys = new Set(registry.bundleIds.map((b) => b.key));
+    const deviceKeys = new Set(registry.devices.map((d) => d.key));
 
     for (const bundle of registry.bundleIds) {
       checkDeclared(
@@ -164,20 +189,13 @@ export const AppleAppsRegistrySchema = z
       );
     }
 
-    checkDeclared(
-      registry.cloudkitSchemas.map((s) => s.containerIdentifier),
-      containers,
-      (container) =>
-        `CloudKit schema references undeclared iCloud container ${container}`,
-      ctx,
-    );
-    checkDeclared(
-      registry.apps.map((a) => a.bundleIdKey),
-      bundleKeys,
-      (key) => `App references unknown bundleIdKey ${key}`,
-      ctx,
-    );
-  });
+    validateCloudKitReferences(registry, containers, ctx);
+    validateProfileReferences(registry, bundleKeys, deviceKeys, ctx);
+    for (const app of registry.apps) {
+      validateAppReferences(app, bundleKeys, ctx);
+    }
+  },
+);
 
 export type AppleAppsRegistry = z.infer<typeof AppleAppsRegistrySchema>;
 

@@ -1,6 +1,38 @@
 {
   "schemaVersion": 1,
   "teamId": "63ZAG7X889",
+  "devices": [
+    {
+      "key": "jerred_ipad_pro",
+      "name": "iPad (2)",
+      "udid": "00008132-001C79512283001C",
+      "platform": "IOS",
+      "status": "ENABLED",
+      "importId": "8K57R294P5"
+    },
+    {
+      "key": "jerred_macbook_pro",
+      "name": "Jerred’s MacBook Pro",
+      "udid": "00006050-001B28361E31401C",
+      "platform": "MAC_OS",
+      "status": "ENABLED",
+      "importId": "B9WJY8Z6GB"
+    },
+    {
+      "key": "jerred_iphone",
+      "name": "jerred-iphone",
+      "udid": "00008150-000103943C87801C",
+      "platform": "IOS",
+      "status": "ENABLED",
+      "importId": "STB5YKG68G"
+    }
+  ],
+  "certificates": [],
+  "profiles": [],
+  "merchantIds": [],
+  "passTypeIds": [],
+  "users": [],
+  "userInvitations": [],
   "appGroups": [
     {
       "key": "tasksforobsidian",
@@ -11,6 +43,15 @@
   ],
   "icloudContainers": [],
   "cloudkitSchemas": [],
+  "cloudkitKeys": [],
+  "cloudkitTokens": [],
+  "cloudkitSubscriptions": [],
+  "pushKeys": [],
+  "signInKeys": [],
+  "serviceIds": [],
+  "websitePushIds": [],
+  "apiKeys": [],
+  "sandboxTesters": [],
   "bundleIds": [
     {
       "key": "facet_ios",
@@ -155,6 +196,30 @@
       "appGroups": [],
       "icloudContainers": [],
       "portalCapabilities": []
+    },
+    {
+      "key": "scout_desktop_stable",
+      "package": "packages/scout-for-lol/packages/desktop",
+      "target": "ScoutDesktopStable",
+      "identifier": "com.scout-for-lol.client",
+      "name": "Scout Desktop",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "scout_desktop_beta",
+      "package": "packages/scout-for-lol/packages/desktop",
+      "target": "ScoutDesktopBeta",
+      "identifier": "com.scout-for-lol.client.beta",
+      "name": "Scout Desktop Beta",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
     }
   ],
   "apps": [
@@ -174,12 +239,81 @@
           "importId": "6761585663/2396b443-4959-429a-afa9-3536dc7c0280"
         }
       ],
+      "betaTesters": [
+        {
+          "key": "jerred",
+          "email": "apple@sjer.red",
+          "firstName": "Jerred",
+          "lastName": "Shepherd",
+          "groupKeys": ["development"],
+          "globalDelete": false,
+          "importId": "6761585663/a8fcad37-9caa-4f08-baab-7e4854d68720"
+        }
+      ],
       "betaAppLocalizations": [],
+      "ageRating": {
+        "importId": "6761585663"
+      },
       "xcodeCloud": {
         "productId": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
         "webhookHostname": "xcode-cloud-webhook.sjer.red",
         "webhookName": "Homelab Temporal Alertmanager",
-        "envVars": []
+        "envVars": [],
+        "workflows": [
+          {
+            "key": "archive_ios",
+            "importId": "E1C14A17-84D6-4212-B52F-A68B7888DD3E",
+            "payload": {
+              "actions": [
+                {
+                  "actionType": "ARCHIVE",
+                  "buildDistributionAudience": "INTERNAL_ONLY",
+                  "destination": null,
+                  "isRequiredToPass": true,
+                  "name": "Archive - iOS",
+                  "platform": "IOS",
+                  "scheme": "TasksForObsidian",
+                  "testConfiguration": null
+                }
+              ],
+              "branchStartCondition": {
+                "autoCancel": true,
+                "filesAndFoldersRule": {
+                  "matchers": [
+                    {
+                      "directory": "packages/tasks-for-obsidian",
+                      "fileExtension": null,
+                      "fileName": null
+                    }
+                  ],
+                  "mode": "START_IF_ANY_FILE_MATCHES"
+                },
+                "source": {
+                  "isAllMatch": false,
+                  "patterns": [
+                    {
+                      "isPrefix": false,
+                      "pattern": "main"
+                    }
+                  ]
+                }
+              },
+              "clean": true,
+              "containerFilePath": "packages/tasks-for-obsidian/ios/TasksForObsidian.xcworkspace",
+              "description": "",
+              "isEnabled": true,
+              "isLockedForEditing": false,
+              "lastModifiedDate": "2026-11-09T04:12:41.471Z",
+              "manualBranchStartCondition": null,
+              "manualPullRequestStartCondition": null,
+              "manualTagStartCondition": null,
+              "name": "Tasks for Obsidian",
+              "pullRequestStartCondition": null,
+              "scheduledStartCondition": null,
+              "tagStartCondition": null
+            }
+          }
+        ]
       }
     }
   ]
