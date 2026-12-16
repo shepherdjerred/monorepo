@@ -7,6 +7,7 @@ import {
   StatusMatrix,
   type StatusMatrixCell,
   Chip,
+  buildCrossOriginHref,
 } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
@@ -14,7 +15,10 @@ import type {
   FlagsNamespaceStatus,
 } from "@shepherdjerred/ops-model/facets.ts";
 import type { Metric } from "@shepherdjerred/ops-model/snapshot.ts";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  CONSOLE_LINKS,
+  SERVICE_CONSOLE_MAP,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import { ExternalLinkIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -304,34 +308,31 @@ function FlagsServiceView({
   );
 }
 
-/** Services that are themselves a console, by catalog id → `CONSOLE_LINKS` id. */
-const SERVICE_CONSOLES: Readonly<Record<string, string>> = {
-  analytics: "analytics",
-  golink: "golink",
-  flags: "flags",
-  "outbound-mail": "mail",
-  errors: "errors",
-};
-
 /**
- * For a service that has its own console (Go link, Flags), a button for the
- * service view's header that opens it; `null` for every other service.
+ * For a service that has its own console (derived from `PLATFORM_SURFACES` via
+ * `SERVICE_CONSOLE_MAP`), a button for the service view's header that opens it
+ * with `?from=hub&returnTo=/services/<id>`; `null` for every other service.
  */
 export function ServiceConsoleLink({
   serviceId,
 }: {
   readonly serviceId: string;
 }): React.JSX.Element | null {
-  const consoleId = SERVICE_CONSOLES[serviceId];
-  if (consoleId === undefined) return null;
+  const consoleId = SERVICE_CONSOLE_MAP[serviceId];
+  if (consoleId === undefined || consoleId === "hub") return null;
   const link = CONSOLE_LINKS.find((entry) => entry.id === consoleId);
   if (link === undefined) {
     throw new Error(
       `No console link "${consoleId}" for service "${serviceId}"`,
     );
   }
+  const href = buildCrossOriginHref({
+    targetHost: link.url,
+    fromAppId: "hub",
+    returnTo: `/services/${encodeURIComponent(serviceId)}`,
+  });
   return (
-    <ButtonLink href={link.url} target="_blank" rel="noreferrer">
+    <ButtonLink href={href}>
       Open in {link.label}
       <ExternalLinkIcon aria-hidden="true" />
     </ButtonLink>

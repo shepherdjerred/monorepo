@@ -43,12 +43,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.platform-two-col > *,
-.platform-three-col > * {
-  border-bottom: 0;
-  box-shadow:
-    -1px 0 0 var(--ui-line),
-    0 -1px 0 var(--ui-line);
+@layer ui.app {
+  .platform-two-col > *,
+  .platform-three-col > * {
+    border-bottom: 0;
+    box-shadow:
+      -1px 0 0 var(--ui-line),
+      0 -1px 0 var(--ui-line);
+  }
 }
 
 .platform-node-card,

@@ -2,7 +2,7 @@ import { authenticate } from "@shepherdjerred/flags/auth.ts";
 import { createTrustedTailscaleProxyAddresses } from "@shepherdjerred/flags/ingress-proxy.ts";
 
 export type OperatorVerification =
-  | { login: string }
+  | { login: string; displayName?: string | null }
   | { status: 401 | 403 | 503; error: string };
 
 export type OperatorVerifier = (
@@ -48,8 +48,16 @@ export function createOperatorVerifier(
       publicOrigin: config.publicOrigin,
     });
     if ("status" in result) return result;
-    return result.kind === "human"
-      ? { login: result.login }
-      : { status: 401, error: "Authenticated operator required" };
+    if (result.kind !== "human") {
+      return { status: 401, error: "Authenticated operator required" };
+    }
+    const rawDisplayName = request.headers.get("tailscale-user-name")?.trim();
+    return {
+      login: result.login,
+      displayName:
+        rawDisplayName === undefined || rawDisplayName === ""
+          ? null
+          : rawDisplayName,
+    };
   };
 }

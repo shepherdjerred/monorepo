@@ -325,7 +325,7 @@ export function TracesResultsTable({
       aria-label={label}
       className="ui-table-scroll traces-table-wrap"
     >
-      <table className="ui-table traces-table" aria-label={label}>
+      <table className="ui-table traces-table" data-stack="" aria-label={label}>
         <thead>
           <tr>
             <th scope="col">Trace</th>

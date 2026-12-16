@@ -1,0 +1,278 @@
+import {
+  THEMES,
+  VIEWPORTS,
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  setTheme,
+  setViewport,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
+import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
+import { userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import "@shepherdjerred/console-ui/styles/index.css";
+import "#styles/globals.css";
+
+import {
+  createHubMountHarness,
+  installHubJsdomGlobals,
+} from "./test-mount.tsx";
+
+installHubJsdomGlobals();
+
+const { mount, cleanup } = createHubMountHarness();
+
+function mockInvestigateResponse(url: string): Response | null {
+  if (url.includes("/api/v1/investigate/metrics")) {
+    return Response.json({
+      query: "sum(rate(http_requests_total[5m]))",
+      fromMs: 1_765_840_000_000,
+      toMs: 1_765_861_600_000,
+      stepSeconds: 60,
+      series: [
+        {
+          name: "scout-for-lol",
+          points: [
+            [1_765_840_000, 1.2],
+            [1_765_850_800, 2.8],
+            [1_765_861_600, 1.9],
+          ],
+        },
+      ],
+      grafanaExploreUrl:
+        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22range%22%3A%7B%22from%22%3A%221765840000000%22%2C%22to%22%3A%221765861600000%22%7D%7D%7D",
+    });
+  }
+  if (url.includes("/api/v1/investigate/logs")) {
+    return Response.json({
+      query: '{namespace="scout"}',
+      fromMs: 1_765_840_000_000,
+      toMs: 1_765_861_600_000,
+      entries: [
+        {
+          id: "log-1",
+          timestampMs: 1_765_861_500_000,
+          severity: "error",
+          service: "scout-for-lol",
+          message: "upstream timeout talking to Riot API",
+          labels: { namespace: "scout" },
+        },
+      ],
+      grafanaExploreUrl:
+        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22loki%22%7D%7D",
+    });
+  }
+  if (url.includes("/api/v1/investigate/traces")) {
+    return Response.json({
+      query: "{ }",
+      fromMs: 1_765_840_000_000,
+      toMs: 1_765_861_600_000,
+      truncated: false,
+      traces: [
+        {
+          traceId: "abc123def4560000abc123def4560000",
+          rootServiceName: "scout-for-lol",
+          rootTraceName: "GET /api/matches",
+          startedAtMs: 1_765_861_400_000,
+          durationMs: 184,
+          spanCount: 2,
+          errorCount: 0,
+        },
+      ],
+      grafanaExploreUrl:
+        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%7D%7D",
+    });
+  }
+  return null;
+}
+
+function mockCoreHubResponse(url: string): Response | null {
+  if (url.includes("/api/v1/rail-status")) {
+    return Response.json({
+      generatedAt: "2026-12-16T06:00:00.000Z",
+      consoles: {
+        hub: { tone: "error", count: 1, label: "1 firing alert" },
+        tracker: { tone: "warning", count: 2, label: "2 triage issues" },
+        delivery: { tone: "ok", count: 0 },
+      },
+    });
+  }
+  if (url.includes("/api/v1/search")) {
+    return Response.json({
+      results: [
+        {
+          id: "tracker:AI-1698",
+          category: "Tracker",
+          label: "AI-1698 · Fix event-exporter Loki port",
+          detail: "P1 · Triage",
+          href: "https://tracker.tailnet-1a49.ts.net/issues/AI-1698",
+          icon: "list-todo",
+        },
+        {
+          id: "service:scout-for-lol",
+          category: "Services",
+          label: "Scout for LoL",
+          detail: "scout-for-lol · ok",
+          href: "https://hub.tailnet-1a49.ts.net/services/scout-for-lol",
+          icon: "house",
+        },
+      ],
+      degradedSources: [],
+    });
+  }
+  if (url.includes("/api/v1/ops/services/delivery")) {
+    const delivery = new ServiceIndex().byId("delivery");
+    if (delivery === undefined) {
+      throw new Error("Expected delivery in ServiceIndex");
+    }
+    return Response.json({
+      service: delivery,
+      snapshotGeneratedAt: "2026-12-16T06:00:00.000Z",
+      signals: [],
+      changes: [],
+      links: [],
+    });
+  }
+  if (url.includes("/api/v1/ops/facets/")) {
+    return Response.json(
+      { code: "facet_unavailable", error: "Unavailable in test" },
+      { status: 404 },
+    );
+  }
+  return null;
+}
+
+function installMockHubApi(): ReturnType<typeof vi.spyOn> {
+  const realFetch = globalThis.fetch.bind(globalThis);
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+    const mocked = mockCoreHubResponse(url) ?? mockInvestigateResponse(url);
+    if (mocked !== null) return Promise.resolve(mocked);
+    return realFetch(input, init);
+  });
+}
+
+afterEach(async () => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete document.documentElement.dataset["theme"];
+  await setViewport();
+});
+
+describe.each(THEMES)("Hub Power-Up surfaces in the %s theme", (theme) => {
+  it("renders /investigate inside Option A ConsoleShell with 0 axe violations and 0 overflow on desktop", async () => {
+    installMockHubApi();
+    setTheme(theme);
+    await setViewport(VIEWPORTS.desktop);
+    const { container } = await mount("/investigate");
+
+    await vi.waitFor(() => {
+      expect(container.querySelector("#main-heading")?.textContent).toBe(
+        "Investigate",
+      );
+      expect(
+        container.querySelector('nav[aria-label="Platform consoles"]'),
+      ).not.toBeNull();
+    }, 10_000);
+
+    await vi.waitFor(() => {
+      const grafanaLink = container.querySelector<HTMLAnchorElement>(
+        'a[href*="grafana.tailnet-1a49.ts.net/explore"]',
+      );
+      expect(grafanaLink).not.toBeNull();
+    }, 10_000);
+
+    expectNoHorizontalOverflow();
+    await expectNoAxeViolations();
+  }, 20_000);
+
+  it("renders /investigate cleanly on mobile with 0 axe violations and 0 overflow", async () => {
+    installMockHubApi();
+    setTheme(theme);
+    await setViewport(VIEWPORTS.mobile);
+    const { container } = await mount("/investigate");
+
+    await vi.waitFor(() => {
+      expect(container.querySelector("#main-heading")?.textContent).toBe(
+        "Investigate",
+      );
+      expect(
+        container.querySelector('button[aria-label="Open navigation"]'),
+      ).not.toBeNull();
+    }, 10_000);
+
+    expectNoHorizontalOverflow();
+    await expectNoAxeViolations();
+  }, 20_000);
+});
+
+describe("Hub Power-Up interactive workflows", () => {
+  it("renders standardized 4 tabs and cross-origin console link on /services/delivery", async () => {
+    installMockHubApi();
+    await setViewport(VIEWPORTS.desktop);
+    const { container } = await mount("/services/delivery");
+
+    await vi.waitFor(() => {
+      const tabs = [
+        ...container.querySelectorAll(
+          '[aria-label="Service sections"] .ui-tab',
+        ),
+      ].map((el) => (el.textContent ?? "").replace(/\d+$/u, "").trim());
+      expect(tabs).toEqual([
+        "Overview",
+        "Releases & Config",
+        "Investigate",
+        "Errors & Issues",
+      ]);
+    }, 10_000);
+
+    const consoleLink = container.querySelector<HTMLAnchorElement>(
+      'a[href*="from=hub"]',
+    );
+    expect(consoleLink).not.toBeNull();
+    expectNoHorizontalOverflow();
+    await expectNoAxeViolations();
+  }, 20_000);
+
+  it("runs federated search through the Option A ⌘K command palette", async () => {
+    installMockHubApi();
+    await setViewport(VIEWPORTS.desktop);
+    const { container } = await mount("/investigate");
+
+    await vi.waitFor(() => {
+      expect(container.querySelector("#main-heading")?.textContent).toBe(
+        "Investigate",
+      );
+    }, 10_000);
+
+    const searchButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Search and commands"]',
+    );
+    expect(searchButton).not.toBeNull();
+    searchButton?.click();
+
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector<HTMLInputElement>('input[role="combobox"]'),
+      ).not.toBeNull();
+    }, 10_000);
+
+    const input = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    );
+    if (input !== null) {
+      await userEvent.fill(input, "AI-1698");
+    }
+
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain(
+        "AI-1698 · Fix event-exporter Loki port",
+      );
+    }, 10_000);
+  }, 20_000);
+});

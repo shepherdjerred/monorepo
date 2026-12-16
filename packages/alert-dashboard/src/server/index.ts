@@ -4,6 +4,7 @@ import {
   SERVICE_CATALOG,
   ServiceIndex,
 } from "@shepherdjerred/ops-model/catalog.ts";
+import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { OPS_MAILBOXES } from "@shepherdjerred/ops-model/email/mailbox.ts";
 
 import { AlertService } from "#application/alert-service";
@@ -227,6 +228,10 @@ const serverModules = createServerModules(
   peerAddress,
   verifyHubOperator,
 );
+const tempo =
+  config.TEMPO_URL === undefined
+    ? null
+    : new TempoClient({ baseUrl: config.TEMPO_URL });
 const app = createApp({
   reportError: (error) => {
     Sentry.captureException(error);
@@ -246,6 +251,27 @@ const app = createApp({
   },
   promotionStatusUrl: config.PROMOTION_STATUS_URL,
   ...(verifyHubOperator === undefined ? {} : { verifyHubOperator }),
+  searchUpstreams: {
+    trackerInternalUrl: config.TRACKER_INTERNAL_URL,
+    errorsInternalUrl: config.ERRORS_INTERNAL_URL,
+    errorsReadToken: config.ERRORS_READ_TOKEN,
+    deliveryInternalUrl: config.DELIVERY_INTERNAL_URL,
+    deliveryReadToken: config.DELIVERY_READ_TOKEN,
+    agentsInternalUrl: config.AGENTS_INTERNAL_URL,
+    agentsHubToken: config.AGENTS_HUB_TOKEN,
+    experimentsInternalUrl: config.EXPERIMENTS_INTERNAL_URL,
+    experimentsHubToken: config.EXPERIMENTS_HUB_TOKEN,
+  },
+  investigate: {
+    series,
+    loki: grafanaPreviews,
+    tempo,
+    grafanaUids: {
+      prometheus: config.GRAFANA_PROMETHEUS_DATASOURCE_UID,
+      loki: config.GRAFANA_LOKI_DATASOURCE_UID,
+      tempo: config.GRAFANA_TEMPO_DATASOURCE_UID,
+    },
+  },
   onWebhookIngested: () => {
     void runHomeAssistantWorker();
   },

@@ -51,6 +51,7 @@
     "@shepherdjerred/agents": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
     "@tanstack/react-form": "catalog:",

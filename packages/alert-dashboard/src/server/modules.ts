@@ -26,6 +26,7 @@ import {
 import { createIncidentsServerModule } from "../modules/incidents/server.ts";
 import { createSecurityServerModule } from "../modules/security/server.ts";
 import { createTracesServerModule } from "../modules/traces/server.ts";
+import { createTrackerServerModule } from "../modules/tracker/server.ts";
 
 function configuredExperiments(
   config: AlertDashboardConfig,
@@ -128,6 +129,14 @@ export function createServerModules(
     ...(experiments === undefined
       ? []
       : [createExperimentsServerModule(experiments)]),
+    createTrackerServerModule(
+      verifyOperator !== undefined && config.TRACKER_INTERNAL_URL !== undefined
+        ? {
+            origin: config.TRACKER_INTERNAL_URL,
+            verifyOperator,
+          }
+        : undefined,
+    ),
     createAgentsServerModule(
       agentsUpstream === null
         ? null

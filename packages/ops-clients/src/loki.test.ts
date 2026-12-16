@@ -140,4 +140,48 @@ describe("LokiClient", () => {
     await expect(client.rulerRulesCount()).resolves.toBe(3);
     await expect(client.rulerRulesCount()).resolves.toBe(0);
   });
+
+  test("queryRange returns flattened, timestamp-ordered log stream lines", async () => {
+    const { fetch, requests } = sequence({
+      status: "success",
+      data: {
+        resultType: "streams",
+        result: [
+          {
+            stream: { namespace: "hub", service_name: "alert-dashboard" },
+            values: [
+              ["1700000001000000000", "older line"],
+              ["1700000003000000000", "newest line"],
+            ],
+          },
+          {
+            stream: { namespace: "tracker" },
+            values: [["1700000002000000000", "middle line"]],
+          },
+        ],
+      },
+    });
+    const client = new LokiClient({ baseUrl: "http://loki:3100", fetch });
+    const lines = await client.queryRange({
+      query: '{namespace=~"hub|tracker"}',
+      start: new Date(1_700_000_000_000),
+      end: new Date(1_700_000_010_000),
+      limit: 50,
+    });
+    expect(lines.map((entry) => entry.line)).toEqual([
+      "newest line",
+      "middle line",
+      "older line",
+    ]);
+    expect(lines[0]?.timestampMs).toBe(1_700_000_003_000);
+    expect(lines[0]?.labels).toEqual({
+      namespace: "hub",
+      service_name: "alert-dashboard",
+    });
+    const url = new URL(requests[0]?.url ?? "");
+    expect(url.pathname).toBe("/loki/api/v1/query_range");
+    expect(url.searchParams.get("query")).toBe('{namespace=~"hub|tracker"}');
+    expect(url.searchParams.get("limit")).toBe("50");
+    expect(url.searchParams.get("direction")).toBe("backward");
+  });
 });

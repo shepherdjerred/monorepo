@@ -49,16 +49,18 @@ test("the palette filters pages and navigates with the keyboard", async ({
   const reopened = await openPalette(page);
   await expect(reopened.getByRole("combobox")).toHaveValue("");
   await expect(reopened.getByRole("combobox")).toBeFocused();
+  // Recent puts the just-visited "Go to History" first, so ArrowDown moves to
+  // the first item in Pages ("Go to Home").
   await page.keyboard.press("ArrowDown");
   await expect(
-    reopened.getByRole("option", { name: "Go to Cluster" }),
+    reopened.getByRole("option", { name: "Go to Home" }),
   ).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  // ArrowUp from the first option wraps to the last: commands follow module
-  // order, so that is the security module's last command.
+  // ArrowUp from the first option wraps to the last: ConsoleCommandPalette
+  // appends Switch console, Hub modules, and Preferences (Keyboard shortcuts).
   await expect(
-    reopened.getByRole("option", { name: "Security findings", exact: true }),
+    reopened.getByRole("option", { name: /^Keyboard shortcuts/u }),
   ).toHaveAttribute("aria-selected", "true");
 
   await reopened.getByRole("combobox").fill("chores");

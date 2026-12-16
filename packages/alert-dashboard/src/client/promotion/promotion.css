@@ -20,10 +20,6 @@
   border-bottom: 1px solid var(--ui-line);
   background: var(--ui-head);
 }
-.p-topbar .ui-theme-row {
-  width: auto;
-  gap: 8px;
-}
 
 /* ---- Page frame ---- */
 .p-muted {
@@ -95,12 +91,6 @@
   margin-top: 3px;
   font-size: 12px;
   font-weight: 400;
-}
-.p-outreach-run-status .ui-glyph {
-  gap: 5px;
-}
-.p-outreach-run-status .ui-glyph-label {
-  color: var(--ui-ink);
 }
 .p-outreach-run-counts,
 .p-outreach-breakdown,
@@ -209,28 +199,16 @@
   border-top: 1px solid var(--ui-line);
 }
 @layer ui.app {
-  .p-source-list .ui-table tbody tr:last-child > * {
+  .p-source-list .p-source-table tbody tr:last-child > * {
     border-bottom: 0;
   }
-}
-.p-outreach-table td {
-  height: auto;
-  padding-block: 9px;
-  vertical-align: top;
-}
-@layer ui.app {
+  .p-outreach-table td,
   .p-source-table td {
     height: auto;
     padding-block: 9px;
     vertical-align: top;
   }
-}
-.p-outreach-table tbody th {
-  height: auto;
-  padding-block: 9px;
-  vertical-align: top;
-}
-@layer ui.app {
+  .p-outreach-table tbody th,
   .p-source-table tbody th {
     height: auto;
     padding-block: 9px;

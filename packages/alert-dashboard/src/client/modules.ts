@@ -4,6 +4,7 @@ import { experimentsClientModule } from "../modules/experiments/client.tsx";
 import { incidentsClientModule } from "../modules/incidents/client.tsx";
 import { securityClientModule } from "../modules/security/client.tsx";
 import { tracesClientModule } from "../modules/traces/client.tsx";
+import { trackerClientModule } from "../modules/tracker/client.tsx";
 import { coreModule } from "./core-module.ts";
 import { resolveModules } from "./platform/module.ts";
 
@@ -17,6 +18,7 @@ export function createClientRegistry(experimentsEnabled: boolean) {
     experimentsEnabled
       ? [
           coreModule,
+          trackerClientModule,
           incidentsClientModule,
           tracesClientModule,
           agentsClientModule,
@@ -26,6 +28,7 @@ export function createClientRegistry(experimentsEnabled: boolean) {
         ]
       : [
           coreModule,
+          trackerClientModule,
           incidentsClientModule,
           tracesClientModule,
           agentsClientModule,

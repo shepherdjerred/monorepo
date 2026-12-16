@@ -220,6 +220,7 @@ export function ArchiveAttributesPanel({
           >
             <table
               className="ui-table traces-table"
+              data-stack=""
               aria-label="SeaweedFS archive envelopes"
             >
               <thead>

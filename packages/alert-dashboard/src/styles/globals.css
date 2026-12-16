@@ -56,12 +56,6 @@
   clip: rect(0, 0, 0, 0);
 }
 /* ---- Shell ---- */
-@media (forced-colors: active) {
-  .ui-nav-item[aria-current="page"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
 /* Page layouts respond to the width of this container inside the panel, not
    of the viewport, which the sidebar makes up to 228px wider. */
 .app-content {
@@ -91,12 +85,14 @@
   border-bottom: 1px solid var(--ui-line);
   overflow: clip;
 }
-:is(.ai-row, .review-grid, .chart-grid) > * {
-  min-width: 0;
-  border-bottom: 0;
-  box-shadow:
-    -1px 0 0 var(--ui-line),
-    0 -1px 0 var(--ui-line);
+@layer ui.app {
+  :is(.ai-row, .review-grid, .chart-grid) > * {
+    min-width: 0;
+    border-bottom: 0;
+    box-shadow:
+      -1px 0 0 var(--ui-line),
+      0 -1px 0 var(--ui-line);
+  }
 }
 /* A block's own text and controls start at the gutter. */
 .frame-pad {
@@ -252,17 +248,19 @@
   font-size: 0.75rem;
   text-align: left;
 }
-.uplot-host .u-legend th,
-.uplot-host .u-legend td {
-  padding: 2px 4px;
-  color: var(--ui-muted);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-.uplot-host .u-legend td {
-  color: var(--ui-ink);
-  font-variant-numeric: tabular-nums;
+@layer ui.app {
+  .uplot-host .u-legend th,
+  .uplot-host .u-legend td {
+    padding: 2px 4px;
+    color: var(--ui-muted);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .uplot-host .u-legend td {
+    color: var(--ui-ink);
+    font-variant-numeric: tabular-nums;
+  }
 }
 .uplot-host .u-legend .u-marker {
   border-radius: 2px;
@@ -335,13 +333,19 @@
   }
 }
 /* A stronger line closes each provider's group; the last needs none. */
-.quota-table tbody > tr:last-child > *,
 .quota-table .quota-provider {
   border-bottom-color: var(--ui-line);
 }
-.quota-table tbody:last-child > tr:last-child > *,
 .quota-table tbody:last-child .quota-provider {
   border-bottom: 0;
+}
+@layer ui.app {
+  .quota-table tbody > tr:last-child > * {
+    border-bottom-color: var(--ui-line);
+  }
+  .quota-table tbody:last-child > tr:last-child > * {
+    border-bottom: 0;
+  }
 }
 /* A provider's rows read as one block, so the group takes the hover. */
 @layer ui.app {
@@ -378,12 +382,14 @@
   font-size: 0.85rem;
 }
 
-.tool-table tfoot th,
-.tool-table tfoot td {
-  border-top: 1px solid var(--ui-line);
-  border-bottom: 0;
-  color: var(--ui-ink);
-  font-weight: 700;
+@layer ui.app {
+  .tool-table tfoot th,
+  .tool-table tfoot td {
+    border-top: 1px solid var(--ui-line);
+    border-bottom: 0;
+    color: var(--ui-ink);
+    font-weight: 700;
+  }
 }
 .spend-meter {
   margin: 0 var(--ui-gutter) var(--ui-space-3);
@@ -505,41 +511,48 @@
    reset over its meter, under a heading row for the provider. The column
    headings stay for assistive technology. */
 @container content (max-width: 680px) {
-  .quota-table,
-  .quota-table tbody,
-  .quota-table th,
-  .quota-table td {
+  .quota-table {
     display: block;
   }
-  .quota-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-  .quota-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "provider provider"
-      "window resets"
-      "used used";
-    column-gap: 12px;
-    padding: 7px var(--ui-gutter) 8px;
-    border-top: 1px solid var(--ui-line-soft);
-  }
-  .quota-table tbody > tr:first-child {
-    border-top-color: var(--ui-line);
-  }
-  /* A stacked cell is as tall as its content, not a 36px table row. */
-  .quota-table tbody th,
-  .quota-table tbody td {
-    width: auto;
-    height: auto;
-    min-height: 0;
-    padding: 0;
-    border: 0;
+  @layer ui.app {
+    .quota-table tbody,
+    .quota-table th,
+    .quota-table td {
+      display: block;
+    }
+    .quota-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+    .quota-table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "provider provider"
+        "window resets"
+        "used used";
+      column-gap: 12px;
+      padding: 7px var(--ui-gutter) 8px;
+      border-top: 1px solid var(--ui-line-soft);
+    }
+    .quota-table tbody > tr:first-child {
+      border-top-color: var(--ui-line);
+    }
+    /* A stacked cell is as tall as its content, not a 36px table row. */
+    .quota-table tbody th,
+    .quota-table tbody td {
+      width: auto;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+    }
+    .quota-table .invalid-row td {
+      padding: 0;
+    }
   }
   .quota-table .quota-provider {
     grid-area: provider;
@@ -567,9 +580,6 @@
   }
   .quota-table .invalid-row {
     display: block;
-  }
-  .quota-table .invalid-row td {
-    padding: 0;
   }
 }
 @container content (max-width: 900px) {

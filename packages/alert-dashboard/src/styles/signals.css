@@ -37,13 +37,6 @@
   padding-block: 6px;
   line-height: 2;
 }
-.areas-table .ui-chip .ui-glyph {
-  margin-left: -2px;
-}
-.areas-table .ui-chip .ui-glyph-icon {
-  width: 12px;
-  height: 12px;
-}
 
 /* ---- Signal tables ---- */
 .signal-list .signal-cell {
@@ -56,9 +49,6 @@
   display: flex;
   align-items: flex-start;
   gap: 9px;
-}
-.signal-line > .ui-glyph {
-  margin-top: 2px;
 }
 .signal-title {
   min-width: 0;
@@ -87,9 +77,11 @@
   margin: 4px 0 0 23px;
   font-size: 12px;
 }
-.signal-list td {
-  padding-block: 8px;
-  vertical-align: top;
+@layer ui.app {
+  .signal-list td {
+    padding-block: 8px;
+    vertical-align: top;
+  }
 }
 .signal-list .signal-place {
   color: var(--ui-ink-2);
@@ -147,10 +139,12 @@
   color: var(--ui-muted);
   text-align: left;
 }
-.change-list td,
-.change-list th {
-  padding-block: 8px;
-  vertical-align: top;
+@layer ui.app {
+  .change-list td,
+  .change-list th {
+    padding-block: 8px;
+    vertical-align: top;
+  }
 }
 .change-kind {
   display: inline-block;

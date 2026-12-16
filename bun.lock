@@ -99,6 +99,7 @@
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
+        "@shepherdjerred/console-server": "workspace:*",
         "@shepherdjerred/experiments": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/flags": "workspace:*",

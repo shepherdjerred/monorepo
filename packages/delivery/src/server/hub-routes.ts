@@ -8,10 +8,12 @@ import {
   DeploymentListQuerySchema,
   ExecutionQuerySchema,
 } from "#shared/hub/hub-contract.ts";
+import { HubSearchQuerySchema } from "#shared/hub/search-contract.ts";
 import type { Principal } from "#shared/contract.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { hubOverview } from "#infrastructure/hub/overview.ts";
 import { hubGrid } from "#infrastructure/hub/grid.ts";
+import { searchDelivery } from "#infrastructure/hub/search.ts";
 import { servicePipeline } from "#infrastructure/hub/pipeline.ts";
 import { commitPage, commitStatus } from "#infrastructure/hub/commits.ts";
 import {
@@ -110,6 +112,10 @@ export function registerHubRoutes(app: App, database: Database) {
   app.get("/api/v1/environments/:id", async (c) =>
     c.json(await environmentDetail(database, c.req.param("id"))),
   );
+  app.get("/api/v1/search", async (c) => {
+    const query = HubSearchQuerySchema.parse(c.req.query());
+    return c.json(await searchDelivery(database, query.q, query.limit));
+  });
 }
 
 export function registerIntegrationRoutes(app: App, enrichment: Enrichment) {

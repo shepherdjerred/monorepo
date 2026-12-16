@@ -370,52 +370,16 @@
 }
 
 /* Container-responsive stacked cards on narrow panels & 375px phone viewports */
+.traces-s3-key {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 @container content (max-width: 720px) {
   .traces-filter-bar {
     grid-template-columns: 1fr 1fr;
-  }
-  .traces-table-wrap {
-    overflow-x: visible;
-  }
-  .traces-table,
-  .traces-table tbody,
-  .traces-table tr,
-  .traces-table td {
-    display: block;
-    width: 100%;
-  }
-  @layer ui.app {
-    .traces-table thead {
-      display: none;
-    }
-  }
-  .traces-table tbody {
-    display: grid;
-  }
-  @layer ui.app {
-    .traces-table tbody tr {
-      padding: 8px var(--ui-gutter);
-      border-bottom: 1px solid var(--ui-line);
-    }
-  }
-  .traces-table td {
-    display: grid;
-    grid-template-columns: 88px minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--ui-line-soft);
-    white-space: normal;
-  }
-  .traces-table td:last-child {
-    border-bottom: 0;
-  }
-  @layer ui.app {
-    .traces-table td::before {
-      content: attr(data-label);
-      color: var(--ui-muted);
-      font: 500 12px var(--ui-font-sans);
-    }
   }
   .traces-tokens-cell {
     white-space: normal;

@@ -1,8 +1,10 @@
 import { focusOnNavigate } from "@shepherdjerred/console-client";
-import { State } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
 import { IncidentsPages } from "@shepherdjerred/incidents/hub-client";
 import { incidentListSearch } from "@shepherdjerred/incidents/hub-search";
 import { experimentsListSearch } from "@shepherdjerred/experiments/browser/search";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
+import { PlusIcon } from "lucide-react";
 import {
   createRootRoute,
   createRoute,
@@ -58,6 +60,7 @@ import { BrimRequestPage } from "#modules/brim/request.tsx";
 import { BrimSessionPage, BrimSessionsPage } from "#modules/brim/sessions.tsx";
 import { BrimUsagePage } from "#modules/brim/usage.tsx";
 import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";
+import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 
 function NotFoundPage(): React.JSX.Element {
   return (
@@ -136,6 +139,10 @@ const homeRoute = createRoute({
 const overviewRoute = createRoute({
   ...route("/overview"),
   component: movedTo("/"),
+});
+const investigateRoute = createRoute({
+  ...route("/investigate"),
+  component: routePage(Page.InvestigatePage),
 });
 const clusterRoute = createRoute({
   ...route("/cluster"),
@@ -307,7 +314,30 @@ const incidentRoute = createRoute({
   ...route("/incidents/$ref"),
   component: function IncidentRoute() {
     const { ref } = useRouteParams(IncidentParams);
-    return <IncidentsPages.IncidentDetailPage incidentRef={ref} />;
+    return (
+      <>
+        <div className="trk-toolbar">
+          <Button
+            variant="primary"
+            onClick={() => {
+              openQuickCreateIssue({
+                teamKey: "AI",
+                title: `[${ref}] Follow-up from incident ${ref}`,
+                description: `Incident: **${ref}**\nHub link: ${APP_HOSTS.hub}/incidents/${ref}\n`,
+                urgency: "high",
+                impact: "high",
+                labels: ["Bug"],
+                contextLabel: `Incident ${ref}`,
+              });
+            }}
+          >
+            <PlusIcon aria-hidden="true" />
+            Create linked issue
+          </Button>
+        </div>
+        <IncidentsPages.IncidentDetailPage incidentRef={ref} />
+      </>
+    );
   },
 });
 
@@ -413,6 +443,7 @@ const experimentRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   homeRoute,
   overviewRoute,
+  investigateRoute,
   clusterRoute,
   servicesRoute,
   newServiceRoute,

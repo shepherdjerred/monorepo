@@ -203,7 +203,7 @@ test("the platform rail opens a directory of the other consoles", async ({
   await expect(page.locator("main h1")).toHaveText("Home");
   const rail = page.getByRole("navigation", { name: "Platform consoles" });
   await expect(
-    rail.getByRole("link", { name: "Hub", exact: true }),
+    rail.getByRole("link", { name: /^Hub(?:\s+\(.*\))?$/u }),
   ).toHaveAttribute("aria-current", "page");
   const trigger = rail.getByRole("button", { name: /^All \d+ consoles$/u });
   await expect(trigger).toBeInViewport({ ratio: 1 });

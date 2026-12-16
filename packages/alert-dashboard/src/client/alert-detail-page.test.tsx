@@ -26,11 +26,11 @@ vi.mock("#client/charts/uplot-chart.tsx", () => ({
     }),
 }));
 
+import { deduplicatedAnnotations } from "./alert-detail-page.tsx";
 import {
   Preview,
-  deduplicatedAnnotations,
   parsePrometheusMatrixSeries,
-} from "./alert-detail-page.tsx";
+} from "./alerts/alert-detail-previews.tsx";
 
 describe("parsePrometheusMatrixSeries", () => {
   it("parses unwrapped and Grafana-wrapped matrix responses with numeric samples", () => {
@@ -127,6 +127,72 @@ describe("Preview component", () => {
     expect(html).not.toContain("mock-uplot-chart");
     expect(html).not.toContain("Raw Prometheus JSON");
     expect(html).toContain("<pre>");
+  });
+
+  it("renders LogStreamViewer for Loki stream previews with collapsible Raw Loki JSON", () => {
+    const html = renderToStaticMarkup(
+      createElement(Preview, {
+        kind: "loki",
+        title: "Loki",
+        value: {
+          status: "available",
+          query: '{namespace="storage"}',
+          data: {
+            resultType: "streams",
+            result: [
+              {
+                stream: { namespace: "storage", detected_level: "error" },
+                values: [["1723140000000000000", "disk quota exceeded"]],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    expect(html).toContain("ui-log-viewer");
+    expect(html).toContain("Raw Loki JSON</summary>");
+  });
+
+  it("renders TraceWaterfall for Tempo OTLP trace previews with collapsible Raw Tempo JSON", () => {
+    const html = renderToStaticMarkup(
+      createElement(Preview, {
+        kind: "tempo",
+        title: "Tempo",
+        value: {
+          status: "available",
+          query: "abcdef0123456789abcdef0123456789",
+          data: {
+            batches: [
+              {
+                resource: {
+                  attributes: [
+                    {
+                      key: "service.name",
+                      value: { stringValue: "storage-api" },
+                    },
+                  ],
+                },
+                scopeSpans: [
+                  {
+                    spans: [
+                      {
+                        spanId: "s1",
+                        name: "PUT /volume",
+                        startTimeUnixNano: "1723140000000000000",
+                        endTimeUnixNano: "1723140000120000000",
+                        status: { code: 2, message: "disk full" },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    expect(html).toContain("PUT /volume");
+    expect(html).toContain("Raw Tempo JSON</summary>");
   });
 });
 

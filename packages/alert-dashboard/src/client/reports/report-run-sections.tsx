@@ -172,7 +172,7 @@ export function RemediationBanner({
 
   return (
     <section
-      className={`rep-remediation-banner${awaitingReview ? " rep-remediation-banner-review" : ""}`}
+      className={`rep-remediation-callout${awaitingReview ? " rep-remediation-callout-review" : ""}`}
       aria-label="Remediation and next steps"
     >
       <RemediationHeader rem={rem} />

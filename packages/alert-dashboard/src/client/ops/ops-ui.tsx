@@ -14,6 +14,7 @@ import {
   FigureStrip,
   type Figure,
   HeaderBar,
+  parseReturnContext,
   Section as SectionBlock,
   State,
   StatusGlyph,
@@ -68,11 +69,16 @@ export function PageHeading({
   /** Controls for the far right of the bar. */
   readonly children?: ReactNode;
 }): React.JSX.Element {
+  const returnContext =
+    "location" in globalThis
+      ? parseReturnContext(globalThis.location.search)
+      : null;
   return (
     <HeaderBar
       title={title}
       // The router moves focus here after each navigation.
       titleId="main-heading"
+      returnContext={returnContext}
       {...(lead === undefined ? {} : { lead })}
       {...(tabs === undefined ? {} : { tabs })}
       {...(meta === undefined ? {} : { meta })}
