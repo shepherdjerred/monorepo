@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useShortcuts } from "#client/shell/shortcuts.ts";
 import type { CanvasCamera } from "./use-camera.ts";
 import { ZOOM_STEP } from "./use-camera.ts";
@@ -35,7 +35,7 @@ type Keys = {
 
 /** The canvas's own keys: 1 2 0 + - fit and zoom, V select, H hand, C comment, F focus, Enter live, Esc back out. */
 export function useCanvasKeys(keys: Keys): void {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { camera } = keys;
   useShortcuts([
     { key: "1", run: camera.fitAll },
@@ -71,9 +71,7 @@ export function useCanvasKeys(keys: Keys): void {
     {
       key: "f",
       run: () => {
-        if (keys.onlyId !== null) {
-          void router.navigate({ href: `/a/${keys.onlyId}` });
-        }
+        if (keys.onlyId !== null) void navigate({ href: `/a/${keys.onlyId}` });
       },
     },
     {

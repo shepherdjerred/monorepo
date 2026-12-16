@@ -8,7 +8,7 @@ import {
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
-import { useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
 import { themeStore } from "./theme.ts";
@@ -88,7 +88,7 @@ export function FloatingNav({
   readonly menu: readonly NavMenuItem[];
 }): React.JSX.Element {
   const { openShortcuts } = useShell();
-  const router = useRouter();
+  const navigate = useNavigate();
   const pill = useRef<HTMLDivElement>(null);
   useNavInset(pill);
   return (
@@ -122,7 +122,7 @@ export function FloatingNav({
               <Menu.Item
                 className="ui-menu-item"
                 onClick={() => {
-                  void router.navigate({ href: "/" });
+                  void navigate({ href: "/" });
                 }}
               >
                 Inbox
@@ -132,9 +132,7 @@ export function FloatingNav({
                   key={item.key}
                   className="ui-menu-item"
                   onClick={() => {
-                    if (item.to !== undefined) {
-                      void router.navigate({ href: item.to });
-                    }
+                    if (item.to !== undefined) void navigate({ href: item.to });
                     item.onSelect?.();
                   }}
                 >

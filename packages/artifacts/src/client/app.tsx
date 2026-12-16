@@ -12,11 +12,10 @@ import {
   type SidebarLinkProps,
 } from "@shepherdjerred/console-ui";
 import {
+  focusOnNavigate,
   hubFederatedSearch,
-  lenient,
   useConsolePaletteNavigate,
   useHubRailStatus,
-  zodSearch,
 } from "@shepherdjerred/console-client";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
@@ -25,17 +24,19 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  parseSearchWith,
+  stringifySearchWith,
   useRouterState,
   type AnyRouter,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { InboxIcon, KeyboardIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { z } from "zod";
 import { BoardPage } from "./pages/board.tsx";
 import { FocusedPage } from "./pages/focused.tsx";
 import { InboxPage } from "./pages/inbox.tsx";
 import { OutlinePage } from "./pages/outline.tsx";
+import { boardSearch, focusedSearch, inboxSearch } from "./search.ts";
 import { CURRENT_APP, SWITCHER_APPS } from "./shell/app-nav.ts";
 import { ShellContext } from "./shell/shell-context.tsx";
 import { ShortcutSheet } from "./shell/shortcut-sheet.tsx";
@@ -44,18 +45,6 @@ import { themeStore } from "./shell/theme.ts";
 
 const PALETTE_LABEL = "Search Artifacts and platform";
 const paletteStore = createCommandPaletteStore();
-
-const inboxSearchSchema = zodSearch({
-  tab: lenient(z.enum(["review", "active", "kept", "archived"])),
-});
-
-const boardSearchSchema = zodSearch({
-  view: lenient(z.enum(["canvas"])),
-});
-
-const focusedSearchSchema = zodSearch({
-  v: lenient(z.coerce.number().int().positive()),
-});
 
 function NotFound(): React.JSX.Element {
   return (
@@ -274,21 +263,21 @@ const rootRoute = createRootRoute({
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: inboxSearchSchema,
+  validateSearch: inboxSearch,
   component: InboxPage,
 });
 
 const focusedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/a/$artifactId",
-  validateSearch: focusedSearchSchema,
+  validateSearch: focusedSearch,
   component: FocusedPage,
 });
 
 const boardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/b/$slug",
-  validateSearch: boardSearchSchema,
+  validateSearch: boardSearch,
   component: BoardPage,
 });
 
@@ -307,8 +296,14 @@ const routeTree = rootRoute.addChildren([
 
 /** The browser uses its own history; tests pass a memory history. */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
+    // No JSON on top of the query-string decoder, so a value reaches its
+    // schema as typed and a string is written back unquoted (`?v=2`).
+    parseSearch: parseSearchWith((value) => value),
+    stringifySearch: stringifySearchWith(JSON.stringify),
     ...(history === undefined ? {} : { history }),
   });
+  focusOnNavigate(router, ["#main-heading", "#content"]);
+  return router;
 }

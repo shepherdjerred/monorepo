@@ -2,8 +2,12 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useParams, useRouter, useSearch } from "@tanstack/react-router";
-import { z } from "zod";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { artifactIdOf, focusedSearch } from "#client/search.ts";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { pinsOf } from "#client/lib/pins.ts";
@@ -35,14 +39,6 @@ import { useReviewKeys } from "./focused-shortcuts.ts";
 import type { Placement } from "./placement-composer.tsx";
 
 const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
-
-function Message({ children }: { readonly children: React.ReactNode }) {
-  return (
-    <main id="content" tabIndex={-1}>
-      {children}
-    </main>
-  );
-}
 
 function nextSiblingId(
   siblings: readonly BoardSibling[],
@@ -145,32 +141,13 @@ function useFocusedShortcuts(options: {
   });
 }
 
-const FocusedParamsSchema = z.object({ artifactId: z.string() });
-const FocusedSearchSchema = z.object({
-  v: z.coerce.number().int().positive().optional(),
-});
-
-function useFocusedRouteState(): {
-  readonly artifactId: string;
-  readonly requestedVersion: number;
-} {
-  const rawParams: unknown = useParams({ strict: false });
-  const parsedParams = FocusedParamsSchema.safeParse(rawParams);
-  const rawSearch: unknown = useSearch({ strict: false });
-  const parsedSearch = FocusedSearchSchema.safeParse(rawSearch);
-  return {
-    artifactId: parsedParams.success ? parsedParams.data.artifactId : "",
-    requestedVersion: parsedSearch.success
-      ? (parsedSearch.data.v ?? Number.NaN)
-      : Number.NaN,
-  };
-}
-
 export function FocusedPage(): React.JSX.Element {
-  const { artifactId, requestedVersion } = useFocusedRouteState();
-  const router = useRouter();
+  const artifactId = artifactIdOf(useParams({ strict: false }));
+  const navigate = useNavigate();
+  const { v } = useRouteSearch(focusedSearch);
+  const updateSearch = useSearchUpdate();
   const { artifact, sorted, shown, version, all, siblings, siblingIndex } =
-    useFocusedData(artifactId, requestedVersion);
+    useFocusedData(artifactId, v ?? Number.NaN);
   useLiveUpdates(artifact.data?.boardSlug);
 
   const [filter, setFilter] = useThreadFilter();
@@ -233,13 +210,10 @@ export function FocusedPage(): React.JSX.Element {
 
   const showVersion = useCallback(
     (number: number) => {
-      void router.navigate({
-        href: `/a/${artifactId}?v=${String(number)}`,
-        replace: true,
-      });
+      updateSearch({ v: String(number) }, { replace: true });
       setPlacement(null);
     },
-    [artifactId, router],
+    [updateSearch],
   );
 
   const selectSibling = useCallback(
@@ -248,9 +222,9 @@ export function FocusedPage(): React.JSX.Element {
       setPlacement(null);
       setDiffMode(false);
       setDiffBaseNumber(undefined);
-      void router.navigate({ href: `/a/${targetId}` });
+      void navigate({ href: `/a/${targetId}` });
     },
-    [artifactId, router],
+    [artifactId, navigate],
   );
 
   const kind = artifact.data?.kind;
@@ -282,19 +256,20 @@ export function FocusedPage(): React.JSX.Element {
     resolve,
   });
 
+  // Keep the focused main element mounted while the query settles.
   if (artifact.isError)
     return (
-      <Message>
+      <main id="content" tabIndex={-1}>
         <HeaderBar title="Artifact not found" />
         <State kind="error">{artifact.error.message}</State>
-      </Message>
+      </main>
     );
   if (shown === undefined || artifact.data === undefined)
     return (
-      <Message>
+      <main id="content" tabIndex={-1}>
         <HeaderBar title="Artifact" />
         <State kind="loading">Loading…</State>
-      </Message>
+      </main>
     );
 
   const detail = artifact.data;

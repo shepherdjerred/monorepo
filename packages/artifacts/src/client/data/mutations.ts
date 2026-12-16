@@ -1,72 +1,72 @@
-import { useMutation } from "@tanstack/react-query";
-import { api, queryClient } from "./api.ts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTRPC, useTRPCClient } from "./api.ts";
 
-function refresh(): void {
-  void queryClient.invalidateQueries();
+/** Every write may change any view, so every query is refetched. */
+function useRefresh(): () => void {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries();
+  };
 }
 
 export function useSetKeep() {
-  return useMutation({
-    mutationFn: (input: { slug: string; keep: boolean }) =>
-      api.boards.setKeep.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.boards.setKeep.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }
 
 export function useArchive() {
-  return useMutation({
-    mutationFn: (input: { slug: string; archived: boolean }) =>
-      api.boards.archive.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.boards.archive.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }
 
 export function useCreateThread() {
-  return useMutation({
-    mutationFn: (input: Parameters<typeof api.threads.create.mutate>[0]) =>
-      api.threads.create.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.threads.create.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }
 
 export function useReply() {
+  const client = useTRPCClient();
   return useMutation({
     mutationFn: (input: { threadId: string; body: string }) =>
-      api.threads.reply.mutate({ ...input, resolve: false }),
-    onSuccess: refresh,
+      client.threads.reply.mutate({ ...input, resolve: false }),
+    onSuccess: useRefresh(),
   });
 }
 
 export function useSetResolved() {
+  const client = useTRPCClient();
   return useMutation({
     mutationFn: (input: { threadId: string; resolved: boolean }) =>
       input.resolved
-        ? api.threads.resolve.mutate({ threadId: input.threadId })
-        : api.threads.reopen.mutate({ threadId: input.threadId }),
-    onSuccess: refresh,
+        ? client.threads.resolve.mutate({ threadId: input.threadId })
+        : client.threads.reopen.mutate({ threadId: input.threadId }),
+    onSuccess: useRefresh(),
   });
 }
 
 export function useEditComment() {
-  return useMutation({
-    mutationFn: (input: { commentId: string; body: string }) =>
-      api.threads.editComment.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.threads.editComment.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }
 
 export function useDeleteComment() {
-  return useMutation({
-    mutationFn: (input: { commentId: string }) =>
-      api.threads.deleteComment.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.threads.deleteComment.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }
 
 export function useRedeliver() {
-  return useMutation({
-    mutationFn: (input: { commentId: string }) =>
-      api.feedback.redeliver.mutate(input),
-    onSuccess: refresh,
-  });
+  const trpc = useTRPC();
+  return useMutation(
+    trpc.feedback.redeliver.mutationOptions({ onSuccess: useRefresh() }),
+  );
 }

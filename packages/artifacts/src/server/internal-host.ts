@@ -15,6 +15,8 @@ export type InternalHostOptions = {
   hub: ChangeHub;
   stats: StreamStats;
   metrics: Metrics;
+  /** The console kit's registry: the app host's request histogram, process metrics. */
+  registry: { metrics: () => Promise<string> };
 };
 
 /**
@@ -83,7 +85,13 @@ export function createInternalHandler(options: InternalHostOptions) {
     } catch (error) {
       reportError(error, "artifacts_metrics_gauges_failed");
     }
-    return c.text(`${lines.join("\n")}\n`, 200, {
+    let kit = "";
+    try {
+      kit = await options.registry.metrics();
+    } catch (error) {
+      reportError(error, "artifacts_metrics_kit_failed");
+    }
+    return c.text(`${lines.join("\n")}\n${kit}`, 200, {
       "Content-Type": "text/plain; version=0.0.4",
     });
   });
