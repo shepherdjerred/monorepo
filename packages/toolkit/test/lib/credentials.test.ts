@@ -381,6 +381,19 @@ describe("credential resolver backends", () => {
       kind: "op",
       ref: `${homelabVault}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
     });
+    const ciCacheItemId = "mzvcz4pqqbda75ufu7l5myd4ey";
+    const ciCacheFieldId = "honepyssg5wgm7wo7lpmwtr5my";
+    const ciCacheSignatureField = "TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED";
+    expect(CREDENTIAL_REGISTRY["TURBO_TOKEN"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheFieldId}`,
+    });
+    expect(
+      CREDENTIAL_REGISTRY["TURBO_REMOTE_CACHE_SIGNATURE_KEY"]?.source,
+    ).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheSignatureField}`,
+    });
     expect(requiredCredentialsFor("gsc", "query", {})).toEqual([
       "GSC_SERVICE_ACCOUNT_JSON",
     ]);

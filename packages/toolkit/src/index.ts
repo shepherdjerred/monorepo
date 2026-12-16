@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import path from "node:path";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
@@ -41,6 +42,7 @@ Platform commands (native CLI passthroughs):
   cf          Cloudflare CLI
   tailscale   Tailscale CLI
   talosctl    Talos CLI (homelab os:admin talosconfig over a pipe)
+  turbo       Turborepo CLI (homelab ci-cache read-only remote cache via Keychain/DPAPI)
 
 Credential helpers (no secrets on disk):
   kube credential              kubectl exec plugin for the homelab admin user
@@ -351,6 +353,10 @@ async function runBrokeredCommand(
       const { runTalosctl } = await import("./commands/brokered/talosctl.ts");
       return runTalosctl(args);
     }
+    case "turbo": {
+      const { runTurbo } = await import("./commands/brokered/turbo.ts");
+      return runTurbo(args);
+    }
     case "kube": {
       if (args[0] !== "credential") {
         console.error("Usage: toolkit kube credential");
@@ -441,6 +447,11 @@ async function dispatchBuiltinCommand(
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  const invokedBinary = path.win32.basename(process.execPath).toLowerCase();
+  if (invokedBinary === "turbo" || invokedBinary === "turbo.exe") {
+    const { runTurbo } = await import("./commands/brokered/turbo.ts");
+    process.exit(await runTurbo(args));
+  }
   const command = args[0];
 
   if (

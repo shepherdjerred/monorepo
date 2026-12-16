@@ -13,10 +13,17 @@
   // never bundles it.
   "tasks": {
     "build": {
+      // `bun build --compile` produces a ~120 MB OS/arch-specific executable
+      // (plus macOS codesign) in ~0.7s. Downstream packages import `./src/lib/*`
+      // directly and `install:local` invokes `bun build` itself, so caching
+      // `dist/toolkit` wastes tens of GiB and restores Linux ELF binaries on
+      // macOS/Windows. Cache the green build verdict only, matching other
+      // native-binary packages.
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
-      ]
+      ],
+      "outputs": []
     },
     "typecheck": {
       "inputs": [

@@ -1,4 +1,12 @@
-import { chmod, copyFile, mkdir, readdir, rename, rm } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  link,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+} from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
@@ -141,6 +149,54 @@ export function developerIdIdentity(findIdentityOutput: string): string {
       ? 'install:local needs a "Developer ID Application" signing identity in the login Keychain; see packages/dotfiles/MACOS_FRESH_INSTALL.md'
       : `install:local found ${String(unique.length)} "Developer ID Application" identities; keep exactly one in the login Keychain`,
   );
+}
+
+/** Path where Windows installs the 0-byte NTFS hardlink to `toolkit.exe` for `TURBO_BINARY_PATH`. */
+export function windowsTurboShimPath(home: string): string {
+  return path.win32.join(
+    home,
+    ".local",
+    "share",
+    "toolkit",
+    "shims",
+    "turbo.exe",
+  );
+}
+
+export type TurboShimFs = {
+  readonly mkdir: (dir: string) => Promise<void>;
+  readonly rm: (filePath: string) => Promise<void>;
+  readonly link: (existingPath: string, newPath: string) => Promise<void>;
+};
+
+const defaultTurboShimFs: TurboShimFs = {
+  mkdir: async (dir) => {
+    await mkdir(dir, { recursive: true });
+  },
+  rm: async (filePath) => {
+    await rm(filePath, { force: true });
+  },
+  link: async (existingPath, newPath) => {
+    await link(existingPath, newPath);
+  },
+};
+
+/**
+ * Create or refresh the hardlink from `sourceBinary` to `shimPath` so
+ * `TURBO_BINARY_PATH` executes the multi-call `turbo.exe` alias with zero extra
+ * disk bytes and no admin privileges on Windows.
+ */
+export async function syncTurboShimHardlink(
+  sourceBinary: string,
+  shimPath: string,
+  fsOps: TurboShimFs = defaultTurboShimFs,
+): Promise<void> {
+  const dir = shimPath.includes("\\")
+    ? path.win32.dirname(shimPath)
+    : path.posix.dirname(shimPath);
+  await fsOps.mkdir(dir);
+  await fsOps.rm(shimPath);
+  await fsOps.link(sourceBinary, shimPath);
 }
 
 /** codesign argv for an installed binary, e.g. identifier `red.sjer.toolkit`. */

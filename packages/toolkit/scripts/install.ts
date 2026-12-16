@@ -10,6 +10,8 @@ import {
   installBinary,
   installPaths,
   installPlatform,
+  syncTurboShimHardlink,
+  windowsTurboShimPath,
 } from "./install-core.ts";
 
 if (import.meta.main) {
@@ -56,5 +58,11 @@ if (import.meta.main) {
       `Installed ${path.basename(step.destination)} to ${step.destination}`,
     );
   }
-  if (platform !== "win32") await rm(paths.legacyBinary, { force: true });
+  if (platform === "win32") {
+    const turboShim = windowsTurboShimPath(home);
+    await syncTurboShimHardlink(paths.binary, turboShim);
+    console.log(`Linked turbo.exe shim to ${turboShim}`);
+  } else {
+    await rm(paths.legacyBinary, { force: true });
+  }
 }

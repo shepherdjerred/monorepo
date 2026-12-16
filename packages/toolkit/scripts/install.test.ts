@@ -1,4 +1,12 @@
-import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { useTempDirectories } from "#test/support/temp-directories.ts";
@@ -15,6 +23,8 @@ import {
   installBinary,
   installPaths,
   installPlatform,
+  syncTurboShimHardlink,
+  windowsTurboShimPath,
 } from "./install-core.ts";
 
 const makeTempDir = useTempDirectories("toolkit-install-test-");
@@ -61,6 +71,46 @@ test("Windows installs native toolkit.exe and brim.exe under the user profile", 
   expect(installPaths(home, "win32").legacyBinary).toBe(
     String.raw`C:\Users\Test User\.local\bin\tools.exe`,
   );
+  expect(windowsTurboShimPath(home)).toBe(
+    String.raw`C:\Users\Test User\.local\share\toolkit\shims\turbo.exe`,
+  );
+});
+
+test("syncTurboShimHardlink creates and refreshes a hardlink for Windows and POSIX paths", async () => {
+  const ops: string[] = [];
+  await syncTurboShimHardlink(
+    String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+    String.raw`C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+    {
+      mkdir: async (dir) => {
+        ops.push(`mkdir:${dir}`);
+      },
+      rm: async (filePath) => {
+        ops.push(`rm:${filePath}`);
+      },
+      link: async (src, dst) => {
+        ops.push(`link:${src}->${dst}`);
+      },
+    },
+  );
+  expect(ops).toEqual([
+    String.raw`mkdir:C:\Users\Test\.local\share\toolkit\shims`,
+    String.raw`rm:C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+    String.raw`link:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+  ]);
+
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "toolkit-install-shim-"));
+  try {
+    const src = path.join(tmp, "toolkit");
+    const dst = path.join(tmp, "shims", "turbo");
+    await writeFile(src, "binary-v1");
+    await syncTurboShimHardlink(src, dst);
+    expect(await readFile(dst, "utf8")).toBe("binary-v1");
+    const [srcStat, dstStat] = await Promise.all([stat(src), stat(dst)]);
+    expect(dstStat.ino).toBe(srcStat.ino);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 });
 
 test("macOS builds toolkit and brim", () => {

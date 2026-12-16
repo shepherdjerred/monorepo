@@ -109,3 +109,48 @@ foreach ($shim in $shims) {
         if (Test-Path $swapOld) { Remove-Item -Path $swapOld -Force -ErrorAction SilentlyContinue }
     }
 }
+
+# 3. Maintain the 0-byte NTFS hardlink `~/.local/share/toolkit/shims/turbo.exe`
+#    -> `~/.local/bin/toolkit.exe` and expose `TURBO_BINARY_PATH` at User scope
+#    so `bunx turbo`, `bun run verify`, PowerShell, `pwsh -NoProfile`, Fish,
+#    and Git Bash resolve ci-cache credentials from Windows DPAPI with no
+#    plaintext tokens on disk or in the Registry.
+$toolkitExe = Join-Path $localBin 'toolkit.exe'
+$toolkitShims = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\share\toolkit\shims'))
+$turboShim = Join-Path $toolkitShims 'turbo.exe'
+
+if (Test-Path $toolkitExe -PathType Leaf) {
+    New-Item -ItemType Directory -Path $toolkitShims -Force | Out-Null
+    Get-ChildItem -Path $toolkitShims -File -Filter 'turbo.exe.*.old' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+
+    $needsLink = $true
+    if (Test-Path $turboShim -PathType Leaf) {
+        if ((Get-FileSha256 $toolkitExe) -eq (Get-FileSha256 $turboShim)) {
+            $needsLink = $false
+        }
+    }
+    if ($needsLink) {
+        $swapOld = "$turboShim.$PID.old"
+        if (Test-Path $turboShim) { Move-Item -Path $turboShim -Destination $swapOld -Force }
+        New-Item -ItemType HardLink -Path $turboShim -Target $toolkitExe | Out-Null
+        if (Test-Path $swapOld) { Remove-Item -Path $swapOld -Force -ErrorAction SilentlyContinue }
+    }
+
+    $currentUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $pathEntries = if ($currentUserPath) { @($currentUserPath -split ';' | Where-Object { $_ -and $_.Trim().Length -gt 0 }) } else { @() }
+    $shimsNorm = & $norm $toolkitShims
+    if (-not ($pathEntries | Where-Object { (& $norm $_) -eq $shimsNorm })) {
+        $newPath = (@($pathEntries) + @($toolkitShims)) -join ';'
+        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $newPath
+    }
+
+    if ([Environment]::GetEnvironmentVariable('TURBO_BINARY_PATH', 'User') -ne $turboShim) {
+        [Environment]::SetEnvironmentVariable('TURBO_BINARY_PATH', $turboShim, 'User')
+    }
+    $env:TURBO_BINARY_PATH = $turboShim
+} elseif ([Environment]::GetEnvironmentVariable('TURBO_BINARY_PATH', 'User') -eq $turboShim) {
+    # Never leave a dangling TURBO_BINARY_PATH when toolkit.exe is absent.
+    [Environment]::SetEnvironmentVariable('TURBO_BINARY_PATH', $null, 'User')
+}

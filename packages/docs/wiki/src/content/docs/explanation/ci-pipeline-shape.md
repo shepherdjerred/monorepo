@@ -137,8 +137,18 @@ split the cache into two trust domains. Main and
 [the owner's own pull requests](#owner-pull-requests-share-mains-build-cache)
 share the trusted `monorepo` team. Every other pull request writes
 `monorepo-pull-request`, whose copy-on-write read-through reads `monorepo`
-entries on a miss without writing back to `monorepo`. Developer shells default
-to local caching because their network connection is less predictable.
+entries on a miss without writing back to `monorepo`. Developer workstations
+and agent hosts (MacBook, Karpathy, and Windows) route Turborepo through
+`toolkit turbo` via `TURBO_BINARY_PATH`, resolving `TURBO_TOKEN` and the
+trusted signature key from the OS Keychain or Windows DPAPI cache with no
+plaintext tokens on disk. They read from `monorepo` read-only
+(`TURBO_CACHE=local:rw,remote:r`) so non-Linux hosts never write into Linux
+CI's cache, use an 8-second remote timeout alongside Turborepo's automatic
+30-second outage circuit breaker so poor or offline Wi-Fi falls back cleanly
+to local execution, and bound `.turbo/cache` via `cacheMaxAge` (`14d`) and
+`cacheMaxSize` (`15GB`) in `turbo.json`. Native `bun --compile` tasks
+(`toolkit#build`, `tasknotes-server#build`) declare `"outputs": []` so Linux
+ELF artifacts are never restored onto macOS or Windows.
 
 `ci-cache` stores and returns each client's `x-artifact-tag` signature
 unchanged. Signing keys stay with their respective clients. Turbo rejects

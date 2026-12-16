@@ -236,3 +236,15 @@ function agent-safe {
         $env:AGENT_SAFE = $saved
     }
 }
+
+function turbo_cache_local {
+    $env:TURBO_CACHE = 'local:rw'
+}
+
+function turbo_cache_remote {
+    $env:TURBO_CACHE = 'local:rw,remote:r'
+}
+
+function turbo_cache_remote_only {
+    $env:TURBO_CACHE = 'remote:r'
+}

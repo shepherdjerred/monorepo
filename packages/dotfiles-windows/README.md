@@ -71,7 +71,11 @@ non-reparse binaries of portable WinGet CLIs (`chezmoi.exe`, `claude.exe`,
 avoids WinGet's 0-byte NTFS symlink failing with `No application is associated`
 when invoked from non-interactive `hc exec -- pwsh -NoProfile -Command '...'`
 sessions. It also mirrors Codex's matching `codex-code-mode-host.exe` beside
-`codex.exe`, where Codex looks for its command runner.
+`codex.exe`, where Codex looks for its command runner, and maintains a 0-byte
+NTFS hardlink from `~/.local/share/toolkit/shims/turbo.exe` to
+`~/.local/bin/toolkit.exe` with User-scope `TURBO_BINARY_PATH` so `bunx turbo`
+and `bun run verify` resolve homelab `ci-cache` credentials through Windows
+DPAPI across PowerShell, `pwsh -NoProfile`, Fish, and Git Bash.
 
 noctty, Cursor and VS Code open fish by default. The fish credential exports
 are a copy of the shared fish config; update both when they change.

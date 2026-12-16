@@ -98,7 +98,6 @@ bin/hermes_light_core.ts
 # and token from `toolkit grafana`, so the gcx login script stays off.
 .aws/credentials
 .config/argocd/config
-.config/turbo-cache
 .talos/config
 configure-gcx.sh
 {{- else }}
@@ -139,8 +138,9 @@ install-claude-managed-settings.sh
 .gnupg
 .config/argocd
 .config/bk.yaml
-.config/turbo-cache
 .local/bin/cf
+.local/bin/toolkit-turbo
+.config/fish/conf.d/10-turbo-cache.fish
 configure-gcx.sh
 Library/Application Support/temporalio
 # Coding-workflow helpers; ~/bin keeps only the theme sync.

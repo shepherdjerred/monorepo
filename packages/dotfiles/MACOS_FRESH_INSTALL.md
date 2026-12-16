@@ -66,9 +66,11 @@ An agent host keeps no credential files. Do not run `talosctl kubeconfig`,
   `b2-seaweedfs-backups` profiles, plus `seaweedfs`, `brim-sync`, and
   `agent-share`, a `credential_process` of `toolkit aws credential <profile>`.
 - `~/.local/share/toolkit/shims` holds `talosctl`, `argocd`, `gcx`,
-  `woodpecker-cli`, and `temporal` shims that run the matching
+  `woodpecker-cli`, `temporal`, and `turbo` shims that run the matching
   `toolkit` passthrough. Fish, bash, and zsh put that directory ahead of the
-  mise shims and Homebrew.
+  mise shims and Homebrew, and export `TURBO_BINARY_PATH=~/.local/bin/toolkit-turbo`
+  so `bunx turbo` and `bun run verify` also resolve `ci-cache` credentials from
+  the login Keychain without plaintext tokens on disk.
 
 Verify with `command -v talosctl` (resolves to the shim), `kubectl get nodes`,
 and `aws --profile seaweedfs s3 ls`.
