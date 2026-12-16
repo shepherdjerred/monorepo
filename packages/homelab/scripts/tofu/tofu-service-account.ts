@@ -10,6 +10,7 @@ import {
   DELIVERY_PLATFORM_ITEMS,
   deliveryTofuGrants,
 } from "#delivery-platform-grants";
+import { STACK_MANIFEST } from "./tofu-stack-manifest.ts";
 
 const PLATFORM_ITEMS: Readonly<Record<string, { itemId: string }>> =
   DELIVERY_PLATFORM_ITEMS;
@@ -53,6 +54,11 @@ export function serviceAccountPlanCommand(options: {
   bunExecutable?: string;
   scriptPath: string;
 }): string[] {
+  const needsServiceAccountToken = STACK_MANIFEST[
+    options.stack
+  ].credentials.some(
+    (credential) => credential.source === "OP_SERVICE_ACCOUNT_TOKEN",
+  );
   return [
     path.join(options.repoRoot, "scripts/onepassword/with-service-account.sh"),
     "op",
@@ -60,9 +66,9 @@ export function serviceAccountPlanCommand(options: {
     "--env-file",
     options.envFilePath,
     "--",
-    "env",
-    "-u",
-    "OP_SERVICE_ACCOUNT_TOKEN",
+    ...(needsServiceAccountToken
+      ? []
+      : ["env", "-u", "OP_SERVICE_ACCOUNT_TOKEN"]),
     options.bunExecutable ?? process.execPath,
     options.scriptPath,
     options.stack,

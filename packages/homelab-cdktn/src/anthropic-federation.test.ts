@@ -75,6 +75,14 @@ describe("anthropic-federation", () => {
     });
   });
 
+  test("protects the cluster federation issuer from accidental destruction", () => {
+    const { resource } = federation();
+    expect(resource["anthropic_federation_issuer"]?.["cluster"]).toMatchObject({
+      check_jti: true,
+      lifecycle: { prevent_destroy: true },
+    });
+  });
+
   test("scopes each monthly cap to its existing inference workspace", () => {
     const { resource } = federation();
     expect(

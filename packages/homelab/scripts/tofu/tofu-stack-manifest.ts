@@ -27,6 +27,12 @@ export type StackDefinition = {
   localProvider?: string;
   operatorOnly?: true;
   /**
+   * Non-child env vars the Delivery runner consumes before spawning OpenTofu
+   * (e.g., federation admin identifiers for RFC 7523 JWT exchange). Granted by
+   * Delivery to the Job pod, never forwarded to the `tofu` child process.
+   */
+  runnerCredentials?: readonly string[];
+  /**
    * Credentials for `plan` alone when the caller holds the read-only
    * `tofu-reader` 1Password service account token (OP_SERVICE_ACCOUNT_TOKEN)
    * instead of OP_ACCOUNT desktop authentication. Apply always uses
@@ -73,9 +79,11 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       },
     ],
   },
-  // Operator-applied only. Federation endpoints accept nothing but a
-  // short-lived `org:admin` OAuth token minted with `ant auth login`, so there is
-  // no credential CI could hold; workspaces still take the Admin API key.
+  // Reviewed-plan in Delivery. The Job mounts a short-lived projected JWT from
+  // `delivery-anthropic-federation-admin`, exchanges it via RFC 7523 for an
+  // in-memory `org:admin` `ANTHROPIC_AUTH_TOKEN` passed only to the `tofu`
+  // child process, and writes per-workload items with a dedicated machine
+  // `OP_SERVICE_ACCOUNT_TOKEN`. Workspaces still take `ANTHROPIC_ADMIN_API_KEY`.
   "anthropic-federation": {
     externalFiles: [],
     platform: "anthropic-federation",
@@ -85,13 +93,19 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
         source: "ANTHROPIC_ADMIN_API_KEY",
         target: "ANTHROPIC_ADMIN_API_KEY",
       },
-      { source: "ANTHROPIC_AUTH_TOKEN", target: "ANTHROPIC_AUTH_TOKEN" },
-      // Names the 1Password account whose desktop app authorizes the item writes.
-      { source: "OP_ACCOUNT", target: "OP_ACCOUNT" },
+      {
+        source: "OP_SERVICE_ACCOUNT_TOKEN",
+        target: "OP_SERVICE_ACCOUNT_TOKEN",
+      },
       {
         source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
         target: "TF_VAR_tofu_state_encryption_passphrase",
       },
+    ],
+    runnerCredentials: [
+      "ANTHROPIC_ADMIN_ORGANIZATION_ID",
+      "ANTHROPIC_ADMIN_FEDERATION_RULE_ID",
+      "ANTHROPIC_ADMIN_SERVICE_ACCOUNT_ID",
     ],
   },
   // Operator-applied only (local Go provider backed by pinned asc CLI). Uses

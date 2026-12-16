@@ -27,7 +27,10 @@ import {
   CI_CLUSTER_QUEUE,
   DELIVERY_CLUSTER_QUEUE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
-import { DELIVERY_PLATFORM_ITEMS } from "homelab/src/delivery-platform-grants.ts";
+import {
+  ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT,
+  DELIVERY_PLATFORM_ITEMS,
+} from "homelab/src/delivery-platform-grants.ts";
 import {
   DELIVERY_STAGE_LOCAL_QUEUE,
   DELIVERY_STAGE_WORKSPACE_CLAIMS,
@@ -80,7 +83,10 @@ export function createDeliveryJobs(
     automountServiceAccountToken: false,
   });
   createStageWorkspaceClaims(chart, namespace);
-  if (profile === "platform") createRecoveryInspector(chart, namespace);
+  if (profile === "platform") {
+    createRecoveryInspector(chart, namespace);
+    createAnthropicFederationAdminAccount(chart, namespace);
+  }
   const account = new ServiceAccount(chart, controllerName, {
     metadata: { name: controllerName },
   });
@@ -241,5 +247,24 @@ function createRecoveryInspector(chart: Chart, namespace: string) {
     metadata: { name, namespace },
     roleRef: { apiGroup: "rbac.authorization.k8s.io", kind: "Role", name },
     subjects: [{ kind: "ServiceAccount", name, namespace }],
+  });
+}
+
+/**
+ * Dedicated ServiceAccount for `anthropic-federation` Delivery Jobs.
+ * Holds zero Kubernetes RBAC permissions and never automounts an API token;
+ * only `tofu-plan` and `tofu-apply` Jobs for `anthropic-federation` project
+ * an Anthropic-audience JWT from this identity.
+ */
+function createAnthropicFederationAdminAccount(
+  chart: Chart,
+  namespace: string,
+) {
+  new KubeServiceAccount(chart, "anthropic-federation-admin-account", {
+    metadata: {
+      name: ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT,
+      namespace,
+    },
+    automountServiceAccountToken: false,
   });
 }

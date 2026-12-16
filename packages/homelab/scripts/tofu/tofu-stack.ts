@@ -36,6 +36,7 @@ import {
   type TofuAction,
 } from "./dockerhub-tokens.ts";
 import { runServiceAccountPlan } from "./tofu-service-account.ts";
+import { resolveLocalAnthropicFederationAuthToken } from "./anthropic-federation-auth.ts";
 
 const STACKS_REL = "src/tofu";
 
@@ -273,9 +274,9 @@ function usage(): never {
       "  plan flags: [--service-account] [--expect-no-changes]",
       "    --service-account     Resolve homelab-vault op:// references from deliveryTofuGrants(stack)",
       "                          via scripts/onepassword/with-service-account.sh (automatic and",
-      "                          reviewed-plan stacks; operator-only stacks anthropic-federation,",
-      "                          argocd, asuswrt, backblaze, dockerhub-tokens, google, and",
-      "                          application-secrets require desktop or operator credentials).",
+      "                          reviewed-plan stacks; operator-only stacks argocd, asuswrt,",
+      "                          backblaze, dockerhub-tokens, google, and application-secrets",
+      "                          require desktop or operator credentials).",
       "    --expect-no-changes   Fail with a non-zero exit when tofu plan detects changes (exit 2).",
       "  backblaze and google plan with read-only credentials when OP_SERVICE_ACCOUNT_TOKEN is",
       "  set and OP_ACCOUNT is not (ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader, <stack>-plan.env).",
@@ -448,6 +449,10 @@ async function main(): Promise<void> {
     );
   }
   const env = buildTofuEnvironment(stack, requireEnv, credentials);
+  if (stack === "anthropic-federation") {
+    env["ANTHROPIC_AUTH_TOKEN"] =
+      await resolveLocalAnthropicFederationAuthToken();
+  }
   if (definition.platform !== undefined) {
     await addDesiredStateEnvironment(stackDir, definition.platform, env);
   }

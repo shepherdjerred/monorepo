@@ -1,26 +1,27 @@
 {
-  "id": "tofu-anthropic-federation/prod/1",
+  "id": "tofu-anthropic-federation/prod/2",
   "definition": {
-    "kind": "operator-run",
-    "wrapped": {
-      "kind": "tofu",
-      "stack": "anthropic-federation",
-      "archiveComponent": "archive:tofu-anthropic-federation",
-      "runner": { "service": "ci", "component": "image:ci-base" },
-      "steps": [
-        {
-          "kind": "plan",
-          "instance": "stack:anthropic-federation",
-          "pointOfNoReturn": false
-        },
-        {
-          "kind": "apply",
-          "instance": "stack:anthropic-federation",
-          "pointOfNoReturn": false
-        }
-      ],
-      "sharedLock": "platform"
-    },
-    "stages": ["plan", "apply"]
+    "kind": "tofu",
+    "stack": "anthropic-federation",
+    "archiveComponent": "archive:tofu-anthropic-federation",
+    "runner": { "service": "ci", "component": "image:ci-base" },
+    "steps": [
+      {
+        "kind": "plan",
+        "instance": "stack:anthropic-federation",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "approve",
+        "instance": "stack:anthropic-federation",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "apply",
+        "instance": "stack:anthropic-federation",
+        "pointOfNoReturn": false
+      }
+    ],
+    "sharedLock": "platform"
   }
 }

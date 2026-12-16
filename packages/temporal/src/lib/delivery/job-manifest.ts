@@ -29,6 +29,12 @@ import {
   LEGACY_DELIVERY_STAGE_LOCAL_QUEUE,
 } from "homelab/src/delivery-stage-admission.ts";
 import {
+  ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT,
+  ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR,
+  ANTHROPIC_FEDERATION_ADMIN_TOKEN_EXPIRATION_SECONDS,
+  ANTHROPIC_FEDERATION_AUDIENCE,
+} from "homelab/src/delivery-platform-grants.ts";
+import {
   DELIVERY_JOB_BOOTSTRAP,
   DeliveryJobRequestSchema,
   deliveryJobNamespace,
@@ -36,7 +42,7 @@ import {
   type DeliveryJobRequest,
 } from "#shared/delivery-job.ts";
 import { model } from "#lib/k8s-model.ts";
-import { jobGrants } from "./job-grants.ts";
+import { jobGrants, tofuJobStack } from "./job-grants.ts";
 import { PREVIOUS_DELIVERY_JOB_BOOTSTRAPS } from "./previous-job-bootstraps.ts";
 import { deliveryJobNativeAddonEnv } from "./job-swc-env.ts";
 
@@ -88,7 +94,9 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
           serviceAccountName:
             input.recipe === "platform-recovery"
               ? "delivery-recovery-inspector"
-              : "delivery-stage",
+              : isAnthropicFederationAdminJob(input)
+                ? ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT
+                : "delivery-stage",
           automountServiceAccountToken: false,
           priorityClassName: "batch-low",
           nodeSelector: { "kubernetes.io/hostname": "liskov" },
@@ -136,6 +144,7 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
               }),
             }),
             ...recoveryVolumes(input),
+            ...anthropicFederationVolumes(input),
           ],
           containers: [
             model(V1Container, {
@@ -164,6 +173,15 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
                         name: "kubernetes",
                         mountPath:
                           "/var/run/secrets/kubernetes.io/serviceaccount",
+                        readOnly: true,
+                      },
+                    ]
+                  : []),
+                ...(isAnthropicFederationAdminJob(input)
+                  ? [
+                      {
+                        name: "anthropic-federation-admin",
+                        mountPath: ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR,
                         readOnly: true,
                       },
                     ]
@@ -279,6 +297,35 @@ function recoveryVolumes(input: DeliveryJobRequest) {
                       fieldRef: { fieldPath: "metadata.namespace" },
                     },
                   ],
+                },
+              },
+            ],
+          },
+        },
+      ]
+    : [];
+}
+
+function isAnthropicFederationAdminJob(input: DeliveryJobRequest): boolean {
+  return (
+    (input.recipe === "tofu-plan" || input.recipe === "tofu-apply") &&
+    tofuJobStack(input.input) === "anthropic-federation"
+  );
+}
+
+function anthropicFederationVolumes(input: DeliveryJobRequest) {
+  return isAnthropicFederationAdminJob(input)
+    ? [
+        {
+          name: "anthropic-federation-admin",
+          projected: {
+            sources: [
+              {
+                serviceAccountToken: {
+                  audience: ANTHROPIC_FEDERATION_AUDIENCE,
+                  expirationSeconds:
+                    ANTHROPIC_FEDERATION_ADMIN_TOKEN_EXPIRATION_SECONDS,
+                  path: "token",
                 },
               },
             ],

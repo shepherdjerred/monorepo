@@ -12,14 +12,14 @@ spend-containment layers, see [LLM stack](/explanation/llm-stack/).
 Rotate one credential at a time. Keep the previous credential active until its
 consumer proves the replacement works, then disable or revoke it.
 
-| Surface                   | Stack / Owner            | Applied by                    | Credential in 1Password                      |
-| ------------------------- | ------------------------ | ----------------------------- | -------------------------------------------- |
-| `llm-gateway` virtual key | Hub `/llm/policies`      | Operator (API / UI)           | Consumer's `LLM_GATEWAY_API_KEY` field       |
-| `llm-gateway` admin & CA  | `llm-gateway` Deployment | Operator (1Password Connect)  | `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`) |
-| OpenAI                    | `openai`                 | Delivery, on an approved plan | `OPENAI_API_KEY` field                       |
-| Google                    | `google`                 | Operator                      | Per-workload item, written by OpenTofu       |
-| Anthropic (API key)       | `anthropic`              | Delivery, on an approved plan | `ANTHROPIC_API_KEY` field                    |
-| Anthropic (federation)    | `anthropic-federation`   | Operator                      | Per-workload ID item, written by OpenTofu    |
+| Surface                   | Stack / Owner            | Applied by                     | Credential in 1Password                      |
+| ------------------------- | ------------------------ | ------------------------------ | -------------------------------------------- |
+| `llm-gateway` virtual key | Hub `/llm/policies`      | Operator (API / UI)            | Consumer's `LLM_GATEWAY_API_KEY` field       |
+| `llm-gateway` admin & CA  | `llm-gateway` Deployment | Operator (1Password Connect)   | `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`) |
+| OpenAI                    | `openai`                 | Delivery, on an approved plan  | `OPENAI_API_KEY` field                       |
+| Google                    | `google`                 | Operator                       | Per-workload item, written by OpenTofu       |
+| Anthropic (API key)       | `anthropic`              | Delivery, on an approved plan  | `ANTHROPIC_API_KEY` field                    |
+| Anthropic (federation)    | `anthropic-federation`   | Operator (staged for Delivery) | Per-workload ID item, written by OpenTofu    |
 
 Each OpenTofu-managed workload's 1Password target lives in its stack's
 `desired-state.json` under
@@ -315,29 +315,34 @@ stack when a workload, rule, service account, or workspace changes.
    backend, gateway, and activity worker in `scout-beta` and `scout-prod` use
    `scout-llm` and still exchange tokens. The existing namespace-wide rules
    accept the new account during the rollout.
-2. Authenticate with an organization-admin OAuth token. The federation admin
-   endpoints reject API keys:
+2. Merge the change to `anthropic-federation/desired-state.json`. Delivery runs
+   `tofu-plan` in `delivery-platform-jobs` using the dedicated RBAC-less
+   `delivery-anthropic-federation-admin` ServiceAccount, projects a 600-second
+   `https://api.anthropic.com` JWT to
+   `/var/run/secrets/anthropic-federation-admin/token`, and exchanges it in
+   memory via RFC 7523 for an `org:admin` `ANTHROPIC_AUTH_TOKEN` passed only to
+   the `tofu` child process. Per-workload 1Password items are written using the
+   isolated machine `OP_SERVICE_ACCOUNT_TOKEN` from
+   `anthropic-federation-tofu-credentials`.
+
+3. Review the saved OpenTofu plan in Delivery before approving it. Confirm each
+   rule matches only
+   `system:serviceaccount:<namespace>:<kubernetes_service_account>` for the
+   `https://api.anthropic.com` audience, retains its existing workspace ID, and
+   does not replace the `prevent_destroy`-guarded `homelab-talos` issuer. Once
+   approved, Delivery applies the exact saved plan and OpenTofu writes each
+   workload's organization, rule, service account, and workspace IDs into its
+   item, named by `onepassword_item_title`. The cluster syncs them as
+   `ANTHROPIC_*` variables with no further commit.
+
+   For emergency local recovery (if Delivery's admin federation rule is broken
+   or revoked), mint an interactive `org:admin` token and apply locally with
+   `OP_SERVICE_ACCOUNT_TOKEN`:
 
    ```bash
    ant auth login --scope org:admin
-   export OP_ACCOUNT=my.1password.com
-   ```
-
-   Supply that token as `ANTHROPIC_AUTH_TOKEN`, with `ANTHROPIC_ADMIN_API_KEY`
-   and the stack's state passphrase from 1Password.
-
-3. Review the OpenTofu plan for each rule. Confirm it matches only
-   `system:serviceaccount:<namespace>:<kubernetes_service_account>` for the
-   `https://api.anthropic.com` audience and retains its existing workspace ID.
-   Apply after the pods have rolled over.
-
-   ```bash
    bun packages/homelab/scripts/tofu/tofu-stack.ts anthropic-federation apply
    ```
-
-   OpenTofu writes each workload's organization, rule, service account, and
-   workspace IDs into its item, named by `onepassword_item_title`. The cluster
-   syncs them as `ANTHROPIC_*` variables with no further commit.
 
 4. Confirm the Claude Console workload-identity history shows a new successful
    exchange for each approved account. Confirm the default account and an
@@ -347,9 +352,18 @@ stack when a workload, rule, service account, or workspace changes.
 Set each `monthly_spend_limit_cents` amount on the existing workspace in the
 Claude Console before enabling new inference traffic there. Keep
 `anthropic_federation_manage_workspace_spend_limits` false while the organization
-lacks spend-limit API access. With verified API access, enabling the setting
-lets OpenTofu adopt the existing monthly caps by workspace and period. Read the
-amounts back in the Console after either method.
+lacks spend-limit API access. Run the read-only capability probe to check live
+status (`api-managed`, `manually-verified`, or `unverified`) without mutating
+provider state:
+
+```bash
+bun packages/homelab/scripts/tofu/anthropic-spend-limit-probe.ts
+```
+
+With verified API access, enabling
+`anthropic_federation_manage_workspace_spend_limits` lets OpenTofu adopt the
+existing monthly caps by workspace and period. Read the amounts back in the
+Console after either method.
 
 :::danger
 Never give a federated workload `ANTHROPIC_API_KEY`. It outranks federation, so
@@ -387,9 +401,29 @@ workload until that copy is updated.
    ```
 
 2. Replace `jwks_keys_json` in `anthropic-federation/desired-state.json`. During
-   the rotation window, include both the old and new keys.
-3. Apply the federation stack, then confirm exchanges succeed.
+   the rotation window, include both the old and new keys so Delivery's
+   `delivery-anthropic-federation-admin` exchange and all inference workloads
+   keep working seamlessly while the cluster rolls over.
+3. Merge and approve the `tofu-anthropic-federation` Delivery plan, then confirm
+   exchanges succeed. If the old signing key was already removed before updating
+   the inline JWKS (locking out Delivery's admin JWT exchange), fall back to an
+   interactive `ant auth login --scope org:admin` token and run
+   `bun packages/homelab/scripts/tofu/tofu-stack.ts anthropic-federation apply`
+   locally to restore the issuer's JWKS before resuming Delivery runs.
 4. Remove the old key after every pod has restarted onto the new signing key.
+
+### Revoke Delivery admin federation
+
+To revoke Delivery's ability to administer Anthropic federation without
+impacting inference workloads:
+
+1. Disable or delete the `delivery-anthropic-federation-admin` federation rule
+   (or its Anthropic service account) in the Claude Console. Because minted
+   tokens are short-lived and never persisted, existing jobs cannot renew.
+2. Revoke and rotate the dedicated machine `OP_SERVICE_ACCOUNT_TOKEN` stored on
+   `anthropic-federation-tofu-credentials` in 1Password.
+3. Keep `anthropic_federation_issuer.cluster` intact (`prevent_destroy = true`)
+   so workload inference federation on `homelab-talos` stays unaffected.
 
 ## Related
 

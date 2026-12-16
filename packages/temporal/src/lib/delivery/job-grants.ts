@@ -83,7 +83,7 @@ const ARCHIVE_READER_GRANTS: Grant[] = [
  * (bare or `{ snapshot, archive }`) or a model step `{ model, archive }`;
  * the Job itself validates the whole input.
  */
-function tofuJobStack(input: unknown): string {
+export function tofuJobStack(input: unknown): string {
   const Stack = z.object({ stack: z.string() }).loose();
   const snapshot = z.object({ snapshot: Stack }).loose().safeParse(input);
   if (snapshot.success) return snapshot.data.snapshot.stack;
