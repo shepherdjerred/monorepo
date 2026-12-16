@@ -342,6 +342,18 @@ the LaunchAgent and the `~/taildrop` directory are not installed there.
 
 Check the receiver with `launchctl print gui/$(id -u)/com.jerred.taildrop`.
 
+## Hermes Light thin client
+
+Workstation Macs connect to the Hermes host on `jobs` (`https://jobs.tailnet-1a49.ts.net`)
+using the remote-only `Hermes Light` desktop build (`HERMES_DESKTOP_VARIANT=light`)
+rather than the standard installer, which bundles a local Python runtime and agent.
+Run `~/bin/install-hermes-light` (accepts `--ref <tag|sha>` and `--dry-run`) to
+check out the pinned `NousResearch/hermes-agent` release into
+`~/.cache/hermes-light-src`, bootstrap its SHA-256-verified `pnpm` binary, pack
+the `light` Electron bundle, verify `install-stamp.json` reports `"payload": "light"`,
+and install `/Applications/Hermes Light.app`. Windows uses the same script via
+`install-hermes-light` (`../dotfiles-windows/README.md#hermes-light`).
+
 ### Agents resume after a reboot
 
 `hc` brings a kept terminal back after a reboot or core loss, but relaunches the

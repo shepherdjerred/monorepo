@@ -1,0 +1,196 @@
+#!/usr/bin/python3
+"""msgs - read iMessage/SMS history from ~/Library/Messages/chat.db (read-only); send via Messages.app.
+
+  msgs chats [-n 15]                          recent conversations
+  msgs recent [--since 2d] [-n 40] [--incoming]  latest messages across all chats
+  msgs history WHO [-n 30] [--since 30d]      one conversation (contact name, handle, or chat id)
+  msgs search TEXT [--since 90d] [-n 40]      full-text search (incl. attributedBody-only messages)
+  msgs send WHO TEXT [--dry-run]              WRITE: send a message (ask the user first!)
+Handles are masked (…1234) unless --raw. Add --json for machine output.
+"""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _mac as m  # noqa: E402
+
+DB = os.path.join(m.HOME, "Library/Messages/chat.db")
+RAW = False
+
+
+def decode_attributed(blob):
+    """Pull the plain string out of an NSAttributedString typedstream blob."""
+    if not blob:
+        return None
+    blob = bytes(blob)
+    i = blob.find(b"NSString")
+    if i < 0:
+        return None
+    i = blob.find(b"\x01+", i)
+    if i < 0:
+        return None
+    i += 2
+    n = blob[i]
+    i += 1
+    if n == 0x81:
+        n = int.from_bytes(blob[i:i + 2], "little"); i += 2
+    elif n == 0x82:
+        n = int.from_bytes(blob[i:i + 3], "little"); i += 3
+    elif n == 0x83:
+        n = int.from_bytes(blob[i:i + 4], "little"); i += 4
+    return blob[i:i + n].decode("utf-8", "replace")
+
+
+def show_handle(h):
+    if not h:
+        return "?"
+    return m.handle_to_name(h) or (h if RAW else m.mask_handle(h))
+
+
+BASE = """
+SELECT m.ROWID id, m.date, m.is_from_me, m.text, m.attributedBody, m.service,
+       m.cache_has_attachments att, h.id handle, c.ROWID chat_id, c.display_name chat_name,
+       c.chat_identifier chat_ident, c.guid chat_guid,
+       (SELECT count(*) FROM chat_handle_join x WHERE x.chat_id = c.ROWID) n_members
+FROM message m
+LEFT JOIN handle h ON h.ROWID = m.handle_id
+LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+LEFT JOIN chat c ON c.ROWID = cmj.chat_id
+WHERE m.associated_message_type = 0 AND m.item_type = 0
+"""
+
+
+def row_out(r):
+    text = r["text"] or decode_attributed(r["attributedBody"]) or ""
+    text = text.replace("\ufffc", "").strip()
+    if r["att"] and not text:
+        text = "[attachment]"
+    elif r["att"]:
+        text += " [+attachment]"
+    chat = r["chat_name"] or (show_handle(r["chat_ident"]) if r["n_members"] and r["n_members"] > 1 else None)
+    return {
+        "id": r["id"],
+        "time": m.from_apple(r["date"]).strftime("%Y-%m-%d %H:%M"),
+        "from": "me" if r["is_from_me"] else show_handle(r["handle"]),
+        "chat": r["chat_name"] or ("group" if (r["n_members"] or 0) > 1 else None),
+        "chat_id": r["chat_id"],
+        "service": r["service"],
+        "text": text,
+    }
+
+
+def fmt_msg(o):
+    who = o["from"] + ((" @" + o["chat"]) if o["chat"] else "")
+    return "%s  %-22s %s" % (o["time"], who[:22], o["text"].replace("\n", " ⏎ "))
+
+
+def resolve_chats(con, who):
+    """WHO -> list of chat ROWIDs. Accepts chat id (#12 or 12), contact name, handle/phone."""
+    w = who.lstrip("#")
+    if w.isdigit() and len(w) < 7:
+        return [int(w)]
+    handles = set()
+    if "@" in who or sum(ch.isdigit() for ch in who) >= 7:
+        handles.add(who)
+    for p in m.find_contacts(who):
+        handles.update(p["phones"]); handles.update(p["emails"])
+    ids = set()
+    rows = con.execute("SELECT c.ROWID cid, h.id hid, c.display_name dn FROM chat c "
+                       "LEFT JOIN chat_handle_join chj ON chj.chat_id=c.ROWID LEFT JOIN handle h ON h.ROWID=chj.handle_id").fetchall()
+    keys = {m.norm_phone(h) or h.lower() for h in handles if h}
+    for r in rows:
+        hid = r["hid"] or ""
+        if (m.norm_phone(hid) or hid.lower()) in keys and hid:
+            ids.add(r["cid"])
+        if r["dn"] and who.lower() in r["dn"].lower():
+            ids.add(r["cid"])
+    if not ids:
+        m.die("no conversation found for %r" % who)
+    return sorted(ids)
+
+
+def main():
+    global RAW
+    ap = argparse.ArgumentParser(prog="msgs", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--raw", action="store_true", help="show full phone numbers/emails")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("chats"); c.add_argument("-n", type=int, default=15)
+    r = sub.add_parser("recent"); r.add_argument("--since", default="2d"); r.add_argument("-n", type=int, default=40)
+    r.add_argument("--incoming", action="store_true", help="only messages from others")
+    h = sub.add_parser("history"); h.add_argument("who"); h.add_argument("-n", type=int, default=30); h.add_argument("--since")
+    s = sub.add_parser("search"); s.add_argument("text"); s.add_argument("--since", default="90d"); s.add_argument("-n", type=int, default=40)
+    se = sub.add_parser("send"); se.add_argument("who"); se.add_argument("text"); se.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    RAW = a.raw
+    con = m.ro(DB)
+
+    if a.cmd == "chats":
+        rows = con.execute("""
+            SELECT c.ROWID chat_id, c.display_name dn, c.chat_identifier ident, max(m.date) last, count(*) n,
+                   (SELECT count(*) FROM chat_handle_join x WHERE x.chat_id=c.ROWID) members,
+                   sum(CASE WHEN m.is_from_me=0 AND m.is_read=0 THEN 1 ELSE 0 END) unread
+            FROM chat c JOIN chat_message_join cmj ON cmj.chat_id=c.ROWID JOIN message m ON m.ROWID=cmj.message_id
+            GROUP BY c.ROWID ORDER BY last DESC LIMIT ?""", (a.n,)).fetchall()
+        out = []
+        for x in rows:
+            name = x["dn"] or show_handle(x["ident"])
+            out.append({"chat_id": x["chat_id"], "name": name, "members": x["members"],
+                        "last": m.from_apple(x["last"]).strftime("%Y-%m-%d %H:%M"), "messages": x["n"], "unread": x["unread"]})
+        m.emit(out, a.json, lambda o: "#%-5s %s  %-28s %s%s" % (
+            o["chat_id"], o["last"], o["name"][:28], "%d msgs" % o["messages"],
+            ("  (%d unread)" % o["unread"]) if o["unread"] else ""))
+        return
+
+    if a.cmd == "send":
+        chats = resolve_chats(con, a.who)
+        guid_rows = con.execute("SELECT ROWID, guid, display_name, chat_identifier FROM chat WHERE ROWID IN (%s) ORDER BY ROWID DESC"
+                                % ",".join("?" * len(chats)), chats).fetchall()
+        # prefer the most recently used chat
+        last = {r["chat_id"]: r["d"] for r in con.execute(
+            "SELECT chat_id, max(message_date) d FROM chat_message_join WHERE chat_id IN (%s) GROUP BY chat_id"
+            % ",".join("?" * len(chats)), chats)}
+        g = max(guid_rows, key=lambda r: last.get(r["ROWID"], 0))
+        target = g["display_name"] or show_handle(g["chat_identifier"])
+        if a.dry_run:
+            print("would send to chat #%s (%s): %s" % (g["ROWID"], target, a.text))
+            return
+        m.ensure_app("Messages")
+        js = r"""
+function run(argv){ const a=JSON.parse(argv[0]); const M=Application("Messages");
+  const chat=M.chats.byId(a.guid); chat.id();  // throws if missing
+  M.send(a.text,{to:chat}); return "sent";}"""
+        print(m.osa_js(js, {"guid": g["guid"], "text": a.text}) + " to chat #%s (%s)" % (g["ROWID"], target))
+        return
+
+    params = []
+    q = BASE
+    if a.cmd == "recent":
+        q += " AND m.date > ?"; params.append(int(m.to_apple(m.parse_when(a.since)) * 1e9))
+        if a.incoming:
+            q += " AND m.is_from_me = 0"
+        q += " ORDER BY m.date DESC LIMIT ?"; params.append(a.n)
+        rows = [row_out(x) for x in con.execute(q, params)]
+    elif a.cmd == "history":
+        ids = resolve_chats(con, a.who)
+        q += " AND c.ROWID IN (%s)" % ",".join("?" * len(ids)); params += ids
+        if a.since:
+            q += " AND m.date > ?"; params.append(int(m.to_apple(m.parse_when(a.since)) * 1e9))
+        q += " ORDER BY m.date DESC LIMIT ?"; params.append(a.n)
+        rows = [row_out(x) for x in con.execute(q, params)][::-1]
+    else:  # search: text may live only in attributedBody, so filter in Python
+        q += " AND m.date > ? ORDER BY m.date DESC"; params.append(int(m.to_apple(m.parse_when(a.since)) * 1e9))
+        needle = a.text.lower()
+        rows = []
+        for x in con.execute(q, params):
+            o = row_out(x)
+            if needle in o["text"].lower():
+                rows.append(o)
+                if len(rows) >= a.n:
+                    break
+    m.emit(rows, a.json, fmt_msg)
+
+
+if __name__ == "__main__":
+    main()

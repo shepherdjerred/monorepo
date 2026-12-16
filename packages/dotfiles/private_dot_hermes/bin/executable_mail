@@ -1,0 +1,191 @@
+#!/usr/bin/python3
+"""mail - read Apple Mail from its local Envelope Index (read-only) + .emlx files.
+
+  mail accounts                                    accounts with inbox unread counts
+  mail recent [-n 20] [--since 3d] [--unread] [--all-mailboxes] [--account TEXT]
+  mail search TEXT [--since 180d] [-n 30] [--in subject|from|any]
+  mail read ID [--html] [--max 6000]               full message (headers + text body)
+Default scope is inboxes only; --all-mailboxes includes archives/labels/folders.
+Duplicates (Gmail labels) are collapsed. Add --json for machine output.
+"""
+import argparse
+import email
+import email.policy
+import glob
+import html
+import os
+import re
+import sys
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _mac as m  # noqa: E402
+
+MAILROOT = os.path.join(m.HOME, "Library/Mail/V10")
+DB = os.path.join(MAILROOT, "MailData/Envelope Index")
+ACCTDB = os.path.join(m.HOME, "Library/Accounts/Accounts4.sqlite")
+# Gmail keeps mail in [Gmail]/All Mail and marks inbox membership via the labels table
+INBOX_SQL = ("(lower(mb.url) LIKE '%/inbox' OR EXISTS (SELECT 1 FROM labels l JOIN mailboxes ib ON ib.ROWID=l.mailbox_id "
+             "WHERE l.message_id=m.ROWID AND lower(ib.url) LIKE '%/inbox'))")
+
+_ACCTS = None
+
+
+def account_names():
+    global _ACCTS
+    if _ACCTS is None:
+        _ACCTS = {}
+        try:
+            con = m.ro(ACCTDB)
+            rows = con.execute("SELECT a.ZIDENTIFIER id, a.ZACCOUNTDESCRIPTION d, a.ZUSERNAME u, p.ZACCOUNTDESCRIPTION pd, p.ZUSERNAME pu "
+                               "FROM ZACCOUNT a LEFT JOIN ZACCOUNT p ON p.Z_PK=a.ZPARENTACCOUNT").fetchall()
+            for r in rows:
+                _ACCTS[r["id"]] = r["u"] or r["pu"] or r["d"] or r["pd"]
+        except SystemExit:
+            pass
+    return _ACCTS
+
+
+def acct_of(url):
+    uid = urllib.parse.urlparse(url).netloc
+    return account_names().get(uid) or uid[:8]
+
+
+def mailbox_of(url):
+    return urllib.parse.unquote(urllib.parse.urlparse(url).path.lstrip("/"))
+
+
+SELECT = """
+SELECT m.ROWID id, m.date_received d, a.address addr, a.comment name, coalesce(m.subject_prefix,'') || s.subject subj,
+       mb.url url, m.read, m.flagged, m.global_message_id gid, su.summary snippet
+FROM messages m JOIN addresses a ON a.ROWID=m.sender JOIN subjects s ON s.ROWID=m.subject
+JOIN mailboxes mb ON mb.ROWID=m.mailbox LEFT JOIN summaries su ON su.ROWID=m.summary
+WHERE m.deleted=0
+"""
+
+
+def rows_out(cur, limit):
+    out, seen = [], set()
+    for r in cur:
+        if r["gid"] in seen:
+            continue
+        seen.add(r["gid"])
+        out.append({"id": r["id"], "date": m.from_unix(r["d"]).strftime("%Y-%m-%d %H:%M"),
+                    "from": ("%s <%s>" % (r["name"], r["addr"])) if r["name"] else r["addr"],
+                    "subject": r["subj"], "account": acct_of(r["url"]), "mailbox": mailbox_of(r["url"]),
+                    "unread": not r["read"], "flagged": bool(r["flagged"]),
+                    "snippet": (r["snippet"] or "")[:200] or None})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def fmt(o):
+    flag = ("●" if o["unread"] else " ") + ("⚑" if o["flagged"] else " ")
+    return "%s %-7s %s  %-32s %s  [%s/%s]" % (flag, o["id"], o["date"], o["from"][:32], o["subject"], o["account"], o["mailbox"])
+
+
+def find_emlx(con, mid):
+    r = con.execute("SELECT mb.url FROM messages m JOIN mailboxes mb ON mb.ROWID=m.mailbox WHERE m.ROWID=?", (mid,)).fetchone()
+    if not r:
+        m.die("no message %s" % mid)
+    u = urllib.parse.urlparse(r["url"])
+    parts = [urllib.parse.unquote(p) + ".mbox" for p in u.path.strip("/").split("/") if p]
+    base = os.path.join(MAILROOT, u.netloc, *parts)
+    for pat in (os.path.join(glob.escape(base), "*", "Data", "**", "Messages", "%s.emlx" % mid),
+                os.path.join(glob.escape(base), "*", "Data", "**", "Messages", "%s.partial.emlx" % mid),
+                os.path.join(glob.escape(os.path.join(MAILROOT, u.netloc)), "**", "Messages", "%s*.emlx" % mid)):
+        hits = glob.glob(pat, recursive=True)
+        if hits:
+            return hits[0]
+    return None
+
+
+def html_to_text(s):
+    s = re.sub(r"(?is)<(script|style|head).*?</\1>", "", s)
+    s = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</tr>|</h\d>|</li>", "\n", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = html.unescape(s)
+    s = re.sub(r"[ \t\u00a0]+", " ", s)
+    return re.sub(r"\n\s*\n+", "\n\n", s).strip()
+
+
+def read_emlx(path, want_html):
+    with open(path, "rb") as f:
+        first = f.readline()
+        n = int(first.strip())
+        raw = f.read(n)
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    body = None
+    pref = ("html", "plain") if want_html else ("plain", "html")
+    try:
+        part = msg.get_body(preferencelist=pref)
+        if part is not None:
+            body = part.get_content()
+            if part.get_content_subtype() == "html" and not want_html:
+                body = html_to_text(body)
+    except Exception as e:  # malformed MIME
+        body = "[couldn't decode body: %s]" % e
+    atts = [p.get_filename() for p in msg.iter_attachments() if p.get_filename()]
+    return msg, body or "", atts
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="mail", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("accounts")
+    r = sub.add_parser("recent"); r.add_argument("-n", type=int, default=20); r.add_argument("--since")
+    r.add_argument("--unread", action="store_true"); r.add_argument("--all-mailboxes", action="store_true"); r.add_argument("--account")
+    s = sub.add_parser("search"); s.add_argument("text"); s.add_argument("--since", default="180d"); s.add_argument("-n", type=int, default=30)
+    s.add_argument("--in", dest="field", choices=["subject", "from", "any"], default="any")
+    rd = sub.add_parser("read"); rd.add_argument("id", type=int); rd.add_argument("--html", action="store_true"); rd.add_argument("--max", type=int, default=6000)
+    a = ap.parse_args()
+    con = m.ro(DB)
+
+    if a.cmd == "accounts":
+        rows = con.execute("SELECT url, unread_count, total_count FROM mailboxes mb WHERE lower(mb.url) LIKE '%/inbox' ORDER BY url").fetchall()
+        out = [{"account": acct_of(x["url"]), "inbox_unread": x["unread_count"], "inbox_total": x["total_count"]} for x in rows]
+        m.emit(out, a.json, lambda o: "%-32s inbox: %d unread / %d" % (o["account"], o["inbox_unread"], o["inbox_total"]))
+    elif a.cmd in ("recent", "search"):
+        q, p = SELECT, []
+        if a.cmd == "recent":
+            if not a.all_mailboxes:
+                q += " AND " + INBOX_SQL
+            if a.unread:
+                q += " AND m.read=0"
+            if a.since:
+                q += " AND m.date_received > ?"; p.append(m.parse_when(a.since).timestamp())
+        else:
+            q += " AND m.date_received > ?"; p.append(m.parse_when(a.since).timestamp())
+            like = "%" + a.text + "%"
+            if a.field == "subject":
+                q += " AND s.subject LIKE ?"; p.append(like)
+            elif a.field == "from":
+                q += " AND (a.address LIKE ? OR a.comment LIKE ?)"; p += [like, like]
+            else:
+                q += " AND (s.subject LIKE ? OR a.address LIKE ? OR a.comment LIKE ? OR su.summary LIKE ?)"; p += [like] * 4
+        q += " ORDER BY m.date_received DESC"
+        rows = rows_out(con.execute(q, p), a.n)
+        if a.cmd == "recent" and a.account:
+            rows = [x for x in rows if a.account.lower() in x["account"].lower()]
+        m.emit(rows, a.json, fmt)
+    else:
+        path = find_emlx(con, a.id)
+        if not path:
+            m.die("message %s isn't downloaded locally (no .emlx). Open it in Mail.app or use Mail scripting." % a.id)
+        msg, body, atts = read_emlx(path, a.html)
+        trunc = len(body) > a.max
+        body = body[:a.max]
+        o = {"id": a.id, "from": str(msg["from"]), "to": str(msg["to"]), "cc": str(msg["cc"] or "") or None,
+             "date": str(msg["date"]), "subject": str(msg["subject"]), "attachments": atts, "body": body, "truncated": trunc}
+        if a.json:
+            m.emit(o, True, None)
+        else:
+            print("From: %s\nTo: %s\n%sDate: %s\nSubject: %s\n%s\n%s%s" % (
+                o["from"], o["to"], ("Cc: %s\n" % o["cc"]) if o["cc"] else "", o["date"], o["subject"],
+                ("Attachments: " + ", ".join(atts) + "\n") if atts else "", body, "\n[…truncated]" if trunc else ""))
+
+
+if __name__ == "__main__":
+    main()

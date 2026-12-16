@@ -1,0 +1,201 @@
+#!/usr/bin/python3
+"""cal - macOS Calendar. Reads from the local Calendar.sqlitedb (fast, recurrence-expanded,
+knows each calendar's account); writes via Calendar.app scripting.
+
+  cal calendars                                   list calendars with account + id
+  cal list [--from today] [--to DATE | --days 7] [--cal NAME] [--all]
+  cal search TEXT [--past] [--days 365]           match title/location/notes
+  cal add --title T --start "YYYY-MM-DD HH:MM" [--end ... | --minutes 60] [--all-day]
+          [--cal NAME|ID] [--location L] [--notes N] [--alert MIN ...] [--dry-run]   WRITE (ask first!)
+  cal delete UID [--dry-run]                      WRITE (ask first!) uid from `cal list --json`
+
+--cal accepts a calendar id from `cal calendars`, a name, or "Name@account" (e.g. "Calendar@root@sjer.red").
+Default calendar for `add`: Calendar @ root@sjer.red (Jerred's personal CalDAV calendar).
+Add --json for machine output.
+"""
+import argparse
+import datetime as dt
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _mac as m  # noqa: E402
+
+DB = os.path.join(m.HOME, "Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb")
+DEFAULT_CAL = "Calendar@root@sjer.red"
+HIDDEN = {"Found in Mail", "Found in Natural Language", "Scheduled Reminders", "Inbox", "Default"}
+
+
+def calendars(con):
+    rows = con.execute("""SELECT c.ROWID id, c.title, s.name account, c.UUID uuid, c.external_id ext,
+                                 c.flags, (SELECT count(*) FROM CalendarItem ci WHERE ci.calendar_id=c.ROWID) n
+                          FROM Calendar c JOIN Store s ON s.ROWID=c.store_id ORDER BY s.name, c.title""").fetchall()
+    out = []
+    for r in rows:
+        # notification/inbox pseudo-calendars are named after the account
+        if r["title"] in HIDDEN or (r["ext"] or "").rstrip("/").endswith(("/notification", "/inbox")) or "/dav/notifications/" in (r["ext"] or ""):
+            continue
+        out.append({"id": r["id"], "name": r["title"], "account": r["account"].replace(" calendars", ""), "events": r["n"]})
+    return out
+
+
+def pick_cal(con, spec):
+    cals = calendars(con)
+    if spec.isdigit():
+        hit = [c for c in cals if c["id"] == int(spec)]
+    elif "@" in spec and not spec.endswith(".com") or spec.count("@") >= 2:
+        name, _, acct = spec.partition("@")
+        hit = [c for c in cals if c["name"].lower() == name.lower() and acct.lower() in c["account"].lower()]
+    else:
+        hit = [c for c in cals if c["name"].lower() == spec.lower()]
+    if len(hit) != 1:
+        opts = "; ".join("%s (%s, id %s)" % (c["name"], c["account"], c["id"]) for c in (hit or cals))
+        m.die("calendar %r is %s. Options: %s" % (spec, "ambiguous" if hit else "not found", opts))
+    return hit[0]
+
+
+def occurrences(con, start, end, cal_ids=None, text=None):
+    q = """SELECT coalesce(oc.occurrence_start_date, oc.occurrence_date) s, oc.occurrence_end_date e, ci.summary, ci.all_day, ci.start_tz,
+                  ci.UUID uid, l.title loc, ci.description notes, c.title cal, st.name account, c.ROWID cal_id
+           FROM OccurrenceCache oc JOIN CalendarItem ci ON ci.ROWID=oc.event_id
+           JOIN Calendar c ON c.ROWID=oc.calendar_id JOIN Store st ON st.ROWID=c.store_id
+           LEFT JOIN Location l ON l.ROWID=ci.location_id
+           WHERE coalesce(oc.occurrence_start_date, oc.occurrence_date) < ?
+             AND coalesce(oc.occurrence_end_date, oc.occurrence_start_date, oc.occurrence_date) >= ?"""
+    p = [m.to_apple(end), m.to_apple(start)]
+    if cal_ids:
+        q += " AND c.ROWID IN (%s)" % ",".join("?" * len(cal_ids)); p += cal_ids
+    else:
+        q += " AND c.title NOT IN (%s)" % ",".join("?" * len(HIDDEN)); p += sorted(HIDDEN)
+    if text:
+        q += " AND (ci.summary LIKE ? OR l.title LIKE ? OR ci.description LIKE ?)"; p += ["%" + text + "%"] * 3
+    q += " ORDER BY s"
+    out, seen = [], set()
+    for r in con.execute(q, p):
+        # OccurrenceCache already stores floating/all-day times shifted to local time
+        s, e = m.from_apple(r["s"]), m.from_apple(r["e"])
+        key = (r["summary"], s.isoformat() if s else None, r["all_day"])
+        if key in seen:  # e.g. the same holiday on two holiday calendars
+            continue
+        seen.add(key)
+        out.append({"start": s.isoformat() if s else None, "end": e.isoformat() if e else None,
+                    "all_day": bool(r["all_day"]), "title": r["summary"], "location": r["loc"],
+                    "calendar": r["cal"], "account": r["account"].replace(" calendars", ""), "uid": r["uid"],
+                    "notes": (r["notes"] or "")[:300] or None})
+    return out
+
+
+def fmt_ev(o):
+    s = dt.datetime.fromisoformat(o["start"])
+    if o["all_day"]:
+        when = s.strftime("%a %b %-d %Y") + "  all day"
+    else:
+        e = dt.datetime.fromisoformat(o["end"]) if o["end"] else None
+        when = s.strftime("%a %b %-d %Y %-I:%M%p").replace("AM", "am").replace("PM", "pm")
+        if e:
+            when += ("–" + e.strftime("%-I:%M%p").lower()) if e.date() == s.date() else (" → " + e.strftime("%b %-d %-I:%M%p").replace("AM", "am").replace("PM", "pm"))
+    loc = ("  @ " + o["location"].replace("\n", ", ")) if o["location"] else ""
+    return "%-34s %s%s  [%s/%s]" % (when, o["title"], loc, o["calendar"], o["account"])
+
+
+JS_FIND = r"""
+function findCal(C, a){
+  const cands = C.calendars.whose({name: a.name})();
+  if (cands.length === 1) return cands[0];
+  for (const c of cands) { for (const u of a.probe_uids) { try { if (c.events.whose({uid: u})().length) return c; } catch(e){} } }
+  throw new Error("can't uniquely identify calendar '" + a.name + "' (" + cands.length + " candidates, " + a.probe_uids.length + " probe events)");
+}
+"""
+
+JS_ADD = JS_FIND + r"""
+function run(argv){
+  const a = JSON.parse(argv[0]); const C = Application("Calendar"); const cal = findCal(C, a);
+  const props = {summary: a.title, startDate: new Date(a.start), endDate: new Date(a.end), alldayEvent: a.all_day};
+  if (a.location) props.location = a.location;
+  if (a.notes) props.description = a.notes;
+  const ev = C.Event(props); cal.events.push(ev);
+  for (const mins of a.alerts) { ev.displayAlarms.push(C.DisplayAlarm({triggerInterval: -mins})); }
+  return ev.uid();
+}"""
+
+JS_DEL = JS_FIND + r"""
+function run(argv){
+  const a = JSON.parse(argv[0]); const C = Application("Calendar"); const cal = findCal(C, a);
+  const evs = cal.events.whose({uid: a.uid})(); if (!evs.length) throw new Error("event not found");
+  const t = evs[0].summary(); C.delete(evs[0]); return "deleted: " + t;
+}"""
+
+
+def probe_uids(con, cal_id):
+    return [r[0] for r in con.execute("SELECT UUID FROM CalendarItem WHERE calendar_id=? AND UUID IS NOT NULL ORDER BY ROWID DESC LIMIT 5", (cal_id,))]
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="cal", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--json", action="store_true")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("calendars")
+    l = sub.add_parser("list"); l.add_argument("--from", dest="frm", default="today"); l.add_argument("--to")
+    l.add_argument("--days", type=int, default=7); l.add_argument("--cal"); l.add_argument("--all", action="store_true", help="include hidden/suggestion calendars")
+    s = sub.add_parser("search"); s.add_argument("text"); s.add_argument("--past", action="store_true"); s.add_argument("--days", type=int, default=365)
+    ad = sub.add_parser("add")
+    ad.add_argument("--title", required=True); ad.add_argument("--start", required=True); ad.add_argument("--end")
+    ad.add_argument("--minutes", type=int, default=60); ad.add_argument("--all-day", action="store_true")
+    ad.add_argument("--cal", default=DEFAULT_CAL); ad.add_argument("--location"); ad.add_argument("--notes")
+    ad.add_argument("--alert", type=int, action="append", default=[], help="minutes before; repeatable")
+    ad.add_argument("--dry-run", action="store_true")
+    d = sub.add_parser("delete"); d.add_argument("uid"); d.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    con = m.ro(DB)
+
+    if a.cmd == "calendars":
+        m.emit(calendars(con), a.json, lambda c: "id %-4s %-38s %-28s %d events" % (c["id"], c["name"], c["account"], c["events"]))
+    elif a.cmd == "list":
+        start = m.parse_when(a.frm)
+        end = m.parse_when(a.to, end_of_day=True) if a.to else start + dt.timedelta(days=a.days)
+        ids = [pick_cal(con, a.cal)["id"]] if a.cal else ([c["id"] for c in calendars(con)] if not a.all else None)
+        if a.all:
+            ids = [r[0] for r in con.execute("SELECT ROWID FROM Calendar")]
+        m.emit(occurrences(con, start, end, ids), a.json, fmt_ev)
+    elif a.cmd == "search":
+        n = m.now()
+        start, end = (n - dt.timedelta(days=a.days), n + dt.timedelta(days=a.days)) if a.past else (n.replace(hour=0, minute=0), n + dt.timedelta(days=a.days))
+        m.emit(occurrences(con, start, end, None, a.text), a.json, fmt_ev)
+    elif a.cmd == "add":
+        cal = pick_cal(con, a.cal)
+        start = m.parse_when(a.start)
+        if a.all_day:
+            start = start.replace(hour=0, minute=0, second=0)
+            end = m.parse_when(a.end).replace(hour=0, minute=0) + dt.timedelta(days=1) if a.end else start + dt.timedelta(days=1)
+        else:
+            end = m.parse_when(a.end) if a.end else start + dt.timedelta(minutes=a.minutes)
+        if end <= start:
+            m.die("end must be after start")
+        dup = [o for o in occurrences(con, start - dt.timedelta(hours=12), end + dt.timedelta(hours=12), None, a.title)]
+        summary = "%s | %s → %s | %s (%s, id %s)%s%s" % (
+            a.title, start.strftime("%a %b %-d %Y %-I:%M %p"), end.strftime("%-I:%M %p"), cal["name"], cal["account"], cal["id"],
+            (" | @ " + a.location) if a.location else "", (" | alerts: %s min before" % a.alert) if a.alert else "")
+        if dup:
+            sys.stderr.write("warning: similar event(s) already nearby:\n" + "\n".join("  " + fmt_ev(o) for o in dup) + "\n")
+        if a.dry_run:
+            print("would add: " + summary)
+            return
+        m.ensure_app("Calendar")
+        uid = m.osa_js(JS_ADD, {"name": cal["name"], "probe_uids": probe_uids(con, cal["id"]), "title": a.title,
+                                "start": start.isoformat(), "end": end.isoformat(), "all_day": a.all_day,
+                                "location": a.location, "notes": a.notes, "alerts": a.alert})
+        print("added: %s\nuid: %s" % (summary, uid))
+    elif a.cmd == "delete":
+        r = con.execute("SELECT ci.summary, ci.start_date, c.ROWID cid, c.title FROM CalendarItem ci JOIN Calendar c ON c.ROWID=ci.calendar_id WHERE ci.UUID=?", (a.uid,)).fetchone()
+        if not r:
+            m.die("no event with uid %s" % a.uid)
+        desc = "%s on %s [%s]" % (r["summary"], m.fmt_dt(m.from_apple(r["start_date"])), r["title"])
+        if a.dry_run:
+            print("would delete: " + desc)
+            return
+        m.ensure_app("Calendar")
+        print(m.osa_js(JS_DEL, {"name": r["title"], "probe_uids": [a.uid], "uid": a.uid}))
+
+
+if __name__ == "__main__":
+    main()

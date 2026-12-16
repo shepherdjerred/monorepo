@@ -84,6 +84,10 @@ set-default-apps.sh
 # Other Macs send Taildrop files; only the workstation receives them.
 Library/LaunchAgents/com.jerred.taildrop.plist
 taildrop
+# Hermes Light thin-client builder is workstation-only (jobs runs Hermes itself).
+bin/install-hermes-light
+bin/install_hermes_light.ts
+bin/hermes_light_core.ts
 {{- end }}
 
 {{- if eq .profile "agent-host" }}
@@ -146,10 +150,14 @@ bin/git_cleanup
 bin/git_cleanup*.ts
 bin/herdr-new-worktree
 bin/herdr_new_worktree*.ts
+bin/herdr-takeover
+bin/herdr_takeover*.ts
+bin/herdr_worker_cli.ts
 bin/herdr-worktree-pool
 bin/herdr_worktree_pool*.ts
 Library/LaunchAgents/com.jerred.herdr-worktree-pool.plist
 bin/update.ts
+bin/update_windows*.ts
 bin/write_brewfile.sh
 .config/lvim
 .config/zellij
@@ -157,11 +165,17 @@ bin/write_brewfile.sh
 # The Herdr window runs on the Macs that reach this one; here only herdr-core
 # runs, kept by its LaunchAgent and ~/.local/bin/herdr-core-ensure.
 .config/herdr-app
-# Automation browsers and document tooling a Dot does not use.
+# Automation browsers and document tooling an assistant host does not use.
 install-docling.sh
 install-pinchtab-daemon.sh
 {{- else }}
-# Only assistant hosts keep ChatGPT open for Dots or carry the course repo.
-Library/LaunchAgents/com.jerred.chatgpt.plist
+# Only assistant hosts run the Hermes host services, personal-data CLIs,
+# heartbeat files, and course workspace clone.
+HEARTBEAT.md
+PROACTIVE_PREFERENCES.md
+.hermes
+Library/LaunchAgents/com.jerred.chrome-hermes.plist
+Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
+chrome-hermes-app.sh
 clone-6035-workspace.sh
 {{- end }}

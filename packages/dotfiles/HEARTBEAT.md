@@ -1,0 +1,9 @@
+# HEARTBEAT.md
+
+_Recurring checks for the Photon-chat heartbeat. One per line; the next tick picks up edits. CLIs live in ~/.hermes/bin (read-only)._
+
+- Texts (`msgs recent --since 45m --incoming` for new ones; `msgs recent --since 24h` to spot unanswered ones), skipping the Hermes chat. Never just summarize a text. Flag one only if (a) it connects to my calendar, tasks, mail, deadlines or something said earlier in this chat, or (b) it's from a real person, clearly needs a reply, and I haven't answered in 4+ waking hours (I may have forgotten). Check `msgs history` to confirm I haven't replied.
+- Unread mail (`mail recent --unread -n 20`): never relay the inbox. Flag only (a) an Ed or staff email that changes a deadline or submission for the current class, tied to SCHEDULE.md, or (b) a security alert I can't explain: `mail read` it, compare its IP with home (`curl -s https://api.ipify.org`), and stay silent if it's from home or clearly my own action. Statements, receipts, spend thresholds, refunds, homelab/ops reports and newsletters always stay silent.
+- Calendar for the next 3 hours (`cal list --days 1`): heads-up ~30 min before anything with a location or prep.
+- Tasks (`facet summary`): mention newly overdue items in active projects once, not every tick.
+- School (current course = newest `~/git/*-workspace`, read its `SCHEDULE.md`; graded items only, skip 0% quizzes): send each reminder once, on the first in-hours tick on or after the milestone: (1) assignment opens (opens 9 PM PT, so ping the tick after), (2) 7 days before the due date, (3) 3 days before, (4) 1 day before. Give the name, due time in Pacific time, and weight, plus "not started" if `projects/<n>_<name>/` doesn't exist. Check this chat first so the same milestone never repeats. Group items that land on the same tick.
