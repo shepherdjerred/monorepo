@@ -1,6 +1,10 @@
+import { mkdir, rm } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { managedFlagInventory } from "../../packages/feature-flags/src/managed-flag-inventory.ts";
 import { describeFlagUsageDrift } from "../checks/check-flag-usage.ts";
+import { applyHermeticGitEnv, createTempGitRepo } from "../lib/test-git.ts";
 import {
   extractJavaHits,
   extractTypeScriptHits,
@@ -8,6 +12,7 @@ import {
 } from "./flag-usage-extract.ts";
 import {
   buildFlagUsageIndex,
+  collectFlagUsageIndex,
   type FlagUsageIndex,
   loadScopes,
   scopeErrors,
@@ -284,5 +289,56 @@ describe("describeFlagUsageDrift", () => {
       "- demo-enabled: packages/demo/src/a.ts (call-argument x1)",
       "+ unreferenced: demo-limit",
     ]);
+  });
+});
+
+describe("collectFlagUsageIndex", () => {
+  test("tolerates tracked files deleted in the worktree", async () => {
+    const repo = await createTempGitRepo("flag-usage-enoent-");
+    const restoreEnv = applyHermeticGitEnv(repo.directory);
+    try {
+      const scopes = loadScopes();
+      for (const scopeRoot of Object.values(scopes).flat()) {
+        await mkdir(path.join(repo.directory, scopeRoot), { recursive: true });
+      }
+      const sampleFlag = managedFlagInventory.flags[0];
+      expect(sampleFlag).toBeDefined();
+      if (sampleFlag === undefined) return;
+      const scopeRoot = scopes[sampleFlag.namespace]?.[0];
+      expect(scopeRoot).toBeDefined();
+      if (scopeRoot === undefined) return;
+
+      await Bun.write(
+        path.join(repo.directory, scopeRoot, "package.json"),
+        JSON.stringify({ name: "@test/flag-scope" }),
+      );
+      await mkdir(path.join(repo.directory, scopeRoot, "src"), {
+        recursive: true,
+      });
+      await Bun.write(
+        path.join(repo.directory, scopeRoot, "src/present.ts"),
+        `isEnabled("${sampleFlag.key}");\n`,
+      );
+      await Bun.write(
+        path.join(repo.directory, scopeRoot, "src/deleted.ts"),
+        `isEnabled("${sampleFlag.key}");\n`,
+      );
+      await repo.git(["add", "."]);
+      await repo.git(["commit", "--quiet", "-m", "seed"]);
+      await rm(path.join(repo.directory, scopeRoot, "src/deleted.ts"));
+
+      const index = await collectFlagUsageIndex(repo.directory);
+      expect(index.flags[sampleFlag.key]).toEqual([
+        {
+          package: "@test/flag-scope",
+          file: `${scopeRoot}/src/present.ts`,
+          kind: "call-argument",
+          count: 1,
+        },
+      ]);
+    } finally {
+      restoreEnv();
+      await repo.cleanup();
+    }
   });
 });

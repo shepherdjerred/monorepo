@@ -3,6 +3,7 @@
 import path from "node:path";
 import { z } from "zod";
 
+import { mapWithConcurrency, readTextIfExists } from "../lib/concurrency.ts";
 import { run } from "../lib/run.ts";
 import {
   isProviderCredentialWiringLine,
@@ -482,8 +483,9 @@ function isActiveRuntimePath(
   );
 }
 
-async function listArchitectureFiles(): Promise<ArchitectureSourceFile[]> {
-  const repositoryRoot = path.resolve(import.meta.dir, "..", "..");
+export async function listArchitectureFiles(
+  repositoryRoot: string = path.resolve(import.meta.dir, "..", ".."),
+): Promise<ArchitectureSourceFile[]> {
   const rootPackage = RootPackageSchema.parse(
     await Bun.file(path.join(repositoryRoot, "package.json")).json(),
   );
@@ -511,19 +513,18 @@ async function listArchitectureFiles(): Promise<ArchitectureSourceFile[]> {
         isActiveRuntimePath(filePath, rootPackage.workspaces) &&
         isTextArchitectureFile(filePath),
     );
-  const existing = await Promise.all(
-    paths.map(async (filePath) => ({
-      exists: await Bun.file(path.join(repositoryRoot, filePath)).exists(),
-      path: filePath,
-    })),
+  const maybeFiles = await mapWithConcurrency(
+    paths,
+    32,
+    async (filePath): Promise<ArchitectureSourceFile | undefined> => {
+      const contents = await readTextIfExists(
+        path.join(repositoryRoot, filePath),
+      );
+      return contents === undefined ? undefined : { path: filePath, contents };
+    },
   );
-  const files = await Promise.all(
-    existing
-      .filter(({ exists }) => exists)
-      .map(async ({ path: filePath }) => ({
-        path: filePath,
-        contents: await Bun.file(path.join(repositoryRoot, filePath)).text(),
-      })),
+  const files = maybeFiles.flatMap((file) =>
+    file === undefined ? [] : [file],
   );
   return files.sort((left, right) => left.path.localeCompare(right.path));
 }
