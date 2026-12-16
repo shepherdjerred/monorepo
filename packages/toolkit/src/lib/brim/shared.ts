@@ -93,11 +93,32 @@ export async function brimServiceRequest(
   return response;
 }
 
+export async function loadStaleQuotaCache(
+  cachePath: string,
+  error: BrimServiceUnavailableError,
+) {
+  try {
+    const cached = await loadSnapshots(cachePath);
+    return cached.map((snapshot) => ({
+      ...snapshot,
+      freshness: { stale: { reason: error.message } },
+    }));
+  } catch (cacheError: unknown) {
+    if (!(cacheError instanceof SnapshotCacheMissingError)) throw cacheError;
+    throw error;
+  }
+}
+
 export async function loadBrimRankingSnapshots(
   cachePath: string,
   useLocalFile: boolean,
 ) {
   if (useLocalFile) return loadSnapshots(cachePath);
+  const { loadGatewayRankingSnapshots, resolveLlmGatewayUrl } =
+    await import("./gateway.ts");
+  if (resolveLlmGatewayUrl() !== undefined) {
+    return loadGatewayRankingSnapshots();
+  }
   const config = await loadToolkitConfig();
   const explicitService =
     nonEmpty(Bun.env["AGENTS_API_URL"]) !== undefined ||
@@ -123,16 +144,7 @@ export async function loadBrimRankingSnapshots(
     await writePrivateFile(cache, JSON.stringify(snapshots));
   } catch (error: unknown) {
     if (!(error instanceof BrimServiceUnavailableError)) throw error;
-    try {
-      const cached = await loadSnapshots(cache);
-      snapshots = cached.map((snapshot) => ({
-        ...snapshot,
-        freshness: { stale: { reason: error.message } },
-      }));
-    } catch (cacheError: unknown) {
-      if (!(cacheError instanceof SnapshotCacheMissingError)) throw cacheError;
-      throw error;
-    }
+    snapshots = await loadStaleQuotaCache(cache, error);
   }
   const shared = new Set(await config.value("brimServiceSharedProviders"));
   return snapshots.map((snapshot) =>

@@ -83,6 +83,13 @@ const EnvironmentSchema = z
     HUB_EXPERIMENTS_PUBLIC_ORIGIN: z.url().optional(),
     LLM_ARCHIVE_S3_BUCKET: z.string().min(1).optional(),
     LLM_ARCHIVE_S3_PREFIX: z.string().min(1).default("llm"),
+    LLM_GATEWAY_URL: z.httpUrl().optional(),
+    LLM_GATEWAY_ADMIN_TOKEN: z.string().min(32).optional(),
+    LLM_GATEWAY_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
+    LLM_GATEWAY_OPERATOR_LOGINS: z
+      .string()
+      .refine((value) => value.split(",").some((login) => login.trim() !== ""))
+      .optional(),
     S3_ENDPOINT: z.url().optional(),
     AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
     AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
@@ -125,6 +132,47 @@ const EnvironmentSchema = z
           });
         }
       }
+    }
+  })
+  .superRefine((value, context) => {
+    const anyLlmGatewaySet =
+      value.LLM_GATEWAY_URL !== undefined ||
+      value.LLM_GATEWAY_ADMIN_TOKEN !== undefined;
+    if (!anyLlmGatewaySet) return;
+
+    const requiredPairs = [
+      ["LLM_GATEWAY_URL", value.LLM_GATEWAY_URL],
+      ["LLM_GATEWAY_ADMIN_TOKEN", value.LLM_GATEWAY_ADMIN_TOKEN],
+      [
+        "LLM_GATEWAY_INGRESS_IDENTITY_DIR",
+        value.LLM_GATEWAY_INGRESS_IDENTITY_DIR ??
+          value.BRIM_INGRESS_IDENTITY_DIR ??
+          value.AGENTS_INGRESS_IDENTITY_DIR,
+      ],
+    ] as const;
+    for (const [key, resolved] of requiredPairs) {
+      if (resolved === undefined || resolved.trim() === "") {
+        context.addIssue({
+          code: "custom",
+          message: `${key} is required when the LLM Gateway proxy is configured`,
+          path: [key],
+        });
+      }
+    }
+    const operatorLogins =
+      value.LLM_GATEWAY_OPERATOR_LOGINS ??
+      value.BRIM_OPERATOR_LOGINS ??
+      value.AGENTS_OPERATOR_LOGINS;
+    if (
+      operatorLogins === undefined ||
+      !operatorLogins.split(",").some((login) => login.trim() !== "")
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "LLM_GATEWAY_OPERATOR_LOGINS is required when the LLM Gateway proxy is configured",
+        path: ["LLM_GATEWAY_OPERATOR_LOGINS"],
+      });
     }
   })
   .superRefine((value, context) => {

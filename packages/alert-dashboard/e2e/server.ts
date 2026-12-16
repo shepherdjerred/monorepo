@@ -35,6 +35,7 @@ import {
 } from "#test-fixtures/promotion";
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
+import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
 import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
 import { createFixtureTrackerServerModule } from "../src/modules/tracker/fixture-server.ts";
@@ -426,6 +427,7 @@ const app = createApp({
     tracesFixture.module,
     await createBrimFixtureModule(),
     createFixtureTrackerServerModule(),
+    createFixtureLlmServerModule(),
   ],
 });
 const port = Number(
