@@ -284,6 +284,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/bugsink-config", workloadClass: "library" },
   { workspace: "packages/code-review", workloadClass: "library" },
   { workspace: "packages/config", workloadClass: "library" },
+  { workspace: "packages/console-audit", workloadClass: "library" },
   { workspace: "packages/console-client", workloadClass: "library" },
   { workspace: "packages/console-server", workloadClass: "library" },
   { workspace: "packages/console-ui", workloadClass: "library" },
