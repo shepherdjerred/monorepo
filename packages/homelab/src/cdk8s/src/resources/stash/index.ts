@@ -24,7 +24,9 @@ import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   dnsEgressRule,
+  blackboxExporterPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
@@ -228,7 +230,11 @@ export function createStashDeployment(chart: Chart) {
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          from: [nsPeer("tailscale"), nsPeer("prometheus")],
+          from: [
+            nsPeer("tailscale"),
+            prometheusServerPeer(),
+            blackboxExporterPeer(),
+          ],
           ports: [tcp(PORT)],
         },
       ],

@@ -201,6 +201,30 @@ test("an activated service scopes network policy ingress and egress", () => {
               namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
               },
+              podSelector: {
+                matchLabels: {
+                  "app.kubernetes.io/name": "prometheus",
+                  "app.kubernetes.io/instance":
+                    "prometheus-kube-prometheus-prometheus",
+                },
+              },
+            },
+          ],
+          ports: [{ port: 7360, protocol: "TCP" }],
+        },
+        {
+          from: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+              },
+              podSelector: {
+                matchLabels: {
+                  "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+                  "app.kubernetes.io/instance":
+                    "prometheus-prometheus-blackbox-exporter",
+                },
+              },
             },
           ],
           ports: [{ port: 7360, protocol: "TCP" }],

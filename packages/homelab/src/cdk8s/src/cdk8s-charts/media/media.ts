@@ -21,7 +21,9 @@ import { mediaImageReference } from "@shepherdjerred/homelab/cdk8s/src/resources
 import { MEDIA_APPLICATION_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/media/application/environment.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
+  blackboxExporterPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   tailscaleIngressRule,
   cloudflareTunnelIngressRule,
@@ -130,9 +132,9 @@ export async function createMediaChart(app: App, applicationImage?: string) {
         // Allow all intra-namespace communication
         // Media services are highly interconnected: sonarr<->radarr<->prowlarr<->qbittorrent<->bazarr<->plex<->seerr<->maintainerr
         intraNamespaceRule(),
-        // Allow Prometheus scraping from monitoring namespace
+        // Allow Prometheus scraping and blackbox probes from monitoring namespace
         {
-          from: [nsPeer("prometheus")],
+          from: [prometheusServerPeer(), blackboxExporterPeer()],
         },
         {
           // Kometa runs in the Woodpecker-owned Temporal maintenance worker and

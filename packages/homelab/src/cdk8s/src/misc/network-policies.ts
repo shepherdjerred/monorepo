@@ -92,13 +92,12 @@ export function cloudflareTunnelIngressRule(ports?: readonly number[]) {
 }
 
 /**
- * The in-cluster health probe from blackbox-exporter. It runs in the
- * `prometheus` namespace, so this renders the same rule as
- * `prometheusIngressRule`; the separate name records that the port is opened
- * for a probe of the serving port rather than a metrics scrape.
+ * The in-cluster health probe from blackbox-exporter (`prometheus` namespace),
+ * selected by its pod labels so sibling pods in `prometheus` (such as
+ * `kubernetes-event-exporter`) are not admitted.
  */
 export function blackboxProbeIngressRule(port: number) {
-  return namespaceIngressRule("prometheus", [port]);
+  return { from: [blackboxExporterPeer()], ports: [tcp(port)] };
 }
 
 /**
@@ -135,12 +134,11 @@ export function errorsEgress() {
 }
 
 /**
- * OTLP/HTTP logs to Loki's gateway (`loki-gateway.loki/otlp/v1/logs`). The
- * Service publishes port 80; the policy names the gateway pods' 8080. Streambot
- * and the Temporal worker image send logs here by default whenever telemetry is
- * on.
+ * HTTP traffic to Loki's gateway (`loki-gateway.loki`). The Service publishes
+ * port 80; the policy names the gateway pods' 8080. Used for both OTLP log
+ * ingest (`/otlp/v1/logs`) and Loki push (`/loki/api/v1/push`).
  */
-export function lokiOtlpEgress() {
+export function lokiGatewayEgress() {
   return {
     to: [
       {
@@ -151,6 +149,80 @@ export function lokiOtlpEgress() {
       },
     ],
     ports: [tcp(8080)],
+  };
+}
+
+/**
+ * OTLP/HTTP logs to Loki's gateway (`loki-gateway.loki/otlp/v1/logs`). The
+ * Service publishes port 80; the policy names the gateway pods' 8080. Streambot
+ * and the Temporal worker image send logs here by default whenever telemetry is
+ * on.
+ */
+export function lokiOtlpEgress() {
+  return lokiGatewayEgress();
+}
+
+/**
+ * The Prometheus server pods in `prometheus`, excluding sibling workloads such
+ * as `kubernetes-event-exporter`.
+ */
+export function prometheusServerPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "prometheus",
+        "app.kubernetes.io/instance": "prometheus-kube-prometheus-prometheus",
+      },
+    },
+  };
+}
+
+/**
+ * The Alertmanager pods in `prometheus`, excluding sibling workloads such as
+ * `kubernetes-event-exporter`.
+ */
+export function alertmanagerPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "alertmanager",
+        "app.kubernetes.io/instance": "prometheus-kube-prometheus-alertmanager",
+      },
+    },
+  };
+}
+
+/**
+ * The Grafana pods in `prometheus`, excluding sibling workloads such as
+ * `kubernetes-event-exporter`.
+ */
+export function grafanaPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "grafana",
+        "app.kubernetes.io/instance": "prometheus",
+      },
+    },
+  };
+}
+
+/**
+ * The blackbox-exporter pods in `prometheus`, excluding sibling workloads such
+ * as `kubernetes-event-exporter`.
+ */
+export function blackboxExporterPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+        "app.kubernetes.io/instance": "prometheus-prometheus-blackbox-exporter",
+      },
+    },
   };
 }
 
@@ -334,7 +406,14 @@ export function homeAssistantEgressRule() {
   };
 }
 
-/** Metrics scraped by Prometheus from explicitly named workload ports. */
+/**
+ * Metrics scraped by the Prometheus server from explicitly named workload
+ * ports, selected by its pod labels so sibling pods in `prometheus` are not
+ * admitted.
+ */
 export function prometheusIngressRule(ports: readonly number[]) {
-  return namespaceIngressRule("prometheus", ports);
+  return {
+    from: [prometheusServerPeer()],
+    ports: ports.map((port) => tcp(port)),
+  };
 }

@@ -1,5 +1,6 @@
 import {
   ConfigMap,
+  Cpu,
   Deployment,
   DeploymentStrategy,
   EnvValue,
@@ -13,7 +14,10 @@ import {
   linuxServerPod,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/linux-server.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
-import { setRevisionHistoryLimit } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import {
+  ROOT_SEED_INIT_SECURITY_CONTEXT,
+  setRevisionHistoryLimit,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
@@ -122,15 +126,11 @@ export async function createRecyclarrDeployment(chart: Chart) {
     name: "render-config",
     image: `library/busybox:${versions["library/busybox"]}`,
     command: ["/bin/sh", "-c", initScript],
-    resources: {},
-    securityContext: {
-      ensureNonRoot: false,
-      user: 0,
-      group: 0,
-      privileged: false,
-      allowPrivilegeEscalation: false,
-      readOnlyRootFilesystem: true,
+    resources: {
+      cpu: { request: Cpu.millis(10) },
+      memory: { request: Size.mebibytes(16) },
     },
+    securityContext: ROOT_SEED_INIT_SECURITY_CONTEXT,
     volumeMounts: [
       { path: "/config", volume: configVolume },
       { path: "/git", volume: gitConfigVolume },
@@ -143,9 +143,10 @@ export async function createRecyclarrDeployment(chart: Chart) {
 
   deployment.addContainer(
     withCommonLinuxServerProps({
-      // Deliberately BestEffort (no requests/limits) — negligible or
-      // non-critical usage; see the 2026-06-12 right-sizing plan.
-      resources: {},
+      resources: {
+        cpu: { request: Cpu.millis(10) },
+        memory: { request: Size.mebibytes(32) },
+      },
       image: `ghcr.io/recyclarr/recyclarr:${versions.recyclarr}`,
       envVariables: {
         CRON_SCHEDULE: EnvValue.fromValue("@daily"),

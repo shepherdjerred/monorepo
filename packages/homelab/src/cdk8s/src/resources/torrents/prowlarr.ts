@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { Cpu } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
 import { LinuxServerApp } from "@shepherdjerred/homelab/cdk8s/src/misc/third-party/linuxserver-app.ts";
@@ -19,9 +20,10 @@ export function createProwlarrDeployment(chart: Chart) {
         path: "/config",
       },
     ],
-    // Deliberately BestEffort (no requests/limits) — negligible or
-    // non-critical usage; see the 2026-06-12 right-sizing plan.
-    resources: {},
+    resources: {
+      cpu: { request: Cpu.millis(25) },
+      memory: { request: Size.mebibytes(256) },
+    },
     tailscale: { host: tailnetService("prowlarr") },
     policies: [
       {

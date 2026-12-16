@@ -28,6 +28,7 @@ import {
   flagsEgress,
   nsPeer,
   otlpEgress,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -151,6 +152,7 @@ export function createAgentsDeployment(
         selects: "app",
         ingress: [
           prometheusIngressRule([AGENTS_ENDPOINT.port]),
+          blackboxProbeIngressRule(AGENTS_ENDPOINT.port),
           {
             from: [
               {

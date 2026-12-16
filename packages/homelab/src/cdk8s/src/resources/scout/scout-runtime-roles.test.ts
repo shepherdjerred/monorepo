@@ -465,6 +465,13 @@ describe("Scout gateway network boundary", () => {
                 namespaceSelector: {
                   matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
                 },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/name": "prometheus",
+                    "app.kubernetes.io/instance":
+                      "prometheus-kube-prometheus-prometheus",
+                  },
+                },
               },
             ],
             ports: [{ port: 9464, protocol: "TCP" }],
@@ -474,6 +481,13 @@ describe("Scout gateway network boundary", () => {
               {
                 namespaceSelector: {
                   matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+                },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/name": "prometheus",
+                    "app.kubernetes.io/instance":
+                      "prometheus-kube-prometheus-prometheus",
+                  },
                 },
               },
             ],

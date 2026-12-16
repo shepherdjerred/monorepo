@@ -28,7 +28,11 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import { PROMETHEUS_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import {
+  alertmanagerPeer,
+  blackboxProbeIngressRule,
+  grafanaPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   tailscaleIngressRule,
   flagsEgress,
@@ -326,6 +330,11 @@ export function createAlertDashboardDeployment(
         ingress: [
           tailscaleIngressRule([7341]),
           prometheusIngressRule([7341]),
+          blackboxProbeIngressRule(7341),
+          {
+            from: [alertmanagerPeer()],
+            ports: [tcp(7341)],
+          },
           {
             from: [nsPeer("temporal")],
             ports: [tcp(7341)],
@@ -344,17 +353,23 @@ export function createAlertDashboardDeployment(
           dnsEgressRule(),
           incidentsDatabase.egress,
           securityDatabase.egress,
+          // Grafana, Alertmanager, and the ops series presets proxied from
+          // Prometheus. NetworkPolicy matches the destination pod port, not
+          // the Service's 80, 9090 or 9093: Grafana's named backend and the
+          // same-pod authenticated gateways in front of the loopback servers.
           {
-            to: [nsPeer("prometheus")],
-            // Grafana, Alertmanager, and the ops series presets proxied from
-            // Prometheus. NetworkPolicy matches the destination pod port, not
-            // the Service's 80, 9090 or 9093: Grafana's named backend and the
-            // same-pod authenticated gateways in front of the loopback servers.
+            to: [grafanaPeer()],
             ports: [
               { port: IntOrString.fromString("grafana"), protocol: "TCP" },
-              tcp(PROMETHEUS_GATEWAY_PORT),
-              tcp(ALERTMANAGER_GATEWAY_PORT),
             ],
+          },
+          {
+            to: [prometheusServerPeer()],
+            ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+          },
+          {
+            to: [alertmanagerPeer()],
+            ports: [tcp(ALERTMANAGER_GATEWAY_PORT)],
           },
           flagsEgress(),
           {

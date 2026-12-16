@@ -191,7 +191,7 @@ ip6tables -L OUTPUT -n`,
       ],
       securityContext: {
         ...(props.sandboxSeccompProfile === undefined
-          ? {}
+          ? { seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT } }
           : {
               seccompProfile: {
                 type: SeccompProfileType.LOCALHOST,

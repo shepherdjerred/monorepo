@@ -12,6 +12,8 @@ import {
 import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  alertmanagerPeer,
+  blackboxProbeIngressRule,
   dnsEgressRule,
   flagsEgress,
   nsPeer,
@@ -118,6 +120,7 @@ export function createMailDeployment(chart: Chart) {
         ingress: [
           tailscaleIngressRule([MAIL_UI_ENDPOINT.port]),
           prometheusIngressRule([MAIL_UI_ENDPOINT.port]),
+          blackboxProbeIngressRule(MAIL_UI_ENDPOINT.port),
           {
             from: [
               nsPeer("alert-dashboard"),
@@ -143,7 +146,7 @@ export function createMailDeployment(chart: Chart) {
                   },
                 })),
               ),
-              nsPeer("prometheus"),
+              alertmanagerPeer(),
               nsPeer("media"),
               {
                 // The pq-key-exchange-probe Schedule completes one STARTTLS

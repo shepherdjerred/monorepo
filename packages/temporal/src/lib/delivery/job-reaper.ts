@@ -5,6 +5,8 @@ export const DELIVERY_REQUEST_ANNOTATION =
   "delivery.shepherdjerred.com/request";
 export const DELIVERY_WORKER_JOBS_NAMESPACE = "delivery-worker-jobs";
 export const DELIVERY_PLATFORM_JOBS_NAMESPACE = "delivery-platform-jobs";
+export const DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE =
+  "delivery-image-refresh-jobs";
 export const MAX_CANDIDATES_PER_SWEEP = 100;
 
 const TERMINAL_DEPLOYMENT_STATUSES = new Set([
@@ -13,10 +15,17 @@ const TERMINAL_DEPLOYMENT_STATUSES = new Set([
   "canceled",
 ]);
 const SETTLED_INTENT_STATES = new Set(["succeeded", "failed"]);
+const TERMINAL_IMAGE_REFRESH_INTENT_STATES = new Set([
+  "succeeded",
+  "failed",
+  "canceled",
+  "superseded",
+]);
 
 export type DeliveryJobReaperNamespace =
   | typeof DELIVERY_WORKER_JOBS_NAMESPACE
-  | typeof DELIVERY_PLATFORM_JOBS_NAMESPACE;
+  | typeof DELIVERY_PLATFORM_JOBS_NAMESPACE
+  | typeof DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE;
 
 export type TerminalDeliveryJobCandidate = {
   name: string;
@@ -55,6 +64,21 @@ export type DeliveryJobReaperDependencies = {
   maxCandidates?: number;
   sweepIndex?: number;
 };
+
+export type ImageRefreshJobReaperDependencies = {
+  jobs: DeliveryJobReaperKubernetesClient;
+  inspectIntent: (intentId: string) => Promise<unknown>;
+  heartbeat?: (detail: unknown) => void;
+  signal?: AbortSignal;
+  maxCandidates?: number;
+  sweepIndex?: number;
+  ignoreMissingNamespace?: boolean;
+};
+
+const SettledImageRefreshIntentSchema = z.object({
+  id: z.string().min(1),
+  state: z.string().min(1),
+});
 
 const RecoveryIntentInspectionSchema = z.object({
   outcome: z.string().optional(),
@@ -207,6 +231,26 @@ export function isDeploymentSettledForJobReap(
   return allIntents.every((intent) => isRecoveryIntentSettled(intent));
 }
 
+/**
+ * Fail-closed settlement check against `GET /api/v1/image-refresh/intents/:id`.
+ * Only terminal settled states (`succeeded`, `failed`, `canceled`, `superseded`)
+ * allow reaping; `requested`, `bound`, mismatched IDs, or invalid payloads
+ * return `false`.
+ */
+export function isImageRefreshIntentSettledForJobReap(
+  intentId: string,
+  rawDetail: unknown,
+): boolean {
+  const parsed = SettledImageRefreshIntentSchema.safeParse(rawDetail);
+  if (!parsed.success) {
+    return false;
+  }
+  return (
+    parsed.data.id === intentId &&
+    TERMINAL_IMAGE_REFRESH_INTENT_STATES.has(parsed.data.state)
+  );
+}
+
 function httpStatusCode(error: unknown): number | undefined {
   return error instanceof ApiException
     ? error.code
@@ -229,15 +273,63 @@ function selectSweepWindow<T>(
   );
 }
 
-export async function reapSettledDeliveryJobs(
-  options: DeliveryJobReaperDependencies,
-): Promise<DeliveryJobReapResult> {
+async function listJobsForReap(
+  jobs: DeliveryJobReaperKubernetesClient,
+  namespace: DeliveryJobReaperNamespace,
+  ignoreMissingNamespace: boolean | undefined,
+): Promise<V1Job[] | undefined> {
+  try {
+    const listed = await jobs.listNamespacedJob({ namespace });
+    return listed.items;
+  } catch (error: unknown) {
+    const code = httpStatusCode(error);
+    if (ignoreMissingNamespace === true && (code === 403 || code === 404)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function checkSettledSafely(
+  isSettled: (requestId: string) => Promise<boolean>,
+  requestId: string,
+): Promise<boolean> {
+  try {
+    return await isSettled(requestId);
+  } catch {
+    return false;
+  }
+}
+
+async function reapSettledJobsInNamespace(options: {
+  namespace: DeliveryJobReaperNamespace;
+  jobs: DeliveryJobReaperKubernetesClient;
+  isSettled: (requestId: string) => Promise<boolean>;
+  heartbeat?: ((detail: unknown) => void) | undefined;
+  signal?: AbortSignal | undefined;
+  maxCandidates?: number | undefined;
+  sweepIndex?: number | undefined;
+  ignoreMissingNamespace?: boolean | undefined;
+}): Promise<DeliveryJobReapResult> {
   const { namespace } = options;
   options.heartbeat?.({ phase: "list-jobs", namespace });
-  const listed = await options.jobs.listNamespacedJob({ namespace });
+  const items = await listJobsForReap(
+    options.jobs,
+    namespace,
+    options.ignoreMissingNamespace,
+  );
+  if (items === undefined) {
+    return {
+      namespace,
+      scanned: 0,
+      candidates: 0,
+      deleted: [],
+      skippedUnsettled: 0,
+    };
+  }
   const maxCandidates = options.maxCandidates ?? MAX_CANDIDATES_PER_SWEEP;
   const sweepIndex = options.sweepIndex ?? Math.floor(Date.now() / 60_000);
-  const sortedCandidates = listed.items
+  const sortedCandidates = items
     .flatMap((job) => {
       const candidate = classifyDeliveryJobCandidate(job, namespace);
       return candidate === undefined ? [] : [candidate];
@@ -253,23 +345,14 @@ export async function reapSettledDeliveryJobs(
     sweepIndex,
   );
 
-  const inspectSettled = async (deploymentId: string): Promise<boolean> => {
-    try {
-      const detail = await options.inspectDeployment(deploymentId);
-      return isDeploymentSettledForJobReap(deploymentId, detail);
-    } catch {
-      return false;
-    }
-  };
-
-  const settlementByDeployment = new Map<string, Promise<boolean>>();
-  const checkDeploymentSettled = (deploymentId: string): Promise<boolean> => {
-    const cached = settlementByDeployment.get(deploymentId);
+  const settlementByRequest = new Map<string, Promise<boolean>>();
+  const checkSettled = (requestId: string): Promise<boolean> => {
+    const cached = settlementByRequest.get(requestId);
     if (cached !== undefined) {
       return cached;
     }
-    const pending = inspectSettled(deploymentId);
-    settlementByDeployment.set(deploymentId, pending);
+    const pending = checkSettledSafely(options.isSettled, requestId);
+    settlementByRequest.set(requestId, pending);
     return pending;
   };
 
@@ -285,7 +368,7 @@ export async function reapSettledDeliveryJobs(
       namespace,
       job: candidate.name,
     });
-    if (!(await checkDeploymentSettled(candidate.deploymentId))) {
+    if (!(await checkSettled(candidate.deploymentId))) {
       skippedUnsettled += 1;
       continue;
     }
@@ -310,9 +393,44 @@ export async function reapSettledDeliveryJobs(
 
   return {
     namespace,
-    scanned: listed.items.length,
+    scanned: items.length,
     candidates: candidates.length,
     deleted,
     skippedUnsettled,
   };
+}
+
+export async function reapSettledDeliveryJobs(
+  options: DeliveryJobReaperDependencies,
+): Promise<DeliveryJobReapResult> {
+  return await reapSettledJobsInNamespace({
+    namespace: options.namespace,
+    jobs: options.jobs,
+    isSettled: async (deploymentId) => {
+      const detail = await options.inspectDeployment(deploymentId);
+      return isDeploymentSettledForJobReap(deploymentId, detail);
+    },
+    heartbeat: options.heartbeat,
+    signal: options.signal,
+    maxCandidates: options.maxCandidates,
+    sweepIndex: options.sweepIndex,
+  });
+}
+
+export async function reapSettledImageRefreshJobs(
+  options: ImageRefreshJobReaperDependencies,
+): Promise<DeliveryJobReapResult> {
+  return await reapSettledJobsInNamespace({
+    namespace: DELIVERY_IMAGE_REFRESH_JOBS_NAMESPACE,
+    jobs: options.jobs,
+    isSettled: async (intentId) => {
+      const detail = await options.inspectIntent(intentId);
+      return isImageRefreshIntentSettledForJobReap(intentId, detail);
+    },
+    heartbeat: options.heartbeat,
+    signal: options.signal,
+    maxCandidates: options.maxCandidates,
+    sweepIndex: options.sweepIndex,
+    ignoreMissingNamespace: options.ignoreMissingNamespace,
+  });
 }

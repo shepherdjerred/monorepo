@@ -5,6 +5,7 @@ import {
   DeploymentStrategy,
   EnvValue,
   Protocol,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
@@ -390,6 +391,7 @@ export function createScoutDeployment(
       securityContext: {
         ensureNonRoot: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       // Keep stage-specific baselines; contain outliers instead of allowing
       // one process to consume the node's shared burst memory.

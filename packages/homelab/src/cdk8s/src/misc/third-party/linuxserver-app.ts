@@ -18,7 +18,10 @@ import {
   type NetworkPolicyEgressRule,
   type NetworkPolicyIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { setRevisionHistoryLimit } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import {
+  DEFAULT_POD_DNS,
+  setRevisionHistoryLimit,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   linuxServerPod,
   withCommonLinuxServerProps,
@@ -141,6 +144,7 @@ export class LinuxServerApp extends Construct {
     this.deployment = new Deployment(scope, name, {
       replicas: 1,
       strategy: DeploymentStrategy.recreate(),
+      dns: DEFAULT_POD_DNS,
       ...(props.podMetadata === undefined
         ? {}
         : { podMetadata: props.podMetadata }),

@@ -1,12 +1,14 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import {
+  Cpu,
   Deployment,
   DeploymentStrategy,
   EnvValue,
+  SeccompProfileType,
   Service,
 } from "cdk8s-plus-31";
-import type { Chart } from "cdk8s";
+import { Size, type Chart } from "cdk8s";
 import {
   withCommonProps,
   setRevisionHistoryLimit,
@@ -21,9 +23,10 @@ export function createRedlibDeployment(chart: Chart) {
 
   redlibDeployment.addContainer(
     withCommonProps({
-      // Deliberately BestEffort (no requests/limits) — negligible or
-      // non-critical usage; see the 2026-06-12 right-sizing plan.
-      resources: {},
+      resources: {
+        cpu: { request: Cpu.millis(10) },
+        memory: { request: Size.mebibytes(64) },
+      },
       image: firstPartyImageRecipe("redlib"),
       envVariables: {
         REDLIB_DEFAULT_THEME: EnvValue.fromValue("system"),
@@ -36,6 +39,7 @@ export function createRedlibDeployment(chart: Chart) {
         readOnlyRootFilesystem: true,
         user: 1000,
         group: 1000,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       portNumber: 8080,
     }),

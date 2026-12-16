@@ -5,8 +5,11 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { createTemporalScoutBetaNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/scout-beta-network.ts";
 import {
+  alertmanagerPeer,
   dnsEgressRule,
+  grafanaPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   cloudflareTunnelIngressRule,
   blackboxProbeIngressRule,
@@ -58,7 +61,11 @@ export function monitoringEgress(
   port: typeof PROMETHEUS_GATEWAY_PORT | typeof ALERTMANAGER_GATEWAY_PORT,
 ) {
   return {
-    to: [nsPeer("prometheus")],
+    to: [
+      port === PROMETHEUS_GATEWAY_PORT
+        ? prometheusServerPeer()
+        : alertmanagerPeer(),
+    ],
     ports: [tcp(port)],
   };
 }
@@ -312,17 +319,7 @@ export function createTemporalWorkerNetworkPolicies(
           ports: [tcp(8000)],
         },
         {
-          to: [
-            {
-              ...nsPeer("prometheus"),
-              podSelector: {
-                matchLabels: {
-                  "app.kubernetes.io/name": "grafana",
-                  "app.kubernetes.io/instance": "prometheus",
-                },
-              },
-            },
-          ],
+          to: [grafanaPeer()],
           // The HTTP service targets Grafana's named backend port (3000).
           ports: [{ port: IntOrString.fromString("grafana"), protocol: "TCP" }],
         },

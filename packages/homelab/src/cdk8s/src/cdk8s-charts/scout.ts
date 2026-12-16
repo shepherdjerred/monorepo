@@ -11,7 +11,9 @@ import { createScoutWorkflowWorker } from "@shepherdjerred/homelab/cdk8s/src/res
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
+  blackboxExporterPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   flagsEgress,
   otlpEgress,
@@ -142,7 +144,8 @@ export function createScoutChart(app: App, stage: Stage) {
       ingress: [
         {
           from: [
-            nsPeer("prometheus"),
+            prometheusServerPeer(),
+            blackboxExporterPeer(),
             nsPeer("s3-static-sites"),
             ...(stage === "beta"
               ? [

@@ -7,6 +7,7 @@ import {
   EnvFieldPaths,
   EnvValue,
   type ISecret,
+  SeccompProfileType,
   Volume,
 } from "cdk8s-plus-31";
 import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -331,6 +332,7 @@ fi
         group: GID,
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       volumeMounts: [
         {

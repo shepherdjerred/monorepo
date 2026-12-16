@@ -4,14 +4,16 @@ import {
   EmptyDirMedium,
   EnvValue,
   type PersistentVolumeClaim,
+  Probe,
   Protocol,
+  SeccompProfileType,
   Secret,
   Service,
   Volume,
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
-import { ApiObject, JsonPatch, Size } from "cdk8s";
+import { ApiObject, Duration, JsonPatch, Size } from "cdk8s";
 import {
   setRevisionHistoryLimit,
   createBurstDeployment,
@@ -174,6 +176,7 @@ export function createPlexDeployment(
         // Plex runs as root for media-library permissions + a writable rootfs.
         ensureNonRoot: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       volumeMounts: [
         {
@@ -226,11 +229,18 @@ export function createPlexDeployment(
       name: "plex-exporter",
       image: `ghcr.io/jsclayton/prometheus-plex-exporter:${versions["jsclayton/prometheus-plex-exporter"]}`,
       ports: [{ number: 9000, name: "metrics" }],
+      readiness: Probe.fromHttpGet("/metrics", {
+        port: 9000,
+        periodSeconds: Duration.seconds(15),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 3,
+      }),
       securityContext: {
         ensureNonRoot: true,
         readOnlyRootFilesystem: true,
         user: 65_534, // nobody user
         group: 65_534,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       envVariables: {
         PLEX_SERVER: EnvValue.fromValue("http://localhost:32400"),

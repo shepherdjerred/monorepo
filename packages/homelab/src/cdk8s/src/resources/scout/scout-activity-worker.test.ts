@@ -156,6 +156,13 @@ describe("Scout activity worker topology", () => {
                 namespaceSelector: {
                   matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
                 },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/name": "prometheus",
+                    "app.kubernetes.io/instance":
+                      "prometheus-kube-prometheus-prometheus",
+                  },
+                },
               },
             ],
             ports: [{ port: 3000, protocol: "TCP" }],
@@ -165,6 +172,13 @@ describe("Scout activity worker topology", () => {
               {
                 namespaceSelector: {
                   matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+                },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/name": "prometheus",
+                    "app.kubernetes.io/instance":
+                      "prometheus-kube-prometheus-prometheus",
+                  },
                 },
               },
             ],

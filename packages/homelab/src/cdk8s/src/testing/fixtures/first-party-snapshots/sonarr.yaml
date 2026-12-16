@@ -49,6 +49,8 @@ spec:
             runAsGroup: 0
             runAsNonRoot: false
             runAsUser: 0
+            seccompProfile:
+              type: RuntimeDefault
           startupProbe:
             failureThreshold: 3
             tcpSocket:
@@ -60,6 +62,10 @@ spec:
               name: pvc-qbittorrent-hdd-pvc
             - mountPath: /tv
               name: pvc-plex-tv-hdd-pvc
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
       dnsPolicy: ClusterFirst
       hostNetwork: false
       restartPolicy: Always

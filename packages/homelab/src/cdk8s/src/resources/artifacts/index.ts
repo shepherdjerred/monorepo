@@ -23,6 +23,7 @@ import {
   dnsEgressRule,
   flagsEgress,
   nsPeer,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -169,6 +170,7 @@ export function createArtifactsDeployment(
           // Prometheus scrapes `/metrics` and blackbox-exporter probes
           // `/readyz`; both run in the `prometheus` namespace.
           prometheusIngressRule([ARTIFACTS_ENDPOINT.port]),
+          blackboxProbeIngressRule(ARTIFACTS_ENDPOINT.port),
           {
             // Only the two ingress proxies and the cleanup worker: a pod that
             // could reach the port could forge the login header.

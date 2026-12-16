@@ -3,7 +3,9 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
+  blackboxExporterPeer,
   nsPeer,
+  prometheusServerPeer,
   tcp,
   flagsEgress,
   lokiOtlpEgress,
@@ -29,7 +31,11 @@ export function createMediaApplicationNetworkPolicies(
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          from: [nsPeer("tailscale"), nsPeer("prometheus")],
+          from: [
+            nsPeer("tailscale"),
+            prometheusServerPeer(),
+            blackboxExporterPeer(),
+          ],
           ports: [tcp(7352)],
         },
       ],

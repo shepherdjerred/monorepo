@@ -16,6 +16,16 @@ import { BURST_SERVICE_PRIORITY } from "./priority-classes.ts";
 export const ROOT_UID = 0;
 export const ROOT_GID = 0;
 
+/**
+ * Lower `ndots` from Kubernetes's default 5 to 2 so 2+-dot external hostnames
+ * and `*.svc.cluster.local` FQDNs resolve in one CoreDNS query instead of four
+ * wasted search-domain NXDOMAIN lookups, while `svc` and `svc.ns` still use
+ * the pod's search path.
+ */
+export const DEFAULT_POD_DNS = {
+  options: [{ name: "ndots", value: "2" }],
+};
+
 const commonEnv = {
   TZ: EnvValue.fromValue("America/Los_Angeles"),
 };
@@ -65,6 +75,20 @@ export function restrictedContainer(
     seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
   };
 }
+
+/**
+ * Security context for short-lived busybox config-seeding init containers that
+ * need root only to chown/chmod files on a freshly-provisioned PVC.
+ */
+export const ROOT_SEED_INIT_SECURITY_CONTEXT: ContainerSecurityContextProps = {
+  ensureNonRoot: false,
+  user: ROOT_UID,
+  group: ROOT_GID,
+  privileged: false,
+  allowPrivilegeEscalation: false,
+  readOnlyRootFilesystem: true,
+  seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+};
 
 export function setRevisionHistoryLimit(deployment: Deployment, limit = 3) {
   ApiObject.of(deployment).addJsonPatch(

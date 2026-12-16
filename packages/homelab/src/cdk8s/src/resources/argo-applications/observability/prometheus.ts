@@ -225,6 +225,7 @@ export async function createPrometheusApp(chart: Chart) {
       },
       admissionWebhooks: {
         patch: {
+          ttlSecondsAfterFinished: 300,
           resources: {
             requests: { cpu: "10m", memory: "64Mi" },
           },

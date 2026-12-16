@@ -3,6 +3,7 @@ import {
   Deployment,
   DeploymentStrategy,
   EnvValue,
+  SeccompProfileType,
   Secret,
   Service,
 } from "cdk8s-plus-31";
@@ -52,6 +53,7 @@ export function createWhisperbridgeDeployment(chart: Chart) {
         group: ROOT_GID,
         ensureNonRoot: false,
         readOnlyRootFilesystem: false,
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
       },
       envVariables: {
         OPENAI_API_KEY: EnvValue.fromSecretValue({

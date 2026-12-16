@@ -76,8 +76,36 @@ describe("network policy peer library", () => {
         from: [namespace("cloudflare-operator-system")],
         ports: [port(3000), port(3001)],
       },
-      { from: [namespace("prometheus")], ports: [port(9090)] },
-      { from: [namespace("prometheus")], ports: [port(8080)] },
+      {
+        from: [
+          {
+            ...namespace("prometheus"),
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "prometheus",
+                "app.kubernetes.io/instance":
+                  "prometheus-kube-prometheus-prometheus",
+              },
+            },
+          },
+        ],
+        ports: [port(9090)],
+      },
+      {
+        from: [
+          {
+            ...namespace("prometheus"),
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+                "app.kubernetes.io/instance":
+                  "prometheus-prometheus-blackbox-exporter",
+              },
+            },
+          },
+        ],
+        ports: [port(8080)],
+      },
     ]);
   });
 

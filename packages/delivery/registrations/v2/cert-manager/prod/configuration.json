@@ -1,7 +1,7 @@
 {
-  "id": "cert-manager/prod/2",
+  "id": "cert-manager/prod/3",
   "content": {
-    "helm.valuesObject": "{\"cainjector\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"128Mi\"}}},\"installCRDs\":true,\"prometheus\":{\"enabled\":true,\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"webhook\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}}}}"
+    "helm.valuesObject": "{\"cainjector\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"128Mi\"}}},\"installCRDs\":true,\"prometheus\":{\"enabled\":true,\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"startupapicheck\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"32Mi\"}}},\"webhook\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}}}}"
   },
   "forwardOnly": []
 }

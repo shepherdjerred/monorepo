@@ -15,13 +15,7 @@
  * Synthesized workloads no Ingress NetworkPolicy selects (`<namespace>/<workload>`):
  * every pod in the cluster can connect to them.
  */
-export const WORKLOADS_WITHOUT_INGRESS_POLICY: ReadonlySet<string> = new Set([
-  // It shares an upstream chart's namespace, and other namespaces' Egress
-  // rules into it (Prometheus, Alertmanager and Grafana) name only the
-  // namespace. Policing its Ingress first needs those rules narrowed to the
-  // upstream pods they mean, as `seaweedfsEgress` names the S3 pods.
-  "prometheus/kubernetes-event-exporter",
-]);
+export const WORKLOADS_WITHOUT_INGRESS_POLICY: ReadonlySet<string> = new Set();
 
 /**
  * Synthesized workloads no Egress NetworkPolicy selects (`<namespace>/<workload>`):
@@ -38,9 +32,6 @@ export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set([
   "media/media-qbittorrent",
   // Discord voice streaming, as for arcade.
   "media/media-streambot",
-  // Its Loki URL names port 3100 on loki-gateway, whose Service exposes only
-  // 80; fix the sink before writing a rule for it.
-  "prometheus/kubernetes-event-exporter",
 ]);
 
 /**
@@ -101,10 +92,7 @@ export const UPSTREAM_NAMESPACES_WITHOUT_EGRESS_POLICY: ReadonlySet<string> =
  * Long-running containers that declare a port but have neither a readiness nor
  * a startup probe (`<namespace>/<workload>/<container>`).
  */
-export const PORT_CONTAINERS_WITHOUT_PROBE: ReadonlySet<string> = new Set([
-  "media/media-plex/plex-exporter",
-  "media/media-qbittorrent/qbittorrent-exporter",
-]);
+export const PORT_CONTAINERS_WITHOUT_PROBE: ReadonlySet<string> = new Set();
 
 /**
  * Workloads behind a Service in which no container has a readiness or startup
@@ -132,97 +120,19 @@ export const CONTAINERS_ALLOWING_PRIVILEGE_ESCALATION: ReadonlySet<string> =
 
 /**
  * Containers with no seccomp profile from their own or their pod's security
- * context (`<namespace>/<workload>/<container>`). Most of the fleet predates the
- * `RuntimeDefault` baseline; hardening PRs remove entries service by service.
+ * context (`<namespace>/<workload>/<container>`). Only genuinely privileged
+ * containers (host device, kernel, buildkit, or VPN access) remain here.
  */
 export const CONTAINERS_WITHOUT_SECCOMP: ReadonlySet<string> = new Set([
   "buildkitd/buildkitd/binfmt",
   "buildkitd/buildkitd/buildkitd",
-  "delivery/delivery/delivery",
-  "delivery/delivery/migrate",
-  "home/home-eufy-security-ws/main",
-  "home/home-homeassistant/install-adaptive-lighting",
-  "home/home-homeassistant/install-custom-brand-icons",
-  "home/home-homeassistant/install-dreo",
-  "home/home-homeassistant/install-emporia-vue",
-  "home/home-homeassistant/install-eufy-security",
-  "home/home-homeassistant/install-kumo",
-  "home/home-homeassistant/install-mysa",
-  "home/home-homeassistant/install-petlibro",
-  "home/home-homeassistant/install-sonoff",
-  "home/home-homeassistant/main",
-  "home/home-homeassistant/prune-stale-ha-components",
-  "home/home-scrypted/main",
   "home/home-zwave-js-ui/main",
-  "media/media-bazarr/configure-subtitle-providers",
-  "media/media-bazarr/main",
-  "media/media-media-files/media-files",
-  "media/media-media-network/media-network",
-  "media/media-plex/main",
-  "media/media-plex/plex-exporter",
-  "media/media-prowlarr/main",
   "media/media-qbittorrent/gluetun",
-  "media/media-qbittorrent/qbittorrent",
-  "media/media-qbittorrent/qbittorrent-config-seed",
-  "media/media-qbittorrent/qbittorrent-exporter",
-  "media/media-radarr/main",
-  "media/media-recyclarr/main",
-  "media/media-recyclarr/render-config",
-  "media/media-sonarr/main",
-  "media/media-tautulli/main",
-  "media/media-whisperbridge/main",
   "node-tuning/cpu-power-cap/cpu-power-cap",
-  "pinchtab/pinchtab/install-browser-firewall",
-  "prometheus/kubernetes-event-exporter/event-exporter",
   "prometheus/nvme-metrics-collector/nvme-metrics-collector",
   "prometheus/smartctl-collector/smartctl-collector",
   "prometheus/zfs-snapshots-collector/zfs-snapshots-collector",
   "prometheus/zfs-zpool-collector/zfs-zpool-collector",
-  "redlib/redlib/main",
-  "s3-static-sites/s3-static-sites/caddy",
-  "scout-beta/scout-beta-scout-activity-worker/main",
-  "scout-beta/scout-beta-scout-backend/main",
-  "scout-beta/scout-beta-scout-gateway/main",
-  "scout-beta/scout-beta-scout-workflow-worker-candidate/scout-workflow-worker-candidate",
-  "scout-prod/scout-prod-scout-activity-worker/main",
-  "scout-prod/scout-prod-scout-backend/main",
-  "scout-prod/scout-prod-scout-gateway/main",
-  "scout-prod/scout-prod-scout-workflow-worker-candidate/scout-workflow-worker-candidate",
-  "starlight-karma-bot-beta/starlight-karma-bot-beta-starlight-karma-bot-backend/main",
-  "starlight-karma-bot-prod/starlight-karma-bot-prod-starlight-karma-bot-backend/main",
-  "syncthing/syncthing/main",
-  "tasknotes/tasknotes/tasknotes-server",
-  "temporal/temporal-delivery-platform-worker/temporal-delivery-platform-worker",
-  "temporal/temporal-delivery-worker/temporal-delivery-worker",
-  "temporal/temporal-delivery-workflows/temporal-delivery-workflows",
-  "temporal/temporal-namespace-init/namespace-init",
-  "temporal/temporal-schema-migration/schema-migration",
-  "temporal/temporal-temporal-agent-worker/install-provider-firewall",
-  "temporal/temporal-temporal-agent-worker/temporal-agent-worker",
-  "temporal/temporal-temporal-billing-worker/temporal-billing-worker",
-  "temporal/temporal-temporal-gateway/temporal-gateway",
-  "temporal/temporal-temporal-glitter-context-worker/temporal-glitter-context-worker",
-  "temporal/temporal-temporal-glitter-corpus-worker/temporal-glitter-corpus-worker",
-  "temporal/temporal-temporal-home-worker/temporal-home-worker",
-  "temporal/temporal-temporal-infra-worker/temporal-infra-worker",
-  "temporal/temporal-temporal-promotion-worker/install-provider-firewall",
-  "temporal/temporal-temporal-reports-worker/temporal-reports-worker",
-  "temporal/temporal-temporal-scout-worker/temporal-scout-worker",
-  "temporal/temporal-temporal-server/temporal-server",
-  "temporal/temporal-temporal-server/temporal-server-config-render",
-  "temporal/temporal-temporal-streambot-worker/temporal-streambot-worker",
-  "temporal/temporal-temporal-ui/temporal-ui",
-  "temporal/temporal-temporal-workflows-candidate/temporal-workflows-candidate",
-  "woodpecker-ci/temporal-maintenance-worker/copy-kometa-config",
-  "woodpecker-ci/temporal-maintenance-worker/temporal-maintenance-worker",
-  "woodpecker/woodpecker-woodpecker-agent-completion/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-agent-main/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-agent-maintenance/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-agent-pr/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-agent-pr-light/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-agent-review/woodpecker-agent",
-  "woodpecker/woodpecker-woodpecker-config-extension/woodpecker-config-extension",
-  "woodpecker/woodpecker-woodpecker-server/woodpecker-server",
 ]);
 
 /**
@@ -254,17 +164,4 @@ export const UNRECIPROCATED_INGRESS_RULES: ReadonlySet<string> = new Set();
  * ArgoCD does.
  */
 export const UPSTREAM_CONTAINERS_WITHOUT_REQUESTS: ReadonlySet<string> =
-  new Set([
-    // Existing: the chart renders these without requests and our values set
-    // none for them.
-    "1password/onepassword-connect-operator/onepassword-connect",
-    "argocd/argocd-redis-secret-init/secret-init",
-    "argocd/argocd-redis/metrics",
-    "blackbox-exporter/prometheus-prometheus-blackbox-exporter/blackbox-exporter",
-    "cert-manager/cert-manager-startupapicheck/cert-manager-startupapicheck",
-    "velero/velero-upgrade-crds/velero",
-    // Plugin init containers our own values add without resources
-    // (`resources/argo-applications/storage/velero.ts`).
-    "velero/velero/velero-plugin-for-aws",
-    "velero/velero/velero-plugin-openebs",
-  ]);
+  new Set();

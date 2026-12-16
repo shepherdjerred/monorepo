@@ -8,11 +8,13 @@ import {
   EnvValue,
   PercentOrAbsolute,
   Probe,
+  SeccompProfileType,
   Secret,
   Service,
 } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
+  DEFAULT_POD_DNS,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -64,6 +66,7 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
       maxSurge: PercentOrAbsolute.absolute(1),
       maxUnavailable: PercentOrAbsolute.absolute(0),
     }),
+    dns: DEFAULT_POD_DNS,
     podMetadata: { labels: { app: CONFIG_EXTENSION_APP_LABEL } },
   });
 
@@ -95,6 +98,9 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
       },
       liveness: Probe.fromHttpGet("/healthz", { port: CONFIG_EXTENSION_PORT }),
       readiness: Probe.fromHttpGet("/healthz", { port: CONFIG_EXTENSION_PORT }),
+      securityContext: {
+        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+      },
       resources: {
         cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
         memory: { request: Size.mebibytes(128), limit: Size.mebibytes(512) },

@@ -7,6 +7,7 @@ import {
   nsPeer,
   tcp,
   flagsEgress,
+  blackboxProbeIngressRule,
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
@@ -28,6 +29,7 @@ export function createDeliveryNetworkPolicy(
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         prometheusIngressRule([DELIVERY_ENDPOINT.port]),
+        blackboxProbeIngressRule(DELIVERY_ENDPOINT.port),
         ...(imageRefreshEnabled
           ? [
               {

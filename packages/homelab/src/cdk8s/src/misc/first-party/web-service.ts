@@ -11,6 +11,7 @@ import type { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/
 import type { ServiceMonitor } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import {
+  DEFAULT_POD_DNS,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -206,6 +207,7 @@ export class FirstPartyWebService extends Construct {
 
     this.deployment = new Deployment(scope, name, {
       podMetadata: { labels },
+      dns: DEFAULT_POD_DNS,
       ...props.deployment,
       replicas: 1,
     });

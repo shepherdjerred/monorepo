@@ -17,6 +17,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
   dnsEgressRule,
   errorsEgress,
@@ -138,6 +139,8 @@ export function createStormStatsDeployment(chart: Chart) {
               STORM_STATS_PUBLIC_PORT,
               STORM_STATS_ADMIN_PORT,
             ]),
+            blackboxProbeIngressRule(STORM_STATS_PUBLIC_PORT),
+            blackboxProbeIngressRule(STORM_STATS_ADMIN_PORT),
             {
               from: [nsPeer("minecraft-tsmc")],
               ports: [tcp(STORM_STATS_INGEST_PORT)],

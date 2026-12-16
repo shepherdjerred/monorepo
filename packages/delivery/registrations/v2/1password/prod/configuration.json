@@ -1,7 +1,7 @@
 {
-  "id": "1password/prod/1",
+  "id": "1password/prod/2",
   "content": {
-    "helm.valuesObject": "{\"connect\":{\"api\":{\"resources\":{\"requests\":{\"cpu\":\"25m\",\"memory\":\"64Mi\"}}},\"credentialsKey\":\"1password-credentials.json\",\"credentialsName\":\"op-credentials\",\"sync\":{\"resources\":{\"requests\":{\"cpu\":\"25m\",\"memory\":\"64Mi\"}}}},\"operator\":{\"autoRestart\":true,\"create\":true,\"pollingInterval\":60,\"token\":{\"key\":\"TOKEN\",\"name\":\"onepassword-token\"}}}"
+    "helm.valuesObject": "{\"connect\":{\"api\":{\"resources\":{\"requests\":{\"cpu\":\"25m\",\"memory\":\"64Mi\"}}},\"credentialsKey\":\"1password-credentials.json\",\"credentialsName\":\"op-credentials\",\"sync\":{\"resources\":{\"requests\":{\"cpu\":\"25m\",\"memory\":\"64Mi\"}}}},\"operator\":{\"autoRestart\":true,\"create\":true,\"pollingInterval\":60,\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"token\":{\"key\":\"TOKEN\",\"name\":\"onepassword-token\"}}}"
   },
   "forwardOnly": []
 }

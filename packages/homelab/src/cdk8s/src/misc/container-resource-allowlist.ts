@@ -9,20 +9,7 @@
  * pressure they are the correct first victims, ahead of
  * storage/GitOps/monitoring infra which carries explicit requests.
  */
-export const BEST_EFFORT_CONTAINER_ALLOWLIST: ReadonlySet<string> = new Set([
-  // One-shot init containers — run once at pod start, negligible usage.
-  "media-recyclarr/render-config",
-  // Metrics/sidecar helpers — tiny, lose nothing on eviction.
-  // Non-critical apps, evictable by design.
-  "media-prowlarr/main",
-  "media-recyclarr/main",
-  "media-tautulli/main",
-  "redlib/main",
-  "s3-static-sites/caddy",
-  "starlight-karma-bot-beta-starlight-karma-bot-backend/main",
-  "starlight-karma-bot-prod-starlight-karma-bot-backend/main",
-  "syncthing/main",
-]);
+export const BEST_EFFORT_CONTAINER_ALLOWLIST: ReadonlySet<string> = new Set();
 
 /**
  * Containers with one intentionally omitted scheduling dimension.

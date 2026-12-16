@@ -1,4 +1,4 @@
-import { ApiObject, JsonPatch, type Chart } from "cdk8s";
+import { ApiObject, Duration, JsonPatch, type Chart } from "cdk8s";
 import type { Service } from "cdk8s-plus-31";
 import { EnvValue, Job } from "cdk8s-plus-31";
 import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -46,6 +46,7 @@ export function createTemporalNamespaceInitJob(
     },
     backoffLimit: 6,
     activeDeadline: undefined,
+    ttlAfterFinished: Duration.seconds(600),
     podMetadata: {
       labels: {
         app: "temporal-namespace-init",

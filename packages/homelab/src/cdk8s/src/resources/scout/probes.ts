@@ -1,5 +1,5 @@
 import { Duration, Size } from "cdk8s";
-import { Cpu, Probe, Protocol } from "cdk8s-plus-31";
+import { Cpu, Probe, Protocol, SeccompProfileType } from "cdk8s-plus-31";
 import {
   SCOUT_STARTUP_PROBE_PERIOD_SECONDS,
   SCOUT_STARTUP_PROBE_FAILURE_THRESHOLD,
@@ -46,6 +46,7 @@ export function scoutAdminRoleContainerBase(memoryRequest: Size) {
     securityContext: {
       ensureNonRoot: false,
       readOnlyRootFilesystem: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
     resources: {
       cpu: { request: Cpu.millis(50) },

@@ -3,6 +3,7 @@ import {
   ConfigMap,
   EnvValue,
   type PersistentVolumeClaim,
+  SeccompProfileType,
   Secret,
   Volume,
 } from "cdk8s-plus-31";
@@ -120,6 +121,7 @@ export function createBazarrDeployment(
               ensureNonRoot: false,
               readOnlyRootFilesystem: true,
               allowPrivilegeEscalation: false,
+              seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
             },
             resources: {
               cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },

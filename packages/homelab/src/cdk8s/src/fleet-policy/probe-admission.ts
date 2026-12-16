@@ -45,6 +45,17 @@ export function tailscaleProxyPods(namespace: string, ingress: string): Pods {
   });
 }
 
+/**
+ * The blackbox-exporter pods in `prometheus`. They probe registered backend
+ * ports from the `prometheus` namespace with these Helm-chart labels.
+ */
+export function blackboxExporterPods(): Pods {
+  return podsLabelled("prometheus", {
+    "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+    "app.kubernetes.io/instance": "prometheus-prometheus-blackbox-exporter",
+  });
+}
+
 const TunnelBindingSchema = z.looseObject({
   subjects: z.array(z.looseObject({ name: z.string() })),
 });
@@ -102,7 +113,7 @@ function probeSources(
       `Probe ${probe.namespace}/${probe.serviceName}:${String(probe.port)} is registered but no Tailscale Ingress or TunnelBinding exposes it`,
     );
   return [
-    { name: "prometheus", pods: podsLabelled("prometheus") },
+    { name: "prometheus", pods: blackboxExporterPods() },
     ...tailscale,
     ...cloudflare,
   ];

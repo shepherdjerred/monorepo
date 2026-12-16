@@ -17,6 +17,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   errorsEgress,
   nsPeer,
@@ -146,6 +147,7 @@ export function createCiCacheDeployment(chart: Chart) {
         selects: "app",
         ingress: [
           prometheusIngressRule([CI_CACHE_PORT]),
+          blackboxProbeIngressRule(CI_CACHE_PORT),
           {
             from: [
               ...CONSUMER_NAMESPACES.map((namespace) => nsPeer(namespace)),

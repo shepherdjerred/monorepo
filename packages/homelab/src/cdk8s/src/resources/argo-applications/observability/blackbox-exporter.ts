@@ -7,6 +7,12 @@ import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/app
 export function createBlackboxExporterApp(chart: Chart) {
   const values: HelmValuesForChart<"prometheus-blackbox-exporter"> = {
     serviceMonitor: { enabled: true },
+    resources: {
+      requests: {
+        cpu: "20m",
+        memory: "64Mi",
+      },
+    },
     config: {
       modules: BLACKBOX_MODULES,
     },

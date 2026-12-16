@@ -12,6 +12,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import {
+  DEFAULT_POD_DNS,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -93,6 +94,7 @@ export function createTemporalDomainWorker(
   const deployment = new Deployment(chart, props.name, {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
+    dns: DEFAULT_POD_DNS,
     metadata: {
       ...(deploymentName === undefined ? {} : { name: deploymentName }),
       annotations: {
@@ -126,7 +128,7 @@ export function createTemporalDomainWorker(
         group: 1000,
         readOnlyRootFilesystem: false,
         ...(props.sandboxSeccompProfile === undefined
-          ? {}
+          ? { seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT } }
           : {
               capabilities: { drop: [Capability.ALL] },
               seccompProfile: {
