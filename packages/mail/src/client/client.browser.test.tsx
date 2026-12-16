@@ -384,7 +384,11 @@ describe("Shell, routing, and Outbox view", () => {
     expect(html).toContain('class="ui-skip-link" href="#main"');
     expect(html).toContain('<main id="main">');
     expect(html.match(/<main\b/gu)).toHaveLength(1);
-    expect(html.match(/<nav\b/gu)).toHaveLength(1);
+    // Option A shell mounts PlatformRail + Sidebar Primary nav (drawer stays closed).
+    expect(html.match(/<nav\b/gu)).toHaveLength(2);
+    expect(html).toContain(
+      '<nav class="ui-rail" aria-label="Platform consoles">',
+    );
     expect(html).toContain('<nav class="ui-nav" aria-label="Primary">');
     expect(html).not.toContain('aria-label="Primary navigation"');
     expect(html).toContain('aria-label="Open navigation"');

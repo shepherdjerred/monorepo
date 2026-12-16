@@ -99,16 +99,19 @@ test("the sidebar groups Beta and Prod and marks the selected deployment", () =>
     </FlagsShell>,
   );
   expect(html).toContain("Flags");
-  expect(html).toContain("switch app");
+  expect(html).toContain('class="ui-rail"');
+  expect(html).toContain('aria-label="Platform consoles"');
   // Prod-only catalogs are plain rows; scout is its own labelled group.
   expect(html).toMatch(/>Deployments<\/p>/);
   expect(html).toMatch(/>scout<\/p>/);
   expect(html).toMatch(/>golink<\/span><span class="ui-nav-count">3</);
   expect(html).toMatch(/>Beta<\/span>/);
   expect(html).toMatch(/>Prod<\/span><span class="ui-nav-count">45</);
-  // Only the selected deployment is aria-current.
-  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html).toMatch(
+  // Only the selected deployment is aria-current inside the sidebar (the
+  // platform rail separately marks the active Flags console as current).
+  const sidebarHtml = /<aside[^>]*>[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
+  expect(sidebarHtml.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(sidebarHtml).toMatch(
     /href="\/scout\/prod"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/scout\/prod"/,
   );
   expect(html).toContain("Theme");
@@ -184,7 +187,7 @@ test("the conflict banner shows both versions and offers theirs when it exists",
   expect(gone).not.toContain("Load their version");
 });
 
-test("the narrow-width top bar keeps the app switcher, search and the menu", () => {
+test("the narrow-width top bar keeps the brand, search and the menu alongside the platform rail", () => {
   const html = staticHtml(
     <FlagsShell
       ids={ids}
@@ -195,7 +198,9 @@ test("the narrow-width top bar keeps the app switcher, search and the menu", () 
       <main id="main" />
     </FlagsShell>,
   );
-  expect(html).toContain("switch app");
+  expect(html).toContain('class="ui-topbar-brand"');
+  expect(html).toContain('aria-label="Platform consoles"');
+  expect(html).toMatch(/aria-label="All \d+ consoles"/);
   expect(html).toContain('aria-label="Open navigation"');
   expect(html).toContain('aria-label="Search deployments and flags"');
   expect(html).toContain("Theme: system");
