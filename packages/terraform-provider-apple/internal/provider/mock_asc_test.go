@@ -19,30 +19,47 @@ func TestMain(m *testing.M) {
 }
 
 type mockASCState struct {
-	NextID               int                                    `json:"nextId"`
-	WebAuthAuthenticated bool                                   `json:"webAuthAuthenticated"`
-	WebAuthFailStderr    string                                 `json:"webAuthFailStderr,omitempty"`
-	BundleIDs            map[string]*mockBundleID               `json:"bundleIds"`
-	Capabilities         map[string]*mockCapability             `json:"capabilities"`
-	CIProducts           []mockCIProduct                        `json:"ciProducts"`
-	CIWorkflows          map[string]*mockCIWorkflow             `json:"ciWorkflows"`
-	BetaGroups           map[string]*mockBetaGroup              `json:"betaGroups"`
-	BetaAppLocalizations map[string]*mockBetaAppLocalization    `json:"betaAppLocalizations"`
-	Apps                 map[string]*mockApp                    `json:"apps"`
-	AppMetadata          map[string]map[string]*mockAppMetadata `json:"appMetadata"`
-	Webhooks             map[string]*mockWebhook                `json:"webhooks"`
-	Certificates         []mockCertificate                      `json:"certificates"`
-	Profiles             []mockProfile                          `json:"profiles"`
-	Devices              []mockDevice                           `json:"devices"`
-	AppGroups            map[string]*mockAppGroup               `json:"appGroups"`
-	ICloudContainers     map[string]*mockICloudContainer        `json:"icloudContainers"`
-	PortalBundleIDs      map[string]*mockPortalBundleID         `json:"portalBundleIds"`
-	PortalCapabilities   map[string]map[string]*mockPortalCap   `json:"portalCapabilities"`
-	SharedCIEnvVars      map[string]map[string]*mockSharedEnv   `json:"sharedCIEnvVars"`
-	PortalCIWorkflows    map[string]json.RawMessage             `json:"portalCIWorkflows"`
-	CINextBuildNumbers   map[string]int64                       `json:"ciNextBuildNumbers"`
-	CIVersionAliases     map[string]map[string]*mockCIVerAlias  `json:"ciVersionAliases"`
-	CloudKitSchemas      map[string]*mockCloudKitSchema         `json:"cloudKitSchemas"`
+	NextID                    int                                      `json:"nextId"`
+	WebAuthAuthenticated      bool                                     `json:"webAuthAuthenticated"`
+	WebAuthFailStderr         string                                   `json:"webAuthFailStderr,omitempty"`
+	BundleIDs                 map[string]*mockBundleID                 `json:"bundleIds"`
+	Capabilities              map[string]*mockCapability               `json:"capabilities"`
+	CIProducts                []mockCIProduct                          `json:"ciProducts"`
+	CIWorkflows               map[string]*mockCIWorkflow               `json:"ciWorkflows"`
+	BetaGroups                map[string]*mockBetaGroup                `json:"betaGroups"`
+	BetaAppLocalizations      map[string]*mockBetaAppLocalization      `json:"betaAppLocalizations"`
+	Apps                      map[string]*mockApp                      `json:"apps"`
+	AppMetadata               map[string]map[string]*mockAppMetadata   `json:"appMetadata"`
+	Webhooks                  map[string]*mockWebhook                  `json:"webhooks"`
+	Certificates              []mockCertificate                        `json:"certificates"`
+	Profiles                  []mockProfile                            `json:"profiles"`
+	Devices                   []mockDevice                             `json:"devices"`
+	AppGroups                 map[string]*mockAppGroup                 `json:"appGroups"`
+	ICloudContainers          map[string]*mockICloudContainer          `json:"icloudContainers"`
+	PortalBundleIDs           map[string]*mockPortalBundleID           `json:"portalBundleIds"`
+	PortalCapabilities        map[string]map[string]*mockPortalCap     `json:"portalCapabilities"`
+	SharedCIEnvVars           map[string]map[string]*mockSharedEnv     `json:"sharedCIEnvVars"`
+	PortalCIWorkflows         map[string]json.RawMessage               `json:"portalCIWorkflows"`
+	CINextBuildNumbers        map[string]int64                         `json:"ciNextBuildNumbers"`
+	CIVersionAliases          map[string]map[string]*mockCIVerAlias    `json:"ciVersionAliases"`
+	CloudKitSchemas           map[string]*mockCloudKitSchema           `json:"cloudKitSchemas"`
+	MerchantIDs               map[string]*mockMerchantID               `json:"merchantIds"`
+	PassTypeIDs               map[string]*mockPassTypeID               `json:"passTypeIds"`
+	BetaTesters               map[string]*mockBetaTester               `json:"betaTesters"`
+	BetaAppReviewDetails      map[string]*mockBetaAppReviewDetail      `json:"betaAppReviewDetails"`
+	BetaLicenseAgreements     map[string]*mockBetaLicenseAgreement     `json:"betaLicenseAgreements"`
+	Users                     map[string]*mockUser                     `json:"users"`
+	UserInvitations           map[string]*mockUserInvitation           `json:"userInvitations"`
+	AgeRatings                map[string]*mockAgeRating                `json:"ageRatings"`
+	AppCategories             map[string]*mockAppCategories            `json:"appCategories"`
+	EULAs                     map[string]*mockEULA                     `json:"eulas"`
+	AccessibilityDeclarations map[string]*mockAccessibilityDeclaration `json:"accessibilityDeclarations"`
+	AppAvailabilities         map[string]*mockAppAvailability          `json:"appAvailabilities"`
+	AppPriceSchedules         map[string]*mockAppPriceSchedule         `json:"appPriceSchedules"`
+	SubscriptionGroups        map[string]*mockSubscriptionGroup        `json:"subscriptionGroups"`
+	Subscriptions             map[string]*mockSubscription             `json:"subscriptions"`
+	SubscriptionGracePeriods  map[string]*mockSubscriptionGracePeriod  `json:"subscriptionGracePeriods"`
+	InAppPurchases            map[string]*mockInAppPurchase            `json:"inAppPurchases"`
 }
 
 type mockAppGroup struct {
@@ -181,31 +198,39 @@ type mockWebhook struct {
 }
 
 type mockCertificate struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	CertificateType string `json:"certificateType"`
-	SerialNumber    string `json:"serialNumber"`
-	ExpirationDate  string `json:"expirationDate"`
-	DisplayName     string `json:"displayName"`
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	CertificateType    string `json:"certificateType"`
+	SerialNumber       string `json:"serialNumber"`
+	ExpirationDate     string `json:"expirationDate"`
+	DisplayName        string `json:"displayName"`
+	CertificateContent string `json:"certificateContent,omitempty"`
+	Activated          *bool  `json:"activated,omitempty"`
+	PassTypeID         string `json:"passTypeId,omitempty"`
+	MerchantID         string `json:"merchantId,omitempty"`
 }
 
 type mockProfile struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	ProfileType    string `json:"profileType"`
-	ProfileState   string `json:"profileState"`
-	UUID           string `json:"uuid"`
-	ExpirationDate string `json:"expirationDate"`
-	BundleID       string `json:"bundleId"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	ProfileType    string   `json:"profileType"`
+	ProfileState   string   `json:"profileState"`
+	UUID           string   `json:"uuid"`
+	ExpirationDate string   `json:"expirationDate"`
+	BundleID       string   `json:"bundleId"`
+	ProfileContent string   `json:"profileContent,omitempty"`
+	CertificateIDs []string `json:"certificateIds,omitempty"`
+	DeviceIDs      []string `json:"deviceIds,omitempty"`
 }
 
 type mockDevice struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	UDID     string `json:"udid"`
-	Platform string `json:"platform"`
-	Status   string `json:"status"`
-	Model    string `json:"model"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	UDID        string `json:"udid"`
+	Platform    string `json:"platform"`
+	Status      string `json:"status"`
+	DeviceClass string `json:"deviceClass,omitempty"`
+	Model       string `json:"model"`
 }
 
 type mockASC struct {
@@ -321,6 +346,7 @@ func ensureStateMaps(st *mockASCState) {
 	if st.CloudKitSchemas == nil {
 		st.CloudKitSchemas = make(map[string]*mockCloudKitSchema)
 	}
+	ensureOfficialExtStateMaps(st)
 }
 
 func loadMockState(path string) (mockASCState, error) {
@@ -365,6 +391,13 @@ var bareBoolFlags = map[string]bool{
 	"locked":                    true,
 	"allow-deletions":           true,
 	"fail-on-breaking":          true,
+	"generate-csr":              true,
+	"force":                     true,
+	"all-apps":                  true,
+	"all-none":                  true,
+	"all-territories":           true,
+	"free":                      true,
+	"family-sharable":           true,
 }
 
 var hybridBoolOrValueFlags = map[string]bool{
@@ -469,11 +502,31 @@ func dispatchMockASC(st *mockASCState, args []string) (int, bool) {
 	case "webhooks":
 		return handleMockWebhooks(st, args[1:])
 	case "certificates":
-		return handleMockCertificates(st, args[1:]), false
+		return handleMockCertificates(st, args[1:])
 	case "profiles":
-		return handleMockProfiles(st, args[1:]), false
+		return handleMockProfiles(st, args[1:])
 	case "devices":
-		return handleMockDevices(st, args[1:]), false
+		return handleMockDevices(st, args[1:])
+	case "merchant-ids":
+		return handleMockMerchantIDs(st, args[1:])
+	case "pass-type-ids":
+		return handleMockPassTypeIDs(st, args[1:])
+	case "users":
+		return handleMockUsers(st, args[1:])
+	case "age-rating":
+		return handleMockAgeRating(st, args[1:])
+	case "categories":
+		return handleMockCategories(st, args[1:])
+	case "eula":
+		return handleMockEULA(st, args[1:])
+	case "accessibility":
+		return handleMockAccessibility(st, args[1:])
+	case "pricing":
+		return handleMockPricing(st, args[1:])
+	case "subscriptions":
+		return handleMockSubscriptions(st, args[1:])
+	case "iap":
+		return handleMockIAP(st, args[1:])
 	default:
 		return emitError("unknown mock asc command: " + strings.Join(args, " ")), false
 	}
@@ -1288,6 +1341,12 @@ func handleMockTestFlight(st *mockASCState, args []string) (int, bool) {
 		return handleMockBetaGroups(st, args[1:])
 	case "app-localizations":
 		return handleMockBetaLocalizations(st, args[1:])
+	case "testers":
+		return handleMockBetaTesters(st, args[1:])
+	case "review":
+		return handleMockBetaAppReviewDetails(st, args[1:])
+	case "agreements":
+		return handleMockBetaLicenseAgreements(st, args[1:])
 	default:
 		return emitError("unknown testflight subcommand: " + args[0]), false
 	}
@@ -1459,6 +1518,9 @@ func handleMockApps(st *mockASCState, args []string) (int, bool) {
 	if args[0] == "info" {
 		return handleMockAppsInfo(st, args[1:])
 	}
+	if args[0] == "subscription-grace-period" {
+		return handleMockAppsSubscriptionGracePeriod(st, args[1:]), false
+	}
 	flags := parseMockFlags(args[1:])
 	switch args[0] {
 	case "view":
@@ -1500,6 +1562,9 @@ func handleMockApps(st *mockASCState, args []string) (int, bool) {
 func handleMockAppsInfo(st *mockASCState, args []string) (int, bool) {
 	if len(args) == 0 {
 		return emitError("missing apps info subcommand"), false
+	}
+	if args[0] == "relationships" {
+		return handleMockAppsInfoRelationships(st, args[1:]), false
 	}
 	flags := parseMockFlags(args[1:])
 	appID := flags.vals["app"]
@@ -1624,79 +1689,4 @@ func handleMockWebhooks(st *mockASCState, args []string) (int, bool) {
 	default:
 		return emitError("unknown webhooks subcommand: " + args[0]), false
 	}
-}
-
-func handleMockCertificates(st *mockASCState, args []string) int {
-	if len(args) == 0 || args[0] != "list" {
-		return emitError("unknown certificates subcommand")
-	}
-	flags := parseMockFlags(args[1:])
-	typeFilter := flags.vals["certificate-type"]
-	items := make([]map[string]any, 0, len(st.Certificates))
-	for _, cert := range st.Certificates {
-		if typeFilter != "" && cert.CertificateType != typeFilter {
-			continue
-		}
-		items = append(items, map[string]any{
-			"id": cert.ID,
-			"attributes": map[string]any{
-				"name":            cert.Name,
-				"certificateType": cert.CertificateType,
-				"serialNumber":    cert.SerialNumber,
-				"expirationDate":  cert.ExpirationDate,
-				"displayName":     cert.DisplayName,
-			},
-		})
-	}
-	return emitJSON(map[string]any{"data": items})
-}
-
-func handleMockProfiles(st *mockASCState, args []string) int {
-	if len(args) == 0 || args[0] != "list" {
-		return emitError("unknown profiles subcommand")
-	}
-	flags := parseMockFlags(args[1:])
-	typeFilter := flags.vals["profile-type"]
-	items := make([]map[string]any, 0, len(st.Profiles))
-	for _, p := range st.Profiles {
-		if typeFilter != "" && p.ProfileType != typeFilter {
-			continue
-		}
-		items = append(items, map[string]any{
-			"id": p.ID,
-			"attributes": map[string]any{
-				"name":           p.Name,
-				"profileType":    p.ProfileType,
-				"profileState":   p.ProfileState,
-				"uuid":           p.UUID,
-				"expirationDate": p.ExpirationDate,
-			},
-			"relationships": map[string]any{
-				"bundleId": map[string]any{
-					"data": map[string]string{"id": p.BundleID},
-				},
-			},
-		})
-	}
-	return emitJSON(map[string]any{"data": items})
-}
-
-func handleMockDevices(st *mockASCState, args []string) int {
-	if len(args) == 0 || args[0] != "list" {
-		return emitError("unknown devices subcommand")
-	}
-	items := make([]map[string]any, 0, len(st.Devices))
-	for _, dev := range st.Devices {
-		items = append(items, map[string]any{
-			"id": dev.ID,
-			"attributes": map[string]any{
-				"name":     dev.Name,
-				"udid":     dev.UDID,
-				"platform": dev.Platform,
-				"status":   dev.Status,
-				"model":    dev.Model,
-			},
-		})
-	}
-	return emitJSON(map[string]any{"data": items})
 }
