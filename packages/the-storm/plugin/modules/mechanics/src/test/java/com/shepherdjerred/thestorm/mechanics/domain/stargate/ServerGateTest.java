@@ -112,7 +112,7 @@ final class ServerGateTest {
     assertThat(gate.allowPreservedPortal()).isTrue();
     assertThat(gate.destinations())
         .extracting(ServerGate.Destination::label)
-        .containsExactly("2026", "2015", "2016", "Skylands", "Creative");
+        .containsExactly("Frontier", "Hearthland", "Farreach", "Skylands", "Creative");
   }
 
   @Test

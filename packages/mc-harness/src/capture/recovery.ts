@@ -190,11 +190,10 @@ async function restorePlayer(driver: Driver, run: CaptureRun): Promise<void> {
     const modulesMatch = Object.entries(checkpoint.moduleState).every(
       ([key, value]) => verified.moduleState[key] === value,
     );
-    if (
-      verified.inventory !== checkpoint.inventory ||
-      verified.gameMode !== checkpoint.gameMode
-    )
-      throw new Error("Player restoration differs from checkpoint");
+    if (verified.inventory !== checkpoint.inventory)
+      throw new Error("Player restoration differs from checkpoint: inventory");
+    if (verified.gameMode !== checkpoint.gameMode)
+      throw new Error("Player restoration differs from checkpoint: game mode");
     if (modulesMatch) return;
     await Bun.sleep(100);
   }

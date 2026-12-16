@@ -9,14 +9,14 @@ Use the top bar to switch worlds, search for online players, towns, creative plo
 
 Each [world](/survival/worlds/) has its own map:
 
-| Map               | World                                               |
-| ----------------- | --------------------------------------------------- |
-| 2026 Map          | Frontier, the main survival world (the default map) |
-| 2015 Map (/spawn) | Spawn, the restored Main Map 1                      |
-| 2016 Map          | The restored Main Map 2                             |
-| Skylands          | Floating islands                                    |
-| Creative          | The creative plot world                             |
-| Nether, The End   | The survival Nether and End                         |
+| Map                 | World                                     |
+| ------------------- | ----------------------------------------- |
+| Frontier            | The main survival world (the default map) |
+| Hearthland (/spawn) | Spawn and the restored 2015 world         |
+| Farreach            | The restored 2016 world                   |
+| Skylands            | Floating islands                          |
+| Creative            | The creative plot world                   |
+| Nether, The End     | The survival Nether and End               |
 
 A red line marks each world's border; turn it off under **World border** in the
 **Layers** panel. Minigame arenas are not on the map.
