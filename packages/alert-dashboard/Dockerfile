@@ -82,13 +82,15 @@ COPY --from=build --exclude=node_modules /app/packages/alert-dashboard /app/pack
 # the source here those symlinks dangle in the runtime image. The traces module
 # reads the LLM archive index through llm-observability, which in turn imports
 # llm-models and s3-signed-request from source.
-# Hub's Brim module uses Flags authentication, which imports console-server.
+# Hub's Brim module uses Flags authentication, which imports console-server, and
+# federated search routes import shared schemas from console-client.
 # Prisma loads packages/incidents/prisma.config.ts with that package's
 # tsconfig, which extends the root base config; `prisma migrate deploy` in the
 # init container needs it too.
 COPY --parents \
   tsconfig.base.json \
   packages/agent-identity \
+  packages/console-client \
   packages/console-server \
   packages/bugsink-config \
   packages/loaded \
