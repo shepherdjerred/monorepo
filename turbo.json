@@ -501,6 +501,7 @@
         "@shepherdjerred/feeds#generate",
         "@shepherdjerred/golink#generate",
         "@shepherdjerred/incidents#generate",
+        "@shepherdjerred/mail#generate",
         "@shepherdjerred/oxlint-config#build",
         "@shepherdjerred/security#generate",
         "@shepherdjerred/test-engine#generate",

@@ -37,14 +37,15 @@ export const adminRouter = router({
     list: publicProcedure
       .input(AdminMessagesInputSchema)
       .output(AdminMessagesResponseSchema)
-      .query(({ ctx, input }) =>
-        ctx.admin.store.listMessages(listFilter(input)),
+      .query(
+        async ({ ctx, input }) =>
+          await ctx.admin.store.listMessages(listFilter(input)),
       ),
     get: publicProcedure
       .input(MessageIdInputSchema)
       .output(AdminMessageDetailSchema)
-      .query(({ ctx, input }) => {
-        const detail = ctx.admin.store.getMessageDetail(input.id);
+      .query(async ({ ctx, input }) => {
+        const detail = await ctx.admin.store.getMessageDetail(input.id);
         if (detail === null) {
           throw new TRPCError({
             code: "NOT_FOUND",
@@ -56,8 +57,8 @@ export const adminRouter = router({
     retry: publicProcedure
       .input(MessageIdInputSchema)
       .output(AdminRetryResponseSchema)
-      .mutation(({ ctx, input }) => {
-        const outcome = retryAdminMessage(ctx.admin, input.id);
+      .mutation(async ({ ctx, input }) => {
+        const outcome = await retryAdminMessage(ctx.admin, input.id);
         switch (outcome.kind) {
           case "ok": {
             return outcome.response;

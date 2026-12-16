@@ -33,7 +33,7 @@ FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded ./
-RUN cd packages/mail && bun run build
+RUN cd packages/mail && bun run generate && bun run build
 
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
@@ -47,20 +47,35 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/mail /app/packages/mail
-COPY --parents packages/console-server packages/bugsink-config packages/feature-flags packages/ops-model ./
+COPY --parents tsconfig.base.json packages/console-server packages/bugsink-config packages/feature-flags packages/ops-model ./
+# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
+RUN cd packages/mail && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
+ && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/mail
 ARG VERSION=dev
 ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
+# The Prisma CLI runs at container start (migrations); keep its update-check
+# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
+ENV CHECKPOINT_DISABLE=1
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7370 7371 25
 USER 1000:1000
 CMD ["bun", "src/index.ts"]
 
 FROM runtime AS smoke
+# The smoke migrates a throwaway PostgreSQL, runs the verified SQLite cutover
+# import, and serves from PostgreSQL. The database server is installed only
+# here; the `image` stage inherits from `runtime`.
+USER 0
+# Unpinned on purpose: Debian drops superseded point releases from the archive.
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
+USER 1000:1000
 COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
 ARG SMOKE_TARGET=mail
 ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN bunx --no-install prisma --version && \
+    bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image

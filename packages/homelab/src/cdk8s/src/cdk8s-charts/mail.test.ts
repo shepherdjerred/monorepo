@@ -4,6 +4,7 @@ import { parseAllDocuments } from "yaml";
 import { z } from "zod";
 import { applyApplicationReleasePolicy } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import { createMailChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mail.ts";
+import { buildPostgresUrlExpr } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { createPrometheusApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus.ts";
 import {
@@ -42,6 +43,136 @@ function renderActiveMailByKind() {
   };
 }
 
+const EnvVarSchema = z.looseObject({
+  name: z.string(),
+  value: z.string().optional(),
+  valueFrom: z
+    .looseObject({
+      secretKeyRef: z.looseObject({ name: z.string() }).optional(),
+    })
+    .optional(),
+});
+
+const VolumeMountSchema = z.object({
+  mountPath: z.string(),
+  readOnly: z.boolean().optional(),
+});
+
+const MailDeploymentSpecSchema = z.object({
+  strategy: z.object({ type: z.string() }),
+  template: z.object({
+    spec: z.object({
+      automountServiceAccountToken: z.boolean(),
+      securityContext: z.object({ fsGroup: z.number() }),
+      initContainers: z.array(
+        z.looseObject({
+          name: z.string(),
+          command: z.array(z.string()).optional(),
+          env: z.array(EnvVarSchema),
+          volumeMounts: z.array(VolumeMountSchema),
+        }),
+      ),
+      containers: z.array(
+        z.looseObject({
+          name: z.string(),
+          env: z.array(EnvVarSchema),
+          ports: z.array(
+            z.object({ name: z.string(), containerPort: z.number() }),
+          ),
+          volumeMounts: z.array(VolumeMountSchema),
+        }),
+      ),
+    }),
+  }),
+});
+
+describe("createMailChart PostgreSQL and cutover wiring", () => {
+  beforeEach(() => {
+    resetProbeRegistry();
+  });
+
+  it("provisions 32Gi mail-postgresql, migrates and imports read-only mail-data before start, and removes MAIL_DATABASE_PATH", () => {
+    const rendered = renderActiveMailByKind();
+
+    expect(rendered.one("postgresql", "mail-postgresql")?.spec).toMatchObject({
+      numberOfInstances: 1,
+      postgresql: { version: "18" },
+      volume: { size: "32Gi", storageClass: "zfs-ssd-lz4" },
+      databases: { mail_db: "mail" },
+    });
+    expect(rendered.one("NetworkPolicy", "mail-pg-netpol")).toBeDefined();
+
+    // Existing SQLite PVC is preserved until step-2 cleanup after live cutover + backup.
+    expect(
+      rendered.one("PersistentVolumeClaim", "mail-data")?.spec,
+    ).toMatchObject({
+      resources: { requests: { storage: "2Gi" } },
+    });
+
+    const podSpec = MailDeploymentSpecSchema.parse(
+      rendered.one("Deployment")?.spec,
+    );
+    expect(podSpec.strategy.type).toBe("Recreate");
+    expect(
+      podSpec.template.spec.initContainers.map((container) => container.name),
+    ).toEqual(["prisma-migrate", "sqlite-import"]);
+    expect(podSpec.template.spec.initContainers[0]?.command).toEqual([
+      "bunx",
+      "--no-install",
+      "prisma",
+      "migrate",
+      "deploy",
+    ]);
+    expect(podSpec.template.spec.initContainers[1]?.command).toEqual([
+      "bun",
+      "src/migration/import-sqlite.ts",
+      "--from",
+      "/var/lib/mail/mail.sqlite",
+      "--cutover",
+    ]);
+    expect(podSpec.template.spec.initContainers[1]?.volumeMounts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          mountPath: "/var/lib/mail",
+          readOnly: true,
+        }),
+      ]),
+    );
+
+    const credentials =
+      "mail.mail-postgresql.credentials.postgresql.acid.zalan.do";
+    for (const container of [
+      ...podSpec.template.spec.initContainers,
+      ...podSpec.template.spec.containers,
+    ]) {
+      const envNames = container.env.map((entry) => entry.name);
+      expect(envNames.indexOf("DB_USER")).toBeGreaterThanOrEqual(0);
+      expect(envNames.indexOf("DB_PASSWORD")).toBeLessThan(
+        envNames.indexOf("DATABASE_URL"),
+      );
+      expect(
+        container.env.find((entry) => entry.name === "DATABASE_URL")?.value,
+      ).toBe(buildPostgresUrlExpr("mail-postgresql:5432", "mail_db"));
+      for (const key of ["DB_USER", "DB_PASSWORD"]) {
+        expect(
+          container.env.find((entry) => entry.name === key)?.valueFrom
+            ?.secretKeyRef,
+        ).toMatchObject({ name: credentials });
+      }
+    }
+
+    const mailContainer = podSpec.template.spec.containers[0];
+    expect(
+      mailContainer?.env.some((entry) => entry.name === "MAIL_DATABASE_PATH"),
+    ).toBe(false);
+    expect(
+      mailContainer?.volumeMounts.some(
+        (mount) => mount.mountPath === "/var/lib/mail",
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("createMailChart", () => {
   beforeEach(() => {
     resetProbeRegistry();
@@ -57,7 +188,7 @@ describe("createMailChart", () => {
     ]);
   });
 
-  it("renders SQLite volume, 1Password credentials, STARTTLS leaf certificate, ports, caller ingress, and Fastmail :587 egress", () => {
+  it("renders 1Password credentials, STARTTLS leaf certificate, ports, caller ingress, and Fastmail :587 + Postgres :5432 egress", () => {
     const rendered = renderActiveMailByKind();
 
     expect(rendered.one("OnePasswordItem")?.spec).toEqual({
@@ -74,39 +205,14 @@ describe("createMailChart", () => {
       privateKey: { rotationPolicy: "Always" },
     });
 
-    expect(rendered.one("PersistentVolumeClaim")?.spec).toMatchObject({
-      resources: { requests: { storage: "2Gi" } },
-    });
-
-    const podSpec = z
-      .object({
-        strategy: z.object({ type: z.string() }),
-        template: z.object({
-          spec: z.object({
-            automountServiceAccountToken: z.boolean(),
-            securityContext: z.object({ fsGroup: z.number() }),
-            containers: z.array(
-              z.object({
-                name: z.string(),
-                ports: z.array(
-                  z.object({ name: z.string(), containerPort: z.number() }),
-                ),
-                volumeMounts: z.array(
-                  z.object({
-                    mountPath: z.string(),
-                    readOnly: z.boolean().optional(),
-                  }),
-                ),
-              }),
-            ),
-          }),
-        }),
-      })
-      .parse(rendered.one("Deployment")?.spec);
+    const podSpec = MailDeploymentSpecSchema.parse(
+      rendered.one("Deployment")?.spec,
+    );
 
     expect(podSpec.strategy.type).toBe("Recreate");
     expect(podSpec.template.spec.automountServiceAccountToken).toBe(false);
     expect(podSpec.template.spec.securityContext.fsGroup).toBe(1000);
+
     const mailContainer = podSpec.template.spec.containers[0];
     expect(mailContainer?.name).toBe("mail");
     expect(mailContainer?.ports).toEqual(
@@ -118,7 +224,6 @@ describe("createMailChart", () => {
     );
     expect(mailContainer?.volumeMounts).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ mountPath: "/var/lib/mail" }),
         expect.objectContaining({
           mountPath: MAIL_SMTP_TLS_MOUNT_PATH,
           readOnly: true,
@@ -240,6 +345,18 @@ describe("createMailChart", () => {
         },
       ]),
       egress: expect.arrayContaining([
+        {
+          to: [
+            {
+              podSelector: {
+                matchLabels: {
+                  "cluster-name": "mail-postgresql",
+                },
+              },
+            },
+          ],
+          ports: [{ port: 5432, protocol: "TCP" }],
+        },
         {
           to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
           ports: [{ port: 587, protocol: "TCP" }],

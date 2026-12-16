@@ -90,14 +90,17 @@ export const apiRouter = router({
     receipt: callerProcedure
       .input(MessageIdInputSchema)
       .output(MessageReceiptResponseSchema)
-      .query(({ ctx, input }) => {
+      .query(async ({ ctx, input }) => {
         const caller = callerOf(ctx.api, ctx.machine.id);
         ctx.api.metrics?.apiRequestsTotal.inc({
           surface: "trpc",
           operation: "receipt",
           client_id: caller.clientId,
         });
-        const receipt = ctx.api.store.getReceipt(caller.clientId, input.id);
+        const receipt = await ctx.api.store.getReceipt(
+          caller.clientId,
+          input.id,
+        );
         if (receipt === null) {
           throw new TRPCError({
             code: "NOT_FOUND",
