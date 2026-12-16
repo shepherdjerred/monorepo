@@ -15,7 +15,7 @@ export const StoredPlatformChangesSchema = z
   .object({
     root: z.boolean(),
     rootArtifacts: z.record(IdentifierSchema, IdentifierSchema),
-    tofuStacks: z.array(StoredTofuStackSchema).max(18),
+    tofuStacks: z.array(StoredTofuStackSchema).max(32),
     sites: z
       .array(
         z
@@ -46,7 +46,7 @@ export const StoredPlatformChangesSchema = z
       });
   });
 export const PlatformChangesSchema = StoredPlatformChangesSchema.safeExtend({
-  tofuStacks: z.array(TofuStackSchema).max(18),
+  tofuStacks: z.array(TofuStackSchema).max(32),
 });
 const Https = z
   .url()

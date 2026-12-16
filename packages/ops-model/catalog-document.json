@@ -3473,22 +3473,6 @@
       "configurationRevisionId": "tofu-anthropic-federation/prod/3"
     },
     {
-      "id": "tofu-apple/prod",
-      "role": "durable",
-      "approvalPolicy": "none",
-      "automatic": false,
-      "recipeRevisionId": "tofu-apple/prod/1",
-      "configurationRevisionId": "tofu-apple/prod/1"
-    },
-    {
-      "id": "tofu-apple-portal/prod",
-      "role": "durable",
-      "approvalPolicy": "none",
-      "automatic": false,
-      "recipeRevisionId": "tofu-apple-portal/prod/1",
-      "configurationRevisionId": "tofu-apple-portal/prod/1"
-    },
-    {
       "id": "tofu-argocd/prod",
       "role": "durable",
       "approvalPolicy": "none",
