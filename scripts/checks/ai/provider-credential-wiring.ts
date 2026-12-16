@@ -9,12 +9,27 @@ const TEMPORAL_OPENAI_CREDENTIAL_LINES: Readonly<Record<string, string>> = {
     "OPENAI_API_KEY: openAiWorkloadKey(workload),",
 };
 
-// These lines pin the federation audience and reconcile OpenAI key scopes.
-const PROVIDER_ADMIN_ENDPOINT_LINES: Readonly<Record<string, string>> = {
-  "packages/homelab-cdktn/src/stacks/anthropic-federation.ts":
+// These lines pin the federation audience, exchange the admin federation JWT,
+// probe Anthropic spend-limit capability read-only, and reconcile OpenAI key scopes.
+const PROVIDER_ADMIN_ENDPOINT_LINES: Readonly<
+  Record<string, readonly string[]>
+> = {
+  "packages/homelab-cdktn/src/stacks/anthropic-federation.ts": [
     'audience: "https://api.anthropic.com",',
-  "packages/homelab/scripts/tofu/openai-key-scopes.ts":
+  ],
+  "packages/homelab/src/delivery-platform-grants.ts": [
+    'export const ANTHROPIC_FEDERATION_AUDIENCE = "https://api.anthropic.com";',
+  ],
+  "packages/homelab/scripts/tofu/anthropic-federation-auth.ts": [
+    'const TOKEN_ENDPOINT = "https://api.anthropic.com/v1/oauth/token";',
+  ],
+  "packages/homelab/scripts/tofu/anthropic-spend-limit-probe.ts": [
+    '"https://api.anthropic.com/v1/organizations/workspaces";',
+    '"https://api.anthropic.com/v1/organizations/spend_limits";',
+  ],
+  "packages/homelab/scripts/tofu/openai-key-scopes.ts": [
     "const url = `https://api.openai.com/v1/organization/projects/${key.project_id}/api_keys/${key.api_key_id}`;",
+  ],
 };
 
 export function isProviderCredentialWiringLine(
@@ -28,5 +43,7 @@ export function isProviderAdminEndpointLine(
   filePath: string,
   source: string,
 ): boolean {
-  return PROVIDER_ADMIN_ENDPOINT_LINES[filePath] === source.trim();
+  return (
+    PROVIDER_ADMIN_ENDPOINT_LINES[filePath]?.includes(source.trim()) ?? false
+  );
 }

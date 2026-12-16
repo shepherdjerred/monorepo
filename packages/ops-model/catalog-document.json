@@ -3927,7 +3927,7 @@
       "role": "durable",
       "lifecycle": "active",
       "approvalPolicy": "none",
-      "automatic": false,
+      "automatic": true,
       "recipeRevisionId": "tofu-anthropic-federation/prod/2",
       "configurationRevisionId": "tofu-anthropic-federation/prod/3"
     },
