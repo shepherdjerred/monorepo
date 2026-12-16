@@ -148,6 +148,7 @@ describe("CI step pod network boundary", () => {
   it("pairs exact real generator archive/publication Pod labels with both sides of Delivery HTTP access", async () => {
     const consumers = await emittedApiConsumers();
     expect(consumers.map((consumer) => consumer.key).toSorted()).toEqual([
+      "catalog-reconcile",
       "ci-images-register",
       "delivery-publish",
       "helm-push",

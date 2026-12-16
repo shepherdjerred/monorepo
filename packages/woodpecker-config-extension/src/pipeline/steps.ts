@@ -20,7 +20,10 @@ import {
 import { playwrightSteps } from "#src/pipeline/lanes/playwright.ts";
 import { artifactPublicationSteps } from "#src/pipeline/lanes/artifacts.ts";
 import { ciImageSteps } from "#src/pipeline/lanes/ci-images.ts";
-import { deliveryPublicationSteps } from "#src/pipeline/lanes/delivery.ts";
+import {
+  catalogReconcileSteps,
+  deliveryPublicationSteps,
+} from "#src/pipeline/lanes/delivery.ts";
 import { scoutSteps } from "#src/pipeline/lanes/scout.ts";
 import { siteSteps } from "#src/pipeline/lanes/sites.ts";
 import { observabilityE2eSteps } from "#src/pipeline/lanes/observability-e2e.ts";
@@ -207,6 +210,7 @@ export function buildPipelineSteps({
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
     ...playwrightSteps(images, changedBase),
+    ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
     ...deliveryPublicationSteps(images, deliveryPublication, true),
     ...ciImageSteps(images),

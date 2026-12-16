@@ -273,7 +273,15 @@ function ServiceGrid({
 
   return (
     <>
-      <PageHeading title="Services" />
+      <PageHeading title="Services">
+        <RouterLink
+          className="ui-btn"
+          data-variant="primary"
+          href="/services/new"
+        >
+          New service
+        </RouterLink>
+      </PageHeading>
       <div className="services-toolbar">
         <SearchField
           id={searchId}

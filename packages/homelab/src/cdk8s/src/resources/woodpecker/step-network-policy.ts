@@ -11,6 +11,7 @@ import { CI_STEP_POD_LABEL } from "./pod-labels.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export const DELIVERY_CI_API_STEPS = [
+  "catalog-reconcile",
   "images",
   "ci-images-register",
   "helm-push",

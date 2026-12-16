@@ -333,6 +333,7 @@ describe("Delivery infrastructure", () => {
         key: "ci.sjer.red/step-key",
         operator: "In",
         values: [
+          "catalog-reconcile",
           "images",
           "ci-images-register",
           "helm-push",
@@ -543,7 +544,7 @@ describe("Delivery execution and service bootstrap", () => {
         .every((port) => port.port === 7353),
     ).toBe(true);
     expect(JSON.stringify(spec.ingress)).toContain(
-      '"values":["images","ci-images-register","helm-push","delivery-publish","scout-site-archives"]',
+      '"values":["catalog-reconcile","images","ci-images-register","helm-push","delivery-publish","scout-site-archives"]',
     );
     expect(JSON.stringify(spec.ingress)).toContain(
       '"kubernetes.io/metadata.name":"woodpecker-ci"',

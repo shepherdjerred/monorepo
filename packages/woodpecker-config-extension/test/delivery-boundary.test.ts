@@ -102,6 +102,26 @@ test("static, Scout and OpenTofu producers always publish immutable archives, in
   ).toContain("publish-scout-site-archives.ts");
 });
 
+test("catalog-reconcile runs after verify before artifact publication with publisher token only", () => {
+  const graph = steps();
+  const reconcile = graph.find((step) => step.key === "catalog-reconcile");
+  expect(reconcile?.defaultBranchOnly).toBe(true);
+  expect(reconcile?.dependsOn).toEqual(["verify"]);
+  expect(reconcile?.environment?.["DELIVERY_URL"]).toBe(
+    "http://delivery.delivery.svc.cluster.local:7353",
+  );
+  expect(reconcile?.commands).toContain(
+    "bun --no-install scripts/ci/reconcile-delivery-catalog.ts",
+  );
+  expect(reconcile?.secrets).toEqual([
+    {
+      secret: "ci-delivery-credentials",
+      key: "DELIVERY_PUBLISHER_TOKEN",
+      env: "DELIVERY_API_TOKEN",
+    },
+  ]);
+});
+
 test("artifact publication preserves build gates and has no deployment-acceptance dependency", () => {
   const graph = steps();
   const imageProducer = graph.find((step) => step.key === "images");
@@ -122,9 +142,11 @@ test("artifact publication preserves build gates and has no deployment-acceptanc
   ]);
   expect(graph.find((step) => step.key === "images")?.dependsOn).toEqual([
     "verify",
+    "catalog-reconcile",
   ]);
   const charts = graph.find((step) => step.key === "helm-push");
   expect(charts?.dependsOn).toEqual([
+    "catalog-reconcile",
     "images",
     "ci-base-refresh",
     "ci-playwright-refresh",
@@ -137,6 +159,7 @@ test("artifact publication preserves build gates and has no deployment-acceptanc
   expect(publication?.dependsOn).toEqual(
     expect.arrayContaining([
       "verify",
+      "catalog-reconcile",
       "images",
       "helm-push",
       "sites",
@@ -284,6 +307,7 @@ test("PR verification cannot select any artifact publisher", () => {
     changedFiles: [],
   });
   for (const key of [
+    "catalog-reconcile",
     "images",
     "helm-push",
     "sites",

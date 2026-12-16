@@ -12,6 +12,35 @@ import {
   DOCKERHUB_READ_LOGIN,
 } from "#src/pipeline/lanes/registry.ts";
 
+/** Reconciles main's committed catalog into Delivery before artifact publication. */
+export function catalogReconcileSteps(images: CiImages): CiStep[] {
+  return [
+    {
+      key: "catalog-reconcile",
+      label: "reconcile Delivery catalog",
+      image: images.base,
+      commands: [
+        "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --production",
+        "bun --no-install scripts/ci/reconcile-delivery-catalog.ts",
+      ],
+      environment: {
+        DELIVERY_URL: "http://delivery.delivery.svc.cluster.local:7353",
+      },
+      dependsOn: ["verify"],
+      defaultBranchOnly: true,
+      timeoutMinutes: 5,
+      resources: LIGHT_TIER,
+      secrets: [
+        grant(
+          "ci-delivery-credentials",
+          "DELIVERY_PUBLISHER_TOKEN",
+          "DELIVERY_API_TOKEN",
+        ),
+      ],
+    },
+  ];
+}
+
 /** Registration does not wait for this pipeline's verdict; Temporal qualifies it. */
 export function deliveryPublicationSteps(
   images: CiImages,
@@ -34,6 +63,7 @@ export function deliveryPublicationSteps(
       },
       dependsOn: [
         "verify",
+        "catalog-reconcile",
         "images",
         "helm-push",
         "tofu-archives",

@@ -5,6 +5,7 @@ import { worstSeverity } from "@shepherdjerred/ops-model/severity.ts";
 import { useQuery } from "@tanstack/react-query";
 import { RouterLink } from "@shepherdjerred/console-client";
 
+import { DeliveryReadinessPanel } from "./service-views/delivery-readiness-panel.tsx";
 import { OpsApiError, serviceQuery } from "./ops-api.ts";
 import {
   ChangeTimeline,
@@ -121,6 +122,7 @@ function ServiceBody({
               showService={false}
             />
           </Section>
+          <DeliveryReadinessPanel detail={detail} />
           <Facts detail={detail} />
         </div>
         <Section title="What changed">
