@@ -10,47 +10,15 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { PlayIcon } from "lucide-react";
 import { useState } from "react";
-import { z } from "zod";
 
 import { themeStore } from "#client/theme.ts";
+import { trpcClient, useTRPC } from "#client/trpc.ts";
+import type { InvestigateLogsResponse } from "#shared/investigate-schema";
 
 export type MetricPreset = "cpu" | "memory" | "restarts" | "errors";
 
-const MetricsResponseSchema = z.object({
-  query: z.string(),
-  fromMs: z.number(),
-  toMs: z.number(),
-  stepSeconds: z.number(),
-  series: z.array(
-    z.object({
-      name: z.string(),
-      points: z.array(z.tuple([z.number(), z.number().nullable()])),
-    }),
-  ),
-  grafanaExploreUrl: z.string(),
-});
-
-const LogsResponseSchema = z.object({
-  query: z.string(),
-  fromMs: z.number(),
-  toMs: z.number(),
-  entries: z.array(
-    z.object({
-      id: z.string(),
-      timestampMs: z.number(),
-      severity: z.enum(["error", "warning", "info", "ok", "unknown"]),
-      levelLabel: z.string().optional(),
-      service: z.string().optional(),
-      message: z.string(),
-      labels: z.record(z.string(), z.string()).optional(),
-      fields: z.record(z.string(), z.unknown()).optional(),
-    }),
-  ),
-  grafanaExploreUrl: z.string(),
-});
-
 function toLogEntries(
-  raw: z.infer<typeof LogsResponseSchema>["entries"],
+  raw: InvestigateLogsResponse["entries"],
 ): readonly LogEntry[] {
   return raw.map((entry) => ({
     id: entry.id,
@@ -91,43 +59,27 @@ export function InvestigateMetricsTab({
   readonly onRangeSelect: (range: MetricChartRange) => void;
   readonly onResolvedQuery: (query: string) => void;
 }): React.JSX.Element {
+  const trpc = useTRPC();
+  const trimmedProm = submittedProm.trim();
+  const metricsInput = {
+    fromMs: range.fromMs,
+    toMs: range.toMs,
+    preset,
+    ...(trimmedProm === "" ? {} : { query: trimmedProm }),
+    ...(serviceId !== undefined && serviceId !== ""
+      ? { service: serviceId }
+      : {}),
+    ...(namespace !== undefined && namespace !== "" ? { namespace } : {}),
+  };
   const metricsQuery = useQuery({
-    queryKey: [
-      "investigate-metrics",
-      serviceId ?? "",
-      namespace ?? "",
-      preset,
-      submittedProm,
-      range.fromMs,
-      range.toMs,
-    ],
+    queryKey: trpc.investigate.metrics.queryKey(metricsInput),
     retry: false,
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({
-        fromMs: String(range.fromMs),
-        toMs: String(range.toMs),
-        preset,
+      const result = await trpcClient.investigate.metrics.query(metricsInput, {
+        signal,
       });
-      if (submittedProm.trim() !== "")
-        params.set("query", submittedProm.trim());
-      if (serviceId !== undefined && serviceId !== "") {
-        params.set("service", serviceId);
-      }
-      if (namespace !== undefined && namespace !== "") {
-        params.set("namespace", namespace);
-      }
-      const response = await globalThis.fetch(
-        `/api/v1/investigate/metrics?${params.toString()}`,
-        { headers: { accept: "application/json" }, signal },
-      );
-      if (!response.ok) {
-        throw new Error(
-          `Metrics query failed (HTTP ${String(response.status)})`,
-        );
-      }
-      const parsed = MetricsResponseSchema.parse(await response.json());
-      onResolvedQuery(parsed.query);
-      return parsed;
+      onResolvedQuery(result.query);
+      return result;
     },
   });
 
@@ -227,43 +179,31 @@ export function InvestigateLogsTab({
   readonly onSubmitLog: (value: string) => void;
   readonly onResolvedQuery: (query: string) => void;
 }): React.JSX.Element {
+  const trpc = useTRPC();
   const [logSearch, setLogSearch] = useState("");
+  const trimmedLog = submittedLog.trim();
+  const trimmedSearch = logSearch.trim();
 
+  const logsInput = {
+    fromMs: range.fromMs,
+    toMs: range.toMs,
+    limit: 200,
+    ...(trimmedLog === "" ? {} : { query: trimmedLog }),
+    ...(trimmedSearch === "" ? {} : { search: trimmedSearch }),
+    ...(serviceId !== undefined && serviceId !== ""
+      ? { service: serviceId }
+      : {}),
+    ...(namespace !== undefined && namespace !== "" ? { namespace } : {}),
+  };
   const logsQuery = useQuery({
-    queryKey: [
-      "investigate-logs",
-      serviceId ?? "",
-      namespace ?? "",
-      submittedLog,
-      logSearch,
-      range.fromMs,
-      range.toMs,
-    ],
+    queryKey: trpc.investigate.logs.queryKey(logsInput),
     retry: false,
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({
-        fromMs: String(range.fromMs),
-        toMs: String(range.toMs),
-        limit: "200",
+      const result = await trpcClient.investigate.logs.query(logsInput, {
+        signal,
       });
-      if (submittedLog.trim() !== "") params.set("query", submittedLog.trim());
-      if (logSearch.trim() !== "") params.set("search", logSearch.trim());
-      if (serviceId !== undefined && serviceId !== "") {
-        params.set("service", serviceId);
-      }
-      if (namespace !== undefined && namespace !== "") {
-        params.set("namespace", namespace);
-      }
-      const response = await globalThis.fetch(
-        `/api/v1/investigate/logs?${params.toString()}`,
-        { headers: { accept: "application/json" }, signal },
-      );
-      if (!response.ok) {
-        throw new Error(`Logs query failed (HTTP ${String(response.status)})`);
-      }
-      const parsed = LogsResponseSchema.parse(await response.json());
-      onResolvedQuery(parsed.query);
-      return parsed;
+      onResolvedQuery(result.query);
+      return result;
     },
   });
 

@@ -5,7 +5,6 @@ import { z } from "zod";
 
 export const MAX_RANGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_LOG_LINES = 500;
-export const MAX_TRACES = 100;
 
 const LokiStreamsPayloadSchema = z.object({
   data: LokiStreamsDataSchema,

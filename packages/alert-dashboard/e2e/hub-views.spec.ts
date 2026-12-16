@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
 
 import { opsFacetResponseSchema } from "#shared/ops-schema";
 import { readAnalyticsSitesSync } from "#test-fixtures/analytics-sites-registry";
@@ -8,6 +9,7 @@ import {
   expectPagesFitViewport,
   gotoLoadedPage,
   PHONE,
+  routeTrpcProcedure,
   violations,
 } from "./helpers.ts";
 
@@ -59,19 +61,19 @@ test("/renovate shows scan health, release-note evidence, and dependency history
 test("/renovate preserves saved summaries with unverified coverage", async ({
   page,
 }) => {
-  await page.route("**/api/v1/ops/facets/renovate", async (route) => {
-    const response = await route.fetch();
-    const facet = opsFacetResponseSchema("renovate").parse(
-      await response.json(),
-    );
-    const data = facet.data;
-    const hono = data?.enrichmentByCandidate?.["Hono"]?.[0];
-    if (data == null || hono?.delta === undefined) {
-      throw new Error("Missing Hono evidence");
-    }
-    await route.fulfill({
-      response,
-      json: {
+  await routeTrpcProcedure(
+    page,
+    "ops.facet",
+    async ({ fetchUpstream }) => {
+      const facet = opsFacetResponseSchema("renovate").parse(
+        await fetchUpstream(),
+      );
+      const data = facet.data;
+      const hono = data?.enrichmentByCandidate?.["Hono"]?.[0];
+      if (data == null || hono?.delta === undefined) {
+        throw new Error("Missing Hono evidence");
+      }
+      return {
         ...facet,
         data: {
           ...data,
@@ -85,9 +87,11 @@ test("/renovate preserves saved summaries with unverified coverage", async ({
             ],
           },
         },
-      },
-    });
-  });
+      };
+    },
+    (input) =>
+      z.object({ key: z.literal("renovate") }).safeParse(input).success,
+  );
 
   await page.goto("/renovate?expand=Hono");
   const drawer = page.getByRole("region", { name: "Release-note evidence" });

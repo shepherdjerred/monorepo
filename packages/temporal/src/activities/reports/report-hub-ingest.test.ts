@@ -162,19 +162,21 @@ describe("report Hub ingest", () => {
           auth: headers.get("Authorization"),
           count: batch.items.length,
         });
-        return Response.json({ ok: true });
+        return Response.json({
+          result: { data: { accepted: batch.items.length } },
+        });
       },
     });
 
     expect(result).toEqual({ pushed: 55 });
     expect(calls).toEqual([
       {
-        url: "https://hub.internal.test/internal/v1/reports/runs",
+        url: "https://hub.internal.test/trpc/reports.ingestRuns",
         auth: "Bearer secret-ingest-token",
         count: 50,
       },
       {
-        url: "https://hub.internal.test/internal/v1/reports/runs",
+        url: "https://hub.internal.test/trpc/reports.ingestRuns",
         auth: "Bearer secret-ingest-token",
         count: 5,
       },

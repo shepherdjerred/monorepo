@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 import { ciJobsFixture } from "./ci-jobs-fixture.ts";
-import { horizontalOverflow, PHONE } from "./helpers.ts";
+import {
+  horizontalOverflow,
+  parseTrpcRequestCalls,
+  PHONE,
+  routeTrpcProcedure,
+} from "./helpers.ts";
 
 const ROUTE = "/services/ci";
-const API = "**/api/v1/ops/ci";
 
 test("CI queue groups jobs and retains keyboard focus and filters across refresh", async ({
   page,
@@ -12,9 +16,9 @@ test("CI queue groups jobs and retains keyboard focus and filters across refresh
   const fixture = ciJobsFixture();
   let requests = 0;
   await page.clock.install();
-  await page.route(API, async (route) => {
+  await routeTrpcProcedure(page, "ci.get", () => {
     requests += 1;
-    await route.fulfill({ json: fixture });
+    return fixture;
   });
   await page.goto(ROUTE);
 
@@ -71,7 +75,7 @@ test("stale CI jobs remain readable on a phone and omit finish estimates", async
   fixture.stale = true;
   fixture.unavailableSources = ["admission"];
   await page.setViewportSize(PHONE);
-  await page.route(API, (route) => route.fulfill({ json: fixture }));
+  await routeTrpcProcedure(page, "ci.get", () => fixture);
   await page.goto(ROUTE);
   await expect(
     page.getByText("CI data is stale.", { exact: false }),
@@ -97,14 +101,16 @@ test("CI dashboard shows empty jobs and respects the off flag", async ({
   if (fixture.sample?.jobs == null) throw new Error("Expected job fixtures");
   fixture.sample.jobs.active = [];
   fixture.sample.jobs.recent = [];
-  await page.route(API, (route) => route.fulfill({ json: fixture }));
+  await routeTrpcProcedure(page, "ci.get", () => fixture);
   await page.goto(ROUTE);
   await expect(page.getByText("No active workflows reported.")).toBeVisible();
   await expect(page.getByText("No completed runs reported.")).toBeVisible();
 
   fixture.enabled = false;
   const response = page.waitForResponse((item) =>
-    item.url().endsWith("/api/v1/ops/ci"),
+    parseTrpcRequestCalls(item.url()).some(
+      (call) => call.procedure === "ci.get",
+    ),
   );
   await page.reload();
   await response;

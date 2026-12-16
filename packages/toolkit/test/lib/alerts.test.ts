@@ -14,6 +14,12 @@ function fetchInputToUrl(input: FetchInput): URL {
   return input instanceof URL ? input : new URL(input.url);
 }
 
+function trpcInput(url: URL): Record<string, unknown> {
+  const raw = url.searchParams.get("input");
+  if (raw === null) return {};
+  return z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+}
+
 function alert(index: number, lifecycleState: "open" | "resolved" = "open") {
   return {
     id: `alert_${index.toString(16).padStart(32, "0")}`,
@@ -41,7 +47,9 @@ function startMockServer(): { url: string; requests: URL[] } {
     port: 0,
     fetch(request) {
       requests.push(new URL(request.url));
-      return Response.json({ items: [], nextCursor: null });
+      return Response.json({
+        result: { data: { items: [], nextCursor: null } },
+      });
     },
   });
   activeServers.push(server);
@@ -55,13 +63,18 @@ function installPaginatedFetchMock(requestedUrls: URL[]): void {
     (input: FetchInput) => {
       const url = fetchInputToUrl(input);
       requestedUrls.push(url);
-      const secondPage = url.searchParams.has("cursor");
+      const parsedInput = trpcInput(url);
+      const secondPage = typeof parsedInput["cursor"] === "string";
       return Promise.resolve(
         Response.json({
-          items: secondPage
-            ? [alert(100, "resolved")]
-            : Array.from({ length: 100 }, (_, index) => alert(index)),
-          nextCursor: secondPage ? null : alert(99).id,
+          result: {
+            data: {
+              items: secondPage
+                ? [alert(100, "resolved")]
+                : Array.from({ length: 100 }, (_, index) => alert(index)),
+              nextCursor: secondPage ? null : alert(99).id,
+            },
+          },
         }),
       );
     },
@@ -84,12 +97,14 @@ afterEach(async () => {
 });
 
 describe("Alerts API endpoint", () => {
-  it("queries Hub on its hub hostname when ALERT_DASHBOARD_URL is unset", async () => {
+  it("queries Hub tRPC on its hub hostname when ALERT_DASHBOARD_URL is unset", async () => {
     const requestedUrls: URL[] = [];
     const fetchMock: typeof fetch = Object.assign(
       (input: FetchInput) => {
         requestedUrls.push(fetchInputToUrl(input));
-        return Promise.resolve(Response.json({ items: [], nextCursor: null }));
+        return Promise.resolve(
+          Response.json({ result: { data: { items: [], nextCursor: null } } }),
+        );
       },
       { preconnect: ORIGINAL_FETCH.preconnect },
     );
@@ -99,7 +114,7 @@ describe("Alerts API endpoint", () => {
     await listAlerts({});
 
     expect(requestedUrls[0]?.origin).toBe("https://hub.tailnet-1a49.ts.net");
-    expect(requestedUrls[0]?.pathname).toBe("/api/v1/alerts");
+    expect(requestedUrls[0]?.pathname).toBe("/trpc/alerts.list");
   });
 });
 
@@ -112,8 +127,8 @@ describe("Alerts API pagination", () => {
 
     expect(result).toHaveLength(101);
     expect(requestedUrls).toHaveLength(2);
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
-    expect(requestedUrls[1]?.searchParams.get("cursor")).toBe(alert(99).id);
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(100);
+    expect(trpcInput(requestedUrls[1]!)["cursor"]).toBe(alert(99).id);
   });
 
   it("supports limit=all for exhaustive pagination and strips lifecycleState=all", async () => {
@@ -124,8 +139,8 @@ describe("Alerts API pagination", () => {
 
     expect(result).toHaveLength(101);
     expect(requestedUrls).toHaveLength(2);
-    expect(requestedUrls[0]?.searchParams.has("lifecycleState")).toBe(false);
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
+    expect(trpcInput(requestedUrls[0]!)["lifecycleState"]).toBeUndefined();
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(100);
   });
 
   it("stops after one page when limit=100 is satisfied", async () => {
@@ -136,8 +151,8 @@ describe("Alerts API pagination", () => {
 
     expect(result).toHaveLength(100);
     expect(requestedUrls).toHaveLength(1);
-    expect(requestedUrls[0]?.searchParams.get("lifecycleState")).toBe("open");
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
+    expect(trpcInput(requestedUrls[0]!)["lifecycleState"]).toBe("open");
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(100);
   });
 });
 
@@ -159,8 +174,8 @@ describe("toolkit alerts list CLI defaults", () => {
     const { requestedUrls, logged } = await runAlertsListCli(["--json"]);
 
     expect(requestedUrls).toHaveLength(1);
-    expect(requestedUrls[0]?.searchParams.get("lifecycleState")).toBe("open");
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
+    expect(trpcInput(requestedUrls[0]!)["lifecycleState"]).toBe("open");
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(100);
     expect(logged).toHaveLength(1);
   });
 
@@ -174,8 +189,8 @@ describe("toolkit alerts list CLI defaults", () => {
     ]);
 
     expect(requestedUrls).toHaveLength(2);
-    expect(requestedUrls[0]?.searchParams.has("lifecycleState")).toBe(false);
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
+    expect(trpcInput(requestedUrls[0]!)["lifecycleState"]).toBeUndefined();
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(100);
     const printed = z.array(z.unknown()).parse(JSON.parse(logged[0] ?? "[]"));
     expect(printed).toHaveLength(101);
   });
@@ -190,16 +205,14 @@ describe("toolkit alerts list CLI defaults", () => {
     ]);
 
     expect(requestedUrls).toHaveLength(1);
-    expect(requestedUrls[0]?.searchParams.get("lifecycleState")).toBe(
-      "resolved",
-    );
-    expect(requestedUrls[0]?.searchParams.get("limit")).toBe("25");
+    expect(trpcInput(requestedUrls[0]!)["lifecycleState"]).toBe("resolved");
+    expect(trpcInput(requestedUrls[0]!)["limit"]).toBe(25);
     expect(logged).toHaveLength(1);
   });
 });
 
 describe("toolkit alerts CLI and client", () => {
-  test("forwards --scope and --suppression to /api/v1/alerts", async () => {
+  test("forwards --scope and --suppression to /trpc/alerts.list", async () => {
     const { requests } = startMockServer();
 
     await handleAlertsCommand("list", [
@@ -213,11 +226,11 @@ describe("toolkit alerts CLI and client", () => {
     ]);
 
     expect(requests).toHaveLength(1);
-    const requestUrl = requests[0];
-    expect(requestUrl?.pathname).toBe("/api/v1/alerts");
-    expect(requestUrl?.searchParams.get("scope")).toBe("house");
-    expect(requestUrl?.searchParams.get("suppressionState")).toBe("none");
-    expect(requestUrl?.searchParams.get("lifecycleState")).toBe("open");
+    const requestUrl = requests[0]!;
+    expect(requestUrl.pathname).toBe("/trpc/alerts.list");
+    expect(trpcInput(requestUrl)["scope"]).toBe("house");
+    expect(trpcInput(requestUrl)["suppressionState"]).toBe("none");
+    expect(trpcInput(requestUrl)["lifecycleState"]).toBe("open");
   });
 
   test("rejects unsupported scope or suppression values before calling the API", async () => {

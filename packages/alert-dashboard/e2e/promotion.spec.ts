@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { parseTrpcRequestCalls, routeTrpcProcedure } from "./helpers.ts";
 import {
   promotionFixture,
   redditOutreachFixture,
@@ -77,9 +78,16 @@ test("loads individual post decisions only when opened and preserves earlier res
 }) => {
   const requestedOffsets: (string | null)[] = [];
   page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname === "/api/v1/promotion/reddit-posts") {
-      requestedOffsets.push(url.searchParams.get("offset"));
+    for (const call of parseTrpcRequestCalls(request.url())) {
+      if (call.procedure === "promotion.redditPosts") {
+        const offset =
+          typeof call.input === "object" &&
+          call.input !== null &&
+          "offset" in call.input
+            ? String(call.input.offset)
+            : null;
+        requestedOffsets.push(offset);
+      }
     }
   });
   await page.goto("/promotion");
@@ -146,9 +154,7 @@ test("older producers, unavailable outreach, and a genuine count of zero stay di
   page,
 }) => {
   let response: unknown = { ...promotionFixture, redditOutreach: undefined };
-  await page.route("/api/v1/promotion", (route) =>
-    route.fulfill({ json: response }),
-  );
+  await routeTrpcProcedure(page, "promotion.overview", () => response);
   await page.goto("/promotion");
   const outreach = page.getByRole("region", {
     name: "Reddit outreach",

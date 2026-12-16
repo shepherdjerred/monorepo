@@ -27,6 +27,7 @@ import {
   type SourceId,
   type SourceStatus,
 } from "@shepherdjerred/ops-model/snapshot.ts";
+import { createHubTrpcClient, type HubTrpcFetch } from "#lib/hub-client.ts";
 import {
   opsSnapshotPublishedTimestampSeconds,
   opsSnapshotSourceLastSuccessTimestampSeconds,
@@ -281,13 +282,15 @@ export async function publishOpsIngest(input: {
   ingest: OpsIngest;
   dashboardUrl: string;
   token: string;
-  post: OpsPoster;
+  fetchImpl?: HubTrpcFetch;
 }): Promise<OpsPublishSummary> {
-  await input.post({
-    url: new URL("/internal/v1/ops/snapshots", input.dashboardUrl).toString(),
+  const client = createHubTrpcClient({
+    baseUrl: input.dashboardUrl,
     token: input.token,
-    body: input.ingest,
+    timeoutMs: 20_000,
+    ...(input.fetchImpl === undefined ? {} : { fetchImpl: input.fetchImpl }),
   });
+  await client.ops.ingestSnapshot.mutate(input.ingest);
   const { snapshot, changes } = input.ingest;
   opsSnapshotPublishedTimestampSeconds.set(
     Math.floor(Date.parse(snapshot.generatedAt) / 1000),
@@ -311,18 +314,16 @@ export async function triggerDigest(input: {
   kind: DigestKind;
   dashboardUrl: string;
   token: string;
-  post: OpsPoster;
+  fetchImpl?: HubTrpcFetch;
 }): Promise<DigestRunResponse> {
+  const client = createHubTrpcClient({
+    baseUrl: input.dashboardUrl,
+    token: input.token,
+    timeoutMs: 20_000,
+    ...(input.fetchImpl === undefined ? {} : { fetchImpl: input.fetchImpl }),
+  });
   const result = DigestRunResponseSchema.parse(
-    await input.post({
-      url: new URL(
-        `/internal/v1/digests/${input.kind}`,
-        input.dashboardUrl,
-      ).toString(),
-      token: input.token,
-      body: undefined,
-      responseType: "json",
-    }),
+    await client.ops.triggerDigest.mutate({ kind: input.kind }),
   );
   if (result.kind !== input.kind) {
     throw new Error("Digest response kind does not match the requested kind");

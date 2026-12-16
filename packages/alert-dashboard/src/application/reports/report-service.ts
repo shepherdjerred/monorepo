@@ -3,7 +3,10 @@ import {
   OPS_MAILBOXES,
   type MailboxPair,
 } from "@shepherdjerred/ops-model/email/mailbox.ts";
-import { ReportRunIngestBatchSchema } from "@shepherdjerred/ops-model/reports/report-ingest.ts";
+import {
+  ReportRunIngestBatchSchema,
+  type ReportRunIngestBatch,
+} from "@shepherdjerred/ops-model/reports/report-ingest.ts";
 import {
   RECURRING_REPORT_SCHEDULES,
   TEMPORAL_REPORT_SCHEDULES,
@@ -62,6 +65,10 @@ export type ReportServiceOptions = {
   incidentMailbox?: MailboxPair;
 };
 
+function nullableInstant(ns: bigint | null) {
+  return ns === null ? null : epochNanosecondsToInstantText(ns);
+}
+
 export class ReportService {
   readonly #repository: ReportRepository;
   readonly #digests: DigestService;
@@ -78,14 +85,18 @@ export class ReportService {
   }
 
   async ingest(rawJson: string): Promise<ReportRunIngestResponse> {
-    const batch = ReportRunIngestBatchSchema.parse(
-      JsonTextSchema.parse(rawJson),
+    return this.ingestBatch(
+      ReportRunIngestBatchSchema.parse(JsonTextSchema.parse(rawJson)),
     );
-    const result = await this.#repository.upsertReportRuns(
+  }
+
+  async ingestBatch(
+    batch: ReportRunIngestBatch,
+  ): Promise<ReportRunIngestResponse> {
+    return this.#repository.upsertReportRuns(
       batch.items,
       this.#clock.now().epochNanoseconds,
     );
-    return result;
   }
 
   async overview(): Promise<ReportsOverviewResponse> {
@@ -448,10 +459,7 @@ export class ReportService {
       status,
       ...(stored.skipReason === null ? {} : { skipReason: stored.skipReason }),
       createdAt: epochNanosecondsToInstantText(stored.createdAtNs),
-      sentAt:
-        stored.sentAtNs === null
-          ? null
-          : epochNanosecondsToInstantText(stored.sentAtNs),
+      sentAt: nullableInstant(stored.sentAtNs),
       subject:
         stored.subject ?? rendered?.subject ?? digestSubjectFallback(stored),
       mailboxFrom: this.#digestMailbox.from,
@@ -474,14 +482,8 @@ export class ReportService {
       mailboxTo: this.#incidentMailbox.to,
       status: incidentStatusOf(mail),
       createdAt: epochNanosecondsToInstantText(mail.createdAtNs),
-      sentAt:
-        mail.sentAtNs === null
-          ? null
-          : epochNanosecondsToInstantText(mail.sentAtNs),
-      canceledAt:
-        mail.canceledAtNs === null
-          ? null
-          : epochNanosecondsToInstantText(mail.canceledAtNs),
+      sentAt: nullableInstant(mail.sentAtNs),
+      canceledAt: nullableInstant(mail.canceledAtNs),
       canceledBy: mail.canceledBy,
       cancellationReason: mail.cancellationReason,
       attemptCount: mail.attemptCount,

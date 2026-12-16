@@ -1,8 +1,10 @@
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import type { OpsIngest } from "@shepherdjerred/ops-model/snapshot.ts";
+import { createTRPCClient, httpLink } from "@trpc/client";
 import { z } from "zod";
 
 import { systemClock } from "#shared/time";
+import type { AppRouter } from "#shared/trpc-contract";
 import { FIXTURE_OPS_FACETS } from "#test-fixtures/ops-facets";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { volumeOpsIngest } from "#test-fixtures/ops-snapshot-volume";
@@ -54,25 +56,21 @@ function buildSeededIngest(): OpsIngest {
 
 async function pushFixtureFacets(): Promise<boolean> {
   try {
-    const [opsResponse, reportsResponse] = await Promise.all([
-      fetch(`${apiBaseUrl}/internal/v1/ops/snapshots`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${FIXTURE_INGEST_TOKEN}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(buildSeededIngest()),
-      }),
-      fetch(`${apiBaseUrl}/internal/v1/reports/runs`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${FIXTURE_INGEST_TOKEN}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(fixtureReportIngestBatch(systemClock.now())),
-      }),
+    const client = createTRPCClient<AppRouter>({
+      links: [
+        httpLink({
+          url: `${apiBaseUrl}/trpc`,
+          headers: { authorization: `Bearer ${FIXTURE_INGEST_TOKEN}` },
+        }),
+      ],
+    });
+    await Promise.all([
+      client.ops.ingestSnapshot.mutate(buildSeededIngest()),
+      client.reports.ingestRuns.mutate(
+        fixtureReportIngestBatch(systemClock.now()),
+      ),
     ]);
-    return opsResponse.ok && reportsResponse.ok;
+    return true;
   } catch {
     return false;
   }

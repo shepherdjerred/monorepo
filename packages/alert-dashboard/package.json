@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./trpc-contract": "./src/shared/trpc-contract.ts"
+  },
   "scripts": {
     "build": "vite build",
     "check:architecture": "check-architecture",

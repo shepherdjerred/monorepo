@@ -36,6 +36,17 @@ export const SnapshotQuerySchema = z.object({
   consumer: CursorConsumerSchema.optional(),
 });
 
+export const OpsSnapshotInputSchema = z.object({
+  consumer: CursorConsumerSchema.optional(),
+  includeExperiments: z.boolean().optional(),
+});
+
+export const OpsIngestResultSchema = z.object({
+  snapshotId: z.string(),
+  changesUpserted: z.number().int().nonnegative(),
+  pruned: z.number().int().nonnegative(),
+});
+
 /** A stored or ledger-derived change, as the timeline renders it. */
 export const ChangeViewSchema = ChangeEventSchema.extend({
   id: z.string().min(1),

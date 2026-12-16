@@ -1,7 +1,4 @@
-import {
-  fetchHubFederatedSearch,
-  type HubFederatedSearchItem,
-} from "@shepherdjerred/console-client";
+import type { HubFederatedSearchItem } from "@shepherdjerred/console-client";
 import {
   ConsoleCommandPalette,
   ShortcutSheet,
@@ -19,6 +16,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { TerminalIcon } from "lucide-react";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
+import { trpcClient } from "#client/trpc.ts";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 import type {
   ModuleCommandContext,
@@ -181,8 +179,6 @@ async function runCombinedHubSearch(
   query: string,
   signal: AbortSignal,
 ): Promise<readonly FederatedSearchResult[]> {
-  const hubOrigin =
-    "location" in globalThis ? globalThis.location.origin : APP_HOSTS.hub;
   const searchers = searchableModules(registry);
 
   const [moduleSettlements, federatedSettlement] = await Promise.all([
@@ -192,7 +188,7 @@ async function runCombinedHubSearch(
         results: await module.search(query, signal),
       })),
     ),
-    fetchHubFederatedSearch(query, { hubOrigin, signal }).then(
+    trpcClient.search.query.query({ q: query }, { signal }).then(
       (value) => ({ status: "fulfilled" as const, value }),
       (error: unknown) => ({ status: "rejected" as const, error }),
     ),

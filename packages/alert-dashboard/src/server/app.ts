@@ -2,6 +2,7 @@ import { buildServerThemeCookie } from "@shepherdjerred/console-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { matchedRoutes } from "hono/route";
 import { serveStatic } from "@hono/bun";
 import { z } from "zod";
 
@@ -14,10 +15,12 @@ import type { GrafanaDatasourceUids } from "#domain/ops-links";
 import { hasBearer } from "#server/bearer";
 import type { ChangeBus } from "#server/change-bus";
 import {
+  createCiDashboardHandlers,
   registerCiDashboardRoutes,
   type CiDashboardOptions,
 } from "#server/ci-dashboard-routes";
 import {
+  createInvestigateHandlers,
   registerInvestigateRoutes,
   type InvestigateOperatorVerifier,
   type InvestigateTempoPort,
@@ -29,12 +32,15 @@ import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";
 import { mountModules, type ServerModule } from "#server/platform/module";
 import { registerReportRoutes } from "#server/report-routes";
 import {
+  createSearchHandlers,
   registerSearchRoutes,
   type FederatedSearchUpstreams,
 } from "#server/search-routes";
 import { appRouter } from "#server/trpc";
 import {
+  createPromotionHandlers,
   registerPromotionRoutes,
+  type PromotionFetch,
   type VerifyPromotionOperator,
 } from "#server/promotion-routes";
 import {
@@ -57,6 +63,7 @@ type AppOptions = {
   opsIngestToken: string;
   ciDashboard?: CiDashboardOptions;
   promotionStatusUrl?: string;
+  promotionFetch?: PromotionFetch;
   verifyHubOperator?: VerifyPromotionOperator;
   searchUpstreams?: FederatedSearchUpstreams;
   investigate?: {
@@ -73,6 +80,7 @@ type AppOptions = {
 };
 
 const clientRoot = `${import.meta.dir}/../../dist/client`;
+const TRPC_MAX_BYTES = 8 * 1024 * 1024;
 const LabelFilterSchema = z
   .string()
   .regex(/^[^:]+:.+$/u, "Expected a non-empty key:value label filter");
@@ -96,10 +104,44 @@ function apiNotFound(context: Context): Response | Promise<Response> {
   return context.json({ error: "Not found" }, 404);
 }
 
+function resolveRouteLabel(c: Context): string {
+  const matched = matchedRoutes(c)[c.req.routeIndex]?.path;
+  return matched === undefined || matched === "*" || matched === "/*"
+    ? "unmatched"
+    : matched;
+}
+
 export function createApp(options: AppOptions): Hono {
   const app = new Hono();
 
-  app.use("*", async (context, next) => {
+  const ciDashboardHandlers =
+    options.ciDashboard === undefined
+      ? undefined
+      : createCiDashboardHandlers(options.ciDashboard);
+  const investigateOptions = {
+    series: options.investigate?.series,
+    loki: options.investigate?.loki,
+    tempo: options.investigate?.tempo,
+    grafanaUids: options.investigate?.grafanaUids,
+    verifyOperator:
+      options.verifyHubOperator ?? options.investigate?.verifyOperator,
+  };
+  const investigateHandlers = createInvestigateHandlers(investigateOptions);
+  const promotionHandlers = createPromotionHandlers({
+    baseUrl: options.promotionStatusUrl,
+    token: options.opsIngestToken,
+    verifyOperator: options.verifyHubOperator,
+    fetchImpl: options.promotionFetch,
+  });
+  const searchOptions = {
+    service: options.service,
+    ops: options.ops,
+    upstreams: options.searchUpstreams,
+    verifyOperator: options.verifyHubOperator,
+  };
+  const searchHandlers = createSearchHandlers(app, searchOptions);
+
+  app.use("*", async (context: Context, next) => {
     await withSpan("http.request", async (span) => {
       const requestId =
         context.req.header("x-request-id") ?? crypto.randomUUID();
@@ -110,6 +152,18 @@ export function createApp(options: AppOptions): Hono {
       });
       const started = performance.now();
       await next();
+      const durationMs = performance.now() - started;
+      const route = resolveRouteLabel(context);
+      options.metrics.observe(
+        "alert_dashboard_http_request_duration_seconds",
+        durationMs / 1000,
+        {
+          method: context.req.method,
+          route,
+          status: String(context.res.status),
+        },
+      );
+      span?.setAttribute("http.route", route);
       span?.setAttribute("http.response.status_code", context.res.status);
       const traceId = span?.spanContext().traceId;
       console.warn(
@@ -120,8 +174,9 @@ export function createApp(options: AppOptions): Hono {
           ...(traceId === undefined ? {} : { traceId }),
           method: context.req.method,
           path: context.req.path,
+          route,
           status: context.res.status,
-          durationMs: Math.round(performance.now() - started),
+          durationMs: Math.round(durationMs),
         }),
       );
     });
@@ -271,6 +326,10 @@ export function createApp(options: AppOptions): Hono {
     return context.json(await options.service.listEvents(input));
   });
 
+  const trpcBodyLimit = bodyLimit({
+    maxSize: TRPC_MAX_BYTES,
+    onError: (context) => context.json({ error: "Payload too large" }, 413),
+  });
   const handleTrpc = (context: Context) =>
     fetchRequestHandler({
       endpoint: "/trpc",
@@ -279,6 +338,16 @@ export function createApp(options: AppOptions): Hono {
       createContext: () => ({
         service: options.service,
         changes: options.changes,
+        ops: options.ops,
+        digests: options.digests,
+        reports: options.reports,
+        metrics: options.metrics,
+        opsIngestToken: options.opsIngestToken,
+        ciDashboard: ciDashboardHandlers,
+        investigate: investigateHandlers,
+        promotion: promotionHandlers,
+        search: searchHandlers,
+        request: context.req.raw,
       }),
       onError: ({ error }) => {
         if (error.code === "INTERNAL_SERVER_ERROR") {
@@ -293,24 +362,14 @@ export function createApp(options: AppOptions): Hono {
         );
       },
     });
+  app.use("/trpc", trpcBodyLimit);
+  app.use("/trpc/*", trpcBodyLimit);
   app.all("/trpc", handleTrpc);
   app.all("/trpc/*", handleTrpc);
 
   registerOpsRoutes(app, options);
-  registerSearchRoutes(app, {
-    service: options.service,
-    ops: options.ops,
-    upstreams: options.searchUpstreams,
-    verifyOperator: options.verifyHubOperator,
-  });
-  registerInvestigateRoutes(app, {
-    series: options.investigate?.series,
-    loki: options.investigate?.loki,
-    tempo: options.investigate?.tempo,
-    grafanaUids: options.investigate?.grafanaUids,
-    verifyOperator:
-      options.verifyHubOperator ?? options.investigate?.verifyOperator,
-  });
+  registerSearchRoutes(app, searchOptions, searchHandlers);
+  registerInvestigateRoutes(app, investigateOptions, investigateHandlers);
   app.post("/api/theme", async (context) => {
     const parsed = z
       .object({ theme: z.enum(["system", "light", "dark"]) })
@@ -329,15 +388,23 @@ export function createApp(options: AppOptions): Hono {
     context.header("Set-Cookie", cookie);
     return context.body(null, 204);
   });
-  if (options.ciDashboard !== undefined) {
-    registerCiDashboardRoutes(app, options.ciDashboard, options.opsIngestToken);
+  if (ciDashboardHandlers !== undefined && options.ciDashboard !== undefined) {
+    registerCiDashboardRoutes(
+      app,
+      options.ciDashboard,
+      options.opsIngestToken,
+      ciDashboardHandlers,
+    );
   }
   registerReportRoutes(app, options);
   registerPromotionRoutes(
     app,
     options.promotionStatusUrl,
     options.opsIngestToken,
-    options.verifyHubOperator,
+    {
+      verifyOperator: options.verifyHubOperator,
+      fetchImpl: options.promotionFetch,
+    },
   );
 
   // `/readyz` above stays core-only; each module reports at `/readyz/<id>`.
