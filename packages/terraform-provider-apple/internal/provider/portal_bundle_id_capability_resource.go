@@ -34,6 +34,8 @@ type portalBundleIDCapabilityResourceModel struct {
 	BundleResourceID types.String `tfsdk:"bundle_resource_id"`
 	CapabilityID     types.String `tfsdk:"capability_id"`
 	AssociationsJSON types.String `tfsdk:"associations_json"`
+	SettingsJSON     types.String `tfsdk:"settings_json"`
+	ParentBundleID   types.String `tfsdk:"parent_bundle_id"`
 }
 
 // NewPortalBundleIDCapabilityResource returns a resource managing a Developer Portal-only capability on a Bundle ID.
@@ -80,6 +82,17 @@ func (r *portalBundleIDCapabilityResource) Schema(_ context.Context, _ resource.
 			"associations_json": schema.StringAttribute{
 				Description: "Optional JSON-encoded capability associations payload.",
 				Optional:    true,
+			},
+			"settings_json": schema.StringAttribute{
+				Description: "Optional JSON-encoded capability settings array.",
+				Optional:    true,
+			},
+			"parent_bundle_id": schema.StringAttribute{
+				Description: "Optional opaque parent app Bundle ID resource ID. When set, syncs this App Clip Bundle ID capability with its parentBundleId relationship via sync-app-clip.",
+				Optional:    true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 		},
 	}
@@ -129,12 +142,20 @@ func (r *portalBundleIDCapabilityResource) Read(ctx context.Context, req resourc
 		return
 	}
 
+	settings, err := resolvePortalSettings(state.SettingsJSON, found.SettingsJSON)
+	if err != nil {
+		resp.Diagnostics.AddError("Failed to normalize capability settings JSON", err.Error())
+		return
+	}
+
 	next := portalBundleIDCapabilityResourceModel{
 		ID:               types.StringValue(bundleIdentifier + "/" + capabilityID),
 		BundleIdentifier: types.StringValue(bundleIdentifier),
 		BundleResourceID: types.StringValue(bundle.ID),
 		CapabilityID:     types.StringValue(capabilityID),
 		AssociationsJSON: associations,
+		SettingsJSON:     settings,
+		ParentBundleID:   state.ParentBundleID,
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
 }
@@ -201,12 +222,20 @@ func (r *portalBundleIDCapabilityResource) ImportState(ctx context.Context, req 
 		return
 	}
 
+	settings, err := resolvePortalSettings(types.StringNull(), found.SettingsJSON)
+	if err != nil {
+		resp.Diagnostics.AddError("Failed to normalize imported capability settings JSON", err.Error())
+		return
+	}
+
 	state := portalBundleIDCapabilityResourceModel{
 		ID:               types.StringValue(bundleIdentifier + "/" + capabilityID),
 		BundleIdentifier: types.StringValue(bundleIdentifier),
 		BundleResourceID: types.StringValue(bundle.ID),
 		CapabilityID:     types.StringValue(capabilityID),
 		AssociationsJSON: associations,
+		SettingsJSON:     settings,
+		ParentBundleID:   types.StringNull(),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -222,6 +251,22 @@ func (r *portalBundleIDCapabilityResource) applyCapability(
 		return portalBundleIDCapabilityResourceModel{}, false
 	}
 
+	settings, err := canonicalPlanPortalSettings(plan.SettingsJSON)
+	if err != nil {
+		diags.AddAttributeError(path.Root("settings_json"), "Invalid capability settings JSON", err.Error())
+		return portalBundleIDCapabilityResourceModel{}, false
+	}
+
+	parentBundleID := strings.TrimSpace(plan.ParentBundleID.ValueString())
+	if parentBundleID != "" && associations != "" {
+		diags.AddAttributeError(
+			path.Root("associations_json"),
+			"Conflicting capability attributes",
+			"associations_json cannot be set when parent_bundle_id is configured for App Clip sync-app-clip.",
+		)
+		return portalBundleIDCapabilityResourceModel{}, false
+	}
+
 	bundleIdentifier := plan.BundleIdentifier.ValueString()
 	capabilityID := plan.CapabilityID.ValueString()
 
@@ -231,7 +276,7 @@ func (r *portalBundleIDCapabilityResource) applyCapability(
 		return portalBundleIDCapabilityResourceModel{}, false
 	}
 
-	if err := r.client.EnablePortalBundleIDCapability(ctx, bundle.ID, capabilityID, associations); err != nil {
+	if err := r.enableOrSyncCapability(ctx, bundle.ID, parentBundleID, capabilityID, associations, settings); err != nil {
 		diags.AddError("Failed to enable Developer Portal Bundle ID capability", err.Error())
 		return portalBundleIDCapabilityResourceModel{}, false
 	}
@@ -242,7 +287,25 @@ func (r *portalBundleIDCapabilityResource) applyCapability(
 		BundleResourceID: types.StringValue(bundle.ID),
 		CapabilityID:     plan.CapabilityID,
 		AssociationsJSON: plan.AssociationsJSON,
+		SettingsJSON:     plan.SettingsJSON,
+		ParentBundleID:   plan.ParentBundleID,
 	}, true
+}
+
+func (r *portalBundleIDCapabilityResource) enableOrSyncCapability(
+	ctx context.Context,
+	bundleResourceID, parentBundleID, capabilityID, associations, settings string,
+) error {
+	if parentBundleID != "" {
+		if err := r.client.SyncAppClipCapability(ctx, bundleResourceID, parentBundleID, capabilityID, settings); err != nil {
+			return fmt.Errorf("sync app clip capability %q: %w", capabilityID, err)
+		}
+		return nil
+	}
+	if err := r.client.EnablePortalBundleIDCapability(ctx, bundleResourceID, capabilityID, associations, settings); err != nil {
+		return fmt.Errorf("enable portal capability %q: %w", capabilityID, err)
+	}
+	return nil
 }
 
 func (r *portalBundleIDCapabilityResource) lookupEnabledCapability(
@@ -290,6 +353,35 @@ func resolvePortalAssociations(prior types.String, raw json.RawMessage) (types.S
 	if !prior.IsNull() && !prior.IsUnknown() {
 		priorCanon, priorErr := canonicalJSON(prior.ValueString())
 		if priorErr == nil && (priorCanon == apiCanon || (priorCanon == "{}" && apiCanon == "")) {
+			return prior, nil
+		}
+	}
+	return stringValueOrNull(apiCanon), nil
+}
+
+func canonicalPlanPortalSettings(attr types.String) (string, error) {
+	if attr.IsNull() || attr.IsUnknown() {
+		return "", nil
+	}
+	return canonicalJSON(attr.ValueString())
+}
+
+func canonicalAPIPortalSettings(raw json.RawMessage) (string, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" || trimmed == "[]" {
+		return "", nil
+	}
+	return canonicalJSON(trimmed)
+}
+
+func resolvePortalSettings(prior types.String, raw json.RawMessage) (types.String, error) {
+	apiCanon, err := canonicalAPIPortalSettings(raw)
+	if err != nil {
+		return types.StringNull(), err
+	}
+	if !prior.IsNull() && !prior.IsUnknown() {
+		priorCanon, priorErr := canonicalJSON(prior.ValueString())
+		if priorErr == nil && (priorCanon == apiCanon || (priorCanon == "[]" && apiCanon == "")) {
 			return prior, nil
 		}
 	}

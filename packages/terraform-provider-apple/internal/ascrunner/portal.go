@@ -1,10 +1,13 @@
 package ascrunner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -309,8 +312,8 @@ func (c *Client) ListPortalBundleIDCapabilities(ctx context.Context, bundleResou
 	return resp.Capabilities, nil
 }
 
-// EnablePortalBundleIDCapability enables or updates a Developer Portal capability (and optional associations).
-func (c *Client) EnablePortalBundleIDCapability(ctx context.Context, bundleResourceID, capabilityID, associationsJSON string) error {
+// EnablePortalBundleIDCapability enables or updates a Developer Portal capability (and optional associations and settings).
+func (c *Client) EnablePortalBundleIDCapability(ctx context.Context, bundleResourceID, capabilityID, associationsJSON, settingsJSON string) error {
 	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
 		return err
 	}
@@ -324,7 +327,33 @@ func (c *Client) EnablePortalBundleIDCapability(ctx context.Context, bundleResou
 	if strings.TrimSpace(associationsJSON) != "" {
 		args = append(args, "--associations-json", associationsJSON)
 	}
+	if strings.TrimSpace(settingsJSON) != "" {
+		args = append(args, "--settings-json", settingsJSON)
+	}
 	args = c.appendWebCommonFlags(args)
+	_, err := c.Run(ctx, args)
+	return err
+}
+
+// SyncAppClipCapability syncs an App Clip Bundle ID capability with its parentBundleId relationship.
+func (c *Client) SyncAppClipCapability(ctx context.Context, bundleResourceID, parentBundleResourceID, capabilityID, settingsJSON string) error {
+	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
+		return err
+	}
+	args := []string{
+		"web", "bundle-ids", "capabilities", "sync-app-clip",
+		"--bundle-id", bundleResourceID,
+		"--parent-bundle-id", parentBundleResourceID,
+		"--capability", capabilityID,
+		"--confirm",
+		"--output", "json",
+	}
+	if strings.TrimSpace(settingsJSON) != "" {
+		args = append(args, "--settings-json", settingsJSON)
+	}
+	if c.cfg.AppleID != "" {
+		args = append(args, "--apple-id", c.cfg.AppleID)
+	}
 	_, err := c.Run(ctx, args)
 	return err
 }
@@ -351,7 +380,7 @@ func (c *Client) SetBundleIDICloudContainers(ctx context.Context, bundleResource
 	if err != nil {
 		return fmt.Errorf("encode cloudContainers associations: %w", err)
 	}
-	return c.EnablePortalBundleIDCapability(ctx, bundleResourceID, "ICLOUD", string(payload))
+	return c.EnablePortalBundleIDCapability(ctx, bundleResourceID, "ICLOUD", string(payload), "")
 }
 
 // SharedCIEnvVar represents a product-level Xcode Cloud environment variable.
@@ -434,6 +463,206 @@ func (c *Client) DeleteSharedCIEnvVar(ctx context.Context, productID, name strin
 	}
 	_, err := c.Run(ctx, args)
 	return err
+}
+
+// WorkflowCIEnvVar represents a workflow-scoped Xcode Cloud environment variable.
+type WorkflowCIEnvVar struct {
+	ID         string `json:"id,omitempty"`
+	Name       string `json:"name"`
+	Value      string `json:"value"`
+	IsSecret   bool   `json:"isSecret"`
+	Secret     bool   `json:"secret,omitempty"`
+	IsRedacted bool   `json:"isRedacted,omitempty"`
+}
+
+// ListWorkflowEnvVars lists workflow-scoped Xcode Cloud environment variables.
+func (c *Client) ListWorkflowEnvVars(ctx context.Context, productID, workflowID string) ([]WorkflowCIEnvVar, error) {
+	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
+		return nil, err
+	}
+	args := []string{
+		"web", "xcode-cloud", "env-vars", "list",
+		"--product-id", productID,
+		"--workflow-id", workflowID,
+		"--output", "json",
+	}
+	if c.cfg.AppleID != "" {
+		args = append(args, "--apple-id", c.cfg.AppleID)
+	}
+	raw, err := c.Run(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	return decodeWorkflowEnvVars(raw)
+}
+
+// SetWorkflowEnvVar creates or updates a workflow-scoped Xcode Cloud environment variable,
+// passing its value via stdin (`--value-stdin`) so secrets are not exposed in process arguments.
+func (c *Client) SetWorkflowEnvVar(ctx context.Context, productID, workflowID string, in *WorkflowCIEnvVar) (*WorkflowCIEnvVar, error) {
+	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
+		return nil, err
+	}
+	args := []string{
+		"web", "xcode-cloud", "env-vars", "set",
+		"--product-id", productID,
+		"--workflow-id", workflowID,
+		"--name", in.Name,
+		"--value-stdin",
+		"--output", "json",
+	}
+	if in.IsSecret {
+		args = append(args, "--secret")
+	}
+	if c.cfg.AppleID != "" {
+		args = append(args, "--apple-id", c.cfg.AppleID)
+	}
+	extra := ""
+	if in.IsSecret {
+		extra = in.Value
+	}
+	raw, err := c.runWithStdin(ctx, args, in.Value, extra)
+	if err != nil {
+		return nil, err
+	}
+	return decodeWorkflowEnvVarReceipt(raw, in)
+}
+
+// DeleteWorkflowEnvVar removes a workflow-scoped Xcode Cloud environment variable.
+func (c *Client) DeleteWorkflowEnvVar(ctx context.Context, productID, workflowID, name string) error {
+	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
+		return err
+	}
+	args := []string{
+		"web", "xcode-cloud", "env-vars", "delete",
+		"--product-id", productID,
+		"--workflow-id", workflowID,
+		"--name", name,
+		"--confirm",
+		"--output", "json",
+	}
+	if c.cfg.AppleID != "" {
+		args = append(args, "--apple-id", c.cfg.AppleID)
+	}
+	_, err := c.Run(ctx, args)
+	return err
+}
+
+func (c *Client) runWithStdin(ctx context.Context, args []string, stdinContent string, extraSecrets ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, c.cfg.AscBinary, args...)
+	cmd.Env = c.buildEnv("")
+	cmd.Stdin = strings.NewReader(stdinContent)
+
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		return nil, c.wrapStdinExecError(err, args, stderr.String(), extraSecrets...)
+	}
+	return stdout.Bytes(), nil
+}
+
+func (c *Client) wrapStdinExecError(err error, args []string, stderr string, extraSecrets ...string) error {
+	exitCode := -1
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		exitCode = exitErr.ExitCode()
+	}
+	redactedStderr := c.redact(stderr, extraSecrets...)
+	safeArgs := make([]string, len(args))
+	for i, a := range args {
+		safeArgs[i] = c.redact(a, extraSecrets...)
+	}
+	cmdErr := &CommandError{
+		Args:     safeArgs,
+		ExitCode: exitCode,
+		Stderr:   redactedStderr,
+	}
+	if isNotFoundStderr(redactedStderr) {
+		return fmt.Errorf("%w: %w", ErrNotFound, cmdErr)
+	}
+	if isSessionExpiredStderr(redactedStderr) {
+		return fmt.Errorf("%w: %w", ErrWebSessionExpired, cmdErr)
+	}
+	return cmdErr
+}
+
+func normalizeWorkflowEnvVar(v *WorkflowCIEnvVar) {
+	v.IsSecret = v.IsSecret || v.Secret || v.IsRedacted || v.Value == "(redacted)"
+	if v.IsSecret && v.Value == "(redacted)" {
+		v.Value = ""
+	}
+}
+
+func decodeWorkflowEnvVars(raw []byte) ([]WorkflowCIEnvVar, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
+	if trimmed[0] == '[' {
+		var items []WorkflowCIEnvVar
+		if err := json.Unmarshal(trimmed, &items); err != nil {
+			return nil, fmt.Errorf("decode workflow env vars JSON array: %w", err)
+		}
+		for i := range items {
+			normalizeWorkflowEnvVar(&items[i])
+		}
+		return items, nil
+	}
+	var resp struct {
+		Variables []WorkflowCIEnvVar `json:"variables"`
+		EnvVars   []WorkflowCIEnvVar `json:"envVars"`
+	}
+	if err := json.Unmarshal(trimmed, &resp); err != nil {
+		return nil, fmt.Errorf("decode workflow env vars JSON: %w", err)
+	}
+	items := resp.Variables
+	if len(items) == 0 {
+		items = resp.EnvVars
+	}
+	for i := range items {
+		normalizeWorkflowEnvVar(&items[i])
+	}
+	return items, nil
+}
+
+func decodeWorkflowEnvVarReceipt(raw []byte, fallback *WorkflowCIEnvVar) (*WorkflowCIEnvVar, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		copied := *fallback
+		return &copied, nil
+	}
+	var resp struct {
+		ID         string            `json:"id"`
+		Name       string            `json:"name"`
+		Value      string            `json:"value"`
+		IsSecret   bool              `json:"isSecret"`
+		Secret     bool              `json:"secret"`
+		IsRedacted bool              `json:"isRedacted"`
+		Variable   *WorkflowCIEnvVar `json:"variable"`
+	}
+	if err := json.Unmarshal(trimmed, &resp); err != nil {
+		return nil, fmt.Errorf("decode workflow env var receipt JSON: %w", err)
+	}
+	var out WorkflowCIEnvVar
+	if resp.Variable != nil {
+		out = *resp.Variable
+	} else {
+		out = WorkflowCIEnvVar{
+			ID:         resp.ID,
+			Name:       resp.Name,
+			Value:      resp.Value,
+			IsSecret:   resp.IsSecret,
+			Secret:     resp.Secret,
+			IsRedacted: resp.IsRedacted,
+		}
+	}
+	normalizeWorkflowEnvVar(&out)
+	if out.Name == "" {
+		copied := *fallback
+		return &copied, nil
+	}
+	return &out, nil
 }
 
 // DescribePortalCIWorkflow fetches the full private /ci/api workflow document.

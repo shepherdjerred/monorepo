@@ -18,6 +18,9 @@ import (
 
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/ascrunner"
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/access"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/cloudkit"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/portalapps"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/portalkeys"
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/signing"
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/store"
 )
@@ -190,6 +193,18 @@ func (p *appleProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewXcodeCloudWorkflowExtraResource,
 		NewXcodeCloudSettingsResource,
 		NewXcodeCloudWebhookResource,
+		portalapps.NewAppResource,
+		portalapps.NewAppPrivacyResource,
+		portalapps.NewAppSandboxEntitlementsResource,
+		portalkeys.NewPushKeyResource,
+		portalkeys.NewSignInKeyResource,
+		portalkeys.NewServiceIDResource,
+		portalkeys.NewWebsitePushIDResource,
+		portalkeys.NewAPIKeyResource,
+		portalkeys.NewSandboxTesterResource,
+		cloudkit.NewCloudKitKeyResource,
+		cloudkit.NewCloudKitTokenResource,
+		cloudkit.NewCloudKitSubscriptionResource,
 	}
 }
 
