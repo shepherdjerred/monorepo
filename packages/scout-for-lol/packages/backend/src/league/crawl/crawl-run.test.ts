@@ -22,6 +22,7 @@ import {
   CRAWL_MAX_DEPTH,
   CRAWL_TICK_DEADLINE_MS,
   crawlCooldownEnd,
+  preferredCrawlDepth,
   puuidHash,
 } from "./crawl-config.ts";
 import type { CrawlRiotApi } from "./crawl-riot-client.ts";
@@ -31,6 +32,7 @@ import { decodeSegment, type EncodedSegment } from "./crawl-segment.ts";
 import {
   CrawlErasureFenceError,
   type CommitInput,
+  type CrawlClaimScope,
   type CrawlObjectStore,
   type CrawlStore,
   type FrontierPlayer,
@@ -91,12 +93,21 @@ class MemoryStore implements CrawlStore {
     }
     return Promise.resolve({ admitted, erased });
   }
-  claimEligible(now: Date, limit: number): Promise<FrontierPlayer[]> {
+  claimEligible(
+    now: Date,
+    limit: number,
+    scope: CrawlClaimScope,
+  ): Promise<FrontierPlayer[]> {
     return Promise.resolve(
       [...this.frontier.values()]
         .filter((row) => row.nextEligibleAt <= now)
         .filter((row) => !this.erased.has(puuidHash(row.puuid)))
-        .sort((a, b) => a.depth - b.depth)
+        .filter((row) => !scope.deferredPlatforms.includes(row.platformRoute))
+        .sort(
+          (a, b) =>
+            Number(b.depth === scope.preferredDepth) -
+              Number(a.depth === scope.preferredDepth) || a.depth - b.depth,
+        )
         .slice(0, limit),
     );
   }
@@ -298,10 +309,10 @@ function deps(
   };
 }
 
-function seedPlayer(puuid: string, depth = 0) {
+function seedPlayer(puuid: string, depth = 0, platformRoute = "NA1") {
   store.frontier.set(P(puuid), {
     puuid: P(puuid),
-    platformRoute: "NA1",
+    platformRoute,
     depth,
     seedMatchId: M("NA1_1"),
     nextEligibleAt: new Date(NOW.getTime() - 1000),
@@ -734,6 +745,71 @@ function crowd(players: number, perPlayer: number): RiotScript {
 }
 
 describe("runCrawlTick under the Riot budget", () => {
+  test("gives discovered players a turn with a shallow backlog", async () => {
+    const turns = Array.from(
+      { length: 5 },
+      (_, i) => new Date(NOW.getTime() + i * 60_000),
+    );
+    expect(
+      turns.map((time) => preferredCrawlDepth(time)).toSorted((a, b) => a - b),
+    ).toEqual([0, 0, 0, 1, 2]);
+    const turn = turns.find((time) => preferredCrawlDepth(time) === 1);
+    if (turn === undefined) throw new Error("No depth-one turn");
+    seedPlayer("seed");
+    seedPlayer("discovered", 1);
+    const riot = fakeRiot({
+      ids: { "seed:420": ["NA1_100"], "discovered:420": ["NA1_101"] },
+      matches: {
+        NA1_100: rawMatch("NA1_100", { participants: ["seed"] }),
+        NA1_101: rawMatch("NA1_101", { participants: ["discovered"] }),
+      },
+    });
+    const result = await runCrawlTick(
+      deps(riot, {
+        now: () => turn,
+        dailyMatchBudget: () => 1,
+      }),
+    );
+    expect(result.matchesStored).toBe(1);
+    expect(store.matches.get("NA1_101")?.depth).toBe(1);
+    expect(store.matches.has("NA1_100")).toBe(false);
+  });
+
+  test("uses an independent region after a local admission refusal", async () => {
+    seedPlayer("blocked", 0, "EUW1");
+    seedPlayer("same-region", 0, "EUN1");
+    seedPlayer("available");
+    const riot = fakeRiot({
+      ids: { "available:420": ["NA1_100"] },
+      matches: {
+        NA1_100: rawMatch("NA1_100", { participants: ["available"] }),
+      },
+    });
+    const attemptedPlatforms: string[] = [];
+    const scopedRiot: CrawlRiotApi = {
+      ...riot,
+      leagueEntries(puuid, platform) {
+        attemptedPlatforms.push(platform);
+        if (platform === "EUW1") {
+          return Promise.reject(
+            new RiotBudgetRefusedError("https://euw1.api.riotgames.com", {
+              reason: "app-window",
+              waitMs: 60_000,
+            }),
+          );
+        }
+        return riot.leagueEntries(puuid, platform);
+      },
+    };
+    const result = await runCrawlTick(deps(scopedRiot));
+    expect(result).toMatchObject({
+      matchesStored: 1,
+      stopReason: "budget-deferred",
+    });
+    expect(attemptedPlatforms).toEqual(["EUW1", "NA1"]);
+    expect(store.frontier.get(P("blocked"))?.lastVisitedAt).toBeUndefined();
+  });
+
   test("does as much work as the budget admits, then stops cleanly when it refuses", async () => {
     const budget = new FakeBudget(20, { waitMs: 60_000, refill: 0 });
     const result = await runCrawlTick(budget.deps(fakeRiot(crowd(3, 10))));
