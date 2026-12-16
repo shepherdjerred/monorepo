@@ -17,6 +17,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/ascrunner"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/access"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/signing"
+	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/resources/store"
 )
 
 var (
@@ -157,6 +160,26 @@ func (p *appleProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewBetaAppLocalizationResource,
 		NewAppMetadataResource,
 		NewWebhookResource,
+		signing.NewDeviceResource,
+		signing.NewCertificateResource,
+		signing.NewProfileResource,
+		signing.NewMerchantIDResource,
+		signing.NewPassTypeIDResource,
+		access.NewBetaTesterResource,
+		access.NewBetaAppReviewDetailResource,
+		access.NewBetaLicenseAgreementResource,
+		access.NewUserResource,
+		access.NewUserInvitationResource,
+		store.NewAgeRatingDeclarationResource,
+		store.NewAppCategoriesResource,
+		store.NewEULAResource,
+		store.NewAccessibilityDeclarationResource,
+		store.NewAppAvailabilityResource,
+		store.NewAppPriceScheduleResource,
+		store.NewSubscriptionGroupResource,
+		store.NewSubscriptionResource,
+		store.NewSubscriptionGracePeriodResource,
+		store.NewInAppPurchaseResource,
 		NewAppGroupResource,
 		NewBundleIDAppGroupsResource,
 		NewICloudContainerResource,

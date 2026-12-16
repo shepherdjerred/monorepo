@@ -147,11 +147,11 @@ linters:
           - wrapcheck
           - gocritic
           - gosec
-      - path: internal/provider/
+      - path: internal/(provider|resources)/
         text: "hugeParam"
         linters:
           - gocritic
-      - path: internal/provider/
+      - path: internal/(provider|resources)/
         text: "unused-receiver"
         linters:
           - revive
