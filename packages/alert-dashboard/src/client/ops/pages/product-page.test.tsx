@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FacetByKey, FacetKey } from "@shepherdjerred/ops-model/facets.ts";
 import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
@@ -216,27 +217,34 @@ describe("renderProductServiceView (Flags, Bugsink, Golink, Scout)", () => {
             ],
           };
 
-    const view = renderProductServiceView("flags", "7d");
-    expect(view).not.toBeNull();
-    const html = renderWithQueryClient(view ?? <div />, (client) => {
-      client.setQueryData(
-        opsKeys.facet("flags"),
-        facetEnvelope("flags", withDrift),
-      );
-    });
+    const nowSpy = vi
+      .spyOn(Temporal.Now, "plainDateISO")
+      .mockReturnValue(Temporal.PlainDate.from("2026-11-21"));
+    try {
+      const view = renderProductServiceView("flags", "7d");
+      expect(view).not.toBeNull();
+      const html = renderWithQueryClient(view ?? <div />, (client) => {
+        client.setQueryData(
+          opsKeys.facet("flags"),
+          facetEnvelope("flags", withDrift),
+        );
+      });
 
-    expect(html).toContain("Total flags");
-    expect(html).toContain("Prod enabled");
-    expect(html).toContain("Beta enabled");
-    expect(html).toContain("Default-off exceptions");
-    expect(html).toContain("Overdue exceptions");
-    expect(html).toContain("Rollout mix across managed flags");
-    expect(html).toContain("Drift");
-    expect(html).toContain("Missing");
-    expect(html).toContain("scout-experimental-voice-recap");
-    expect(html).toContain("Validating Opus TTS budget in scout-beta first");
-    expect(html).toContain("! Review by 2026-12-15");
-    expect(html).toContain("✕ Overdue (2020-01-01)");
+      expect(html).toContain("Total flags");
+      expect(html).toContain("Prod enabled");
+      expect(html).toContain("Beta enabled");
+      expect(html).toContain("Default-off exceptions");
+      expect(html).toContain("Overdue exceptions");
+      expect(html).toContain("Rollout mix across managed flags");
+      expect(html).toContain("Drift");
+      expect(html).toContain("Missing");
+      expect(html).toContain("scout-experimental-voice-recap");
+      expect(html).toContain("Validating Opus TTS budget in scout-beta first");
+      expect(html).toContain("! Review by 2026-12-15");
+      expect(html).toContain("✕ Overdue (2020-01-01)");
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("renders Errors command center KPIs, projects summary, and top unresolved issues", () => {
