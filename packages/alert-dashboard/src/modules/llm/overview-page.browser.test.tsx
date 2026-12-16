@@ -416,78 +416,95 @@ async function mountOverview() {
       );
     });
 
-  const rootRoute = createRootRoute({
-    component: () => (
-      <div className="ui-panel">
-        <Outlet />
-      </div>
-    ),
-  });
-  const llmRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/llm",
-    component: LlmOverviewPage,
-  });
-  const stubRoutes = [
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/llm/traces",
-      component: () => <div>Traces</div>,
-    }),
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/llm/policies",
-      component: () => <div>Policies</div>,
-    }),
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/llm/spend",
-      component: () => <div>Spend</div>,
-    }),
-  ];
-
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([llmRoute, ...stubRoutes]),
-    history: createMemoryHistory({ initialEntries: ["/llm"] }),
-  });
-  await router.load();
-
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root: Root = createRoot(container);
-
-  await act(async () => {
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <LoadingBlockDefaults
-          fallback={<State kind="loading">Loading…</State>}
-          renderError={() => <State kind="error">Failed</State>}
-        >
-          <RouterProvider router={router} />
-        </LoadingBlockDefaults>
-      </QueryClientProvider>,
-    );
-  });
-
-  cleanups.push(() => {
-    act(() => {
-      root.unmount();
-    });
-    container.remove();
+  let container: HTMLDivElement | undefined;
+  let root: Root | undefined;
+  let registered = false;
+  const cleanup = () => {
+    if (root !== undefined) {
+      const mountedRoot = root;
+      act(() => {
+        mountedRoot.unmount();
+      });
+      root = undefined;
+    }
+    container?.remove();
+    container = undefined;
     fetchMock.mockRestore();
-  });
+  };
 
-  await vi.waitFor(() => {
-    expect(container.textContent).toContain("5-hour session");
-    expect(container.textContent).toContain("scout-for-lol");
-    expect(container.textContent).toContain("hermes");
-  });
+  try {
+    const rootRoute = createRootRoute({
+      component: () => (
+        <div className="ui-panel">
+          <Outlet />
+        </div>
+      ),
+    });
+    const llmRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/llm",
+      component: LlmOverviewPage,
+    });
+    const stubRoutes = [
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/llm/traces",
+        component: () => <div>Traces</div>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/llm/policies",
+        component: () => <div>Policies</div>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/llm/spend",
+        component: () => <div>Spend</div>,
+      }),
+    ];
 
-  return { container, priorityUpdates };
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([llmRoute, ...stubRoutes]),
+      history: createMemoryHistory({ initialEntries: ["/llm"] }),
+    });
+    await router.load();
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <QueryClientProvider client={queryClient}>
+          <LoadingBlockDefaults
+            fallback={<State kind="loading">Loading…</State>}
+            renderError={() => <State kind="error">Failed</State>}
+          >
+            <RouterProvider router={router} />
+          </LoadingBlockDefaults>
+        </QueryClientProvider>,
+      );
+    });
+
+    cleanups.push(cleanup);
+    registered = true;
+
+    await vi.waitFor(() => {
+      expect(container?.textContent).toContain("5-hour session");
+      expect(container?.textContent).toContain("scout-for-lol");
+      expect(container?.textContent).toContain("hermes");
+    });
+
+    return { container, priorityUpdates };
+  } finally {
+    if (!registered) {
+      cleanup();
+    }
+  }
 }
 
 beforeEach(async () => {
@@ -519,6 +536,11 @@ describe("LLM Console Overview page", () => {
     setTheme("light");
     const { container, priorityUpdates } = await mountOverview();
 
+    const initialHeadings = [
+      ...container.querySelectorAll(".llm-quota-name"),
+    ].map((el) => el.textContent?.trim());
+    expect(initialHeadings.slice(0, 2)).toEqual(["Claude", "Codex"]);
+
     const moveCodexUp = container.querySelector(
       'button[aria-label="Move Codex up in Herdr priority"]',
     );
@@ -529,6 +551,10 @@ describe("LLM Console Overview page", () => {
 
     await vi.waitFor(() => {
       expect(priorityUpdates.length).toBeGreaterThanOrEqual(2);
+      const reorderedHeadings = [
+        ...container.querySelectorAll(".llm-quota-name"),
+      ].map((el) => el.textContent?.trim());
+      expect(reorderedHeadings.slice(0, 2)).toEqual(["Codex", "Claude"]);
     });
     expect(priorityUpdates).toContainEqual({ provider: "openai", priority: 1 });
     expect(priorityUpdates).toContainEqual({

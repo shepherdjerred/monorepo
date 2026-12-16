@@ -15,6 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 
+import { useState } from "react";
+
 import { StaleNotice } from "#client/stale-notice.tsx";
 
 import {
@@ -40,13 +42,35 @@ import {
   sortQuotasByPriority,
   summarizeSpendMetrics,
 } from "./presentation.ts";
-import type { ProviderPriority, QuotaSnapshot } from "./schema.ts";
+import {
+  SetPriorityRequestSchema,
+  type ProviderPriority,
+  type QuotaSnapshot,
+} from "./schema.ts";
+
+function parsePriorityProvider(value: string | undefined) {
+  if (value === undefined) return null;
+  const parsed = SetPriorityRequestSchema.shape.provider.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+function canSwapProviders(
+  left: string | undefined,
+  right: string | undefined,
+): boolean {
+  return (
+    left !== right &&
+    parsePriorityProvider(left) !== null &&
+    parsePriorityProvider(right) !== null
+  );
+}
 
 export function QuotaStripSection(): React.JSX.Element {
   const nowMs = useNow();
   const quotasQuery = useQuery(llmQuotasQuery());
   const prioritiesQuery = useQuery(llmPrioritiesQuery());
   const setPriority = useSetPriority();
+  const [priorityError, setPriorityError] = useState<string | null>(null);
 
   const quotasLoaded = Loaded.fromQuery(quotasQuery, ["quotas"]);
   const prioritiesLoaded = Loaded.fromQuery(prioritiesQuery, ["priorities"]);
@@ -57,26 +81,47 @@ export function QuotaStripSection(): React.JSX.Element {
     index: number,
     direction: -1 | 1,
   ): Promise<void> {
-    const targetIndex = index + direction;
     const current = sorted[index];
-    const adjacent = sorted[targetIndex];
+    const adjacent = sorted[index + direction];
     if (current === undefined || adjacent === undefined) return;
     if (current.provider === adjacent.provider) return;
 
+    const currentProvider = parsePriorityProvider(current.provider);
+    const adjacentProvider = parsePriorityProvider(adjacent.provider);
+    if (currentProvider === null || adjacentProvider === null) return;
+
     const rankMap = buildPriorityMap(priorities);
     const currentPriority = rankMap.get(current.provider) ?? index + 1;
-    const adjacentPriority = rankMap.get(adjacent.provider) ?? targetIndex + 1;
+    const adjacentPriority =
+      rankMap.get(adjacent.provider) ?? index + direction + 1;
 
-    await Promise.all([
-      setPriority.mutateAsync({
-        provider: current.provider,
+    setPriorityError(null);
+    try {
+      await setPriority.mutateAsync({
+        provider: currentProvider,
         priority: adjacentPriority,
-      }),
-      setPriority.mutateAsync({
-        provider: adjacent.provider,
-        priority: currentPriority,
-      }),
-    ]);
+      });
+      try {
+        await setPriority.mutateAsync({
+          provider: adjacentProvider,
+          priority: currentPriority,
+        });
+      } catch (error) {
+        try {
+          await setPriority.mutateAsync({
+            provider: currentProvider,
+            priority: currentPriority,
+          });
+        } catch {
+          // Preserve the original failure if rollback also rejects.
+        }
+        throw error;
+      }
+    } catch (error: unknown) {
+      setPriorityError(
+        error instanceof Error ? error.message : "Failed to update priority.",
+      );
+    }
   }
 
   return (
@@ -110,12 +155,14 @@ export function QuotaStripSection(): React.JSX.Element {
         {({ quotas, priorities }, meta) => {
           const sorted = sortQuotasByPriority(quotas, priorities);
           const rankMap = buildPriorityMap(priorities);
+          const displayedError =
+            priorityError ?? setPriority.error?.message ?? null;
           return (
             <>
               <StaleNotice errors={meta.errors} label="Subscription quotas" />
-              {setPriority.error === null ? null : (
+              {displayedError === null ? null : (
                 <Banner severity="error" role="alert">
-                  {setPriority.error.message}
+                  {displayedError}
                 </Banner>
               )}
               {sorted.length === 0 ? (
@@ -130,12 +177,6 @@ export function QuotaStripSection(): React.JSX.Element {
                       snapshot.source_cli,
                       snapshot.provider,
                     );
-                    const canMoveUp =
-                      index > 0 &&
-                      sorted[index - 1]?.provider !== snapshot.provider;
-                    const canMoveDown =
-                      index < sorted.length - 1 &&
-                      sorted[index + 1]?.provider !== snapshot.provider;
                     return (
                       <article
                         key={`${snapshot.provider}-${snapshot.account_key}`}
@@ -150,38 +191,41 @@ export function QuotaStripSection(): React.JSX.Element {
                             <h3 className="llm-quota-name">{label}</h3>
                           </div>
                           <div className="llm-quota-actions">
-                            <Button
-                              disabled={!canMoveUp || setPriority.isPending}
-                              aria-label={`Move ${label} up in Herdr priority`}
-                              onClick={() => {
-                                void swapPriority(
-                                  sorted,
-                                  priorities,
-                                  index,
-                                  -1,
-                                );
-                              }}
-                            >
-                              <ArrowUpIcon aria-hidden="true" />
-                            </Button>
-                            <Button
-                              disabled={!canMoveDown || setPriority.isPending}
-                              aria-label={`Move ${label} down in Herdr priority`}
-                              onClick={() => {
-                                void swapPriority(sorted, priorities, index, 1);
-                              }}
-                            >
-                              <ArrowDownIcon aria-hidden="true" />
-                            </Button>
+                            {([-1, 1] as const).map((dir) => {
+                              const word = dir === -1 ? "up" : "down";
+                              const Icon =
+                                dir === -1 ? ArrowUpIcon : ArrowDownIcon;
+                              const canMove = canSwapProviders(
+                                snapshot.provider,
+                                sorted[index + dir]?.provider,
+                              );
+                              return (
+                                <Button
+                                  key={word}
+                                  disabled={!canMove || setPriority.isPending}
+                                  aria-label={`Move ${label} ${word} in Herdr priority`}
+                                  onClick={() => {
+                                    void swapPriority(
+                                      sorted,
+                                      priorities,
+                                      index,
+                                      dir,
+                                    );
+                                  }}
+                                >
+                                  <Icon aria-hidden="true" />
+                                </Button>
+                              );
+                            })}
                           </div>
                         </header>
                         <div className="llm-quota-meta">
                           <span>{providerTitle(snapshot.provider)}</span>
                           <span>{snapshot.host}</span>
-                          {snapshot.plan_tier === null ? null : (
+                          {snapshot.plan_tier !== null && (
                             <Chip>{snapshot.plan_tier}</Chip>
                           )}
-                          {snapshot.credits_balance === null ? null : (
+                          {snapshot.credits_balance !== null && (
                             <Chip severity="info">
                               {snapshot.credits_balance}
                             </Chip>
@@ -196,7 +240,7 @@ export function QuotaStripSection(): React.JSX.Element {
                               <Meter
                                 block
                                 label={window.window_label}
-                                value={window.used_percent}
+                                value={window.used_percent ?? 0}
                                 max={100}
                                 text={formatPercent(window.used_percent)}
                                 detail={`Resets ${formatResetCountdown(window.resets_at, nowMs)}`}
@@ -228,6 +272,7 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
   const upsertKillSwitch = useUpsertKillSwitch();
 
   const spendLoaded = Loaded.fromQuery(spendQuery, ["spend"]);
+  const tracesLoaded = Loaded.fromQuery(tracesQuery, ["traces"]);
   const keysLoaded = Loaded.fromQuery(keysQuery, ["keys"]);
   const switchesLoaded = Loaded.fromQuery(killSwitchesQuery, ["kill-switches"]);
   const aliasesLoaded = Loaded.fromQuery(aliasesQuery, ["aliases"]);
@@ -245,6 +290,7 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
         <LoadingBlock
           values={{
             spend: spendLoaded,
+            traces: tracesLoaded,
             keys: keysLoaded,
             switches: switchesLoaded,
           }}
@@ -255,11 +301,8 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
             </State>
           )}
         >
-          {({ spend, keys, switches }, meta) => {
-            const metrics = summarizeSpendMetrics(
-              spend,
-              tracesQuery.data ?? [],
-            );
+          {({ spend, traces, keys, switches }, meta) => {
+            const metrics = summarizeSpendMetrics(spend, traces);
             const activeKeysCount = keys.filter(
               (entry) => entry.enabled,
             ).length;
@@ -379,9 +422,7 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
                   {scopedSwitches.slice(0, 3).map((item) => (
                     <li key={item.id} className="llm-quick-row">
                       <div className="llm-quick-row-info">
-                        <span className="llm-quick-row-title">
-                          {`${item.scope}: ${item.target}`}
-                        </span>
+                        <span className="llm-quick-row-title">{`${item.scope}: ${item.target}`}</span>
                         <span className="llm-muted">
                           {item.reason || "Scoped circuit breaker"}
                         </span>
@@ -410,9 +451,7 @@ export function TelemetryAndPolicyRow(): React.JSX.Element {
                         <span className="llm-quick-row-title">
                           {keyRecord.name}
                         </span>
-                        <span className="llm-muted">
-                          {`${keyRecord.workload} · ${keyRecord.key_prefix}`}
-                        </span>
+                        <span className="llm-muted">{`${keyRecord.workload} · ${keyRecord.key_prefix}`}</span>
                       </div>
                       <Switch
                         label={keyRecord.enabled ? "Enabled" : "Disabled"}

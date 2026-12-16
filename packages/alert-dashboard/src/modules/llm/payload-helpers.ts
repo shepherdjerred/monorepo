@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { z } from "zod";
 
 import type { TraceArchiveRow, TracePayloadHydration } from "./schema.ts";
@@ -10,7 +11,7 @@ export type WaterfallSpanView = {
   readonly name: string;
   readonly serviceName: string;
   readonly startOffsetMs: number;
-  readonly durationMs: number;
+  readonly durationMs: number | null;
   readonly status: string;
   readonly attributes: Readonly<Record<string, unknown>>;
 };
@@ -69,7 +70,8 @@ function parseTempoSpanItem(
   const checked = JsonRecordSchema.safeParse(item);
   if (!checked.success) return null;
   const rec = checked.data;
-  const startMs = parseNanoMs(rec["startTimeUnixNano"]) ?? 0;
+  const startMs = parseNanoMs(rec["startTimeUnixNano"]);
+  if (startMs === null) return null;
   const endMs = parseNanoMs(rec["endTimeUnixNano"]) ?? startMs;
   const attrsParsed = JsonRecordSchema.safeParse(rec["attributes"]);
   return {
@@ -96,7 +98,8 @@ function buildFallbackSpan(
   summary: TraceArchiveRow | null,
 ): WaterfallSpanView {
   const archive = payload.archive_object;
-  const duration = readNumber(archive, "durationMs") ?? 250;
+  const rawDuration = readNumber(archive, "durationMs");
+  const durationMs = rawDuration === null ? null : Math.max(1, rawDuration);
   const operation = readString(archive, "operation") ?? "chat";
   const statusCode =
     readNumber(archive, "statusCode") ?? summary?.status_code ?? 200;
@@ -106,7 +109,7 @@ function buildFallbackSpan(
     name: `gen_ai.${operation}`,
     serviceName: "llm-gateway",
     startOffsetMs: 0,
-    durationMs: Math.max(1, duration),
+    durationMs,
     status: statusCode >= 400 ? "error" : "ok",
     attributes: {
       "gen_ai.system": pickAttr(archive, "provider", summary?.provider),
@@ -221,7 +224,7 @@ export function buildTempoExploreUrl(
       range = { from: "now-24h", to: "now" };
     }
   }
-  const explore = new URL("https://grafana.tailnet-1a49.ts.net/explore");
+  const explore = new URL("/explore", TOOL_HOSTS.grafana);
   explore.searchParams.set("schemaVersion", "1");
   explore.searchParams.set("orgId", "1");
   explore.searchParams.set(

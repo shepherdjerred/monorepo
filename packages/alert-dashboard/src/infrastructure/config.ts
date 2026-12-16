@@ -137,7 +137,9 @@ const EnvironmentSchema = z
   .superRefine((value, context) => {
     const anyLlmGatewaySet =
       value.LLM_GATEWAY_URL !== undefined ||
-      value.LLM_GATEWAY_ADMIN_TOKEN !== undefined;
+      value.LLM_GATEWAY_ADMIN_TOKEN !== undefined ||
+      value.LLM_GATEWAY_INGRESS_IDENTITY_DIR !== undefined ||
+      value.LLM_GATEWAY_OPERATOR_LOGINS !== undefined;
     if (!anyLlmGatewaySet) return;
 
     const requiredPairs = [

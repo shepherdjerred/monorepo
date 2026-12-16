@@ -158,7 +158,7 @@ async function fetchGatewayTraceRows(
   const response = await sendUpstream(context, runtime, {
     method: "GET",
     upstreamPath: "/admin/v1/traces",
-    query: new URLSearchParams({ limit: "200" }),
+    query: new URLSearchParams({ limit: "1000" }),
   });
   if (response.status !== 200) {
     await response.body?.cancel();
@@ -180,13 +180,9 @@ async function readArchivePayload(
   archiveKey: string | null,
 ): Promise<Record<string, unknown> | null> {
   if (archiveKey === null || runtime.archive === null) return null;
-  try {
-    return parseJsonRecord(
-      await runtime.archiveReader(runtime.archive, archiveKey),
-    );
-  } catch {
-    return null;
-  }
+  return parseJsonRecord(
+    await runtime.archiveReader(runtime.archive, archiveKey),
+  );
 }
 
 async function readTempoPayload(
@@ -194,14 +190,10 @@ async function readTempoPayload(
   traceId: string,
 ): Promise<Record<string, unknown> | null> {
   if (runtime.tempo === null) return null;
-  try {
-    const otlp = await runtime.tempo.getTrace(traceId);
-    if (otlp === null) return null;
-    const checked = JsonRecordSchema.safeParse(otlp);
-    return checked.success ? checked.data : null;
-  } catch {
-    return null;
-  }
+  const otlp = await runtime.tempo.getTrace(traceId);
+  if (otlp === null) return null;
+  const checked = JsonRecordSchema.safeParse(otlp);
+  return checked.success ? checked.data : null;
 }
 
 function findMatchingTraceRow(
@@ -219,6 +211,16 @@ function findMatchingTraceRow(
     if (exact !== undefined) return exact;
   }
   return rows.find((row) => row.trace_id.toLowerCase() === lower) ?? null;
+}
+
+function resolveHydrationSource(
+  archiveObject: Record<string, unknown> | null,
+  tempoTrace: Record<string, unknown> | null,
+): "archive" | "tempo" | "both" | "none" {
+  if (archiveObject !== null && tempoTrace !== null) return "both";
+  if (archiveObject !== null) return "archive";
+  if (tempoTrace !== null) return "tempo";
+  return "none";
 }
 
 export async function handleTracePayload(
@@ -252,20 +254,21 @@ export async function handleTracePayload(
     requestedArchiveKey,
   );
   const archiveKey = requestedArchiveKey ?? summary?.archive_key ?? null;
-  const [archiveObject, tempoTrace] = await Promise.all([
-    readArchivePayload(runtime, archiveKey),
-    readTempoPayload(runtime, traceId),
-  ]);
+  let archiveObject: Record<string, unknown> | null;
+  let tempoTrace: Record<string, unknown> | null;
+  try {
+    [archiveObject, tempoTrace] = await Promise.all([
+      readArchivePayload(runtime, archiveKey),
+      readTempoPayload(runtime, traceId),
+    ]);
+  } catch {
+    return unavailableResponse(context);
+  }
 
   if (archiveObject === null && tempoTrace === null && summary === null) {
     return context.json({ error: "Trace not found" }, 404, PRIVATE_HEADERS);
   }
-  const source =
-    archiveObject !== null && tempoTrace !== null
-      ? "both"
-      : tempoTrace === null
-        ? "archive"
-        : "tempo";
+  const source = resolveHydrationSource(archiveObject, tempoTrace);
 
   return context.json(
     TracePayloadHydrationSchema.parse({

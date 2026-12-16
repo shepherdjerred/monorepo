@@ -9,7 +9,7 @@ import {
   type UsageSnapshot,
   type UsageWindow,
 } from "./cache.ts";
-import { BrimServiceUnavailableError, loadStaleQuotaCache } from "./shared.ts";
+import { BrimServiceUnavailableError, loadStaleQuotaCache } from "./errors.ts";
 import { writePrivateFile } from "./sync/manifest.ts";
 
 const GATEWAY_REQUEST_TIMEOUT_MS = 4000;
@@ -31,7 +31,7 @@ export const GatewayQuotaSnapshotSchema = z.object({
   source_cli: z.string().nullable().optional(),
   host: z.string().nullable().optional(),
   plan_tier: z.string().nullable().optional(),
-  credits_balance: z.number().nullable().optional(),
+  credits_balance: z.union([z.string(), z.number()]).nullable().optional(),
   windows: z.array(GatewayQuotaWindowSchema),
   captured_at: z.string().min(1),
 });
@@ -61,26 +61,26 @@ export const GatewayPrioritiesResponseSchema = z.union([
 
 const GatewayWindowKindObjectSchema = z.record(z.string(), z.unknown());
 
-const GATEWAY_PROVIDER_MAP: Readonly<Record<string, string>> = {
-  claude: "claude-code",
-  "claude-code": "claude-code",
-  anthropic: "claude-code",
-  codex: "codex",
-  openai: "codex",
-  agy: "antigravity",
-  antigravity: "antigravity",
-  google: "antigravity",
-  gemini: "antigravity",
-  cursor: "cursor",
-  "cursor-agent": "cursor",
-  grok: "grok",
-  xai: "grok",
-  muse: "muse",
-  meta: "muse",
-  kimi: "kimi",
-  "kimi-code": "kimi",
-  moonshot: "kimi",
-};
+const GATEWAY_PROVIDER_MAP: ReadonlyMap<string, string> = new Map([
+  ["claude", "claude-code"],
+  ["claude-code", "claude-code"],
+  ["anthropic", "claude-code"],
+  ["codex", "codex"],
+  ["openai", "codex"],
+  ["agy", "antigravity"],
+  ["antigravity", "antigravity"],
+  ["google", "antigravity"],
+  ["gemini", "antigravity"],
+  ["cursor", "cursor"],
+  ["cursor-agent", "cursor"],
+  ["grok", "grok"],
+  ["xai", "grok"],
+  ["muse", "muse"],
+  ["meta", "muse"],
+  ["kimi", "kimi"],
+  ["kimi-code", "kimi"],
+  ["moonshot", "kimi"],
+]);
 
 function nonEmpty(value: string | null | undefined): string | undefined {
   if (value === undefined || value === null) return undefined;
@@ -155,11 +155,11 @@ export function mapGatewayProvider(
 ): string {
   const cli = nonEmpty(sourceCli)?.toLowerCase();
   if (cli !== undefined) {
-    const mappedCli = GATEWAY_PROVIDER_MAP[cli];
+    const mappedCli = GATEWAY_PROVIDER_MAP.get(cli);
     if (mappedCli !== undefined) return mappedCli;
   }
   const normalizedProvider = provider.trim().toLowerCase();
-  return GATEWAY_PROVIDER_MAP[normalizedProvider] ?? normalizedProvider;
+  return GATEWAY_PROVIDER_MAP.get(normalizedProvider) ?? normalizedProvider;
 }
 
 function inferModelNameFromLabel(label: string): string {
@@ -170,18 +170,21 @@ function inferModelNameFromLabel(label: string): string {
   return stripped.length > 0 ? stripped : label.trim();
 }
 
-const SIMPLE_WINDOW_KINDS: Readonly<Record<string, Record<string, unknown>>> = {
-  weekly: { weekly: {} },
-  monthly: { monthly: {} },
-  rolling_5h: { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } },
-  five_hour: { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } },
-  "5-hour": { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } },
-  "5h": { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } },
-  credits: { credits: {} },
-  provider_defined: { providerDefined: {} },
-  providerdefined: { providerDefined: {} },
-  entitlement: { entitlement: {} },
-};
+const SIMPLE_WINDOW_KINDS: ReadonlyMap<
+  string,
+  Record<string, unknown>
+> = new Map([
+  ["weekly", { weekly: {} }],
+  ["monthly", { monthly: {} }],
+  ["rolling_5h", { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } }],
+  ["five_hour", { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } }],
+  ["5-hour", { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } }],
+  ["5h", { rolling: { durationSeconds: FIVE_HOUR_DURATION_SECONDS } }],
+  ["credits", { credits: {} }],
+  ["provider_defined", { providerDefined: {} }],
+  ["providerdefined", { providerDefined: {} }],
+  ["entitlement", { entitlement: {} }],
+]);
 
 function parseJsonWindowKind(trimmed: string): Record<string, unknown> | null {
   if (!trimmed.startsWith("{")) return null;
@@ -222,7 +225,7 @@ function mapGatewayWindowKind(
   if (jsonKind !== null) return jsonKind;
 
   const lower = trimmed.toLowerCase();
-  const simple = SIMPLE_WINDOW_KINDS[lower];
+  const simple = SIMPLE_WINDOW_KINDS.get(lower);
   if (simple !== undefined) return simple;
 
   if (lower === "rolling") {
@@ -265,6 +268,19 @@ function buildPriorityLookup(
   return lookup;
 }
 
+function formatCreditsBalance(
+  creditsBalance: string | number | null | undefined,
+): string | undefined {
+  if (creditsBalance === null || creditsBalance === undefined) {
+    return undefined;
+  }
+  if (typeof creditsBalance === "number") {
+    return Number.isFinite(creditsBalance) ? String(creditsBalance) : undefined;
+  }
+  const trimmed = creditsBalance.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function buildSnapshotNotes(
   quota: GatewayQuotaSnapshot,
   priority: number | undefined,
@@ -277,12 +293,9 @@ function buildSnapshotNotes(
   if (host !== undefined) {
     notes.push(`host:${host}`);
   }
-  if (
-    quota.credits_balance !== null &&
-    quota.credits_balance !== undefined &&
-    Number.isFinite(quota.credits_balance)
-  ) {
-    notes.push(`credits:${String(quota.credits_balance)}`);
+  const credits = formatCreditsBalance(quota.credits_balance);
+  if (credits !== undefined) {
+    notes.push(`credits:${credits}`);
   }
   return notes;
 }
@@ -312,6 +325,7 @@ export function mapGatewayQuotasToSnapshots(
         planTier === undefined
           ? null
           : { name: planTier, monthlyCostUSD: null },
+      priority: priority ?? null,
       windows: quota.windows.map((window) =>
         mapGatewayWindow(window, sourceTimestamp),
       ),

@@ -38,22 +38,27 @@ const DISPLAY_NAMES: Record<string, string> = {
   muse: "Meta Muse",
 };
 
+const UNAVAILABLE_DEFAULTS = {
+  available: false,
+  budgetUsed: null,
+  budgetKind: null,
+  pace: null,
+  budgetResetsIn: null,
+  fallbackWindow: null,
+} as const;
+
 /** A known provider with no quota data, unavailable for `reason`. */
 function withoutData(provider: string, reason: string): RankedEntry {
   return {
+    ...UNAVAILABLE_DEFAULTS,
     provider,
     displayName: displayName(provider),
     accountLabel: null,
     planName: null,
     planMonthlyCostUSD: null,
-    available: false,
+    priority: null,
     reason,
     fiveHourUsed: null,
-    budgetUsed: null,
-    budgetKind: null,
-    pace: null,
-    budgetResetsIn: null,
-    fallbackWindow: null,
     snapshotAge: null,
   };
 }
@@ -110,6 +115,8 @@ export type RankedEntry = {
   readonly planName: string | null;
   /** The provider's own monthly price, when it reports one (Cursor). */
   readonly planMonthlyCostUSD: number | null;
+  /** Optional gateway priority (lower values rank first). */
+  readonly priority?: number | null;
   readonly available: boolean;
   /** Non-null when `available` is false. */
   readonly reason: string | null;
@@ -328,6 +335,7 @@ function classifySnapshot(
     accountLabel: snapshot.accountLabel ?? null,
     planName: snapshot.plan?.name ?? null,
     planMonthlyCostUSD: snapshot.plan?.monthlyCostUSD ?? null,
+    priority: snapshot.priority ?? null,
     snapshotAge,
     ...(current
       ? {
@@ -345,17 +353,7 @@ function classifySnapshot(
     fiveHourUsed: number | null = null,
   ): ClassifiedEntry => ({
     bucket: "unavailable",
-    entry: {
-      ...base,
-      available: false,
-      reason,
-      fiveHourUsed,
-      budgetUsed: null,
-      budgetKind: null,
-      pace: null,
-      budgetResetsIn: null,
-      fallbackWindow: null,
-    },
+    entry: { ...base, ...UNAVAILABLE_DEFAULTS, reason, fiveHourUsed },
   });
 
   if (!current) {
@@ -448,6 +446,9 @@ function orderedProviders(
 }
 
 function compareRanked(a: RankedEntry, b: RankedEntry): number {
+  const prioA = a.priority ?? Number.POSITIVE_INFINITY;
+  const prioB = b.priority ?? Number.POSITIVE_INFINITY;
+  if (prioA !== prioB) return prioA - prioB;
   const usedA = a.budgetUsed ?? 100;
   const usedB = b.budgetUsed ?? 100;
   if (usedA !== usedB) return usedA - usedB;
@@ -489,16 +490,7 @@ export function excludeProviders(
     const kept: RankedEntry[] = [];
     for (const entry of entries) {
       if (excludedSet.has(entry.provider.toLowerCase())) {
-        moved.push({
-          ...entry,
-          available: false,
-          reason,
-          budgetUsed: null,
-          budgetKind: null,
-          pace: null,
-          budgetResetsIn: null,
-          fallbackWindow: null,
-        });
+        moved.push({ ...entry, ...UNAVAILABLE_DEFAULTS, reason });
       } else {
         kept.push(entry);
       }

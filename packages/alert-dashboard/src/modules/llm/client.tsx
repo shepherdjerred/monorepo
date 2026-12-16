@@ -65,7 +65,7 @@ export const llmPaletteSearch: ModuleSearch = async (query, signal) => {
       group: "LLM Console",
       label: `Inspect LLM trace ${trimmed.slice(0, 12)}…`,
       detail: "Open in Traces & Trajectories",
-      to: "/llm/traces",
+      to: `/llm/traces?traceId=${encodeURIComponent(trimmed)}`,
     });
   }
 
@@ -118,7 +118,7 @@ export const llmPaletteSearch: ModuleSearch = async (query, signal) => {
           group: "LLM Traces",
           label: `${trace.caller} · ${trace.provider}/${trace.model}`,
           detail: `${trace.billing_mode.toUpperCase()} · ${trace.host}`,
-          to: "/llm/traces",
+          to: `/llm/traces?traceId=${encodeURIComponent(trace.trace_id)}`,
         });
       }
     }

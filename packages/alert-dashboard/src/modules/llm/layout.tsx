@@ -64,13 +64,59 @@ const LLM_TABS: readonly {
   { href: "/llm/spend", label: "Spend & Billing" },
 ];
 
+function renderGatewayChip(options: {
+  readonly isLoading: boolean;
+  readonly isError: boolean;
+  readonly hasKillSwitchData: boolean;
+  readonly globalKilled: boolean;
+}): React.JSX.Element {
+  if (options.hasKillSwitchData && options.globalKilled) {
+    return (
+      <Chip severity="error">
+        <StatusGlyph severity="error" />
+        Global kill-switch active
+      </Chip>
+    );
+  }
+  if (options.isError) {
+    return (
+      <Chip severity="error">
+        <StatusGlyph severity="error" />
+        Gateway unavailable
+      </Chip>
+    );
+  }
+  if (options.isLoading) {
+    return (
+      <Chip severity="unknown">
+        <StatusGlyph severity="unknown" />
+        Connecting…
+      </Chip>
+    );
+  }
+  return (
+    <Chip severity="ok">
+      <StatusGlyph severity="ok" />
+      Gateway live
+    </Chip>
+  );
+}
+
 function renderAutoPickChip(options: {
   readonly globalKilled: boolean;
+  readonly hasKillSwitchData: boolean;
   readonly recommended: RecommendedHarness | null;
-  readonly hasQuotaData: boolean;
+  readonly isLoading: boolean;
+  readonly isError: boolean;
 }): React.JSX.Element {
-  if (options.globalKilled) {
+  if (options.hasKillSwitchData && options.globalKilled) {
     return <Chip severity="error">Herdr Auto-Pick: Halted</Chip>;
+  }
+  if (options.isError) {
+    return <Chip severity="error">Herdr Auto-Pick: Unavailable</Chip>;
+  }
+  if (options.isLoading) {
+    return <Chip>Herdr Auto-Pick: …</Chip>;
   }
   if (options.recommended !== null) {
     const rec = options.recommended;
@@ -80,10 +126,7 @@ function renderAutoPickChip(options: {
       </Chip>
     );
   }
-  if (options.hasQuotaData) {
-    return <Chip severity="warning">Herdr Auto-Pick: None eligible</Chip>;
-  }
-  return <Chip>Herdr Auto-Pick: …</Chip>;
+  return <Chip severity="warning">Herdr Auto-Pick: None eligible</Chip>;
 }
 
 export function LlmConsoleShell({
@@ -103,26 +146,40 @@ export function LlmConsoleShell({
   const priorities = prioritiesQuery.data ?? [];
   const killSwitches = killSwitchesQuery.data ?? [];
 
-  const globalKilled = hasGlobalKillSwitch(killSwitches);
-  const recommended = computeRecommendedHarness(
-    quotas,
-    priorities,
-    killSwitches,
-  );
+  const isShellError =
+    quotasQuery.isError || prioritiesQuery.isError || killSwitchesQuery.isError;
+  const isShellLoading =
+    quotasQuery.isPending ||
+    prioritiesQuery.isPending ||
+    killSwitchesQuery.isPending ||
+    quotasQuery.data === undefined ||
+    prioritiesQuery.data === undefined ||
+    killSwitchesQuery.data === undefined;
+
+  const hasKillSwitchData = killSwitchesQuery.data !== undefined;
+  const globalKilled = hasKillSwitchData && hasGlobalKillSwitch(killSwitches);
+  const recommended =
+    isShellLoading || isShellError
+      ? null
+      : computeRecommendedHarness(quotas, priorities, killSwitches);
 
   return (
     <main className="llm-page">
       <title>{`${title} · LLM Console · Hub`}</title>
       <PageHeading title={title} meta="Gateway routing, quotas & telemetry">
         <div className="llm-header-pills">
-          <Chip severity={globalKilled ? "error" : "ok"}>
-            <StatusGlyph severity={globalKilled ? "error" : "ok"} />
-            {globalKilled ? "Global kill-switch active" : "Gateway live"}
-          </Chip>
+          {renderGatewayChip({
+            isLoading: isShellLoading,
+            isError: isShellError,
+            hasKillSwitchData,
+            globalKilled,
+          })}
           {renderAutoPickChip({
             globalKilled,
+            hasKillSwitchData,
             recommended,
-            hasQuotaData: quotasQuery.data !== undefined,
+            isLoading: isShellLoading,
+            isError: isShellError,
           })}
         </div>
       </PageHeading>
@@ -218,7 +275,7 @@ export function TracePayloadInspector({
         const spans = extractWaterfallSpans(payload, trace);
         const totalMs = Math.max(
           1,
-          ...spans.map((span) => span.startOffsetMs + span.durationMs),
+          ...spans.map((span) => span.startOffsetMs + (span.durationMs ?? 0)),
         );
         const hasTempo = payload.tempo_trace !== null;
         const tempoUrl = hasTempo
@@ -250,7 +307,7 @@ export function TracePayloadInspector({
                 {`HTTP ${String(trace.status_code)}`}
               </Chip>
               <Chip>{`Source: ${payload.source}`}</Chip>
-              {showArchiveActions ? (
+              {showArchiveActions && payload.archive_object !== null ? (
                 <Button
                   onClick={() => {
                     downloadArchiveJson(trace.trace_id, payload);
@@ -312,10 +369,10 @@ export function TracePayloadInspector({
                   <div className="llm-waterfall">
                     {spans.map((span) => {
                       const leftPct = (span.startOffsetMs / totalMs) * 100;
-                      const widthPct = Math.max(
-                        4,
-                        (span.durationMs / totalMs) * 100,
-                      );
+                      const widthPct =
+                        span.durationMs === null
+                          ? 4
+                          : Math.max(4, (span.durationMs / totalMs) * 100);
                       return (
                         <div key={span.spanId} className="llm-waterfall-row">
                           <span className="ui-mono ui-truncate">
@@ -334,7 +391,11 @@ export function TracePayloadInspector({
                               }}
                             />
                           </div>
-                          <span className="llm-num">{`${formatInt(span.durationMs)} ms`}</span>
+                          <span className="llm-num">
+                            {span.durationMs === null
+                              ? "—"
+                              : `${formatInt(span.durationMs)} ms`}
+                          </span>
                         </div>
                       );
                     })}

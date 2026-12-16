@@ -7,6 +7,7 @@ import {
   COCOA_EPOCH_OFFSET_SECONDS,
   UsageSnapshotSchema,
 } from "#lib/brim/cache.ts";
+import { BrimServiceUnavailableError } from "#lib/brim/errors.ts";
 import {
   isoToCocoaSeconds,
   loadGatewayRankingSnapshots,
@@ -18,14 +19,14 @@ import {
   type GatewayQuotaSnapshot,
 } from "#lib/brim/gateway.ts";
 import { rankSnapshots, withKnownProviders } from "#lib/brim/rank.ts";
-import {
-  BrimServiceUnavailableError,
-  loadBrimRankingSnapshots,
-} from "#lib/brim/shared.ts";
+import { loadBrimRankingSnapshots } from "#lib/brim/shared.ts";
 
 const ORIGINAL_FETCH = globalThis.fetch;
 const ORIGINAL_GATEWAY_URL = Bun.env["LLM_GATEWAY_URL"];
 const ORIGINAL_GATEWAY_TOKEN = Bun.env["LLM_GATEWAY_ADMIN_TOKEN"];
+const ORIGINAL_HOME = Bun.env["HOME"];
+const ORIGINAL_USERPROFILE = Bun.env["USERPROFILE"];
+const ORIGINAL_SHARED_PROVIDERS = Bun.env["BRIM_SERVICE_SHARED_PROVIDERS"];
 
 const tempDir = await mkdtemp(path.join(tmpdir(), "brim-gateway-"));
 
@@ -35,15 +36,21 @@ afterAll(async () => {
 
 afterEach(() => {
   globalThis.fetch = ORIGINAL_FETCH;
-  if (ORIGINAL_GATEWAY_URL === undefined) {
-    delete Bun.env["LLM_GATEWAY_URL"];
-  } else {
-    Bun.env["LLM_GATEWAY_URL"] = ORIGINAL_GATEWAY_URL;
-  }
+  if (ORIGINAL_GATEWAY_URL === undefined) delete Bun.env["LLM_GATEWAY_URL"];
+  else Bun.env["LLM_GATEWAY_URL"] = ORIGINAL_GATEWAY_URL;
   if (ORIGINAL_GATEWAY_TOKEN === undefined) {
     delete Bun.env["LLM_GATEWAY_ADMIN_TOKEN"];
   } else {
     Bun.env["LLM_GATEWAY_ADMIN_TOKEN"] = ORIGINAL_GATEWAY_TOKEN;
+  }
+  if (ORIGINAL_HOME === undefined) delete Bun.env["HOME"];
+  else Bun.env["HOME"] = ORIGINAL_HOME;
+  if (ORIGINAL_USERPROFILE === undefined) delete Bun.env["USERPROFILE"];
+  else Bun.env["USERPROFILE"] = ORIGINAL_USERPROFILE;
+  if (ORIGINAL_SHARED_PROVIDERS === undefined) {
+    delete Bun.env["BRIM_SERVICE_SHARED_PROVIDERS"];
+  } else {
+    Bun.env["BRIM_SERVICE_SHARED_PROVIDERS"] = ORIGINAL_SHARED_PROVIDERS;
   }
 });
 
@@ -277,6 +284,128 @@ describe("provider mapping and Cocoa timestamp conversion", () => {
     expect(snapshots[2]?.notes).toContain("priority:3");
     expect(snapshots[3]?.notes).toContain("priority:4");
     expect(snapshots[4]?.notes).not.toContain("priority:");
+    expect(snapshots[0]?.priority).toBe(1);
+    expect(snapshots[4]?.priority).toBeNull();
+  });
+
+  it("normalizes string and numeric credits_balance into notes", () => {
+    const snapshots = mapGatewayQuotasToSnapshots([
+      quotaFixture({
+        provider: "openai",
+        source_cli: "codex",
+        credits_balance: "  $48.50  ",
+      }),
+      quotaFixture({
+        provider: "xai",
+        source_cli: "grok",
+        credits_balance: 19.5,
+      }),
+      quotaFixture({
+        provider: "anthropic",
+        source_cli: "claude",
+        credits_balance: "   ",
+      }),
+      quotaFixture({
+        provider: "meta",
+        source_cli: "muse",
+        credits_balance: Number.NaN,
+      }),
+    ]);
+
+    expect(snapshots[0]?.notes).toContain("credits:$48.50");
+    expect(snapshots[1]?.notes).toContain("credits:19.5");
+    expect(
+      snapshots[2]?.notes?.some((note) => note.startsWith("credits:")),
+    ).toBe(false);
+    expect(
+      snapshots[3]?.notes?.some((note) => note.startsWith("credits:")),
+    ).toBe(false);
+  });
+});
+
+describe("gateway priority ranking", () => {
+  it("ranks snapshots by explicit gateway priority before budgetUsed while still enforcing the 5-hour gate", () => {
+    const nowMs = Date.parse("2026-12-16T06:05:00.000Z");
+    const quotas: GatewayQuotaSnapshot[] = [
+      quotaFixture({
+        provider: "anthropic",
+        source_cli: "claude",
+        windows: [
+          {
+            window_id: "5h",
+            window_label: "5-hour",
+            window_kind: "rolling_5h",
+            used_percent: 20,
+            resets_at: "2026-12-16T09:00:00.000Z",
+          },
+          {
+            window_id: "weekly",
+            window_label: "Weekly",
+            window_kind: "weekly",
+            used_percent: 80,
+            resets_at: "2026-12-20T00:00:00.000Z",
+          },
+        ],
+      }),
+      quotaFixture({
+        provider: "openai",
+        source_cli: "codex",
+        windows: [
+          {
+            window_id: "weekly",
+            window_label: "Weekly",
+            window_kind: "weekly",
+            used_percent: 10,
+            resets_at: "2026-12-20T00:00:00.000Z",
+          },
+        ],
+      }),
+      quotaFixture({
+        provider: "xai",
+        source_cli: "grok",
+        windows: [
+          {
+            window_id: "5h",
+            window_label: "5-hour",
+            window_kind: "rolling_5h",
+            used_percent: 96,
+            resets_at: "2026-12-16T08:00:00.000Z",
+          },
+          {
+            window_id: "weekly",
+            window_label: "Weekly",
+            window_kind: "weekly",
+            used_percent: 5,
+            resets_at: "2026-12-20T00:00:00.000Z",
+          },
+        ],
+      }),
+    ];
+    const priorities: GatewayProviderPriority[] = [
+      { provider: "xai", priority: 0, updated_at: "2026-12-16T05:00:00.000Z" },
+      {
+        provider: "anthropic",
+        priority: 1,
+        updated_at: "2026-12-16T05:00:00.000Z",
+      },
+      {
+        provider: "openai",
+        priority: 2,
+        updated_at: "2026-12-16T05:00:00.000Z",
+      },
+    ];
+
+    const snapshots = mapGatewayQuotasToSnapshots(quotas, priorities);
+    const result = rankSnapshots(snapshots, { nowMs });
+
+    expect(result.ranked.map((entry) => entry.provider)).toEqual([
+      "claude-code",
+      "codex",
+    ]);
+    expect(result.ranked[0]?.priority).toBe(1);
+    expect(result.ranked[1]?.priority).toBe(2);
+    expect(result.unavailable.map((entry) => entry.provider)).toEqual(["grok"]);
+    expect(result.unavailable[0]?.reason).toContain("5-hour exhausted");
   });
 });
 
@@ -511,24 +640,43 @@ describe("loadGatewayRankingSnapshots errors and delegation", () => {
     ]);
     await writeFile(cachePath, JSON.stringify(cachedSnapshots));
 
-    const { fetchFn } = createMockFetch(
+    const { fetchFn: fetch503 } = createMockFetch(
       () => new Response("Service Unavailable", { status: 503 }),
     );
 
-    const stale = await loadGatewayRankingSnapshots({
+    const stale503 = await loadGatewayRankingSnapshots({
       url: "https://llm-gateway.example.ts.net",
       token: "admin-secret",
       cachePath,
-      fetch: fetchFn,
+      fetch: fetch503,
     });
-    expect(stale).toHaveLength(1);
-    expect(stale[0]?.provider).toBe("codex");
-    expect(stale[0]?.freshness).toEqual({
+    expect(stale503).toHaveLength(1);
+    expect(stale503[0]?.provider).toBe("codex");
+    expect(stale503[0]?.freshness).toEqual({
       stale: { reason: "llm-gateway service returned 503" },
+    });
+
+    const { fetchFn: fetchNetworkErr } = createMockFetch(() =>
+      Promise.reject(new TypeError("fetch failed")),
+    );
+
+    const staleNetwork = await loadGatewayRankingSnapshots({
+      url: "https://llm-gateway.example.ts.net",
+      token: "admin-secret",
+      cachePath,
+      fetch: fetchNetworkErr,
+    });
+    expect(staleNetwork).toHaveLength(1);
+    expect(staleNetwork[0]?.provider).toBe("codex");
+    expect(staleNetwork[0]?.freshness).toEqual({
+      stale: { reason: "llm-gateway service could not be reached" },
     });
   });
 
-  it("delegates from loadBrimRankingSnapshots when LLM_GATEWAY_URL is configured", async () => {
+  it("delegates from loadBrimRankingSnapshots when LLM_GATEWAY_URL is configured and applies shared-provider filter when non-empty", async () => {
+    Bun.env["HOME"] = tempDir;
+    Bun.env["USERPROFILE"] = tempDir;
+
     const localFile = path.join(tempDir, "local-snapshots.json");
     await writeFile(
       localFile,
@@ -543,6 +691,7 @@ describe("loadGatewayRankingSnapshots errors and delegation", () => {
       if (url.endsWith("/admin/v1/quotas")) {
         return Response.json([
           quotaFixture({ provider: "openai", source_cli: "codex" }),
+          quotaFixture({ provider: "anthropic", source_cli: "claude" }),
         ]);
       }
       return new Response("Not Found", { status: 404 });
@@ -550,9 +699,23 @@ describe("loadGatewayRankingSnapshots errors and delegation", () => {
     globalThis.fetch = fetchFn;
     Bun.env["LLM_GATEWAY_URL"] = "https://llm-gateway.example.ts.net";
     Bun.env["LLM_GATEWAY_ADMIN_TOKEN"] = "admin-secret";
+    delete Bun.env["BRIM_SERVICE_SHARED_PROVIDERS"];
 
     const remote = await loadBrimRankingSnapshots(localFile, false);
-    expect(remote.map((snapshot) => snapshot.provider)).toEqual(["codex"]);
+    expect(remote.map((snapshot) => snapshot.provider)).toEqual([
+      "codex",
+      "claude-code",
+    ]);
+    expect(
+      remote.every((snapshot) => "current" in (snapshot.freshness ?? {})),
+    ).toBe(true);
+
+    Bun.env["BRIM_SERVICE_SHARED_PROVIDERS"] = "codex";
+    const filtered = await loadBrimRankingSnapshots(localFile, false);
+    expect(filtered[0]?.freshness).toEqual({ current: {} });
+    expect(filtered[1]?.freshness).toEqual({
+      stale: { reason: "subscription account is not verified on this device" },
+    });
 
     const explicitLocal = await loadBrimRankingSnapshots(localFile, true);
     expect(explicitLocal.map((snapshot) => snapshot.provider)).toEqual([

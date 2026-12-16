@@ -13,7 +13,9 @@ import {
   ModelAliasSchema,
   ProviderPrioritySchema,
   ProviderSchema,
+  QuotaProviderSchema,
   QuotaSnapshotSchema,
+  QuotaWindowSchema,
   SetPriorityRequestSchema,
   SpendQuerySchema,
   SpendSummaryRowSchema,
@@ -136,6 +138,15 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       }),
     ).toThrow();
 
+    expect(() =>
+      UpsertBudgetRequestSchema.parse({
+        virtual_key_id: UUID_1,
+        period: "daily",
+        soft_limit_usd: 20,
+        hard_limit_usd: 15,
+      }),
+    ).toThrow(/Soft limit cannot exceed hard limit/u);
+
     const policy = BudgetPolicySchema.parse({
       id: UUID_2,
       virtual_key_id: UUID_1,
@@ -146,6 +157,17 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       updated_at: TS,
     });
     expect(policy.soft_limit_usd).toBeNull();
+    expect(() =>
+      BudgetPolicySchema.parse({
+        id: UUID_2,
+        virtual_key_id: UUID_1,
+        period: "monthly",
+        soft_limit_usd: 120,
+        hard_limit_usd: 100,
+        created_at: TS,
+        updated_at: TS,
+      }),
+    ).toThrow(/Soft limit cannot exceed hard limit/u);
 
     const aliasReq = UpsertAliasRequestSchema.parse({
       alias: "smart",
@@ -170,6 +192,13 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
 
     expect(AliasSlugSchema.parse("smart-v2.1_beta")).toBe("smart-v2.1_beta");
     expect(() => AliasSlugSchema.parse("bad/slug")).toThrow();
+    expect(() =>
+      UpsertAliasRequestSchema.parse({
+        alias: "bad/slug",
+        target_provider: "anthropic",
+        target_model: "claude-sonnet-4-5",
+      }),
+    ).toThrow();
 
     const ksReq = UpsertKillSwitchRequestSchema.parse({
       scope: "provider",
@@ -178,6 +207,13 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       active: true,
     });
     expect(ksReq.active).toBe(true);
+    expect(() =>
+      UpsertKillSwitchRequestSchema.parse({
+        scope: "provider",
+        target: "   ",
+        active: true,
+      }),
+    ).toThrow();
 
     const ks = KillSwitchSchema.parse({
       id: UUID_1,
@@ -208,6 +244,54 @@ describe("LLM Gateway policy, quota, and priority schemas", () => {
       captured_at: TS,
     });
     expect(quota.windows).toHaveLength(1);
+
+    expect(QuotaProviderSchema.parse("cursor")).toBe("cursor");
+    expect(QuotaProviderSchema.parse("kimi")).toBe("kimi");
+    expect(() => QuotaProviderSchema.parse("bedrock")).toThrow();
+
+    expect(
+      QuotaWindowSchema.parse({
+        window_id: "credits",
+        window_label: "Credits",
+        window_kind: "credits",
+        resets_at: null,
+      }).used_percent,
+    ).toBeNull();
+    expect(
+      QuotaWindowSchema.parse({
+        window_id: "credits",
+        window_label: "Credits",
+        window_kind: "credits",
+        used_percent: null,
+        resets_at: null,
+      }).used_percent,
+    ).toBeNull();
+
+    expect(
+      QuotaSnapshotSchema.parse({
+        ...quota,
+        provider: "cursor",
+        credits_balance: 48.5,
+      }).credits_balance,
+    ).toBe("$48.5");
+    expect(
+      QuotaSnapshotSchema.parse({
+        ...quota,
+        credits_balance: "   ",
+      }).credits_balance,
+    ).toBeNull();
+    expect(
+      QuotaSnapshotSchema.parse({
+        ...quota,
+        credits_balance: undefined,
+      }).credits_balance,
+    ).toBeNull();
+    expect(() =>
+      QuotaSnapshotSchema.parse({
+        ...quota,
+        credits_balance: Number.NaN,
+      }),
+    ).toThrow();
 
     const priorityReq = SetPriorityRequestSchema.parse({
       provider: "anthropic",
@@ -280,6 +364,15 @@ describe("LLM Gateway trace and spend schemas", () => {
       summary: traceRow,
     });
     expect(hydrated.source).toBe("both");
+
+    const summaryOnly = TracePayloadHydrationSchema.parse({
+      trace_id: traceRow.trace_id,
+      source: "none",
+      archive_object: null,
+      tempo_trace: null,
+      summary: traceRow,
+    });
+    expect(summaryOnly.source).toBe("none");
 
     expect(TraceIdParamSchema.parse("0123456789abcdef0123456789abcdef")).toBe(
       "0123456789abcdef0123456789abcdef",

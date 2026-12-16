@@ -19,8 +19,21 @@ import { llmKillSwitchesQuery, useUpsertKillSwitch } from "./api.ts";
 import {
   KillSwitchScopeSchema,
   UpsertKillSwitchRequestSchema,
+  type KillSwitch,
   type KillSwitchScope,
 } from "./schema.ts";
+
+function defaultTargetForScope(scope: KillSwitchScope): string {
+  switch (scope) {
+    case "provider":
+      return "openai";
+    case "global":
+      return "all";
+    case "model":
+    case "virtual_key":
+      return "";
+  }
+}
 
 type FormSubmitEvent = Parameters<
   NonNullable<ComponentProps<"form">["onSubmit"]>
@@ -40,8 +53,27 @@ export function KillSwitchesSection(): React.JSX.Element {
   const [target, setTarget] = useState("openai");
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
 
   const loadedSwitches = Loaded.fromQuery(killSwitchesQuery, ["kill-switches"]);
+
+  async function handleToggleSwitch(item: KillSwitch): Promise<void> {
+    setToggleError(null);
+    try {
+      await upsertKillSwitch.mutateAsync({
+        scope: item.scope,
+        target: item.target,
+        reason: item.reason,
+        active: !item.active,
+      });
+    } catch (error: unknown) {
+      setToggleError(
+        error instanceof Error
+          ? error.message
+          : "Failed to toggle kill-switch.",
+      );
+    }
+  }
 
   async function handleAddSwitch(event: FormSubmitEvent): Promise<void> {
     event.preventDefault();
@@ -89,7 +121,11 @@ export function KillSwitchesSection(): React.JSX.Element {
                 value={scope}
                 onValueChange={(next) => {
                   const parsed = KillSwitchScopeSchema.safeParse(next);
-                  if (parsed.success) setScope(parsed.data);
+                  if (parsed.success) {
+                    setScope(parsed.data);
+                    setTarget(defaultTargetForScope(parsed.data));
+                    setFormError(null);
+                  }
                 }}
                 options={KILL_SWITCH_SCOPE_OPTIONS}
                 fill
@@ -143,6 +179,11 @@ export function KillSwitchesSection(): React.JSX.Element {
         {({ switches }, meta) => (
           <>
             <StaleNotice errors={meta.errors} label="Kill-switches" />
+            {toggleError === null ? null : (
+              <Banner severity="error" role="alert">
+                {toggleError}
+              </Banner>
+            )}
             {switches.length === 0 ? (
               <State kind="empty">No kill-switches configured.</State>
             ) : (
@@ -178,13 +219,9 @@ export function KillSwitchesSection(): React.JSX.Element {
                           <Button
                             variant={item.active ? "default" : "danger"}
                             disabled={upsertKillSwitch.isPending}
+                            aria-label={`${item.active ? "Deactivate" : "Activate"} ${item.scope} kill-switch ${item.target}`}
                             onClick={() => {
-                              upsertKillSwitch.mutate({
-                                scope: item.scope,
-                                target: item.target,
-                                reason: item.reason,
-                                active: !item.active,
-                              });
+                              void handleToggleSwitch(item);
                             }}
                           >
                             {item.active ? "Deactivate" : "Activate"}

@@ -15,6 +15,19 @@ export const ProviderSchema = z.enum([
 ]);
 export type Provider = z.infer<typeof ProviderSchema>;
 
+export const QuotaProviderSchema = z.enum([
+  "openai",
+  "anthropic",
+  "google",
+  "groq",
+  "xai",
+  "meta",
+  "moonshot",
+  "cursor",
+  "kimi",
+]);
+export type QuotaProvider = z.infer<typeof QuotaProviderSchema>;
+
 export const BillingModeSchema = z.enum(["api", "subscription"]);
 export type BillingMode = z.infer<typeof BillingModeSchema>;
 
@@ -68,23 +81,41 @@ export type ToggleKeyResponse = z.infer<typeof ToggleKeyResponseSchema>;
 export const BudgetPeriodSchema = z.enum(["daily", "weekly", "monthly"]);
 export type BudgetPeriod = z.infer<typeof BudgetPeriodSchema>;
 
-export const BudgetPolicySchema = z.object({
-  id: z.uuid(),
-  virtual_key_id: z.uuid(),
-  period: BudgetPeriodSchema,
-  soft_limit_usd: z.number().nonnegative().nullable(),
-  hard_limit_usd: z.number().nonnegative(),
-  created_at: IsoDateTimeSchema,
-  updated_at: IsoDateTimeSchema,
-});
+export const BudgetPolicySchema = z
+  .object({
+    id: z.uuid(),
+    virtual_key_id: z.uuid(),
+    period: BudgetPeriodSchema,
+    soft_limit_usd: z.number().nonnegative().nullable(),
+    hard_limit_usd: z.number().nonnegative(),
+    created_at: IsoDateTimeSchema,
+    updated_at: IsoDateTimeSchema,
+  })
+  .refine(
+    (val) =>
+      val.soft_limit_usd == null || val.soft_limit_usd <= val.hard_limit_usd,
+    {
+      message: "Soft limit cannot exceed hard limit",
+      path: ["soft_limit_usd"],
+    },
+  );
 export type BudgetPolicy = z.infer<typeof BudgetPolicySchema>;
 
-export const UpsertBudgetRequestSchema = z.object({
-  virtual_key_id: z.uuid(),
-  period: BudgetPeriodSchema,
-  soft_limit_usd: z.number().nonnegative().nullish(),
-  hard_limit_usd: z.number().nonnegative(),
-});
+export const UpsertBudgetRequestSchema = z
+  .object({
+    virtual_key_id: z.uuid(),
+    period: BudgetPeriodSchema,
+    soft_limit_usd: z.number().nonnegative().nullish(),
+    hard_limit_usd: z.number().nonnegative(),
+  })
+  .refine(
+    (val) =>
+      val.soft_limit_usd == null || val.soft_limit_usd <= val.hard_limit_usd,
+    {
+      message: "Soft limit cannot exceed hard limit",
+      path: ["soft_limit_usd"],
+    },
+  );
 export type UpsertBudgetRequest = z.infer<typeof UpsertBudgetRequestSchema>;
 
 export const ModelAliasSchema = z.object({
@@ -102,7 +133,7 @@ export const AliasSlugSchema = z.string().regex(/^[\w.-]+$/u);
 export type AliasSlug = z.infer<typeof AliasSlugSchema>;
 
 export const UpsertAliasRequestSchema = z.object({
-  alias: NonEmptyTextSchema,
+  alias: AliasSlugSchema,
   target_provider: ProviderSchema,
   target_model: NonEmptyTextSchema,
   fallback_provider: ProviderSchema.nullish(),
@@ -131,7 +162,7 @@ export type KillSwitch = z.infer<typeof KillSwitchSchema>;
 
 export const UpsertKillSwitchRequestSchema = z.object({
   scope: KillSwitchScopeSchema,
-  target: z.string(),
+  target: NonEmptyTextSchema,
   reason: z.string().nullish(),
   active: z.boolean(),
 });
@@ -143,18 +174,29 @@ export const QuotaWindowSchema = z.object({
   window_id: z.string(),
   window_label: z.string(),
   window_kind: z.string(),
-  used_percent: z.number(),
+  used_percent: z.number().nullable().default(null),
   resets_at: IsoDateTimeSchema.nullable(),
 });
 export type QuotaWindow = z.infer<typeof QuotaWindowSchema>;
 
 export const QuotaSnapshotSchema = z.object({
-  provider: ProviderSchema,
+  provider: QuotaProviderSchema,
   account_key: z.string(),
   source_cli: z.string(),
   host: z.string(),
   plan_tier: z.string().nullable(),
-  credits_balance: z.string().nullable(),
+  credits_balance: z
+    .union([z.string(), z.number()])
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (val === null || val === undefined) return null;
+      if (typeof val === "number") {
+        return Number.isFinite(val) ? `$${String(val)}` : null;
+      }
+      const trimmed = val.trim();
+      return trimmed === "" ? null : trimmed;
+    }),
   windows: z.array(QuotaWindowSchema),
   captured_at: IsoDateTimeSchema,
 });
@@ -213,6 +255,7 @@ export const TracePayloadHydrationSourceSchema = z.enum([
   "archive",
   "tempo",
   "both",
+  "none",
 ]);
 export type TracePayloadHydrationSource = z.infer<
   typeof TracePayloadHydrationSourceSchema

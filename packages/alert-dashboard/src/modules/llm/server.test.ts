@@ -266,6 +266,18 @@ describe("LLM Gateway Hub server module auth, readiness, and errors", () => {
           }),
         },
       ],
+      [
+        "/api/llm/budgets",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            virtual_key_id: KEY_UUID,
+            period: "daily",
+            soft_limit_usd: 25,
+            hard_limit_usd: 10,
+          }),
+        },
+      ],
       ["/api/llm/aliases/bad$slug", { method: "DELETE" }],
       ["/api/llm/traces/bad!/payload"],
     ];
@@ -564,6 +576,49 @@ describe("LLM Gateway Hub trace payload hydration", () => {
     expect(
       await reqStatus(missing.app, `/api/llm/traces/${TRACE_ID}/payload`),
     ).toBe(404);
+  });
+
+  it("returns source 'none' for summary-only traces and scans up to 1000 rows", async () => {
+    const sampleRow = makeSampleTraceRow();
+    const { app, forward } = makeFixture({
+      handler: () => Response.json([sampleRow]),
+      archive: TEST_ARCHIVE,
+      archiveReader: () => Promise.resolve(undefined),
+      tempo: { getTrace: () => Promise.resolve(null) },
+    });
+
+    const res = await reqJson(app, `/api/llm/traces/${TRACE_ID}/payload`);
+    expect(res.status).toBe(200);
+    const parsed = TracePayloadHydrationSchema.parse(res.body);
+    expect(parsed.source).toBe("none");
+    expect(parsed.archive_object).toBeNull();
+    expect(parsed.tempo_trace).toBeNull();
+    expect(parsed.summary?.trace_id).toBe(TRACE_ID);
+    expect(forward.mock.calls[0]?.[0].toString()).toContain("limit=1000");
+  });
+
+  it("returns 502 when S3 archive or Tempo throws a non-not-found error", async () => {
+    const sampleRow = makeSampleTraceRow();
+    const s3Error = makeFixture({
+      handler: () => Response.json([sampleRow]),
+      archive: TEST_ARCHIVE,
+      archiveReader: () =>
+        Promise.reject(new Error("S3 archive read failed (503)")),
+      tempo: { getTrace: () => Promise.resolve(null) },
+    });
+    expect(
+      await reqStatus(s3Error.app, `/api/llm/traces/${TRACE_ID}/payload`),
+    ).toBe(502);
+
+    const tempoError = makeFixture({
+      handler: () => Response.json([sampleRow]),
+      archive: TEST_ARCHIVE,
+      archiveReader: () => Promise.resolve(undefined),
+      tempo: { getTrace: () => Promise.reject(new Error("Tempo HTTP 503")) },
+    });
+    expect(
+      await reqStatus(tempoError.app, `/api/llm/traces/${TRACE_ID}/payload`),
+    ).toBe(502);
   });
 });
 

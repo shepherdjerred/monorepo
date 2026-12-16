@@ -37,6 +37,7 @@ export const UsageSnapshotSchema = z.object({
   provider: z.string().min(1),
   accountLabel: z.string().nullable().optional(),
   plan: PlanSchema.nullable().optional(),
+  priority: z.number().int().nullable().optional(),
   windows: z.array(UsageWindowSchema),
   resets: z.array(z.unknown()).optional(),
   resetErrorMessage: z.string().nullable().optional(),

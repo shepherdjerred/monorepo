@@ -79,7 +79,7 @@ export function BudgetsSection({
       virtual_key_id: effectiveKeyId,
       period,
       soft_limit_usd: softUsd.trim() === "" ? null : Number(softUsd),
-      hard_limit_usd: Number(hardUsd),
+      hard_limit_usd: hardUsd.trim() === "" ? undefined : Number(hardUsd),
     });
     if (!parsed.success) {
       setFormError("Provide a valid virtual key, period, and USD limits.");
@@ -250,22 +250,51 @@ export function AliasesSection(): React.JSX.Element {
   const [fallbackProvider, setFallbackProvider] = useState<string>("none");
   const [fallbackModel, setFallbackModel] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmingAlias, setConfirmingAlias] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadedAliases = Loaded.fromQuery(aliasesQuery, ["aliases"]);
+
+  async function handleDeleteAlias(aliasName: string): Promise<void> {
+    setDeleteError(null);
+    try {
+      await deleteAlias.mutateAsync(aliasName);
+      setConfirmingAlias(null);
+    } catch (error: unknown) {
+      setConfirmingAlias(null);
+      setDeleteError(
+        error instanceof Error ? error.message : "Failed to delete alias.",
+      );
+    }
+  }
 
   async function handleSaveAlias(event: FormSubmitEvent): Promise<void> {
     event.preventDefault();
     setFormError(null);
-    const parsedFallbackProvider =
+    const fallbackResult =
       fallbackProvider === "none"
         ? null
-        : ProviderSchema.parse(fallbackProvider);
+        : ProviderSchema.safeParse(fallbackProvider);
+    if (fallbackResult !== null && !fallbackResult.success) {
+      setFormError("Select a valid fallback provider.");
+      return;
+    }
+    const parsedFallbackProvider = fallbackResult?.data ?? null;
+    if (parsedFallbackProvider === null && fallbackModel.trim() !== "") {
+      setFormError(
+        "Select a fallback provider or clear the fallback model field.",
+      );
+      return;
+    }
     const parsed = UpsertAliasRequestSchema.safeParse({
       alias: aliasSlug,
       target_provider: targetProvider,
       target_model: targetModel,
       fallback_provider: parsedFallbackProvider,
-      fallback_model: fallbackModel.trim() === "" ? null : fallbackModel.trim(),
+      fallback_model:
+        parsedFallbackProvider === null || fallbackModel.trim() === ""
+          ? null
+          : fallbackModel.trim(),
       enabled: true,
     });
     if (!parsed.success) {
@@ -340,7 +369,12 @@ export function AliasesSection(): React.JSX.Element {
                 id={control.id}
                 label="Fallback provider"
                 value={fallbackProvider}
-                onValueChange={setFallbackProvider}
+                onValueChange={(next) => {
+                  setFallbackProvider(next);
+                  if (next === "none") {
+                    setFallbackModel("");
+                  }
+                }}
                 options={FALLBACK_PROVIDER_OPTIONS}
                 fill
               />
@@ -380,6 +414,11 @@ export function AliasesSection(): React.JSX.Element {
         {({ aliases }, meta) => (
           <>
             <StaleNotice errors={meta.errors} label="Model aliases" />
+            {deleteError === null ? null : (
+              <Banner severity="error" role="alert">
+                {deleteError}
+              </Banner>
+            )}
             {aliases.length === 0 ? (
               <State kind="empty">No model aliases defined.</State>
             ) : (
@@ -396,41 +435,53 @@ export function AliasesSection(): React.JSX.Element {
                     </tr>
                   </thead>
                   <tbody>
-                    {aliases.map((alias) => (
-                      <tr key={alias.alias}>
-                        <th scope="row" className="ui-mono">
-                          {alias.alias}
-                        </th>
-                        <td className="ui-mono">
-                          {`${alias.target_provider}/${alias.target_model}`}
-                        </td>
-                        <td className="ui-mono">
-                          {alias.fallback_provider !== null &&
-                          alias.fallback_model !== null
-                            ? `${alias.fallback_provider}/${alias.fallback_model}`
-                            : "—"}
-                        </td>
-                        <td>
-                          <Chip severity={alias.enabled ? "ok" : "unknown"}>
-                            {alias.enabled ? "Enabled" : "Disabled"}
-                          </Chip>
-                        </td>
-                        <td className="llm-num">{age(alias.updated_at)}</td>
-                        <td>
-                          <Button
-                            variant="danger"
-                            disabled={deleteAlias.isPending}
-                            aria-label={`Delete alias ${alias.alias}`}
-                            onClick={() => {
-                              deleteAlias.mutate(alias.alias);
-                            }}
-                          >
-                            <Trash2Icon aria-hidden="true" />
-                            Delete
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {aliases.map((alias) => {
+                      const isConfirming = confirmingAlias === alias.alias;
+                      return (
+                        <tr key={alias.alias}>
+                          <th scope="row" className="ui-mono">
+                            {alias.alias}
+                          </th>
+                          <td className="ui-mono">
+                            {`${alias.target_provider}/${alias.target_model}`}
+                          </td>
+                          <td className="ui-mono">
+                            {alias.fallback_provider !== null &&
+                            alias.fallback_model !== null
+                              ? `${alias.fallback_provider}/${alias.fallback_model}`
+                              : "—"}
+                          </td>
+                          <td>
+                            <Chip severity={alias.enabled ? "ok" : "unknown"}>
+                              {alias.enabled ? "Enabled" : "Disabled"}
+                            </Chip>
+                          </td>
+                          <td className="llm-num">{age(alias.updated_at)}</td>
+                          <td>
+                            <Button
+                              variant="danger"
+                              disabled={deleteAlias.isPending}
+                              aria-label={
+                                isConfirming
+                                  ? `Confirm delete alias ${alias.alias}`
+                                  : `Delete alias ${alias.alias}`
+                              }
+                              onClick={() => {
+                                if (!isConfirming) {
+                                  setDeleteError(null);
+                                  setConfirmingAlias(alias.alias);
+                                  return;
+                                }
+                                void handleDeleteAlias(alias.alias);
+                              }}
+                            >
+                              <Trash2Icon aria-hidden="true" />
+                              {isConfirming ? "Confirm" : "Delete"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

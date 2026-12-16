@@ -1,5 +1,5 @@
+import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import {
-  keepPreviousData,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -210,13 +210,16 @@ export function llmKillSwitchesQuery() {
   });
 }
 
+export const llmTracesSearch = zodSearch({
+  traceId: searchText,
+});
+
 export function llmTracesQuery(params?: TracesQuery) {
   const suffix = serializeTracesQuery(params);
   return queryOptions({
     queryKey: llmQueryKeys.traces(params),
     queryFn: ({ signal }) =>
       fetchLlmJson(`/traces${suffix}`, z.array(TraceArchiveRowSchema), signal),
-    placeholderData: keepPreviousData,
     retry: false,
     refetchInterval: TRACE_REFRESH_MS,
   });

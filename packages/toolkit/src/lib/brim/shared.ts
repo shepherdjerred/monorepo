@@ -8,9 +8,14 @@ import {
 } from "#lib/toolkit-config.ts";
 import {
   loadSnapshots,
-  SnapshotCacheMissingError,
   UsageSnapshotSchema,
+  type UsageSnapshot,
 } from "./cache.ts";
+import { BrimServiceUnavailableError, loadStaleQuotaCache } from "./errors.ts";
+import {
+  loadGatewayRankingSnapshots,
+  resolveLlmGatewayUrl,
+} from "./gateway.ts";
 import { writePrivateFile } from "./sync/manifest.ts";
 
 export const DEFAULT_BRIM_SERVICE_URL = "https://agents.tailnet-1a49.ts.net";
@@ -19,8 +24,6 @@ const QuotaResponseSchema = z.object({
   version: z.literal(1),
   snapshots: z.array(UsageSnapshotSchema),
 });
-
-export class BrimServiceUnavailableError extends Error {}
 
 function nonEmpty(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
@@ -93,36 +96,48 @@ export async function brimServiceRequest(
   return response;
 }
 
-export async function loadStaleQuotaCache(
-  cachePath: string,
-  error: BrimServiceUnavailableError,
-) {
-  try {
-    const cached = await loadSnapshots(cachePath);
-    return cached.map((snapshot) => ({
-      ...snapshot,
-      freshness: { stale: { reason: error.message } },
-    }));
-  } catch (cacheError: unknown) {
-    if (!(cacheError instanceof SnapshotCacheMissingError)) throw cacheError;
-    throw error;
-  }
+function applySharedProviders(
+  snapshots: readonly UsageSnapshot[],
+  sharedProviders: readonly string[],
+): UsageSnapshot[] {
+  const shared = new Set(sharedProviders);
+  return snapshots.map((snapshot) =>
+    shared.has(snapshot.provider) ||
+    (snapshot.freshness !== undefined && "stale" in snapshot.freshness)
+      ? snapshot
+      : {
+          ...snapshot,
+          freshness: {
+            stale: {
+              reason: "subscription account is not verified on this device",
+            },
+          },
+        },
+  );
 }
 
 export async function loadBrimRankingSnapshots(
   cachePath: string,
   useLocalFile: boolean,
-) {
+  options: ToolkitConfigOptions = {},
+): Promise<UsageSnapshot[]> {
   if (useLocalFile) return loadSnapshots(cachePath);
-  const { loadGatewayRankingSnapshots, resolveLlmGatewayUrl } =
-    await import("./gateway.ts");
-  if (resolveLlmGatewayUrl() !== undefined) {
-    return loadGatewayRankingSnapshots();
+  const config = await loadToolkitConfig(options);
+  if (resolveLlmGatewayUrl(options) !== undefined) {
+    const snapshots = await loadGatewayRankingSnapshots(
+      options.environment === undefined
+        ? {}
+        : { environment: options.environment },
+    );
+    const sharedProviders = await config.value("brimServiceSharedProviders");
+    return sharedProviders.length > 0
+      ? applySharedProviders(snapshots, sharedProviders)
+      : snapshots;
   }
-  const config = await loadToolkitConfig();
+  const env = options.environment ?? Bun.env;
   const explicitService =
-    nonEmpty(Bun.env["AGENTS_API_URL"]) !== undefined ||
-    nonEmpty(Bun.env["BRIM_API_URL"]) !== undefined ||
+    nonEmpty(env["AGENTS_API_URL"]) !== undefined ||
+    nonEmpty(env["BRIM_API_URL"]) !== undefined ||
     (await config.value("brimServiceUrl")) !== null;
   if (!explicitService) {
     return loadSnapshots(cachePath);
@@ -146,18 +161,8 @@ export async function loadBrimRankingSnapshots(
     if (!(error instanceof BrimServiceUnavailableError)) throw error;
     snapshots = await loadStaleQuotaCache(cache, error);
   }
-  const shared = new Set(await config.value("brimServiceSharedProviders"));
-  return snapshots.map((snapshot) =>
-    shared.has(snapshot.provider) ||
-    (snapshot.freshness !== undefined && "stale" in snapshot.freshness)
-      ? snapshot
-      : {
-          ...snapshot,
-          freshness: {
-            stale: {
-              reason: "subscription account is not verified on this device",
-            },
-          },
-        },
+  return applySharedProviders(
+    snapshots,
+    await config.value("brimServiceSharedProviders"),
   );
 }

@@ -21,6 +21,8 @@ const PROVIDER_TITLES: ReadonlyMap<string, string> = new Map([
   ["xai", "xAI"],
   ["meta", "Meta"],
   ["moonshot", "Moonshot"],
+  ["cursor", "Cursor"],
+  ["kimi", "Kimi"],
   ["claude", "Claude"],
   ["codex", "Codex"],
   ["agy", "Antigravity"],
@@ -43,6 +45,8 @@ const HARNESS_TITLES: ReadonlyMap<string, string> = new Map([
   ["meta", "Muse"],
   ["groq", "Groq"],
   ["moonshot", "Kimi"],
+  ["cursor", "Cursor"],
+  ["kimi", "Kimi"],
 ]);
 
 /** Approximate USD-per-1M-token rates used to estimate notional value for flat subscription calls. */
@@ -144,7 +148,8 @@ export function formatInt(value: number): string {
   return intFormatter.format(safe);
 }
 
-export function formatPercent(value: number): string {
+export function formatPercent(value: number | null): string {
+  if (value === null) return "—";
   if (!Number.isFinite(value)) return "0%";
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded)
@@ -207,23 +212,44 @@ export function sortQuotasByPriority(
   });
 }
 
+function parseInstantMs(iso: string): number | null {
+  try {
+    return Temporal.Instant.from(iso).epochMilliseconds;
+  } catch {
+    return null;
+  }
+}
+
+function filterActiveWindows(snapshot: QuotaSnapshot): readonly QuotaWindow[] {
+  const capturedAtMs = parseInstantMs(snapshot.captured_at);
+  if (capturedAtMs === null) {
+    return snapshot.windows;
+  }
+  return snapshot.windows.filter((window) => {
+    if (window.resets_at === null) return true;
+    const resetsAtMs = parseInstantMs(window.resets_at);
+    return resetsAtMs === null || resetsAtMs > capturedAtMs;
+  });
+}
+
 export function primaryQuotaWindow(
   snapshot: QuotaSnapshot,
+  windows: readonly QuotaWindow[] = filterActiveWindows(snapshot),
 ): QuotaWindow | null {
-  const fiveHour = snapshot.windows.find(
+  const fiveHour = windows.find(
     (window) =>
       window.window_id === "5h" ||
       window.window_id.includes("5h") ||
       window.window_label.toLowerCase().includes("5-hour"),
   );
   if (fiveHour !== undefined) return fiveHour;
-  const rolling = snapshot.windows.find(
+  const rolling = windows.find(
     (window) =>
       window.window_kind === "rolling" ||
       window.window_id === "2h" ||
       window.window_id === "daily",
   );
-  return rolling ?? snapshot.windows[0] ?? null;
+  return rolling ?? windows[0] ?? null;
 }
 
 export type RecommendedHarness = {
@@ -254,21 +280,30 @@ export function computeRecommendedHarness(
   const killedProviders = new Set(
     killSwitches
       .filter((entry) => entry.active && entry.scope === "provider")
-      .map((entry) => entry.target),
+      .map((entry) => entry.target.trim().toLowerCase()),
   );
   const rankMap = buildPriorityMap(priorities);
 
   const candidates: RecommendedHarness[] = [];
   for (const snapshot of sortQuotasByPriority(quotas, priorities)) {
-    if (killedProviders.has(snapshot.provider)) {
+    if (killedProviders.has(snapshot.provider.toLowerCase())) {
       continue;
     }
-    const primary = primaryQuotaWindow(snapshot);
-    const usedPercent = primary?.used_percent ?? 0;
-    const anyExhausted = snapshot.windows.some(
-      (window) => window.used_percent >= 100,
+    const activeWindows = filterActiveWindows(snapshot);
+    const primary = primaryQuotaWindow(snapshot, activeWindows);
+    if (primary === null) {
+      continue;
+    }
+    const usedPercent = primary.used_percent;
+    if (usedPercent === null) {
+      continue;
+    }
+    const anyHighOrExhausted = activeWindows.some(
+      (window) =>
+        window.used_percent !== null &&
+        window.used_percent >= HIGH_UTILIZATION_THRESHOLD,
     );
-    if (anyExhausted || usedPercent >= HIGH_UTILIZATION_THRESHOLD) {
+    if (anyHighOrExhausted) {
       continue;
     }
     candidates.push({
@@ -277,8 +312,8 @@ export function computeRecommendedHarness(
       accountKey: snapshot.account_key,
       priority: rankMap.get(snapshot.provider) ?? 999,
       usedPercent,
-      windowLabel: primary?.window_label ?? "Primary window",
-      resetsAt: primary?.resets_at ?? null,
+      windowLabel: primary.window_label,
+      resetsAt: primary.resets_at,
     });
   }
 

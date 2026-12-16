@@ -59,6 +59,7 @@ import { BrimPrioritiesPage } from "#modules/brim/priorities.tsx";
 import { BrimRequestPage } from "#modules/brim/request.tsx";
 import { BrimSessionPage, BrimSessionsPage } from "#modules/brim/sessions.tsx";
 import { BrimUsagePage } from "#modules/brim/usage.tsx";
+import { llmTracesSearch } from "#modules/llm/api.ts";
 import {
   LlmOverviewPage,
   LlmPoliciesPage,
@@ -421,6 +422,7 @@ const llmOverviewRoute = createRoute({
 });
 const llmTracesRoute = createRoute({
   ...route("/llm/traces"),
+  validateSearch: llmTracesSearch,
   component: routePage(LlmTracesPage),
 });
 const llmPoliciesRoute = createRoute({

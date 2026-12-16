@@ -34,7 +34,7 @@ export function LlmSpendPage(): React.JSX.Element {
   return (
     <LlmConsoleShell title="Spend & Billing" currentPath="/llm/spend">
       <LoadingBlock
-        values={{ spend: loadedSpend, traces: loadedTraces }}
+        values={{ spend: loadedSpend }}
         fallback={<State kind="loading">Loading spend reconciliation…</State>}
         renderError={(errors) => (
           <State
@@ -43,7 +43,6 @@ export function LlmSpendPage(): React.JSX.Element {
               <Button
                 onClick={() => {
                   void spendQuery.refetch();
-                  void tracesQuery.refetch();
                 }}
               >
                 Retry
@@ -54,14 +53,8 @@ export function LlmSpendPage(): React.JSX.Element {
           </State>
         )}
       >
-        {({ spend, traces }, meta) => {
-          const summary = summarizeSpendMetrics(spend, traces);
-          const dailySeries = buildDailySpendSeries(traces);
-          const hasPoints = dailySeries.some(
-            (series) => series.points.length > 0,
-          );
-          const chartMode =
-            (dailySeries[0]?.points.length ?? 0) >= 2 ? "line" : "bar";
+        {({ spend }, meta) => {
+          const summary = summarizeSpendMetrics(spend, tracesQuery.data ?? []);
 
           return (
             <>
@@ -103,21 +96,62 @@ export function LlmSpendPage(): React.JSX.Element {
                   <span className="llm-muted">Daily UTC reconciliation</span>
                 }
               >
-                <div className="llm-chart-wrap">
-                  {hasPoints ? (
-                    <UplotChart
-                      series={dailySeries}
-                      unit="usd"
-                      mode={chartMode}
-                      height={240}
-                      label="Daily API cash spend versus subscription equivalent value in USD"
-                    />
-                  ) : (
-                    <State kind="empty">
-                      No trace samples available to plot daily spend.
+                <LoadingBlock
+                  values={{ traces: loadedTraces }}
+                  fallback={
+                    <State kind="loading">Loading daily spend chart…</State>
+                  }
+                  renderError={(traceErrors) => (
+                    <State
+                      kind="error"
+                      action={
+                        <Button
+                          onClick={() => {
+                            void tracesQuery.refetch();
+                          }}
+                        >
+                          Retry
+                        </Button>
+                      }
+                    >
+                      {`Unable to load daily spend chart: ${Loaded.messageOf(traceErrors[0].error)}`}
                     </State>
                   )}
-                </div>
+                >
+                  {({ traces }, traceMeta) => {
+                    const dailySeries = buildDailySpendSeries(traces);
+                    const hasPoints = dailySeries.some(
+                      (series) => series.points.length > 0,
+                    );
+                    const chartMode =
+                      (dailySeries[0]?.points.length ?? 0) >= 2
+                        ? "line"
+                        : "bar";
+                    return (
+                      <>
+                        <StaleNotice
+                          errors={traceMeta.errors}
+                          label="Daily spend traces"
+                        />
+                        <div className="llm-chart-wrap">
+                          {hasPoints ? (
+                            <UplotChart
+                              series={dailySeries}
+                              unit="usd"
+                              mode={chartMode}
+                              height={240}
+                              label="Daily API cash spend versus subscription equivalent value in USD"
+                            />
+                          ) : (
+                            <State kind="empty">
+                              No trace samples available to plot daily spend.
+                            </State>
+                          )}
+                        </div>
+                      </>
+                    );
+                  }}
+                </LoadingBlock>
               </Section>
 
               <Section
@@ -156,11 +190,14 @@ export function LlmSpendPage(): React.JSX.Element {
                       <tbody>
                         {spend.map((row) => {
                           const isSub = row.billing_mode === "subscription";
-                          const equivUsd = estimateTokenEquivUsd(
-                            row.provider,
-                            row.total_input_tokens,
-                            row.total_output_tokens,
-                          );
+                          const equivUsd =
+                            row.total_cost_usd > 0
+                              ? row.total_cost_usd
+                              : estimateTokenEquivUsd(
+                                  row.provider,
+                                  row.total_input_tokens,
+                                  row.total_output_tokens,
+                                );
                           return (
                             <tr
                               key={`${row.caller}-${row.provider}-${row.billing_mode}`}
@@ -183,7 +220,7 @@ export function LlmSpendPage(): React.JSX.Element {
                               </td>
                               <td className="ui-num">
                                 {isSub
-                                  ? `${formatUsd(row.total_cost_usd)} (est. ${formatUsd(equivUsd)})`
+                                  ? `$0.00 (est. ${formatUsd(equivUsd)})`
                                   : formatUsd(row.total_cost_usd)}
                               </td>
                             </tr>

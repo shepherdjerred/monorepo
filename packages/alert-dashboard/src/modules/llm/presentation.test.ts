@@ -26,7 +26,7 @@ const NOW_ISO = "2026-12-16T06:00:00Z";
 function makeQuota(
   provider: QuotaSnapshot["provider"],
   sourceCli: string,
-  fiveHourPct: number,
+  fiveHourPct: number | null,
   extraWindows: QuotaSnapshot["windows"] = [],
 ): QuotaSnapshot {
   return {
@@ -115,6 +115,7 @@ describe("llm presentation helpers", () => {
     expect(formatInt(184_200)).toBe("184,200");
     expect(formatPercent(42.5)).toBe("42.5%");
     expect(formatPercent(31)).toBe("31%");
+    expect(formatPercent(null)).toBe("—");
   });
 
   it("formats reset countdowns cleanly", () => {
@@ -222,6 +223,82 @@ describe("llm presentation helpers", () => {
       makeQuota("openai", "codex", 95),
     ];
     expect(computeRecommendedHarness(allHigh, priorities, [])).toBeNull();
+  });
+});
+
+describe("computeRecommendedHarness edge cases", () => {
+  it("normalizes provider kill-switch targets case-insensitively and handles missing, null, expired, and high weekly windows", () => {
+    const priorities = [
+      makePriority("anthropic", 1),
+      makePriority("openai", 2),
+      makePriority("google", 3),
+      makePriority("xai", 4),
+    ];
+
+    // Case-insensitive + whitespace-padded kill-switch target
+    const caseKilled = computeRecommendedHarness(
+      [makeQuota("xai", "grok", 10), makeQuota("google", "agy", 25)],
+      priorities,
+      [makeKillSwitch("provider", " XAI ", true)],
+    );
+    expect(caseKilled).toMatchObject({ provider: "google", usedPercent: 25 });
+
+    // Snapshot with empty windows or null primary used_percent is skipped instead of defaulting to 0%
+    const emptyAndNull = computeRecommendedHarness(
+      [
+        { ...makeQuota("anthropic", "claude", 5), windows: [] },
+        makeQuota("openai", "codex", null),
+        makeQuota("google", "agy", 30),
+      ],
+      priorities,
+      [],
+    );
+    expect(emptyAndNull).toMatchObject({ provider: "google", usedPercent: 30 });
+
+    // Expired reset window (resets_at <= captured_at) is ignored before checking utilization gates
+    const withExpiredHighWindow = makeQuota("anthropic", "claude", 18, [
+      {
+        window_id: "7d_expired",
+        window_label: "7-day previous",
+        window_kind: "rolling",
+        used_percent: 100,
+        resets_at: NOW_ISO,
+      },
+    ]);
+    expect(
+      computeRecommendedHarness(
+        [withExpiredHighWindow, makeQuota("openai", "codex", 40)],
+        priorities,
+        [],
+      ),
+    ).toMatchObject({ provider: "anthropic", usedPercent: 18 });
+
+    // Non-primary weekly window at 95% or 100% excludes the snapshot
+    const highWeekly95 = makeQuota("anthropic", "claude", 10, [
+      {
+        window_id: "7d_all",
+        window_label: "7-day all models",
+        window_kind: "rolling",
+        used_percent: 95,
+        resets_at: "2026-12-20T06:00:00Z",
+      },
+    ]);
+    const highWeekly100 = makeQuota("openai", "codex", 12, [
+      {
+        window_id: "7d_all",
+        window_label: "7-day all models",
+        window_kind: "rolling",
+        used_percent: 100,
+        resets_at: "2026-12-20T06:00:00Z",
+      },
+    ]);
+    expect(
+      computeRecommendedHarness(
+        [highWeekly95, highWeekly100, makeQuota("google", "agy", 45)],
+        priorities,
+        [],
+      ),
+    ).toMatchObject({ provider: "google", usedPercent: 45 });
   });
 
   it("summarizes spend metrics and builds daily spend series", () => {

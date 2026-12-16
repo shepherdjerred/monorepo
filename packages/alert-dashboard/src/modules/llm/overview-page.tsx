@@ -46,14 +46,20 @@ function UnifiedTraceStreamSection({
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [searchText, setSearchText] = useState<string>("");
 
-  const tracesQuery = useQuery(llmTracesQuery({ limit: 100 }));
-  const tracesLoaded = Loaded.fromQuery(tracesQuery, ["traces"]);
-
   const parsedProvider: Provider | null = useMemo(() => {
     if (providerFilter === "all") return null;
     const parsed = ProviderSchema.safeParse(providerFilter);
     return parsed.success ? parsed.data : null;
   }, [providerFilter]);
+
+  const tracesQuery = useQuery(
+    llmTracesQuery({
+      limit: 100,
+      ...(modeFilter === "all" ? {} : { billing_mode: modeFilter }),
+      ...(parsedProvider === null ? {} : { provider: parsedProvider }),
+    }),
+  );
+  const tracesLoaded = Loaded.fromQuery(tracesQuery, ["traces"]);
 
   return (
     <Section
@@ -110,12 +116,6 @@ function UnifiedTraceStreamSection({
         {({ traces }, meta) => {
           const queryLower = searchText.trim().toLowerCase();
           const filtered = traces.filter((row) => {
-            if (modeFilter !== "all" && row.billing_mode !== modeFilter) {
-              return false;
-            }
-            if (parsedProvider !== null && row.provider !== parsedProvider) {
-              return false;
-            }
             if (queryLower !== "") {
               const haystack =
                 `${row.caller} ${row.host} ${row.provider} ${row.model} ${row.trace_id}`.toLowerCase();

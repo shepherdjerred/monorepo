@@ -1,3 +1,4 @@
+import { useRouteSearch } from "@shepherdjerred/console-client";
 import {
   Button,
   Chip,
@@ -15,7 +16,7 @@ import { useMemo, useState } from "react";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 
-import { llmTracesQuery } from "./api.ts";
+import { llmTracesQuery, llmTracesSearch } from "./api.ts";
 import { LlmConsoleShell, TracePayloadInspector } from "./layout.tsx";
 import {
   TRACE_MODE_FILTER_OPTIONS,
@@ -36,10 +37,18 @@ function traceKey(row: TraceArchiveRow): string {
 }
 
 export function LlmTracesPage(): React.JSX.Element {
+  const { traceId: routeTraceId } = useRouteSearch(llmTracesSearch);
   const [modeFilter, setModeFilter] = useState<TraceModeFilter>("all");
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [callerSearch, setCallerSearch] = useState<string>("");
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    readonly routeTraceId: string | undefined;
+    readonly key: string;
+  } | null>(null);
+  const selectedKey =
+    selection !== null && selection.routeTraceId === routeTraceId
+      ? selection.key
+      : null;
 
   const parsedProvider: Provider | null = useMemo(() => {
     if (providerFilter === "all") return null;
@@ -73,8 +82,8 @@ export function LlmTracesPage(): React.JSX.Element {
             options={TRACE_PROVIDER_FILTER_OPTIONS}
           />
           <SearchField
-            label="Filter by caller, model, or trace id"
-            placeholder="Filter caller, model, trace id…"
+            label="Filter loaded traces by caller, model, trace id…"
+            placeholder="Filter loaded traces by caller, model, trace id…"
             value={callerSearch}
             onChange={(event) => {
               setCallerSearch(event.currentTarget.value);
@@ -113,7 +122,9 @@ export function LlmTracesPage(): React.JSX.Element {
 
             const activeTrace =
               (selectedKey === null
-                ? undefined
+                ? routeTraceId === undefined
+                  ? undefined
+                  : filtered.find((row) => row.trace_id === routeTraceId)
                 : filtered.find((row) => traceKey(row) === selectedKey)) ??
               filtered[0] ??
               null;
@@ -144,7 +155,7 @@ export function LlmTracesPage(): React.JSX.Element {
                             data-selected={isSelected ? "true" : "false"}
                             aria-pressed={isSelected}
                             onClick={() => {
-                              setSelectedKey(key);
+                              setSelection({ routeTraceId, key });
                             }}
                           >
                             <div className="llm-trace-item-head">

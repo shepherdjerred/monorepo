@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import type { OtlpTrace } from "@shepherdjerred/ops-clients/tempo.ts";
 
 import { systemClock, toContractDate } from "#shared/time";
@@ -85,7 +86,9 @@ export function buildArchiveObject(
             },
           },
     startedAt: row.started_at,
-    endedAt: row.started_at,
+    endedAt: Temporal.Instant.from(row.started_at)
+      .add({ milliseconds: 840 })
+      .toString(),
   };
 }
 
@@ -149,7 +152,7 @@ export function buildTempoTraces(): ReadonlyMap<string, OtlpTrace> {
         traceId: FIXTURE_LLM_TRACE_IDS.scoutOpenai,
         spanId: "2000000000000002",
         minutesAgo: 19,
-        durationNs: 610_000_000n,
+        durationNs: 840_000_000n,
         attributes: {
           "gen_ai.system": "openai",
           "gen_ai.request.model": "gpt-5.4",
