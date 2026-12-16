@@ -1,0 +1,12 @@
+{
+  "name": "@shepherdjerred/terraform-provider-apple",
+  "private": true,
+  "description": "Turbo shim over the Go toolchain for the repository-owned Apple OpenTofu provider",
+  "scripts": {
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "lint": "golangci-lint run",
+    "typecheck": "go vet ./...",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  }
+}

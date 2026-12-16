@@ -209,6 +209,7 @@
     "packages/tasks-for-obsidian",
     "packages/temporal",
     "packages/temporal-observability",
+    "packages/terraform-provider-apple",
     "packages/terraform-provider-asuswrt",
     "packages/test-engine",
     "packages/test-postgres",

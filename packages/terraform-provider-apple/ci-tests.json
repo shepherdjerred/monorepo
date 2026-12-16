@@ -1,0 +1,10 @@
+{
+  "$schema": "../../scripts/ci-tests.schema.json",
+  "package": "@shepherdjerred/terraform-provider-apple",
+  "steps": [
+    {
+      "runner": "go",
+      "args": ["./..."]
+    }
+  ]
+}
