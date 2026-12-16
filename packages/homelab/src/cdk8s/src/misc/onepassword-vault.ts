@@ -18,27 +18,47 @@ export function vaultItemPath(itemId: string): string {
   return `vaults/${VAULT_ID}/items/${itemId}`;
 }
 
+export type OnePasswordSecretOptions = {
+  name?: string;
+  namespace?: string;
+  annotations?: Record<string, string>;
+  labels?: Record<string, string>;
+  type?: string;
+};
+
 /**
  * Sync a homelab-vault item into the cluster as a Secret, through the
  * 1Password operator.
  *
  * The Secret lands in the scope's namespace under the name cdk8s derives from
- * `id` unless `metadata` says otherwise. Callers pass the item ID, never a
- * path: this file is the one place a vault path is spelled out.
+ * `id` unless `options` says otherwise. Callers pass the item ID or title,
+ * never a vault path: this file is the one place a vault path is spelled out.
  * @param scope The chart or construct that owns the item
  * @param id The construct ID, which also seeds the generated Secret name
  * @param itemId The 1Password item ID or title within the homelab vault
- * @param metadata An explicit Secret name and, for a chart that spans
- *   namespaces, the namespace
+ * @param options Optional metadata overrides (`name`, `namespace`, `annotations`,
+ *   `labels`) and Kubernetes Secret `type` (e.g. `kubernetes.io/dockerconfigjson`)
  */
 export function onePasswordSecret(
   scope: Construct,
   id: string,
   itemId: string,
-  metadata?: { name?: string; namespace?: string },
+  options?: OnePasswordSecretOptions,
 ): OnePasswordItem {
+  const metadata = {
+    ...(options?.name === undefined ? {} : { name: options.name }),
+    ...(options?.namespace === undefined
+      ? {}
+      : { namespace: options.namespace }),
+    ...(options?.annotations === undefined
+      ? {}
+      : { annotations: options.annotations }),
+    ...(options?.labels === undefined ? {} : { labels: options.labels }),
+  };
+  const hasMetadata = Object.keys(metadata).length > 0;
   return new OnePasswordItem(scope, id, {
     spec: { itemPath: vaultItemPath(itemId) },
-    ...(metadata === undefined ? {} : { metadata }),
+    ...(hasMetadata ? { metadata } : {}),
+    ...(options?.type === undefined ? {} : { type: options.type }),
   });
 }

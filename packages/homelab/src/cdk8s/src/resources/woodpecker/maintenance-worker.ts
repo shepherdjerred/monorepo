@@ -19,7 +19,6 @@ import {
   Service,
   Volume,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   dnsEgressRule,
@@ -30,7 +29,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   CI_NODE_HOSTNAME,
   ciNodeTaintedNode,
@@ -141,27 +140,17 @@ function createKometaSecrets(chart: Chart): {
   plex: ReturnType<typeof Secret.fromSecretName>;
   credentials: ReturnType<typeof Secret.fromSecretName>;
 } {
-  const plexItem = new OnePasswordItem(
+  const plexItem = onePasswordSecret(
     chart,
     "temporal-maintenance-kometa-plex-1p",
-    {
-      metadata: {
-        name: "temporal-maintenance-kometa-plex-secrets",
-        namespace: NAMESPACE,
-      },
-      spec: { itemPath: vaultItemPath("xov5k65uwjmm3nfhc7udwmvhny") },
-    },
+    "xov5k65uwjmm3nfhc7udwmvhny",
+    { name: "temporal-maintenance-kometa-plex-secrets", namespace: NAMESPACE },
   );
-  const credentialsItem = new OnePasswordItem(
+  const credentialsItem = onePasswordSecret(
     chart,
     "temporal-maintenance-kometa-credentials-1p",
-    {
-      metadata: {
-        name: "temporal-maintenance-kometa-credentials",
-        namespace: NAMESPACE,
-      },
-      spec: { itemPath: vaultItemPath("gjrl6xqfupvhwnhgmjsncokiou") },
-    },
+    "gjrl6xqfupvhwnhgmjsncokiou",
+    { name: "temporal-maintenance-kometa-credentials", namespace: NAMESPACE },
   );
   return {
     plex: Secret.fromSecretName(

@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import type { DeliveryActivation } from "./activation.ts";
 
 /** Capability registration is optional; every enabled credential reference is required. */
@@ -16,12 +15,8 @@ export function deliveryForumEnvironment(
     throw new Error(
       "Forum requires its dedicated reader and observer registrations together",
     );
-  const readerItem = new OnePasswordItem(chart, "forum-reader", {
-    spec: { itemPath: vaultItemPath(reader) },
-  });
-  const observerItem = new OnePasswordItem(chart, "forum-observer", {
-    spec: { itemPath: vaultItemPath(observer) },
-  });
+  const readerItem = onePasswordSecret(chart, "forum-reader", reader);
+  const observerItem = onePasswordSecret(chart, "forum-observer", observer);
   const readerSecret = Secret.fromSecretName(
     chart,
     "forum-reader-secret",

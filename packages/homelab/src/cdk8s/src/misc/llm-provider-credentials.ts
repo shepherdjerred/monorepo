@@ -6,8 +6,7 @@ import {
   type ISecret,
   ServiceAccount,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
 
 /**
@@ -87,10 +86,7 @@ function syncedItem(chart: Chart, title: string): ISecret {
   SYNCED.set(chart, synced);
   const existing = synced.get(title);
   if (existing !== undefined) return existing;
-  new OnePasswordItem(chart, `llm-credential-${title}`, {
-    metadata: { name: title },
-    spec: { itemPath: vaultItemPath(title) },
-  });
+  onePasswordSecret(chart, `llm-credential-${title}`, title, { name: title });
   const secret = Secret.fromSecretName(
     chart,
     `llm-credential-secret-${title}`,

@@ -1,3 +1,4 @@
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import {
   initTRPC,
   TRPCError,
@@ -58,10 +59,47 @@ export function createConsoleTRPC<TContext extends ConsoleTRPCContext>() {
     },
   });
 
-  const publicProcedure = t.procedure;
+  const trpcTracer = trace.getTracer("trpc");
+  const publicProcedure = t.procedure.use(async ({ path, type, next }) => {
+    if (type === "subscription") {
+      return next();
+    }
+    return trpcTracer.startActiveSpan(
+      `trpc.${path}`,
+      {
+        kind: SpanKind.INTERNAL,
+        attributes: {
+          "rpc.system": "trpc",
+          "rpc.method": path,
+          "trpc.type": type,
+        },
+      },
+      async (span) => {
+        try {
+          const result = await next();
+          if (!result.ok) {
+            span.recordException(result.error);
+            span.setStatus({
+              code: SpanStatusCode.ERROR,
+              message: result.error.message,
+            });
+          }
+          return result;
+        } catch (error) {
+          if (error instanceof Error) {
+            span.recordException(error);
+          }
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          throw error;
+        } finally {
+          span.end();
+        }
+      },
+    );
+  });
 
   /** A tailnet person, named by the trusted Tailscale proxy. */
-  const viewerProcedure = t.procedure.use(async ({ ctx, next }) => {
+  const viewerProcedure = publicProcedure.use(async ({ ctx, next }) => {
     if (ctx.identity.kind !== "viewer") {
       throw new TRPCError({
         code: "UNAUTHORIZED",
@@ -74,7 +112,7 @@ export function createConsoleTRPC<TContext extends ConsoleTRPCContext>() {
 
   /** A first-party caller whose token carries `scope`. */
   const machineProcedure = (scope: string) =>
-    t.procedure.use(async ({ ctx, next }) => {
+    publicProcedure.use(async ({ ctx, next }) => {
       if (ctx.identity.kind !== "machine") {
         throw new TRPCError({
           code: "UNAUTHORIZED",

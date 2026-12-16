@@ -4,10 +4,9 @@
  * written to disk.
  */
 
-const BRIM_SYNC_S3_ITEM =
-  "op://v64ocnykdqju4ui6j6pua56xw4/rruylujuwxetez6pein24mzgm4";
+const BRIM_SYNC_S3_ITEM = "op://v64ocnykdqju4ui6j6pua56xw4/brim-sync-seaweedfs";
 const BRIM_SYNC_AGE_ITEM =
-  "op://v64ocnykdqju4ui6j6pua56xw4/7v35e444tdyqnmfwwjz45kivz4";
+  "op://v64ocnykdqju4ui6j6pua56xw4/brim-sync-age-identity";
 
 export const BRIM_SYNC_CREDENTIALS = {
   BRIM_SYNC_S3_ACCESS_KEY_ID: {

@@ -9,8 +9,7 @@ import {
 } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   bugsinkEnv,
   flagsEnv,
@@ -64,11 +63,11 @@ export function createTasknotesDeployment(chart: Chart) {
     // The root filesystem is writable
     tmp: false,
     containers: () => {
-      const onePasswordItem = new OnePasswordItem(chart, "tasknotes-1p", {
-        spec: {
-          itemPath: vaultItemPath("tasknotes-server"),
-        },
-      });
+      const onePasswordItem = onePasswordSecret(
+        chart,
+        "tasknotes-1p",
+        "tasknotes-server",
+      );
 
       const postgresSecretName =
         "tasknotes.tasknotes-postgresql.credentials.postgresql.acid.zalan.do";

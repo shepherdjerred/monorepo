@@ -1,14 +1,11 @@
 import type { Chart } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { CLOUDFLARE_TUNNEL_SECRET_NAME } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { argoApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
-// 1Password item path for Cloudflare API token
-const CLOUDFLARE_TUNNEL_1PASSWORD_ITEM_PATH = vaultItemPath(
-  "sc5kj6xthlxmdn7k4mesdr2mju",
-);
+// 1Password item ID for Cloudflare API token
+const CLOUDFLARE_TUNNEL_1PASSWORD_ITEM_ID = "sc5kj6xthlxmdn7k4mesdr2mju";
 
 /** Objects the root renders beside the Application; the `cloudflare-operator-companion` companion chart renders the same objects under transition rendering. */
 export function createCloudflareOperatorResources(chart: Chart): void {
@@ -17,15 +14,15 @@ export function createCloudflareOperatorResources(chart: Chart): void {
 
   // Create the 1Password-synced secret in cloudflare-operator-system namespace
   // This is required for ClusterTunnel to authenticate with Cloudflare API
-  new OnePasswordItem(chart, "cloudflare-tunnel-config-operator-system", {
-    metadata: {
+  onePasswordSecret(
+    chart,
+    "cloudflare-tunnel-config-operator-system",
+    CLOUDFLARE_TUNNEL_1PASSWORD_ITEM_ID,
+    {
       name: CLOUDFLARE_TUNNEL_SECRET_NAME,
       namespace: "cloudflare-operator-system",
     },
-    spec: {
-      itemPath: CLOUDFLARE_TUNNEL_1PASSWORD_ITEM_PATH,
-    },
-  });
+  );
 }
 
 export function createCloudflareOperatorApp(chart: Chart) {

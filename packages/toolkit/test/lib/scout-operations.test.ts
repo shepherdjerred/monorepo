@@ -44,8 +44,8 @@ function fakeFetch(
 describe("credential registry", () => {
   test("each stage's token resolves from its own Scout item field", () => {
     const vault = "op://v64ocnykdqju4ui6j6pua56xw4";
-    const betaItem = "rtu44pohnp5ixdp2njuv5f6t2e";
-    const prodItem = "pacrc4wfbtct4y3qazkvazop5a";
+    const betaItem = "Scout for LoL Beta";
+    const prodItem = "Scout for LoL Prod";
     const field = "SCOUT_OPERATIONS_TOKEN";
     expect(
       CREDENTIAL_REGISTRY[SCOUT_OPERATIONS_TOKEN_CREDENTIALS.beta]?.source,

@@ -13,8 +13,7 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tcpBridgeProbesAndResources } from "./bridge-defaults.ts";
@@ -38,11 +37,11 @@ export function createEufySecurityWsDeployment(chart: Chart) {
 
   // 1Password item holding Eufy account credentials.
   // Fields required on the item: `username`, `password`.
-  const credsItem = new OnePasswordItem(chart, "eufy-security-ws-creds", {
-    spec: {
-      itemPath: vaultItemPath("2hqoycz2qbpsgqmgvduzsxenzi"),
-    },
-  });
+  const credsItem = onePasswordSecret(
+    chart,
+    "eufy-security-ws-creds",
+    "2hqoycz2qbpsgqmgvduzsxenzi",
+  );
 
   const credsSecret = Secret.fromSecretName(
     chart,

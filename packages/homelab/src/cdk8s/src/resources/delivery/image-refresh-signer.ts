@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import type { DeliveryActivation } from "./activation.ts";
 
 /** Only the Delivery API receives the image-refresh attestation signing key. */
@@ -10,9 +9,11 @@ export function deliveryImageRefreshSignerEnvironment(
   activation: DeliveryActivation,
 ): Record<string, EnvValue> {
   if (activation.imageRefreshSignerItemId === undefined) return {};
-  const item = new OnePasswordItem(chart, "image-refresh-signer", {
-    spec: { itemPath: vaultItemPath(activation.imageRefreshSignerItemId) },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "image-refresh-signer",
+    activation.imageRefreshSignerItemId,
+  );
   return {
     DELIVERY_IMAGE_REFRESH_SIGNING_KEY: EnvValue.fromSecretValue({
       secret: Secret.fromSecretName(
@@ -31,11 +32,11 @@ export function deliveryImageRefreshRegistryReaderEnvironment(
   activation: DeliveryActivation,
 ): Record<string, EnvValue> {
   if (activation.imageRefreshRegistryReaderItemId === undefined) return {};
-  const item = new OnePasswordItem(chart, "image-refresh-registry-reader", {
-    spec: {
-      itemPath: vaultItemPath(activation.imageRefreshRegistryReaderItemId),
-    },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "image-refresh-registry-reader",
+    activation.imageRefreshRegistryReaderItemId,
+  );
   const secret = Secret.fromSecretName(
     chart,
     "image-refresh-registry-reader-secret",

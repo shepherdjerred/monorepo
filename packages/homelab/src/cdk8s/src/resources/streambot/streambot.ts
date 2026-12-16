@@ -11,11 +11,10 @@ import {
   type Service,
   Volume,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { analyticsCaptureDestination } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
@@ -46,11 +45,11 @@ export function createStreambotDeployment(
     plex?: { service: Service; tokenSecret: ISecret };
   },
 ) {
-  const onePasswordItem = new OnePasswordItem(chart, "streambot-config", {
-    spec: {
-      itemPath: vaultItemPath("streambot-config"),
-    },
-  });
+  const onePasswordItem = onePasswordSecret(
+    chart,
+    "streambot-config",
+    "streambot-config",
+  );
   const secret = Secret.fromSecretName(
     chart,
     "streambot-config-secret",
@@ -61,11 +60,7 @@ export function createStreambotDeployment(
 
   // Dedicated item for the optional TMDB poster API key (kept out of the shared streambot-config
   // item). Its single `TMDB_API_KEY` field syncs to a secret key of the same name.
-  const tmdbItem = new OnePasswordItem(chart, "streambot-tmdb", {
-    spec: {
-      itemPath: vaultItemPath("streambot-tmdb"),
-    },
-  });
+  const tmdbItem = onePasswordSecret(chart, "streambot-tmdb", "streambot-tmdb");
   const tmdbSecret = Secret.fromSecretName(
     chart,
     "streambot-tmdb-secret",
@@ -75,11 +70,11 @@ export function createStreambotDeployment(
   // Dedicated item for the voice assistant's OpenAI project key, separate from streambot-config
   // so it can rotate and carry its own spend ceiling independently. Its single `OPENAI_API_KEY`
   // field syncs to a secret key of the same name.
-  const openAiItem = new OnePasswordItem(chart, "streambot-openai", {
-    spec: {
-      itemPath: vaultItemPath("streambot-openai"),
-    },
-  });
+  const openAiItem = onePasswordSecret(
+    chart,
+    "streambot-openai",
+    "streambot-openai",
+  );
   const openAiSecret = Secret.fromSecretName(
     chart,
     "streambot-openai-secret",
@@ -88,14 +83,12 @@ export function createStreambotDeployment(
 
   // Streambot uses the same PinchTab bearer token as the browser service, but its own
   // profile. The token is synced into the media namespace through this declared 1Password item.
-  const pinchtabItem = new OnePasswordItem(chart, "streambot-pinchtab-1p", {
-    spec: {
-      itemPath: vaultItemPath("t2dgtdx47yd2gegad6zeelzylu"),
-    },
-    metadata: {
-      name: "streambot-pinchtab-token",
-    },
-  });
+  const pinchtabItem = onePasswordSecret(
+    chart,
+    "streambot-pinchtab-1p",
+    "t2dgtdx47yd2gegad6zeelzylu",
+    { name: "streambot-pinchtab-token" },
+  );
   const pinchtabSecret = Secret.fromSecretName(
     chart,
     "streambot-pinchtab-token-secret",

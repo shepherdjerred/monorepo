@@ -318,14 +318,14 @@ describe("agent-share credentials", () => {
     expect(CREDENTIAL_REGISTRY["AGENT_SHARE_S3_ACCESS_KEY_ID"]?.source).toEqual(
       {
         kind: "op",
-        ref: "op://v64ocnykdqju4ui6j6pua56xw4/6ycjkzs7gxdadqp5wnbqy3xjta/access-key-id",
+        ref: "op://v64ocnykdqju4ui6j6pua56xw4/agent-share-seaweedfs/access-key-id",
       },
     );
     expect(
       CREDENTIAL_REGISTRY["AGENT_SHARE_S3_SECRET_ACCESS_KEY"]?.source,
     ).toEqual({
       kind: "op",
-      ref: "op://v64ocnykdqju4ui6j6pua56xw4/6ycjkzs7gxdadqp5wnbqy3xjta/secret-access-key",
+      ref: "op://v64ocnykdqju4ui6j6pua56xw4/agent-share-seaweedfs/secret-access-key",
     });
   });
 });

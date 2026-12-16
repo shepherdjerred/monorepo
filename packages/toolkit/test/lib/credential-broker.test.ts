@@ -303,7 +303,7 @@ describe("aws credential", () => {
       expect(CREDENTIAL_REGISTRY[names.secretAccessKey]).toBeDefined();
     }
     const vaultRef = "op://v64ocnykdqju4ui6j6pua56xw4";
-    const r2ItemId = "du6dxzjfiml7f7qnj2peyff3ba";
+    const r2Item = "r2-personal-archives";
     for (const profile of ["r2-archives", "r2"]) {
       expect(AWS_CREDENTIAL_PROFILES.get(profile)).toEqual({
         accessKeyId: "CLOUDFLARE_R2_ACCESS_KEY_ID",
@@ -312,13 +312,13 @@ describe("aws credential", () => {
     }
     expect(CREDENTIAL_REGISTRY["CLOUDFLARE_R2_ACCESS_KEY_ID"]?.source).toEqual({
       kind: "op",
-      ref: `${vaultRef}/${r2ItemId}/CLOUDFLARE_R2_ACCESS_KEY_ID`,
+      ref: `${vaultRef}/${r2Item}/CLOUDFLARE_R2_ACCESS_KEY_ID`,
     });
     expect(
       CREDENTIAL_REGISTRY["CLOUDFLARE_R2_SECRET_ACCESS_KEY"]?.source,
     ).toEqual({
       kind: "op",
-      ref: `${vaultRef}/${r2ItemId}/CLOUDFLARE_R2_SECRET_ACCESS_KEY`,
+      ref: `${vaultRef}/${r2Item}/CLOUDFLARE_R2_SECRET_ACCESS_KEY`,
     });
   });
 

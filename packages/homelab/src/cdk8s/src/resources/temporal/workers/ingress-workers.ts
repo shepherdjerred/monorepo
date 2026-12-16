@@ -62,13 +62,9 @@ export function createTemporalIngressWorkers(
         secret: props.photonSecret,
         key: "SPECTRUM_WEBHOOK_SECRET",
       }),
-      AGENT_CHAT_DISCORD_TOKEN: EnvValue.fromSecretValue(
-        {
-          secret: props.secret,
-          key: "AGENT_CHAT_DISCORD_TOKEN",
-        },
-        { optional: true },
-      ),
+      // AGENT_CHAT_DISCORD_TOKEN is intentionally omitted until provisioned in
+      // temporal-worker-secrets (no optional secretKeyRefs; the gateway skips
+      // Discord ingress cleanly when the env var is absent).
       ...sleepWebhookEnv(props.secret),
       XCODE_CLOUD_WEBHOOK_PORT: EnvValue.fromValue("9468"),
       XCODE_CLOUD_WEBHOOK_TOKEN: EnvValue.fromSecretValue({
@@ -80,10 +76,9 @@ export function createTemporalIngressWorkers(
       ),
     },
   });
-  // The Discord token is optional so this Deployment can land before the
-  // dedicated application credential exists. Restart the gateway when the
-  // 1Password Operator later adds or rotates any referenced secret value so
-  // the process observes the new environment without a manual rollout.
+  // Restart the gateway when the 1Password Operator adds or rotates any
+  // referenced secret value so the process observes the new environment
+  // without a manual rollout.
   gatewayDeployment.metadata.addAnnotation(
     "operator.1password.io/auto-restart",
     "true",

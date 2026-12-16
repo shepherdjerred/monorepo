@@ -1,8 +1,8 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
+import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { createAlertmanagerMailSmtpCa } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
 import { createMonitoringApiAuth } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 
@@ -26,15 +26,12 @@ function createPrometheusIngresses(chart: Chart): void {
 }
 
 function createAlertmanagerMailSmtpSecret(chart: Chart): OnePasswordItem {
-  return new OnePasswordItem(chart, "alertmanager-mail-smtp-onepassword", {
-    spec: {
-      itemPath: vaultItemPath("alertmanager-mail-smtp"),
-    },
-    metadata: {
-      name: "alertmanager-mail-smtp",
-      namespace: "prometheus",
-    },
-  });
+  return onePasswordSecret(
+    chart,
+    "alertmanager-mail-smtp-onepassword",
+    "alertmanager-mail-smtp",
+    { name: "alertmanager-mail-smtp", namespace: "prometheus" },
+  );
 }
 
 /**
@@ -60,33 +57,21 @@ export function createPrometheusResources(chart: Chart): {
     hosts: [tailnetService("grafana")],
   });
 
-  const alertDashboardSecrets = new OnePasswordItem(
+  const alertDashboardSecrets = onePasswordSecret(
     chart,
     "alert-dashboard-secrets-onepassword",
-    {
-      spec: { itemPath: vaultItemPath("alert-dashboard") },
-      metadata: {
-        name: "alert-dashboard-secrets",
-        namespace: "prometheus",
-      },
-    },
+    "alert-dashboard",
+    { name: "alert-dashboard-secrets", namespace: "prometheus" },
   );
 
   const alertmanagerMailSmtp = createAlertmanagerMailSmtpSecret(chart);
   createAlertmanagerMailSmtpCa(chart);
 
-  const prometheusSecrets = new OnePasswordItem(
+  const prometheusSecrets = onePasswordSecret(
     chart,
     "grafana-secret-onepassword",
-    {
-      spec: {
-        itemPath: vaultItemPath(PROMETHEUS_VAULT_ITEM_ID),
-      },
-      metadata: {
-        name: "prometheus-secrets",
-        namespace: "prometheus",
-      },
-    },
+    PROMETHEUS_VAULT_ITEM_ID,
+    { name: "prometheus-secrets", namespace: "prometheus" },
   );
   return {
     alertDashboardSecrets,

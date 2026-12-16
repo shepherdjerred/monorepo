@@ -7,32 +7,20 @@ import published from "#src/stacks/cloudflare/published-txt-records.json" with {
 import {
   cname,
   fastmailAutodiscovery,
-  tunnelCnames,
   txt,
   wwwPlaceholders,
 } from "#src/stacks/cloudflare/records.ts";
 import { edgeRedirects, wwwToApexRule } from "#src/stacks/cloudflare/zones.ts";
 
 /**
- * Tunnel records of sjer.red that no TunnelBinding routes, as resource name
- * to record name. The hostnames a workload serves are declared in the
- * platform model and rendered by `platform.ts`; first-level names only,
- * because Universal SSL covers `*.sjer.red` and nothing deeper.
+ * Records of sjer.red outside the platform model: tunnel hostnames and
+ * redirects (`overseerr.sjer.red`) are rendered by `platform.ts`.
  *
- * `files.sjer.red` is absent: that record belongs to
- * `cloudflare_r2_custom_domain.sjerred`. `seaweedfs.sjer.red` was removed
- * 2026-06-27: the SeaweedFS S3 API is tailnet-only
- * (`seaweedfs-s3.tailnet-1a49.ts.net`).
+ * `files.sjer.red` belongs to `cloudflare_r2_custom_domain.sjerred`.
+ * `seaweedfs.sjer.red` was removed 2026-06-27: the SeaweedFS S3 API is
+ * tailnet-only (`seaweedfs-s3.tailnet-1a49.ts.net`).
  */
-const UNROUTED_TUNNEL_HOSTS = {
-  // Kept for the Overseerr to Seerr redirect below. The origin is gone; the
-  // edge redirect intercepts every request before the tunnel is contacted.
-  sjer_red_cname_overseerr: "overseerr",
-} as const;
-
 export function sjerRed(stack: TerraformStack, zone: Zone): void {
-  tunnelCnames(stack, zone, UNROUTED_TUNNEL_HOSTS);
-
   cname(stack, "sjer_red_cname_arcade", zone, {
     name: "arcade",
     content: "ipv4.ddns.sjer.red",

@@ -412,7 +412,7 @@ describe("Delivery execution and service bootstrap", () => {
         chart,
         profile,
         "ngzmppq52zm7sii6ato2mv3sbi",
-        profile === "platform" ? "orpriiyv36sxmybxe3fg4szdxq" : undefined,
+        profile === "platform" ? "delivery-argocd-platform-token" : undefined,
       );
       const resources = z
         .array(
@@ -477,9 +477,9 @@ describe("Delivery execution and service bootstrap", () => {
       serviceItemId: "ahbp4izt7fibvwdjwd4ffhiime",
     });
     expect(deliveryExecutorActivation()).toMatchObject({
-      argocdItemId: "w7rrmm6v2agx7jk4qjsaybxaau",
-      observerItemId: "irdujpdyylkem65wnr4ibw2ggq",
-      platformArgocdItemId: "orpriiyv36sxmybxe3fg4szdxq",
+      argocdItemId: "delivery-argocd-token",
+      observerItemId: "delivery-argocd-observer-token",
+      platformArgocdItemId: "delivery-argocd-platform-token",
       staticStorageItemId: "l5c76kuxgqckt3xc7pmman6l4u",
       staticCacheItemId: "la7gkfl5eqtxiiv2hq3qujx2gi",
       workerRegistryItemId: "ngzmppq52zm7sii6ato2mv3sbi",

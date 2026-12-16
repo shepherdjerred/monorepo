@@ -6,7 +6,7 @@
  */
 
 const AGENT_SHARE_S3_ITEM =
-  "op://v64ocnykdqju4ui6j6pua56xw4/6ycjkzs7gxdadqp5wnbqy3xjta";
+  "op://v64ocnykdqju4ui6j6pua56xw4/agent-share-seaweedfs";
 
 export const AGENT_SHARE_CREDENTIALS = {
   AGENT_SHARE_S3_ACCESS_KEY_ID: {

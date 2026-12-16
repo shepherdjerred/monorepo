@@ -23,13 +23,9 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import {
-  onePasswordSecret,
-  vaultItemPath,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
@@ -145,14 +141,12 @@ ip6tables -L OUTPUT -n`,
 
   // Shared "PinchTab" 1Password item (also synced into client namespaces).
   // Single source of truth for the bearer token used by pinchtab and its clients.
-  const onePasswordItem = new OnePasswordItem(chart, "pinchtab-1p", {
-    spec: {
-      itemPath: vaultItemPath("t2dgtdx47yd2gegad6zeelzylu"),
-    },
-    metadata: {
-      name: "pinchtab-token",
-    },
-  });
+  const onePasswordItem = onePasswordSecret(
+    chart,
+    "pinchtab-1p",
+    "t2dgtdx47yd2gegad6zeelzylu",
+    { name: "pinchtab-token" },
+  );
   // Same Anti Captcha item the macOS daemon install reads. The key is injected
   // into the unpacked plugin by the init container and is not part of the config.
   const antiCaptcha = onePasswordSecret(

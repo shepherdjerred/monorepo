@@ -20,7 +20,7 @@ All tools must be authenticated before starting:
 | `talosctl`           | `torvalds`                                                 | `talosctl version`                                             |
 | `toolkit argocd`     | `admin`                                                    | `toolkit argocd app list`                                      |
 | `velero`             | —                                                          | `velero backup get`                                            |
-| `toolkit`            | Command hub plus Alerts, Grafana, and Bugsink credentials  | `toolkit prom query 'ALERTS{alertstate="firing"}'`             |
+| `toolkit`            | Command hub plus Alerts, Grafana, and Errors access        | `toolkit prom query 'ALERTS{alertstate="firing"}'`             |
 | `toolkit temporal`   | `TEMPORAL_ADDRESS` points at the frontend service          | `toolkit temporal operator cluster health`                     |
 | `toolkit woodpecker` | `WOODPECKER_URL`, `WOODPECKER_TOKEN`, `WOODPECKER_REPO_ID` | `toolkit woodpecker pipeline ls $WOODPECKER_REPO_ID --limit 1` |
 | `toolkit gh`         | GitHub auth; repository defaults to this monorepo          | `toolkit gh pr list --limit 1`                                 |
@@ -36,7 +36,7 @@ Run 8 parallel agents for speed. Each section is independent and read-only.
 | C     | ArgoCD + Storage                | 4, 5       |
 | D     | Monitoring + Alerts + Incidents | 6          |
 | E     | Hardware + Network              | 7, 8       |
-| F     | Error Tracking (Bugsink)        | 9          |
+| F     | Error Tracking (Errors)         | 9          |
 | G     | Temporal + CI + PRs             | 10, 11, 12 |
 | H     | Application Health Matrix       | 13         |
 
@@ -240,21 +240,22 @@ you were expecting to see TailscaleIngress resources, check pods and
 
 Flag: expired or soon-to-expire certificates, Tailscale operator not running, any `ts-*-ingress-*-0` pod not Ready.
 
-## Section 9: Error Tracking (Bugsink)
+## Section 9: Error Tracking (Errors)
 
 ### Unresolved Issues
 
 ```bash
-toolkit bugsink projects                                   # List all projects
-toolkit bugsink issues                                     # All unresolved issues
-toolkit bugsink issues --project <slug>                    # Per-project unresolved issues
+toolkit errors overview                                    # Service overview and attention issues
+toolkit errors projects                                    # List all projects
+toolkit errors issues                                      # All unresolved issues
+toolkit errors issues --project <slug>                     # Per-project unresolved issues
 ```
 
 For any high-event-count or recently active issues:
 
 ```bash
-toolkit bugsink issue <ISSUE_UUID>                         # Issue details + latest event
-toolkit bugsink stacktrace <EVENT_UUID>                    # Stacktrace for root cause analysis
+toolkit errors issue <ISSUE_UUID>                          # Issue details + latest event
+toolkit errors stacktrace <EVENT_ID>                       # Stacktrace for root cause analysis
 ```
 
 Flag: new issues since last audit, issues with rapidly growing event counts, regressions (previously resolved issues reappearing).
@@ -262,7 +263,7 @@ Flag: new issues since last audit, issues with rapidly growing event counts, reg
 ### Recent Releases
 
 ```bash
-toolkit bugsink releases --project <slug>                  # Check release tracking is current
+toolkit errors releases --project <slug>                   # Check release tracking is current
 ```
 
 Flag: projects with no recent releases (SDK may not be reporting), large gap between deploy and release record.
@@ -581,12 +582,12 @@ observability, ingress, or child-resource signal.
 | `pyroscope`                    | `pyroscope`                    | StatefulSet ready; Grafana's Pyroscope datasource returns recent profiles from Alloy; PVC alerts are Red for profiling.                                                                                                                |
 | `redlib`                       | `redlib`                       | Deployment ready; Tailscale ingress proxy ready; endpoint responds; very high restart count requires log review even if currently Ready.                                                                                               |
 | `s3-static-sites`              | `s3-static-sites`              | Caddy deployment ready; every `Probe/static-site-*` has `probe_success == 1`; static-site SSL expiry, slow response, missing probe, or failed public endpoint is Red for that site.                                                    |
-| `scout-beta`                   | `scout-beta`                   | Deployment ready; `/healthz` readiness passes; ServiceMonitor scrapes; Riot API error-rate alerts and active Bugsink Scout issues are reviewed.                                                                                        |
-| `scout-prod`                   | `scout-prod`                   | Deployment ready; `/healthz` readiness passes; ServiceMonitor scrapes; Riot API error-rate alerts and active Bugsink Scout issues are Red if user-facing flows are degraded.                                                           |
+| `scout-beta`                   | `scout-beta`                   | Deployment ready; `/healthz` readiness passes; ServiceMonitor scrapes; Riot API error-rate alerts and active Errors Scout issues are reviewed.                                                                                         |
+| `scout-prod`                   | `scout-prod`                   | Deployment ready; `/healthz` readiness passes; ServiceMonitor scrapes; Riot API error-rate alerts and active Errors Scout issues are Red if user-facing flows are degraded.                                                            |
 | `service-probes`               | `prometheus`                   | Every `Probe/probe-*` exists and has `probe_success == 1`; `ServiceProbeAbsent` or a failing probe is Red for that service's ingress.                                                                                                  |
 | `seaweedfs`                    | `seaweedfs`                    | Master, filer, volume, and S3 workloads ready; ServiceMonitors scrape; filer and S3 ingress proxies ready; S3-backed apps can read/write.                                                                                              |
-| `starlight-karma-bot-beta`     | `starlight-karma-bot-beta`     | Deployment ready; logs show Discord connection/heartbeat and no sustained API/auth failures; Bugsink release/issues current.                                                                                                           |
-| `starlight-karma-bot-prod`     | `starlight-karma-bot-prod`     | Deployment ready; logs show Discord connection/heartbeat and no sustained API/auth failures; Bugsink release/issues current.                                                                                                           |
+| `starlight-karma-bot-beta`     | `starlight-karma-bot-beta`     | Deployment ready; logs show Discord connection/heartbeat and no sustained API/auth failures; Errors release/issues current.                                                                                                            |
+| `starlight-karma-bot-prod`     | `starlight-karma-bot-prod`     | Deployment ready; logs show Discord connection/heartbeat and no sustained API/auth failures; Errors release/issues current.                                                                                                            |
 | `stash`                        | `stash`                        | Deployment ready; Tailscale ingress proxy ready; UI endpoint responds.                                                                                                                                                                 |
 | `storm-brain`                  | `storm-brain`                  | Deployment ready; logs show no sustained model or Minecraft bridge errors.                                                                                                                                                             |
 | `storm-forum`                  | `storm-forum`                  | Web and database deployments ready; admin Tailscale ingress proxy ready; public forum endpoint responds.                                                                                                                               |
@@ -600,7 +601,7 @@ observability, ingress, or child-resource signal.
 ### Coverage Gaps to Call Out
 
 Some apps intentionally have no app-native metrics. For these, the matrix uses
-workload readiness, logs, ingress response, Bugsink, and dependency checks:
+workload readiness, logs, ingress response, Errors, and dependency checks:
 `golink`, `redlib`,
 `starlight-karma-bot-*`, `syncthing`, and idle game servers.
 Report them as Green only after the row-specific non-metric check passes.

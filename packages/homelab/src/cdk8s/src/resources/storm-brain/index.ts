@@ -2,9 +2,8 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   flagsEnv,
   otelEnv,
@@ -26,15 +25,12 @@ const BRAIN_METRICS_PORT = 9090;
 
 /** Internal-only: the Storm game server is the brain's one client. */
 export function createStormBrainDeployment(chart: Chart) {
-  const brainSecret = new OnePasswordItem(chart, "storm-brain-1p", {
-    metadata: { name: "storm-brain-secrets" },
-    spec: {
-      // Dedicated `storm-brain` item. OPENAI_API_KEY is a manually
-      // provisioned project key (Luna routes to OpenAI);
-      // STORM_BRAIN_BEARER_TOKEN is item-local.
-      itemPath: vaultItemPath("storm-brain"),
-    },
-  });
+  const brainSecret = onePasswordSecret(
+    chart,
+    "storm-brain-1p",
+    "storm-brain",
+    { name: "storm-brain-secrets" },
+  );
   const brainSecretRef = Secret.fromSecretName(
     chart,
     "storm-brain-secret-ref",

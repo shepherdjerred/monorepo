@@ -6,9 +6,8 @@ import {
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   dnsEgressRule,
   kubernetesApiEgressRule,
@@ -40,9 +39,11 @@ export function createDeliveryPlatformWorker(
     items.registryItemId,
     items.argocdItemId,
   );
-  const item = new OnePasswordItem(chart, "delivery-platform-executor", {
-    spec: { itemPath: vaultItemPath(items.executorItemId) },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "delivery-platform-executor",
+    items.executorItemId,
+  );
   const secret = Secret.fromSecretName(
     chart,
     "delivery-platform-executor-secret",

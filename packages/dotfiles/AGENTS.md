@@ -101,8 +101,8 @@ listing what is left.
   `ast-grep` for syntax-aware rewrites, `jc` to convert command output to JSON,
   and `duckdb` to query CSV, JSON, or Parquet.
 - Use code for arithmetic, conversions, and data analysis, never mental math.
-- Tracker holds issues and Bugsink holds errors; Linear, Sentry, and PagerDuty
-  are retired.
+- Tracker holds issues and Errors (`toolkit errors`) holds errors; Linear,
+  Bugsink, Sentry, and PagerDuty are retired.
 - Browse when facts are current, uncertain, high stakes, or the user asks for
   sources. Prefer primary documentation and cite the page supporting the claim.
 - Prefer supported APIs and authenticated CLIs. Use PinchTab in headless mode

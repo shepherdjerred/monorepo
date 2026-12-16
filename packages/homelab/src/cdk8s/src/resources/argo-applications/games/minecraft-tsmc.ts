@@ -6,15 +6,11 @@ import { createMinecraftProxyTrust } from "@shepherdjerred/homelab/cdk8s/src/mis
 import { createMinecraftPublicStatus } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/public-status.ts";
 import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-egress.ts";
 import { Size } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import {
   IntOrString,
   KubeService,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import {
-  vaultItemPath,
-  onePasswordSecret,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import {
@@ -119,48 +115,56 @@ export function createMinecraftTsmcResources(chart: Chart): void {
     { name: SECRET_NAME, namespace: NAMESPACE },
   );
 
-  new OnePasswordItem(chart, "minecraft-tsmc-brain-1p", {
-    spec: { itemPath: vaultItemPath("mpv7cti3fpwrfobgr6ydnemydy") },
-    metadata: { name: RCON_SECRET_NAME, namespace: NAMESPACE },
-  });
+  onePasswordSecret(
+    chart,
+    "minecraft-tsmc-brain-1p",
+    "mpv7cti3fpwrfobgr6ydnemydy",
+    { name: RCON_SECRET_NAME, namespace: NAMESPACE },
+  );
 
   // The agent reads the same owner-managed brain bearer token from its own
   // namespace; Kubernetes secrets cannot cross namespace boundaries.
-  new OnePasswordItem(chart, "minecraft-tsmc-storm-brain-1p", {
-    spec: { itemPath: vaultItemPath("storm-brain") },
-    metadata: { name: BRAIN_SECRET_NAME, namespace: NAMESPACE },
+  onePasswordSecret(chart, "minecraft-tsmc-storm-brain-1p", "storm-brain", {
+    name: BRAIN_SECRET_NAME,
+    namespace: NAMESPACE,
   });
 
   // The Storm stats outbox exporter authenticates to storm-stats:7422 with the
   // same bearer token mounted in the storm-stats namespace.
-  new OnePasswordItem(chart, "minecraft-tsmc-storm-stats-1p", {
-    spec: { itemPath: vaultItemPath("storm-stats") },
-    metadata: { name: STATS_SECRET_NAME, namespace: NAMESPACE },
+  onePasswordSecret(chart, "minecraft-tsmc-storm-stats-1p", "storm-stats", {
+    name: STATS_SECRET_NAME,
+    namespace: NAMESPACE,
   });
-  new OnePasswordItem(chart, "minecraft-tsmc-forum-link-1p", {
-    spec: { itemPath: vaultItemPath(FORUM_MINECRAFT_LINK_ITEM) },
-    metadata: { name: FORUM_LINK_SECRET_NAME, namespace: NAMESPACE },
-  });
-  new OnePasswordItem(chart, "minecraft-tsmc-storm-account-1p", {
-    spec: { itemPath: vaultItemPath("storm-account") },
-    metadata: { name: ACCOUNT_SECRET_NAME, namespace: NAMESPACE },
+  onePasswordSecret(
+    chart,
+    "minecraft-tsmc-forum-link-1p",
+    FORUM_MINECRAFT_LINK_ITEM,
+    { name: FORUM_LINK_SECRET_NAME, namespace: NAMESPACE },
+  );
+  onePasswordSecret(chart, "minecraft-tsmc-storm-account-1p", "storm-account", {
+    name: ACCOUNT_SECRET_NAME,
+    namespace: NAMESPACE,
   });
 
   // Search and Destroy recordings pseudonymise players with an HMAC over this
   // salt. Its own item so it is projected only into the game namespace.
   // Required field (concealed, UPPERCASE_SNAKE label): RWF_RECORDING_SALT.
-  new OnePasswordItem(chart, "minecraft-tsmc-rwf-recording-1p", {
-    spec: { itemPath: vaultItemPath("the-storm-rwf-recording") },
-    metadata: { name: RWF_RECORDING_SECRET_NAME, namespace: NAMESPACE },
-  });
+  onePasswordSecret(
+    chart,
+    "minecraft-tsmc-rwf-recording-1p",
+    "the-storm-rwf-recording",
+    { name: RWF_RECORDING_SECRET_NAME, namespace: NAMESPACE },
+  );
 
   // CoreProtect donation key. Its own item so it is projected only into the
   // game namespace. Required field (concealed, UPPERCASE_SNAKE label):
   // COREPROTECT_DONATION_KEY.
-  new OnePasswordItem(chart, "minecraft-tsmc-coreprotect-1p", {
-    spec: { itemPath: vaultItemPath("the-storm-coreprotect") },
-    metadata: { name: COREPROTECT_SECRET_NAME, namespace: NAMESPACE },
-  });
+  onePasswordSecret(
+    chart,
+    "minecraft-tsmc-coreprotect-1p",
+    "the-storm-coreprotect",
+    { name: COREPROTECT_SECRET_NAME, namespace: NAMESPACE },
+  );
 
   // The companion updates routes before the server's player-offline gate.
   // A numeric target port keeps both revisions of the StatefulSet routable.

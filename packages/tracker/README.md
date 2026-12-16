@@ -10,12 +10,6 @@ ingress to the tailnet and explicitly authorized cluster clients. Actor
 envelopes provide attribution, not proof of identity. Do not expose this app
 through a public ingress.
 
-The homelab chart remains packageable while its image is unpublished by rendering
-only an inactive marker. The root ArgoCD chart omits Tracker until the release
-supplies a published immutable image; that gate activates its private ingress,
-database, migration and service together. Writes and imports retain their
-independent flags and remain disabled until acceptance.
-
 ## Development
 
 From the repository root, install the pinned tools and workspace dependencies:
@@ -46,10 +40,11 @@ navigation. Migrations run with
 `prisma migrate deploy`; never use `db push` against a deployed database.
 
 Operational behavior comes from the typed configuration package and the
-`tracker/prod` Flags deployment.
+`tracker/prod` Flags deployment (`FLAGS_TRANSPORT=trpc`).
 `tracker-attachment-max-bytes` defaults to 26214400 (25 MiB) and is bounded at
 100 MiB. `tracker-telemetry-enabled` defaults on in production; tracing requires
-`OTEL_EXPORTER_OTLP_ENDPOINT`. `BUGSINK_DSN` is an optional credential. Telemetry
+`OTEL_EXPORTER_OTLP_ENDPOINT`. `ERRORS_DSN` (with legacy `BUGSINK_DSN` fallback)
+is an optional error-reporting credential. Telemetry
 does not send request bodies, actor metadata or issue descriptions.
 
 ## Browser data layer

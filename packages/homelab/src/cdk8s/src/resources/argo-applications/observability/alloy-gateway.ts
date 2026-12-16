@@ -1,8 +1,8 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
+import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Namespace } from "cdk8s-plus-31";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
@@ -164,18 +164,11 @@ export function createAlloyGatewayNamespace(chart: Chart): void {
 
 /** Objects the root renders beside the Application; the `alloy-gateway-companion` companion chart renders the same objects under transition rendering. */
 export function createAlloyGatewayResources(chart: Chart): OnePasswordItem {
-  const monitoringAuth = new OnePasswordItem(
+  const monitoringAuth = onePasswordSecret(
     chart,
     "alloy-gateway-monitoring-auth-1p",
-    {
-      metadata: {
-        name: "alloy-gateway-monitoring-api-auth",
-        namespace: "alloy-gateway",
-      },
-      spec: {
-        itemPath: vaultItemPath("gnx5xq5rrsdlncvajjc4i577gm"),
-      },
-    },
+    "gnx5xq5rrsdlncvajjc4i577gm",
+    { name: "alloy-gateway-monitoring-api-auth", namespace: "alloy-gateway" },
   );
 
   // Only the metrics port is published on the tailnet; the trace receiver on

@@ -1,21 +1,23 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
+import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 const MAX_TRACE_BYTES = 50_000_000;
 
 /** Objects the root renders beside the Application; the `tempo-companion` companion chart renders the same objects under transition rendering. */
 export function createTempoResources(chart: Chart): OnePasswordItem {
-  return new OnePasswordItem(chart, "tempo-monitoring-auth-onepassword", {
-    metadata: { name: "tempo-monitoring-api-auth", namespace: "tempo" },
-    spec: { itemPath: vaultItemPath("gnx5xq5rrsdlncvajjc4i577gm") },
-  });
+  return onePasswordSecret(
+    chart,
+    "tempo-monitoring-auth-onepassword",
+    "gnx5xq5rrsdlncvajjc4i577gm",
+    { name: "tempo-monitoring-api-auth", namespace: "tempo" },
+  );
 }
 
 /**

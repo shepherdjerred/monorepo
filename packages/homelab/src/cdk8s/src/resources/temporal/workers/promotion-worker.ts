@@ -10,12 +10,8 @@ import {
   Pods,
   type ISecret,
 } from "cdk8s-plus-31";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import {
-  onePasswordSecret,
-  vaultItemPath,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   dnsEgressRule,
   lokiOtlpEgress,
@@ -43,10 +39,12 @@ export function createTemporalPromotionWorker(
   chart: Chart,
   props: { serverServiceName: string; temporalSecret: ISecret },
 ) {
-  const credentials = new OnePasswordItem(chart, "temporal-promotion-1p", {
-    metadata: { name: "temporal-promotion-credentials" },
-    spec: { itemPath: vaultItemPath("and7gl2qtwxrlc3ksasdlrrd74") },
-  });
+  const credentials = onePasswordSecret(
+    chart,
+    "temporal-promotion-1p",
+    "and7gl2qtwxrlc3ksasdlrrd74",
+    { name: "temporal-promotion-credentials" },
+  );
   const credentialSecret = Secret.fromSecretName(
     chart,
     "temporal-promotion-credential-secret",
@@ -63,10 +61,12 @@ export function createTemporalPromotionWorker(
     "temporal-promotion-anti-captcha-secret",
     antiCaptcha.name,
   );
-  const browser = new OnePasswordItem(chart, "temporal-promotion-pinchtab-1p", {
-    metadata: { name: "temporal-promotion-pinchtab" },
-    spec: { itemPath: vaultItemPath("t2dgtdx47yd2gegad6zeelzylu") },
-  });
+  const browser = onePasswordSecret(
+    chart,
+    "temporal-promotion-pinchtab-1p",
+    "t2dgtdx47yd2gegad6zeelzylu",
+    { name: "temporal-promotion-pinchtab" },
+  );
   const browserSecret = Secret.fromSecretName(
     chart,
     "temporal-promotion-browser-secret",

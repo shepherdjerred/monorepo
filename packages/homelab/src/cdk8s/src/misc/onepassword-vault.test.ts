@@ -7,6 +7,7 @@ const Item = z.object({
   apiVersion: z.literal("onepassword.com/v1"),
   kind: z.literal("OnePasswordItem"),
   metadata: z.object({ name: z.string(), namespace: z.string().optional() }),
+  type: z.string().optional(),
   spec: z.object({ itemPath: z.string() }),
 });
 
@@ -52,5 +53,20 @@ describe("onePasswordSecret", () => {
       name: "ddns-config",
     });
     expect(item.name).toBe("ddns-config");
+  });
+
+  test("preserves Kubernetes Secret type when provided", () => {
+    const chart = Testing.chart();
+    onePasswordSecret(chart, "pull-secret", "example-pull", {
+      name: "dockerhub-pull-app",
+      namespace: "app",
+      type: "kubernetes.io/dockerconfigjson",
+    });
+    const [item] = synth(chart);
+    expect(item?.type).toBe("kubernetes.io/dockerconfigjson");
+    expect(item?.metadata).toEqual({
+      name: "dockerhub-pull-app",
+      namespace: "app",
+    });
   });
 });

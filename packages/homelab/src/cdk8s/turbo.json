@@ -20,6 +20,12 @@
         "$TURBO_ROOT$/packages/homelab/scripts/platform-desired-state.ts",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "onepassword-vault-snapshot.json",
+        "$TURBO_ROOT$/packages/toolkit/src/lib/credential-registry.ts",
+        "$TURBO_ROOT$/packages/toolkit/src/lib/brim/sync/credential-specs.ts",
+        "$TURBO_ROOT$/packages/toolkit/src/lib/s3/credential-specs.ts",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/live.ts",
+        "$TURBO_ROOT$/packages/homelab/src/tofu/.env",
+        "$TURBO_ROOT$/packages/homelab/src/tofu/*.env",
         // The checker synthesizes the charts, which pin catalog versions.
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]

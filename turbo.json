@@ -335,6 +335,21 @@
         "scripts/checks/console-stack-rules.ts"
       ]
     },
+    "//#check-platform-conventions": {
+      "inputs": [
+        "package.json",
+        "config/analytics-sites.json",
+        "packages/**",
+        "scripts/checks/**",
+        "!**/node_modules/**",
+        "!**/.venv/**",
+        "!**/dist/**",
+        "!**/generated/**",
+        "!**/target/**",
+        "!packages/docs/wiki/src/content/**",
+        "!packages/dotfiles/dot_agents/skills/**"
+      ]
+    },
     "//#check-react-suspense": {
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"]

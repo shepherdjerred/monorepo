@@ -6,7 +6,6 @@ import {
   KubeRoleBinding,
   KubeServiceAccount,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { LocalQueueV1Beta2 } from "@shepherdjerred/homelab/cdk8s/generated/imports/kueue.x-k8s.io.ts";
 import {
   dnsEgressRule,
@@ -14,7 +13,7 @@ import {
   nsPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { CI_CLUSTER_QUEUE } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
 import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import {
@@ -207,17 +206,14 @@ export function createImageRefreshBoundary(
       },
     ],
   });
-  new OnePasswordItem(chart, "image-refresh-registry", {
-    metadata: { ...metadata, name: "delivery-image-refresh-registry" },
-    spec: { itemPath: vaultItemPath(input.registryItemId) },
+  onePasswordSecret(chart, "image-refresh-registry", input.registryItemId, {
+    ...metadata,
+    name: "delivery-image-refresh-registry",
   });
-  new OnePasswordItem(chart, "image-refresh-pull", {
-    metadata: {
-      ...metadata,
-      name: "dockerhub-pull-delivery-image-refresh-jobs",
-    },
+  onePasswordSecret(chart, "image-refresh-pull", input.pullItemId, {
+    ...metadata,
+    name: "dockerhub-pull-delivery-image-refresh-jobs",
     type: "kubernetes.io/dockerconfigjson",
-    spec: { itemPath: vaultItemPath(input.pullItemId) },
   });
   createHomelabIssuedCertificate(chart, "image-refresh-client-ca", {
     name: "delivery-image-refresh-ca",

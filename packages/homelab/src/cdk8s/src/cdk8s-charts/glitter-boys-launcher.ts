@@ -12,7 +12,6 @@ import {
   KubeNetworkPolicy,
   IntOrString,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import {
   PrometheusRule,
   PrometheusRuleSpecGroupsRulesExpr as Expr,
@@ -29,7 +28,7 @@ import {
   setRevisionHistoryLimit,
   restrictedContainer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   firstPartyImageRecipe,
   requireFirstPartyImage,
@@ -59,9 +58,11 @@ export function createGlitterBoysLauncherChart(
     return closeActivationGate(chart);
   requireFirstPartyImage(name, image);
   new Namespace(chart, "namespace", { metadata: { name } });
-  const item = new OnePasswordItem(chart, "credentials", {
-    spec: { itemPath: vaultItemPath("glitter-boys-launcher-credentials") },
-  });
+  const item = onePasswordSecret(
+    chart,
+    "credentials",
+    "glitter-boys-launcher-credentials",
+  );
   const secret = Secret.fromSecretName(chart, "secret", item.name);
   const deployment = new Deployment(chart, "service", {
     replicas: 1,

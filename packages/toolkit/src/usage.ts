@@ -69,6 +69,7 @@ Monorepo workflows:
   seo <SUBCOMMAND>             Zero-credential SEO, AI-readiness, and sitemap audit
   insights <SUBCOMMAND>        Unified cross-source diagnosis (GSC + Bing + Edge + Analytics + SEO)
   audit <PKG|URL>              Single-boot local site quality battery (axe + Lighthouse + SEO + health)
+  check <SUBCOMMAND>           Run repository conformance gates (conventions)
   tend <SUBCOMMAND>            Inspect and reap orphaned local dev resources
   expose <http|tcp> <PORT>     Expose a local port on Tailscale Serve with a lease
 

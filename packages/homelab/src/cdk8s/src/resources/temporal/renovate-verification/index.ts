@@ -6,13 +6,12 @@ import {
   KubeRoleBinding,
   KubeServiceAccount,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import {
   dnsEgressRule,
   publicAddressPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   RENOVATE_VERIFICATION_CONTROLLER_ACCOUNT,
   RENOVATE_VERIFICATION_NAMESPACE,
@@ -39,11 +38,16 @@ export function createRenovateVerification(chart: Chart): void {
   });
   // Only kubelet consumes the existing Docker Hub reader to pull the private
   // Temporal image. Admission excludes Secret volumes and environment refs.
-  new OnePasswordItem(chart, RENOVATE_VERIFICATION_PULL_SECRET, {
-    metadata: { name: RENOVATE_VERIFICATION_PULL_SECRET, namespace },
-    type: "kubernetes.io/dockerconfigjson",
-    spec: { itemPath: vaultItemPath("ngzmppq52zm7sii6ato2mv3sbi") },
-  });
+  onePasswordSecret(
+    chart,
+    RENOVATE_VERIFICATION_PULL_SECRET,
+    "ngzmppq52zm7sii6ato2mv3sbi",
+    {
+      name: RENOVATE_VERIFICATION_PULL_SECRET,
+      namespace,
+      type: "kubernetes.io/dockerconfigjson",
+    },
+  );
   new KubeServiceAccount(chart, "renovate-verification-executor", {
     metadata: { name: RENOVATE_VERIFICATION_SERVICE_ACCOUNT, namespace },
     automountServiceAccountToken: false,

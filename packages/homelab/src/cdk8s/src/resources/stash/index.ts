@@ -13,12 +13,11 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
@@ -59,11 +58,11 @@ mv /state/config.yml.next /state/config.yml
 chmod 600 /state/config.yml`;
 
 export function createStashDeployment(chart: Chart) {
-  const credentialsItem = new OnePasswordItem(chart, "stash-credentials", {
-    spec: {
-      itemPath: vaultItemPath("yo6duoxqos4sktcs5ogj54vbdu"),
-    },
-  });
+  const credentialsItem = onePasswordSecret(
+    chart,
+    "stash-credentials",
+    "yo6duoxqos4sktcs5ogj54vbdu",
+  );
   const credentials = Secret.fromSecretName(
     chart,
     "stash-credentials-secret",

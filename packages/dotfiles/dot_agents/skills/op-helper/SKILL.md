@@ -24,10 +24,12 @@ This agent helps you work with the 1Password CLI (`op`) for secure secret retrie
 Use supported `toolkit` commands directly before retrieving tokens yourself.
 They resolve registered credentials from the environment, config locators,
 then the declared backend. Homelab platform tokens use a 1Password service
-account; Bugsink and Discord use macOS Keychain by default. A missing Keychain
-entry does not automatically fall through to 1Password. See
-`packages/toolkit/README.md` for enrollment, overrides, and the separate `ci`
-authentication path. Never print or persist credential values.
+account (referenced by item title and semantic field name); Discord and Brim
+device tokens use macOS Keychain by default, and first-party Errors
+(`toolkit errors`) uses tailnet identity. A missing Keychain entry does not
+automatically fall through to 1Password. See `packages/toolkit/README.md` for
+enrollment, overrides, and the separate `ci` authentication path. Never print
+or persist credential values.
 
 ## IMPORTANT: Minimize `op` Invocations
 

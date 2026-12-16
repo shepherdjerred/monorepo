@@ -16,8 +16,7 @@ import {
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
-import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
@@ -67,11 +66,11 @@ export function createZwaveJsUiDeployment(chart: Chart) {
   // values back into 1Password so future redeploys preserve the radio's
   // S2 pairings. LR keys SHOULD be distinct from classic S2 keys to keep
   // compromise blast radius contained per network class.
-  const secretsItem = new OnePasswordItem(chart, "zwave-js-ui-secrets", {
-    spec: {
-      itemPath: vaultItemPath("ertelv7tiogcwecrt3dxmjd2wi"),
-    },
-  });
+  const secretsItem = onePasswordSecret(
+    chart,
+    "zwave-js-ui-secrets",
+    "ertelv7tiogcwecrt3dxmjd2wi",
+  );
 
   const secret = Secret.fromSecretName(
     chart,

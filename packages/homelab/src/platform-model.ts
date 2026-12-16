@@ -119,6 +119,17 @@ export const BucketConsumerSchema = z.strictObject({
 });
 export type BucketConsumer = z.infer<typeof BucketConsumerSchema>;
 
+/**
+ * A SeaweedFS bucket owned by CI, OpenTofu, workstations, or another
+ * non-workload-env consumer so every bucket has an explicit declared owner.
+ */
+export const ExternalBucketSchema = z.strictObject({
+  bucket: bucketName,
+  owner: z.string().min(1),
+  purpose: z.string().min(1),
+});
+export type ExternalBucket = z.infer<typeof ExternalBucketSchema>;
+
 function duplicates<ITEM>(
   items: ITEM[],
   key: (item: ITEM) => string,
@@ -218,6 +229,10 @@ export const PlatformModelSchema = z
           "bucket consumer",
         ),
       ),
+    externalBuckets: z
+      .array(ExternalBucketSchema)
+      .superRefine(unique((entry) => entry.bucket, "external bucket"))
+      .default([]),
   })
   .superRefine((model, context) => {
     const servedHosts = new Set([

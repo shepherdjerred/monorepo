@@ -18,7 +18,7 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 
 | Route                      | Purpose                                                                                                                           |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | Traffic overview, KPI strip, daily pageviews/events chart, 14-site Web Vitals table, top pages/referrers, and product funnels     |
+| `/`                        | Traffic overview, KPI strip, daily pageviews/events chart, per-site Web Vitals table, top pages/referrers, and product funnels    |
 | `/dashboards/$dashboardId` | Built-in dashboards (`website-metrics`, `paid-acquisition`, `scout-growth`, `scout-features`, `storm-product`, `streambot-usage`) |
 | `/explore`                 | Interactive Trends, Funnel, and Cohort Retention builder                                                                          |
 | `/friction`                | Rageclick and dead-click hotspots, slow Web Vitals routes, and low scroll-depth pages                                             |
@@ -40,10 +40,17 @@ Environment variables are strictly for credentials and bootstrap (`src/infrastru
 | `ANALYTICS_INGEST_TOKEN`        | —                                       | Shared write token fallback for seeded sites                         |
 | `ANALYTICS_SITES_CONFIG_PATH`   | `config/analytics-sites.json`           | Site catalog JSON path                                               |
 | `ANALYTICS_TRACKER_BUNDLE_PATH` | `../analytics-client/dist/t.js`         | Browser tracker script served by ingest                              |
-| `ANALYTICS_DAILY_ROW_LIMIT`     | `250000`                                | Daily ingest rate-limit cap                                          |
 | `PUBLIC_INGEST_ORIGIN`          | `https://t.sjer.red`                    | Public ingest origin                                                 |
 | `CONSOLE_PUBLIC_ORIGIN`         | `https://analytics.tailnet-1a49.ts.net` | Tailnet console origin                                               |
+| `FEATURE_FLAGS_MODE`            | —                                       | Optional feature-flag mode (`flags` in prod with `analytics/prod`)   |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`   | —                                       | Optional OTLP HTTP endpoint (auto-initialized via `console-server`)  |
+| `ERRORS_DSN`                    | —                                       | Optional first-party Errors ingest DSN                               |
 | `ENVIRONMENT`                   | `production`                            | Runtime environment (`production`, `beta`, `development`, `test`)    |
+
+Operational behavior (including `analytics-ingest-enabled`,
+`analytics-sql-explorer-enabled`, and `analytics-daily-row-limit`) comes from
+`@shepherdjerred/config` and the `analytics/prod` Flags deployment over tRPC
+(`FLAGS_TRANSPORT=trpc`).
 
 ## tRPC Procedures
 
