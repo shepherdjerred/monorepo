@@ -314,6 +314,11 @@ export function externalHttpsEgressRule() {
 /** Tailscale CGNAT (`100.64.0.0/10`) range assigned to `*.tailnet-1a49.ts.net`. */
 const TAILNET_CIDR = "100.64.0.0/10";
 
+/** Every device on the tailnet (`100.64.0.0/10`), including node InternalIPs. */
+export function tailnetPeer() {
+  return { ipBlock: { cidr: TAILNET_CIDR } };
+}
+
 /**
  * Outbound HTTPS to tailnet hosts (`*.tailnet-1a49.ts.net`, `100.64.0.0/10`).
  *
@@ -323,7 +328,7 @@ const TAILNET_CIDR = "100.64.0.0/10";
  */
 export function tailnetHttpsEgressRule() {
   return {
-    to: [{ ipBlock: { cidr: TAILNET_CIDR } }],
+    to: [tailnetPeer()],
     ports: [tcp(443)],
   };
 }
@@ -462,6 +467,12 @@ export function prometheusIngressRule(ports: readonly number[]) {
   };
 }
 
+/** Flannel pod-bridge and VTEP host addresses on `torvalds`. */
+const CONTROL_PLANE_BRIDGE_CIDRS = ["10.244.0.1/32", "10.244.0.0/32"] as const;
+
+/** Flannel pod-bridge and VTEP host addresses on `liskov`. */
+const CI_NODE_BRIDGE_CIDRS = ["10.244.1.1/32", "10.244.1.0/32"] as const;
+
 /**
  * The control-plane node (`torvalds`) addresses that host-network processes
  * such as `kube-apiserver` use when calling pod-network webhooks and
@@ -469,8 +480,7 @@ export function prometheusIngressRule(ports: readonly number[]) {
  * VTEP (`10.244.0.0`), the node's Tailscale InternalIP, and its LAN address.
  */
 const CONTROL_PLANE_HOST_CIDRS = [
-  "10.244.0.1/32",
-  "10.244.0.0/32",
+  ...CONTROL_PLANE_BRIDGE_CIDRS,
   `${PROD_NODE_INTERNAL_IP}/32`,
   `${PROD_NODE_LAN_IP}/32`,
 ] as const;
@@ -482,10 +492,20 @@ const CONTROL_PLANE_HOST_CIDRS = [
  */
 const CLUSTER_NODE_HOST_CIDRS = [
   ...CONTROL_PLANE_HOST_CIDRS,
-  "10.244.1.1/32",
-  "10.244.1.0/32",
+  ...CI_NODE_BRIDGE_CIDRS,
   `${CI_NODE_INTERNAL_IP}/32`,
 ] as const;
+
+/**
+ * Flannel pod-bridge and VTEP addresses on every cluster node (`torvalds` and
+ * `liskov`), used by Tailscale proxy pods for direct WireGuard tunnels to node
+ * daemons that advertise their local bridge address (`10.244.0.1`, etc.).
+ */
+export function clusterNodeBridgePeers() {
+  return [...CONTROL_PLANE_BRIDGE_CIDRS, ...CI_NODE_BRIDGE_CIDRS].map(
+    (cidr) => ({ ipBlock: { cidr } }),
+  );
+}
 
 /**
  * Ingress from the control-plane host network (`kube-apiserver` calling
