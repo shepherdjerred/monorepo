@@ -3,6 +3,7 @@ import {
   type OpsFacets,
   type AnalyticsSite,
 } from "@shepherdjerred/ops-model/facets.ts";
+import { readAnalyticsSitesSync } from "./analytics-sites-registry.ts";
 import { CLUSTER_FIXTURE_FACETS } from "./ops-facets-cluster.ts";
 import { PLATFORM_FIXTURE_FACETS } from "./ops-facets-platform.ts";
 import {
@@ -13,7 +14,19 @@ import {
 const GITHUB_REPO = "https://github.com/shepherdjerred/monorepo";
 const BUGSINK_BASE = "https://bugsink.sjer.red";
 
-const ANALYTICS_SITE_TUPLES = [
+type AnalyticsSiteSample = readonly [
+  siteKey: string,
+  host: string,
+  pageviews24h: number,
+  dau24h: number,
+  wau7d: number,
+  p75LcpMs: number,
+  p75InpMs: number,
+  exceptions24h: number,
+  rageclicks24h: number,
+];
+
+const ANALYTICS_SITE_SAMPLES: readonly AnalyticsSiteSample[] = [
   ["sjer-red", "sjer.red", 1840, 612, 3410, 1180, 48, 2, 1],
   ["scout-prod", "scout.sjer.red", 1420, 388, 1960, 1640, 92, 6, 4],
   ["ts-mc", "ts-mc.net", 960, 294, 1520, 1390, 64, 1, 2],
@@ -38,12 +51,17 @@ const ANALYTICS_SITE_TUPLES = [
   ["glitter-boys-ppl", "ppl.glitterboys.org", 145, 42, 205, 1120, 52, 0, 0],
   ["scout-beta", "beta.scout.sjer.red", 95, 18, 64, 1710, 88, 2, 0],
   ["landing-pages", "glitterboys.org", 68, 29, 140, 910, 31, 0, 0],
-] as const;
+];
 
-const analyticsSites: AnalyticsSite[] = ANALYTICS_SITE_TUPLES.map(
-  (
-    [
-      siteKey,
+const ANALYTICS_SITE_SAMPLES_BY_KEY = new Map(
+  ANALYTICS_SITE_SAMPLES.map((sample) => [sample[0], sample]),
+);
+
+const analyticsSites: AnalyticsSite[] = readAnalyticsSitesSync().map(
+  (site, idx) => {
+    const sample = ANALYTICS_SITE_SAMPLES_BY_KEY.get(site.key);
+    const [
+      ,
       host,
       pageviews24h,
       dau24h,
@@ -52,25 +70,29 @@ const analyticsSites: AnalyticsSite[] = ANALYTICS_SITE_TUPLES.map(
       p75InpMs,
       exceptions24h,
       rageclicks24h,
-    ],
-    idx,
-  ) => ({
-    siteKey,
-    host,
-    pageviews24h,
-    dau24h,
-    wau7d,
-    dailySeries7d: Array.from({ length: 7 }, (_, day) =>
-      Math.max(
-        10,
-        Math.round(pageviews24h * (0.78 + Math.sin((day + idx) * 0.9) * 0.24)),
+    ] = sample ?? [site.key, site.hostname, 0, 0, 0, null, null, 0, 0];
+    return {
+      siteKey: site.key,
+      host,
+      pageviews24h,
+      dau24h,
+      wau7d,
+      dailySeries7d: Array.from({ length: 7 }, (_, day) =>
+        pageviews24h === 0
+          ? 0
+          : Math.max(
+              10,
+              Math.round(
+                pageviews24h * (0.78 + Math.sin((day + idx) * 0.9) * 0.24),
+              ),
+            ),
       ),
-    ),
-    p75LcpMs,
-    p75InpMs,
-    exceptions24h,
-    rageclicks24h,
-  }),
+      p75LcpMs,
+      p75InpMs,
+      exceptions24h,
+      rageclicks24h,
+    };
+  },
 );
 
 function openPr(
