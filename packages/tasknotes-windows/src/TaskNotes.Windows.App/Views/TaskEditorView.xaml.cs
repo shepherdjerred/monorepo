@@ -471,7 +471,14 @@ namespace TaskNotes.Windows.App.Views
                     RecurrenceFrequency.SelectedItem = draft.CanEdit
                         ? RecurrenceFrequency
                             .Items.OfType<ComboBoxItem>()
-                            .Single(item => (string)item.Tag == FrequencyTag(draft.Frequency))
+                            .Single(item =>
+                                item.Tag is string tag
+                                && string.Equals(
+                                    tag,
+                                    FrequencyTag(draft.Frequency),
+                                    StringComparison.Ordinal
+                                )
+                            )
                         : null;
                     RecurrenceInterval.Value = draft.CanEdit ? draft.Interval : 1;
                     foreach (CheckBox day in RecurrenceDays.Children.OfType<CheckBox>())
@@ -495,7 +502,7 @@ namespace TaskNotes.Windows.App.Views
         private static string FrequencyTag(RepeatFrequency? frequency) =>
             frequency switch
             {
-                null => string.Empty,
+                null => "NONE",
                 RepeatFrequency.Daily => "DAILY",
                 RepeatFrequency.Weekly => "WEEKLY",
                 RepeatFrequency.Monthly => "MONTHLY",
@@ -506,7 +513,7 @@ namespace TaskNotes.Windows.App.Views
         private static RepeatFrequency? FrequencyChoice(string tag) =>
             tag switch
             {
-                "" => null,
+                "NONE" => null,
                 "DAILY" => RepeatFrequency.Daily,
                 "WEEKLY" => RepeatFrequency.Weekly,
                 "MONTHLY" => RepeatFrequency.Monthly,

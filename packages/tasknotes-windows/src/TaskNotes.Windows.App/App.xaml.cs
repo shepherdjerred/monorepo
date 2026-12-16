@@ -21,6 +21,7 @@ namespace TaskNotes.Windows.App
         private FacetWriterLease? _writerLease;
         private bool _closing;
         private bool _writerClosed;
+        private bool _resourcesInstalled;
         private readonly string _storeDirectory;
 #if TASKNOTES_E2E
         private readonly Acceptance.StandaloneAcceptanceBootstrap? _acceptance;
@@ -30,7 +31,6 @@ namespace TaskNotes.Windows.App
         public App()
         {
             InitializeComponent();
-            PresentationResources.Install(Resources);
             string localFolder = PackageIdentity.LocalDataRoot;
 #if TASKNOTES_E2E
             if (Program.AcceptanceDescriptorPath is { } descriptor)
@@ -149,6 +149,11 @@ namespace TaskNotes.Windows.App
         /// <summary>Creates the main window or redirects activation to the existing process.</summary>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
+            if (!_resourcesInstalled)
+            {
+                PresentationResources.Install(Resources);
+                _resourcesInstalled = true;
+            }
             _uiOperations.Run("launch", () => LaunchAsync(args));
         }
 

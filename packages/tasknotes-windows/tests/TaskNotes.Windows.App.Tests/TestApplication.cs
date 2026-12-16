@@ -14,13 +14,13 @@ namespace TaskNotes.Windows.App.Tests
         public TestApplication()
         {
             InitializeComponent();
-            TaskNotes.Windows.App.PresentationResources.Install(Resources);
         }
 
         /// <inheritdoc />
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
             _ = args;
+            TaskNotes.Windows.App.PresentationResources.Install(Resources);
             _window = new TestWindow();
             _window.Activate();
             UITestMethodAttribute.DispatcherQueue = _window.DispatcherQueue;
