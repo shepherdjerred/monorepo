@@ -1443,7 +1443,7 @@ describe("orphan schedule detection", () => {
   });
 });
 
-test("Scout tip refresh registers paused with no approved spend", () => {
+test("Scout tip refresh registers paused with the approved $20 patch cap until federation credentials exist", () => {
   const schedule = findScheduleById("scout-tip-weekly-refresh");
   expect(schedule).toMatchObject({
     namespace: "prod",
@@ -1452,10 +1452,10 @@ test("Scout tip refresh registers paused with no approved spend", () => {
     args: [
       {
         model: "claude-sonnet-5-5",
-        maxCostUsd: 0,
+        maxCostUsd: 20,
         afterDataDragonVersion: "16.23.1",
       },
     ],
-    initialPauseNote: expect.stringContaining("pending owner approval"),
+    initialPauseNote: expect.stringContaining("federation credentials"),
   });
 });

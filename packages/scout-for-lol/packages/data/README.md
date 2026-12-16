@@ -457,9 +457,9 @@ those units only for newer changes. Later runs prioritize unfinished units
 from earlier patches. Once all affected units are current, the index advances
 and the progress file is removed.
 
-The schedule has a zero-dollar cap until an owner approves its recurring spend
-and provisions the Scout worker's provider credentials. Inspect the candidate
-set without model access from the data workspace:
+The schedule has an approved $20 per-patch spend cap and stays paused until
+the Scout worker's dedicated Anthropic federation credentials are provisioned.
+Inspect the candidate set without model access from the data workspace:
 
 ```bash
 bun scripts/pipeline/patch-refresh.ts --plan --model claude-sonnet-5-5

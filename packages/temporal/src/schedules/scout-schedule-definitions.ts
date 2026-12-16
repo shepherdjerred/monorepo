@@ -344,7 +344,7 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
 
 const TIP_REFRESH_POLICY = {
   model: SCOUT_TIP_MODEL,
-  maxCostUsd: 0,
+  maxCostUsd: 20,
   afterDataDragonVersion: "16.23.1",
 } satisfies ScoutTipPolicy;
 
@@ -364,7 +364,7 @@ export const SCOUT_SCHEDULES: ScheduleDefinition[] = [
     workflowExecutionTimeout: "2 hours",
     memo: "Refresh existing Scout tips for a Data Dragon version landed on main",
     initialPauseNote:
-      "Paused pending owner approval of the recurring Sonnet budget and runtime provider credentials",
+      "Paused pending dedicated Scout worker Anthropic federation credentials (approved $20/patch cap)",
   },
   ...schedulesForStage("beta"),
   ...schedulesForStage("prod"),
