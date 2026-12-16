@@ -109,6 +109,11 @@ function Invoke-AgentCli {
     )
     $safeFlags = @(if ($env:AGENT_SAFE -eq '1') { Get-AgentSafeFlags -Name $Name -Arguments (@($Extra) + @($Arguments)) })
     $exe = (Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if ($Name -eq 'muse' -and (Split-Path -Leaf $exe) -eq 'muse.cmd') {
+        # The batch shim starts Windows PowerShell, which strips quotes from JSON overrides.
+        $launcher = Join-Path (Split-Path -Parent $exe) '.muse-launcher.ps1'
+        if (Test-Path -LiteralPath $launcher -PathType Leaf) { $exe = $launcher }
+    }
     # Git for Windows ships the no-op; `true` itself is not on the Windows PATH.
     $gitRoot = Split-Path (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     while ($gitRoot -and -not (Test-Path (Join-Path $gitRoot 'usr\bin\true.exe'))) { $gitRoot = Split-Path $gitRoot }
