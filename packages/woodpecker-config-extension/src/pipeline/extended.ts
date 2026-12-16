@@ -23,7 +23,7 @@ import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import { stormE2eSteps } from "#src/pipeline/lanes/storm-e2e.ts";
 import { requestedSourcePipeline } from "#src/pipeline/maintenance.ts";
 import { EXTENDED_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
-import { TURBO_VERIFY_TIER } from "#src/pipeline/tiers.ts";
+import { BROWSER_TIER, TURBO_VERIFY_TIER } from "#src/pipeline/tiers.ts";
 import {
   TURBO_CACHE_TOKEN,
   TURBO_REMOTE_CACHE_ENVIRONMENT,
@@ -48,6 +48,7 @@ import {
 export const EXTENDED_REQUEST_VARIABLE = "CI_EXTENDED_REQUEST";
 export const EXTENDED_STEP_KEY = "verify-extended";
 export const COVERAGE_STEP_KEY = "verify-coverage-nightly";
+export const BROWSER_COVERAGE_STEP_KEY = "verify-browser-coverage-nightly";
 export const EXTENDED_SUPERSEDED_KEY = "extended-superseded";
 
 const Request = z.object({
@@ -118,15 +119,55 @@ export function extendedSupersededStep(image: string): CiStep {
   };
 }
 
+function buildNightlyBaseStep(options: {
+  readonly key: typeof EXTENDED_STEP_KEY | typeof COVERAGE_STEP_KEY;
+  readonly label: string;
+  readonly image: string;
+  readonly turboCache: string;
+  readonly script: "verify:extended" | "verify:coverage";
+  readonly request: ExtendedRequest;
+}): CiStep {
+  return {
+    key: options.key,
+    label: options.label,
+    image: options.image,
+    commands: diagnosticCommands(options.key, [
+      ". ci/scripts/toolchain.sh",
+      "ci/scripts/bun-install.sh --frozen-lockfile",
+      `export TURBO_CACHE="${options.turboCache}"`,
+      `bun --no-install run ${options.script} -- --output-logs=errors-only --summarize`,
+    ]),
+    environment: {
+      ...TURBO_REMOTE_CACHE_ENVIRONMENT,
+      ...GRADLE_BUILD_CACHE_ENVIRONMENT,
+      ...SCCACHE_WEBDAV_ENVIRONMENT,
+      ...TEST_ENGINE_INGEST_ENVIRONMENT,
+      CI_CHANGED_BASE: "",
+      CI_COLLECT_COVERAGE: "1",
+      [EXTENDED_REQUEST_VARIABLE]: options.request.request,
+      [EXTENDED_SOURCE_VARIABLE]: options.request.source,
+    },
+    dependsOn: [],
+    timeoutMinutes: 90,
+    resources: TURBO_VERIFY_TIER,
+    secrets: [
+      GITHUB_DOWNLOAD,
+      TURBO_CACHE_TOKEN,
+      TEST_ENGINE_INGEST_TOKEN,
+      ...HANDOFF_KEYS,
+    ],
+    volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
+    concurrency: { limit: 1, group: options.key },
+  };
+}
+
 /**
- * One workflow running `verify:extended` -- `turbo run test:extended` across
- * every workspace -- in verify's trust domain: trusted Turbo results and the
- * Gradle write identity, because it runs the default branch's own code.
- * Diagnostics publish to the build-scoped handoff bucket exactly as verify's
- * do, so per-suite timings are retained for the nightly as well. It holds no
- * release or publication identity. The group serializes nightly runs; the
- * caller routes it at the lowest admission priority so it never delays a main
- * push or a ready pull request.
+ * Generates the nightly extended-tier verification and 3-scope coverage
+ * workflow steps in verify's trust domain. Diagnostics publish to the
+ * build-scoped handoff bucket and Test Engine so per-suite timings and
+ * coverage are retained for every nightly run. The concurrency groups
+ * serialize nightly runs; the caller routes them at the lowest admission
+ * priority so they never delay a main push or a ready pull request.
  *
  * The Paper smoke is a separate workflow with its own services and
  * concurrency group, so a game-server failure names itself in the receipt
@@ -136,74 +177,58 @@ export function extendedSteps(
   images: CiImages,
   request: ExtendedRequest,
 ): CiStep[] {
-  const step: CiStep = {
+  // Extended tier runs every extended suite and collects extended-scope
+  // coverage in the same single nightly run with zero duplicate execution.
+  const step = buildNightlyBaseStep({
     key: EXTENDED_STEP_KEY,
     label: "verify (extended tier)",
     image: images.base,
-    commands: diagnosticCommands(EXTENDED_STEP_KEY, [
-      ". ci/scripts/toolchain.sh",
-      "ci/scripts/bun-install.sh --frozen-lockfile",
-      // One Turbo run in a fresh workspace: `^build` and `generate` load from
-      // the trusted remote cache, while `test:extended` itself is uncached.
-      'export TURBO_CACHE="remote:rw"',
-      "bun --no-install run verify:extended -- --output-logs=errors-only --summarize",
-    ]),
-    environment: {
-      ...TURBO_REMOTE_CACHE_ENVIRONMENT,
-      ...GRADLE_BUILD_CACHE_ENVIRONMENT,
-      ...SCCACHE_WEBDAV_ENVIRONMENT,
-      ...TEST_ENGINE_INGEST_ENVIRONMENT,
-      // The tier runs every extended suite; there is no changed base to narrow it.
-      CI_CHANGED_BASE: "",
-      [EXTENDED_REQUEST_VARIABLE]: request.request,
-      [EXTENDED_SOURCE_VARIABLE]: request.source,
-    },
-    dependsOn: [],
-    timeoutMinutes: 90,
-    resources: TURBO_VERIFY_TIER,
-    secrets: [
-      GITHUB_DOWNLOAD,
-      TURBO_CACHE_TOKEN,
-      TEST_ENGINE_INGEST_TOKEN,
-      ...HANDOFF_KEYS,
-    ],
-    volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
-    concurrency: { limit: 1, group: EXTENDED_STEP_KEY },
-  };
-  const coverageStep: CiStep = {
+    turboCache: "remote:rw",
+    script: "verify:extended",
+    request,
+  });
+  // Read-only remote cache reuses `^build` and `generate` artifacts while
+  // running `test:ci` uncached with `CI_COLLECT_COVERAGE=1`.
+  const coverageStep = buildNightlyBaseStep({
     key: COVERAGE_STEP_KEY,
     label: "verify (nightly coverage)",
     image: images.base,
-    commands: diagnosticCommands(COVERAGE_STEP_KEY, [
-      ". ci/scripts/toolchain.sh",
+    turboCache: "remote:r",
+    script: "verify:coverage",
+    request,
+  });
+  const browserCoverageStep: CiStep = {
+    key: BROWSER_COVERAGE_STEP_KEY,
+    label: "verify (nightly browser coverage)",
+    image: images.playwright,
+    commands: diagnosticCommands(BROWSER_COVERAGE_STEP_KEY, [
+      "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
       "ci/scripts/bun-install.sh --frozen-lockfile",
       // Read-only remote cache: reuse `^build` and `generate` artifacts while
-      // running `test:ci` uncached with `CI_COLLECT_COVERAGE=1` without writing
-      // coverage runs back to the shared cache.
+      // running all `test:browser` suites uncached with Istanbul coverage.
       'export TURBO_CACHE="remote:r"',
-      "bun --no-install run verify:coverage -- --output-logs=errors-only --summarize",
+      "bun --no-install scripts/verify-browser-coverage.ts --output-logs=errors-only --summarize",
     ]),
     environment: {
       ...TURBO_REMOTE_CACHE_ENVIRONMENT,
-      ...GRADLE_BUILD_CACHE_ENVIRONMENT,
-      ...SCCACHE_WEBDAV_ENVIRONMENT,
       ...TEST_ENGINE_INGEST_ENVIRONMENT,
+      CI_PLAYWRIGHT_IMAGE: images.playwright,
       CI_CHANGED_BASE: "",
       CI_COLLECT_COVERAGE: "1",
       [EXTENDED_REQUEST_VARIABLE]: request.request,
       [EXTENDED_SOURCE_VARIABLE]: request.source,
     },
     dependsOn: [],
-    timeoutMinutes: 90,
-    resources: TURBO_VERIFY_TIER,
+    timeoutMinutes: 45,
+    resources: BROWSER_TIER,
     secrets: [
       GITHUB_DOWNLOAD,
       TURBO_CACHE_TOKEN,
       TEST_ENGINE_INGEST_TOKEN,
       ...HANDOFF_KEYS,
     ],
-    volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
-    concurrency: { limit: 1, group: COVERAGE_STEP_KEY },
+    volumes: [BUN_CACHE, BUN_CACHE_CONTROL],
+    concurrency: { limit: 1, group: BROWSER_COVERAGE_STEP_KEY },
   };
   const verify = grantSccacheWebdav(
     grantGradleBuildCache(
@@ -225,8 +250,12 @@ export function extendedSteps(
     ),
     "trusted",
   );
+  const browserCoverage = signRemoteCacheSteps(
+    [withSharedToolCaches(withSharedBunCache(browserCoverageStep))],
+    "trusted",
+  );
   const paper = stormE2eSteps(images).map((smoke) =>
     withSharedToolCaches(withSharedBunCache({ ...smoke, dependsOn: [] })),
   );
-  return [...verify, ...paper, ...coverage];
+  return [...verify, ...paper, ...coverage, ...browserCoverage];
 }

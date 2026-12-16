@@ -15,7 +15,8 @@ import path from "node:path";
  * Playwright finds Chromium through PLAYWRIGHT_BROWSERS_PATH, which the
  * ci-playwright image sets, so CI downloads nothing. When
  * CI_BROWSER_TEST_JUNIT_DIR is set, the run also writes
- * `<dir>/<package>/playwright.xml`, where the Playwright lane collects reports.
+ * `<dir>/<package>/vitest-browser.xml`, separate from Playwright's
+ * `playwright.xml` so packages running both suites never overwrite each other.
  */
 export function browserTestConfig(
   packageName: string,
@@ -52,7 +53,7 @@ export function browserTestConfig(
                   outputFile: path.join(
                     reportRoot,
                     reportDirectory,
-                    "playwright.xml",
+                    "vitest-browser.xml",
                   ),
                 },
               ],

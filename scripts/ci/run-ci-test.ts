@@ -213,7 +213,9 @@ async function commandForStep(ctx: StepContext): Promise<string[]> {
       }
       return ["mise", "exec", "--", "gradle", ...step.args, "--continue"];
     case "command":
-      return step.command;
+      return step.command.map((arg) =>
+        arg.replaceAll("${CI_JUNIT_REPORT_PATH}", reportPath),
+      );
   }
 }
 
@@ -302,17 +304,19 @@ async function spawnStepProcess(
   startedAt: number,
   nestedDirs: readonly string[],
 ): Promise<StepResult> {
-  const stepEnv =
-    ctx.step.runner === "dotnet"
+  const stepEnv: Record<string, string | undefined> = {
+    ...ctx.environment,
+    CI_JUNIT_REPORT_PATH: ctx.reportPath,
+    ...(ctx.step.runner === "dotnet"
       ? {
-          ...ctx.environment,
           DOTNET_MULTILEVEL_LOOKUP: "0",
           DOTNET_ROOT: path.dirname(command[0] ?? ""),
           ...(process.platform === "linux"
             ? { DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1" }
             : {}),
         }
-      : ctx.environment;
+      : {}),
+  };
   if (ctx.step.runner === "cargo") {
     const child = Bun.spawn([...command], {
       cwd: process.cwd(),

@@ -378,7 +378,6 @@ export async function removeExistingReport(reportPath: string): Promise<void> {
 }
 
 export async function completeJUnitReport({
-  runner,
   reportPath,
   workspace,
   name,
@@ -387,7 +386,7 @@ export async function completeJUnitReport({
 }: CompleteJUnitReportOptions): Promise<CompletedJUnitReport> {
   try {
     const report = Bun.file(reportPath);
-    if (runner === "command" || !(await report.exists())) {
+    if (!(await report.exists()) || report.size === 0) {
       await Bun.write(
         reportPath,
         syntheticJUnit(workspace, name, durationSeconds, exitCode),

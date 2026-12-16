@@ -18,8 +18,14 @@ const DIAGNOSTIC_WORKFLOWS = [
   "verify",
   "playwright-e2e",
   "playwright-media-e2e",
+  "alert-dashboard-sqlite",
+  "docker-e2e",
   "verify-extended",
   "verify-coverage-nightly",
+  "verify-browser-coverage-nightly",
+  "paper-smoke-nightly",
+  "design-audit-nightly",
+  "scout-design-audit-nightly",
 ] as const satisfies readonly Identity["workflow"][];
 
 /** The workflow named on the command line, or undefined for anything else. */

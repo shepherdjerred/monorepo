@@ -5,6 +5,7 @@ import {
   PLAYWRIGHT_TARGETS,
   additionalPlaywrightInstallFilters,
   playwrightTask,
+  playwrightTasks,
   selectPlaywrightTargets,
 } from "./playwright-targets.ts";
 import { partitionPlaywrightSelection } from "./playwright-partition.ts";
@@ -85,6 +86,10 @@ const workspaces = new Map<string, WorkspacePackage>([
   [
     "@shepherdjerred/streambot",
     { dir: "packages/streambot/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/errors",
+    { dir: "packages/errors/", workspaceDependencies: [] },
   ],
   [
     "@shepherdjerred/config",
@@ -353,7 +358,19 @@ describe("Vitest browser-mode targets", () => {
     );
     expect(tasks.get("@shepherdjerred/delivery")).toBe("test:e2e");
     expect(tasks.get("@shepherdjerred/console-ui")).toBe("test:browser");
+    expect(tasks.get("@shepherdjerred/errors")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/design-system")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/app")).toBe("test:browser");
+
+    const alertTarget = PLAYWRIGHT_TARGETS.find(
+      (target) => target.package === "@shepherdjerred/alert-dashboard",
+    );
+    expect(alertTarget).toBeDefined();
+    if (alertTarget !== undefined) {
+      expect(playwrightTasks(alertTarget)).toEqual([
+        "test:e2e",
+        "test:browser",
+      ]);
+    }
   });
 });

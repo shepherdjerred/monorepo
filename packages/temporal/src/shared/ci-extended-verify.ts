@@ -8,10 +8,17 @@ export const CI_EXTENDED_VERIFY_PREFIX = "ci-extended-verify/";
 export const CI_EXTENDED_VERIFY_WORKFLOW = "verify-extended";
 /** The nightly Paper smoke: the request's second workflow, off pull requests. */
 export const CI_EXTENDED_PAPER_SMOKE_WORKFLOW = "paper-smoke-nightly";
+/** The nightly full unit coverage workflow. */
+export const CI_EXTENDED_COVERAGE_WORKFLOW = "verify-coverage-nightly";
+/** The nightly Vitest browser-mode coverage workflow. */
+export const CI_EXTENDED_BROWSER_COVERAGE_WORKFLOW =
+  "verify-browser-coverage-nightly";
 /** Every workflow an accepted request must run, and pass, to be green. */
 export const CI_EXTENDED_REQUIRED_WORKFLOWS: readonly string[] = [
   CI_EXTENDED_VERIFY_WORKFLOW,
   CI_EXTENDED_PAPER_SMOKE_WORKFLOW,
+  CI_EXTENDED_COVERAGE_WORKFLOW,
+  CI_EXTENDED_BROWSER_COVERAGE_WORKFLOW,
 ];
 /** Emitted instead when the requested source is no longer the verified main. */
 export const CI_EXTENDED_SUPERSEDED_WORKFLOW = "extended-superseded";

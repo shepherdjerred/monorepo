@@ -765,6 +765,13 @@ describe("signed cache trust domain", () => {
   );
 });
 
+const EXPECTED_EXTENDED_CONFIGS = [
+  ".woodpecker/verify-extended.yaml",
+  ".woodpecker/paper-smoke-nightly.yaml",
+  ".woodpecker/verify-coverage-nightly.yaml",
+  ".woodpecker/verify-browser-coverage-nightly.yaml",
+];
+
 describe("signed extended verification routing", () => {
   const REQUEST = "8f6d3a2e-4c1b-4e7a-9f0d-2b5c6d7e8f90";
   const manual = {
@@ -821,11 +828,9 @@ describe("signed extended verification routing", () => {
     const response = await app.request(await request(manual));
     expect(response.status).toBe(200);
     const body = ConfigResponseSchema.parse(await response.json());
-    expect(body.configs.map((config) => config.name)).toEqual([
-      ".woodpecker/verify-extended.yaml",
-      ".woodpecker/paper-smoke-nightly.yaml",
-      ".woodpecker/verify-coverage-nightly.yaml",
-    ]);
+    expect(body.configs.map((config) => config.name)).toEqual(
+      EXPECTED_EXTENDED_CONFIGS,
+    );
     const paper: unknown = parse(body.configs[1]?.data ?? "");
     expect(paper).toMatchObject({
       labels: {
@@ -836,7 +841,7 @@ describe("signed extended verification routing", () => {
     });
     expect(paper).not.toHaveProperty("depends_on");
     expect(body.configs[1]?.data).not.toContain("TURBO_TOKEN");
-    expect(body.configs[1]?.data).not.toContain("SEAWEEDFS_HANDOFF");
+    expect(body.configs[1]?.data).toContain("TEST_ENGINE_INGEST_TOKEN");
     const workflow = z
       .object({
         labels: z.record(z.string(), z.string()),
@@ -910,11 +915,9 @@ describe("signed extended verification routing", () => {
     changedBase.mockResolvedValue(verified);
     const response = await app.request(await request(behindTip));
     const body = ConfigResponseSchema.parse(await response.json());
-    expect(body.configs.map((config) => config.name)).toEqual([
-      ".woodpecker/verify-extended.yaml",
-      ".woodpecker/paper-smoke-nightly.yaml",
-      ".woodpecker/verify-coverage-nightly.yaml",
-    ]);
+    expect(body.configs.map((config) => config.name)).toEqual(
+      EXPECTED_EXTENDED_CONFIGS,
+    );
     expect(body.configs[1]?.data).toContain(verified);
     expect(body.configs[1]?.data).not.toContain(fixture.pipeline.commit);
     expect(body.configs[0]?.data).toContain("checkout.sh");

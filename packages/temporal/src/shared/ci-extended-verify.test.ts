@@ -19,6 +19,8 @@ const receipt = (
   workflows: [
     { name: "verify-extended", state: "success" },
     { name: "paper-smoke-nightly", state: "success" },
+    { name: "verify-coverage-nightly", state: "success" },
+    { name: "verify-browser-coverage-nightly", state: "success" },
   ],
   ...extra,
 });
@@ -82,13 +84,23 @@ test("a green receipt ran verify-extended to success; a skipped lane is not gree
       }),
     ),
   ).toBe(false);
-  // A pipeline missing either required workflow is never green, even when
+  // A pipeline missing any required workflow is never green, even when
   // everything it did run passed.
-  for (const present of ["verify-extended", "paper-smoke-nightly"]) {
-    const missing =
-      present === "verify-extended" ? "paper-smoke-nightly" : "verify-extended";
+  for (const missing of [
+    "verify-extended",
+    "paper-smoke-nightly",
+    "verify-coverage-nightly",
+    "verify-browser-coverage-nightly",
+  ]) {
     const partial = receipt({
-      workflows: [{ name: present, state: "success" }],
+      workflows: [
+        "verify-extended",
+        "paper-smoke-nightly",
+        "verify-coverage-nightly",
+        "verify-browser-coverage-nightly",
+      ]
+        .filter((name) => name !== missing)
+        .map((name) => ({ name, state: "success" })),
     });
     expect(extendedVerifySucceeded(partial)).toBe(false);
     expect(extendedVerifyFailureMessage(partial)).toContain(
@@ -115,6 +127,8 @@ const withPaperSmoke = (smoke: string) =>
     workflows: [
       { name: "verify-extended", state: "success" },
       { name: "paper-smoke-nightly", state: smoke },
+      { name: "verify-coverage-nightly", state: "success" },
+      { name: "verify-browser-coverage-nightly", state: "success" },
     ],
   });
 
@@ -153,6 +167,6 @@ test("the failure message names the pipeline, its URL, the selected source, and 
       receipt({ commit: "b".repeat(40), status: "success", workflows: [] }),
     ),
   ).toContain(
-    `at ${"b".repeat(12)} (no verify-extended workflow ran, no paper-smoke-nightly workflow ran)`,
+    `at ${"b".repeat(12)} (no verify-extended workflow ran, no paper-smoke-nightly workflow ran, no verify-coverage-nightly workflow ran, no verify-browser-coverage-nightly workflow ran)`,
   );
 });

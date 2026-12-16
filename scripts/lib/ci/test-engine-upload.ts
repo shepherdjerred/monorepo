@@ -1,37 +1,34 @@
 import path from "node:path";
-import { createSignedS3Request } from "@shepherdjerred/s3-signed-request";
+import {
+  deriveCoverageScope,
+  deriveTestClass,
+  deriveTrigger,
+} from "../../../packages/test-engine/src/shared/classification.ts";
 import { parseCoverage } from "../../../packages/test-engine/src/shared/coverage-parser.ts";
 import {
   IngestRunPayloadSchema,
   type CoverageFormat,
+  type CoverageScope,
   type IngestCoverage,
   type IngestRunPayload,
   type IngestTestCase,
   type RunStatus,
+  type TestClass,
+  type TriggerKind,
 } from "../../../packages/test-engine/src/shared/ingest-schema.ts";
-import { SEAWEEDFS_ENDPOINT } from "../seaweedfs.ts";
-import { CI_HANDOFF_REGION } from "./ci-handoff.ts";
+import {
+  nonEmpty,
+  putS3Object,
+  resolveS3Config,
+  type TestEngineFetch,
+  type TestEngineS3Config,
+} from "./test-engine-s3.ts";
 import { collectTestCases } from "./timings/test-cases.ts";
 
-export const TEST_ENGINE_S3_BUCKET = "test-engine";
 const COVERAGE_ROOT = path.join(".ci-reports", "coverage", "raw");
 const JUNIT_ROOT = path.join(".ci-reports", "junit");
-const INGEST_TIMEOUT_MS = 10_000;
-const S3_PUT_TIMEOUT_MS = 10_000;
+const INGEST_TIMEOUT_MS = 60_000;
 const MAX_COVERAGE_BYTES = 50 * 1024 * 1024;
-
-export type TestEngineFetch = (
-  input: Request | string,
-  init?: RequestInit,
-) => Promise<Response>;
-
-export type TestEngineS3Config = {
-  readonly accessKeyId: string;
-  readonly secretAccessKey: string;
-  readonly endpoint: string;
-  readonly bucket: string;
-  readonly region: string;
-};
 
 export type TestEngineUploadIdentity = {
   readonly workflow: string;
@@ -40,6 +37,9 @@ export type TestEngineUploadIdentity = {
   readonly startedAt: number;
   readonly finishedAt: number;
   readonly exitCode: number;
+  readonly testClass?: TestClass | undefined;
+  readonly trigger?: TriggerKind | undefined;
+  readonly coverageScope?: CoverageScope | undefined;
 };
 
 export type TestEngineUploadOptions = {
@@ -75,11 +75,6 @@ type MutableCoverageEntry = {
   branchesCovered: number;
   s3Key?: string;
 };
-
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed !== undefined && trimmed.length > 0 ? trimmed : undefined;
-}
 
 function sanitizeWorkspaceKey(value: string): string {
   return value.replaceAll("@", "").replaceAll("/", "__");
@@ -199,34 +194,6 @@ function parsePositiveInt(raw: string | undefined): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function resolveS3Config(
-  env: Readonly<Record<string, string | undefined>>,
-): TestEngineS3Config | undefined {
-  const hasIngestUrl = nonEmpty(env["TEST_ENGINE_INGEST_URL"]) !== undefined;
-  const accessKeyId =
-    nonEmpty(env["TEST_ENGINE_S3_ACCESS_KEY_ID"]) ??
-    (hasIngestUrl
-      ? nonEmpty(env["SEAWEEDFS_HANDOFF_ACCESS_KEY_ID"])
-      : undefined);
-  const secretAccessKey =
-    nonEmpty(env["TEST_ENGINE_S3_SECRET_ACCESS_KEY"]) ??
-    (hasIngestUrl
-      ? nonEmpty(env["SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY"])
-      : undefined);
-
-  if (accessKeyId === undefined || secretAccessKey === undefined) {
-    return undefined;
-  }
-
-  return {
-    accessKeyId,
-    secretAccessKey,
-    endpoint: nonEmpty(env["TEST_ENGINE_S3_ENDPOINT"]) ?? SEAWEEDFS_ENDPOINT,
-    bucket: nonEmpty(env["TEST_ENGINE_S3_BUCKET"]) ?? TEST_ENGINE_S3_BUCKET,
-    region: nonEmpty(env["TEST_ENGINE_S3_REGION"]) ?? CI_HANDOFF_REGION,
-  };
-}
-
 export function buildIngestRunPayload(input: {
   readonly identity: TestEngineUploadIdentity;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -244,12 +211,26 @@ export function buildIngestRunPayload(input: {
     return undefined;
   }
 
+  const branch = nonEmpty(input.env["CI_COMMIT_BRANCH"]) ?? "unknown";
+  const event = nonEmpty(input.env["CI_PIPELINE_EVENT"]) ?? "unknown";
+  const testClass =
+    input.identity.testClass ?? deriveTestClass(input.identity.workflow);
+  const trigger =
+    input.identity.trigger ??
+    deriveTrigger(input.identity.workflow, event, branch);
+  const coverageScope =
+    input.identity.coverageScope ??
+    deriveCoverageScope(input.identity.workflow);
+
   return IngestRunPayloadSchema.parse({
     pipelineNumber,
     workflow: input.identity.workflow,
+    testClass,
+    trigger,
+    ...(input.coverage.length > 0 ? { coverageScope } : {}),
     commitSha,
-    branch: nonEmpty(input.env["CI_COMMIT_BRANCH"]) ?? "unknown",
-    event: nonEmpty(input.env["CI_PIPELINE_EVENT"]) ?? "unknown",
+    branch,
+    event,
     prNumber: parsePositiveInt(input.env["CI_COMMIT_PULL_REQUEST"]),
     status: deriveRunStatus(input.identity.exitCode, input.testCases),
     durationMs: Math.max(
@@ -261,39 +242,6 @@ export function buildIngestRunPayload(input: {
     testCases: [...input.testCases],
     ...(input.coverage.length > 0 ? { coverage: [...input.coverage] } : {}),
   });
-}
-
-async function putS3Object(input: {
-  readonly config: TestEngineS3Config;
-  readonly key: string;
-  readonly body: string | Uint8Array;
-  readonly contentType: string;
-  readonly fetchImpl: TestEngineFetch;
-}): Promise<void> {
-  const request = createSignedS3Request(
-    {
-      accessKeyId: input.config.accessKeyId,
-      secretAccessKey: input.config.secretAccessKey,
-      endpoint: input.config.endpoint,
-      bucket: input.config.bucket,
-      region: input.config.region,
-      forcePathStyle: true,
-    },
-    {
-      method: "PUT",
-      key: input.key,
-      body: input.body,
-      contentType: input.contentType,
-      signal: AbortSignal.timeout(S3_PUT_TIMEOUT_MS),
-    },
-  );
-  const response = await input.fetchImpl(request);
-  await response.body?.cancel();
-  if (!response.ok) {
-    throw new Error(
-      `S3 PUT ${input.key} failed (${response.status.toString()})`,
-    );
-  }
 }
 
 async function uploadArtifactsToS3(input: {

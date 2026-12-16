@@ -41,7 +41,7 @@ export function scoutBrowserTestConfig(options: {
               outputFile: path.join(
                 junitDir,
                 reportDirectory,
-                "playwright.xml",
+                "vitest-browser.xml",
               ),
             },
           ],

@@ -27,10 +27,14 @@ async function run(
   return { exitCode, stderr };
 }
 
-async function writeReport(root: string, dir: string): Promise<string> {
+async function writeReport(
+  root: string,
+  dir: string,
+  filename = "playwright.xml",
+): Promise<string> {
   const reportDir = path.join(root, dir);
   await mkdir(reportDir, { recursive: true });
-  const reportPath = path.join(reportDir, "playwright.xml");
+  const reportPath = path.join(reportDir, filename);
   await Bun.write(reportPath, playwrightReport);
   return reportPath;
 }
@@ -53,6 +57,16 @@ describe("namespace-playwright-reports", () => {
       root,
       "shepherdjerred__alert-dashboard",
     );
+    const alertsBrowserReport = await writeReport(
+      root,
+      "shepherdjerred__alert-dashboard",
+      "vitest-browser.xml",
+    );
+    const errorsBrowserReport = await writeReport(
+      root,
+      "shepherdjerred__errors",
+      "vitest-browser.xml",
+    );
 
     const { exitCode } = await run(root);
     expect(exitCode).toBe(0);
@@ -65,6 +79,12 @@ describe("namespace-playwright-reports", () => {
     );
     expect(await Bun.file(alertsReport).text()).toContain(
       'classname="@shepherdjerred/alert-dashboard::home.spec.ts',
+    );
+    expect(await Bun.file(alertsBrowserReport).text()).toContain(
+      'classname="@shepherdjerred/alert-dashboard::home.spec.ts',
+    );
+    expect(await Bun.file(errorsBrowserReport).text()).toContain(
+      'classname="@shepherdjerred/errors::home.spec.ts',
     );
   });
 

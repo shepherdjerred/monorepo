@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
 import {
+  BROWSER_COVERAGE_STEP_KEY,
   COVERAGE_STEP_KEY,
   EXTENDED_STEP_KEY,
   EXTENDED_SUPERSEDED_KEY,
@@ -159,6 +160,7 @@ describe("extended verification step", () => {
       EXTENDED_STEP_KEY,
       "paper-smoke-nightly",
       COVERAGE_STEP_KEY,
+      BROWSER_COVERAGE_STEP_KEY,
     ]);
     expect(step.key).toBe(EXTENDED_STEP_KEY);
     expect(step.image).toBe(TEST_IMAGES.base);
@@ -192,6 +194,7 @@ describe("extended verification step", () => {
       SCCACHE_WEBDAV_USERNAME: "ci-main",
       TEST_ENGINE_INGEST_URL: "https://tests.tailnet-1a49.ts.net",
       CI_CHANGED_BASE: "",
+      CI_COLLECT_COVERAGE: "1",
       CI_EXTENDED_REQUEST: REQUEST,
       CI_EXTENDED_SOURCE: fixture.pipeline.commit,
     });
@@ -330,10 +333,13 @@ describe("extended verification step", () => {
     ]);
     // Distinct concurrency groups: neither workflow queues behind the other.
     expect(paper.concurrency?.group).not.toBe(step.concurrency?.group);
-    // It holds only the checkout download grant, none of verify's cache or
-    // handoff write identities.
-    expect(paper.secrets?.map((grant) => grant.env)).toEqual([
+    // It holds download, diagnostics handoff, and Test Engine ingest grants —
+    // none of verify's Turbo/Gradle/sccache cache write identities.
+    expect(paper.secrets?.map((grant) => grant.env).toSorted()).toEqual([
       "GITHUB_DOWNLOAD_TOKEN",
+      "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
+      "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
+      "TEST_ENGINE_INGEST_TOKEN",
     ]);
     expect(Object.keys(paper.environment ?? {})).not.toContain("TURBO_TOKEN");
     const claims = paper.volumes?.map((volume) => volume.claim) ?? [];
@@ -350,11 +356,12 @@ describe("extended verification step", () => {
     const selected = testPipelineSteps().map((candidate) => candidate.key);
     expect(selected).not.toContain(EXTENDED_STEP_KEY);
     expect(selected).not.toContain(COVERAGE_STEP_KEY);
+    expect(selected).not.toContain(BROWSER_COVERAGE_STEP_KEY);
     expect(selected).not.toContain("paper-smoke-nightly");
   });
 });
 
-describe("nightly coverage step", () => {
+describe("nightly coverage steps", () => {
   test("adds the nightly coverage workflow without running on PRs or main pushes", () => {
     const steps = extendedSteps(TEST_IMAGES, parsed);
     const coverage = steps[2];
@@ -373,6 +380,30 @@ describe("nightly coverage step", () => {
     );
     expect(coverage.environment).toMatchObject({
       CI_COLLECT_COVERAGE: "1",
+      CI_CHANGED_BASE: "",
+      CI_EXTENDED_REQUEST: REQUEST,
+      CI_EXTENDED_SOURCE: fixture.pipeline.commit,
+    });
+
+    const browserCoverage = steps[3];
+    if (browserCoverage === undefined)
+      throw new Error("Missing browser coverage step");
+    expect(browserCoverage.key).toBe(BROWSER_COVERAGE_STEP_KEY);
+    expect(browserCoverage.image).toBe(TEST_IMAGES.playwright);
+    expect(browserCoverage.dependsOn).toEqual([]);
+    expect(browserCoverage.concurrency).toEqual({
+      limit: 1,
+      group: BROWSER_COVERAGE_STEP_KEY,
+    });
+    expect(browserCoverage.commands[1]).toContain(
+      `run-with-diagnostics.ts ${BROWSER_COVERAGE_STEP_KEY} --`,
+    );
+    expect(browserCoverage.commands[1]).toContain(
+      "bun --no-install scripts/verify-browser-coverage.ts --output-logs=errors-only --summarize",
+    );
+    expect(browserCoverage.environment).toMatchObject({
+      CI_COLLECT_COVERAGE: "1",
+      CI_PLAYWRIGHT_IMAGE: TEST_IMAGES.playwright,
       CI_CHANGED_BASE: "",
       CI_EXTENDED_REQUEST: REQUEST,
       CI_EXTENDED_SOURCE: fixture.pipeline.commit,

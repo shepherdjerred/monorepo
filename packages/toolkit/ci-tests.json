@@ -45,7 +45,8 @@
         "pytest==9.2.0",
         "capture",
         "-p",
-        "no:cacheprovider"
+        "no:cacheprovider",
+        "--junitxml=${CI_JUNIT_REPORT_PATH}"
       ]
     }
   ],

@@ -20,11 +20,20 @@ const rootConfig = RootConfigModuleSchema.parse(
 // Real-server end-to-end suite: one disposable Paper server per run, shared
 // by every file. Run with `bun run test:e2e` after building TheStorm.jar.
 export function paperTestConfig(include: string[]) {
+  const junitPath =
+    typeof Bun === "undefined"
+      ? undefined
+      : Bun.env["CI_JUNIT_REPORT_PATH"]?.trim();
   return mergeConfig(
     rootConfig,
     defineConfig({
       test: {
         include,
+        ...(junitPath !== undefined && junitPath.length > 0
+          ? {
+              reporters: ["default", ["junit", { outputFile: junitPath }]],
+            }
+          : {}),
         globalSetup: [
           path.join(import.meta.dirname, "tests/e2e/global-setup.ts"),
         ],
