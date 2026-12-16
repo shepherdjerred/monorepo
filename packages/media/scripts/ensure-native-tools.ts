@@ -2,6 +2,14 @@ import { chmod, mkdir, readFile, rename, rm, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import {
+  acquireAdvisoryLock,
+  dotnetRuntimeIdentifier,
+  exeName,
+  resolveLinkedToolPaths,
+  resolveRegexOracleBinary,
+  resolveVenvPaths,
+} from "./native-tools-support.ts";
 
 const mediaRoot = path.resolve(import.meta.dir, "..");
 const repositoryRoot = path.resolve(mediaRoot, "..", "..");
@@ -36,12 +44,21 @@ export async function verifyImageNativeToolsInputs(
     subtitleRequirements,
   ]) {
     const relativePath = path.join("packages", "media", input);
+    const displayPath = `packages/media/${input}`;
+    const checkoutFile = path.join(checkoutRoot, relativePath);
+    const imageFile = path.join(imageRoot, relativePath);
+    if (
+      !(await Bun.file(checkoutFile).exists()) ||
+      !(await Bun.file(imageFile).exists())
+    ) {
+      throw new Error(`Missing media native tool image input: ${displayPath}`);
+    }
     const [checkoutInput, imageInput] = await Promise.all([
-      readFile(path.join(checkoutRoot, relativePath)),
-      readFile(path.join(imageRoot, relativePath)),
+      readFile(checkoutFile),
+      readFile(imageFile),
     ]);
     if (!checkoutInput.equals(imageInput)) {
-      throw new Error(`Media native tool image input differs: ${relativePath}`);
+      throw new Error(`Media native tool image input differs: ${displayPath}`);
     }
   }
 
@@ -67,24 +84,6 @@ function resolveCacheRoot(): string {
   return path.join(base, "media-native-tools");
 }
 
-function dotnetRuntimeIdentifier(): string {
-  if (process.platform === "darwin" && process.arch === "arm64") {
-    return "osx-arm64";
-  }
-  if (process.platform === "darwin" && process.arch === "x64") {
-    return "osx-x64";
-  }
-  if (process.platform === "linux" && process.arch === "arm64") {
-    return "linux-arm64";
-  }
-  if (process.platform === "linux" && process.arch === "x64") {
-    return "linux-x64";
-  }
-  throw new Error(
-    `Unsupported platform/arch for Media native tools: ${process.platform}/${process.arch}`,
-  );
-}
-
 async function resolvePinnedDotnet(): Promise<{
   readonly executable: string;
   readonly root: string;
@@ -101,7 +100,7 @@ async function resolvePinnedDotnet(): Promise<{
     );
   }
   const root = result.stdout.toString().trim();
-  const executable = path.join(root, "dotnet");
+  const executable = path.join(root, exeName("dotnet"));
   if (!(await Bun.file(executable).exists())) {
     throw new Error(`Pinned .NET executable not found at ${executable}`);
   }
@@ -111,51 +110,16 @@ async function resolvePinnedDotnet(): Promise<{
 async function resolveUvExecutable(): Promise<string> {
   const onPath = Bun.which("uv");
   if (onPath !== null) return onPath;
-  for (const candidate of [
-    path.join(homedir(), ".local", "bin", "uv"),
-    "/root/.local/bin/uv",
-  ]) {
+  const candidates =
+    process.platform === "win32"
+      ? [path.join(homedir(), ".local", "bin", "uv.exe")]
+      : [path.join(homedir(), ".local", "bin", "uv"), "/root/.local/bin/uv"];
+  for (const candidate of candidates) {
     if (await Bun.file(candidate).exists()) return candidate;
   }
   throw new Error(
     "uv executable is required to provision Media subtitle tools",
   );
-}
-
-async function acquireAdvisoryLock(
-  lockFile: string,
-): Promise<() => Promise<void>> {
-  const python = Bun.which("python3") ?? "/usr/bin/python3";
-  const holder = Bun.spawn(
-    [
-      python,
-      "-c",
-      String.raw`import fcntl, os, sys; fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600); fcntl.flock(fd, fcntl.LOCK_EX); sys.stdout.write("locked\n"); sys.stdout.flush(); sys.stdin.buffer.read()`,
-      lockFile,
-    ],
-    {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  const reader = holder.stdout.getReader();
-  const chunk = await reader.read();
-  reader.releaseLock();
-  const text =
-    chunk.value === undefined ? "" : new TextDecoder().decode(chunk.value);
-  if (!text.startsWith("locked")) {
-    const stderr = await new Response(holder.stderr).text();
-    holder.kill("SIGKILL");
-    await holder.exited;
-    throw new Error(
-      `Failed to acquire native tools lock ${lockFile}: ${stderr.trim()}`,
-    );
-  }
-  return async () => {
-    await holder.stdin.end();
-    await holder.exited;
-  };
 }
 
 async function runChecked(
@@ -191,13 +155,16 @@ async function atomicSymlink(
   await rename(temporary, destination);
 }
 
-async function atomicExecutable(
+async function atomicFile(
   content: string,
   destination: string,
+  mode?: number,
 ): Promise<void> {
   const temporary = `${destination}.tmp-${crypto.randomUUID()}`;
   await Bun.write(temporary, content);
-  await chmod(temporary, 0o755);
+  if (mode !== undefined) {
+    await chmod(temporary, mode);
+  }
   await rename(temporary, destination);
 }
 
@@ -207,6 +174,18 @@ const RegexSmokeResponseSchema = z.object({
   culture: z.literal("en-US"),
   observations: z.array(z.object({ result: z.string() })),
 });
+
+function windowsSystemEnv(): Record<string, string | undefined> {
+  if (process.platform !== "win32") return {};
+  return {
+    ...(Bun.env["SystemRoot"] === undefined
+      ? {}
+      : { SystemRoot: Bun.env["SystemRoot"] }),
+    ...(Bun.env["ComSpec"] === undefined
+      ? {}
+      : { ComSpec: Bun.env["ComSpec"] }),
+  };
+}
 
 function verifyRegexOracle(executable: string): void {
   const request = JSON.stringify({
@@ -223,6 +202,7 @@ function verifyRegexOracle(executable: string): void {
     stderr: "pipe",
     env: {
       PATH: Bun.env["PATH"],
+      ...windowsSystemEnv(),
       DOTNET_NOLOGO: "1",
       LANG: "en_US.UTF-8",
     },
@@ -260,7 +240,9 @@ async function ensureRegexOracle(cacheRoot: string): Promise<string> {
   }
   const digest = hasher.digest("hex").slice(0, 24);
   const entryDir = path.join(cacheRoot, `regex-oracle-${rid}-${digest}`);
-  const publishedBinary = path.join(entryDir, "publish", "RegexOracle");
+  const publishedBinary = resolveRegexOracleBinary(
+    path.join(entryDir, "publish"),
+  );
   const readyMarker = path.join(entryDir, "ready");
 
   if (
@@ -298,7 +280,9 @@ async function ensureRegexOracle(cacheRoot: string): Promise<string> {
           },
         },
       );
-      const stagedBinary = path.join(stagingDir, "publish", "RegexOracle");
+      const stagedBinary = resolveRegexOracleBinary(
+        path.join(stagingDir, "publish"),
+      );
       verifyRegexOracle(stagedBinary);
       await Bun.write(path.join(stagingDir, "ready"), `${digest}\n`);
       await rename(stagingDir, entryDir);
@@ -311,7 +295,22 @@ async function ensureRegexOracle(cacheRoot: string): Promise<string> {
   return publishedBinary;
 }
 
+function subtitleToolsEnv(): Record<string, string | undefined> {
+  if (process.platform === "win32") {
+    return {
+      PATH: Bun.env["PATH"],
+      ...windowsSystemEnv(),
+    };
+  }
+  return {
+    PATH: ["/usr/local/bin", "/usr/bin", "/bin", "/opt/homebrew/bin"].join(
+      path.delimiter,
+    ),
+  };
+}
+
 function verifySubtitleTools(venvPython: string, ffsubsyncBin: string): void {
+  const env = subtitleToolsEnv();
   const pythonCheck = Bun.spawnSync(
     [
       venvPython,
@@ -321,7 +320,7 @@ function verifySubtitleTools(venvPython: string, ffsubsyncBin: string): void {
     {
       stdout: "pipe",
       stderr: "pipe",
-      env: { PATH: "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin" },
+      env,
     },
   );
   if (pythonCheck.exitCode !== 0) {
@@ -332,7 +331,7 @@ function verifySubtitleTools(venvPython: string, ffsubsyncBin: string): void {
   const ffsubsyncCheck = Bun.spawnSync([ffsubsyncBin, "--version"], {
     stdout: "pipe",
     stderr: "pipe",
-    env: { PATH: "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin" },
+    env,
   });
   if (ffsubsyncCheck.exitCode !== 0) {
     throw new Error(
@@ -361,8 +360,7 @@ async function ensureSubtitleVenv(cacheRoot: string): Promise<{
     `subtitles-${process.platform}-${process.arch}-${digest}`,
   );
   const venvDir = path.join(entryDir, "venv");
-  const venvPython = path.join(venvDir, "bin", "python");
-  const ffsubsyncBin = path.join(venvDir, "bin", "ffsubsync");
+  const { venvPython, ffsubsyncBin } = resolveVenvPaths(venvDir);
   const readyMarker = path.join(entryDir, "ready");
 
   // Python console_scripts embed the absolute interpreter path at install time,
@@ -414,6 +412,13 @@ function shellSingleQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
 }
 
+function cmdQuote(value: string): string {
+  if (value.includes('"') || value.includes("\r") || value.includes("\n")) {
+    throw new Error(`Unsafe character in Windows command path: ${value}`);
+  }
+  return `"${value}"`;
+}
+
 async function linkVerifiedNativeTools(
   regexBinary: string,
   subtitles: { readonly venvPython: string; readonly ffsubsyncBin: string },
@@ -430,15 +435,31 @@ async function linkVerifiedNativeTools(
   verifySubtitleTools(subtitles.venvPython, subtitles.ffsubsyncBin);
 
   await mkdir(generatedBinDir, { recursive: true });
-  const linkedRegex = path.join(generatedBinDir, "RegexOracle");
-  const linkedFfsubsync = path.join(generatedBinDir, "ffsubsync");
-  const linkedAnalysis = path.join(generatedBinDir, "media-subtitle-analysis");
+  const linked = resolveLinkedToolPaths(generatedBinDir);
+  if (process.platform === "win32") {
+    await Promise.all([
+      atomicFile(
+        `@echo off\r\n${cmdQuote(regexBinary)} %*\r\n`,
+        linked.regexOracle,
+      ),
+      atomicFile(
+        `@echo off\r\n${cmdQuote(subtitles.ffsubsyncBin)} %*\r\n`,
+        linked.ffsubsync,
+      ),
+      atomicFile(
+        `@echo off\r\n${cmdQuote(subtitles.venvPython)} ${cmdQuote(analysisScript)} %*\r\n`,
+        linked.mediaSubtitleAnalysis,
+      ),
+    ]);
+    return;
+  }
 
-  await atomicSymlink(regexBinary, linkedRegex);
-  await atomicSymlink(subtitles.ffsubsyncBin, linkedFfsubsync);
-  await atomicExecutable(
+  await atomicSymlink(regexBinary, linked.regexOracle);
+  await atomicSymlink(subtitles.ffsubsyncBin, linked.ffsubsync);
+  await atomicFile(
     `#!/bin/sh\nexec ${shellSingleQuote(subtitles.venvPython)} ${shellSingleQuote(analysisScript)} "$@"\n`,
-    linkedAnalysis,
+    linked.mediaSubtitleAnalysis,
+    0o755,
   );
 }
 

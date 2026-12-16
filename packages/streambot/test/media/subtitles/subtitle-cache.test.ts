@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { resolveSubtitleForFile } from "@shepherdjerred/streambot/sources/subtitle-io.ts";
+import { createFakeCli } from "#fake-cli";
 
 /**
- * Drives the real {@link resolveSubtitleForFile} I/O path with fake `ffprobe`/`ffmpeg` shell scripts
+ * Drives the real {@link resolveSubtitleForFile} I/O path with fake `ffprobe`/`ffmpeg` CLIs
  * so the embedded-subtitle cache can be tested deterministically (no real media or ffmpeg). The point
  * under test: the expensive extraction runs once per (file, stream) and every later play is a cache
  * hit that reuses the persisted `.srt` — and a cached entry carries no `cleanupPath`, so the streamer
@@ -27,20 +28,22 @@ async function tmpDir(prefix: string): Promise<string> {
   return dir;
 }
 
-/** Write an executable `#!/bin/sh` fake that appends a line to `callLog` then runs `body`. */
+/** Write a cross-platform fake CLI that appends a line to `callLog` then runs `body`. */
 async function fakeBin(
   dir: string,
   name: string,
   callLog: string,
   body: string,
 ): Promise<string> {
-  const file = path.join(dir, name);
-  await writeFile(
-    file,
-    `#!/bin/sh\nprintf '%s\\n' "${name}" >> "${callLog}"\n${body}\n`,
+  return await createFakeCli(
+    dir,
+    name,
+    [
+      'import { appendFileSync } from "node:fs";',
+      `appendFileSync(${JSON.stringify(callLog)}, ${JSON.stringify(`${name}\n`)});`,
+      body,
+    ].join("\n"),
   );
-  await chmod(file, 0o755);
-  return file;
 }
 
 async function callCount(log: string): Promise<number> {
@@ -76,7 +79,12 @@ async function setup(
     bin,
     "ffprobe",
     ffprobeLog,
-    `case "$*" in *"-select_streams t"*) printf '%s' '${probe.attachments ?? "{}"}' ;; *) printf '%s' '${probe.subtitles ?? ENGLISH_SUBRIP}' ;; esac`,
+    [
+      "const args = Bun.argv.slice(2);",
+      "const selectIndex = args.indexOf('-select_streams');",
+      "const isAttachments = selectIndex >= 0 && args[selectIndex + 1] === 't';",
+      `process.stdout.write(isAttachments ? ${JSON.stringify(probe.attachments ?? "{}")} : ${JSON.stringify(probe.subtitles ?? ENGLISH_SUBRIP)});`,
+    ].join("\n"),
   );
   // Write a minimal subtitle to the dest (the last positional arg), mimicking `-c:s srt <dest>` /
   // `-c:s copy -f ass <dest>`, and each `-dump_attachment:t:<i> <path>` font. The dest-must-end-in-
@@ -88,10 +96,20 @@ async function setup(
     "ffmpeg",
     ffmpegLog,
     [
-      `prev=""`,
-      `for arg in "$@"; do case "$prev" in -dump_attachment:t:*) printf 'font' > "$arg" || exit 1 ;; esac; prev="$arg"; dest="$arg"; done`,
-      `case "$dest" in *.srt|*.ass) ;; *) echo "fake-ffmpeg: dest must end in .srt or .ass, got: $dest" >&2; exit 1 ;; esac`,
-      String.raw`printf '1\n00:00:01,000 --> 00:00:02,000\nhi\n' > "$dest"`,
+      'import { writeFileSync } from "node:fs";',
+      "const args = Bun.argv.slice(2);",
+      "for (let i = 0; i < args.length - 1; i += 1) {",
+      "  if (args[i]?.startsWith('-dump_attachment:t:')) {",
+      "    const target = args[i + 1];",
+      "    if (target !== undefined) writeFileSync(target, 'font');",
+      "  }",
+      "}",
+      "const dest = args.at(-1);",
+      "if (dest === undefined || (!dest.endsWith('.srt') && !dest.endsWith('.ass'))) {",
+      "  console.error(`fake-ffmpeg: dest must end in .srt or .ass, got: ${String(dest)}`);",
+      "  process.exit(1);",
+      "}",
+      String.raw`writeFileSync(dest, "1\n00:00:01,000 --> 00:00:02,000\nhi\n");`,
     ].join("\n"),
   );
 
