@@ -1,4 +1,7 @@
-import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
+import {
+  TOFU_STACK_POLICIES,
+  TofuStackSchema,
+} from "@shepherdjerred/ops-model/platform-policy.ts";
 import { V1_STATIC_SITE_DESTINATIONS } from "@shepherdjerred/ops-model/static-release-targets.ts";
 import type { CatalogService } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 
@@ -22,7 +25,7 @@ export const V1_ENVIRONMENT_RENAMES: Readonly<Record<string, string>> = {
   ),
   ...Object.fromEntries(
     TofuStackSchema.options
-      .filter((stack) => stack !== "application-secrets")
+      .filter((stack) => TOFU_STACK_POLICIES[stack].mode !== "validate-only")
       .map((stack) => [`gitops/tofu:${stack}`, `tofu-${stack}/prod`]),
   ),
 };
