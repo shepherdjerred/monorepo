@@ -301,19 +301,25 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
   await expect(
     page.getByRole("table", { name: "Managed feature flags inventory" }),
   ).toContainText("scout-experimental-voice-recap");
-  // A service that is its own console links to it from the header.
+  // A service that is its own console links to it from the header with Hub return context.
   await expect(
     page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Flags",
     }),
-  ).toHaveAttribute("href", "https://flags.tailnet-1a49.ts.net");
+  ).toHaveAttribute(
+    "href",
+    "https://flags.tailnet-1a49.ts.net/?from=hub&returnTo=%2Fservices%2Fflags",
+  );
 
   await page.goto("/services/golink");
   await expect(
     page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Go links",
     }),
-  ).toHaveAttribute("href", "https://go.tailnet-1a49.ts.net");
+  ).toHaveAttribute(
+    "href",
+    "https://go.tailnet-1a49.ts.net/?from=hub&returnTo=%2Fservices%2Fgolink",
+  );
 
   await page.goto("/services/errors");
   await expect(
@@ -326,7 +332,10 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
     page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Errors",
     }),
-  ).toHaveAttribute("href", "https://errors.tailnet-1a49.ts.net");
+  ).toHaveAttribute(
+    "href",
+    "https://errors.tailnet-1a49.ts.net/?from=hub&returnTo=%2Fservices%2Ferrors",
+  );
 
   await page.goto("/services/observability");
   await expect(

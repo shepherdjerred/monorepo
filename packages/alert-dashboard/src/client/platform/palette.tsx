@@ -1,4 +1,7 @@
-import { fetchHubFederatedSearch } from "@shepherdjerred/console-client";
+import {
+  fetchHubFederatedSearch,
+  type HubFederatedSearchItem,
+} from "@shepherdjerred/console-client";
 import {
   ConsoleCommandPalette,
   ShortcutSheet,
@@ -16,12 +19,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { TerminalIcon } from "lucide-react";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-import { themeStore } from "#client/theme.ts";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
-import type { ModuleCommandContext } from "./module.ts";
+import type {
+  ModuleCommandContext,
+  ModuleRegistry,
+  ModuleSearchResult,
+} from "./module.ts";
+import { searchableModules } from "./palette-items.ts";
 import { useRegistry } from "./registry.tsx";
 
-const PALETTE_LABEL = "Search platform and commands";
+const PALETTE_LABEL = "Search and commands";
 
 /** Whether the palette is open; creating it binds ⌘K and Ctrl+K. */
 export const paletteStore = createCommandPaletteStore();
@@ -47,7 +54,24 @@ function getShortcutsOpen(): boolean {
   return shortcutsOpenState;
 }
 
-const hubShortcutRegistry = createShortcutRegistry();
+function isHubShortcutBlocked(): boolean {
+  if (
+    "location" in globalThis &&
+    globalThis.location.pathname.startsWith("/kit")
+  ) {
+    return true;
+  }
+  if (typeof document === "undefined") return false;
+  return (
+    document.querySelector(
+      '[role="dialog"], [role="alertdialog"], dialog[open]',
+    ) !== null
+  );
+}
+
+const hubShortcutRegistry = createShortcutRegistry({
+  isBlocked: isHubShortcutBlocked,
+});
 hubShortcutRegistry.register([
   {
     id: "hub-palette",
@@ -97,15 +121,106 @@ function isSameOriginHubUrl(href: string): string | null {
   return null;
 }
 
+function normalizeHubTarget(href: string): string {
+  return isSameOriginHubUrl(href) ?? href;
+}
+
+type ModuleSearchBatch = {
+  readonly moduleId: string;
+  readonly results: readonly ModuleSearchResult[];
+};
+
+function appendModuleResults(
+  settlements: readonly PromiseSettledResult<ModuleSearchBatch>[],
+  seen: Set<string>,
+  target: FederatedSearchResult[],
+): void {
+  for (const settlement of settlements) {
+    if (settlement.status !== "fulfilled") continue;
+    const { moduleId, results } = settlement.value;
+    for (const item of results) {
+      const dedupeKey = `${item.group}:${normalizeHubTarget(item.to)}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      target.push({
+        id: `module:${moduleId}:${item.id}`,
+        category: item.group,
+        label: item.label,
+        href: item.to,
+        ...(item.detail === undefined ? {} : { detail: item.detail }),
+      });
+    }
+  }
+}
+
+function appendFederatedResults(
+  results: readonly HubFederatedSearchItem[],
+  seen: Set<string>,
+  target: FederatedSearchResult[],
+): void {
+  for (const item of results) {
+    const dedupeKey = `${item.category}:${normalizeHubTarget(item.href)}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    target.push({
+      id: item.id,
+      category: item.category,
+      label: item.label,
+      href: item.href,
+      ...(item.detail === undefined ? {} : { detail: item.detail }),
+      ...(item.description === undefined
+        ? {}
+        : { description: item.description }),
+      ...(item.icon === undefined ? {} : { icon: item.icon }),
+    });
+  }
+}
+
+async function runCombinedHubSearch(
+  registry: ModuleRegistry,
+  query: string,
+  signal: AbortSignal,
+): Promise<readonly FederatedSearchResult[]> {
+  const hubOrigin =
+    "location" in globalThis ? globalThis.location.origin : APP_HOSTS.hub;
+  const searchers = searchableModules(registry);
+
+  const [moduleSettlements, federatedSettlement] = await Promise.all([
+    Promise.allSettled(
+      searchers.map(async (module) => ({
+        moduleId: module.id,
+        results: await module.search(query, signal),
+      })),
+    ),
+    fetchHubFederatedSearch(query, { hubOrigin, signal }).then(
+      (value) => ({ status: "fulfilled" as const, value }),
+      (error: unknown) => ({ status: "rejected" as const, error }),
+    ),
+  ]);
+
+  const merged: FederatedSearchResult[] = [];
+  const seen = new Set<string>();
+  appendModuleResults(moduleSettlements, seen, merged);
+
+  if (federatedSettlement.status === "fulfilled") {
+    appendFederatedResults(federatedSettlement.value.results, seen, merged);
+  } else if (merged.length === 0) {
+    throw federatedSettlement.error;
+  }
+
+  return merged;
+}
+
 /**
  * Hub's Option A command palette wrapping `ConsoleCommandPalette`:
  * - Recent commands
  * - Hub pages & module commands (including "Create Tracker issue")
  * - Switch console / Hub module (from `PLATFORM_SURFACES`)
- * - Live federated search (`GET /api/v1/search?q=...`) across Services,
- *   Tracker, Forum, Incidents, Security, Traces, Alerts, Errors, Deployments,
- *   Agents, and Experiments
- * - Theme switcher & Keyboard shortcuts (`?`).
+ * - Live federated search (`GET /api/v1/search?q=...`) merged with local Hub
+ *   module searchers (Services, Alerts, Packages, Renovate, Golinks, Traces,
+ *   Agents, Tracker, Forum, Incidents, Security, Errors, Deployments,
+ *   Experiments)
+ * - Keyboard shortcuts (`?`).
  */
 export function CommandPalette(): React.JSX.Element {
   const registry = useRegistry();
@@ -146,7 +261,6 @@ export function CommandPalette(): React.JSX.Element {
       registry.nav.map((item) => ({
         id: `page:${item.to}`,
         label: `Go to ${item.title}`,
-        detail: item.group,
         keywords: [
           item.label,
           item.group,
@@ -172,37 +286,17 @@ export function CommandPalette(): React.JSX.Element {
       );
 
     return [
-      ...(pages.length === 0 ? [] : [{ heading: "Hub pages", items: pages }]),
+      ...(pages.length === 0 ? [] : [{ heading: "Pages", items: pages }]),
       ...(commands.length === 0
         ? []
-        : [{ heading: "Hub commands", items: commands }]),
+        : [{ heading: "Commands", items: commands }]),
     ];
   }, [commandContext, navigate, registry]);
 
   const fetchSearch = useCallback(
-    async (
-      query: string,
-      signal: AbortSignal,
-    ): Promise<readonly FederatedSearchResult[]> => {
-      const hubOrigin =
-        "location" in globalThis ? globalThis.location.origin : APP_HOSTS.hub;
-      const response = await fetchHubFederatedSearch(query, {
-        hubOrigin,
-        signal,
-      });
-      return response.results.map((item): FederatedSearchResult => ({
-        id: item.id,
-        category: item.category,
-        label: item.label,
-        href: item.href,
-        ...(item.detail === undefined ? {} : { detail: item.detail }),
-        ...(item.description === undefined
-          ? {}
-          : { description: item.description }),
-        ...(item.icon === undefined ? {} : { icon: item.icon }),
-      }));
-    },
-    [],
+    (query: string, signal: AbortSignal) =>
+      runCombinedHubSearch(registry, query, signal),
+    [registry],
   );
 
   return (
@@ -211,7 +305,6 @@ export function CommandPalette(): React.JSX.Element {
         store={paletteStore}
         currentAppId="hub"
         surfaces={PLATFORM_SURFACES}
-        theme={themeStore}
         localSections={localSections}
         context={commandContext}
         fetchSearch={fetchSearch}

@@ -82,12 +82,15 @@ type PageBudget = {
  * and 1214 on a phone); the same rule tightened the phone /, both
  * /maintenance, the desktop /ai and the /flow and phone /maintenance Trends
  * bounds.
+ *
+ * After TrackerHomeCard was added to Hub Home, phone / measured 4331 / 4480
+ * (desktop / remained under 2850); phone / budget raised to 5000.
  */
 const PAGES: readonly PageBudget[] = [
   {
     path: "/",
     heading: "Home",
-    maxHeight: { desktop: 2850, phone: 3900 },
+    maxHeight: { desktop: 2850, phone: 5000 },
   },
   {
     path: "/flow",
