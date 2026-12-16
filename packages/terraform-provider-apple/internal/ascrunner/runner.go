@@ -42,6 +42,7 @@ type Config struct {
 	PrivateKey              string
 	AppleID                 string
 	CloudKitManagementToken string
+	XcodeCloudAPIBaseURL    string
 }
 
 // Client invokes asc commands with allowlisted environment variables and secret redaction.
@@ -76,6 +77,11 @@ func (c *Client) AppleID() string {
 // HasCloudKitManagementToken reports whether CLOUDKIT_MANAGEMENT_TOKEN is configured.
 func (c *Client) HasCloudKitManagementToken() bool {
 	return c.cfg.CloudKitManagementToken != ""
+}
+
+// XcodeCloudAPIBaseURL returns the optional override for Apple's /ci/api origin.
+func (c *Client) XcodeCloudAPIBaseURL() string {
+	return c.cfg.XcodeCloudAPIBaseURL
 }
 
 // AscBinary returns the configured asc executable path or name.

@@ -38,6 +38,7 @@ type appleProviderModel struct {
 	PrivateKey              types.String `tfsdk:"private_key"`
 	AppleID                 types.String `tfsdk:"apple_id"`
 	CloudKitManagementToken types.String `tfsdk:"cloudkit_management_token"`
+	XcodeCloudAPIBaseURL    types.String `tfsdk:"xcode_cloud_api_base_url"`
 }
 
 // New returns a provider.Provider constructor for the Apple OpenTofu provider.
@@ -96,6 +97,10 @@ func (p *appleProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp
 				Optional:    true,
 				Sensitive:   true,
 			},
+			"xcode_cloud_api_base_url": schema.StringAttribute{
+				Description: "Optional override for Apple's private /ci/api base URL used by apple_xcode_cloud_webhook (defaults to https://appstoreconnect.apple.com/ci/api). Falls back to APPLE_XCODE_CLOUD_API_BASE_URL.",
+				Optional:    true,
+			},
 		},
 	}
 }
@@ -121,6 +126,7 @@ func (p *appleProvider) Configure(ctx context.Context, req provider.ConfigureReq
 		PrivateKey:              resolveString(config.PrivateKey, "ASC_PRIVATE_KEY"),
 		AppleID:                 resolveString(config.AppleID, "ASC_WEB_APPLE_ID"),
 		CloudKitManagementToken: resolveString(config.CloudKitManagementToken, "CLOUDKIT_MANAGEMENT_TOKEN"),
+		XcodeCloudAPIBaseURL:    resolveString(config.XcodeCloudAPIBaseURL, "APPLE_XCODE_CLOUD_API_BASE_URL"),
 	}
 
 	if !validateCredentials(cfg, resp) {
@@ -151,6 +157,16 @@ func (p *appleProvider) Resources(_ context.Context) []func() resource.Resource 
 		NewBetaAppLocalizationResource,
 		NewAppMetadataResource,
 		NewWebhookResource,
+		NewAppGroupResource,
+		NewBundleIDAppGroupsResource,
+		NewICloudContainerResource,
+		NewBundleIDICloudContainersResource,
+		NewPortalBundleIDCapabilityResource,
+		NewCloudKitSchemaResource,
+		NewXcodeCloudEnvVarResource,
+		NewXcodeCloudWorkflowExtraResource,
+		NewXcodeCloudSettingsResource,
+		NewXcodeCloudWebhookResource,
 	}
 }
 
@@ -191,6 +207,7 @@ func hasUnknownConfig(cfg *appleProviderModel, resp *provider.ConfigureResponse)
 		{"private_key", cfg.PrivateKey},
 		{"apple_id", cfg.AppleID},
 		{"cloudkit_management_token", cfg.CloudKitManagementToken},
+		{"xcode_cloud_api_base_url", cfg.XcodeCloudAPIBaseURL},
 	}
 	for _, check := range checks {
 		if check.val.IsUnknown() {
