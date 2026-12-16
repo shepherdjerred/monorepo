@@ -1,0 +1,3172 @@
+{
+  "mapId": "fjords",
+  "formatVersion": 3,
+  "generatorVersion": 5,
+  "movementModelVersion": 4,
+  "costUnit": "server-ticks",
+  "damageUnit": "health-points",
+  "blocksSha256": "bf81e9132c140228549cb936f211c7b8965b9c053f31e74c90bf614f4fbdca06",
+  "classificationSha256": "6daec9f319c936fe48f9156b092e8bae801d2ff372d807f7cbc1569004b2a6b8",
+  "bounds": {
+    "origin": { "x": 3072, "y": 0, "z": 2048 },
+    "sizeX": 245,
+    "sizeY": 88,
+    "sizeZ": 162
+  },
+  "palette": [
+    {
+      "state": "minecraft:bedrock",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 39690
+    },
+    {
+      "state": "minecraft:dirt",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1888127
+    },
+    {
+      "state": "minecraft:water[level=0]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 45424
+    },
+    {
+      "state": "minecraft:water[level=8]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 273
+    },
+    {
+      "state": "minecraft:glowstone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 26
+    },
+    {
+      "state": "minecraft:chiseled_stone_bricks",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 17
+    },
+    {
+      "state": "minecraft:stone_bricks",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 167
+    },
+    {
+      "state": "minecraft:grass_block[snowy=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 31139
+    },
+    {
+      "state": "minecraft:air",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 1150670
+    },
+    {
+      "state": "minecraft:stone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 328937
+    },
+    {
+      "state": "minecraft:oak_wall_sign[facing=south,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:spruce_log[axis=y]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1385
+    },
+    {
+      "state": "minecraft:oak_wall_sign[facing=west,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:water[level=9]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 40
+    },
+    {
+      "state": "minecraft:wall_torch[facing=north]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 20
+    },
+    {
+      "state": "minecraft:water[level=1]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 10
+    },
+    {
+      "state": "minecraft:oak_log[axis=y]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 703
+    },
+    {
+      "state": "minecraft:white_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 345
+    },
+    {
+      "state": "minecraft:oak_planks",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1044
+    },
+    {
+      "state": "minecraft:oak_slab[type=bottom,waterlogged=false]",
+      "shape": "SLAB_BOTTOM",
+      "blocksSight": true,
+      "blocks": 562
+    },
+    {
+      "state": "minecraft:red_bed[facing=west,occupied=false,part=head]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:red_bed[facing=west,occupied=false,part=foot]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:red_bed[facing=east,occupied=false,part=foot]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:red_bed[facing=east,occupied=false,part=head]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:chest[facing=east,type=single,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:chest[facing=west,type=single,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_slab[type=top,waterlogged=false]",
+      "shape": "SLAB_TOP",
+      "blocksSight": true,
+      "blocks": 77
+    },
+    {
+      "state": "minecraft:ladder[facing=east,waterlogged=false]",
+      "shape": "LADDER",
+      "blocksSight": false,
+      "blocks": 28
+    },
+    {
+      "state": "minecraft:ladder[facing=west,waterlogged=false]",
+      "shape": "LADDER",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:chest[facing=north,type=single,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 14
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 263
+    },
+    {
+      "state": "minecraft:cobblestone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 973
+    },
+    {
+      "state": "minecraft:mossy_cobblestone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 40
+    },
+    {
+      "state": "minecraft:infested_stone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 17
+    },
+    {
+      "state": "minecraft:ladder[facing=south,waterlogged=false]",
+      "shape": "LADDER",
+      "blocksSight": false,
+      "blocks": 60
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 33
+    },
+    {
+      "state": "minecraft:oak_slab[type=double,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 19
+    },
+    {
+      "state": "minecraft:oak_log[axis=z]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:cobblestone_slab[type=top,waterlogged=false]",
+      "shape": "SLAB_TOP",
+      "blocksSight": true,
+      "blocks": 17
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=south,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:tnt[unstable=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 7
+    },
+    {
+      "state": "minecraft:cobblestone_slab[type=double,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 16
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 27
+    },
+    {
+      "state": "minecraft:cobblestone_slab[type=bottom,waterlogged=false]",
+      "shape": "SLAB_BOTTOM",
+      "blocksSight": true,
+      "blocks": 35
+    },
+    {
+      "state": "minecraft:torch",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 62
+    },
+    {
+      "state": "minecraft:wall_torch[facing=east]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 21
+    },
+    {
+      "state": "minecraft:wall_torch[facing=west]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 17
+    },
+    {
+      "state": "minecraft:oak_fence_gate[facing=south,in_wall=false,open=false,powered=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:infested_cobblestone",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=none,up=false,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 0
+    },
+    {
+      "state": "minecraft:water[level=10]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 0
+    },
+    {
+      "state": "minecraft:redstone_torch[lit=true]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:redstone_wall_torch[facing=west,lit=true]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 190
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 164
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 269
+    },
+    {
+      "state": "minecraft:yellow_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 17
+    },
+    {
+      "state": "minecraft:red_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 100
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=west,half=bottom,open=false,powered=false,waterlogged=false]",
+      "shape": "SLAB_BOTTOM",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]",
+      "shape": "SLAB_BOTTOM",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:water[level=2]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:water[level=15]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:farmland[moisture=7]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 28
+    },
+    {
+      "state": "minecraft:water[level=3]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:piston[extended=true,facing=up]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:red_bed[facing=south,occupied=false,part=foot]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 9
+    },
+    {
+      "state": "minecraft:crafting_table",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:red_bed[facing=south,occupied=false,part=head]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 9
+    },
+    {
+      "state": "minecraft:cauldron",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:water[level=7]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:water[level=6]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:mossy_cobblestone_wall[east=none,north=none,south=none,up=false,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 0
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:water[level=5]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:wheat[age=7]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 28
+    },
+    {
+      "state": "minecraft:water[level=4]",
+      "shape": "LIQUID",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_wall_sign[facing=north,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:pumpkin",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 16
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 15
+    },
+    {
+      "state": "minecraft:oak_fence_gate[facing=east,in_wall=false,open=false,powered=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=west,half=top,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=east,half=top,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 7
+    },
+    {
+      "state": "minecraft:potted_oak_sapling",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:infested_stone_bricks",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:furnace[facing=south,lit=true]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_fence_gate[facing=west,in_wall=false,open=false,powered=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_wall_sign[facing=east,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_door[facing=west,half=lower,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:piston_head[facing=up,short=false,type=normal]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 14
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 13
+    },
+    {
+      "state": "minecraft:glass_pane[east=false,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "PANE",
+      "blocksSight": false,
+      "blocks": 0
+    },
+    {
+      "state": "minecraft:potted_poppy",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 14
+    },
+    {
+      "state": "minecraft:smooth_stone_slab[type=double,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:carved_pumpkin[facing=south]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:poppy",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 11
+    },
+    {
+      "state": "minecraft:dandelion",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 9
+    },
+    {
+      "state": "minecraft:oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cake[bites=0]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:chest[facing=south,type=single,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 9
+    },
+    {
+      "state": "minecraft:oak_door[facing=west,half=upper,hinge=left,open=false,powered=false]",
+      "shape": "DOOR",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 11
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 11
+    },
+    {
+      "state": "minecraft:wall_torch[facing=south]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 12
+    },
+    {
+      "state": "minecraft:purple_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:orange_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:cyan_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:gray_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:green_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 7
+    },
+    {
+      "state": "minecraft:blue_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_log[axis=x]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 84
+    },
+    {
+      "state": "minecraft:light_gray_wool",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 392
+    },
+    {
+      "state": "minecraft:spruce_log[axis=x]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:spruce_log[axis=z]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:bookshelf",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:glass",
+      "shape": "FULL",
+      "blocksSight": false,
+      "blocks": 48
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=7,persistent=false,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 27
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=2,persistent=false,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 19
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=3,persistent=false,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 13
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=1,persistent=false,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 16
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 7
+    },
+    {
+      "state": "minecraft:red_bed[facing=north,occupied=false,part=head]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:red_bed[facing=north,occupied=false,part=foot]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=south,half=bottom,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_trapdoor[facing=west,half=bottom,open=true,powered=false,waterlogged=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:lever[face=floor,facing=north,powered=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:stone_pressure_plate[powered=false]",
+      "shape": "PASSABLE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=7,persistent=true,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:spruce_leaves[distance=4,persistent=false,waterlogged=false]",
+      "shape": "FULL",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=south,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 120
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=true,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=true,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 42
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 29
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 23
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=false,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 13
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=tall,south=tall,up=false,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_fence[east=false,north=true,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 18
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:mossy_cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:mossy_cobblestone_wall[east=low,north=none,south=none,up=false,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=north,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_stairs[facing=north,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 10
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:mossy_cobblestone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:mossy_cobblestone_wall[east=none,north=low,south=low,up=false,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=true,south=true,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=true,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 5
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=false,south=true,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 11
+    },
+    {
+      "state": "minecraft:glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]",
+      "shape": "PANE",
+      "blocksSight": false,
+      "blocks": 86
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:glass_pane[east=false,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "PANE",
+      "blocksSight": false,
+      "blocks": 84
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=north,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=inner_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=inner_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=east,half=bottom,shape=inner_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=top,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=top,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=tall,north=none,south=tall,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=tall]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=tall,north=none,south=none,up=true,waterlogged=false,west=low]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=tall]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=tall,south=low,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=low,south=none,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 4
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=low,south=tall,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=inner_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=tall,north=tall,south=none,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=tall,south=none,up=true,waterlogged=false,west=tall]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 8
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=west,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=false,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=false,south=true,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=true,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 3
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=false,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=false,south=false,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=false,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=false,north=true,south=false,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=top,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=north,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:oak_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=true,south=true,waterlogged=false,west=false]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:nether_brick_fence[east=true,north=true,south=true,waterlogged=false,west=true]",
+      "shape": "FENCE",
+      "blocksSight": false,
+      "blocks": 6
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=east,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=west,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=west,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 2
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=south,half=bottom,shape=outer_left,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    },
+    {
+      "state": "minecraft:stone_brick_stairs[facing=north,half=bottom,shape=outer_right,waterlogged=false]",
+      "shape": "STAIRS",
+      "blocksSight": true,
+      "blocks": 1
+    }
+  ],
+  "cells": {
+    "total": 3492720,
+    "walkable": 59298,
+    "fluidIntervals": 9548,
+    "retainedFluidPortals": 24260
+  },
+  "edges": {
+    "total": 732593,
+    "damaging": 19320,
+    "maximumRawDamage": 25,
+    "CLIMB": 160,
+    "DROP": 53204,
+    "JUMP": 35352,
+    "LEAP": 277873,
+    "SWIM": 210334,
+    "WALK": 155670
+  },
+  "regions": 2903,
+  "coverPoints": 12828,
+  "chokepoints": 1367,
+  "routes": {
+    "count": 294,
+    "spawnToBomb": [
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 105.06976556777954,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 111.64748620986938,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "red-1",
+        "length": 124.64748668670654,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 576.6144127845764,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 588.3333034515381,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-1",
+        "to": "blue-1",
+        "length": 595.0012035369873,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 105.06976556777954,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 111.64748620986938,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "red-1",
+        "length": 124.64748668670654,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 574.6878547668457,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 591.5621867179871,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-2",
+        "to": "blue-1",
+        "length": 596.927761554718,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 105.06976556777954,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 111.64748620986938,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "red-1",
+        "length": 122.72092866897583,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 576.6144127845764,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 589.6356287002563,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-3",
+        "to": "blue-1",
+        "length": 597.4234828948975,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 106.99632358551025,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 109.72092819213867,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "red-1",
+        "length": 136.17288160324097,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 581.9901795387268,
+        "nodes": 72
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 593.4887447357178,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-4",
+        "to": "blue-1",
+        "length": 597.4969253540039,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 109.72092819213867,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 113.5740442276001,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "red-1",
+        "length": 129.29864931106567,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 574.6878547668457,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 586.5621867179871,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-5",
+        "to": "blue-1",
+        "length": 590.3500409126282,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 109.72092819213867,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 113.5740442276001,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "red-1",
+        "length": 129.29864931106567,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 570.0366921424866,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 584.6356287002563,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-6",
+        "to": "blue-1",
+        "length": 593.4234828948975,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 109.72092819213867,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 113.5740442276001,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "red-1",
+        "length": 124.64748668670654,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 573.3390169143677,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 584.9844660758972,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-7",
+        "to": "blue-1",
+        "length": 586.2680420875549,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 109.72092819213867,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 113.5740442276001,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "red-1",
+        "length": 124.64748668670654,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 575.412458896637,
+        "nodes": 71
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 586.9110240936279,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-8",
+        "to": "blue-1",
+        "length": 589.1946001052856,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 111.64748620986938,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 111.64748620986938,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "red-1",
+        "length": 131.2252073287964,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 577.3390169143677,
+        "nodes": 71
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 589.8457627296448,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-9",
+        "to": "blue-1",
+        "length": 595.4153027534485,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 109.69399785995483,
+        "nodes": 18
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 118.22520685195923,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "red-1",
+        "length": 131.2252073287964,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 572.9167380332947,
+        "nodes": 71
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 581.9110240936279,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-10",
+        "to": "blue-1",
+        "length": 588.4234828948975,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 114.34516048431396,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 116.29864883422852,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "red-1",
+        "length": 129.29864931106567,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 568.3390169143677,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 579.9844660758972,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-11",
+        "to": "blue-1",
+        "length": 583.6168794631958,
+        "nodes": 64
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 114.3720908164978,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 118.22520685195923,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "red-1",
+        "length": 129.29864931106567,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 571.3390173912048,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 580.3333034515381,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-12",
+        "to": "blue-1",
+        "length": 588.4234828948975,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 114.3720908164978,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 118.22520685195923,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "red-1",
+        "length": 129.29864931106567,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 570.7612962722778,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 582.2598614692688,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-13",
+        "to": "blue-1",
+        "length": 583.2680420875549,
+        "nodes": 64
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 116.29864883422852,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 116.29864883422852,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "red-1",
+        "length": 144.2463231086731,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 573.6144127845764,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 584.3333034515381,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-14",
+        "to": "blue-1",
+        "length": 593.5789241790771,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 113.41860294342041,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 122.87636947631836,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "red-1",
+        "length": 135.87636995315552,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 568.2655754089355,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 577.2598614692688,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-15",
+        "to": "blue-1",
+        "length": 588.0746455192566,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 116.27171850204468,
+        "nodes": 19
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 120.94981145858765,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "red-1",
+        "length": 133.9498119354248,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 566.3390173912048,
+        "nodes": 70
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 575.3333034515381,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-16",
+        "to": "blue-1",
+        "length": 584.4234828948975,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 119.02325344085693,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 122.87636947631836,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "red-1",
+        "length": 133.9498119354248,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 566.6878547668457,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 575.682140827179,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-17",
+        "to": "blue-1",
+        "length": 583.7723202705383,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 119.02325344085693,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 122.87636947631836,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "red-1",
+        "length": 133.9498119354248,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 567.0366921424866,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 580.3333034515381,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-18",
+        "to": "blue-1",
+        "length": 586.698878288269,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 120.94981145858765,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 120.94981145858765,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "red-1",
+        "length": 140.52753257751465,
+        "nodes": 24
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 571.6878547668457,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 582.5621867179871,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-19",
+        "to": "blue-1",
+        "length": 591.6523661613464,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 118.06976556777954,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 124.64748620986938,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "red-1",
+        "length": 137.64748668670654,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 563.6144127845764,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 575.3333034515381,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-20",
+        "to": "blue-1",
+        "length": 582.0012035369873,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 118.06976556777954,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 124.64748620986938,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "red-1",
+        "length": 137.64748668670654,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 561.6878547668457,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 570.682140827179,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-21",
+        "to": "blue-1",
+        "length": 582.3500409126282,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 118.06976556777954,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 124.64748620986938,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "red-1",
+        "length": 135.72092866897583,
+        "nodes": 22
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 562.0366921424866,
+        "nodes": 68
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 575.3333034515381,
+        "nodes": 66
+      },
+      {
+        "from": "red-spawn-22",
+        "to": "blue-1",
+        "length": 580.4234828948975,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 118.06976556777954,
+        "nodes": 20
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 124.64748620986938,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "red-1",
+        "length": 138.60097455978394,
+        "nodes": 24
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 566.6878547668457,
+        "nodes": 69
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 575.9844660758972,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-23",
+        "to": "blue-1",
+        "length": 582.3500409126282,
+        "nodes": 65
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 122.72092819213867,
+        "nodes": 21
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 125.60097408294678,
+        "nodes": 23
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "red-1",
+        "length": 150.82404375076294,
+        "nodes": 24
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 568.9901795387268,
+        "nodes": 71
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 580.4887447357178,
+        "nodes": 67
+      },
+      {
+        "from": "red-spawn-24",
+        "to": "blue-1",
+        "length": 582.9192047119141,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 500.0943112373352,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 515.9829478263855,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "red-1",
+        "length": 537.954692363739,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 169.55446243286133,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 169.8567876815796,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-1",
+        "to": "blue-1",
+        "length": 179.2876238822937,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 499.74547386169434,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 516.9095058441162,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "red-1",
+        "length": 533.3035297393799,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 168.9032998085022,
+        "nodes": 29
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 174.20562505722046,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-2",
+        "to": "blue-1",
+        "length": 181.2141819000244,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 497.94742727279663,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 512.2583432197571,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "red-1",
+        "length": 536.2300877571106,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 173.55446243286133,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 176.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-3",
+        "to": "blue-1",
+        "length": 186.70990324020386,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 496.0208692550659,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 507.60718059539795,
+        "nodes": 59
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "red-1",
+        "length": 533.3035297393799,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 178.20562505722046,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 180.48102045059204,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-4",
+        "to": "blue-1",
+        "length": 187.361065864563,
+        "nodes": 34
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 494.0943112373352,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 512.2583432197571,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "red-1",
+        "length": 528.6523671150208,
+        "nodes": 63
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 182.55446243286133,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 182.8567876815796,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-5",
+        "to": "blue-1",
+        "length": 191.70990324020386,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 504.74547386169434,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 520.6341104507446,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "red-1",
+        "length": 538.3035297393799,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 168.05874109268188,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 171.7833456993103,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-6",
+        "to": "blue-1",
+        "length": 178.78334522247314,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 504.39663648605347,
+        "nodes": 58
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 518.9915051460266,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "red-1",
+        "length": 537.954692363739,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 172.70990371704102,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 173.55446243286133,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-7",
+        "to": "blue-1",
+        "length": 182.70990324020386,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 502.59858989715576,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 514.1849012374878,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "red-1",
+        "length": 538.8812503814697,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 175.48102045059204,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 175.48102045059204,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-8",
+        "to": "blue-1",
+        "length": 183.78334522247314,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 500.67203187942505,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 514.9829478263855,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "red-1",
+        "length": 535.2300877571106,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 179.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 180.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-9",
+        "to": "blue-1",
+        "length": 186.70990324020386,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 498.74547386169434,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 516.9095058441162,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "red-1",
+        "length": 532.3035297393799,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 181.05874109268188,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 184.7833456993103,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-10",
+        "to": "blue-1",
+        "length": 191.361065864563,
+        "nodes": 34
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 505.3697066307068,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 519.6806225776672,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "red-1",
+        "length": 542.954692363739,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 166.13218307495117,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 172.70990371704102,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-11",
+        "to": "blue-1",
+        "length": 180.2876238822937,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 503.4431486129761,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 523.487226486206,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "red-1",
+        "length": 542.6058549880981,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 170.7833456993103,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 174.63646173477173,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-12",
+        "to": "blue-1",
+        "length": 181.48101997375488,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 507.2497525215149,
+        "nodes": 58
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 521.5606684684753,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "red-1",
+        "length": 543.5324130058289,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 175.43450832366943,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 179.28762435913086,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-13",
+        "to": "blue-1",
+        "length": 186.132182598114,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 505.3231945037842,
+        "nodes": 58
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 519.7895517349243,
+        "nodes": 63
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "red-1",
+        "length": 545.4589710235596,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 174.48102045059204,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 182.05874109268188,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-14",
+        "to": "blue-1",
+        "length": 188.63646125793457,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 503.39663648605347,
+        "nodes": 58
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 521.716109752655,
+        "nodes": 63
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "red-1",
+        "length": 536.954692363739,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 179.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 185.70990371704102,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-15",
+        "to": "blue-1",
+        "length": 193.2876238822937,
+        "nodes": 34
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 508.4431486129761,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 524.3317852020264,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "red-1",
+        "length": 547.3035297393799,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 168.05874109268188,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 168.05874109268188,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-16",
+        "to": "blue-1",
+        "length": 176.48101997375488,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 508.0943112373352,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 526.2583432197571,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "red-1",
+        "length": 542.6523671150208,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 172.70990371704102,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 172.70990371704102,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-17",
+        "to": "blue-1",
+        "length": 181.132182598114,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 509.0208692550659,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 521.607180595398,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "red-1",
+        "length": 545.4589710235596,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 177.36106634140015,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 177.36106634140015,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-18",
+        "to": "blue-1",
+        "length": 185.78334522247314,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 504.3697066307068,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 518.6806225776672,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "red-1",
+        "length": 543.5324130058289,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 179.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 179.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-19",
+        "to": "blue-1",
+        "length": 190.132182598114,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 502.4431486129761,
+        "nodes": 56
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 523.3317852020264,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "red-1",
+        "length": 541.6058549880981,
+        "nodes": 66
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 181.05874109268188,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 181.05874109268188,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-20",
+        "to": "blue-1",
+        "length": 194.78334522247314,
+        "nodes": 34
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 513.0943112373352,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 528.9829478263855,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "red-1",
+        "length": 547.6523671150208,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 166.13218307495117,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 172.70990371704102,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-21",
+        "to": "blue-1",
+        "length": 180.2876238822937,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 512.7454738616943,
+        "nodes": 58
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 529.9095058441162,
+        "nodes": 62
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "red-1",
+        "length": 546.3035297393799,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 170.7833456993103,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 174.63646173477173,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-22",
+        "to": "blue-1",
+        "length": 181.48101997375488,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 510.94742727279663,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 525.2583432197571,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "red-1",
+        "length": 549.2300877571106,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 175.43450832366943,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 179.28762435913086,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-23",
+        "to": "blue-1",
+        "length": 186.132182598114,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 509.0208692550659,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 520.607180595398,
+        "nodes": 60
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "red-1",
+        "length": 546.3035297393799,
+        "nodes": 65
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 174.48102045059204,
+        "nodes": 30
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 182.05874109268188,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-24",
+        "to": "blue-1",
+        "length": 188.63646125793457,
+        "nodes": 33
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 507.0943112373352,
+        "nodes": 57
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 525.2583432197571,
+        "nodes": 61
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "red-1",
+        "length": 541.6523671150208,
+        "nodes": 64
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 179.13218307495117,
+        "nodes": 31
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 185.70990371704102,
+        "nodes": 32
+      },
+      {
+        "from": "blue-spawn-25",
+        "to": "blue-1",
+        "length": 193.2876238822937,
+        "nodes": 34
+      }
+    ]
+  },
+  "distanceFields": 51,
+  "problems": [],
+  "bytes": 8200889
+}

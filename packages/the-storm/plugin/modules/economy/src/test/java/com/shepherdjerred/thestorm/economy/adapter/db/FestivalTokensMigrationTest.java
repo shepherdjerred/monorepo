@@ -91,6 +91,30 @@ final class FestivalTokensMigrationTest {
             dsl.fetch(query).stream().map(record -> Arrays.asList(record.intoArray())).toList()));
   }
 
+  /** Stop at V6 so later currency renames cannot change the historical V6 contract. */
+  private void migrateThroughFestivalTokens() throws Exception {
+    var root = directory.resolve("v6");
+    var migrations = root.resolve("db/migration/economy");
+    Files.createDirectories(migrations);
+    var names = new java.util.ArrayList<>(BEFORE_TOKENS);
+    names.add("V5__crystal_rebalance_receipt.sql");
+    names.add("V6__festival_tokens.sql");
+    for (var name : names) {
+      try (InputStream in =
+          Objects.requireNonNull(
+              FestivalTokensMigrationTest.class.getResourceAsStream(
+                  "/db/migration/economy/" + name),
+              name)) {
+        Files.copy(in, migrations.resolve(name));
+      }
+    }
+    try (var throughV6 =
+        new URLClassLoader(
+            new java.net.URL[] {root.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+      database.migrate("economy", throughV6);
+    }
+  }
+
   private void seedVersionFour() throws Exception {
     sql(
         "INSERT INTO economy_account (kind, id, currency, balance) VALUES"
@@ -131,7 +155,7 @@ final class FestivalTokensMigrationTest {
     assertThat(ledgerBefore).hasSize(3);
     assertThat(sequenceBefore).containsExactly(List.of(4));
 
-    database.migrate("economy", FestivalTokensMigrationTest.class.getClassLoader());
+    migrateThroughFestivalTokens();
 
     assertThat(rows(accounts)).isEqualTo(accountsBefore);
     assertThat(rows(ledger)).isEqualTo(ledgerBefore);
@@ -142,7 +166,7 @@ final class FestivalTokensMigrationTest {
   @Test
   void tokensMoveThroughTheMigratedLedgerAndUnknownCurrenciesStillFail() throws Exception {
     seedVersionFour();
-    database.migrate("economy", FestivalTokensMigrationTest.class.getClassLoader());
+    migrateThroughFestivalTokens();
     var store = new JooqLedgerStore(database, InstantSource.fixed(NOW), TransferRules.standard());
     var alice = new AccountId.Player(UUID.fromString(ALICE));
 
@@ -154,7 +178,13 @@ final class FestivalTokensMigrationTest {
     assertThat(await(store.balance(alice, CurrencyId.FESTIVAL_TOKENS)))
         .isEqualTo(Money.festivalTokens(12));
     assertThat(await(store.balance(alice, CurrencyId.CRYSTALS))).isEqualTo(Money.crystals(500));
-    assertThat(await(store.balance(alice, CurrencyId.RWF_CREDITS))).isEqualTo(Money.rwfCredits(30));
+    assertThat(
+            ((Number)
+                    rows("SELECT balance FROM economy_account WHERE currency = 'rwf_credits'")
+                        .getFirst()
+                        .getFirst())
+                .longValue())
+        .isEqualTo(30L);
     assertThat(await(store.receiptFor(new UUID(9, 1))).orElseThrow().amount())
         .isEqualTo(Money.crystals(500));
     assertThatThrownBy(() ->

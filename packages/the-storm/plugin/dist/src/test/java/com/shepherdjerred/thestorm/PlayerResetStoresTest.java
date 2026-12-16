@@ -98,7 +98,7 @@ final class PlayerResetStoresTest {
       await(new com.shepherdjerred.thestorm.qol.adapter.db.JooqPlayerReset(database).reset(player));
       await(
           new com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStore(database).reset(player));
-      await(new com.shepherdjerred.thestorm.rwf.adapter.db.JooqPlayerReset(database).reset(player));
+      await(new com.shepherdjerred.thestorm.snd.adapter.db.JooqPlayerReset(database).reset(player));
       await(
           new com.shepherdjerred.thestorm.shops.adapter.db.JooqPlayerReset(database).reset(player));
       await(

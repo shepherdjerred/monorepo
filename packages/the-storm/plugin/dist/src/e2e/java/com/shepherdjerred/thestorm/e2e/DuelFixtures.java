@@ -1,24 +1,24 @@
 package com.shepherdjerred.thestorm.e2e;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.MatchEvents;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.ShowcaseControl;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Facing;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.ActionTicket;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.CombatAction;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.CombatCommands;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Perception;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexInput;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Decision;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Option;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Stance;
+import com.shepherdjerred.thestorm.snd.app.MatchEvents;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.ShowcaseControl;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.ActionTicket;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.CombatAction;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.CombatCommands;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Perception;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Stance;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -69,9 +69,9 @@ final class DuelFixtures implements BasicCommand, CombatHarness.Controller, List
   private double sampledReceived;
   private long sampleTick;
   private String result = "waiting";
-  private Optional<com.shepherdjerred.thestorm.rwfbots.app.learning.BatchedInference> inference =
+  private Optional<com.shepherdjerred.thestorm.sndbots.app.learning.BatchedInference> inference =
       Optional.empty();
-  private final List<com.shepherdjerred.thestorm.rwfbots.app.learning.InferenceRequest>
+  private final List<com.shepherdjerred.thestorm.sndbots.app.learning.InferenceRequest>
       inferenceRequests = new ArrayList<>();
 
   DuelFixtures(JavaPlugin plugin) {
@@ -89,9 +89,9 @@ final class DuelFixtures implements BasicCommand, CombatHarness.Controller, List
     capture.register();
   }
 
-  void inference(com.shepherdjerred.thestorm.rwfbots.app.learning.BatchedInference model) {
+  void inference(com.shepherdjerred.thestorm.sndbots.app.learning.BatchedInference model) {
     if (result.equals("live")) throw new IllegalStateException("cannot replace a live duel model");
-    inference.ifPresent(com.shepherdjerred.thestorm.rwfbots.app.learning.BatchedInference::close);
+    inference.ifPresent(com.shepherdjerred.thestorm.sndbots.app.learning.BatchedInference::close);
     inference = Optional.of(model);
   }
 
@@ -267,8 +267,8 @@ final class DuelFixtures implements BasicCommand, CombatHarness.Controller, List
             .personalityId()
             .orElseThrow();
     return storm()
-        .service(com.shepherdjerred.thestorm.rwf.app.BotRoster.class)
-        .entity(new com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId.Bot(identity, id))
+        .service(com.shepherdjerred.thestorm.snd.app.BotRoster.class)
+        .entity(new com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId.Bot(identity, id))
         .orElseThrow();
   }
 
@@ -391,13 +391,13 @@ final class DuelFixtures implements BasicCommand, CombatHarness.Controller, List
     return primary.commands(frame, mode.equals("external"));
   }
 
-  private Optional<com.shepherdjerred.thestorm.rwfbots.app.learning.InferenceRequest> javaRequest(
+  private Optional<com.shepherdjerred.thestorm.sndbots.app.learning.InferenceRequest> javaRequest(
       CombatHarness.Frame frame) {
     return frame
         .observation()
         .map(observation ->
-            new com.shepherdjerred.thestorm.rwfbots.app.learning.InferenceRequest(
-                new com.shepherdjerred.thestorm.rwfbots.app.learning.InferenceRequest.Identity(
+            new com.shepherdjerred.thestorm.sndbots.app.learning.InferenceRequest(
+                new com.shepherdjerred.thestorm.sndbots.app.learning.InferenceRequest.Identity(
                     frame.matchId(), frame.body(), frame.life(), frame.input().self().kit()),
                 frame.input().snapshot().tick(),
                 frame.input().self().yaw(),

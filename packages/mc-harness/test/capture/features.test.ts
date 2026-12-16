@@ -227,7 +227,7 @@ it("requires imported RWF terrain and resolves the full milestone service graph"
       "quests",
       "shards",
       "arena",
-      "rwf",
+      "snd",
       "advancements",
     ]),
   );

@@ -34,7 +34,7 @@ beforeEach(async () => {
     manifest,
     JSON.stringify({
       baseUrl: "https://assets.example/nav/sha256",
-      objects: [{ path: "lobby/nav.rwfnav", sha256, bytes: mesh.length }],
+      objects: [{ path: "lobby/nav.sndnav", sha256, bytes: mesh.length }],
     }),
   );
 });
@@ -47,23 +47,23 @@ describe("fetched assets", () => {
         baseUrl: "https://assets.example/nav",
         objects: [{ ...entry, path: assetPath }],
       }).success;
-    expect(parse("maps/valley/nav.rwfnav")).toBe(true);
-    expect(parse("../nav.rwfnav")).toBe(false);
-    expect(parse("maps/../../nav.rwfnav")).toBe(false);
-    expect(parse("/etc/nav.rwfnav")).toBe(false);
+    expect(parse("maps/valley/nav.sndnav")).toBe(true);
+    expect(parse("../nav.sndnav")).toBe(false);
+    expect(parse("maps/../../nav.sndnav")).toBe(false);
+    expect(parse("/etc/nav.sndnav")).toBe(false);
   });
 
   it("names files that are absent or hold other bytes", async () => {
-    const file = path.join(repo, "owned", "rwf", "lobby", "nav.rwfnav");
-    expect(await staleAssets(manifest)).toEqual(["lobby/nav.rwfnav"]);
+    const file = path.join(repo, "owned", "rwf", "lobby", "nav.sndnav");
+    expect(await staleAssets(manifest)).toEqual(["lobby/nav.sndnav"]);
     await Bun.write(file, "baked mesh BYTES");
-    expect(await staleAssets(manifest)).toEqual(["lobby/nav.rwfnav"]);
+    expect(await staleAssets(manifest)).toEqual(["lobby/nav.sndnav"]);
     await Bun.write(file, mesh);
     expect(await staleAssets(manifest)).toEqual([]);
   });
 
   it("runs the fetch only when something is stale", async () => {
-    const file = path.join(repo, "owned", "rwf", "lobby", "nav.rwfnav");
+    const file = path.join(repo, "owned", "rwf", "lobby", "nav.sndnav");
     await ensureAssets({ manifest, fetch: writes(file, mesh), cwd: repo });
     expect(await Bun.file(file).text()).toBe(mesh);
     // Present and exact: a fetch that would fail is never started.
@@ -71,17 +71,17 @@ describe("fetched assets", () => {
   });
 
   it("fails when the fetch fails or leaves an asset wrong", async () => {
-    const file = path.join(repo, "owned", "rwf", "lobby", "nav.rwfnav");
+    const file = path.join(repo, "owned", "rwf", "lobby", "nav.sndnav");
     await expect(
       ensureAssets({ manifest, fetch: ["false"], cwd: repo }),
     ).rejects.toThrow(/false failed \(1\)/u);
     await expect(
       ensureAssets({ manifest, fetch: writes(file, "other"), cwd: repo }),
-    ).rejects.toThrow(/left 1 of .* missing or altered: lobby\/nav\.rwfnav/u);
+    ).rejects.toThrow(/left 1 of .* missing or altered: lobby\/nav\.sndnav/u);
   });
 
   it("fetches a staged directory's assets before copying it", async () => {
-    const file = path.join(repo, "owned", "rwf", "lobby", "nav.rwfnav");
+    const file = path.join(repo, "owned", "rwf", "lobby", "nav.sndnav");
     const plugins = path.join(repo, "plugins");
     await stageEntries(plugins, repo, [
       {
@@ -96,7 +96,7 @@ describe("fetched assets", () => {
     ]);
     expect(
       await Bun.file(
-        path.join(plugins, "Owned", "rwf", "lobby", "nav.rwfnav"),
+        path.join(plugins, "Owned", "rwf", "lobby", "nav.sndnav"),
       ).text(),
     ).toBe(mesh);
   });

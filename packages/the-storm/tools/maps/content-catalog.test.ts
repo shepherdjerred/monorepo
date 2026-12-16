@@ -15,7 +15,7 @@ describe("expanded owned content", () => {
   test("all 44 installed maps have terrain-bound source and controlled training scenarios", async () => {
     const root = path.resolve(
       import.meta.dir,
-      "../../server/owned/plugins/TheStorm/rwf/maps",
+      "../../server/owned/plugins/TheStorm/snd/maps",
     );
     const entries = await readdir(root, { withFileTypes: true });
     const ids = entries

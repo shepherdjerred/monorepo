@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;

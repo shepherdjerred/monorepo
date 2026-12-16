@@ -3,11 +3,11 @@ package com.shepherdjerred.thestorm.skills.adapter.integrations;
 import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
 import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -21,7 +21,7 @@ import org.bukkit.entity.Player;
  *       player is in an active arena, plus modest wave-clear and victory bonuses.
  *   <li>Search &amp; Destroy ({@code rwf}): keeps sealed match worlds strictly excluded from
  *       in-match perks and awards only a modest post-match survival XP trickle on {@link
- *       RwfCareers.Settled}.
+ *       SndCareers.Settled}.
  * </ul>
  */
 public final class CompetitiveBridge {
@@ -37,7 +37,7 @@ public final class CompetitiveBridge {
   public record Ports(
       Optional<ArenaPresence> arenaPresence,
       Optional<ArenaEvents> arenaEvents,
-      Optional<RwfCareers> rwfCareers) {}
+      Optional<SndCareers> rwfCareers) {}
 
   private final SkillRuntime runtime;
 
@@ -83,7 +83,7 @@ public final class CompetitiveBridge {
     }
   }
 
-  private void onRwfSettled(RwfCareers.Settled settled) {
+  private void onRwfSettled(SndCareers.Settled settled) {
     for (var line : settled.players()) {
       if (line.afk() || line.result() == MatchStats.Result.NONE) {
         continue;

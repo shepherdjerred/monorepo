@@ -3,7 +3,7 @@ package com.shepherdjerred.thestorm.economy.adapter.db;
 import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_ACCOUNT;
 import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_LEDGER;
 import static com.shepherdjerred.thestorm.economy.app.CurrencyId.CRYSTALS;
-import static com.shepherdjerred.thestorm.economy.app.CurrencyId.RWF_CREDITS;
+import static com.shepherdjerred.thestorm.economy.app.CurrencyId.SND_CREDITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -170,23 +170,23 @@ final class JooqLedgerStoreTest {
   @Test
   void eachCurrencyHasItsOwnBalanceLedgerAndLeaderboard() throws Exception {
     fund(ALICE, 100);
-    await(store.transfer(SERVER, BOB, Money.rwfCredits(3), "rwf:win"));
-    await(store.transfer(SERVER, ALICE, Money.rwfCredits(1), "rwf:lose"));
+    await(store.transfer(SERVER, BOB, Money.sndCredits(3), "rwf:win"));
+    await(store.transfer(SERVER, ALICE, Money.sndCredits(1), "rwf:lose"));
 
     assertThat(await(store.balance(ALICE, CRYSTALS))).isEqualTo(Money.crystals(100));
-    assertThat(await(store.balance(ALICE, RWF_CREDITS))).isEqualTo(Money.rwfCredits(1));
+    assertThat(await(store.balance(ALICE, SND_CREDITS))).isEqualTo(Money.sndCredits(1));
     assertThat(await(store.balance(BOB, CRYSTALS))).isEqualTo(Money.crystals(0));
     assertThat(await(store.balances(BOB)))
         .containsExactly(
             Map.entry(CRYSTALS, Money.crystals(0)),
-            Map.entry(RWF_CREDITS, Money.rwfCredits(3)),
+            Map.entry(SND_CREDITS, Money.sndCredits(3)),
             Map.entry(CurrencyId.FESTIVAL_TOKENS, Money.festivalTokens(0)));
     assertThat(await(store.top(CRYSTALS, 10)))
         .containsExactly(new RankedPlayer(ALICE, Optional.empty(), Money.crystals(100)));
-    assertThat(await(store.top(RWF_CREDITS, 10)))
+    assertThat(await(store.top(SND_CREDITS, 10)))
         .containsExactly(
-            new RankedPlayer(BOB, Optional.empty(), Money.rwfCredits(3)),
-            new RankedPlayer(ALICE, Optional.empty(), Money.rwfCredits(1)));
+            new RankedPlayer(BOB, Optional.empty(), Money.sndCredits(3)),
+            new RankedPlayer(ALICE, Optional.empty(), Money.sndCredits(1)));
     var currencies =
         await(
             database.read(dsl ->
@@ -194,18 +194,18 @@ final class JooqLedgerStoreTest {
                     .from(ECONOMY_LEDGER)
                     .orderBy(ECONOMY_LEDGER.ID)
                     .fetch(ECONOMY_LEDGER.CURRENCY)));
-    assertThat(currencies).containsExactly("crystals", "rwf_credits", "rwf_credits");
+    assertThat(currencies).containsExactly("crystals", "snd_credits", "snd_credits");
   }
 
   @Test
   void oneCurrencyNeverPaysForAnother() throws Exception {
     fund(ALICE, 100);
 
-    assertThat(await(store.transfer(ALICE, BOB, Money.rwfCredits(1), "pay")))
+    assertThat(await(store.transfer(ALICE, BOB, Money.sndCredits(1), "pay")))
         .isEqualTo(
             Result.err(
                 new EconomyError.InsufficientFunds(
-                    ALICE, Money.rwfCredits(0), Money.rwfCredits(1))));
+                    ALICE, Money.sndCredits(0), Money.sndCredits(1))));
     assertThat(await(store.balance(ALICE, CRYSTALS))).isEqualTo(Money.crystals(100));
   }
 
@@ -213,17 +213,17 @@ final class JooqLedgerStoreTest {
   void setBalanceOnlyTouchesItsCurrency() throws Exception {
     fund(ALICE, 100);
 
-    var set = await(store.setBalance(ALICE, Money.rwfCredits(7), "eco-set by Admin"));
+    var set = await(store.setBalance(ALICE, Money.sndCredits(7), "eco-set by Admin"));
 
-    assertThat(set.orElseThrow().amount()).isEqualTo(Money.rwfCredits(7));
-    assertThat(await(store.balance(ALICE, RWF_CREDITS))).isEqualTo(Money.rwfCredits(7));
+    assertThat(set.orElseThrow().amount()).isEqualTo(Money.sndCredits(7));
+    assertThat(await(store.balance(ALICE, SND_CREDITS))).isEqualTo(Money.sndCredits(7));
     assertThat(await(store.balance(ALICE, CRYSTALS))).isEqualTo(Money.crystals(100));
   }
 
   @Test
   void aKeyedTransferPaysOnceAndReplaysItsReceipt() throws Exception {
     var key = UUID.randomUUID();
-    var request = new KeyedTransfer(key, SERVER, ALICE, Money.rwfCredits(3), "rwf:match:WIN");
+    var request = new KeyedTransfer(key, SERVER, ALICE, Money.sndCredits(3), "rwf:match:WIN");
 
     var first = await(store.transferOnce(request));
     var again = await(store.transferOnce(request));
@@ -231,7 +231,7 @@ final class JooqLedgerStoreTest {
     assertThat(first).isEqualTo(again);
     assertThat(await(store.receiptFor(key)))
         .contains(((Result.Ok<Receipt, EconomyError>) first).value());
-    assertThat(await(store.balance(ALICE, RWF_CREDITS))).isEqualTo(Money.rwfCredits(3));
+    assertThat(await(store.balance(ALICE, SND_CREDITS))).isEqualTo(Money.sndCredits(3));
     assertThat(await(store.balance(ALICE, CRYSTALS))).isEqualTo(Money.crystals(0));
     assertThat(ledgerRows()).isEqualTo(1);
   }
@@ -244,10 +244,10 @@ final class JooqLedgerStoreTest {
     assertThatThrownBy(() ->
             await(
                 store.transferOnce(
-                    new KeyedTransfer(key, SERVER, ALICE, Money.rwfCredits(3), "r"))))
+                    new KeyedTransfer(key, SERVER, ALICE, Money.sndCredits(3), "r"))))
         .isInstanceOf(ExecutionException.class)
         .hasMessageContaining("transfer key reused");
-    assertThat(await(store.balance(ALICE, RWF_CREDITS))).isEqualTo(Money.rwfCredits(0));
+    assertThat(await(store.balance(ALICE, SND_CREDITS))).isEqualTo(Money.sndCredits(0));
     assertThat(ledgerRows()).isEqualTo(1);
   }
 
@@ -404,7 +404,7 @@ final class JooqLedgerStoreTest {
     accounts.add(TOWN);
     for (var account : accounts) {
       fund(account, 100);
-      await(store.transfer(SERVER, account, Money.rwfCredits(100), "test-fund"));
+      await(store.transfer(SERVER, account, Money.sndCredits(100), "test-fund"));
     }
     accounts.add(SERVER);
 

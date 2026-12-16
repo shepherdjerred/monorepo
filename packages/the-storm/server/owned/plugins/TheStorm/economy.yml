@@ -7,8 +7,8 @@ currencies:
     singular: crystal
     plural: crystals
     symbol: CR
-  # Red Warfare's own currency, earned and spent only in Search and Destroy.
-  rwf_credits:
+  # Earned and spent only in Search and Destroy.
+  snd_credits:
     singular: Credit
     plural: Credits
     symbol: RC

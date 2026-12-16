@@ -185,7 +185,7 @@ it("checks saved zero-credit settlement rows against the actual database", async
       .parse(await readJson(target));
     await querySqlite(
       settlement.database,
-      "UPDATE rwf_match_player SET credits_owed = 1",
+      "UPDATE snd_match_player SET credits_owed = 1",
     );
     settlement.sha256 = await digestFile(settlement.database);
     await writeFile(target, jsonText(settlement));

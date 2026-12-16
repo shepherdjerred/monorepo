@@ -317,12 +317,12 @@ final class StatsPaperTest {
     var wallets = mock(Wallets.class);
     when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.CRYSTALS))
         .thenReturn(CompletableFuture.completedFuture(Money.crystals(1250L)));
-    when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.RWF_CREDITS))
-        .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(340L)));
+    when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.SND_CREDITS))
+        .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(340L)));
     when(wallets.balance(new AccountId.Player(dan.getUniqueId()), CurrencyId.CRYSTALS))
         .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("wallet db offline")));
-    when(wallets.balance(new AccountId.Player(dan.getUniqueId()), CurrencyId.RWF_CREDITS))
-        .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(15L)));
+    when(wallets.balance(new AccountId.Player(dan.getUniqueId()), CurrencyId.SND_CREDITS))
+        .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(15L)));
     customServices.provide(Wallets.class, wallets);
 
     var siblingCacheCleared = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -420,8 +420,8 @@ final class StatsPaperTest {
           exportedBatches.clear();
           when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.CRYSTALS))
               .thenReturn(CompletableFuture.completedFuture(Money.crystals(1900L)));
-          when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.RWF_CREDITS))
-              .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(420L)));
+          when(wallets.balance(new AccountId.Player(carol.getUniqueId()), CurrencyId.SND_CREDITS))
+              .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(420L)));
 
           // Carol earns crystals and quits before the next 60s sampler tick
           now.set(now.get().plusSeconds(5));
@@ -627,8 +627,8 @@ final class StatsPaperTest {
       long rwfCredits = p.equals(townOwner) ? 1_275L : 95L;
       when(wallets.balance(new AccountId.Player(p.getUniqueId()), CurrencyId.CRYSTALS))
           .thenReturn(CompletableFuture.completedFuture(Money.crystals(crystals)));
-      when(wallets.balance(new AccountId.Player(p.getUniqueId()), CurrencyId.RWF_CREDITS))
-          .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(rwfCredits)));
+      when(wallets.balance(new AccountId.Player(p.getUniqueId()), CurrencyId.SND_CREDITS))
+          .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(rwfCredits)));
     }
     customServices.provide(Wallets.class, wallets);
 
@@ -1181,8 +1181,8 @@ final class StatsPaperTest {
         .thenReturn(CompletableFuture.completedFuture(Money.crystals(750L)));
     when(wallets.balance(
             org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.eq(CurrencyId.RWF_CREDITS)))
-        .thenReturn(CompletableFuture.completedFuture(Money.rwfCredits(50L)));
+            org.mockito.ArgumentMatchers.eq(CurrencyId.SND_CREDITS)))
+        .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(50L)));
     services.provide(Wallets.class, wallets);
 
     var skills = mock(SkillLevels.class);

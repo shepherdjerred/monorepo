@@ -147,7 +147,7 @@ async function capture(scenario: Scenario, frozen: ConversionInputs) {
     await setRwfKits(brain.port, [body]);
     if (scenario.kit === "juggernaut") {
       const credit = await console.command(
-        "eco give RwfHealthProof 210 rwf_credits",
+        "eco give RwfHealthProof 210 snd_credits",
       );
       if (/unknown|error|failed/iu.test(credit))
         throw new Error("Native kit purchase credit setup refused");
@@ -255,7 +255,7 @@ async function prepareNavigation(
   staged: Awaited<ReturnType<typeof stageMap>>,
   directory: string,
 ) {
-  const lobby = path.join(staged.content, "rwf/lobby");
+  const lobby = path.join(staged.content, "snd/lobby");
   for (const [action, folder] of [
     ["bake", staged.selected],
     ["verify", staged.selected],

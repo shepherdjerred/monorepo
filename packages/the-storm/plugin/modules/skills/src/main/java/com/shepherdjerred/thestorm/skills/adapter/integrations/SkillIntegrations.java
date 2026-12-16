@@ -11,7 +11,6 @@ import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerXpBonus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
@@ -19,6 +18,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
 import com.shepherdjerred.thestorm.skills.app.XpBoosts;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
@@ -80,7 +80,7 @@ public final class SkillIntegrations {
         new CompetitiveBridge.Ports(
             services.find(ArenaPresence.class),
             services.find(ArenaEvents.class),
-            services.find(RwfCareers.class)));
+            services.find(SndCareers.class)));
 
     new ArcaneShardBridge(
         runtime,

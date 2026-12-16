@@ -26,8 +26,8 @@ type ManagedFlagGate = {
   readonly expectedDefault?: boolean;
 };
 
-const rwf = `${REMOTE}/rwf/src/main/java/com/shepherdjerred/thestorm/rwf/adapter/remote`;
-const rwfbots = `${REMOTE}/rwfbots/src/main/java/com/shepherdjerred/thestorm/rwfbots/adapter/remote`;
+const rwf = `${REMOTE}/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote`;
+const rwfbots = `${REMOTE}/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote`;
 const world = `${REMOTE}/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote`;
 
 export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
@@ -41,15 +41,15 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
     keyFile: `${REMOTE}/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/remote/FlagsStargatesGate.java`,
   },
   {
-    flagSource: "the-storm-rwfbots-chat",
+    flagSource: "the-storm-sndbots-chat",
     keyFile: `${rwfbots}/FlagsChatGate.java`,
   },
   {
-    flagSource: "the-storm-rwfbots-learning",
+    flagSource: "the-storm-sndbots-learning",
     keyFile: `${rwfbots}/FlagsLearningGate.java`,
   },
   {
-    flagSource: "the-storm-rwfbots-bonding",
+    flagSource: "the-storm-sndbots-bonding",
     keyFile: `${rwfbots}/FlagsBondingGate.java`,
     expectedDefault: true,
   },
@@ -57,27 +57,27 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
     flagSource: "the-storm-merchant",
     keyFile: `${world}/FlagsMerchantGate.java`,
   },
-  { flagSource: "the-storm-rwf", keyFile: `${rwf}/FlagsRwfGate.java` },
-  { flagSource: "the-storm-rwf-kits", keyFile: `${rwf}/FlagsRwfKitsGate.java` },
+  { flagSource: "the-storm-snd", keyFile: `${rwf}/FlagsSndGate.java` },
+  { flagSource: "the-storm-snd-kits", keyFile: `${rwf}/FlagsSndKitsGate.java` },
   {
-    flagSource: "the-storm-rwf-killstreaks",
-    keyFile: `${rwf}/FlagsRwfKillstreaksGate.java`,
+    flagSource: "the-storm-snd-killstreaks",
+    keyFile: `${rwf}/FlagsSndKillstreaksGate.java`,
   },
   ...(
     [
-      ["the-storm-rwf-match-flow", "MATCH_FLOW_FLAG_KEY"],
-      ["the-storm-rwf-carry-over", "CARRY_OVER_FLAG_KEY"],
-      ["the-storm-rwf-death-feed", "DEATH_FEED_FLAG_KEY"],
-      ["the-storm-rwf-team-chat", "TEAM_CHAT_FLAG_KEY"],
-      ["the-storm-rwf-spectator-tools", "SPECTATOR_TOOLS_FLAG_KEY"],
-      ["the-storm-rwf-bomb-effects", "BOMB_EFFECTS_FLAG_KEY"],
-      ["the-storm-rwf-stats", "STATS_FLAG_KEY"],
-      ["the-storm-rwf-host-settings", "HOST_SETTINGS_FLAG_KEY"],
-      ["the-storm-rwf-candidate-visits", "CANDIDATE_VISITS_FLAG_KEY"],
+      ["the-storm-snd-match-flow", "MATCH_FLOW_FLAG_KEY"],
+      ["the-storm-snd-carry-over", "CARRY_OVER_FLAG_KEY"],
+      ["the-storm-snd-death-feed", "DEATH_FEED_FLAG_KEY"],
+      ["the-storm-snd-team-chat", "TEAM_CHAT_FLAG_KEY"],
+      ["the-storm-snd-spectator-tools", "SPECTATOR_TOOLS_FLAG_KEY"],
+      ["the-storm-snd-bomb-effects", "BOMB_EFFECTS_FLAG_KEY"],
+      ["the-storm-snd-stats", "STATS_FLAG_KEY"],
+      ["the-storm-snd-host-settings", "HOST_SETTINGS_FLAG_KEY"],
+      ["the-storm-snd-candidate-visits", "CANDIDATE_VISITS_FLAG_KEY"],
     ] as const
   ).map(([flagSource, keyConstant]) => ({
     flagSource,
-    keyFile: `${rwf}/FlagsRwfFeatures.java`,
+    keyFile: `${rwf}/FlagsSndFeatures.java`,
     keyConstant,
   })),
 ];

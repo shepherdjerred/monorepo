@@ -28,7 +28,7 @@ const modules = [
   "reset",
   "returning",
   "rwf",
-  "rwfbots",
+  "sndbots",
   "safety",
   "seasonal",
   "settings",
@@ -91,7 +91,7 @@ describe("all modules together", () => {
     const enabled = /\[TheStorm\] Enabled modules: \[(.*?)\]/u.exec(logs);
     expect(enabled?.[1]?.split(", ").toSorted()).toEqual(modules);
     expect(logs).toContain(
-      "Prepared synthetic fixtures for Storm modules [world, towns, essentials, npcs, arena, shards, seasonal, rwf, creative]",
+      "Prepared synthetic fixtures for Storm modules [world, towns, essentials, npcs, arena, shards, seasonal, snd, creative]",
     );
     expect(logs).not.toContain("The Storm failed to enable");
     // Skylands creates its generated world itself, before world and qol enable.

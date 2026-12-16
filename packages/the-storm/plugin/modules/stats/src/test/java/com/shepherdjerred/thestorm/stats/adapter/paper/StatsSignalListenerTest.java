@@ -9,18 +9,18 @@ import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
-import com.shepherdjerred.thestorm.rwf.app.MatchEvents;
-import com.shepherdjerred.thestorm.rwf.app.MatchNotification;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
-import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
-import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
-import com.shepherdjerred.thestorm.rwf.domain.match.MatchSnapshot;
-import com.shepherdjerred.thestorm.rwf.domain.match.Outcome;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
+import com.shepherdjerred.thestorm.snd.app.MatchEvents;
+import com.shepherdjerred.thestorm.snd.app.MatchNotification;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
+import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
+import com.shepherdjerred.thestorm.snd.domain.match.Outcome;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
-import com.shepherdjerred.thestorm.stats.app.RwfMatchMapper;
+import com.shepherdjerred.thestorm.stats.app.SndMatchMapper;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
@@ -90,7 +90,7 @@ final class StatsSignalListenerTest {
 
     var shardUpgrades = new ShardUpgrades();
     var spellCasts = new SpellCasts();
-    var rwfCareers = new RwfCareers();
+    var rwfCareers = new SndCareers();
     var matchListenerRef = new AtomicReference<@Nullable Consumer<MatchNotification>>();
     MatchEvents matchEvents =
         listener -> {
@@ -106,7 +106,7 @@ final class StatsSignalListenerTest {
 
     var matchId = UUID.fromString("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff");
     var matchSummary =
-        new RwfAnalyticsRead.MatchSummary(
+        new SndAnalyticsRead.MatchSummary(
             matchId,
             "courtyard",
             now.minusSeconds(180),
@@ -117,7 +117,7 @@ final class StatsSignalListenerTest {
             2,
             2,
             List.of());
-    var rwfAnalytics = mock(RwfAnalyticsRead.class);
+    var rwfAnalytics = mock(SndAnalyticsRead.class);
     when(rwfAnalytics.matchDetail(matchId))
         .thenReturn(CompletableFuture.completedFuture(Optional.of(matchSummary)));
 
@@ -128,9 +128,9 @@ final class StatsSignalListenerTest {
     services.provide(ShardUpgrades.class, shardUpgrades);
     services.provide(SpellCasts.class, spellCasts);
     services.provide(MatchEvents.class, matchEvents);
-    services.provide(RwfCareers.class, rwfCareers);
+    services.provide(SndCareers.class, rwfCareers);
     services.provide(ArenaEvents.class, arenaEvents);
-    services.provide(RwfAnalyticsRead.class, rwfAnalytics);
+    services.provide(SndAnalyticsRead.class, rwfAnalytics);
     services.provide(MobLevels.class, mobLevels);
 
     try (var db = StormDatabase.open(tempDir.resolve("signals-test.db"))) {
@@ -270,7 +270,7 @@ final class StatsSignalListenerTest {
 
           var rwfJson = JSON.readTree(events.get(5).eventJson());
           assertThat(rwfJson.required("eventId").asString())
-              .isEqualTo(RwfMatchMapper.deterministicEventId(matchId).toString());
+              .isEqualTo(SndMatchMapper.deterministicEventId(matchId).toString());
           assertThat(rwfJson.required("mapId").asString()).isEqualTo("courtyard");
           assertThat(rwfJson.required("winnerTeam").asString()).isEqualTo("blue");
 
@@ -309,9 +309,9 @@ final class StatsSignalListenerTest {
           assertThat(percentiles.p95()).isEqualTo(50.0);
           assertThat(percentiles.max()).isEqualTo(50.0);
 
-          // Verify RwfMatchMapper deterministic event ID
-          assertThat(RwfMatchMapper.deterministicEventId(matchId))
-              .isEqualTo(RwfMatchMapper.deterministicEventId(matchId));
+          // Verify SndMatchMapper deterministic event ID
+          assertThat(SndMatchMapper.deterministicEventId(matchId))
+              .isEqualTo(SndMatchMapper.deterministicEventId(matchId));
         } finally {
           listener.close();
         }

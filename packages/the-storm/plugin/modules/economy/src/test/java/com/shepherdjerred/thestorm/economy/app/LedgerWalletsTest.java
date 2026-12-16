@@ -69,17 +69,17 @@ final class LedgerWalletsTest {
   void balancesListEveryCurrencyInOrder() throws Exception {
     wallets.welcome(new SeenPlayer(ALICE.uuid(), "Alice")).get(10, TimeUnit.SECONDS);
     wallets
-        .transfer(new AccountId.Server(), ALICE, Money.rwfCredits(3), "rwf")
+        .transfer(new AccountId.Server(), ALICE, Money.sndCredits(3), "rwf")
         .get(10, TimeUnit.SECONDS);
 
     var balances = wallets.balances(ALICE).get(10, TimeUnit.SECONDS);
     assertThat(balances.keySet()).containsExactly(CurrencyId.values());
     assertThat(balances)
         .containsEntry(CurrencyId.CRYSTALS, Money.crystals(500))
-        .containsEntry(CurrencyId.RWF_CREDITS, Money.rwfCredits(3));
+        .containsEntry(CurrencyId.SND_CREDITS, Money.sndCredits(3));
     assertThat(wallets.balances(BOB).get(10, TimeUnit.SECONDS))
         .containsEntry(CurrencyId.CRYSTALS, Money.crystals(0))
-        .containsEntry(CurrencyId.RWF_CREDITS, Money.rwfCredits(0));
+        .containsEntry(CurrencyId.SND_CREDITS, Money.sndCredits(0));
   }
 
   @Test

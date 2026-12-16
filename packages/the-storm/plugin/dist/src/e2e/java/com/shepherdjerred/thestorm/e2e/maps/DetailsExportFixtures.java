@@ -2,8 +2,8 @@ package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.google.gson.Gson;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.shepherdjerred.thestorm.rwf.adapter.content.details.MapDetails;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos;
+import com.shepherdjerred.thestorm.snd.adapter.content.details.MapDetails;
+import com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.nio.file.Files;

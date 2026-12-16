@@ -97,7 +97,7 @@ export function healingRequests(healer: string, bodies: string[]) {
       `ended-body-${body}`,
       `execute if entity ${body}`,
     ]),
-    ["end-debug", "rwfbots debug"],
+    ["end-debug", "sndbots debug"],
   ] as const;
 }
 

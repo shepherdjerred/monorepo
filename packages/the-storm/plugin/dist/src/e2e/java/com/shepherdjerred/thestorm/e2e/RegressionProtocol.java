@@ -1,9 +1,9 @@
 package com.shepherdjerred.thestorm.e2e;
 
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
-import com.shepherdjerred.thestorm.rwfbots.app.learning.BatchedInference;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.ActionTicket;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.CombatAction;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.sndbots.app.learning.BatchedInference;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.ActionTicket;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.CombatAction;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;

@@ -26,7 +26,7 @@ final class ExplanationsTest {
   void insufficientFundsUsesTheTransfersCurrency() {
     var error =
         new EconomyError.InsufficientFunds(
-            new AccountId.Player(randomUUID()), Money.rwfCredits(0), Money.rwfCredits(150));
+            new AccountId.Player(randomUUID()), Money.sndCredits(0), Money.sndCredits(150));
     assertThat(Explanations.explain(error, FORMAT))
         .isEqualTo("Not enough Credits: that needs 150 Credits but the balance is 0 Credits.");
   }
@@ -35,7 +35,7 @@ final class ExplanationsTest {
   void zeroAmountAsksForAtLeastOne() {
     assertThat(Explanations.explain(new EconomyError.ZeroAmount(CurrencyId.CRYSTALS), FORMAT))
         .isEqualTo("The amount must be at least 1 crystal.");
-    assertThat(Explanations.explain(new EconomyError.ZeroAmount(CurrencyId.RWF_CREDITS), FORMAT))
+    assertThat(Explanations.explain(new EconomyError.ZeroAmount(CurrencyId.SND_CREDITS), FORMAT))
         .isEqualTo("The amount must be at least 1 Credit.");
   }
 

@@ -45,19 +45,19 @@ const inputs = await freezeInputs(root, output);
 const content = path.join(output, "plugins/TheStorm");
 await mkdir(content, { recursive: true });
 for (const file of await readdir(inputs.content))
-  if (file !== "rwf")
+  if (file !== "snd")
     await cp(path.join(inputs.content, file), path.join(content, file), {
       recursive: true,
     });
-await mkdir(path.join(content, "rwf"));
-for (const file of await readdir(path.join(inputs.content, "rwf")))
+await mkdir(path.join(content, "snd"));
+for (const file of await readdir(path.join(inputs.content, "snd")))
   if (file !== "maps")
     await cp(
-      path.join(inputs.content, "rwf", file),
-      path.join(content, "rwf", file),
+      path.join(inputs.content, "snd", file),
+      path.join(content, "snd", file),
       { recursive: true },
     );
-await cp(maps, path.join(content, "rwf/maps"), { recursive: true });
+await cp(maps, path.join(content, "snd/maps"), { recursive: true });
 await cp(
   path.join(path.dirname(inputs.content), "Citizens"),
   path.join(path.dirname(content), "Citizens"),

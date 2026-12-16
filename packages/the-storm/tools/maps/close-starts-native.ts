@@ -51,14 +51,14 @@ const inputs = await freezeInputs(root, output);
 const content = path.join(output, "plugins/TheStorm");
 await cp(inputs.content, content, {
   recursive: true,
-  filter: (entry) => entry !== path.join(inputs.content, "rwf/maps"),
+  filter: (entry) => entry !== path.join(inputs.content, "snd/maps"),
 });
 await cp(
   path.join(path.dirname(inputs.content), "Citizens"),
   path.join(path.dirname(content), "Citizens"),
   { recursive: true },
 );
-const maps = path.join(content, "rwf/maps");
+const maps = path.join(content, "snd/maps");
 await mkdir(maps);
 const scenarios = new Map<string, MapScenario>();
 for (const id of selected) {

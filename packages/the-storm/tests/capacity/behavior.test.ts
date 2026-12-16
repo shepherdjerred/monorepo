@@ -112,7 +112,7 @@ it("binds actual runtime settings, permits only seed variation and rejects chang
   );
   expect(
     authoredExperienceFromReadout(
-      "§6[RWF] Current game: normal difficulty, teamplay style, medium variety. Maps: apex-expanse, warlords-castles; kits: archer, trooper.",
+      "§6[SND] Current game: normal difficulty, teamplay style, medium variety. Maps: apex-expanse, warlords-castles; kits: archer, trooper.",
     ),
   ).toBe(
     "difficulty=normal;style=teamplay;variety=medium;maps=apex-expanse,warlords-castles;kits=archer,trooper",

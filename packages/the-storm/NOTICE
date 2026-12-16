@@ -42,7 +42,7 @@ Copyright the PrismarineJS minecraft-data contributors. MIT License:
 
 ## Red Warfare (libraryaddict)
 
-The `rwf` module ports Search and Destroy from libraryaddict's Red Warfare
+The `snd` module ports Search and Destroy from libraryaddict's Red Warfare
 (https://github.com/libraryaddict/RedWarfare), used under a licence granted by
 its owner to Jerred Shepherd, which covers public publication of the ported code
 in this repository. Ported files carry a header naming this notice.

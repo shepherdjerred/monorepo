@@ -1,7 +1,7 @@
 # rwfbots personality generator
 
 `generate-personalities.ts` writes the bot personas the server ships under
-`server/owned/plugins/TheStorm/rwfbots/personalities/`: one YAML per
+`server/owned/plugins/TheStorm/sndbots/personalities/`: one YAML per
 personality plus `manifest.json`. Each run (re)generates one batch on top of
 the personalities already shipped. Everything but the network answers is a
 deterministic function of the batch seed, so a batch can be regenerated bit
@@ -12,7 +12,7 @@ quirks, rivals and bio come from the committed enrichment files under
 ```bash
 cd packages/the-storm
 bun run bots:generate -- --seed 2026-10-b --count 180 --batch seed-2026-10-b \
-  --batch-number 2 --skins-from server/owned/plugins/TheStorm/rwfbots/personalities \
+  --batch-number 2 --skins-from server/owned/plugins/TheStorm/sndbots/personalities \
   --enrich scripts/bots/enrichment/seed-2026-10.json \
   --enrich scripts/bots/enrichment/seed-2026-10-b-1.json \
   --enrich scripts/bots/enrichment/seed-2026-10-b-2.json \
@@ -61,7 +61,7 @@ bun run bots:generate -- --seed 2026-10-b --count 180 --batch seed-2026-10-b \
    play today. The kits added since (`EXPANDED_KITS`) are not written into
    personality files: `expanded-kit-weights.ts` derives each personality's
    weights over them from its id and archetype into
-   `rwfbots/kit-weights.yml`, which the plugin lays over the files as it
+   `sndbots/kit-weights.yml`, which the plugin lays over the files as it
    loads them. Run it after adding personalities (`--check` fails when the
    file is stale; a test runs the same check), so no published personality
    file is ever rewritten for a new kit.
@@ -149,7 +149,7 @@ limits). When an archetype, quirk, placeholder, lever, kit, role, verbosity or
 limit changes in Java, change it here in the same commit;
 `ShippedPersonalitiesTest` parses the generated files on every plugin build
 and is the check that the two agree. The YAML shape is documented in
-`server/owned/plugins/TheStorm/rwfbots/README.md`.
+`server/owned/plugins/TheStorm/sndbots/README.md`.
 
 ## Not in this version
 

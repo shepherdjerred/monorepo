@@ -9,9 +9,9 @@ type Host = z.infer<typeof AuthoredCombatHost>;
 /** Enables the public host/voting flow in this disposable producer before its first lobby. */
 export async function configureHostFeatures(port: number) {
   const enabled: RwfFeature[] = [
-    "the-storm-rwf-match-flow-enabled",
-    "the-storm-rwf-host-settings-enabled",
-    "the-storm-rwf-candidate-visits-enabled",
+    "the-storm-snd-match-flow-enabled",
+    "the-storm-snd-host-settings-enabled",
+    "the-storm-snd-candidate-visits-enabled",
   ];
   const previous = await setRwfFeatures(port, enabled);
   return {

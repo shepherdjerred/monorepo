@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,68 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 final class FlagsClientTest {
+  @Test
+  void renamedFlagUsesTheNewKeyOnlyWhenTheLegacyKeyIsMissing() throws Exception {
+    var json = JsonMapper.builder().build();
+    var status = new AtomicInteger(404);
+    var body = new AtomicReference<>("{\"error\":\"FLAG_NOT_FOUND\"}");
+    var requests = new ConcurrentLinkedQueue<String>();
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/v1/evaluate",
+        exchange -> {
+          var request = json.readTree(exchange.getRequestBody().readAllBytes());
+          var key = request.path("key").asString();
+          requests.add(key + ":" + request.path("context").path("world").asString());
+          var legacy = key.equals("old-key");
+          var response = legacy ? body.get() : "{\"enabled\":true}";
+          var bytes = response.getBytes(UTF_8);
+          exchange.sendResponseHeaders(legacy ? status.get() : 200, bytes.length);
+          try (var stream = exchange.getResponseBody()) {
+            stream.write(bytes);
+          }
+        });
+    server.start();
+    try (var client =
+        FlagsClient.open("http://127.0.0.1:" + server.getAddress().getPort(), "minecraft/tsmc")) {
+      var context = Map.of("world", "rwf");
+      assertThat(client.evaluateCompatible("new-key", "old-key", context).join()).isTrue();
+      assertThat(requests).containsExactly("old-key:rwf", "new-key:rwf");
+      requests.clear();
+
+      status.set(200);
+      body.set("{\"enabled\":false}");
+      assertThat(client.evaluateCompatible("new-key", "old-key", context).join()).isFalse();
+      assertThat(requests).containsExactly("old-key:rwf");
+      requests.clear();
+
+      status.set(404);
+      body.set("{\"error\":\"unknown deployment\"}");
+      assertThatThrownBy(() -> client.evaluateCompatible("new-key", "old-key", context).join())
+          .isInstanceOf(CompletionException.class)
+          .hasCauseInstanceOf(IllegalStateException.class);
+      assertThat(requests).containsExactly("old-key:rwf");
+      requests.clear();
+
+      status.set(503);
+      body.set("{}");
+      assertThatThrownBy(() -> client.evaluateCompatible("new-key", "old-key", context).join())
+          .isInstanceOf(CompletionException.class)
+          .hasCauseInstanceOf(FlagProviderUnavailableException.class);
+      assertThat(requests).containsExactly("old-key:rwf");
+      requests.clear();
+
+      status.set(200);
+      body.set("{\"enabled\":\"bad\"}");
+      assertThatThrownBy(() -> client.evaluateCompatible("new-key", "old-key", context).join())
+          .isInstanceOf(CompletionException.class)
+          .hasCauseInstanceOf(IllegalStateException.class);
+      assertThat(requests).containsExactly("old-key:rwf");
+    } finally {
+      server.stop(0);
+    }
+  }
+
   @Test
   void postsCredentiallessEvaluationRequestsAndMapsResponses() throws Exception {
     var json = JsonMapper.builder().build();

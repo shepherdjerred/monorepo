@@ -67,7 +67,7 @@ describe("expansion map dry approaches", () => {
       );
       const target = path.resolve(
         import.meta.dir,
-        "../../server/owned/plugins/TheStorm/rwf/maps",
+        "../../server/owned/plugins/TheStorm/snd/maps",
         id,
         "blocks.schem",
       );

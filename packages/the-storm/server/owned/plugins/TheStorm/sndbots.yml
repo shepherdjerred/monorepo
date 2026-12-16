@@ -1,0 +1,198 @@
+# Red Warfare Search and Destroy bots. Owned by the repository; the plugin
+# never writes it. Every key is required and unknown keys are errors.
+#
+# Personalities live in sndbots/personalities/<id>.yml. Each rwf map needs a
+# baked navigation artifact at snd/maps/<id>/nav.sndnav (from the rwfmap
+# tool); a map without a current one runs humans-only.
+
+# How often each think layer runs, in server ticks, at governor level 0. The
+# governor doubles every period under load. Perception at 2 is 10 Hz, tactics
+# at 5 is 4 Hz, the team step at 15 is 1.3 Hz. A decision decided from a
+# snapshot older than maxDecisionAgeTicks is followed with its aim lock
+# dropped and a rethink requested.
+think:
+  perceptionEveryTicks: 2
+  tacticsEveryTicks: 5
+  teamEveryTicks: 15
+  maxDecisionAgeTicks: 40
+
+# When the governor steps in, in milliseconds of tick time. Level 1 (the p95
+# tick above level1Mspt, or the bot sections above botSectionMs, for
+# sustainSamples ticks) halves the think rates and makes bots with no human
+# within isolationRadius blocks reflex every other tick. Level 2 (p95 above
+# level2Mspt) also drafts level2DraftReduction fewer bots next match. Levels
+# fall one step at a time once both measures sit below the recover values for
+# sustainSamples ticks. Bots are never removed mid-round.
+governor:
+  level1Mspt: 40.0
+  level2Mspt: 47.0
+  botSectionMs: 6.0
+  recoverMspt: 35.0
+  recoverBotMs: 4.0
+  sustainSamples: 40
+  isolationRadius: 48.0
+  level2DraftReduction: 2
+
+# The lever curves: each lever's range and the exponent shaping how it
+# responds to skill (0 weakest, 1 strongest). Pinned: the module refuses to
+# start if a value here disagrees with domain/difficulty/Lever.java, so this
+# file always documents the curves in force.
+levers:
+  reactionMs: { min: 150.0, max: 450.0, exponent: 0.85, lowerIsBetter: true }
+  aimErrorDeg: { min: 0.5, max: 6.0, exponent: 1.3, lowerIsBetter: true }
+  turnRateDegPerTick:
+    { min: 8.0, max: 45.0, exponent: 1.0, lowerIsBetter: false }
+  cps: { min: 5.0, max: 12.0, exponent: 1.0, lowerIsBetter: false }
+  predictionQuality: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
+  decisionTemperature:
+    { min: 0.05, max: 1.0, exponent: 1.0, lowerIsBetter: true }
+  awarenessRadius: { min: 24.0, max: 64.0, exponent: 1.0, lowerIsBetter: false }
+  coordination: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
+  technique: { min: 0.0, max: 1.0, exponent: 1.2, lowerIsBetter: false }
+  aggression: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
+
+# The kits rwf ships that bots may be given (snd/kits.yml): all of them, since
+# bots own nothing and the shop and the weekly rotation never limit them. A
+# personality draws from its kit weights over these; one whose weights name
+# none of them plays any of them, chosen uniformly.
+draft:
+  kits:
+    [
+      trooper,
+      berserker,
+      demolitions,
+      dwarf,
+      explosive,
+      ghost,
+      juggernaut,
+      longbow,
+      medic,
+      pyro,
+      rewind,
+      shortbow,
+      spy,
+      teleporter,
+      vampire,
+      venom,
+      warper,
+      ninja,
+      frost,
+      skinner,
+      wraith,
+      bleeder,
+      equality,
+      inertia,
+      sacrificial,
+      sapper,
+      saboteur,
+      spotter,
+      grappler,
+      bannerman,
+      engineer,
+      tracker,
+      decoy,
+      duelist,
+      knight,
+      ravager,
+      acrobat,
+      alchemist,
+      scavenger,
+      arbalist,
+      volley,
+      marksman,
+      windrunner,
+      harpooner,
+      fletcher,
+      lancer,
+      maceguard,
+      quartermaster,
+      warden,
+      smokescreen,
+      tactician,
+    ]
+  # The share of drafted bots expected to play a bow or crossbow kit. A draft
+  # whose personalities lean less ranged over the kits on offer has its bow
+  # kits weighted up (at most 16 times) until it reaches this; one already at
+  # or above it is left alone. Personalities alone field about 25% ranged over
+  # every kit and about 38% over the first four.
+  rangedShare: 0.35
+
+# The most line-of-sight rays one think job casts (three per enemy inside a
+# bot's awareness radius); bots past the budget perceive on the next job.
+awareness:
+  losRayBudgetPerThink: 600
+
+# Decision traces: one tab-separated line per think step, gzipped per match
+# under plugins/TheStorm/<directory>/<matchId>.gz. Lines past queueCapacity
+# waiting for the writer are dropped and counted.
+traces:
+  enabled: true
+  directory: rwfbots-traces
+  queueCapacity: 4096
+
+# Bot chat. Bots speak their personality's lines (sndbots/personalities) to
+# the players in the match world only, members and watchers alike, never to
+# Discord or anyone outside it; casual lines use Global and tactical calls use
+# Team, framed like player chat
+# with the dim ✦ bot marker. Also gated by the managed flag
+# the-storm-sndbots-chat-enabled (catalog the-storm), evaluated off the main
+# thread every flagRefreshSeconds: the flag off, an evaluation error or a
+# missing FLAGS_URL or FLAGS_DEPLOYMENT keeps bots silent. With enabled false
+# the flag is never evaluated.
+#
+# At each moment an eligible bot speaks with chance chances.<moment> times its
+# verbosity factor, times small archetype, tone and quirk leanings (trolls
+# taunt more, tacticians rarely), times rivalBoost for a line aimed at a
+# rival, capped at 1. The always_gg quirk guarantees a proposal, not delivery.
+# These settings govern authored proposals (including recent-death eligibility,
+# cooldowns and taunt timing); final SpeechControl limits apply to every line.
+# Global: 1 line/20s, 1 per bot/45s. Team: 2 lines per team/15s, 1 per bot/15s.
+# Same-channel/team text is deduplicated for 12s. Typing starts after 400-900ms,
+# runs at 5-9 Unicode codepoints/s and lasts 0.8-4s; it pauses other voluntary
+# actions. Danger, injury, fuse work, shield/horn commitment, death, departure,
+# phase/life changes, disabling chat and flag-off cancel unfinished speech.
+# Only nearby teammates within 24 blocks and line of sight see its indicator.
+# Tactical reports enter team memory only after successful spoken delivery.
+chat:
+  enabled: true
+  flagRefreshSeconds: 30
+  chances:
+    greet: 0.3
+    onKill: 0.4
+    onDeath: 0.3
+    onPlant: 0.6
+    onDefuse: 0.7
+    onWin: 0.5
+    onLoss: 0.35
+    onLastAlive: 0.6
+    taunt: 0.3
+    # Pre-match small talk; read once bots spend the countdown in the lobby.
+    lobby: 0.25
+  verbosity: { quiet: 0.4, normal: 1.0, chatty: 1.6 }
+  rivalBoost: 2.0
+  botCooldownSeconds: 20
+  windowSeconds: 10
+  maxLinesPerWindow: 4
+  minGapMillis: 1500
+  reactionMinMillis: 600
+  reactionMaxMillis: 1800
+  maxDelayMillis: 5000
+  recentDeathSeconds: 8
+  tauntEverySeconds: 45
+
+# Bot-player bonding: persistent relationships, milestones, episodic memories,
+# proximity auras, and returning squadmate draft priority. Also gated by the
+# managed flag the-storm-sndbots-bonding-enabled (catalog the-storm), evaluated
+# off the main thread every flagRefreshSeconds. With enabled false the flag is
+# never evaluated and bonding stays off.
+bonding:
+  enabled: true
+  flagRefreshSeconds: 30
+  proximityRadius: 12.0
+  standRadius: 16.0
+  standDecaySeconds: 25
+  assistWindowSeconds: 8
+  saveWindowSeconds: 5
+  saveHealthThreshold: 6.0
+  maxReturningSlots: 2
+  maxMemoriesPerPair: 5

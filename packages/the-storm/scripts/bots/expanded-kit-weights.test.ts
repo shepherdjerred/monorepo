@@ -12,7 +12,7 @@ const BOTS = path.join(
   "owned",
   "plugins",
   "TheStorm",
-  "rwfbots",
+  "sndbots",
 );
 
 describe("rwfbots kit-weights.yml", () => {
@@ -21,7 +21,7 @@ describe("rwfbots kit-weights.yml", () => {
       .object({ draft: z.object({ kits: z.array(z.enum(ALL_KITS)) }) })
       .parse(
         Bun.YAML.parse(
-          await Bun.file(path.join(BOTS, "..", "rwfbots.yml")).text(),
+          await Bun.file(path.join(BOTS, "..", "sndbots.yml")).text(),
         ),
       );
     expect(new Set(draft.draft.kits)).toEqual(new Set(ALL_KITS));

@@ -50,7 +50,7 @@ const staged = await stageMap(
   },
 );
 await prepareNavigation(frozen, staged);
-const privateRwf = path.join(staged.content, "rwf.yml");
+const privateRwf = path.join(staged.content, "snd.yml");
 const profile = trooperCombatProfile(
   Bun.YAML.parse(await Bun.file(privateRwf).text()),
 );
@@ -296,7 +296,7 @@ async function prepareNavigation(
   inputs: ConversionInputs,
   privateMap: Awaited<ReturnType<typeof stageMap>>,
 ) {
-  const lobby = path.join(privateMap.content, "rwf/lobby");
+  const lobby = path.join(privateMap.content, "snd/lobby");
   for (const [action, folder] of [
     ["bake", privateMap.selected],
     ["verify", privateMap.selected],

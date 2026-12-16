@@ -12,12 +12,12 @@ import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestAchievements;
 import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
-import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
-import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.snd.app.SndCareers;
+import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.towns.app.LockSaves;
@@ -51,7 +51,7 @@ public record FeedSources(
     ArenaCatalog arenas,
     SpellCasts spells,
     FocusReceipts focusReceipts,
-    RwfCareers careers,
+    SndCareers careers,
     StatsStore stats,
     HomeSignals homeSignals,
     HomeStore homes,

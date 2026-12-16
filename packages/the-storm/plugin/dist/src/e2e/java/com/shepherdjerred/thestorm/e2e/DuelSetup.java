@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.e2e;
 
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;

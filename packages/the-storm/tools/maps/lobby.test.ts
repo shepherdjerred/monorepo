@@ -31,7 +31,7 @@ describe("War Room annex", () => {
           await Bun.file(
             path.resolve(
               import.meta.dir,
-              "../../server/owned/plugins/TheStorm/rwf/lobby/lobby.yml",
+              "../../server/owned/plugins/TheStorm/snd/lobby/lobby.yml",
             ),
           ).text(),
         ),
@@ -72,7 +72,7 @@ describe("War Room annex", () => {
         await Bun.file(
           path.resolve(
             import.meta.dir,
-            "../../server/owned/plugins/TheStorm/rwf/lobby/blocks.schem",
+            "../../server/owned/plugins/TheStorm/snd/lobby/blocks.schem",
           ),
         ).arrayBuffer(),
       ),

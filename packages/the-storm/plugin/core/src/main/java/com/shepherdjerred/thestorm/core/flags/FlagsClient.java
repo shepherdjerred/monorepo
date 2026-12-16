@@ -109,17 +109,53 @@ public final class FlagsClient implements AutoCloseable {
         .thenApply(FlagsClient::parseResponse);
   }
 
+  /** Preserve existing targeting until the old key has been explicitly retired. */
+  public CompletableFuture<Boolean> evaluateCompatible(
+      String key, String legacyKey, Map<String, String> context) {
+    return evaluate(legacyKey, context)
+        .exceptionallyCompose(failure -> {
+          var cause = FlagProviderUnavailableException.unwrap(failure);
+          if (cause instanceof FlagNotFoundException) return evaluate(key, context);
+          return CompletableFuture.failedFuture(cause);
+        });
+  }
+
+  private static final class FlagNotFoundException extends IllegalStateException {
+    @java.io.Serial private static final long serialVersionUID = 1L;
+
+    private FlagNotFoundException() {
+      super("Flags evaluation returned HTTP 404");
+    }
+  }
+
   private static boolean parseResponse(HttpResponse<String> response) {
     var status = response.statusCode();
     if (status == 429 || (status >= 500 && status < 600)) {
       throw new FlagProviderUnavailableException(
           new IllegalStateException("Flags evaluation returned HTTP " + status));
     }
+    if (status == 404 && isFlagNotFound(response.body())) {
+      throw new FlagNotFoundException();
+    }
     if (status != 200) {
       throw new IllegalStateException("Flags evaluation returned HTTP " + status);
     }
+    return readEnabled(response.body());
+  }
+
+  private static boolean isFlagNotFound(String bodyText) {
     try {
-      var enabled = JSON.readTree(response.body()).get("enabled");
+      var body = JSON.readTree(bodyText);
+      var error = body == null ? null : body.get("error");
+      return error != null && error.isString() && "FLAG_NOT_FOUND".equals(error.asString());
+    } catch (JacksonException ignored) {
+      return false;
+    }
+  }
+
+  private static boolean readEnabled(String bodyText) {
+    try {
+      var enabled = JSON.readTree(bodyText).get("enabled");
       if (enabled == null || !enabled.isBoolean()) {
         throw new IllegalStateException("Flags evaluation response lacks boolean enabled");
       }

@@ -74,7 +74,7 @@ async function scenario(capture: Capture) {
     player: joined.id,
     live,
     departed,
-    debug: await paper.console.command("rwfbots debug"),
+    debug: await paper.console.command("sndbots debug"),
   });
   const database = await paper.exportRegressionDatabase(
     path.join(output, "database"),
@@ -92,11 +92,11 @@ async function readSettlement(database: string, id: string) {
   return AbortSettlement.parse({
     matches: await querySqlite(
       database,
-      `SELECT id, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM rwf_match WHERE id = '${match}'`,
+      `SELECT id, winner, humans, bots, recording_file, recording_bytes, dropped_frames FROM snd_match WHERE id = '${match}'`,
     ),
     players: await querySqlite(
       database,
-      `SELECT player, result, credits_owed, payout_status, credits_paid FROM rwf_match_player WHERE match_id = '${match}' ORDER BY player`,
+      `SELECT player, result, credits_owed, payout_status, credits_paid FROM snd_match_player WHERE match_id = '${match}' ORDER BY player`,
     ),
   });
 }

@@ -534,7 +534,7 @@ final class DiscordRelayTest {
   void postsSearchAndDestroyLobbiesAndResults() {
     relay.onRwfLobbyOpened("Alice_");
     relay.onRwfMatchEnded(
-        new RwfMatchResult(
+        new SndMatchResult(
             "Desert *Ruins*",
             Optional.of("Red Team"),
             List.of("bob", "Alice"),
@@ -542,7 +542,7 @@ final class DiscordRelayTest {
             Duration.ofSeconds(725),
             List.of()));
     relay.onRwfMatchEnded(
-        new RwfMatchResult(
+        new SndMatchResult(
             "Docks",
             Optional.empty(),
             List.of(),
@@ -705,7 +705,7 @@ final class DiscordRelayTest {
     dmTargets.put(alice, 42L);
 
     relay.onRwfMatchEnded(
-        new RwfMatchResult(
+        new SndMatchResult(
             "Docks",
             Optional.empty(),
             List.of(),
@@ -807,10 +807,10 @@ final class DiscordRelayTest {
   void postsRwfHumanMatchEventsEscaped() {
     relay.onRwfMatchStarted("Docks", List.of("Bob", "Alice_1"));
     relay.onRwfDeath(
-        new RwfDeathEvent("%Killed% was shot by %Killer%", "cool_guy", Optional.of("pro_sniper")));
+        new SndDeathEvent("%Killed% was shot by %Killer%", "cool_guy", Optional.of("pro_sniper")));
     relay.onRwfDeath(
-        new RwfDeathEvent("%Killed% tried to swim in lava", "cool_guy", Optional.of("pro_sniper")));
-    relay.onRwfDeath(new RwfDeathEvent("%Killed% fell to their death", "Alice", Optional.empty()));
+        new SndDeathEvent("%Killed% tried to swim in lava", "cool_guy", Optional.of("pro_sniper")));
+    relay.onRwfDeath(new SndDeathEvent("%Killed% fell to their death", "Alice", Optional.empty()));
     relay.onRwfKillstreak("Alice_1", 3, Optional.empty());
     relay.onRwfKillstreak("Alice_1", 4, Optional.of("supply crate"));
     relay.onRwfBombArmed(List.of("Bob", "Alice_1"), "Blue Team's bomb");

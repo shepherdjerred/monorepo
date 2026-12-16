@@ -1,48 +1,48 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
-import com.shepherdjerred.thestorm.rwfbots.adapter.citizens.CitizensBodies;
-import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture;
-import com.shepherdjerred.thestorm.rwfbots.domain.difficulty.LeverCurves;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Facing;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockClassification;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.BlockShape;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.GridBounds;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Memory;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Percept;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.PerceptionState;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Sighting;
-import com.shepherdjerred.thestorm.rwfbots.domain.perception.Suspicion;
-import com.shepherdjerred.thestorm.rwfbots.domain.personality.Archetype;
-import com.shepherdjerred.thestorm.rwfbots.domain.personality.Style;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.Loadout;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.Reflex;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexContext;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexInput;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.ReflexState;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Plan;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.PlanStep;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Planner;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.Situation;
-import com.shepherdjerred.thestorm.rwfbots.domain.tactics.TacticsContext;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Blackboard;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Role;
-import com.shepherdjerred.thestorm.rwfbots.domain.team.Strategy;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantView;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Decision;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Kit;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.MatchPhase;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Option;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.PoisonView;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.TeamId;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.WorldSnapshot;
+import com.shepherdjerred.thestorm.sndbots.adapter.citizens.CitizensBodies;
+import com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SnapshotCapture;
+import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockClassification;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Memory;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Sighting;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Suspicion;
+import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
+import com.shepherdjerred.thestorm.sndbots.domain.personality.Style;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Loadout;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexState;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Plan;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.PlanStep;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Planner;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Situation;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.TacticsContext;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Strategy;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
+import com.shepherdjerred.thestorm.sndbots.domain.world.MatchPhase;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
+import com.shepherdjerred.thestorm.sndbots.domain.world.PoisonView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -140,11 +140,11 @@ public final class PursuitFixtures implements BasicCommand, AutoCloseable {
     var time = java.time.InstantSource.fixed(java.time.Instant.EPOCH);
     this.capture =
         new SnapshotCapture(
-            new com.shepherdjerred.thestorm.rwfbots.adapter.paper.IdMap(),
+            new com.shepherdjerred.thestorm.sndbots.adapter.paper.IdMap(),
             id -> Optional.empty(),
             new SnapshotCapture.Sources(
-                new com.shepherdjerred.thestorm.rwfbots.adapter.paper.StimulusCollector(
-                    new com.shepherdjerred.thestorm.rwf.app.BattleSoundLog(time), time),
+                new com.shepherdjerred.thestorm.sndbots.adapter.paper.StimulusCollector(
+                    new com.shepherdjerred.thestorm.snd.app.BattleSoundLog(time), time),
                 java.util.List::of,
                 player -> false),
             new SnapshotCapture.Capabilities(id -> Optional.empty(), time));
@@ -270,7 +270,7 @@ public final class PursuitFixtures implements BasicCommand, AutoCloseable {
         false,
         -1,
         capture.captureTraversal(player, "trooper", ticks),
-        com.shepherdjerred.thestorm.rwfbots.domain.world.Quiver.ENDLESS,
+        com.shepherdjerred.thestorm.sndbots.domain.world.Quiver.ENDLESS,
         false,
         false,
         false);
@@ -353,7 +353,7 @@ public final class PursuitFixtures implements BasicCommand, AutoCloseable {
       case BodyCommand.MoveToward(var point, var sprint, var hop) ->
           owner.moveSafely(
               id,
-              new com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies.MotionTarget(
+              new com.shepherdjerred.thestorm.sndbots.adapter.paper.Bodies.MotionTarget(
                   new Location(world, point.x(), point.y(), point.z()),
                   sprint,
                   hop,
@@ -362,7 +362,7 @@ public final class PursuitFixtures implements BasicCommand, AutoCloseable {
                       .activeJump()
                       .filter(active ->
                           active.stage()
-                              == com.shepherdjerred.thestorm.rwfbots.domain.reflex.ActiveJump.Stage
+                              == com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump.Stage
                                   .RUN_UP)
                       .flatMap(active -> active.waypoint().launch())));
       case BodyCommand.Look(var yaw, var pitch) -> owner.look(id, (float) yaw, (float) pitch);
@@ -398,8 +398,8 @@ public final class PursuitFixtures implements BasicCommand, AutoCloseable {
         false,
         false,
         -1,
-        com.shepherdjerred.thestorm.rwfbots.domain.world.TraversalState.UNMODIFIED,
-        com.shepherdjerred.thestorm.rwfbots.domain.world.Quiver.ENDLESS,
+        com.shepherdjerred.thestorm.sndbots.domain.world.TraversalState.UNMODIFIED,
+        com.shepherdjerred.thestorm.sndbots.domain.world.Quiver.ENDLESS,
         false,
         false,
         false);

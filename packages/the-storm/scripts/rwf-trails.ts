@@ -76,7 +76,7 @@ async function recordingLines(file: string): Promise<string[]> {
 }
 
 async function mapInfo(mapId: string): Promise<MapInfo> {
-  const file = path.join(ownedConfigDir, "rwf", "maps", mapId, "map.yml");
+  const file = path.join(ownedConfigDir, "snd", "maps", mapId, "map.yml");
   return MapSchema.parse(Bun.YAML.parse(await Bun.file(file).text()));
 }
 

@@ -115,7 +115,7 @@ if (import.meta.main) {
   if (args.values.export) {
     const target = path.resolve(
       import.meta.dir,
-      "../../server/owned/plugins/TheStorm/rwf/lobby",
+      "../../server/owned/plugins/TheStorm/snd/lobby",
     );
     const bytes = writeSchematic(grid, registry.dataVersion);
     const decoded = await readSchematic(bytes);

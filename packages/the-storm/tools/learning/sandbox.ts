@@ -63,8 +63,8 @@ export async function frozenManifest() {
     readdir(path.join(learning, "preference")),
     readdir(path.join(learning, "promotion")),
     readdir(path.join(learning, "native"), { recursive: true }),
-    readdir(path.join(content, "rwfbots/personalities")),
-    readdir(path.join(content, "rwf/maps"), {
+    readdir(path.join(content, "sndbots/personalities")),
+    readdir(path.join(content, "snd/maps"), {
       recursive: true,
       withFileTypes: true,
     }),
@@ -105,57 +105,57 @@ export async function frozenManifest() {
     ].map((file) => path.join(root, "tests/e2e/harness", file)),
     path.join(root, "scripts/bots/learning/dataset.py"),
     path.join(root, "scripts/bots/learning/preference_recording.py"),
-    path.join(content, "rwf.yml"),
-    path.join(content, "rwfbots.yml"),
+    path.join(content, "snd.yml"),
+    path.join(content, "sndbots.yml"),
     ...personalities
       .filter((file) => file.endsWith(".yml"))
       .sort()
-      .map((file) => path.join(content, "rwfbots/personalities", file)),
-    path.join(content, "rwf/kits.yml"),
+      .map((file) => path.join(content, "sndbots/personalities", file)),
+    path.join(content, "snd/kits.yml"),
     ...maps
       .filter((entry) => entry.isFile())
       .map((entry) => path.join(entry.parentPath, entry.name))
       .sort(),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-map-scenario.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-map-scenario.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-map-scenarios.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-map-scenarios.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv",
+      "plugin/modules/sndbots/src/main/resources/rwf-combat-v1.tsv",
     ),
-    path.join(root, "plugin/modules/rwfbots/src/main/resources/rwf-duel.json"),
+    path.join(root, "plugin/modules/sndbots/src/main/resources/rwf-duel.json"),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-duel-setup.json",
-    ),
-    path.join(
-      root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-actor-parity.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-duel-setup.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-actor-promotion.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-actor-parity.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-inference-load.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-actor-promotion.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-regression-capture.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-inference-load.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-melee-check.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-regression-capture.json",
     ),
     path.join(
       root,
-      "plugin/modules/rwfbots/src/main/resources/rwf-simulation-check.json",
+      "plugin/modules/sndbots/src/main/resources/rwf-melee-check.json",
+    ),
+    path.join(
+      root,
+      "plugin/modules/sndbots/src/main/resources/rwf-simulation-check.json",
     ),
     ...sources.map((file) => path.join(learning, file)),
   ];
@@ -259,7 +259,7 @@ export async function openPaperDuels(
       ownedConfigDir: staged.content,
       stormConfig: stormModuleConfig(
         await Bun.file(path.join(content, "config.yml")).text(),
-        ["economy", "mail", "tracks", "rwf", "rwfbots"],
+        ["economy", "mail", "tracks", "snd", "sndbots"],
       ),
       rwf: {
         ...rwfTestSettings,

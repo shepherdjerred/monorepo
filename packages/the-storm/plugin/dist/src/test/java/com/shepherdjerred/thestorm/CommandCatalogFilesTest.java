@@ -40,7 +40,10 @@ final class CommandCatalogFilesTest {
     assertThat(catalog.owner("map")).hasValue("commands/qol.yml");
     assertThat(catalog.owner("livemap")).hasValue("commands/qol.yml");
     assertThat(catalog.owner("website")).hasValue("commands/messages.yml");
-    assertThat(catalog.owner("suicide")).hasValue("commands/rwf.yml");
+    assertThat(catalog.owner("suicide")).hasValue("commands/snd.yml");
+    assertThat(catalog.find("snd")).map(CommandEntry::name).hasValue("snd");
+    assertThat(catalog.find("searchanddestroy")).map(CommandEntry::name).hasValue("snd");
+    assertThat(catalog.find("rwfbots")).map(CommandEntry::name).hasValue("sndbots");
     assertThat(catalog.find("w")).map(CommandEntry::name).hasValue("msg");
     assertThat(catalog.find("?")).map(CommandEntry::name).hasValue("help");
     assertThat(catalog.entries())

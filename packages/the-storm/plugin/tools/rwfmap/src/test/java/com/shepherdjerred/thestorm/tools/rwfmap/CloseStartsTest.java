@@ -2,11 +2,11 @@ package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.rwf.adapter.content.Schematic;
-import com.shepherdjerred.thestorm.rwf.domain.geometry.Cuboid;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.BlockPos;
-import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.rwfbots.domain.reflex.MovementMotor;
+import com.shepherdjerred.thestorm.snd.adapter.content.Schematic;
+import com.shepherdjerred.thestorm.snd.domain.geometry.Cuboid;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementMotor;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -123,8 +123,8 @@ final class CloseStartsTest {
             indices);
     var region =
         new Cuboid(
-            new com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos(0, 0, 0),
-            new com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos(width - 1, 3, length - 1));
+            new com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos(0, 0, 0),
+            new com.shepherdjerred.thestorm.snd.domain.geometry.BlockPos(width - 1, 3, length - 1));
     return new StartTerrain(SchematicClassification.of("geometry-unit", schematic, region));
   }
 }

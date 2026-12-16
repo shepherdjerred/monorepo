@@ -5,7 +5,7 @@ import { z } from "zod";
  * A tracked manifest of files that are kept out of Git: each object is stored
  * once under its own SHA-256 at `<baseUrl>/<sha256><extension of path>` and
  * belongs at `path` beside the manifest. The Storm's baked navigation meshes
- * are the first use (`rwf/nav-manifest.json`).
+ * are the first use (`snd/nav-manifest.json`).
  */
 export const AssetManifestSchema = z.strictObject({
   baseUrl: z.string().regex(/^https?:\/\/[\w.:-]+(?:\/[\w.-]+)*$/u),

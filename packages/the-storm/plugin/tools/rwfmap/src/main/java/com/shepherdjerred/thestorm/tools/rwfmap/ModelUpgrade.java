@@ -1,9 +1,9 @@
 package com.shepherdjerred.thestorm.tools.rwfmap;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.MapBaker;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavModelUpgrade;
+import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavModelUpgrade;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
@@ -60,7 +60,9 @@ final class ModelUpgrade {
       // classification hash, sites, counts, route costs and original byte length must all match.
       var expectedLegacy =
           Summary.of(upgraded.artifact(), classification, List.of(), legacy)
-              .replace("\"generatorVersion\": 4,", "\"generatorVersion\": 3,")
+              .replace("\"formatVersion\": 3,", "\"formatVersion\": 2,")
+              .replace("\"generatorVersion\": 5,", "\"generatorVersion\": 3,")
+              .replace(MapBaker.sha256(classification), MapBaker.model3Sha256(classification))
               .replace("\"movementModelVersion\": 4,", "\"movementModelVersion\": 3,");
       if (!legacySummary.equals(expectedLegacy))
         throw new IllegalArgumentException(
@@ -80,7 +82,7 @@ final class ModelUpgrade {
                       MapBaker.sha256(classification)),
                   upgraded.artifact().graph().climbableNodes().cardinality(),
                   upgraded.preservation())));
-      return RwfMap.OK;
+      return SndMap.OK;
     } catch (IOException e) {
       throw new UncheckedIOException("could not upgrade private map folder " + folder, e);
     } catch (JacksonException e) {

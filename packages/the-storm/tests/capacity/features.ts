@@ -8,9 +8,9 @@ import { rwfTestSettings } from "#e2e/harness/rwf-settings.ts";
 import type { E2eProfile } from "#e2e/gameplay-fixtures.ts";
 
 const enabled: RwfFeature[] = [
-  "the-storm-rwf-match-flow-enabled",
-  "the-storm-rwf-host-settings-enabled",
-  "the-storm-rwf-candidate-visits-enabled",
+  "the-storm-snd-match-flow-enabled",
+  "the-storm-snd-host-settings-enabled",
+  "the-storm-snd-candidate-visits-enabled",
 ];
 const Evaluation = z.strictObject({
   key: z.enum(rwfFeatureFlags),

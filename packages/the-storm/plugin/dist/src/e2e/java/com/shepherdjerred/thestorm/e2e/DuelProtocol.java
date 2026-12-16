@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.e2e;
 
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;

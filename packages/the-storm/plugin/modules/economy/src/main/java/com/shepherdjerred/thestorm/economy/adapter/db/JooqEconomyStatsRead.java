@@ -72,7 +72,7 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
         } else if (AccountKey.TOWN.equals(kind)) {
           townCrystals += amount;
         }
-      } else if (CurrencyId.RWF_CREDITS.key().equals(currency)) {
+      } else if (CurrencyId.SND_CREDITS.key().equals(currency)) {
         rwfCredits += amount;
       }
     }

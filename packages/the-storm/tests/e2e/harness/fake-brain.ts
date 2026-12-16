@@ -5,7 +5,7 @@ import { moderate } from "./brain/moderation.ts";
 import {
   expansionEvaluation,
   isCredentiallessFlagsRequest,
-  ProdDeploymentSchema,
+  sndEvaluation,
   stargatesEvaluation,
 } from "./brain/flags.ts";
 
@@ -62,13 +62,13 @@ export type FakeBrainMode =
 type BrainState = {
   mode: FakeBrainMode;
   analytics: unknown[];
-  /** Players the Flags double answers `the-storm-rwf-enabled: false` for. */
+  /** Players the Flags double answers `the-storm-snd-enabled: false` for. */
   rwfDenied: Set<string>;
   /** The Red Warfare match features the Flags double answers `true` for. */
   rwfFeatures: Set<RwfFeature>;
-  /** Players the double answers `the-storm-rwf-kits-enabled: true` for. */
+  /** Players the double answers `the-storm-snd-kits-enabled: true` for. */
   rwfKits: Set<string>;
-  /** Players the double answers `the-storm-rwf-killstreaks-enabled: true` for. */
+  /** Players the double answers `the-storm-snd-killstreaks-enabled: true` for. */
   rwfKillstreaks: Set<string>;
   /** Ticket triage calls this brain has failed, so a spec can wait for one. */
   failedTriages: number;
@@ -76,38 +76,18 @@ type BrainState = {
 
 /** The managed Red Warfare match feature flags, server-wide. */
 export const rwfFeatureFlags = [
-  "the-storm-rwf-match-flow-enabled",
-  "the-storm-rwf-carry-over-enabled",
-  "the-storm-rwf-death-feed-enabled",
-  "the-storm-rwf-team-chat-enabled",
-  "the-storm-rwf-spectator-tools-enabled",
-  "the-storm-rwf-bomb-effects-enabled",
-  "the-storm-rwf-stats-enabled",
-  "the-storm-rwf-host-settings-enabled",
-  "the-storm-rwf-candidate-visits-enabled",
+  "the-storm-snd-match-flow-enabled",
+  "the-storm-snd-carry-over-enabled",
+  "the-storm-snd-death-feed-enabled",
+  "the-storm-snd-team-chat-enabled",
+  "the-storm-snd-spectator-tools-enabled",
+  "the-storm-snd-bomb-effects-enabled",
+  "the-storm-snd-stats-enabled",
+  "the-storm-snd-host-settings-enabled",
+  "the-storm-snd-candidate-visits-enabled",
 ] as const;
 
 export type RwfFeature = (typeof rwfFeatureFlags)[number];
-
-/** The rwf feature flags are server-wide, evaluated in the map world. */
-const RwfFeatureFlagSchema = z.strictObject({
-  deployment: ProdDeploymentSchema,
-  key: z.enum(rwfFeatureFlags),
-  context: z.strictObject({ world: z.literal(rwfTestSettings.world) }),
-});
-
-/** The kit list and killstreak flags are per player, evaluated in the map world. */
-const RwfPlayerFlagSchema = z.strictObject({
-  deployment: ProdDeploymentSchema,
-  key: z.enum([
-    "the-storm-rwf-kits-enabled",
-    "the-storm-rwf-killstreaks-enabled",
-  ]),
-  context: z.strictObject({
-    user: z.uuid(),
-    world: z.literal(rwfTestSettings.world),
-  }),
-});
 
 // Test-only control hook (no auth): the kit suite opens the full kit list, the
 // shop and the killstreaks for its players; the server reads them as they join.
@@ -275,7 +255,7 @@ function triage(body: unknown): Response {
 }
 
 /**
- * Closes `the-storm-rwf-enabled` for exactly `denied` (player UUIDs) through
+ * Closes `the-storm-snd-enabled` for exactly `denied` (player UUIDs) through
  * the Flags double's test-only control hook; an empty list opens it again.
  */
 export async function setRwfDenied(
@@ -348,24 +328,6 @@ export async function failedTriages(port: number): Promise<number> {
     .parse(await response.json()).failedTriages;
 }
 
-/** Bot chat is one server-wide flag, evaluated with the rwf world as context. */
-const BotChatFlagSchema = z.strictObject({
-  deployment: ProdDeploymentSchema,
-  key: z.literal("the-storm-rwfbots-chat-enabled"),
-  context: z.strictObject({ world: z.literal(rwfTestSettings.world) }),
-});
-
-/** Ordinary learned gameplay stays off in the authored native regression lane. */
-const BotLearningFlagSchema = z.strictObject({
-  deployment: ProdDeploymentSchema,
-  key: z.literal("the-storm-rwfbots-learning-enabled"),
-  context: z.strictObject({
-    match: z.uuid(),
-    map: z.string().min(1),
-    world: z.literal(rwfTestSettings.world),
-  }),
-});
-
 /**
  * The Flags double: bot chat, merchant and rwf gates open, except
  * rwf for the players the suite denied.
@@ -378,57 +340,14 @@ async function evaluateFlag(
     return new Response("invalid evaluation", { status: 400 });
   }
   const body: unknown = await request.json();
-  const expanded =
+  const matched =
     expansionEvaluation(body, request, {
       screeningEnabled: state.mode !== "screening-disabled",
       clientSurfacesEnabled: state.mode !== "client-surfaces-disabled",
-    }) ?? stargatesEvaluation(body, request);
-  if (expanded !== undefined) return expanded;
-  if (BotChatFlagSchema.safeParse(body).success) {
-    return Response.json({ enabled: true });
-  }
-  if (BotLearningFlagSchema.safeParse(body).success) {
-    return Response.json({ enabled: false });
-  }
-  const playerFlag = RwfPlayerFlagSchema.safeParse(body);
-  if (playerFlag.success) {
-    const open =
-      playerFlag.data.key === "the-storm-rwf-kits-enabled"
-        ? state.rwfKits
-        : state.rwfKillstreaks;
-    return Response.json({ enabled: open.has(playerFlag.data.context.user) });
-  }
-  const feature = RwfFeatureFlagSchema.safeParse(body);
-  if (feature.success) {
-    return Response.json({
-      enabled: state.rwfFeatures.has(feature.data.key),
-    });
-  }
-  const evaluated = z
-    .object({
-      deployment: ProdDeploymentSchema,
-      key: z.enum([
-        "the-storm-merchant-enabled",
-        "the-storm-rwf-enabled",
-        "the-storm-survival-enabled",
-      ]),
-      // The merchant evaluates in the main world; rwf in its own.
-      context: z
-        .object({
-          user: z.uuid(),
-          world: z.enum(["world", rwfTestSettings.world]),
-        })
-        .strict(),
-    })
-    .strict()
-    .safeParse(body);
-  if (!evaluated.success) {
-    return new Response("invalid evaluation", { status: 400 });
-  }
-  const denied =
-    evaluated.data.key === "the-storm-rwf-enabled" &&
-    state.rwfDenied.has(evaluated.data.context.user);
-  return Response.json({ enabled: !denied });
+    }) ??
+    stargatesEvaluation(body, request) ??
+    sndEvaluation(body, request, rwfTestSettings.world, state);
+  return matched ?? new Response("invalid evaluation", { status: 400 });
 }
 
 /** The test-only control hooks, by path. */

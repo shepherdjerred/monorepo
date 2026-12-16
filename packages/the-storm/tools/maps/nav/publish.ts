@@ -1,6 +1,6 @@
 /**
- * `bun run maps:publish-nav`: stores every baked `nav.rwfnav` that
- * `rwf/nav-manifest.json` names in the public asset bucket under its own
+ * `bun run maps:publish-nav`: stores every baked `nav.sndnav` that
+ * `snd/nav-manifest.json` names in the public asset bucket under its own
  * SHA-256, then reads each one back over the public URL. Run it after a bake
  * and before committing the manifest: CI, the image build and every other
  * checkout fetch these objects by hash and fail when one is not served.

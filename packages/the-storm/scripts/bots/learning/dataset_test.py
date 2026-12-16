@@ -176,7 +176,7 @@ class DatasetTest(unittest.TestCase):
                 read(StringIO(corrupt))
 
     def test_schema_four_reads_like_three_and_its_occurrences_are_checked(self) -> None:
-        contract = (Path(__file__).resolve().parents[3] / "plugin/modules/rwf/src/test/resources"
+        contract = (Path(__file__).resolve().parents[3] / "plugin/modules/snd/src/test/resources"
                     / "schema-4-occurrences.json")
         occurrences = json.loads(contract.read_text())
         three = fixture([human(0), human(1)])

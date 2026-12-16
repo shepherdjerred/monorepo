@@ -128,7 +128,7 @@ await inputs.check();
 const results = z
   .array(MapConnectionResult)
   .parse(await Bun.file(path.join(output, "native/results.json")).json());
-const maps = path.join(root, "server/owned/plugins/TheStorm/rwf/maps");
+const maps = path.join(root, "server/owned/plugins/TheStorm/snd/maps");
 const folders = await readdir(maps, { withFileTypes: true });
 const ids = folders
   .filter((entry) => entry.isDirectory())
@@ -144,7 +144,7 @@ const Registry = z.object({
 const registryFiles = [
   path.join(
     root,
-    "plugin/modules/rwfbots/src/main/resources/rwf-map-scenarios.json",
+    "plugin/modules/sndbots/src/main/resources/rwf-map-scenarios.json",
   ),
   path.join(root, "tools/learning/maps/training-scenarios.json"),
 ];
@@ -314,7 +314,7 @@ if (args.values.install) {
       "details.provenance.json",
       "source.json",
       "scenario.json",
-      "nav.rwfnav",
+      "nav.sndnav",
       "nav.summary.json",
     ])
       await cp(
@@ -342,7 +342,7 @@ if (args.values.install) {
         "manifest",
         path.dirname(maps),
         ...installs.map(
-          (install) => `maps/${path.basename(install.installed)}/nav.rwfnav`,
+          (install) => `maps/${path.basename(install.installed)}/nav.sndnav`,
         ),
       ],
       path.join(output, "nav-manifest.log"),

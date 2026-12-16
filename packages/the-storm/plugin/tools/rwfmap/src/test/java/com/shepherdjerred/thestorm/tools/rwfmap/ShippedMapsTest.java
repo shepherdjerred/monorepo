@@ -4,8 +4,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavArtifact;
-import com.shepherdjerred.thestorm.rwfbots.domain.map.NavCodec;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavCodec;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -27,7 +27,7 @@ final class ShippedMapsTest {
   /** {@code rwf} as the repository owns it; the Gradle build passes the path. */
   static final Path RWF = Path.of(System.getProperty("thestorm.rwf.root"));
 
-  /** {@code rwf/maps} as the repository owns it; the Gradle build passes the path. */
+  /** {@code snd/maps} as the repository owns it; the Gradle build passes the path. */
   static final Path MAPS = Path.of(System.getProperty("thestorm.rwf.maps"));
 
   static Stream<Path> shippedMaps() {

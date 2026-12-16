@@ -54,7 +54,7 @@ async function withFeatures(
     await rcon.command("snd admin stop");
     await waitForLobby(rcon);
     expect(await rcon.command("snd admin status")).toContain(
-      `matchFlow=${enabled.includes("the-storm-rwf-match-flow-enabled").toString()}`,
+      `matchFlow=${enabled.includes("the-storm-snd-match-flow-enabled").toString()}`,
     );
     await body();
   } finally {
@@ -178,7 +178,7 @@ describe("The match experience behind its flags", () => {
     async ({ bot, secondBot, rcon, brain }) => {
       await waitForLobby(rcon);
       const legacyFlowFlags = rwfFeatureFlags.filter(
-        (flag) => flag !== "the-storm-rwf-candidate-visits-enabled",
+        (flag) => flag !== "the-storm-snd-candidate-visits-enabled",
       );
       await withFeatures(rcon, brain.port, legacyFlowFlags, async () => {
         const a = human(bot);
@@ -262,8 +262,8 @@ describe("The match experience behind its flags", () => {
           rcon,
           brain.port,
           [
-            "the-storm-rwf-death-feed-enabled",
-            "the-storm-rwf-match-flow-enabled",
+            "the-storm-snd-death-feed-enabled",
+            "the-storm-snd-match-flow-enabled",
           ],
           async () => {
             const teams = await playTogether(rcon, humans);

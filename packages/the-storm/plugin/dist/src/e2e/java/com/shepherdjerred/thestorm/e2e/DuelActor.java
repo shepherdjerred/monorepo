@@ -1,9 +1,9 @@
 package com.shepherdjerred.thestorm.e2e;
 
-import com.shepherdjerred.thestorm.rwfbots.app.CombatHarness;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.ActionTicket;
-import com.shepherdjerred.thestorm.rwfbots.domain.learning.CombatCommands;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.BodyCommand;
+import com.shepherdjerred.thestorm.sndbots.app.CombatHarness;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.ActionTicket;
+import com.shepherdjerred.thestorm.sndbots.domain.learning.CombatCommands;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;

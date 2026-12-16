@@ -118,7 +118,7 @@ for (const entry of results) {
   for (const file of [
     "map.yml",
     "blocks.schem",
-    "nav.rwfnav",
+    "nav.sndnav",
     "nav.summary.json",
     "source.json",
   ])
@@ -173,7 +173,7 @@ for (const entry of results) {
   });
   console.warn(`Staged for native proof: ${map.id}`);
 }
-const training = path.join(inputs.content, "rwf/maps/training-yard");
+const training = path.join(inputs.content, "snd/maps/training-yard");
 await cp(training, path.join(maps, "training-yard"), { recursive: true });
 await verify(path.join(maps, "training-yard"), "training-yard");
 const trainingScenario = MapScenario.parse(

@@ -1,15 +1,15 @@
 package com.shepherdjerred.thestorm.e2e.maps;
 
 import com.shepherdjerred.thestorm.TheStormPlugin;
-import com.shepherdjerred.thestorm.rwf.app.MatchView;
-import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
-import com.shepherdjerred.thestorm.rwfbots.RwfBotsModule;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.BotChat;
-import com.shepherdjerred.thestorm.rwfbots.adapter.paper.RwfBotsPaper;
-import com.shepherdjerred.thestorm.rwfbots.app.DecisionBoard;
-import com.shepherdjerred.thestorm.rwfbots.domain.chat.ChatDirector;
-import com.shepherdjerred.thestorm.rwfbots.domain.chat.Utterance;
-import com.shepherdjerred.thestorm.rwfbots.domain.world.Decision;
+import com.shepherdjerred.thestorm.snd.app.MatchView;
+import com.shepherdjerred.thestorm.snd.app.view.MatchState;
+import com.shepherdjerred.thestorm.sndbots.SndBotsModule;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.BotChat;
+import com.shepherdjerred.thestorm.sndbots.adapter.paper.SndBotsPaper;
+import com.shepherdjerred.thestorm.sndbots.app.DecisionBoard;
+import com.shepherdjerred.thestorm.sndbots.domain.chat.ChatDirector;
+import com.shepherdjerred.thestorm.sndbots.domain.chat.Utterance;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -91,17 +91,17 @@ final class ChatStateProbe {
         speakers);
   }
 
-  private static RwfBotsPaper installed(TheStormPlugin storm) {
+  private static SndBotsPaper installed(TheStormPlugin storm) {
     var value = read(storm, TheStormPlugin.class, "enabled", List.class);
     if (!(value instanceof List<?> modules))
       throw new IllegalStateException("installed modules is not a list");
-    var bots = modules.stream().filter(RwfBotsModule.class::isInstance).toList();
+    var bots = modules.stream().filter(SndBotsModule.class::isInstance).toList();
     if (bots.size() != 1) throw new IllegalStateException("expected one installed rwfbots module");
-    return required(bots.getFirst(), RwfBotsModule.class, "paper", RwfBotsPaper.class);
+    return required(bots.getFirst(), SndBotsModule.class, "paper", SndBotsPaper.class);
   }
 
   private static Speaker speaker(
-      RwfBotsPaper paper, MatchState.Fighter fighter, DecisionBoard board, Map<?, ?> speeches) {
+      SndBotsPaper paper, MatchState.Fighter fighter, DecisionBoard board, Map<?, ?> speeches) {
     var roster = paper.roster();
     var id = roster.session().flatMap(session -> session.ids().known(fighter.uuid()));
     var thought = id.flatMap(board::of).map(found -> thought(found.decision())).orElse(null);

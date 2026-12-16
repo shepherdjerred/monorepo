@@ -42,7 +42,7 @@ test("serialized private profile remains compatible with actual ordinary server 
   const source = await Bun.file(
     path.join(
       import.meta.dirname,
-      "../../../server/owned/plugins/TheStorm/rwf.yml",
+      "../../../server/owned/plugins/TheStorm/snd.yml",
     ),
   ).text();
   const staged = trooperCombatProfile(Bun.YAML.parse(source));
@@ -50,7 +50,7 @@ test("serialized private profile remains compatible with actual ordinary server 
     path.join(tmpdir(), "rwf-authored-profile-test-"),
   );
   try {
-    const file = path.join(directory, "rwf.yml");
+    const file = path.join(directory, "snd.yml");
     await Bun.write(file, staged.text);
     await overlayRwf(file, {
       ...rwfTestSettings,

@@ -19,10 +19,10 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Materialises the {@code nav.rwfnav} files {@link NavManifest} names into a checkout's {@code
+ * Materialises the {@code nav.sndnav} files {@link NavManifest} names into a checkout's {@code
  * rwf/} folder. A file already holding the manifest's bytes is left alone. Anything else is
  * replaced from the shared content-addressed cache, which is filled from {@code
- * <baseUrl>/<sha256>.rwfnav}.
+ * <baseUrl>/<sha256>.sndnav}.
  *
  * <p>Every byte is checked against the manifest's SHA-256 and size before it is used. An object the
  * store does not serve, or whose bytes differ, stops the fetch naming it: nothing bakes a
@@ -246,7 +246,7 @@ public final class NavFetch {
             url
                 + " returned HTTP "
                 + response.statusCode()
-                + "; a baked nav.rwfnav must be published (bun run maps:publish-nav) before "
+                + "; a baked nav.sndnav must be published (bun run maps:publish-nav) before "
                 + NavManifest.FILE_NAME
                 + " that names it is committed");
       }

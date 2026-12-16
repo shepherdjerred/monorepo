@@ -12,7 +12,7 @@ import torch
 from torch import Tensor, nn
 
 RESOURCE = Path(__file__).resolve().parents[2] / (
-    "plugin/modules/rwfbots/src/main/resources/rwf-combat-v1.tsv"
+    "plugin/modules/sndbots/src/main/resources/rwf-combat-v1.tsv"
 )
 CONTRACT = "rwf-combat-v1"
 HIDDEN = 128

@@ -1,0 +1,230 @@
+{
+  "baseUrl": "https://public.sjer.red/the-storm/nav/sha256",
+  "objects": [
+    {
+      "path": "lobby/nav.sndnav",
+      "sha256": "f20e5989bea382c9cd634f40ed9925f8969c1213a31848d434dafd374fe8ad5a",
+      "bytes": 3055284
+    },
+    {
+      "path": "maps/apex-expanse/nav.sndnav",
+      "sha256": "094794b771401bb54b87706d0572ac56156574f28fab359c590758f4ebb8af08",
+      "bytes": 13669956
+    },
+    {
+      "path": "maps/bamboo-bastion/nav.sndnav",
+      "sha256": "e5c5a93393fbea627c626a2764bc52f1bef08e81a0b846240da9584f4a19bce1",
+      "bytes": 1584975
+    },
+    {
+      "path": "maps/battle-scarred/nav.sndnav",
+      "sha256": "af3b41c4e05a142d93d6e49a995f47b43bfdaf3784bbdb4d56b3bcd1341d5a77",
+      "bytes": 4166276
+    },
+    {
+      "path": "maps/beanstalk/nav.sndnav",
+      "sha256": "b4743a854b2f79e6fdca4958f03deaf815759f134a82ebd728e8902d2a38e208",
+      "bytes": 1432997
+    },
+    {
+      "path": "maps/catacombs/nav.sndnav",
+      "sha256": "1beae238f00c98023b4e326e146c442821137c7bd40d1e4ecab14884e9412c39",
+      "bytes": 1071609
+    },
+    {
+      "path": "maps/cloned-balance/nav.sndnav",
+      "sha256": "11603a02c485baf2c330698f80456d8900a5c6a14dd57bd1490e40f7b5e56e6a",
+      "bytes": 2441433
+    },
+    {
+      "path": "maps/cloned-beanstalks/nav.sndnav",
+      "sha256": "2c666f84ed92366e07a2d62e08e059474ce3ff5aceb923a2d268239c5f394b08",
+      "bytes": 9208119
+    },
+    {
+      "path": "maps/copperworks/nav.sndnav",
+      "sha256": "05e8f81cabab989d3bceeeb59b4798627b92a5ef16403a9add547eded35f1f7a",
+      "bytes": 1446378
+    },
+    {
+      "path": "maps/cors-path/nav.sndnav",
+      "sha256": "11b302491b958d4cd62bc9013093cdd3fcc8940cfe9da93bdd1e2f94fe2651e6",
+      "bytes": 780008
+    },
+    {
+      "path": "maps/fairylands/nav.sndnav",
+      "sha256": "836683ad9247cb78f7255930736cb1f4f2d6a7e5ce7ae1490a89377ddf47b616",
+      "bytes": 7435496
+    },
+    {
+      "path": "maps/fancy-castles/nav.sndnav",
+      "sha256": "f2b2f5d0000985fc24a942bd0afb6625b64c9987fca9c623e13622a93eab79a9",
+      "bytes": 6115558
+    },
+    {
+      "path": "maps/fjords/nav.sndnav",
+      "sha256": "69f0eba0514ae44315c7e1c0696e1e87558882ebb92b44981238a250f0996d7e",
+      "bytes": 8200889
+    },
+    {
+      "path": "maps/floating-isles/nav.sndnav",
+      "sha256": "2132a0470a4d29170b2d1f26d82919a8b7b2e5058c5688175067d68ec5c17a3d",
+      "bytes": 8240515
+    },
+    {
+      "path": "maps/flying-ships/nav.sndnav",
+      "sha256": "622ad972e5feba09fa4eba219309420fd626b8747340d2e91a3071acfe441468",
+      "bytes": 933448
+    },
+    {
+      "path": "maps/frostline/nav.sndnav",
+      "sha256": "8d2d998e640b3b00a48b85a1b2a509fa34cf1ef74c2bbaf9490e8799c92cf280",
+      "bytes": 1596981
+    },
+    {
+      "path": "maps/gardens/nav.sndnav",
+      "sha256": "5304d476f5aa0f4060c6f4b22d9c5de0d7dffb2aefc64f652be351be29194528",
+      "bytes": 1012891
+    },
+    {
+      "path": "maps/grove-wars/nav.sndnav",
+      "sha256": "0bfe33f33cbe4e6cac2a1ca2f6c435ed255021f4ca301e2417cf31a0c99deeec",
+      "bytes": 4960353
+    },
+    {
+      "path": "maps/hemispheres/nav.sndnav",
+      "sha256": "8a541c9950b9eb15605e581c73b8bc759ebbd47a4824c5e6de07669a29fd4e6f",
+      "bytes": 12147662
+    },
+    {
+      "path": "maps/main-street/nav.sndnav",
+      "sha256": "36e27c72d47a3bc5b9a191f9c146186048e8dba2f04febe9bc609f6d89526169",
+      "bytes": 4062582
+    },
+    {
+      "path": "maps/miner-dispute/nav.sndnav",
+      "sha256": "79d8e9f3d1dda09ef876680428ee90c3ac84148eb517433a269497bf7f7e88f3",
+      "bytes": 3870520
+    },
+    {
+      "path": "maps/modified-tropicals/nav.sndnav",
+      "sha256": "11ad4502b75a60ebd649336559c7b09ecc5900d1afa5d6699bc31bc6d1e7a920",
+      "bytes": 35148741
+    },
+    {
+      "path": "maps/mountains/nav.sndnav",
+      "sha256": "583a477f2e7333139c405745dbabb2fceaaf942c1158c6e4917f00dee30ce8af",
+      "bytes": 6690583
+    },
+    {
+      "path": "maps/overgrown-relay/nav.sndnav",
+      "sha256": "a2f1e448394cbef0c8a360ae5a4a15827680fb12f21ddc330270d93f93725894",
+      "bytes": 1613031
+    },
+    {
+      "path": "maps/perfect-balance/nav.sndnav",
+      "sha256": "0e51da941ce0e1ca33fc06c2e8e6154d14c4acef27b9f6e542a340946b721d99",
+      "bytes": 598437
+    },
+    {
+      "path": "maps/pirate-island/nav.sndnav",
+      "sha256": "4d0e4618931f9f52eccdbc46c80dbeb9a399f48b19a9fb0aa2d995465907b09d",
+      "bytes": 3759626
+    },
+    {
+      "path": "maps/railcut/nav.sndnav",
+      "sha256": "bf4e2cd94e4217ea103816e0e778d5e0fb6d1845ab0e2575d7d97e3529a3e349",
+      "bytes": 1277514
+    },
+    {
+      "path": "maps/red-mesa/nav.sndnav",
+      "sha256": "d2ba57755ccd7a864d040d0069c5ea5b4ace7745421f8db7af93c84964ddb4b1",
+      "bytes": 1605166
+    },
+    {
+      "path": "maps/rival-castles/nav.sndnav",
+      "sha256": "3fc1ce3e6e2b21e335e57f5a61d4deff2248f96dcc3becd11111011c27bce15c",
+      "bytes": 38546770
+    },
+    {
+      "path": "maps/rotated-hemispheres/nav.sndnav",
+      "sha256": "7dd32720714760c5dc02812480b9d56228ce6efceddc3c2e62647cf32646e9bf",
+      "bytes": 29246725
+    },
+    {
+      "path": "maps/saigon/nav.sndnav",
+      "sha256": "f2d27a232b99fbd84516ea377d9b38891d1c9f27dad155fa8577dcc0dd7591f5",
+      "bytes": 31163951
+    },
+    {
+      "path": "maps/stormbreak/nav.sndnav",
+      "sha256": "3526d94cfee32c9a5412fe98451a7e201e5325e5ec30d22aaff8ba91f9982d94",
+      "bytes": 2111962
+    },
+    {
+      "path": "maps/sunspire/nav.sndnav",
+      "sha256": "d09dd52ae0bae5ead05fe874f50371019ae2e2964444353f90db26621a1efcb5",
+      "bytes": 2025110
+    },
+    {
+      "path": "maps/the-harshest-harvest/nav.sndnav",
+      "sha256": "016454aa7398397d51c3beb79d2c0432de6b2f6d43f02e9e9e20c60756d62edc",
+      "bytes": 2854239
+    },
+    {
+      "path": "maps/the-lost-kingdom/nav.sndnav",
+      "sha256": "4f98a867af9e2f0c840e8669fbbe6e826c5099d824cf1e55d99acded77cdf200",
+      "bytes": 5778388
+    },
+    {
+      "path": "maps/the-red-sand-seas/nav.sndnav",
+      "sha256": "b2af8a2a7f66b8a0c8b276d9276dc7e97cdbf44ae06283bd14c7a180e73134e6",
+      "bytes": 2618706
+    },
+    {
+      "path": "maps/tidewatch/nav.sndnav",
+      "sha256": "b099e9acb395158bba24b60f2edc5df6945bdc440971805a57fe331263b8968e",
+      "bytes": 1898641
+    },
+    {
+      "path": "maps/training-yard/nav.sndnav",
+      "sha256": "3ae67e6b04840c4ca01899917a66c40ff2534e0ca78866e393c3cc0a4f485a58",
+      "bytes": 360988
+    },
+    {
+      "path": "maps/tropical-resort/nav.sndnav",
+      "sha256": "93db84e3e9eab5a23a5f3734d497d070fb201bb04be82ef8054e224b991a65fb",
+      "bytes": 14591534
+    },
+    {
+      "path": "maps/valley/nav.sndnav",
+      "sha256": "9fb9ce013d4b553997a13aafb00597a784b0275a76fd123fc6e951896f09fdfd",
+      "bytes": 5819818
+    },
+    {
+      "path": "maps/village-skirmish/nav.sndnav",
+      "sha256": "139c082dcefd5ad4288c9c2dc4b74ed917b9f48c1a5fb42970424d86e20770f9",
+      "bytes": 4129103
+    },
+    {
+      "path": "maps/warlords-castles/nav.sndnav",
+      "sha256": "d8de7ebae51bc8becea700bdddb4690f6abd26c8ce54027d761a339135dd2754",
+      "bytes": 91555318
+    },
+    {
+      "path": "maps/warzone/nav.sndnav",
+      "sha256": "6893b483fa68fdddfbc4cdb9bfab00580831e9d1df810a05fd0914ee14910513",
+      "bytes": 2705571
+    },
+    {
+      "path": "maps/wet-britches/nav.sndnav",
+      "sha256": "a220a0f1488ee1644f684fa0c167262f0b77b355ff7882eefd995dffa1590e28",
+      "bytes": 611133
+    },
+    {
+      "path": "maps/wonderland/nav.sndnav",
+      "sha256": "b460761e21e26611b6676c5ad5719305082e696b9f5fb8c05f31bd18ab33a761",
+      "bytes": 2024108
+    }
+  ]
+}

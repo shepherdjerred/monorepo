@@ -7,7 +7,7 @@ import { readRecording } from "./e2e/harness/rwfbots.ts";
 
 const wire = await readFile(
   new URL(
-    "../plugin/modules/rwf/src/test/resources/schema-4-occurrences.json",
+    "../plugin/modules/snd/src/test/resources/schema-4-occurrences.json",
     import.meta.url,
   ),
   "utf8",

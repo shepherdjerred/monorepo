@@ -3,7 +3,7 @@
  * Plays one bots-only Search and Destroy showcase on a chosen map in a
  * disposable Paper server and keeps its bot decision trace and match
  * recording, for diagnosing bot movement offline with `bun run bots:stuck`.
- * Every 20 s of live play it also appends `/rwfbots debug` (each bot's plan
+ * Every 20 s of live play it also appends `/sndbots debug` (each bot's plan
  * and movement problems this life) to `<output>/debug.log`.
  *
  *   bun run bots:match --map the-harshest-harvest --count 24 --output .cache/bots-match/hh
@@ -84,7 +84,7 @@ try {
     if (now.phase === "Live" && Date.now() >= nextDebug) {
       // Each bot's plan and movement problems, which the decision trace does not carry.
       nextDebug = Date.now() + 20_000;
-      const debug = await rcon.command("rwfbots debug");
+      const debug = await rcon.command("sndbots debug");
       await appendFile(
         path.join(output, "debug.log"),
         `--- ${new Date().toISOString()}\n${debug}\n`,

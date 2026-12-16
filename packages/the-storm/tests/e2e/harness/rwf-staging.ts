@@ -4,16 +4,16 @@ import { overlayRwf, type RwfOverlay } from "./config-overlays.ts";
 
 /**
  * Stages a suite's Search and Destroy settings into a disposable server's
- * `plugins/TheStorm`: overlays `rwf.yml`, and when `rwf.maps` names maps,
+ * `plugins/TheStorm`: overlays `snd.yml`, and when `rwf.maps` names maps,
  * keeps only those map folders.
  */
 export async function stageRwf(
   stormDir: string,
   rwf: RwfOverlay,
 ): Promise<void> {
-  await overlayRwf(path.join(stormDir, "rwf.yml"), rwf);
+  await overlayRwf(path.join(stormDir, "snd.yml"), rwf);
   if (rwf.maps !== undefined) {
-    await keepRwfMaps(path.join(stormDir, "rwf", "maps"), rwf.maps);
+    await keepRwfMaps(path.join(stormDir, "snd", "maps"), rwf.maps);
   }
 }
 
