@@ -4,7 +4,8 @@ import { CancelIncidentArgsSchema } from "#shared/cancel-incident-args";
 
 describe("cancel-incident CLI arguments", () => {
   const base = {
-    database: "file:/data/alert-dashboard.db",
+    database:
+      "postgresql://alert-dashboard:secret@alert-dashboard-postgresql:5432/alert_dashboard_db",
     from: "2026-08-30T16:00:00Z",
     to: "2026-08-30T17:00:00Z",
     operator: "operator",

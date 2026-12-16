@@ -1,11 +1,18 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  Secret,
+  Volume,
+} from "cdk8s-plus-31";
 import { Size } from "cdk8s";
 import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import {
   AGENTS_ENDPOINT,
   DELIVERY_ENDPOINT,
@@ -85,20 +92,37 @@ function experimentsEnv(chart: Chart): Record<string, EnvValue> {
   };
 }
 
+const LEGACY_DATA_PATH = "/data";
+const LEGACY_SQLITE_PATH = `${LEGACY_DATA_PATH}/alert-dashboard.db`;
+const LEGACY_TRACES_INDEX_PATH = `${LEGACY_DATA_PATH}/llm-traces-index.db`;
+
 /**
- * The Incidents module's database environment. Hub's own `DATABASE_URL` is
- * its SQLite ledger, so the Incidents URL takes its own name; `DB_USER` and
- * `DB_PASSWORD` stay ahead of it because kubelet expands only earlier
- * variables.
+ * One-shot read-only SQLite -> PostgreSQL cutover importer and parity verifier.
+ * Runs after `prisma-migrate` while the Recreate strategy holds the legacy PVC
+ * quiescent. Exits early once PostgreSQL holds the verified cutover marker.
  */
-function incidentsDatabaseEnv(
-  database: SingleAppDatabase,
-): Record<string, EnvValue> {
-  const { DATABASE_URL: url, ...credentials } = database.env;
-  if (url === undefined) {
-    throw new Error("singleAppDatabase must provide DATABASE_URL");
-  }
-  return { ...credentials, INCIDENTS_DATABASE_URL: url };
+function sqliteImportContainer(
+  hubEnv: Record<string, EnvValue>,
+): FirstPartyInitContainer {
+  return {
+    name: "sqlite-import",
+    image: IMAGE,
+    command: ["/bin/sh", "-c"],
+    args: [
+      "cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts",
+    ],
+    resources: {
+      cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+      memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
+    },
+    securityContext: restrictedContainer(1000),
+    envVariables: {
+      ...hubEnv,
+      LEGACY_SQLITE_PATH: EnvValue.fromValue(LEGACY_SQLITE_PATH),
+      LEGACY_TRACES_INDEX_PATH: EnvValue.fromValue(LEGACY_TRACES_INDEX_PATH),
+      HOME: EnvValue.fromValue("/tmp"),
+    },
+  };
 }
 
 /** Applies the Incidents module's Prisma migrations before Hub starts. */
@@ -141,13 +165,22 @@ function securityMigrateContainer(
   };
 }
 
+export type AlertDashboardDatabases = {
+  readonly hub: SingleAppDatabase;
+  readonly incidents: SingleAppDatabase;
+  readonly security: SingleAppDatabase;
+};
+
 export function createAlertDashboardDeployment(
   chart: Chart,
-  incidentsDatabase: SingleAppDatabase,
-  securityDatabase: SingleAppDatabase,
+  databases: AlertDashboardDatabases,
   agentsEnabled = AGENTS_ACTIVE,
 ) {
-  const incidentsEnv = incidentsDatabaseEnv(incidentsDatabase);
+  const {
+    hub: hubDatabase,
+    incidents: incidentsDatabase,
+    security: securityDatabase,
+  } = databases;
   const web = new FirstPartyWebService(chart, "alert-dashboard-web-service", {
     name: "alert-dashboard",
     port: 7341,
@@ -161,11 +194,6 @@ export function createAlertDashboardDeployment(
       strategy: DeploymentStrategy.recreate(),
       securityContext: { fsGroup: 1000 },
       ...(agentsEnabled ? { automountServiceAccountToken: false } : {}),
-    },
-    data: {
-      id: "alert-dashboard-data",
-      storage: Size.gibibytes(64),
-      path: "/data",
     },
     containers: () => {
       const credentials = onePasswordSecret(
@@ -212,11 +240,12 @@ export function createAlertDashboardDeployment(
             },
             securityContext: restrictedContainer(1000),
             envVariables: {
-              DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
+              ...hubDatabase.env,
               HOME: EnvValue.fromValue("/tmp"),
             },
           },
-          incidentsMigrateContainer(incidentsEnv),
+          sqliteImportContainer(hubDatabase.env),
+          incidentsMigrateContainer(incidentsDatabase.env),
           securityMigrateContainer(securityDatabase.env),
         ],
         server: {
@@ -233,8 +262,8 @@ export function createAlertDashboardDeployment(
           },
           securityContext: restrictedContainer(1000),
           envVariables: {
-            DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
-            ...incidentsEnv,
+            ...hubDatabase.env,
+            ...incidentsDatabase.env,
             ...securityDatabase.env,
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
@@ -361,6 +390,7 @@ export function createAlertDashboardDeployment(
             ports: [tcp(7343)],
           },
           dnsEgressRule(),
+          hubDatabase.egress,
           incidentsDatabase.egress,
           securityDatabase.egress,
           // Grafana, Alertmanager, and the ops series presets proxied from
@@ -432,6 +462,27 @@ export function createAlertDashboardDeployment(
       },
     ],
   });
+  // Retain the legacy SQLite PVC read-only for the one-shot cutover importer
+  // during step 1; step 2 removes the PVC after live parity and Velero backup
+  // verification pass.
+  const legacySqliteVolume = new ZfsNvmeVolume(chart, "alert-dashboard-data", {
+    storage: Size.gibibytes(64),
+  });
+  const sqliteSourceVolume = Volume.fromPersistentVolumeClaim(
+    chart,
+    "alert-dashboard-data-volume",
+    legacySqliteVolume.claim,
+  );
+  const sqliteImport = web.deployment.initContainers.find(
+    (container) => container.name === "sqlite-import",
+  );
+  if (sqliteImport === undefined) {
+    throw new Error(
+      "Expected sqlite-import init container on alert-dashboard Deployment",
+    );
+  }
+  sqliteImport.mount(LEGACY_DATA_PATH, sqliteSourceVolume, { readOnly: true });
+
   if (agentsEnabled || experimentsHubConfig.active) {
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "hub-experiments-ingress-observer-account",

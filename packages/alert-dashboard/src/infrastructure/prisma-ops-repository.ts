@@ -34,7 +34,6 @@ import {
   type CachedFacet,
 } from "#domain/ops-facet-mappers";
 import { prunableSnapshotIds, retentionCutoffNs } from "#domain/ops-retention";
-import type { AsyncMutex } from "#infrastructure/async-mutex";
 import {
   claimDigestRunTransaction,
   markDigestFailedRow,
@@ -70,109 +69,105 @@ function toStoredSnapshot(row: SnapshotRow): StoredOpsSnapshot {
 
 export class PrismaOpsRepository implements OpsRepository {
   readonly #prisma: PrismaClient;
-  readonly #writeMutex: AsyncMutex;
   readonly #facetCache = new Map<FacetKey, CachedFacet>();
   #allFacetsHydrated = false;
 
-  constructor(prisma: PrismaClient, writeMutex: AsyncMutex) {
+  constructor(prisma: PrismaClient) {
     this.#prisma = prisma;
-    this.#writeMutex = writeMutex;
   }
 
   async storeSnapshot(
     input: StoreOpsSnapshotInput,
   ): Promise<StoreOpsSnapshotResult> {
     const facetEntries = extractFacetEntries(input.facets);
-    return this.#writeMutex.runExclusive(async () => {
-      const result = await this.#prisma.$transaction(async (transaction) => {
-        const snapshotId = crypto.randomUUID();
-        await transaction.opsSnapshot.create({
-          data: {
-            id: snapshotId,
-            generatedAtNs: input.generatedAtNs,
-            receivedAtNs: input.receivedAtNs,
-            severity: input.snapshot.severity,
-            payload: input.snapshot,
-          },
-        });
-        for (const [key, value] of facetEntries) {
-          const facetData = {
-            generatedAtNs: input.generatedAtNs,
-            receivedAtNs: input.receivedAtNs,
-            payload: JsonObjectSchema.parse(value),
-          };
-          await transaction.opsFacet.upsert({
-            where: { key },
-            create: { key, ...facetData },
-            update: facetData,
-          });
-        }
-        for (const change of input.changes) {
-          const fields = {
-            kind: change.kind,
-            service: change.service ?? null,
-            title: change.title,
-            occurredAtNs: change.occurredAtNs,
-            severity: change.severity,
-            url: change.url ?? null,
-          };
-          const where = {
-            source_externalId: {
-              source: change.source,
-              externalId: change.externalId,
-            },
-          };
-          const stored = await transaction.changeEvent.findUnique({ where });
-          if (stored === null) {
-            await transaction.changeEvent.create({
-              data: {
-                id: crypto.randomUUID(),
-                source: change.source,
-                externalId: change.externalId,
-                receivedAtNs: input.receivedAtNs,
-                ...fields,
-              },
-            });
-          } else if (!sameChangeFields(stored, fields)) {
-            await transaction.changeEvent.update({ where, data: fields });
-          }
-        }
-        const cutoffNs = retentionCutoffNs(
-          input.receivedAtNs,
-          input.retentionDays,
-        );
-        await transaction.changeEvent.deleteMany({
-          where: { occurredAtNs: { lt: cutoffNs } },
-        });
-        const rows = await transaction.opsSnapshot.findMany({
-          select: { id: true, generatedAtNs: true },
-        });
-        const prunable = prunableSnapshotIds(
-          rows,
-          input.receivedAtNs,
-          input.retentionDays,
-        );
-        const deleted =
-          prunable.length === 0
-            ? { count: 0 }
-            : await transaction.opsSnapshot.deleteMany({
-                where: { id: { in: prunable } },
-              });
-        return {
-          snapshotId,
-          changesUpserted: input.changes.length,
-          pruned: deleted.count,
-        };
-      });
-      for (const [key, value] of facetEntries) {
-        this.#facetCache.set(key, {
+    const result = await this.#prisma.$transaction(async (transaction) => {
+      const snapshotId = crypto.randomUUID();
+      await transaction.opsSnapshot.create({
+        data: {
+          id: snapshotId,
           generatedAtNs: input.generatedAtNs,
           receivedAtNs: input.receivedAtNs,
-          data: value,
+          severity: input.snapshot.severity,
+          payload: input.snapshot,
+        },
+      });
+      for (const [key, value] of facetEntries) {
+        const facetData = {
+          generatedAtNs: input.generatedAtNs,
+          receivedAtNs: input.receivedAtNs,
+          payload: JsonObjectSchema.parse(value),
+        };
+        await transaction.opsFacet.upsert({
+          where: { key },
+          create: { key, ...facetData },
+          update: facetData,
         });
       }
-      return result;
+      for (const change of input.changes) {
+        const fields = {
+          kind: change.kind,
+          service: change.service ?? null,
+          title: change.title,
+          occurredAtNs: change.occurredAtNs,
+          severity: change.severity,
+          url: change.url ?? null,
+        };
+        const where = {
+          source_externalId: {
+            source: change.source,
+            externalId: change.externalId,
+          },
+        };
+        const stored = await transaction.changeEvent.findUnique({ where });
+        if (stored === null) {
+          await transaction.changeEvent.create({
+            data: {
+              id: crypto.randomUUID(),
+              source: change.source,
+              externalId: change.externalId,
+              receivedAtNs: input.receivedAtNs,
+              ...fields,
+            },
+          });
+        } else if (!sameChangeFields(stored, fields)) {
+          await transaction.changeEvent.update({ where, data: fields });
+        }
+      }
+      const cutoffNs = retentionCutoffNs(
+        input.receivedAtNs,
+        input.retentionDays,
+      );
+      await transaction.changeEvent.deleteMany({
+        where: { occurredAtNs: { lt: cutoffNs } },
+      });
+      const rows = await transaction.opsSnapshot.findMany({
+        select: { id: true, generatedAtNs: true },
+      });
+      const prunable = prunableSnapshotIds(
+        rows,
+        input.receivedAtNs,
+        input.retentionDays,
+      );
+      const deleted =
+        prunable.length === 0
+          ? { count: 0 }
+          : await transaction.opsSnapshot.deleteMany({
+              where: { id: { in: prunable } },
+            });
+      return {
+        snapshotId,
+        changesUpserted: input.changes.length,
+        pruned: deleted.count,
+      };
     });
+    for (const [key, value] of facetEntries) {
+      this.#facetCache.set(key, {
+        generatedAtNs: input.generatedAtNs,
+        receivedAtNs: input.receivedAtNs,
+        data: value,
+      });
+    }
+    return result;
   }
 
   async latestSnapshot(): Promise<StoredOpsSnapshot | null> {
@@ -370,13 +365,11 @@ export class PrismaOpsRepository implements OpsRepository {
       lastSeenAtNs: record.lastSeenAtNs,
       seenSignalIds: [...record.seenSignalIds],
     };
-    await this.#writeMutex.runExclusive(() =>
-      this.#prisma.viewerCursor.upsert({
-        where: { consumer: record.consumer },
-        create: { consumer: record.consumer, ...data },
-        update: data,
-      }),
-    );
+    await this.#prisma.viewerCursor.upsert({
+      where: { consumer: record.consumer },
+      create: { consumer: record.consumer, ...data },
+      update: data,
+    });
   }
 
   async claimDigestRun(
@@ -384,10 +377,8 @@ export class PrismaOpsRepository implements OpsRepository {
     nowNs: bigint,
     staleBeforeNs: bigint,
   ): Promise<DigestClaim> {
-    return this.#writeMutex.runExclusive(() =>
-      this.#prisma.$transaction((transaction) =>
-        claimDigestRunTransaction(transaction, key, nowNs, staleBeforeNs),
-      ),
+    return this.#prisma.$transaction((transaction) =>
+      claimDigestRunTransaction(transaction, key, nowNs, staleBeforeNs),
     );
   }
 
@@ -395,9 +386,7 @@ export class PrismaOpsRepository implements OpsRepository {
     key: DigestRunKey,
     input: { sentAtNs: bigint; subject: string } & DigestArchiveFields,
   ): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      markDigestSentRow(this.#prisma, key, input),
-    );
+    await markDigestSentRow(this.#prisma, key, input);
   }
 
   async markDigestSkipped(
@@ -407,15 +396,11 @@ export class PrismaOpsRepository implements OpsRepository {
       subject: string;
     } & Required<DigestArchiveFields>,
   ): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      markDigestSkippedRow(this.#prisma, key, input),
-    );
+    await markDigestSkippedRow(this.#prisma, key, input);
   }
 
   async markDigestFailed(key: DigestRunKey, error: string): Promise<void> {
-    await this.#writeMutex.runExclusive(() =>
-      markDigestFailedRow(this.#prisma, key, error),
-    );
+    await markDigestFailedRow(this.#prisma, key, error);
   }
 
   async previousCompletedDailyDigest(

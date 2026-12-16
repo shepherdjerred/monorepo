@@ -5,16 +5,25 @@
     {
       "runner": "vitest",
       "args": ["src"]
+    },
+    {
+      "runner": "vitest",
+      "name": "postgres-integration",
+      "tier": "extended",
+      "args": [
+        "integration/postgres.integration.test.ts",
+        "integration/sqlite-import.integration.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
     }
   ],
   "excludedSuites": [
     {
       "path": "e2e",
       "reason": "Playwright suite; runs in the browser E2E lane (ci/scripts/selection/playwright-targets.ts), not in Vitest reporting."
-    },
-    {
-      "path": "integration/sqlite.integration.test.ts",
-      "reason": "Runs in its own pipeline step (test:sqlite) against a real SQLite database file."
     }
   ]
 }

@@ -95,7 +95,10 @@ const PersistentVolumeClaimSchema = z.object({
 });
 
 const DATA_PATH = "/data";
-const DATABASE_URL = "file:/data/alert-dashboard.db";
+const HUB_DATABASE_URL = buildPostgresUrlExpr(
+  "alert-dashboard-postgresql:5432",
+  "alert_dashboard_db",
+);
 const MAIL_API_URL = "http://mail.mail.svc.cluster.local:7371";
 
 function synthesizeDeployment(): z.infer<typeof DeploymentSchema> {
@@ -117,10 +120,16 @@ function synthesizeManifestsWithAgents(agentsEnabled: boolean) {
     namespace: "alert-dashboard",
     disableResourceNameHashes: true,
   });
+  const hubDatabase = singleAppDatabase(chart, {
+    app: "alert-dashboard",
+    provision: true,
+    userFlags: [PostgresqlSpecUsers.CREATEDB],
+  });
   const incidentsDatabase = singleAppDatabase(chart, {
     app: "incidents",
     provision: true,
     userFlags: [PostgresqlSpecUsers.CREATEDB],
+    envPrefix: "INCIDENTS_",
   });
   const securityDatabase = singleAppDatabase(chart, {
     app: "security",
@@ -130,8 +139,11 @@ function synthesizeManifestsWithAgents(agentsEnabled: boolean) {
   });
   createAlertDashboardDeployment(
     chart,
-    incidentsDatabase,
-    securityDatabase,
+    {
+      hub: hubDatabase,
+      incidents: incidentsDatabase,
+      security: securityDatabase,
+    },
     agentsEnabled,
   );
   const manifests = chart.toJson();
@@ -288,6 +300,89 @@ function synthesizePersistentVolumeClaim(): z.infer<
   return claim;
 }
 
+function expectHubDatabaseEnv(
+  container: z.infer<typeof ContainerSchema> | undefined,
+): void {
+  const hubCredentials =
+    "alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do";
+  const env = container?.env ?? [];
+  const names = env.map((entry) => entry.name);
+  expect(names.indexOf("DB_USER")).toBeGreaterThanOrEqual(0);
+  expect(names.indexOf("DB_USER")).toBeLessThan(names.indexOf("DATABASE_URL"));
+  expect(names.indexOf("DB_PASSWORD")).toBeLessThan(
+    names.indexOf("DATABASE_URL"),
+  );
+  expect(env.find((entry) => entry.name === "DATABASE_URL")?.value).toBe(
+    HUB_DATABASE_URL,
+  );
+  for (const key of ["DB_USER", "DB_PASSWORD"]) {
+    const ref = env.find((entry) => entry.name === key)?.valueFrom
+      ?.secretKeyRef;
+    expect(ref).toMatchObject({ name: hubCredentials });
+    expect(ref?.optional).not.toBe(true);
+  }
+}
+
+test("retains the legacy SQLite PVC read-only on sqlite-import and connects Hub to its own PostgreSQL cluster", () => {
+  const podSpec = synthesizeDeployment().spec.template.spec;
+  const dataVolume = podSpec.volumes.find(
+    (volume) =>
+      volume.persistentVolumeClaim?.claimName === "alert-dashboard-data",
+  );
+  expect(dataVolume?.persistentVolumeClaim?.claimName).toBe(
+    "alert-dashboard-data",
+  );
+  expect(podSpec.initContainers.map((container) => container.name)).toEqual([
+    "prisma-migrate",
+    "sqlite-import",
+    "incidents-prisma-migrate",
+    "security-prisma-migrate",
+  ]);
+
+  const prismaMigrate = podSpec.initContainers.find(
+    (container) => container.name === "prisma-migrate",
+  );
+  const sqliteImport = podSpec.initContainers.find(
+    (container) => container.name === "sqlite-import",
+  );
+  const server = podSpec.containers.find(
+    (container) => container.name === "alert-dashboard",
+  );
+
+  // Only sqlite-import mounts the legacy SQLite PVC, and strictly read-only.
+  expect(sqliteImport?.volumeMounts).toContainEqual({
+    name: dataVolume?.name,
+    mountPath: DATA_PATH,
+    readOnly: true,
+  });
+  expect(
+    prismaMigrate?.volumeMounts.some((mount) => mount.mountPath === DATA_PATH),
+  ).toBe(false);
+  expect(
+    server?.volumeMounts.some((mount) => mount.mountPath === DATA_PATH),
+  ).toBe(false);
+
+  expectHubDatabaseEnv(prismaMigrate);
+  expectHubDatabaseEnv(sqliteImport);
+  expectHubDatabaseEnv(server);
+
+  expect(prismaMigrate?.args).toEqual([
+    "cd /app/packages/alert-dashboard && bunx --no-install prisma migrate deploy",
+  ]);
+  expect(sqliteImport?.args).toEqual([
+    "cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts",
+  ]);
+  expect(
+    sqliteImport?.env?.find((entry) => entry.name === "LEGACY_SQLITE_PATH")
+      ?.value,
+  ).toBe("/data/alert-dashboard.db");
+  expect(
+    sqliteImport?.env?.find(
+      (entry) => entry.name === "LEGACY_TRACES_INDEX_PATH",
+    )?.value,
+  ).toBe("/data/llm-traces-index.db");
+});
+
 describe("Alert Dashboard deployment", () => {
   test("reserves enough ZFS quota for the ledger and retained snapshots", () => {
     expect(
@@ -295,48 +390,10 @@ describe("Alert Dashboard deployment", () => {
     ).toBe("64Gi");
   });
 
-  test("opens the SQLite ledger on the persistent data volume in every container that touches it", () => {
-    const podSpec = synthesizeDeployment().spec.template.spec;
-    const dataVolume = podSpec.volumes.find(
-      (volume) =>
-        volume.persistentVolumeClaim?.claimName === "alert-dashboard-data",
-    );
-    expect(dataVolume?.persistentVolumeClaim?.claimName).toBe(
-      "alert-dashboard-data",
-    );
-
-    const ledgerContainers = [
-      ...podSpec.initContainers.filter(
-        (container) =>
-          container.name !== "incidents-prisma-migrate" &&
-          container.name !== "security-prisma-migrate",
-      ),
-      ...podSpec.containers,
-    ];
-    expect(ledgerContainers.map((container) => container.name)).toEqual([
-      "prisma-migrate",
-      "alert-dashboard",
-    ]);
-
-    for (const container of ledgerContainers) {
-      const dataMount = container.volumeMounts.find(
-        (mount) => mount.mountPath === DATA_PATH,
-      );
-      expect(dataMount?.name).toBe(dataVolume?.name);
-      expect(
-        container.env?.find((entry) => entry.name === "DATABASE_URL")?.value,
-      ).toBe(DATABASE_URL);
-    }
-
-    expect(podSpec.initContainers.at(0)?.args).toEqual([
-      "cd /app/packages/alert-dashboard && bunx --no-install prisma migrate deploy",
-    ]);
-  });
-
   test("keeps the main-branch container hardening on every container", () => {
     const podSpec = synthesizeDeployment().spec.template.spec;
     const allContainers = [...podSpec.initContainers, ...podSpec.containers];
-    expect(allContainers).toHaveLength(4);
+    expect(allContainers).toHaveLength(5);
 
     for (const container of allContainers) {
       expect(container.securityContext).toMatchObject({
@@ -352,7 +409,7 @@ describe("Alert Dashboard deployment", () => {
     }
   });
 
-  test("migrates and connects Incidents to its own PostgreSQL without touching Hub's SQLite URL", () => {
+  test("migrates and connects Incidents to its own PostgreSQL without colliding with Hub's PostgreSQL env", () => {
     const podSpec = synthesizeDeployment().spec.template.spec;
     const migrate = podSpec.initContainers.find(
       (container) => container.name === "incidents-prisma-migrate",
@@ -362,6 +419,7 @@ describe("Alert Dashboard deployment", () => {
     );
     expect(podSpec.initContainers.map((container) => container.name)).toEqual([
       "prisma-migrate",
+      "sqlite-import",
       "incidents-prisma-migrate",
       "security-prisma-migrate",
     ]);
@@ -373,18 +431,24 @@ describe("Alert Dashboard deployment", () => {
     for (const container of [migrate, server]) {
       const env = container?.env ?? [];
       const names = env.map((entry) => entry.name);
-      // kubelet expands `$(DB_USER)` only from variables declared earlier.
-      expect(names.indexOf("DB_USER")).toBeLessThan(
+      // kubelet expands `$(INCIDENTS_DB_USER)` only from variables declared earlier.
+      expect(names.indexOf("INCIDENTS_DB_USER")).toBeLessThan(
         names.indexOf("INCIDENTS_DATABASE_URL"),
       );
-      expect(names.indexOf("DB_PASSWORD")).toBeLessThan(
+      expect(names.indexOf("INCIDENTS_DB_PASSWORD")).toBeLessThan(
         names.indexOf("INCIDENTS_DATABASE_URL"),
       );
-      expect(names.indexOf("DB_USER")).toBeGreaterThanOrEqual(0);
+      expect(names.indexOf("INCIDENTS_DB_USER")).toBeGreaterThanOrEqual(0);
       expect(
         env.find((entry) => entry.name === "INCIDENTS_DATABASE_URL")?.value,
-      ).toBe(buildPostgresUrlExpr("incidents-postgresql:5432", "incidents_db"));
-      for (const key of ["DB_USER", "DB_PASSWORD"]) {
+      ).toBe(
+        buildPostgresUrlExpr(
+          "incidents-postgresql:5432",
+          "incidents_db",
+          "INCIDENTS_",
+        ),
+      );
+      for (const key of ["INCIDENTS_DB_USER", "INCIDENTS_DB_PASSWORD"]) {
         const ref = env.find((entry) => entry.name === key)?.valueFrom
           ?.secretKeyRef;
         expect(ref).toMatchObject({ name: credentials });
@@ -393,10 +457,11 @@ describe("Alert Dashboard deployment", () => {
     }
     expect(
       server?.env?.find((entry) => entry.name === "DATABASE_URL")?.value,
-    ).toBe(DATABASE_URL);
+    ).toBe(HUB_DATABASE_URL);
     expect(migrate?.env?.some((entry) => entry.name === "DATABASE_URL")).toBe(
       false,
     );
+    expect(migrate?.env?.some((entry) => entry.name === "DB_USER")).toBe(false);
   });
 
   test("uses the outbound mail broker HTTP API for email delivery", () => {
@@ -543,7 +608,7 @@ function expectSecurityDatabaseEnv(
   }
 }
 
-test("migrates and connects Security to its own PostgreSQL without colliding with Incidents or Hub's SQLite URL", () => {
+test("migrates and connects Security to its own PostgreSQL without colliding with Hub or Incidents PostgreSQL env", () => {
   const podSpec = synthesizeDeployment().spec.template.spec;
   const migrate = podSpec.initContainers.find(
     (container) => container.name === "security-prisma-migrate",
@@ -565,11 +630,20 @@ test("migrates and connects Security to its own PostgreSQL without colliding wit
   const serverEnv = new Map(
     (server.env ?? []).map((entry) => [entry.name, entry]),
   );
-  expect(serverEnv.get("DATABASE_URL")?.value).toBe(DATABASE_URL);
-  expect(serverEnv.get("INCIDENTS_DATABASE_URL")?.value).toBe(
-    buildPostgresUrlExpr("incidents-postgresql:5432", "incidents_db"),
-  );
+  expect(serverEnv.get("DATABASE_URL")?.value).toBe(HUB_DATABASE_URL);
   expect(serverEnv.get("DB_USER")?.valueFrom?.secretKeyRef).toMatchObject({
+    name: "alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do",
+  });
+  expect(serverEnv.get("INCIDENTS_DATABASE_URL")?.value).toBe(
+    buildPostgresUrlExpr(
+      "incidents-postgresql:5432",
+      "incidents_db",
+      "INCIDENTS_",
+    ),
+  );
+  expect(
+    serverEnv.get("INCIDENTS_DB_USER")?.valueFrom?.secretKeyRef,
+  ).toMatchObject({
     name: "incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do",
   });
 
@@ -579,6 +653,8 @@ test("migrates and connects Security to its own PostgreSQL without colliding wit
   for (const forbidden of [
     "DATABASE_URL",
     "INCIDENTS_DATABASE_URL",
+    "INCIDENTS_DB_USER",
+    "INCIDENTS_DB_PASSWORD",
     "DB_USER",
     "DB_PASSWORD",
   ]) {

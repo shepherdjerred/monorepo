@@ -337,19 +337,6 @@ function entries(
  * without changing this file in review.
  */
 export const ALLOWLIST: readonly AllowlistEntry[] = [
-  // Hub: Prisma on SQLite; TanStack Router, tRPC and Hono are already in.
-  ...entries(
-    "hub",
-    "banned",
-    ["@prisma/adapter-libsql"],
-    "Prisma on SQLite until Hub's PostgreSQL move",
-  ),
-  ...entries(
-    "hub",
-    "missing",
-    ["@prisma/adapter-pg"],
-    "Prisma on SQLite until Hub's PostgreSQL move",
-  ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.
@@ -362,6 +349,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "hand-rolled router until Feeds' router PR",
   ),
   ...entries("feeds", "missing", TRPC, API),
-  // Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // Hub, Artifacts, Go link, Charts, and CI cache are on the standard stack:
   // nothing left to allowlist for them.
 ];

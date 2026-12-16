@@ -130,12 +130,12 @@ const commands: Record<string, SmokeCommand> = {
   "alert-dashboard": {
     command: [
       "set -eu",
-      // Kept as separate commands: `set -e` ignores a failing non-final
-      // command in an AND-OR list, so chaining these with `&&` would swallow a
-      // migrate failure. The server deliberately stays in the package directory
-      // so Bun resolves the isolated-linker dependency tree for this workspace.
+      // The server deliberately stays in the package directory so Bun resolves
+      // the isolated-linker dependency tree for this workspace. Like delivery,
+      // golink, tracker, artifacts, and agents, the smoke boots without a live
+      // Postgres instance (the Dockerfile already verified `prisma --version`
+      // as uid 1000) and probes the built UI, stylesheet, and font assets.
       "cd /app/packages/alert-dashboard",
-      "bunx prisma migrate deploy",
       "bun src/server/index.ts >/tmp/alert-dashboard-smoke.log 2>&1 &",
       "pid=$!",
       "trap 'if kill -0 $pid; then kill $pid; if wait $pid; then :; else cleanup_status=$?; [ $cleanup_status -eq 143 ] || exit $cleanup_status; fi; fi' EXIT",
@@ -154,10 +154,10 @@ const commands: Record<string, SmokeCommand> = {
       ALERTMANAGER_URL: "http://127.0.0.1:19093",
       ALERT_DASHBOARD_WEBHOOK_TOKEN:
         "smoke-test-token-with-at-least-32-characters",
-      DATABASE_URL: "file:/tmp/alert-dashboard-smoke.db",
-      // The traces index defaults to the production volume (/data), which the
-      // image does not have; keep it beside the smoke database.
-      TRACES_INDEX_DB_PATH: "/tmp/alert-dashboard-smoke-traces.db",
+      // Required at boot; nothing listens there, and Hub serves its UI while
+      // /readyz reports the unreachable PostgreSQL instances.
+      DATABASE_URL:
+        "postgresql://smoke:smoke@127.0.0.1:15470/alert_dashboard_db",
       FEATURE_FLAGS_MODE: "disabled",
       GRAFANA_API_KEY: "smoke-viewer-token",
       GRAFANA_URL: "http://127.0.0.1:13000",

@@ -7,7 +7,8 @@ import { MailClient } from "#infrastructure/mail-client";
 const base = {
   ALERTMANAGER_URL: "http://alertmanager.monitoring.svc:9093",
   ALERT_DASHBOARD_WEBHOOK_TOKEN: "a".repeat(32),
-  DATABASE_URL: "file:./data/alert-dashboard-test.db",
+  DATABASE_URL:
+    "postgresql://alert-dashboard:secret@alert-dashboard-postgresql:5432/alert_dashboard_db",
   GRAFANA_API_KEY: "viewer-token",
   GRAFANA_URL: "http://grafana.monitoring.svc:3000",
   INCIDENTS_DATABASE_URL:
@@ -39,6 +40,14 @@ describe("environment boundary", () => {
     expect(() => readConfig({ ...base, OPS_INGEST_TOKEN: "short" })).toThrow();
     const { PROMETHEUS_URL: _url, ...withoutPrometheus } = base;
     expect(() => readConfig(withoutPrometheus)).toThrow();
+  });
+
+  test("requires a PostgreSQL URL for Hub's primary database", () => {
+    const { DATABASE_URL: _url, ...withoutDb } = base;
+    expect(() => readConfig(withoutDb)).toThrow(/DATABASE_URL/u);
+    expect(() =>
+      readConfig({ ...base, DATABASE_URL: "file:./data/alert-dashboard.db" }),
+    ).toThrow(/postgres/u);
   });
 
   test("requires a PostgreSQL URL for the incidents database", () => {
@@ -166,10 +175,9 @@ describe("environment boundary", () => {
 });
 
 describe("module and proxy environment settings", () => {
-  test("supplies LLM trace index defaults and requires all four S3 settings together", () => {
+  test("supplies LLM archive defaults and requires all four S3 settings together", () => {
     const defaults = readConfig(base);
     expect(defaults.TEMPO_URL).toBeUndefined();
-    expect(defaults.TRACES_INDEX_DB_PATH).toBe("/data/llm-traces-index.db");
     expect(defaults.LLM_ARCHIVE_S3_PREFIX).toBe("llm");
     expect(defaults.LLM_ARCHIVE_S3_BUCKET).toBeUndefined();
     expect(defaults.S3_ENDPOINT).toBeUndefined();
@@ -192,7 +200,6 @@ describe("module and proxy environment settings", () => {
     const full = readConfig({
       ...base,
       TEMPO_URL: "http://tempo.tempo.svc:3200",
-      TRACES_INDEX_DB_PATH: "/tmp/traces.db",
       LLM_ARCHIVE_S3_BUCKET: "llm-archive",
       LLM_ARCHIVE_S3_PREFIX: "prod-llm",
       S3_ENDPOINT: "http://seaweedfs-s3.seaweedfs.svc:8333",
@@ -200,7 +207,6 @@ describe("module and proxy environment settings", () => {
       AWS_SECRET_ACCESS_KEY: "secret-key",
     });
     expect(full.TEMPO_URL).toBe("http://tempo.tempo.svc:3200");
-    expect(full.TRACES_INDEX_DB_PATH).toBe("/tmp/traces.db");
     expect(full.LLM_ARCHIVE_S3_BUCKET).toBe("llm-archive");
     expect(full.LLM_ARCHIVE_S3_PREFIX).toBe("prod-llm");
     expect(full.S3_ENDPOINT).toBe("http://seaweedfs-s3.seaweedfs.svc:8333");
