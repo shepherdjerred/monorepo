@@ -113,7 +113,7 @@ export function MonthCalendar({
       <div className="calendar-header">
         <button
           type="button"
-          className="icon-button"
+          className="tracker-icon-btn"
           aria-label="Previous month"
           onClick={() => {
             setFocused(addMonths(focused, -1));
@@ -126,7 +126,7 @@ export function MonthCalendar({
         </h3>
         <button
           type="button"
-          className="icon-button"
+          className="tracker-icon-btn"
           aria-label="Next month"
           onClick={() => {
             setFocused(addMonths(focused, 1));

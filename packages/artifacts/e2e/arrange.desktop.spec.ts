@@ -104,7 +104,9 @@ test.describe("arranging", () => {
     await expect(rings).toHaveCount(1);
     const second = await centre(page, b);
     await page.keyboard.down("Shift");
-    await page.mouse.click(second.x, second.y);
+    // Click the visible left region of frame 2 so the floating comments panel
+    // beside the 48px Option A rail never intercepts the pointer.
+    await page.mouse.click(second.box.x + 120, second.y);
     await page.keyboard.up("Shift");
     await expect(rings).toHaveCount(2);
     // A click on empty canvas clears.

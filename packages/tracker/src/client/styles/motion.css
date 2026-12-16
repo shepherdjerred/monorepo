@@ -57,9 +57,10 @@
   border: 1px dashed color-mix(in srgb, var(--ui-accent) 60%, var(--ui-line));
   background: color-mix(in srgb, var(--ui-accent) 4%, transparent);
   box-shadow: none;
-}
-.board-card[data-dragging] > * {
-  opacity: 0;
+
+  & > * {
+    opacity: 0;
+  }
 }
 .lifted-card {
   margin: 0;
@@ -111,8 +112,10 @@
   animation: none;
   mix-blend-mode: normal;
 }
-:root[data-theme-reveal] * {
-  view-transition-name: none !important;
+@layer ui.app {
+  :root[data-theme-reveal] * {
+    view-transition-name: none !important;
+  }
 }
 
 /* A surface on its way out takes no clicks; they reach what is beneath. */
@@ -124,8 +127,10 @@
 }
 
 /* Calendar hover paint and progress ring fill. */
-.calendar-grid td {
-  transition: background-color var(--dur-1) var(--ease-out);
+.calendar-grid {
+  & td {
+    transition: background-color var(--dur-1) var(--ease-out);
+  }
 }
 @property --value {
   syntax: "<number>";

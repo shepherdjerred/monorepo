@@ -1,5 +1,6 @@
 import { KeyboardIcon, SearchIcon, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
+import { z } from "zod";
 import {
   CommandPalette,
   type CommandPaletteStore,
@@ -73,6 +74,99 @@ export type ConsoleCommandPaletteProps<Context = undefined> = {
   readonly debounceMs?: number;
   readonly minQueryLength?: number;
 };
+
+const PlatformIconKeySchema = z.enum([
+  "activity",
+  "alert-octagon",
+  "bar-chart-3",
+  "beaker",
+  "bell-ring",
+  "bot",
+  "chart-line",
+  "clapperboard",
+  "cpu",
+  "flag",
+  "flask-conical",
+  "git-branch",
+  "hammer",
+  "hard-drive",
+  "house",
+  "layout-grid",
+  "link",
+  "list-todo",
+  "mail",
+  "notebook-pen",
+  "package",
+  "presentation",
+  "refresh-cw",
+  "rocket",
+  "rss",
+  "shield",
+  "workflow",
+] as const satisfies readonly PlatformIconKey[]);
+
+const FederatedRowSchema = z.object({
+  id: z.string(),
+  category: z.string(),
+  label: z.string(),
+  detail: z.string().optional(),
+  description: z.string().optional(),
+  href: z.url(),
+  icon: z.string().optional(),
+});
+
+const FederatedPayloadSchema = z.object({
+  results: z.array(FederatedRowSchema),
+});
+
+function toPlatformIconKey(
+  value: string | undefined,
+): PlatformIconKey | undefined {
+  if (value === undefined) return undefined;
+  const parsed = PlatformIconKeySchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * Built-in cross-origin Hub federated search loader for consoles that do not
+ * import `@shepherdjerred/console-client`. Uses `credentials: "omit"`.
+ */
+export function createPlatformSearchFetcher(
+  surfaces: PlatformSurfaces = DEFAULT_PLATFORM_SURFACES,
+): FederatedSearchFetcher {
+  const hubHost = (
+    surfaces.operatorConsoles.find((entry) => entry.id === "hub")?.host ??
+    "https://hub.tailnet-1a49.ts.net"
+  ).replace(/\/+$/u, "");
+  return async (query, signal) => {
+    const trimmed = query.trim();
+    if (trimmed === "") return [];
+    const target = new URL("/api/v1/search", `${hubHost}/`);
+    target.searchParams.set("q", trimmed);
+    const res = await globalThis.fetch(target.toString(), {
+      method: "GET",
+      credentials: "omit",
+      headers: { accept: "application/json" },
+      signal,
+    });
+    if (!res.ok) throw new Error(`Hub search HTTP ${String(res.status)}`);
+    const parsed = FederatedPayloadSchema.parse(await res.json());
+    return parsed.results.map((item): FederatedSearchResult => {
+      const icon = toPlatformIconKey(item.icon);
+      return {
+        id: item.id,
+        category: item.category,
+        label: item.label,
+        href: item.href,
+        ...(item.detail === undefined ? {} : { detail: item.detail }),
+        ...(item.description === undefined
+          ? {}
+          : { description: item.description }),
+        ...(icon === undefined ? {} : { icon }),
+      };
+    });
+  };
+}
 
 function defaultNavigate(href: string): void {
   if ("location" in globalThis) globalThis.location.assign(href);

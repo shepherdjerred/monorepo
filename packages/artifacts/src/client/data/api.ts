@@ -1,14 +1,16 @@
-import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  createConsoleQueryClient,
+  createConsoleTRPCClient,
+} from "@shepherdjerred/console-client";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@shepherdjerred/artifacts/contract";
 
-export const api = createTRPCClient<AppRouter>({
-  links: [httpBatchLink({ url: `${location.origin}/trpc` })],
+export const api = createConsoleTRPCClient<AppRouter>({
+  url: `${"location" in globalThis ? globalThis.location.origin : ""}/trpc`,
 });
 
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5000, retry: 1 } },
+export const queryClient = createConsoleQueryClient({
+  queries: { staleTime: 5000, retry: 1 },
 });
 
 type Output = inferRouterOutputs<AppRouter>;

@@ -1,16 +1,15 @@
 import {
-  CommandPalette,
-  CommandPaletteCommands,
+  ConsoleCommandPalette,
   createCommandPaletteStore,
+  type FederatedSearchResult,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { hubFederatedSearch } from "@shepherdjerred/console-client";
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useRouter } from "@tanstack/react-router";
+import { useCallback, useMemo } from "react";
 import type { ProjectSummary } from "#shared/contract.ts";
-import {
-  buildStaticSections,
-  loadIssueSections,
-  type PaletteContext,
-} from "./palette-model.ts";
+import { buildStaticSections, type PaletteContext } from "./palette-model.ts";
 import {
   themeStore as defaultThemeStore,
   useThemePreference,
@@ -35,32 +34,105 @@ export function ErrorsPalette({
   const router = useRouter();
   const client = useTRPCClient();
   const preference = useThemePreference(store);
-  const context: PaletteContext = {
-    navigate: (to) => {
-      void router.navigate({ href: to });
+
+  const onNavigate = useCallback(
+    (href: string): void => {
+      if (href.startsWith("/")) {
+        void router.navigate({ href });
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
     },
-    theme: store,
-  };
+    [router],
+  );
+
+  const context = useMemo<PaletteContext>(
+    () => ({ navigate: onNavigate, theme: store }),
+    [onNavigate, store],
+  );
+
+  const localSections = useMemo(
+    () =>
+      buildStaticSections(projects, preference, store)
+        .filter((section) => section.heading !== "Consoles")
+        .map((section) => ({
+          heading: section.heading,
+          items: section.items.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            ...(item.detail === undefined ? {} : { detail: item.detail }),
+            ...(item.description === undefined
+              ? {}
+              : { description: item.description }),
+            ...(item.keywords === undefined ? {} : { keywords: item.keywords }),
+            ...(item.hint === undefined ? {} : { hint: item.hint }),
+            ...(item.href === undefined ? {} : { href: item.href }),
+            ...(item.stay === undefined ? {} : { stay: item.stay }),
+            ...(item.checked === undefined ? {} : { checked: item.checked }),
+            run: (ctx: PaletteContext | undefined) => {
+              item.run?.(ctx ?? context);
+            },
+          })),
+        })),
+    [context, projects, preference, store],
+  );
+
+  const fetchSearch = useCallback(
+    async (
+      query: string,
+      signal: AbortSignal,
+    ): Promise<readonly FederatedSearchResult[]> => {
+      const trimmed = query.trim();
+      const [issuesResult, hubResult] = await Promise.allSettled([
+        client.issues.list.query(
+          { q: trimmed, tab: "all", limit: 8 },
+          { signal },
+        ),
+        hubFederatedSearch(trimmed, signal),
+      ]);
+      const localItems: FederatedSearchResult[] =
+        issuesResult.status === "fulfilled"
+          ? issuesResult.value.items.map((issue) => ({
+              id: `error-issue:${issue.id}`,
+              category: "Matching issues",
+              label:
+                issue.value.length > 0
+                  ? `${issue.type}: ${issue.value}`
+                  : issue.type,
+              detail: issue.projectSlug,
+              href: `/issues/${encodeURIComponent(issue.id)}`,
+              icon: "alert-octagon",
+            }))
+          : [];
+      const hubItems: readonly FederatedSearchResult[] =
+        hubResult.status === "fulfilled"
+          ? hubResult.value.filter((item) => item.category !== "Errors")
+          : [];
+      if (
+        issuesResult.status === "rejected" &&
+        hubResult.status === "rejected"
+      ) {
+        throw issuesResult.reason;
+      }
+      return [...localItems, ...hubItems];
+    },
+    [client],
+  );
+
   return (
-    <CommandPalette store={paletteStore} label={PALETTE_LABEL}>
-      <CommandPaletteCommands
-        store={paletteStore}
-        label={PALETTE_LABEL}
-        placeholder="Jump to project, search issues, or run a command…"
-        context={context}
-        sections={buildStaticSections(projects, preference, store)}
-        minQueryLength={MIN_ISSUE_QUERY}
-        searchingText="Searching issues…"
-        errorText="Issue search unavailable."
-        loadSections={(query, signal) =>
-          loadIssueSections(
-            (input, abort) =>
-              client.issues.list.query(input, { signal: abort }),
-            query,
-            signal,
-          )
-        }
-      />
-    </CommandPalette>
+    <ConsoleCommandPalette<PaletteContext>
+      store={paletteStore}
+      currentAppId="errors"
+      surfaces={PLATFORM_SURFACES}
+      theme={store}
+      context={context}
+      localSections={localSections}
+      fetchSearch={fetchSearch}
+      onNavigate={onNavigate}
+      label={PALETTE_LABEL}
+      placeholder="Jump to project, search issues, or switch consoles…"
+      minQueryLength={MIN_ISSUE_QUERY}
+    />
   );
 }

@@ -2,6 +2,7 @@ import {
   APP_HOSTS,
   type PlatformIconKey,
 } from "@shepherdjerred/ops-model/tool-links.ts";
+import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 const PLATFORM_ICON_KEYS = [
@@ -211,4 +212,155 @@ export async function fetchHubRailStatus(
   } catch {
     return {};
   }
+}
+
+export type NormalizedRailStatusEntry = {
+  readonly tone: HubRailStatusEntry["tone"];
+  readonly count?: number;
+  readonly label?: string;
+};
+
+export type NormalizedRailStatusMap = Readonly<
+  Record<string, NormalizedRailStatusEntry | undefined>
+>;
+
+/**
+ * Strips `undefined` optional fields so Zod-parsed rail status entries satisfy
+ * `exactOptionalPropertyTypes` on `ConsoleShell["railStatus"]`.
+ */
+export function toRailStatusMap(
+  raw: HubRailStatusMap | undefined,
+): NormalizedRailStatusMap | undefined {
+  if (raw === undefined) return undefined;
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, entry]) => [
+      key,
+      {
+        tone: entry.tone,
+        ...(entry.count === undefined ? {} : { count: entry.count }),
+        ...(entry.label === undefined ? {} : { label: entry.label }),
+      },
+    ]),
+  );
+}
+
+/**
+ * Adapter returning a `ConsoleCommandPalette["fetchSearch"]` loader backed by
+ * Hub's read-only cross-origin `/api/v1/search` endpoint.
+ */
+export function createHubSearchFetcher(
+  options: Omit<HubSearchOptions, "signal"> = {},
+): (
+  query: string,
+  signal: AbortSignal,
+) => Promise<
+  readonly {
+    readonly id: string;
+    readonly category: string;
+    readonly label: string;
+    readonly detail?: string;
+    readonly description?: string;
+    readonly href: string;
+    readonly icon?: PlatformIconKey;
+  }[]
+> {
+  return async (query, signal) => {
+    const response = await fetchHubFederatedSearch(query, {
+      ...options,
+      signal,
+    });
+    return response.results.map((item) => ({
+      id: item.id,
+      category: item.category,
+      label: item.label,
+      href: item.href,
+      ...(item.detail === undefined ? {} : { detail: item.detail }),
+      ...(item.description === undefined
+        ? {}
+        : { description: item.description }),
+      ...(item.icon === undefined ? {} : { icon: item.icon }),
+    }));
+  };
+}
+
+/** Default cross-origin federated search loader targeting `APP_HOSTS.hub`. */
+export const hubFederatedSearch = createHubSearchFetcher();
+
+type RailStatusStoreEntry = {
+  value: NormalizedRailStatusMap | undefined;
+  fetchedAt: number;
+  inFlight: boolean;
+  readonly listeners: Set<() => void>;
+};
+
+const railStatusStores = new Map<string, RailStatusStoreEntry>();
+
+function getRailStatusStore(hubOrigin: string): RailStatusStoreEntry {
+  const existing = railStatusStores.get(hubOrigin);
+  if (existing !== undefined) return existing;
+  const created: RailStatusStoreEntry = {
+    value: undefined,
+    fetchedAt: 0,
+    inFlight: false,
+    listeners: new Set(),
+  };
+  railStatusStores.set(hubOrigin, created);
+  return created;
+}
+
+async function loadRailStatus(
+  hubOrigin: string,
+  entry: RailStatusStoreEntry,
+): Promise<void> {
+  try {
+    const raw = await fetchHubRailStatus(
+      hubOrigin === "default" ? {} : { hubOrigin },
+    );
+    entry.fetchedAt = Date.now();
+    entry.value = toRailStatusMap(raw);
+  } finally {
+    entry.inFlight = false;
+    for (const listener of entry.listeners) listener();
+  }
+}
+
+function triggerRailStatusFetch(
+  hubOrigin: string,
+  entry: RailStatusStoreEntry,
+): void {
+  if (!("document" in globalThis)) return;
+  if (entry.inFlight) return;
+  if (entry.value !== undefined && Date.now() - entry.fetchedAt < 30_000) {
+    return;
+  }
+  entry.inFlight = true;
+  void loadRailStatus(hubOrigin, entry);
+}
+
+function serverRailStatusSnapshot(): NormalizedRailStatusMap | undefined {
+  return;
+}
+
+/**
+ * Non-blocking browser hook fetching Hub rail status dots for
+ * `ConsoleShell["railStatus"]`. Safe in SSR/unit tests without
+ * `QueryClientProvider` and silent no-op when Hub is unreachable.
+ */
+export function useHubRailStatus(
+  options: { readonly hubOrigin?: string; readonly enabled?: boolean } = {},
+): NormalizedRailStatusMap | undefined {
+  const { hubOrigin, enabled = true } = options;
+  const key = hubOrigin ?? "default";
+  const entry = getRailStatusStore(key);
+  return useSyncExternalStore(
+    (listener) => {
+      entry.listeners.add(listener);
+      if (enabled) triggerRailStatusFetch(key, entry);
+      return () => {
+        entry.listeners.delete(listener);
+      };
+    },
+    () => (enabled ? entry.value : undefined),
+    serverRailStatusSnapshot,
+  );
 }

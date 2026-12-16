@@ -4,23 +4,26 @@
   gap: 10px 12px;
   align-items: start;
   margin-bottom: 15px;
-}
-.form-selects label {
-  margin-bottom: 0;
-  min-width: 0;
-}
-.form-selects select,
-.form-selects input {
-  width: 100%;
-  min-height: 28px;
-  font-size: 12.5px;
+
+  & label {
+    margin-bottom: 0;
+    min-width: 0;
+  }
+  & select,
+  & input {
+    width: 100%;
+    min-height: 28px;
+    font-size: 12.5px;
+  }
 }
 /* The identity form pairs a wide name with a short kind. */
-.identity-form .form-selects {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-.identity-form input:not([type="checkbox"]) {
-  width: 100%;
+.identity-form {
+  & .form-selects {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  & input:not([type="checkbox"]) {
+    width: 100%;
+  }
 }
 /* The title is the dialog's headline, not a boxed field. */
 .title-input,
@@ -47,13 +50,14 @@
 }
 .label-options {
   flex: 1;
-}
-.label-options label {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 5px;
-  margin: 0 10px 4px 0;
+
+  & label {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    margin: 0 10px 4px 0;
+  }
 }
 .identity-current {
   display: flex;
@@ -79,29 +83,31 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 18px;
-}
-/* Presets are a choice set: flat chips, the chosen one in accent. */
-.identity-presets button {
-  min-height: 28px;
-  border-color: var(--ui-line);
-  box-shadow: none;
-  transform: none;
-  font-size: 12.5px;
-}
-.identity-presets button.selected {
-  border-color: var(--ui-accent);
-  background: var(--accent-soft);
-  color: var(--ui-accent);
+
+  /* Presets are a choice set: flat chips, the chosen one in accent. */
+  & button {
+    min-height: 28px;
+    border-color: var(--ui-line);
+    box-shadow: none;
+    transform: none;
+    font-size: 12.5px;
+  }
+  & button.selected {
+    border-color: var(--ui-accent);
+    background: var(--accent-soft);
+    color: var(--ui-accent);
+  }
 }
 @media (max-width: 767px) {
   .form-selects {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
-  }
-  .form-selects select,
-  .form-selects input {
-    font-size: 16px;
-    min-height: 44px;
+
+    & select,
+    & input {
+      font-size: 16px;
+      min-height: 44px;
+    }
   }
   .title-input {
     font-size: 20px;
@@ -111,8 +117,9 @@
   }
   .label-options {
     flex-basis: 100%;
-  }
-  .label-options label {
-    min-height: 44px;
+
+    & label {
+      min-height: 44px;
+    }
   }
 }

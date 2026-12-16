@@ -6,7 +6,10 @@ import {
   type RenderLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   ActivityIcon,
   AlertCircleIcon,
@@ -18,7 +21,10 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import { z } from "zod";
 import type { ProjectSummary } from "#shared/contract.ts";
-import { routerHrefLink } from "@shepherdjerred/console-client";
+import {
+  routerHrefLink,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
 import { PALETTE_LABEL, paletteStore } from "./palette.tsx";
 
 const CURRENT_APP = { label: "Errors", mark: "E" } as const;
@@ -144,10 +150,14 @@ export function ErrorsShell({
   readonly theme: ThemeStore;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
+  const railStatus = useHubRailStatus();
   return (
     <ConsoleShell
       app={CURRENT_APP}
+      currentAppId="errors"
       apps={SWITCHER_APPS}
+      surfaces={PLATFORM_SURFACES}
+      {...(railStatus === undefined ? {} : { railStatus })}
       theme={theme}
       navLabel="Primary"
       palette={{ store: paletteStore, label: PALETTE_LABEL }}

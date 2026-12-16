@@ -126,7 +126,7 @@ export function ParentDialog() {
     >
       {request !== undefined && (
         <form
-          className="parent-dialog"
+          className="parent-picker-wrap"
           onSubmit={(event) => {
             event.preventDefault();
           }}

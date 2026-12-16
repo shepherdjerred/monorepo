@@ -1,8 +1,9 @@
-import { useMemo, type ComponentProps } from "react";
+import { useCallback, useMemo, type ComponentProps } from "react";
 import {
   Link,
   useLocation,
   useNavigate,
+  useRouter,
   type AnyRouter,
 } from "@tanstack/react-router";
 import { z } from "zod";
@@ -115,4 +116,23 @@ export function useSearchUpdate(): (
       resetScroll: false,
     });
   };
+}
+
+/**
+ * Navigation callback for `ConsoleCommandPalette`: performs client-side
+ * TanStack Router navigation for app-relative paths (`/…`) and full browser
+ * navigation (`location.assign`) for cross-console URLs.
+ */
+export function useConsolePaletteNavigate(): (href: string) => void {
+  const router = useRouter();
+  return useCallback(
+    (href: string): void => {
+      if (href.startsWith("/")) {
+        void router.navigate({ href });
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
+    },
+    [router],
+  );
 }

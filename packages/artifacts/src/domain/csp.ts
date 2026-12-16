@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { THEME_BOOTSTRAP_INLINE_SCRIPT } from "@shepherdjerred/console-ui/theme.ts";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 import { isTokenFormat } from "./paths.ts";
 
@@ -79,14 +81,19 @@ export function contentHeaders(
  * terminal player) while script text may never be evaluated. The e2e serves
  * this same policy, so the UI is proven to work under exactly what ships.
  */
+/** SHA-256 hash of `THEME_BOOTSTRAP_INLINE_SCRIPT` in `index.html`. */
+const THEME_BOOTSTRAP_SCRIPT_HASH = `'sha256-${createHash("sha256")
+  .update(THEME_BOOTSTRAP_INLINE_SCRIPT)
+  .digest("base64")}'`;
+
 export function appPolicy(contentOrigin: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    `script-src 'self' 'wasm-unsafe-eval' ${THEME_BOOTSTRAP_SCRIPT_HASH}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${contentOrigin}`,
     `media-src ${contentOrigin} blob:`,
-    `connect-src 'self' ${contentOrigin} https://logging.sjer.red`,
+    `connect-src 'self' ${contentOrigin} https://hub.tailnet-1a49.ts.net https://logging.sjer.red`,
     `frame-src ${contentOrigin}`,
     "worker-src 'self' blob:",
     "object-src 'none'",

@@ -190,6 +190,7 @@ describe("app host: isolation", () => {
       CONTENT_ORIGIN,
       CONTENT_ORIGIN,
       CONTENT_ORIGIN,
+      "https://hub.tailnet-1a49.ts.net",
       "https://logging.sjer.red",
       CONTENT_ORIGIN,
     ]);

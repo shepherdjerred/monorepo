@@ -1,13 +1,23 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { CommandIcon } from "lucide-react";
 import {
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
   SidebarGroup,
   SidebarItem,
+  type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  hubFederatedSearch,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   KIND_FILTER_OPTIONS,
   type KindCounts,
@@ -15,6 +25,8 @@ import {
 } from "./directory-sections.tsx";
 
 const CURRENT_APP = { label: "Go links", mark: "G" } as const;
+const PALETTE_LABEL = "Search Go links and platform";
+const paletteStore = createCommandPaletteStore();
 const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
   url,
@@ -112,15 +124,48 @@ export function GolinkShell({
   readonly theme: ThemeStore;
   readonly children: ReactNode;
 }) {
+  const railStatus = useHubRailStatus();
+  const { onKindFilterChange } = nav;
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Filter sources",
+        items: KIND_FILTER_OPTIONS.map((option) => ({
+          id: `golink:filter:${option.value}`,
+          label: `Show ${option.label}`,
+          icon: option.icon,
+          run: () => {
+            onKindFilterChange(option.value);
+          },
+        })),
+      },
+    ],
+    [onKindFilterChange],
+  );
   return (
-    <ConsoleShell
-      app={CURRENT_APP}
-      apps={APPS}
-      theme={theme}
-      navLabel="Go links"
-      nav={makeDirectoryNav(nav)}
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="golink"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={CURRENT_APP}
+        currentAppId="golink"
+        apps={APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        theme={theme}
+        navLabel="Go links"
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={makeDirectoryNav(nav)}
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }

@@ -40,7 +40,7 @@ describe("Charts console-ui rendering", () => {
       SWITCHER_APPS.some(
         (app) => app.url === "https://charts.tailnet-1a49.ts.net",
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       SWITCHER_APPS.some(
         (app) => app.url === "https://ci-cache.tailnet-1a49.ts.net",

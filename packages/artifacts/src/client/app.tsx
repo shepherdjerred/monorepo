@@ -1,16 +1,37 @@
 import {
   ButtonLink,
+  ConsoleCommandPalette,
   ConsoleShell,
   HeaderBar,
   IconButton,
   SidebarGroup,
   SidebarItem,
   State,
+  createCommandPaletteStore,
+  type PaletteSections,
   type SidebarLinkProps,
 } from "@shepherdjerred/console-ui";
+import {
+  hubFederatedSearch,
+  lenient,
+  useConsolePaletteNavigate,
+  useHubRailStatus,
+  zodSearch,
+} from "@shepherdjerred/console-client";
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  Link,
+  Outlet,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  useRouterState,
+  type AnyRouter,
+  type RouterHistory,
+} from "@tanstack/react-router";
 import { InboxIcon, KeyboardIcon } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link, Route, Routes, useMatch } from "react-router";
+import { useCallback, useMemo, useState } from "react";
+import { z } from "zod";
 import { BoardPage } from "./pages/board.tsx";
 import { FocusedPage } from "./pages/focused.tsx";
 import { InboxPage } from "./pages/inbox.tsx";
@@ -20,6 +41,21 @@ import { ShellContext } from "./shell/shell-context.tsx";
 import { ShortcutSheet } from "./shell/shortcut-sheet.tsx";
 import { useShortcuts } from "./shell/shortcuts.ts";
 import { themeStore } from "./shell/theme.ts";
+
+const PALETTE_LABEL = "Search Artifacts and platform";
+const paletteStore = createCommandPaletteStore();
+
+const inboxSearchSchema = zodSearch({
+  tab: lenient(z.enum(["review", "active", "kept", "archived"])),
+});
+
+const boardSearchSchema = zodSearch({
+  view: lenient(z.enum(["canvas"])),
+});
+
+const focusedSearchSchema = zodSearch({
+  v: lenient(z.coerce.number().int().positive()),
+});
 
 function NotFound(): React.JSX.Element {
   return (
@@ -46,7 +82,7 @@ function routerLink(close: (() => void) | undefined) {
     children,
   }: SidebarLinkProps) {
     return (
-      <Link
+      <Link<AnyRouter, string, string>
         to={href}
         className={className}
         aria-current={ariaCurrent}
@@ -72,14 +108,19 @@ function makeArtifactsNav(inboxActive: boolean) {
   );
 }
 
-export function App(): React.JSX.Element {
+function ArtifactsShell(): React.JSX.Element {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const railStatus = useHubRailStatus();
   const [sheet, setSheet] = useState(false);
-  const board = useMatch("/b/:slug");
-  const focused = useMatch("/a/:artifactId");
-  const inbox = useMatch("/");
-  // The canvas and the focused view are full-bleed: their own floating nav
-  // replaces the shell. The inbox and the outline sit in the console shell.
-  const fullBleed = board !== null || focused !== null;
+
+  const boardMatch = /^\/b\/([^/]+)$/.exec(pathname);
+  const focusedMatch = /^\/a\/([^/]+)$/.exec(pathname);
+  const inboxActive = pathname === "/";
+  const isWorkspace = boardMatch !== null || focusedMatch !== null;
+  const boardSlug = boardMatch?.[1];
+
   const shell = useMemo(
     () => ({
       openShortcuts: () => {
@@ -88,6 +129,7 @@ export function App(): React.JSX.Element {
     }),
     [],
   );
+
   useShortcuts([
     {
       key: "?",
@@ -96,68 +138,124 @@ export function App(): React.JSX.Element {
       },
     },
   ]);
-  const openSheet = (): void => {
+
+  const openSheet = useCallback((): void => {
     setSheet(true);
-  };
-  const routes = (
-    <Routes>
-      <Route path="/" element={<InboxPage />} />
-      <Route path="/a/:artifactId" element={<FocusedPage />} />
-      <Route path="/b/:slug" element={<BoardPage />} />
-      <Route path="/b/:slug/outline" element={<OutlinePage />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+  }, []);
+
+  const onNavigate = useConsolePaletteNavigate();
+
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Artifacts",
+        items: [
+          {
+            id: "artifacts:inbox",
+            label: "Review inbox",
+            detail: "/",
+            icon: InboxIcon,
+            href: "/",
+            run: () => {
+              onNavigate("/");
+            },
+          },
+          {
+            id: "artifacts:inbox:active",
+            label: "Active boards",
+            detail: "/?tab=active",
+            icon: InboxIcon,
+            href: "/?tab=active",
+            run: () => {
+              onNavigate("/?tab=active");
+            },
+          },
+          {
+            id: "artifacts:inbox:kept",
+            label: "Kept boards",
+            detail: "/?tab=kept",
+            icon: InboxIcon,
+            href: "/?tab=kept",
+            run: () => {
+              onNavigate("/?tab=kept");
+            },
+          },
+          {
+            id: "artifacts:inbox:archived",
+            label: "Archived boards",
+            detail: "/?tab=archived",
+            icon: InboxIcon,
+            href: "/?tab=archived",
+            run: () => {
+              onNavigate("/?tab=archived");
+            },
+          },
+        ],
+      },
+    ],
+    [onNavigate],
   );
 
   return (
     <ShellContext value={shell}>
-      {fullBleed ? (
-        <>
-          {board?.params.slug === undefined ? (
-            <a className="ui-skip-link" href="#content">
-              Skip to content
-            </a>
-          ) : (
-            <Link
-              className="ui-skip-link"
-              to={`/b/${board.params.slug}/outline`}
-            >
-              Review this board as a list
-            </Link>
-          )}
-          {routes}
-        </>
-      ) : (
-        <ConsoleShell
-          app={CURRENT_APP}
-          apps={SWITCHER_APPS}
-          theme={themeStore}
-          skipLinkTarget="#content"
-          nav={makeArtifactsNav(inbox !== null)}
-          sidebarActions={
-            <IconButton
-              icon={KeyboardIcon}
-              label="Keyboard shortcuts"
-              aria-keyshortcuts="?"
-              title="Keyboard shortcuts (?)"
-              onClick={openSheet}
-            />
-          }
-          topBarActions={
-            <button
-              type="button"
-              className="ui-topbar-btn"
-              aria-label="Keyboard shortcuts"
-              aria-keyshortcuts="?"
-              onClick={openSheet}
-            >
-              <KeyboardIcon aria-hidden="true" />
-            </button>
-          }
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="artifacts"
+        surfaces={PLATFORM_SURFACES}
+        theme={themeStore}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        onOpenShortcuts={openSheet}
+        onNavigate={onNavigate}
+        label={PALETTE_LABEL}
+      />
+      {boardSlug === undefined ? null : (
+        <Link
+          className="ui-skip-link"
+          to="/b/$slug/outline"
+          params={{ slug: boardSlug }}
         >
-          {routes}
-        </ConsoleShell>
+          Review this board as a list
+        </Link>
       )}
+      <ConsoleShell
+        key={isWorkspace ? "workspace" : "standard"}
+        app={CURRENT_APP}
+        currentAppId="artifacts"
+        apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        {...(isWorkspace
+          ? { pageType: "workspace" as const, defaultSidebarCollapsed: true }
+          : {})}
+        navLabel="Artifacts"
+        theme={themeStore}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        skipLinkTarget="#content"
+        nav={makeArtifactsNav(inboxActive)}
+        sidebarActions={
+          <IconButton
+            icon={KeyboardIcon}
+            label="Keyboard shortcuts"
+            aria-keyshortcuts="?"
+            title="Keyboard shortcuts (?)"
+            onClick={openSheet}
+          />
+        }
+        topBarActions={
+          <button
+            type="button"
+            className="ui-topbar-btn"
+            aria-label="Keyboard shortcuts"
+            aria-keyshortcuts="?"
+            onClick={openSheet}
+          >
+            <KeyboardIcon aria-hidden="true" />
+          </button>
+        }
+      >
+        <Outlet />
+      </ConsoleShell>
       <ShortcutSheet
         open={sheet}
         onClose={() => {
@@ -166,4 +264,51 @@ export function App(): React.JSX.Element {
       />
     </ShellContext>
   );
+}
+
+const rootRoute = createRootRoute({
+  component: ArtifactsShell,
+  notFoundComponent: NotFound,
+});
+
+const inboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  validateSearch: inboxSearchSchema,
+  component: InboxPage,
+});
+
+const focusedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/a/$artifactId",
+  validateSearch: focusedSearchSchema,
+  component: FocusedPage,
+});
+
+const boardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/b/$slug",
+  validateSearch: boardSearchSchema,
+  component: BoardPage,
+});
+
+const outlineRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/b/$slug/outline",
+  component: OutlinePage,
+});
+
+const routeTree = rootRoute.addChildren([
+  inboxRoute,
+  focusedRoute,
+  boardRoute,
+  outlineRoute,
+]);
+
+/** The browser uses its own history; tests pass a memory history. */
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    ...(history === undefined ? {} : { history }),
+  });
 }

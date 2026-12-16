@@ -1,13 +1,16 @@
 import {
-  CommandPalette,
-  CommandPaletteSearch,
+  ConsoleCommandPalette,
   createCommandPaletteStore,
   type CommandPaletteItem,
   type CommandPaletteSection,
+  type PaletteCommand,
+  type PaletteSections,
 } from "@shepherdjerred/console-ui";
+import { hubFederatedSearch } from "@shepherdjerred/console-client";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { FlagIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useNavigateHref } from "./router.tsx";
 import { useDeployments } from "./api.ts";
 import { deploymentIcon, VIEWS } from "./nav.ts";
@@ -84,49 +87,98 @@ export function paletteSections(
   ].filter((section) => section.items.length > 0);
 }
 
-function PaletteBody(): React.JSX.Element {
-  const navigate = useNavigateHref();
-  const [query, setQuery] = useState("");
-  const deployments = useDeployments();
-  const ids = deployments.data?.map((deployment) => deployment.id) ?? [];
-  // The body mounts with each opening, so documents load only once the
-  // palette is first used; later openings read them from the cache.
-  const documents = useDocuments(ids);
-  const loaded = documents.flatMap((result) =>
-    result.data === undefined ? [] : [result.data],
-  );
-  const loading =
-    deployments.isPending || documents.some((result) => result.isPending);
-  const failed =
-    deployments.isError || documents.some((result) => result.isError);
-  const typed = query.trim().length > 0;
-  return (
-    <CommandPaletteSearch
-      store={paletteStore}
-      label={PALETTE_LABEL}
-      placeholder="Search deployments and flags…"
-      query={query}
-      onQueryChange={setQuery}
-      sections={paletteSections(query, ids, loaded)}
-      status={
-        typed && loading
-          ? "Loading flags…"
-          : typed && failed
-            ? "Some deployments could not be searched."
-            : undefined
-      }
-      onSelect={(item) => {
-        navigate(item.href);
-      }}
-    />
-  );
-}
+const CLOSED_SNAPSHOT = (): boolean => false;
 
-/** The ⌘K palette; it searches every deployment's flags. */
+/** The ⌘K palette; composes Flags deployments/flags with cross-console search. */
 export function FlagsPalette(): React.JSX.Element {
+  const navigate = useNavigateHref();
+  const open = useSyncExternalStore(
+    paletteStore.subscribe,
+    paletteStore.isOpen,
+    CLOSED_SNAPSHOT,
+  );
+  const deployments = useDeployments();
+  const ids = useMemo(
+    () => deployments.data?.map((deployment) => deployment.id) ?? [],
+    [deployments.data],
+  );
+  const documents = useDocuments(open ? ids : []);
+
+  const onNavigate = useCallback(
+    (href: string): void => {
+      if (href.startsWith("/")) {
+        navigate(href);
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
+    },
+    [navigate],
+  );
+
+  const localSections = useMemo<PaletteSections<undefined>>(() => {
+    const viewItems: PaletteCommand<undefined>[] = VIEWS.map((view) => ({
+      id: `view:${view.href}`,
+      label: view.label,
+      icon: view.icon,
+      href: view.href,
+      run: () => {
+        onNavigate(view.href);
+      },
+    }));
+    const deploymentItems: PaletteCommand<undefined>[] = ids.map((id) => {
+      const { catalog, stage } = splitDeploymentId(id);
+      const href = deploymentPath(catalog, stage);
+      return {
+        id: `deployment:${id}`,
+        label: id,
+        icon: deploymentIcon(stage),
+        href,
+        run: () => {
+          onNavigate(href);
+        },
+      };
+    });
+    const flagItems: PaletteCommand<undefined>[] = documents
+      .flatMap((result) => (result.data === undefined ? [] : [result.data]))
+      .flatMap((document) => {
+        const { catalog, stage } = splitDeploymentId(document.id);
+        return document.flags.map((flag): PaletteCommand<undefined> => {
+          const href = flagPath(catalog, stage, flag.key);
+          return {
+            id: `flag:${document.id}:${flag.key}`,
+            label: flag.key,
+            detail: document.id,
+            keywords: `flag ${flag.key} ${document.id}`,
+            icon: FlagIcon,
+            href,
+            run: () => {
+              onNavigate(href);
+            },
+          };
+        });
+      })
+      .slice(0, FLAG_LIMIT);
+    return [
+      { heading: "Views", items: viewItems },
+      ...(deploymentItems.length === 0
+        ? []
+        : [{ heading: "Deployments", items: deploymentItems }]),
+      ...(flagItems.length === 0
+        ? []
+        : [{ heading: "Flags", items: flagItems }]),
+    ];
+  }, [documents, ids, onNavigate]);
+
   return (
-    <CommandPalette store={paletteStore} label={PALETTE_LABEL}>
-      <PaletteBody />
-    </CommandPalette>
+    <ConsoleCommandPalette
+      store={paletteStore}
+      currentAppId="flags"
+      surfaces={PLATFORM_SURFACES}
+      localSections={localSections}
+      fetchSearch={hubFederatedSearch}
+      onNavigate={onNavigate}
+      label={PALETTE_LABEL}
+      placeholder="Search deployments, flags, or switch consoles…"
+    />
   );
 }

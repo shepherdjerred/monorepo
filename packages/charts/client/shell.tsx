@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   FileCode2Icon,
   GlobeIcon,
@@ -8,20 +9,30 @@ import type { LucideIcon } from "lucide-react";
 import {
   Button,
   Chip,
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
   HeaderBar,
   SidebarGroup,
   SidebarItem,
+  type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  hubFederatedSearch,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import type { CatalogCounts, CatalogFilter } from "./model.ts";
 
 const SWITCHER_CURRENT = { label: "Charts", mark: "ch" } as const;
-export const SWITCHER_APPS = CONSOLE_LINKS.filter(
-  ({ id }) => id !== "charts",
-).map(({ label, url, group }) => ({
+const PALETTE_LABEL = "Search Charts and platform";
+const paletteStore = createCommandPaletteStore();
+export const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
   url,
   group,
@@ -146,15 +157,64 @@ export function ChartsShell({
   readonly onFilterChange: (next: CatalogFilter) => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
+  const railStatus = useHubRailStatus();
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Catalog filters",
+        items: CATALOG_FILTER_OPTIONS.map((option) => ({
+          id: `charts:filter:${option.value}`,
+          label: `Show ${option.label}`,
+          icon: option.icon,
+          run: () => {
+            onFilterChange(option.value);
+          },
+        })),
+      },
+      {
+        heading: "Repository",
+        items: [
+          {
+            id: "charts:index-yaml",
+            label: "Open Helm index.yaml",
+            detail: "/index.yaml",
+            icon: FileCode2Icon,
+            href: "/index.yaml",
+            run: () => {
+              if ("location" in globalThis) {
+                globalThis.location.assign("/index.yaml");
+              }
+            },
+          },
+        ],
+      },
+    ],
+    [onFilterChange],
+  );
   return (
-    <ConsoleShell
-      app={SWITCHER_CURRENT}
-      apps={SWITCHER_APPS}
-      navLabel="Charts catalog"
-      theme={theme}
-      nav={createChartsNav({ counts, filter, onFilterChange })}
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="charts"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={SWITCHER_CURRENT}
+        currentAppId="charts"
+        apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        navLabel="Charts catalog"
+        theme={theme}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={createChartsNav({ counts, filter, onFilterChange })}
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }

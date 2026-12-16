@@ -1,13 +1,18 @@
+import "@shepherdjerred/console-ui/styles/index.css";
 import {
   createTestQueryClient,
   mountRouter,
   withTRPCProviders,
 } from "@shepherdjerred/console-client/testing";
 import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  assertOptionAShellResponsiveAndAccessible,
+  setViewport,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { act } from "react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { createErrorsRouter, issuesSearch } from "./router.tsx";
 import { createErrorsTRPCClient, TRPCProvider } from "./trpc.ts";
@@ -42,8 +47,11 @@ async function resolve(url: string) {
 }
 
 const unmounts: (() => void)[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const unmount of unmounts.splice(0)) unmount();
+  vi.restoreAllMocks();
+  delete document.documentElement.dataset["theme"];
+  await setViewport();
 });
 
 /** The app as the router renders it at `url`, with the shell's reads seeded. */
@@ -153,4 +161,15 @@ describe("errors routes", () => {
     });
     expect(router.state.location.href).toBe("/issues?q=1234&tab=regressed");
   });
+
+  test("renders Option A shell and ⌘K palette with 0 axe violations across themes and viewports", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ results: [], consoles: {} })),
+    );
+    await renderAt("/");
+    await assertOptionAShellResponsiveAndAccessible({
+      pinnedRailLabel: "Errors",
+      paletteQuery: "Releases",
+    });
+  }, 20_000);
 });

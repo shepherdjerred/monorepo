@@ -15,13 +15,23 @@
       media="(prefers-color-scheme: dark)"
     />
     <script>
-      try {
-        const t =
-          localStorage.getItem("ops-theme") ??
-          localStorage.getItem("delivery-theme");
-        if (t === "light" || t === "dark")
-          document.documentElement.dataset.theme = t;
-      } catch {}
+      (function () {
+        try {
+          var k = "ops-theme",
+            m = document.cookie.match(
+              /(?:^|;\s*)ops-theme=(light|dark)(?:;|$)/,
+            ),
+            t = m
+              ? m[1]
+              : (localStorage.getItem(k) ??
+                localStorage.getItem("delivery-theme"));
+          if (t === "light" || t === "dark") {
+            document.documentElement.dataset.theme = t;
+            var c = document.querySelector('meta[name="color-scheme"]');
+            if (c) c.content = t;
+          }
+        } catch (_) {}
+      })();
     </script>
     <meta
       name="description"

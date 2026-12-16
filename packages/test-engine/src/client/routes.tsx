@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Link,
   Outlet,
@@ -18,12 +19,23 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import {
+  ConsoleCommandPalette,
   ConsoleShell,
   SidebarGroup,
   SidebarItem,
+  createCommandPaletteStore,
   createThemeStore,
+  type PaletteSections,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  hubFederatedSearch,
+  useConsolePaletteNavigate,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   CoverageScopeSchema,
   RunStatusSchema,
@@ -84,15 +96,15 @@ const runsFilterSearch = z.object({
 });
 
 const SWITCHER_CURRENT = { label: "Test Engine", mark: "te" } as const;
-const SWITCHER_APPS = CONSOLE_LINKS.filter(
-  ({ id }) => id !== "test-engine",
-).map(({ label, url, group }) => ({
+const PALETTE_LABEL = "Search Test Engine and platform";
+const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
   url,
   group,
 }));
 
 const themeStore = createThemeStore();
+const paletteStore = createCommandPaletteStore();
 
 function TestEngineNav({
   pathname,
@@ -236,20 +248,118 @@ function Shell(): React.JSX.Element {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const railStatus = useHubRailStatus();
+  const onNavigate = useConsolePaletteNavigate();
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Test Engine",
+        items: [
+          {
+            id: "test-engine:overview",
+            label: "Overview",
+            detail: "/",
+            icon: HouseIcon,
+            href: "/",
+            run: () => {
+              onNavigate("/");
+            },
+          },
+          {
+            id: "test-engine:workspaces",
+            label: "Workspaces",
+            detail: "/workspaces",
+            icon: LayersIcon,
+            href: "/workspaces",
+            run: () => {
+              onNavigate("/workspaces");
+            },
+          },
+          {
+            id: "test-engine:flakes",
+            label: "Flaky Tests",
+            detail: "/flakes",
+            icon: AlertTriangleIcon,
+            href: "/flakes",
+            run: () => {
+              onNavigate("/flakes");
+            },
+          },
+          {
+            id: "test-engine:slow",
+            label: "Slowest Tests",
+            detail: "/slow",
+            icon: ClockIcon,
+            href: "/slow",
+            run: () => {
+              onNavigate("/slow");
+            },
+          },
+          {
+            id: "test-engine:coverage",
+            label: "Coverage",
+            detail: "/coverage",
+            icon: PieChartIcon,
+            href: "/coverage",
+            run: () => {
+              onNavigate("/coverage");
+            },
+          },
+          {
+            id: "test-engine:evals",
+            label: "Evals",
+            detail: "/evals",
+            icon: FlaskConicalIcon,
+            href: "/evals",
+            run: () => {
+              onNavigate("/evals");
+            },
+          },
+          {
+            id: "test-engine:runs",
+            label: "Runs",
+            detail: "/runs",
+            icon: ActivityIcon,
+            href: "/runs",
+            run: () => {
+              onNavigate("/runs");
+            },
+          },
+        ],
+      },
+    ],
+    [onNavigate],
+  );
   const renderNav = (close?: () => void) => (
     <TestEngineNav pathname={pathname} close={close} />
   );
 
   return (
-    <ConsoleShell
-      app={SWITCHER_CURRENT}
-      apps={SWITCHER_APPS}
-      navLabel="Test Engine"
-      theme={themeStore}
-      nav={renderNav}
-    >
-      <Outlet />
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="test-engine"
+        surfaces={PLATFORM_SURFACES}
+        theme={themeStore}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        onNavigate={onNavigate}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={SWITCHER_CURRENT}
+        currentAppId="test-engine"
+        apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        navLabel="Test Engine"
+        theme={themeStore}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={renderNav}
+      >
+        <Outlet />
+      </ConsoleShell>
+    </>
   );
 }
 

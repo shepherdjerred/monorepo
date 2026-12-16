@@ -6,7 +6,11 @@ import {
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import { useHubRailStatus } from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import { RouterLink } from "./router.tsx";
 import {
   deploymentPath,
@@ -176,10 +180,14 @@ export function FlagsShell({
   children,
   ...navigation
 }: FlagsShellProps): React.JSX.Element {
+  const railStatus = useHubRailStatus();
   return (
     <ConsoleShell
       app={CURRENT_APP}
+      currentAppId="flags"
       apps={APPS}
+      surfaces={PLATFORM_SURFACES}
+      {...(railStatus === undefined ? {} : { railStatus })}
       theme={theme}
       navLabel={NAV_LABEL}
       palette={{ store: paletteStore, label: PALETTE_LABEL }}

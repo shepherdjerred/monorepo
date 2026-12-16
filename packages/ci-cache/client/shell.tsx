@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { useMemo, type ReactNode, type RefObject } from "react";
 import {
   BoxesIcon,
   CpuIcon,
@@ -10,21 +10,31 @@ import {
 } from "lucide-react";
 import {
   Chip,
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
   HeaderBar,
   SearchField,
   SidebarGroup,
   SidebarItem,
+  type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  hubFederatedSearch,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import type { NamespaceCounts, NamespaceFilter } from "./types.ts";
 
 export const SWITCHER_CURRENT = { label: "CI cache", mark: "cc" } as const;
-export const SWITCHER_APPS = CONSOLE_LINKS.filter(
-  ({ id }) => id !== "ci-cache",
-).map(({ label, url, group }) => ({
+const PALETTE_LABEL = "Search CI cache and platform";
+const paletteStore = createCommandPaletteStore();
+export const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
   url,
   group,
@@ -178,15 +188,47 @@ export function CacheShell({
   onSelect: (next: NamespaceFilter) => void;
   children: ReactNode;
 }) {
+  const railStatus = useHubRailStatus();
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Namespaces",
+        items: NAMESPACE_OPTIONS.map((option) => ({
+          id: `ci-cache:ns:${option.value}`,
+          label: option.label,
+          icon: option.icon,
+          run: () => {
+            onSelect(option.value);
+          },
+        })),
+      },
+    ],
+    [onSelect],
+  );
   return (
-    <ConsoleShell
-      app={SWITCHER_CURRENT}
-      apps={SWITCHER_APPS}
-      navLabel="CI cache namespaces"
-      theme={theme}
-      nav={makeNamespaceNav(counts, selected, onSelect)}
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="ci-cache"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={SWITCHER_CURRENT}
+        currentAppId="ci-cache"
+        apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        navLabel="CI cache namespaces"
+        theme={theme}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={makeNamespaceNav(counts, selected, onSelect)}
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }

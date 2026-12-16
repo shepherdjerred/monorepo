@@ -1,14 +1,19 @@
+import "@shepherdjerred/console-ui/styles/index.css";
 import {
   createTestQueryClient,
   mountRouter,
 } from "@shepherdjerred/console-client/testing";
 import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  assertOptionAShellResponsiveAndAccessible,
+  resetBrowserAudit,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
 import type { AppRouter } from "@shepherdjerred/mail/shared/trpc-contract.ts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { act } from "react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { outboxListInput } from "./api.ts";
 import { createMailRouter } from "./router.tsx";
@@ -17,12 +22,6 @@ import { createMailTRPCClient, TRPCProvider } from "./trpc.ts";
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
 const noop = (): void => undefined;
-// jsdom has no `matchMedia`; the shell asks it for the sidebar breakpoint.
-Reflect.set(globalThis, "matchMedia", () => ({
-  matches: true,
-  addEventListener: noop,
-  removeEventListener: noop,
-}));
 const theme = createThemeStore("ops-theme", {
   storage: () => ({ getItem: () => null, setItem: noop, removeItem: noop }),
   darkQuery: { matches: false, addEventListener: noop },
@@ -65,9 +64,9 @@ async function resolve(url: string) {
 }
 
 const unmounts: (() => void)[] = [];
-afterEach(() => {
-  for (const unmount of unmounts.splice(0)) unmount();
-  document.body.replaceChildren();
+afterEach(async () => {
+  await resetBrowserAudit(unmounts);
+  vi.restoreAllMocks();
 });
 
 /** The app mounted at `url`, with the outbox's reads seeded empty. */
@@ -148,4 +147,14 @@ describe("mail routes", () => {
     await router.navigate({ to: "/", search: { q: "1234", status: "sent" } });
     expect(router.state.location.href).toBe("/?q=1234&status=sent");
   });
+
+  test("renders Option A shell and ⌘K palette with 0 axe violations across themes and viewports", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ results: [], consoles: {} })),
+    );
+    await mountAt("/");
+    await assertOptionAShellResponsiveAndAccessible({
+      paletteQuery: "Sent",
+    });
+  }, 20_000);
 });

@@ -6,6 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
@@ -16,6 +17,22 @@
       media="(prefers-color-scheme: dark)"
       content="#111210"
     />
+    <script>
+      (function () {
+        try {
+          var k = "ops-theme",
+            m = document.cookie.match(
+              /(?:^|;\s*)ops-theme=(light|dark)(?:;|$)/,
+            ),
+            t = m ? m[1] : localStorage.getItem(k);
+          if (t === "light" || t === "dark") {
+            document.documentElement.dataset.theme = t;
+            var c = document.querySelector('meta[name="color-scheme"]');
+            if (c) c.content = t;
+          }
+        } catch (_) {}
+      })();
+    </script>
     <title>Artifacts</title>
     <link
       rel="icon"

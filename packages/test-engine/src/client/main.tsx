@@ -1,6 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createConsoleQueryClient,
+  createConsoleTRPCClient,
+} from "@shepherdjerred/console-client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { createTRPCClient, httpLink } from "@trpc/client";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,10 +25,8 @@ initStaticBrowserErrors({
   release: import.meta.env["VITE_RELEASE"],
 });
 
-const queryClient = new QueryClient();
-const trpcClient = createTRPCClient<AppRouter>({
-  links: [httpLink({ url: "/trpc" })],
-});
+const queryClient = createConsoleQueryClient();
+const trpcClient = createConsoleTRPCClient<AppRouter>();
 const router = createAppRouter();
 
 const root = document.querySelector("#root");

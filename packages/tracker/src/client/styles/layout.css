@@ -28,14 +28,18 @@
   display: grid;
   place-items: center;
 }
-.view-nav .ui-nav-item svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  color: var(--ui-muted);
+.view-nav-link {
+  & svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    color: var(--ui-muted);
+  }
 }
-.view-nav .ui-nav-item[aria-current] svg {
-  color: var(--ui-accent);
+.view-nav-link[aria-current] {
+  & svg {
+    color: var(--ui-accent);
+  }
 }
 
 /* The page under the header bar fills the panel, so a page can grow to its

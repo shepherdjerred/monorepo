@@ -139,6 +139,7 @@ afterEach(() => {
       root.unmount();
     });
   vi.unstubAllGlobals();
+  localStorage.removeItem("ops-palette-recent:flags");
   document.body.replaceChildren();
   scrolled.length = 0;
 });

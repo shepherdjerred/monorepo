@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
-import { routerHrefLink } from "@shepherdjerred/console-client";
+import {
+  routerHrefLink,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { Plus } from "lucide-react";
 import {
   BackLink,
@@ -302,6 +306,7 @@ function PeekDialog({
 
 /** The persistent layout: navigation, overlays and shortcuts outlive every route. */
 export function Shell() {
+  const railStatus = useHubRailStatus();
   const bootstrap = useQuery({
     queryKey: ["bootstrap"],
     queryFn: () => api.meta.bootstrap.query(),
@@ -389,7 +394,10 @@ export function Shell() {
       </title>
       <ConsoleShell
         app={currentApp}
+        currentAppId="tracker"
         apps={switcherApps}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
         navLabel="Main navigation"
         theme={trackerTheme}
         palette={{ store: paletteStore, label: "Search and commands" }}

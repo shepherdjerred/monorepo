@@ -24,12 +24,13 @@
     "lint": "oxlint-run . --max-warnings=0"
   },
   "dependencies": {
-    "@hono/bun": "catalog:",
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-client": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

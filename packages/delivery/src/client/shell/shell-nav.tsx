@@ -1,15 +1,22 @@
 import {
   ButtonLink,
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
+  createPlatformSearchFetcher,
   SidebarGroup,
   SidebarItem,
   StatusDot,
   type AppSwitcherEntry,
+  type PaletteSections,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useCallback, useMemo, type ReactNode } from "react";
 import {
   GitCommitHorizontalIcon,
   HistoryIcon,
@@ -86,6 +93,9 @@ const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
   ({ label, url, group }) => ({ label, url, group }),
 );
 const CURRENT_APP = { label: "Delivery", mark: "D" } as const;
+const PALETTE_LABEL = "Search Delivery and platform";
+const paletteStore = createCommandPaletteStore();
+const hubSearch = createPlatformSearchFetcher(PLATFORM_SURFACES);
 
 function approvalsAriaLabel(waitingCount: number): string {
   return `Approvals, ${String(waitingCount)} awaiting approval`;
@@ -219,28 +229,71 @@ export function DeliveryShell({
   readonly feed: ChangeFeed;
   readonly children: ReactNode;
 }) {
+  const router = useRouter();
   const waitingCount = useWaitingApprovalsCount();
+  const onNavigate = useCallback(
+    (href: string): void => {
+      if (href.startsWith("/")) {
+        void router.navigate({ href });
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
+    },
+    [router],
+  );
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () =>
+      NAV_GROUPS.map((group) => ({
+        heading: group.label,
+        items: group.items.map((item) => ({
+          id: `delivery:${item.to}`,
+          label: item.label,
+          detail: item.to,
+          icon: item.icon,
+          href: item.to,
+          run: () => {
+            onNavigate(item.to);
+          },
+        })),
+      })),
+    [onNavigate],
+  );
   return (
-    <ConsoleShell
-      app={CURRENT_APP}
-      apps={SWITCHER_APPS}
-      navLabel="Main"
-      theme={deliveryTheme}
-      nav={createDeliveryNav(waitingCount)}
-      topBarActions={
-        <>
-          <TopbarApprovalsLink count={waitingCount} />
-          <FeedIndicator feed={feed} />
-        </>
-      }
-      sidebarFooter={
-        <div className="side-meta">
-          <FeedIndicator feed={feed} />
-          <Identity />
-        </div>
-      }
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="delivery"
+        surfaces={PLATFORM_SURFACES}
+        theme={deliveryTheme}
+        localSections={localSections}
+        fetchSearch={hubSearch}
+        onNavigate={onNavigate}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={CURRENT_APP}
+        currentAppId="delivery"
+        apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        navLabel="Main"
+        theme={deliveryTheme}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={createDeliveryNav(waitingCount)}
+        topBarActions={
+          <>
+            <TopbarApprovalsLink count={waitingCount} />
+            <FeedIndicator feed={feed} />
+          </>
+        }
+        sidebarFooter={
+          <div className="side-meta">
+            <FeedIndicator feed={feed} />
+            <Identity />
+          </div>
+        }
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }

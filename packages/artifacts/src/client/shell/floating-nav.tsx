@@ -7,7 +7,8 @@ import {
 } from "@shepherdjerred/console-ui";
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useRouter } from "@tanstack/react-router";
 import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
 import { themeStore } from "./theme.ts";
@@ -87,14 +88,14 @@ export function FloatingNav({
   readonly menu: readonly NavMenuItem[];
 }): React.JSX.Element {
   const { openShortcuts } = useShell();
-  const navigate = useNavigate();
+  const router = useRouter();
   const pill = useRef<HTMLDivElement>(null);
   useNavInset(pill);
   return (
     <div className="ar-fnav" data-testid="floating-nav" ref={pill}>
       <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
-      <nav aria-label="Primary" className="ar-fnav-links">
-        <Link to="/">Inbox</Link>
+      <nav aria-label="Workspace" className="ar-fnav-links">
+        <RouterLink href="/">Inbox</RouterLink>
       </nav>
       <span className="ar-fnav-sep" aria-hidden="true" />
       <div className="ar-fnav-lead">{lead}</div>
@@ -121,7 +122,7 @@ export function FloatingNav({
               <Menu.Item
                 className="ui-menu-item"
                 onClick={() => {
-                  void navigate("/");
+                  void router.navigate({ href: "/" });
                 }}
               >
                 Inbox
@@ -131,7 +132,9 @@ export function FloatingNav({
                   key={item.key}
                   className="ui-menu-item"
                   onClick={() => {
-                    if (item.to !== undefined) void navigate(item.to);
+                    if (item.to !== undefined) {
+                      void router.navigate({ href: item.to });
+                    }
                     item.onSelect?.();
                   }}
                 >
