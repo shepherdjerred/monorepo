@@ -48,6 +48,7 @@ import {
   agentsListQuery,
   type AgentsFleetSearch,
 } from "./api.ts";
+import { HubOrphansSection } from "./orphans-section.tsx";
 import "./agents.css";
 
 const HUB_AGENT_VIEWS = [
@@ -424,6 +425,7 @@ export function AgentsFleetPageView(): React.JSX.Element {
           );
         }}
       </LoadingBlock>
+      <HubOrphansSection />
     </HubAgentsShell>
   );
 }

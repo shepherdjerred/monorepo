@@ -50,6 +50,8 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "agents.list",
   "agents.discover",
   "agents.byKey",
+  "agents.ownership",
+  "agents.orphans",
   "agents.resolveTarget",
   "agents.transcript",
   "agents.planContent",

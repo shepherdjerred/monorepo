@@ -5,6 +5,7 @@ import {
   type AgentTranscriptInput,
   type DiscoverAgentsInput,
   type ListAgentsInput,
+  type OrphanKind,
 } from "@shepherdjerred/agents/contract";
 import type { AppRouter } from "@shepherdjerred/agents/router";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
@@ -29,6 +30,7 @@ export const HUB_AGENT_DETAIL_TABS = [
   "worktrees",
   "links",
   "timeline",
+  "graph",
 ] as const;
 
 export type HubAgentDetailTab = (typeof HUB_AGENT_DETAIL_TABS)[number];
@@ -89,6 +91,25 @@ export function agentByKeyQuery(key: string) {
     queryKey: ["hub-agents", "byKey", key] as const,
     queryFn: ({ signal }) =>
       agentsTrpcClient.agents.byKey.query({ key }, { signal }),
+    staleTime: 15_000,
+  });
+}
+
+export function agentOwnershipQuery(key: string) {
+  return queryOptions({
+    queryKey: ["hub-agents", "ownership", key] as const,
+    queryFn: ({ signal }) =>
+      agentsTrpcClient.agents.ownership.query({ key }, { signal }),
+    staleTime: 15_000,
+  });
+}
+
+export function agentsOrphansQuery(kind: OrphanKind) {
+  const input = { kind, limit: 50 } as const;
+  return queryOptions({
+    queryKey: ["hub-agents", "orphans", input] as const,
+    queryFn: ({ signal }) =>
+      agentsTrpcClient.agents.orphans.query(input, { signal }),
     staleTime: 15_000,
   });
 }
