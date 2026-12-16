@@ -30,7 +30,7 @@ export const TransferHealthSchema = z.strictObject({
   idleMs: milliseconds,
   windowMs: milliseconds,
   windowStart: fraction,
-  isolatedFailure: z.boolean(),
+  failureSince: milliseconds.nullable(),
   replace: z.boolean(),
 });
 export type TransferHealth = z.infer<typeof TransferHealthSchema>;
@@ -156,19 +156,21 @@ function activeInterval(
     : 0;
 }
 
-function confirmedFailure(
+function isolatedFailureStart(
   previous: TransferHealth | null,
   current: TransferHealth["phase"],
   sample: Observation,
 ) {
-  return (
-    sample.isolatedFailure === true &&
-    previous?.isolatedFailure === true &&
-    previous.phase === current &&
-    ["missing", "failed"].includes(current) &&
-    sample.at - previous.at >= minute &&
-    sample.at - previous.at <= maximumInterval
-  );
+  if (
+    sample.isolatedFailure !== true ||
+    !["missing", "failed"].includes(current)
+  )
+    return null;
+  // Sweep cadence varies. Two 45-second intervals corroborate the same
+  // failure, while a worker outage or loss of peer health breaks the chain.
+  if (previous?.phase !== current || sample.at - previous.at > maximumInterval)
+    return sample.at;
+  return previous.failureSince ?? sample.at;
 }
 
 function windowProgress(
@@ -222,6 +224,7 @@ export function observeTransfer(
     slow,
   });
   const current = next.value;
+  const failureSince = isolatedFailureStart(previous, current, observation);
   return {
     version: 1,
     at,
@@ -230,8 +233,9 @@ export function observeTransfer(
     idleMs,
     windowMs,
     windowStart,
-    isolatedFailure: observation.isolatedFailure === true,
+    failureSince,
     replace:
-      current === "stalled" || confirmedFailure(previous, current, observation),
+      current === "stalled" ||
+      (failureSince !== null && at - failureSince >= minute),
   };
 }

@@ -68,6 +68,31 @@ test("a resume, a restart gap, a recheck or a duplicate cannot age a source", ()
   expect(observe(health, 1, "checkingDL").phase).toBe("checking");
 });
 
+test.each(["missingFiles", "error"])(
+  "confirm isolated %s across short sweeps and reset on lost evidence",
+  (state) => {
+    let health: TransferHealth | null = null;
+    function sample(at: number, isolatedFailure = true) {
+      health = observeTransfer(health, {
+        at,
+        state,
+        progress: 0,
+        size: 1_000_000,
+        isolatedFailure,
+      });
+      return health.replace;
+    }
+    expect(sample(0)).toBe(false);
+    expect(sample(45_000)).toBe(false);
+    expect(sample(90_000)).toBe(true);
+    expect(sample(91_000)).toBe(true);
+    expect(sample(92_000, false)).toBe(false);
+    expect(sample(150_000)).toBe(false);
+    expect(sample(271_000)).toBe(false);
+    expect(sample(331_000)).toBe(true);
+  },
+);
+
 test("a slow measured window is distinguishable from a stall", () => {
   let health = observe(null, 0.1);
   for (let minute = 1; minute <= 30; minute++)

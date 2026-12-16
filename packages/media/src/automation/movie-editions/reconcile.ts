@@ -124,7 +124,13 @@ export async function reconcileMovieIntentV4(
       attemptId: null,
       reason: PLEX_EXCLUSION_PROOF_REQUIRED,
     };
-  if (await externalLibraryProtected(context.db, [input.mediaId]))
+  if (
+    await externalLibraryProtected(
+      context.db,
+      [input.mediaId],
+      input.scope.edition,
+    )
+  )
     return {
       status: "blocked",
       attemptId: null,

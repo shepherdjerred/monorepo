@@ -255,7 +255,7 @@ async function lockEligibleMovieTarget(
   epoch: number,
 ) {
   const { target } = await lockMovieCommand(tx, input.scope);
-  await assertNoExternalLibrary(tx, [input.mediaId]);
+  await assertNoExternalLibrary(tx, [input.mediaId], input.scope.edition);
   await assertNoPublicationCompensationFence(tx, { mediaIds: [input.mediaId] });
   if (!(await lockRuntimeAuthority(tx, epoch))) return null;
   const operation = await assertMovieAcquisitionOperationV4(

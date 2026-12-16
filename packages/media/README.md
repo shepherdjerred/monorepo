@@ -1891,8 +1891,8 @@ the torrent evidence used by Files. A queue, pause, recheck, unavailable client
 or gap longer than two minutes contributes no time. A higher progress watermark
 resets the clock. Media searches again after ten active minutes without a first
 byte or thirty without further progress. Slow progress is tracked separately.
-Media also searches again when two observations a minute apart confirm an
-isolated client error or missing files while another transfer is healthy.
+Media also searches again when observations spanning at least a minute confirm
+an isolated client error or missing files while another transfer is healthy.
 An error shared by multiple transfers holds the search.
 
 The current attempt keeps its reservation during discovery. A different hash
@@ -2314,6 +2314,12 @@ canonical episode and inventory, without rewriting their stored records.
 Missing catalog identities, stale reviews and changed proofs require a new
 preview. Owned paths, any owned coverage history and active reservations are
 preserved and reported rather than overwritten.
+
+Before registration, a fresh observation in the latest complete Plex source
+collection can block a duplicate grab. It must match the catalog ID and cut
+or the exact episode ID and coordinates. Media checks each member of a pack.
+The observation grants neither ownership nor playback readiness. Registered
+external coverage continues to block acquisition even if the scan expires.
 
 Registration creates only passive default targets when missing, unowned
 published assets and their current coverage. It creates no request, monitoring,
