@@ -345,13 +345,14 @@ a.detail-row-title:hover {
   list-style: none;
   padding: 0;
   margin: 0;
-}
-.activity-list > li {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--ui-line-soft);
-}
-.activity-list summary {
-  padding: 4px 0 0;
+
+  & > li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--ui-line-soft);
+  }
+  & summary {
+    padding: 4px 0 0;
+  }
 }
 .activity-meta {
   display: flex;

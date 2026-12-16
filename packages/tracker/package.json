@@ -20,7 +20,8 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --testTimeout 30000 --hookTimeout 30000",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "test:e2e": "bun --no-install --bun playwright test"
+    "test:e2e": "bun --no-install --bun playwright test",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run"
   },
   "dependencies": {
     "@dnd-kit/core": "catalog:",
@@ -63,8 +64,8 @@
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
-    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/pg": "8.23.1",
@@ -72,7 +73,9 @@
     "@types/react-dom": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "catalog:",
+    "playwright": "1.65.2",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

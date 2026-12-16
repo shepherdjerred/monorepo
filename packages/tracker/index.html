@@ -23,25 +23,29 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23176b4d'/%3E%3Cpath d='M8 9h16v4h-6v12h-4V13H8z' fill='white'/%3E%3C/svg%3E"
     />
     <script>
-      // Apply the saved theme before first paint. The console-ui theme store
-      // in src/client/ui/theme.ts is its only writer, on the shared
-      // ops-theme key; "system" leaves data-theme unset so
-      // prefers-color-scheme decides. The old tracker.theme key is read until
-      // theme.ts has moved it. The colours are console-ui's light and dark
-      // --ui-bg.
-      try {
-        const theme =
-          localStorage.getItem("ops-theme") ??
-          localStorage.getItem("tracker.theme");
-        if (theme === "light" || theme === "dark") {
-          document.documentElement.dataset.theme = theme;
-          const color = theme === "dark" ? "#111210" : "#ecede6";
-          for (const meta of document.querySelectorAll(
-            'meta[name="theme-color"]',
-          ))
-            meta.content = color;
-        }
-      } catch {}
+      (function () {
+        try {
+          var k = "ops-theme",
+            m = document.cookie.match(
+              /(?:^|;\s*)ops-theme=(light|dark)(?:;|$)/,
+            ),
+            t = m
+              ? m[1]
+              : (localStorage.getItem(k) ??
+                localStorage.getItem("tracker.theme"));
+          if (t === "light" || t === "dark") {
+            document.documentElement.dataset.theme = t;
+            var c = document.querySelector('meta[name="color-scheme"]');
+            if (c) c.content = t;
+            var bg = t === "dark" ? "#111210" : "#ecede6";
+            for (var meta of document.querySelectorAll(
+              'meta[name="theme-color"]',
+            )) {
+              meta.content = bg;
+            }
+          }
+        } catch (_) {}
+      })();
     </script>
   </head>
   <body>

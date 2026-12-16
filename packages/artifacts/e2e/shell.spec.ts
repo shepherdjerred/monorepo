@@ -53,9 +53,9 @@ test.describe("floating comments panel", () => {
       expect(viewport.width - (box.x + box.width)).toBeCloseTo(12, 0);
       expect(box.y).toBeCloseTo(12, 0);
       expect(viewport.height - (box.y + box.height)).toBeCloseTo(12, 0);
-      // The canvas underneath still uses the full width.
+      // The canvas underneath uses the full workspace width beside the 48px Option A rail.
       const canvas = await page.getByTestId("canvas-viewport").boundingBox();
-      expect(canvas?.width).toBe(viewport.width);
+      expect(canvas?.width).toBe(viewport.width - 48);
 
       await toggle(page).click();
       await expect(panel).toHaveCount(0);
@@ -214,44 +214,39 @@ test.describe("floating comments panel", () => {
 });
 
 test.describe("floating nav", () => {
-  test("the canvas and the focused view have no shell bar, the inbox and outline keep it", async ({
+  test("the canvas and the focused view keep the Option A rail with floating nav, while inbox and outline show the sidebar", async ({
     page,
     isMobile,
   }) => {
-    // Full-bleed views use the floating nav (with its own workspace switcher)
-    // and no ConsoleShell; the inbox and outline use ConsoleShell (PlatformRail
-    // on desktop, PhoneNav menu bar on mobile) and no floating nav: never both,
-    // never neither.
-    const shellNav = isMobile
-      ? page.getByRole("button", { name: "Open navigation" })
-      : page.getByRole("navigation", { name: "Platform consoles" });
+    const rail = page.getByRole("navigation", { name: "Platform consoles" });
     const navSwitcher = page
       .getByTestId("floating-nav")
       .getByRole("button", { name: /switch app/u });
     await page.goto("/b/concepts");
     await expect(page.getByTestId("floating-nav")).toBeVisible();
     await expect(navSwitcher).toHaveCount(1);
-    await expect(shellNav).toHaveCount(0);
+    if (!isMobile) await expect(rail).toBeVisible();
     await openFocused(page, seeded.demo.png.artifactId);
     await expect(page.getByTestId("floating-nav")).toBeVisible();
     await expect(navSwitcher).toHaveCount(1);
-    await expect(shellNav).toHaveCount(0);
+    if (!isMobile) await expect(rail).toBeVisible();
     await page.goto("/");
-    await expect(shellNav).toBeVisible();
     await expect(navSwitcher).toHaveCount(0);
     await expect(page.getByTestId("floating-nav")).toHaveCount(0);
+    if (!isMobile) await expect(rail).toBeVisible();
     await page.goto("/b/concepts/outline");
-    await expect(shellNav).toBeVisible();
     await expect(navSwitcher).toHaveCount(0);
     await expect(page.getByTestId("floating-nav")).toHaveCount(0);
+    if (!isMobile) await expect(rail).toBeVisible();
   });
 
-  test("the canvas is full-bleed; the focused viewer starts below the pill", async ({
+  test("the canvas is full-bleed inside the workspace; the focused viewer starts below the pill", async ({
     page,
+    isMobile,
   }) => {
     await page.goto("/b/concepts");
     const canvas = await page.getByTestId("canvas-viewport").boundingBox();
-    expect(canvas?.y).toBe(0);
+    expect(canvas?.y).toBe(isMobile ? 48 : 0);
     await openFocused(page, seeded.demo.png.artifactId);
     const pane = await page
       .getByRole("region", { name: "Artifact" })

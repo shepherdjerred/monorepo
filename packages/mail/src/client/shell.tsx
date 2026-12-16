@@ -1,13 +1,23 @@
 import {
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
   ICONS,
   SidebarGroup,
   SidebarItem,
   type AppSwitcherEntry,
+  type PaletteSections,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import {
+  hubFederatedSearch,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
 import type { AdminOverviewResponse } from "@shepherdjerred/mail/shared/contract.ts";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   ActivityIcon,
   BellIcon,
@@ -60,6 +70,8 @@ export const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
  */
 const PRIMARY_NAV_LABEL = "Primary";
 const SEARCH_LABEL = "Search outbox";
+const PALETTE_LABEL = "Search Mail and platform";
+const paletteStore = createCommandPaletteStore();
 
 const SearchIcon = ICONS.search;
 
@@ -322,13 +334,70 @@ export function MailShell({
     [triggerSearch],
   );
 
+  const railStatus = useHubRailStatus();
+  const onPaletteNavigate = useCallback(
+    (href: string): void => {
+      if (href.startsWith("/")) {
+        void navigate({ href });
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
+    },
+    [navigate],
+  );
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Outbox",
+        items: OUTBOX_ITEMS.map((item) => ({
+          id: `mail:outbox:${item.href}`,
+          label: item.label,
+          detail: item.href,
+          icon: item.icon,
+          href: item.href,
+          run: () => {
+            onPaletteNavigate(item.href);
+          },
+        })),
+      },
+      {
+        heading: "Senders",
+        items: SENDER_ITEMS.map((sender) => ({
+          id: `mail:sender:${sender.clientId}`,
+          label: sender.label,
+          detail: sender.clientId,
+          icon: sender.icon,
+          href: sender.href,
+          run: () => {
+            onPaletteNavigate(sender.href);
+          },
+        })),
+      },
+    ],
+    [onPaletteNavigate],
+  );
+
   return (
     <div className="mail-keys" ref={listenForSlash}>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="mail"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        onNavigate={onPaletteNavigate}
+        label={PALETTE_LABEL}
+      />
       <ConsoleShell
         app={CURRENT_APP}
+        currentAppId="mail"
         apps={SWITCHER_APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
         theme={theme}
         navLabel={PRIMARY_NAV_LABEL}
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
         topBarActions={
           <button
             type="button"

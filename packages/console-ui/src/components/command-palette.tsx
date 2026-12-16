@@ -485,10 +485,10 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
             })}
           </div>
         ))}
-        <p className="ui-palette-status" role="status">
-          {status ?? (items.length === 0 ? "No results." : "")}
-        </p>
       </div>
+      <p className="ui-palette-status" role="status">
+        {status ?? (items.length === 0 ? "No results." : "")}
+      </p>
       <div className="ui-palette-footer" aria-hidden="true">
         <span>
           <kbd>↑</kbd> <kbd>↓</kbd> navigate

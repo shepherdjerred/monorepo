@@ -1,12 +1,30 @@
-import { defineConfig } from "vite";
+import { THEME_BOOTSTRAP_INLINE_SCRIPT } from "@shepherdjerred/console-ui/theme.ts";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+
+/**
+ * Replaces the formatted `<script>` theme bootstrap in `index.html` with the
+ * exact byte-for-byte `THEME_BOOTSTRAP_INLINE_SCRIPT` hashed by `appPolicy()`
+ * in `src/domain/csp.ts`, so HTML formatting never breaks the CSP SHA-256 hash.
+ */
+function exactThemeBootstrapScript(): Plugin {
+  return {
+    name: "artifacts-exact-theme-bootstrap-script",
+    transformIndexHtml(html) {
+      return html.replace(
+        /<script>[\s\S]*?ops-theme[\s\S]*?<\/script>/u,
+        `<script>${THEME_BOOTSTRAP_INLINE_SCRIPT}</script>`,
+      );
+    },
+  };
+}
 
 /**
  * The app host serves `dist/client` (see `src/server/`). In development the
  * Vite server proxies the API to a running service on 7440.
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), exactThemeBootstrapScript()],
   build: {
     outDir: "dist/client",
     emptyOutDir: true,

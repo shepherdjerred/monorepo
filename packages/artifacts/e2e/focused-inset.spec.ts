@@ -57,12 +57,16 @@ test("a mermaid diagram is enlarged to fill its frame, within reason", async ({
   expect(measured.bottom).toBeLessThanOrEqual(measured.height - 24 + 1);
 });
 
-test("the canvas keeps its frames where they were", async ({ page }) => {
+test("the canvas keeps its frames where they were", async ({
+  page,
+  isMobile,
+}) => {
   await page.goto("/b/demo?view=canvas");
   await expect(page.getByTestId("canvas-frame").first()).toBeVisible();
   // The pill publishes its reach for the focused view only: the canvas stays
-  // full-bleed from the top of the window and has no viewer pane to inset.
+  // full-bleed inside the workspace (below the 48px mobile PhoneNav) and has no
+  // viewer pane to inset.
   expect(await page.locator(".ar-viewer-pane").count()).toBe(0);
   const canvas = await page.locator(".ar-cv").first().boundingBox();
-  expect(canvas?.y).toBe(0);
+  expect(canvas?.y).toBe(isMobile ? 48 : 0);
 });

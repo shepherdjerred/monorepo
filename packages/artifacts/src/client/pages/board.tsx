@@ -2,7 +2,9 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { ListIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { Navigate, useParams, useSearch } from "@tanstack/react-router";
+import { z } from "zod";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -27,9 +29,16 @@ import {
  * The board as a free canvas of frames, with the board's threads beside it.
  * The outline route is the keyboard and screen-reader path to the same data.
  */
+const BoardParamsSchema = z.object({ slug: z.string() });
+const BoardSearchSchema = z.object({ view: z.string().optional() });
+
 export function BoardPage(): React.JSX.Element {
-  const { slug = "" } = useParams();
-  const [params] = useSearchParams();
+  const rawParams: unknown = useParams({ strict: false });
+  const parsedParams = BoardParamsSchema.safeParse(rawParams);
+  const slug = parsedParams.success ? parsedParams.data.slug : "";
+  const rawSearch: unknown = useSearch({ strict: false });
+  const parsedSearch = BoardSearchSchema.safeParse(rawSearch);
+  const viewParam = parsedSearch.success ? parsedSearch.data.view : undefined;
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);
@@ -83,7 +92,9 @@ export function BoardPage(): React.JSX.Element {
         <State
           kind="error"
           action={
-            <ButtonLink render={<Link to="/" />}>Back to the inbox</ButtonLink>
+            <ButtonLink render={<RouterLink href="/" />}>
+              Back to the inbox
+            </ButtonLink>
           }
         >
           {board.error.message}
@@ -101,11 +112,17 @@ export function BoardPage(): React.JSX.Element {
   // A board launched on one artifact opens on it; `?view=canvas` shows the canvas.
   const { launch } = board.data.index;
   if (
+    viewParam !== "canvas" &&
     launch.view === "focused" &&
-    launch.artifactId !== undefined &&
-    params.get("view") !== "canvas"
+    launch.artifactId !== undefined
   )
-    return <Navigate replace to={`/a/${launch.artifactId}`} />;
+    return (
+      <Navigate
+        replace
+        to="/a/$artifactId"
+        params={{ artifactId: launch.artifactId }}
+      />
+    );
 
   return (
     <main
@@ -127,14 +144,14 @@ export function BoardPage(): React.JSX.Element {
       <FloatingNav
         lead={<h1 className="ar-fnav-title">{board.data.board.title}</h1>}
         actions={
-          <Link
+          <RouterLink
             className="ui-icon-btn"
-            to={`/b/${slug}/outline`}
+            href={`/b/${slug}/outline`}
             aria-label="List view"
             title="List view"
           >
             <ListIcon aria-hidden="true" />
-          </Link>
+          </RouterLink>
         }
         menu={[{ key: "list", label: "List view", to: `/b/${slug}/outline` }]}
       />

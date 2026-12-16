@@ -8,38 +8,36 @@ import "./styles/canvas.css";
 import "./styles/shell.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  initStaticBrowserErrors,
-  reportCaughtBrowserError,
-} from "@shepherdjerred/bugsink-config/browser";
-import { BrowserRouter } from "react-router";
-import { App } from "./app.tsx";
+  initConsoleBrowserErrors,
+  reportCaughtConsoleError,
+} from "@shepherdjerred/console-client/error-reporting";
+import { createAppRouter } from "./app.tsx";
 import { installCommentCursor } from "./lib/pin-shape.ts";
 import { queryClient } from "./data/api.ts";
 
-initStaticBrowserErrors({
-  dsn: "https://c87b47830d9148cc840deb371d159205@logging.sjer.red/25",
+initConsoleBrowserErrors({
   service: "artifacts",
   hostname: location.hostname,
-  allowedHosts: ["artifacts.tailnet-1a49.ts.net"],
   production: String(import.meta.env["PROD"]) === "true",
   release: import.meta.env["VITE_RELEASE"],
 });
 installCommentCursor();
+
+const router = createAppRouter();
 
 const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("Artifacts client is missing #root element");
 }
 
-createRoot(root, { onCaughtError: reportCaughtBrowserError }).render(
+createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );

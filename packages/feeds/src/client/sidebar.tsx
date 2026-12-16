@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useCallback, useMemo, type MouseEvent, type ReactNode } from "react";
 import {
   ActivityIcon,
   CheckCheckIcon,
@@ -11,16 +11,23 @@ import {
 } from "lucide-react";
 import {
   Button,
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
+  createPlatformSearchFetcher,
   HeaderBar,
   RelativeTime,
   SidebarGroup,
   SidebarItem,
   Tabs,
+  type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import type {
   CategorySummary,
   SummaryResponse,
@@ -34,6 +41,9 @@ const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
 }));
 
 const CURRENT_APP = { label: "Feeds", mark: "R" } as const;
+const PALETTE_LABEL = "Search Feeds and platform";
+const paletteStore = createCommandPaletteStore();
+const hubSearch = createPlatformSearchFetcher(PLATFORM_SURFACES);
 
 function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -110,16 +120,122 @@ export function FeedsShell({
   onNavigate,
   children,
 }: FeedsShellProps): React.JSX.Element {
+  const handleNavigate = useCallback(
+    (href: string): void => {
+      if (onNavigate !== undefined && href.startsWith("/")) {
+        onNavigate(href);
+      } else if ("location" in globalThis) {
+        globalThis.location.assign(href);
+      }
+    },
+    [onNavigate],
+  );
+  const summaryCategories = summary?.categories;
+  const localSections = useMemo<PaletteSections<undefined>>(() => {
+    const categories: readonly CategorySummary[] = summaryCategories ?? [];
+    return [
+      {
+        heading: "Views",
+        items: [
+          {
+            id: "feeds:unread",
+            label: "Unread",
+            detail: "/",
+            icon: InboxIcon,
+            href: "/",
+            run: () => {
+              handleNavigate("/");
+            },
+          },
+          {
+            id: "feeds:all",
+            label: "All entries",
+            detail: "/all",
+            icon: ListIcon,
+            href: "/all",
+            run: () => {
+              handleNavigate("/all");
+            },
+          },
+          {
+            id: "feeds:starred",
+            label: "Starred",
+            detail: "/starred",
+            icon: StarIcon,
+            href: "/starred",
+            run: () => {
+              handleNavigate("/starred");
+            },
+          },
+          {
+            id: "feeds:auto-read",
+            label: "Auto-read",
+            detail: "/auto-read",
+            icon: CheckCheckIcon,
+            href: "/auto-read",
+            run: () => {
+              handleNavigate("/auto-read");
+            },
+          },
+          {
+            id: "feeds:health",
+            label: "Feeds & Health",
+            detail: "/feeds",
+            icon: ActivityIcon,
+            href: "/feeds",
+            run: () => {
+              handleNavigate("/feeds");
+            },
+          },
+        ],
+      },
+      ...(categories.length === 0
+        ? []
+        : [
+            {
+              heading: "Categories",
+              items: categories.map((category) => {
+                const href = `/category/${encodeURIComponent(category.label)}`;
+                return {
+                  id: `feeds:cat:${String(category.id)}`,
+                  label: category.label,
+                  detail: `${String(category.unreadCount)} unread`,
+                  icon: FolderIcon,
+                  href,
+                  run: () => {
+                    handleNavigate(href);
+                  },
+                };
+              }),
+            },
+          ]),
+    ];
+  }, [summaryCategories, handleNavigate]);
   return (
-    <ConsoleShell
-      app={CURRENT_APP}
-      apps={APPS}
-      theme={theme}
-      navLabel="Feeds navigation"
-      nav={makeFeedsNav(summary, route, onNavigate)}
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="feeds"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubSearch}
+        onNavigate={handleNavigate}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={CURRENT_APP}
+        currentAppId="feeds"
+        apps={APPS}
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        navLabel="Feeds navigation"
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={makeFeedsNav(summary, route, onNavigate)}
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }
 

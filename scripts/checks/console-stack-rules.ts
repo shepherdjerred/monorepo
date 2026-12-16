@@ -53,6 +53,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     directory: "packages/analytics",
     kind: "typescript",
   },
+  {
+    id: "artifacts",
+    label: "Artifacts",
+    directory: "packages/artifacts",
+    kind: "typescript",
+  },
   { id: "mail", label: "Mail", directory: "packages/mail", kind: "typescript" },
   {
     id: "flags",
@@ -363,6 +369,13 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "hand-rolled router until Feeds' router PR",
   ),
   ...entries("feeds", "missing", TRPC, API),
+  // Artifacts: serves dual app+content hosts directly via Bun.serve with Bun.file.
+  ...entries(
+    "artifacts",
+    "missing",
+    ["@hono/bun"],
+    "serves dual app/content hosts via Bun.serve directly until console-server multi-host support",
+  ),
   // Go link is on the shared server and client kits, and Charts and CI cache
   // route through TanStack Router: nothing left to allowlist for them.
 ];

@@ -11,11 +11,6 @@
 :root {
   /* A quiet selection tint: the accent mixed into the panel surface. */
   --accent-soft: color-mix(in srgb, var(--ui-accent) 11%, var(--ui-panel));
-  --backdrop: rgb(10 12 10 / 0.45);
-  /* console-ui's .ui-menu shadow, for popups, pickers and the bulk bar. */
-  --shadow-menu: 0 6px 24px rgb(0 0 0 / 0.12);
-  --shadow: 0 18px 60px rgb(0 0 0 / 0.16);
-  --shadow-lift: 0 14px 34px rgb(0 0 0 / 0.2), 0 3px 8px rgb(0 0 0 / 0.08);
   /* Motion: three durations and two curves. Only transform, opacity and
      cheap paints animate; reduced motion collapses all of it (base.css). */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -37,15 +32,9 @@
   --dur-1: 120ms;
   --dur-2: 180ms;
   --dur-3: 260ms;
-  font-synthesis: none;
 }
-:root[data-theme="dark"] {
-  --shadow: 0 18px 60px rgb(0 0 0 / 0.55);
-  --shadow-lift: 0 14px 34px rgb(0 0 0 / 0.65), 0 3px 8px rgb(0 0 0 / 0.4);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --shadow: 0 18px 60px rgb(0 0 0 / 0.55);
-    --shadow-lift: 0 14px 34px rgb(0 0 0 / 0.65), 0 3px 8px rgb(0 0 0 / 0.4);
+@layer ui.app {
+  :root {
+    font-synthesis: none;
   }
 }

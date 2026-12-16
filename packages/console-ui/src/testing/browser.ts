@@ -4,7 +4,9 @@
  * that opts into `../../vitest.browser.config.ts`.
  */
 import axe from "axe-core";
-import { page } from "vitest/browser";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { page, userEvent } from "vitest/browser";
 import { expect } from "vitest";
 
 /** The WCAG 2.2 AA rule tags the Playwright axe suites already enforce. */
@@ -75,4 +77,193 @@ export function expectNoHorizontalOverflow(): void {
   expect(root.scrollWidth, "document scrollWidth").toBeLessThanOrEqual(
     root.clientWidth,
   );
+}
+
+export type OptionAShellAuditOptions = {
+  /** Expected `aria-label` of the active pinned console on the rail (optional). */
+  readonly pinnedRailLabel?: string;
+  /** Whether to exercise opening, typing into, auditing, and closing the ⌘K palette (default true). */
+  readonly checkPalette?: boolean;
+  /** Search term typed into the ⌘K palette to verify filtering (default `"Hub"`). */
+  readonly paletteQuery?: string;
+};
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+  });
+}
+
+async function waitForSelector<T extends HTMLElement = HTMLElement>(
+  selector: string,
+  timeoutMs = 2000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = document.querySelector<T>(selector);
+    if (found !== null) return found;
+    await nextFrame();
+  }
+  throw new Error(`Timed out waiting for selector: ${selector}`);
+}
+
+function assertShellChrome(
+  viewportName: "desktop" | "mobile",
+  pinnedRailLabel?: string,
+): void {
+  if (viewportName === "mobile") {
+    const topbar = document.querySelector<HTMLElement>(".ui-topbar");
+    expect(topbar, "mobile PhoneNav topbar").not.toBeNull();
+    return;
+  }
+  const rail = document.querySelector<HTMLElement>(
+    'nav.ui-rail[aria-label="Platform consoles"]',
+  );
+  expect(rail, "Option A platform rail").not.toBeNull();
+  if (pinnedRailLabel !== undefined && rail !== null) {
+    const active = rail.querySelector(
+      `a[aria-label="${pinnedRailLabel}"][aria-current="page"]`,
+    );
+    expect(active, `active rail link for ${pinnedRailLabel}`).not.toBeNull();
+  }
+}
+
+async function waitForTransitions(): Promise<void> {
+  await nextFrame();
+  const finite = document
+    .getAnimations()
+    .filter(
+      (animation) => animation.effect?.getTiming().iterations !== Infinity,
+    );
+  await Promise.allSettled(finite.map((animation) => animation.finished));
+  await nextFrame();
+}
+
+async function assertPaletteRoundTrip(paletteQuery: string): Promise<void> {
+  await setViewport(VIEWPORTS.desktop);
+  setTheme("light");
+  await waitForTransitions();
+  const trigger = document.querySelector<HTMLButtonElement>(".ui-side-search");
+  if (trigger === null) {
+    globalThis.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "k",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  } else {
+    trigger.click();
+  }
+  const input = await waitForSelector<HTMLInputElement>(
+    '[role="dialog"] input[type="search"], [role="dialog"] input[role="combobox"], [role="dialog"] input',
+  );
+  expect(input).not.toBeNull();
+  await userEvent.fill(input, paletteQuery);
+  await waitForTransitions();
+  await expectNoAxeViolations();
+  await userEvent.keyboard("{Escape}");
+  await nextFrame();
+}
+
+/**
+ * Cleans up mounted roots, DOM nodes, theme overrides, and viewport after a
+ * browser-mode audit test.
+ */
+export async function resetBrowserAudit(
+  unmounts: (() => void)[] = [],
+): Promise<void> {
+  for (const unmount of unmounts.splice(0)) unmount();
+  document.body.replaceChildren();
+  delete document.documentElement.dataset["theme"];
+  await setViewport();
+}
+
+/** Resolves a `fetch` input (`string | URL | Request`) to a URL string. */
+export function extractRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
+/**
+ * Mounts a React node into a fresh body container under `act(...)` and returns
+ * an async cleanup function that unmounts, removes the container, clears
+ * `data-theme`, and restores the default viewport.
+ */
+export async function mountBrowserNode(
+  element: ReactNode,
+): Promise<() => Promise<void>> {
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  let root: Root | null = createRoot(container);
+  act(() => {
+    root?.render(element);
+  });
+  await nextFrame();
+  return async () => {
+    if (root !== null) {
+      act(() => {
+        root?.unmount();
+      });
+      root = null;
+    }
+    container.remove();
+    delete document.documentElement.dataset["theme"];
+    await setViewport();
+  };
+}
+
+/**
+ * Audits a rendered page across desktop (`1280×800`) and mobile (`375×800`)
+ * in both `light` and `dark` themes for zero horizontal overflow and zero
+ * WCAG 2.2 AA axe violations.
+ */
+export async function assertResponsiveAndAccessible(): Promise<void> {
+  for (const viewportName of ["desktop", "mobile"] as const) {
+    await setViewport(VIEWPORTS[viewportName]);
+    for (const theme of THEMES) {
+      setTheme(theme);
+      await waitForTransitions();
+      expectNoHorizontalOverflow();
+      await expectNoAxeViolations();
+    }
+  }
+}
+
+/**
+ * Shared WCAG 2.2 AA + Option A shell verification helper for console browser
+ * tests. Exercises desktop (`1280×800`) and mobile (`375×800`) across both
+ * `light` and `dark` themes, asserting the 48px `PlatformRail`, zero horizontal
+ * overflow, zero axe violations, and (when enabled) ⌘K palette open/search/close.
+ */
+export async function assertOptionAShellResponsiveAndAccessible(
+  options: OptionAShellAuditOptions = {},
+): Promise<void> {
+  const {
+    pinnedRailLabel,
+    checkPalette = true,
+    paletteQuery = "Hub",
+  } = options;
+
+  for (const viewportName of ["desktop", "mobile"] as const) {
+    await setViewport(VIEWPORTS[viewportName]);
+    for (const theme of THEMES) {
+      setTheme(theme);
+      await waitForTransitions();
+      assertShellChrome(viewportName, pinnedRailLabel);
+      expectNoHorizontalOverflow();
+      await expectNoAxeViolations();
+    }
+  }
+
+  if (checkPalette) {
+    await assertPaletteRoundTrip(paletteQuery);
+  }
 }

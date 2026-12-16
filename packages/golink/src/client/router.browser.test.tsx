@@ -1,11 +1,16 @@
+import "@shepherdjerred/console-ui/styles/index.css";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { createTestQueryClient } from "@shepherdjerred/console-client/testing";
 import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  assertOptionAShellResponsiveAndAccessible,
+  resetBrowserAudit,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { createGolinkRouter } from "./router.tsx";
 import { createGolinkTRPCClient, TRPCProvider } from "./trpc.ts";
@@ -13,12 +18,6 @@ import { createGolinkTRPCClient, TRPCProvider } from "./trpc.ts";
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
 const noop = (): void => undefined;
-// jsdom has no `matchMedia`; the shell asks it for the sidebar breakpoint.
-Reflect.set(globalThis, "matchMedia", () => ({
-  matches: true,
-  addEventListener: noop,
-  removeEventListener: noop,
-}));
 const theme = createThemeStore("golink-theme", {
   storage: () => ({ getItem: () => null, setItem: noop, removeItem: noop }),
   darkQuery: { matches: false, addEventListener: noop },
@@ -27,9 +26,9 @@ const theme = createThemeStore("golink-theme", {
 });
 
 const unmounts: (() => void)[] = [];
-afterEach(() => {
-  for (const unmount of unmounts.splice(0)) unmount();
-  document.body.replaceChildren();
+afterEach(async () => {
+  await resetBrowserAudit(unmounts);
+  vi.restoreAllMocks();
 });
 
 async function renderAt(url: string): Promise<HTMLElement> {
@@ -93,4 +92,14 @@ describe("createGolinkRouter", () => {
     const page = await renderAt("/?missing=123");
     expect(page.textContent).toContain("go/123");
   });
+
+  test("renders Option A shell and ⌘K palette with 0 axe violations across themes and viewports", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ results: [], consoles: {} })),
+    );
+    await renderAt("/");
+    await assertOptionAShellResponsiveAndAccessible({
+      paletteQuery: "Hub",
+    });
+  }, 20_000);
 });

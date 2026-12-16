@@ -273,6 +273,7 @@ describe("the repository", () => {
     expect(ids).toContain("console-ui");
     expect(ids).toContain("delivery");
     expect(ids).toContain("tracker");
+    expect(ids).toContain("artifacts");
     expect(ids).toContain("charts");
     expect(ids).toContain("ci-cache");
   });

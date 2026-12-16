@@ -195,7 +195,7 @@ export function ViewsNav({
           >
             <RouterLink
               href={viewUrl(view, { teamKey, me })}
-              className="ui-nav-item"
+              className="ui-nav-item view-nav-link"
               aria-current={active(view) ? "page" : undefined}
               data-view={view.id}
               ref={refocus}

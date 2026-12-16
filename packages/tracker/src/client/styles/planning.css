@@ -134,40 +134,41 @@
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
-}
-.calendar-grid th {
-  padding: 4px 0;
-  color: var(--ui-muted);
-  font-size: 11px;
-  font-weight: 500;
-  text-align: center;
-}
-.calendar-grid td {
-  height: 32px;
-  padding: 0;
-  border-radius: 6px;
-  text-align: center;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-.calendar-grid td:hover {
-  background: var(--ui-hover);
-}
-.calendar-grid td:focus-visible {
-  outline-offset: -2px;
-}
-.calendar-grid td[data-outside] {
-  color: var(--ui-muted);
-}
-.calendar-grid td[aria-current="date"] {
-  color: var(--ui-accent);
-  font-weight: 700;
-  box-shadow: inset 0 0 0 1px var(--ui-accent);
-}
-.calendar-grid td[aria-selected="true"] {
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
-  font-weight: 600;
+
+  & th {
+    padding: 4px 0;
+    color: var(--ui-muted);
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
+  }
+  & td {
+    height: 32px;
+    padding: 0;
+    border-radius: 6px;
+    text-align: center;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  & td:hover {
+    background: var(--ui-hover);
+  }
+  & td:focus-visible {
+    outline-offset: -2px;
+  }
+  & td[data-outside] {
+    color: var(--ui-muted);
+  }
+  & td[aria-current="date"] {
+    color: var(--ui-accent);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--ui-accent);
+  }
+  & td[aria-selected="true"] {
+    background: var(--ui-accent);
+    color: var(--ui-on-accent);
+    font-weight: 600;
+  }
 }
 
 /* Sub-issue progress: a ring drawn with a conic gradient. */
@@ -188,7 +189,7 @@ progress.progress-ring,
   );
   mask-image: radial-gradient(
     transparent calc(50% - 2.5px),
-    black calc(50% - 2px)
+    var(--ui-ink) calc(50% - 2px)
   );
 }
 progress.progress-ring {
@@ -307,7 +308,7 @@ progress.progress-ring::-moz-progress-bar {
 /* Issue search fields fill their row. */
 .sub-issue-adopt,
 .parent-search,
-.parent-dialog {
+.parent-picker-wrap {
   display: grid;
 }
 .property-parent {
@@ -325,15 +326,17 @@ progress.progress-ring::-moz-progress-bar {
 .parent-chip {
   gap: 6px;
 }
-.parent-chip .icon-button {
+.parent-chip .tracker-icon-btn {
   width: 20px;
   height: 20px;
 }
 
 /* Display: the sub-issue switch. */
-.display-switch input {
-  width: 30px;
-  height: 18px;
+.display-switch {
+  & input {
+    width: 30px;
+    height: 18px;
+  }
 }
 
 /* Saved views in the sidebar. */
@@ -350,37 +353,38 @@ progress.progress-ring::-moz-progress-bar {
   display: flex;
   align-items: center;
   border-radius: 6px;
+
+  & > a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: var(--ui-muted);
+    font-size: 12px;
+  }
+  & > a > span:not(.view-scope) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & > a:hover {
+    background: var(--ui-hover);
+    color: var(--ui-ink);
+  }
+  & > a.active {
+    background: var(--accent-soft);
+    color: var(--ui-accent);
+    font-weight: 600;
+  }
+  & > a[draggable="true"] {
+    cursor: grab;
+  }
 }
 .view-nav-item[data-over] {
   box-shadow: inset 0 2px var(--ui-accent);
-}
-.view-nav-item > a {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 6px;
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-.view-nav-item > a > span:not(.view-scope) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.view-nav-item > a:hover {
-  background: var(--ui-hover);
-  color: var(--ui-ink);
-}
-.view-nav-item > a.active {
-  background: var(--accent-soft);
-  color: var(--ui-accent);
-  font-weight: 600;
-}
-.view-nav-item > a[draggable="true"] {
-  cursor: grab;
 }
 .view-actions {
   position: absolute;
@@ -459,8 +463,10 @@ progress.progress-ring::-moz-progress-bar {
   .sub-issue-remove {
     opacity: 1;
   }
-  .calendar-grid td {
-    height: 38px;
+  .calendar-grid {
+    & td {
+      height: 38px;
+    }
   }
   .due-choices {
     grid-template-columns: 1fr 1fr;

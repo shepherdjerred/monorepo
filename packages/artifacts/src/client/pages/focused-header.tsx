@@ -6,7 +6,7 @@ import {
   GitCompareArrowsIcon,
   MessageCircleIcon,
 } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type {
   VersionSummary,
   VersionView,
@@ -159,9 +159,12 @@ export function FocusedNav({
     <FloatingNav
       lead={
         <>
-          <Link className="ar-fnav-crumb" to={`/b/${boardSlug}?view=canvas`}>
+          <RouterLink
+            className="ar-fnav-crumb"
+            href={`/b/${boardSlug}?view=canvas`}
+          >
             {boardTitle}
-          </Link>
+          </RouterLink>
           <span className="ar-fnav-arrow" aria-hidden="true">
             ›
           </span>

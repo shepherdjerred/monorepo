@@ -2,7 +2,8 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useRouter, useSearch } from "@tanstack/react-router";
+import { z } from "zod";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { pinsOf } from "#client/lib/pins.ts";
@@ -144,12 +145,32 @@ function useFocusedShortcuts(options: {
   });
 }
 
+const FocusedParamsSchema = z.object({ artifactId: z.string() });
+const FocusedSearchSchema = z.object({
+  v: z.coerce.number().int().positive().optional(),
+});
+
+function useFocusedRouteState(): {
+  readonly artifactId: string;
+  readonly requestedVersion: number;
+} {
+  const rawParams: unknown = useParams({ strict: false });
+  const parsedParams = FocusedParamsSchema.safeParse(rawParams);
+  const rawSearch: unknown = useSearch({ strict: false });
+  const parsedSearch = FocusedSearchSchema.safeParse(rawSearch);
+  return {
+    artifactId: parsedParams.success ? parsedParams.data.artifactId : "",
+    requestedVersion: parsedSearch.success
+      ? (parsedSearch.data.v ?? Number.NaN)
+      : Number.NaN,
+  };
+}
+
 export function FocusedPage(): React.JSX.Element {
-  const { artifactId = "" } = useParams();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const { artifactId, requestedVersion } = useFocusedRouteState();
+  const router = useRouter();
   const { artifact, sorted, shown, version, all, siblings, siblingIndex } =
-    useFocusedData(artifactId, Number(params.get("v")));
+    useFocusedData(artifactId, requestedVersion);
   useLiveUpdates(artifact.data?.boardSlug);
 
   const [filter, setFilter] = useThreadFilter();
@@ -212,10 +233,13 @@ export function FocusedPage(): React.JSX.Element {
 
   const showVersion = useCallback(
     (number: number) => {
-      setParams({ v: String(number) }, { replace: true });
+      void router.navigate({
+        href: `/a/${artifactId}?v=${String(number)}`,
+        replace: true,
+      });
       setPlacement(null);
     },
-    [setParams],
+    [artifactId, router],
   );
 
   const selectSibling = useCallback(
@@ -224,9 +248,9 @@ export function FocusedPage(): React.JSX.Element {
       setPlacement(null);
       setDiffMode(false);
       setDiffBaseNumber(undefined);
-      void navigate(`/a/${targetId}`);
+      void router.navigate({ href: `/a/${targetId}` });
     },
-    [artifactId, navigate],
+    [artifactId, router],
   );
 
   const kind = artifact.data?.kind;

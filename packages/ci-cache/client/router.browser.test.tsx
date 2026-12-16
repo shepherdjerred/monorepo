@@ -1,14 +1,28 @@
-// A router without a document runs in server mode, which skips route loading.
-import { renderToStaticMarkup } from "react-dom/server";
+import "@shepherdjerred/console-ui/styles/index.css";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  assertOptionAShellResponsiveAndAccessible,
+  resetBrowserAudit,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
+import {
+  createTestQueryClient,
+  mountRouter,
+} from "@shepherdjerred/console-client/testing";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { createTestQueryClient } from "@shepherdjerred/console-client/testing";
-import { createThemeStore } from "@shepherdjerred/console-ui";
-import { describe, expect, test } from "vitest";
+// A router without a document runs in server mode, which skips route loading.
+import { renderToStaticMarkup } from "react-dom/server";
 import { createCacheRouter } from "./router.tsx";
 import { cacheSearchFor, validateCacheSearch } from "./search.ts";
 
 const noop = (): void => undefined;
+const unmounts: (() => void)[] = [];
+
+afterEach(async () => {
+  await resetBrowserAudit(unmounts);
+  vi.restoreAllMocks();
+});
 
 /** The router at `url`, loaded, and the page it renders (`?fixture=demo` data). */
 async function open(url: string) {
@@ -78,4 +92,33 @@ describe("createCacheRouter", () => {
       cacheSearchFor({ selected: "overview", query: "  ", fixture: undefined }),
     ).toEqual({});
   });
+
+  test("renders Option A shell and ⌘K palette with 0 axe violations across themes and viewports", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ results: [], consoles: {} })),
+    );
+    const router = createCacheRouter(
+      createThemeStore("ops-theme", {
+        storage: () => ({
+          getItem: () => null,
+          setItem: noop,
+          removeItem: noop,
+        }),
+        darkQuery: { matches: false, addEventListener: noop },
+        root: { dataset: {} },
+        onStorage: noop,
+      }),
+      createMemoryHistory({ initialEntries: ["/?fixture=demo"] }),
+    );
+    const mounted = await mountRouter(router, (app) => (
+      <QueryClientProvider client={createTestQueryClient()}>
+        {app}
+      </QueryClientProvider>
+    ));
+    unmounts.push(mounted.unmount);
+
+    await assertOptionAShellResponsiveAndAccessible({
+      paletteQuery: "Gradle",
+    });
+  }, 20_000);
 });

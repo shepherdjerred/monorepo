@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from "react";
 import {
+  readBrowserReturnContext,
   ReturnChip,
   type ReturnContext,
 } from "@shepherdjerred/console-ui/components/shell/return-context.tsx";
@@ -60,10 +61,12 @@ export function HeaderBar({
     },
     [focusOnMount],
   );
+  const resolvedReturnContext =
+    returnContext === undefined ? readBrowserReturnContext() : returnContext;
   return (
     <header className="ui-header">
-      {returnContext === undefined || returnContext === null ? null : (
-        <ReturnChip context={returnContext} />
+      {resolvedReturnContext === null ? null : (
+        <ReturnChip context={resolvedReturnContext} />
       )}
       {lead === undefined ? null : <div className="ui-header-lead">{lead}</div>}
       <Title

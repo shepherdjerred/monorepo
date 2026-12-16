@@ -22,10 +22,20 @@ const TrpcEnvelopeSchema = z.object({
 });
 
 describe("test-engine HTTP server", () => {
-  test("reports health", async () => {
-    const response = await createApp().request("/healthz");
+  test("reports health, readiness, metrics, and security headers", async () => {
+    const app = createApp();
+    const response = await app.request("/healthz");
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("ok");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const ready = await app.request("/readyz");
+    expect(ready.status).toBe(200);
+    expect(await ready.text()).toBe("ready");
+
+    const metrics = await app.request("/metrics");
+    expect(metrics.status).toBe(200);
+    expect(await metrics.text()).toContain("test_engine_");
   });
 
   test("answers 404 for an unknown path", async () => {

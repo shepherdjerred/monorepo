@@ -1,12 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { History, MessagesSquare } from "lucide-react";
+import { History, MessagesSquare, Search } from "lucide-react";
 import {
+  fetchHubFederatedSearch,
+  type HubFederatedSearchItem,
+} from "@shepherdjerred/console-client";
+import {
+  buildCrossOriginHref,
   CommandPalette,
   CommandPaletteSearch,
+  hostDisplayName,
+  resolvePlatformIcon,
   type CommandPaletteItem,
   type CommandPaletteSection,
 } from "@shepherdjerred/console-ui";
+import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { api, type BootstrapData } from "#client/data/api.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { StateIcon } from "#client/ui/icons.tsx";
@@ -38,6 +46,7 @@ type Option = CommandPaletteItem &
   (
     | { kind: "issue"; identifier: string }
     | { kind: "forum"; identifier: string }
+    | { kind: "external"; href: string }
     | { kind: "entry"; entry: PaletteEntry }
   );
 
@@ -89,13 +98,115 @@ function usePaletteQueries(
     queryFn: () => api.forum.search.query({ query: trimmed, limit: 6 }),
     enabled: searchForum,
   });
+  const hubResults = useQuery({
+    queryKey: ["hub-federated-search", trimmed],
+    queryFn: async ({ signal }) => {
+      const response = await fetchHubFederatedSearch(trimmed, { signal });
+      return response.results;
+    },
+    enabled: searching && step === undefined,
+    retry: false,
+  });
   return {
     searching,
     issues: offeredIssues(step, searching, results.data?.items),
     forumThreads: searchForum ? (forumResults.data?.items ?? []) : [],
+    federated:
+      searching && step === undefined
+        ? (hubResults.data ?? []).filter(
+            (item) => item.category !== "Tracker" && item.category !== "Forum",
+          )
+        : [],
     error: results.error ?? forumResults.error,
     fetching: results.isFetching || forumResults.isFetching,
   };
+}
+
+function platformSwitcherSections(
+  query: string,
+): CommandPaletteSection<Option>[] {
+  const needle = query.trim().toLowerCase();
+  const returnTo =
+    "location" in globalThis
+      ? `${globalThis.location.pathname}${globalThis.location.search}`
+      : "/";
+  const matches = (text: string) =>
+    needle === "" || text.toLowerCase().includes(needle);
+  const consoles: Option[] = PLATFORM_SURFACES.operatorConsoles
+    .filter((entry) =>
+      matches(`${entry.label} ${entry.id} ${entry.mark} console`),
+    )
+    .map((entry) => ({
+      kind: "external",
+      id: `console:${entry.id}`,
+      label: entry.label,
+      detail: hostDisplayName(entry.host),
+      icon: resolvePlatformIcon(entry.icon),
+      checked: entry.id === "tracker",
+      href:
+        entry.id === "tracker"
+          ? entry.host
+          : buildCrossOriginHref({
+              targetHost: entry.host,
+              fromAppId: "tracker",
+              returnTo,
+            }),
+    }));
+  const hubHost =
+    PLATFORM_SURFACES.operatorConsoles.find((entry) => entry.id === "hub")
+      ?.host ?? "https://hub.tailnet-1a49.ts.net";
+  const hubModules: Option[] = PLATFORM_SURFACES.hubModules
+    .filter(
+      (module) =>
+        module.id !== "core" &&
+        matches(`hub ${module.label} ${module.id} ${module.path}`),
+    )
+    .map((module) => ({
+      kind: "external",
+      id: `hub-module:${module.id}`,
+      label: `Hub · ${module.label}`,
+      detail: module.path,
+      icon: resolvePlatformIcon(module.icon),
+      href: buildCrossOriginHref({
+        targetHost: hubHost,
+        path: module.path,
+        fromAppId: "tracker",
+        returnTo,
+      }),
+    }));
+  return [
+    ...(consoles.length === 0
+      ? []
+      : [{ heading: "Switch console", items: consoles }]),
+    ...(hubModules.length === 0
+      ? []
+      : [{ heading: "Hub modules", items: hubModules }]),
+  ];
+}
+
+function federatedSections(
+  items: readonly HubFederatedSearchItem[],
+): CommandPaletteSection<Option>[] {
+  const groups = new Map<string, Option[]>();
+  for (const item of items) {
+    const bucket = groups.get(item.category) ?? [];
+    bucket.push({
+      kind: "external",
+      id: `federated:${item.category}:${item.id}`,
+      label: item.label,
+      href: item.href,
+      icon: item.icon === undefined ? Search : resolvePlatformIcon(item.icon),
+      ...(item.detail === undefined ? {} : { detail: item.detail }),
+      ...(item.description === undefined
+        ? {}
+        : { description: item.description }),
+    });
+    groups.set(item.category, bucket);
+  }
+  return [...groups.entries()].map(([heading, grouped]) => ({
+    heading,
+    items: grouped,
+  }));
 }
 
 /** Consecutive entries of one section share a heading. */
@@ -184,7 +295,7 @@ function PaletteSearch(props: PaletteProps) {
   const [steps, setSteps] = useState<readonly PaletteStep[]>([]);
   const [, setVersion] = useState(0);
   const step = steps.at(-1);
-  const { searching, issues, forumThreads, error, fetching } =
+  const { searching, issues, forumThreads, federated, error, fetching } =
     usePaletteQueries(query, step, bootstrap.forumEnabled);
   const entries = (
     step === undefined ? rootEntries(props) : step.entries(query)
@@ -211,6 +322,8 @@ function PaletteSearch(props: PaletteProps) {
           },
         ]),
     ...entrySections(trailing),
+    ...(step === undefined ? federatedSections(federated) : []),
+    ...(step === undefined ? platformSwitcherSections(query) : []),
   ];
   const count = sections.reduce(
     (total, section) => total + section.items.length,
@@ -260,6 +373,10 @@ function PaletteSearch(props: PaletteProps) {
         }
         if (option.kind === "forum") {
           navigate(`/forum/${option.identifier}`);
+          return;
+        }
+        if (option.kind === "external") {
+          if ("location" in globalThis) globalThis.location.assign(option.href);
           return;
         }
         const { entry } = option;

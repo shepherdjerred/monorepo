@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   ActivityIcon,
   BarChart3Icon,
@@ -15,18 +15,31 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  ConsoleCommandPalette,
   ConsoleShell,
+  createCommandPaletteStore,
   SidebarGroup,
   SidebarItem,
+  type PaletteSections,
   type SidebarLinkProps,
 } from "@shepherdjerred/console-ui";
-import { consoleRouterLink } from "@shepherdjerred/console-client";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  consoleRouterLink,
+  hubFederatedSearch,
+  useConsolePaletteNavigate,
+  useHubRailStatus,
+} from "@shepherdjerred/console-client";
+import {
+  CONSOLE_LINKS,
+  PLATFORM_SURFACES,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import type { DashboardId } from "#shared/contract.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { useThemeStore } from "#client/theme-context.tsx";
 
 const CURRENT_APP = { label: "Analytics", mark: "A" } as const;
+const PALETTE_LABEL = "Search Analytics and platform";
+const paletteStore = createCommandPaletteStore();
 
 const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
@@ -116,27 +129,121 @@ function renderAnalyticsNav(close?: () => void): React.JSX.Element {
   return <AnalyticsNav close={close} />;
 }
 
-/** Shared application shell with app switcher, sidebar navigation, and theme toggle. */
+/** Shared application shell with Option A rail, sidebar navigation, ⌘K palette, and theme toggle. */
 export function AnalyticsShell({
   children,
 }: {
   readonly children: ReactNode;
 }): React.JSX.Element {
   const theme = useThemeStore();
+  const railStatus = useHubRailStatus();
+  const onNavigate = useConsolePaletteNavigate();
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => [
+      {
+        heading: "Analytics",
+        items: [
+          {
+            id: "analytics:overview",
+            label: "Overview",
+            detail: "/",
+            icon: HouseIcon,
+            href: "/",
+            run: () => {
+              onNavigate("/");
+            },
+          },
+          {
+            id: "analytics:events",
+            label: "Live Events",
+            detail: "/events",
+            icon: ActivityIcon,
+            href: "/events",
+            run: () => {
+              onNavigate("/events");
+            },
+          },
+          {
+            id: "analytics:explore",
+            label: "Explore",
+            detail: "/explore",
+            icon: CompassIcon,
+            href: "/explore",
+            run: () => {
+              onNavigate("/explore");
+            },
+          },
+          {
+            id: "analytics:friction",
+            label: "UX Friction",
+            detail: "/friction",
+            icon: FlameIcon,
+            href: "/friction",
+            run: () => {
+              onNavigate("/friction");
+            },
+          },
+          {
+            id: "analytics:sql",
+            label: "SQL Explorer",
+            detail: "/sql",
+            icon: DatabaseIcon,
+            href: "/sql",
+            run: () => {
+              onNavigate("/sql");
+            },
+          },
+        ],
+      },
+      {
+        heading: "Dashboards",
+        items: BUILTIN_DASHBOARDS.map((dash) => {
+          const href = `/dashboards/${dash.id}`;
+          return {
+            id: `analytics:dash:${dash.id}`,
+            label: dash.name,
+            detail: href,
+            icon: DASHBOARD_ICONS[dash.id],
+            href,
+            run: () => {
+              onNavigate(href);
+            },
+          };
+        }),
+      },
+    ],
+    [onNavigate],
+  );
   return (
-    <ConsoleShell
-      app={CURRENT_APP}
-      apps={APPS}
-      theme={theme}
-      navLabel="Analytics"
-      nav={renderAnalyticsNav}
-      sidebarActions={
-        <span className="ui-sr-only">
-          <BarChart3Icon aria-hidden="true" />
-        </span>
-      }
-    >
-      {children}
-    </ConsoleShell>
+    <>
+      <ConsoleCommandPalette
+        store={paletteStore}
+        currentAppId="analytics"
+        surfaces={PLATFORM_SURFACES}
+        theme={theme}
+        localSections={localSections}
+        fetchSearch={hubFederatedSearch}
+        onNavigate={onNavigate}
+        label={PALETTE_LABEL}
+      />
+      <ConsoleShell
+        app={CURRENT_APP}
+        currentAppId="analytics"
+        apps={APPS}
+        surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
+        theme={theme}
+        navLabel="Analytics"
+        palette={{ store: paletteStore, label: PALETTE_LABEL }}
+        nav={renderAnalyticsNav}
+        sidebarActions={
+          <span className="ui-sr-only">
+            <BarChart3Icon aria-hidden="true" />
+          </span>
+        }
+      >
+        {children}
+      </ConsoleShell>
+    </>
   );
 }

@@ -9,7 +9,9 @@ import {
 } from "@shepherdjerred/console-ui";
 import { ArchiveIcon, ArchiveRestoreIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useRouter, useSearch } from "@tanstack/react-router";
+import { z } from "zod";
 import type { InboxBoard } from "#client/data/api.ts";
 import { useArchive, useSetKeep } from "#client/data/mutations.ts";
 import { useInbox } from "#client/data/queries.ts";
@@ -57,9 +59,12 @@ function Row({
   return (
     <tr data-testid="inbox-row">
       <th scope="row" className="ui-fill" data-label="Board">
-        <Link className="ui-row-link ui-truncate" to={`/b/${board.slug}`}>
+        <RouterLink
+          className="ui-row-link ui-truncate"
+          href={`/b/${board.slug}`}
+        >
           {board.title}
-        </Link>
+        </RouterLink>
       </th>
       <td data-label="Artifacts">
         {board.artifactCount}{" "}
@@ -135,8 +140,12 @@ export function InboxPage(): React.JSX.Element {
   useLiveUpdates();
   const inbox = useInbox();
   const archive = useArchive();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
+  const router = useRouter();
+  const rawSearch: unknown = useSearch({ strict: false });
+  const parsedSearch = z
+    .object({ tab: z.string().optional() })
+    .safeParse(rawSearch);
+  const requested = parsedSearch.success ? parsedSearch.data.tab : undefined;
   const tab = TABS.find((candidate) => candidate === requested) ?? "review";
   const [confirm, setConfirm] = useState<InboxBoard | null>(null);
 
@@ -158,7 +167,8 @@ export function InboxPage(): React.JSX.Element {
             label="Show"
             value={tab}
             onChange={(next) => {
-              setParams(next === "review" ? {} : { tab: next }, {
+              void router.navigate({
+                href: next === "review" ? "/" : `/?tab=${next}`,
                 replace: true,
               });
             }}

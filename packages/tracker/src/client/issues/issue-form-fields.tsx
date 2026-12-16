@@ -139,7 +139,7 @@ export function FormChips(props: {
           <span>Sub-issue of {parentIdentifier}</span>
           <button
             type="button"
-            className="icon-button"
+            className="tracker-icon-btn"
             aria-label={`Do not make it a sub-issue of ${parentIdentifier}`}
             onClick={() => {
               choose({ parentIdentifier: null });

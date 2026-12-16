@@ -28,9 +28,10 @@
   align-items: center;
   justify-content: center;
   height: 16px;
-}
-.sizing-glyph svg {
-  display: block;
+
+  & svg {
+    display: block;
+  }
 }
 .urgency-high,
 .impact-high {
@@ -64,11 +65,13 @@
   box-shadow: inset 0 0 0 1px var(--ui-line);
 }
 /* Without a keyboard, key hints are noise. */
-@media (pointer: coarse) {
-  .toolbar-button kbd,
-  .modal-footer kbd,
-  .modal-keys {
-    display: none;
+@layer ui.app {
+  @media (pointer: coarse) {
+    .toolbar-button kbd,
+    .modal-footer kbd,
+    .modal-keys {
+      display: none;
+    }
   }
 }
 /* Rows and cards: their properties are buttons that open pickers. */
@@ -134,9 +137,10 @@
 .toolbar-button {
   border-color: var(--ui-line);
   color: var(--ui-muted);
-}
-.toolbar-button kbd {
-  font-size: 11px;
+
+  & kbd {
+    font-size: 11px;
+  }
 }
 .toolbar-button[data-popup-open] {
   background: var(--ui-hover);
@@ -182,16 +186,18 @@
     min-height: 44px;
   }
 }
-.display-properties legend {
-  margin: 6px 0 8px;
-  color: var(--ui-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.display-properties > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.display-properties {
+  & legend {
+    margin: 6px 0 8px;
+    color: var(--ui-muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }
 .toggle-chip {
   min-height: 26px;
@@ -278,14 +284,15 @@
   border-radius: 5px;
   color: var(--ui-muted);
   font-size: 12px;
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .property-chip:hover:not(:disabled) {
   color: var(--ui-ink);
-}
-.property-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 @media (max-width: 767px) {
   .property-value {

@@ -1,3 +1,4 @@
+import "@shepherdjerred/console-ui/styles/index.css";
 import { act, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { QueryClient } from "@tanstack/react-query";
@@ -7,6 +8,10 @@ import {
   createThemeStore,
   type ThemeEnvironment,
 } from "@shepherdjerred/console-ui";
+import {
+  assertOptionAShellResponsiveAndAccessible,
+  setViewport,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { validateVariantValue } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import {
@@ -1002,3 +1007,14 @@ test("a deprecated catalog model is selected with a deprecation notice", async (
   expect(customInput(page)).toBeNull();
   expect(modelNotice(page)?.textContent).toMatch(/^Deprecated in the catalog/u);
 });
+
+test("renders Option A shell and ⌘K palette with 0 axe violations across themes and viewports", async () => {
+  stubApi();
+  await mount("/scout/prod");
+  await assertOptionAShellResponsiveAndAccessible({
+    pinnedRailLabel: "Flags",
+    paletteQuery: "scout",
+  });
+  await setViewport();
+  delete document.documentElement.dataset["theme"];
+}, 20_000);

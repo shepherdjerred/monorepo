@@ -259,13 +259,4 @@ export const NON_ANALYTICS_PUBLIC_HOSTS: ReadonlyMap<string, string> = new Map([
 // ---------------------------------------------------------------------------
 // Gate 5 (Console): Operator consoles pending `CONSOLES` registration
 // ---------------------------------------------------------------------------
-export const CONSOLE_UNREGISTERED_ALLOWLIST: readonly AllowlistEntry[] = [
-  {
-    id: "artifacts",
-    reason:
-      "packages/artifacts still uses react-router until PR 3 migrates it to TanStack Router",
-    owner: "ws1-pr3",
-    removalCondition:
-      "Migrate packages/artifacts to @tanstack/react-router and register in CONSOLES",
-  },
-];
+export const CONSOLE_UNREGISTERED_ALLOWLIST: readonly AllowlistEntry[] = [];
