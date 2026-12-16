@@ -117,16 +117,16 @@ export async function rebuildReportLake(
   let published = false;
 
   try {
-    const matchesTmp = path.join(buildDir, "matches.ndjson.tmp");
+    const matchesTmp = path.join(buildDir, "matches.ndjson.gz");
     const matchWriter = createWriter(matchesTmp);
-    const rawTmp = path.join(buildDir, "raw-documents.ndjson.tmp");
+    const rawTmp = path.join(buildDir, "raw-documents.ndjson.gz");
     const rawWriter = createWriter(rawTmp);
-    const matchTeamsTmp = path.join(buildDir, "match-teams.ndjson.tmp");
+    const matchTeamsTmp = path.join(buildDir, "match-teams.ndjson.gz");
     const matchTeamWriter = createWriter(matchTeamsTmp);
-    const matchTeamBansTmp = path.join(buildDir, "match-team-bans.ndjson.tmp");
+    const matchTeamBansTmp = path.join(buildDir, "match-team-bans.ndjson.gz");
     const matchTeamBanWriter = createWriter(matchTeamBansTmp);
     const foldedMatchIds = new Set<string>();
-    const prematchTmp = path.join(buildDir, "prematch.ndjson.tmp");
+    const prematchTmp = path.join(buildDir, "prematch.ndjson.gz");
     const prematchWriter = createWriter(prematchTmp);
     const foldedPrematchIds = new Set<string>();
     const foldedRankHistoryIds = new Set<string>();

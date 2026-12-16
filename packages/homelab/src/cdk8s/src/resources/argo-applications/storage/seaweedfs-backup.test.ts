@@ -249,7 +249,7 @@ describe("SeaweedFS backup pod", () => {
       SEAWEEDFS_BACKUP_CRYPT_SCRIPT,
     ]);
     expect(SEAWEEDFS_BACKUP_CRYPT_SCRIPT).toMatch(
-      /\nexec rclone serve s3 crypt: --addr 127\.0\.0\.1:18080 /u,
+      /\nexec rclone serve s3 crypt: --addr 127\.0\.0\.1:18080 .*--dir-cache-time 8760h --poll-interval 0/u,
     );
     const env = Object.fromEntries(
       sidecar?.env.map((entry) => [

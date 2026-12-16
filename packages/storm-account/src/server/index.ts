@@ -9,6 +9,7 @@ import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-fla
 import { z } from "zod";
 import { ChangeQueue } from "./change-queue.ts";
 import { internalApp } from "./internal.ts";
+import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
 import { publicApp } from "./public.ts";
 import { AccountStore } from "./store.ts";
 
@@ -17,6 +18,7 @@ const Bootstrap = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: Port.default(7424),
   STORM_ACCOUNT_INTERNAL_PORT: Port.default(7425),
+  STORM_ACCOUNT_METRICS_PORT: Port.default(9464),
   STORM_ACCOUNT_PUBLIC_ORIGIN: z.url().refine((value) => {
     const url = new URL(value);
     return (
@@ -41,9 +43,14 @@ async function main(): Promise<void> {
     );
   }
   const env = parsed.data;
-  if (env.PORT === env.STORM_ACCOUNT_INTERNAL_PORT) {
+  const ports = new Set([
+    env.PORT,
+    env.STORM_ACCOUNT_INTERNAL_PORT,
+    env.STORM_ACCOUNT_METRICS_PORT,
+  ]);
+  if (ports.size !== 3) {
     throw new Error(
-      "Storm Account public and internal ports must be different",
+      "Storm Account public, internal, and metrics ports must be distinct",
     );
   }
   const flags = env.FEATURE_FLAGS_MODE === "flags";
@@ -73,41 +80,55 @@ async function main(): Promise<void> {
   });
   const store = new AccountStore(env.STORM_ACCOUNT_DATABASE_PATH);
   const queue = new ChangeQueue(store);
+  const metrics = createStormAccountMetrics();
   const web = publicApp({
     queue,
     loginKey: Buffer.from(env.STORM_ACCOUNT_LOGIN_HMAC_KEY, "base64url"),
     origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
     clientRoot: path.resolve(import.meta.dir, "../client"),
     enabled: () => behavior.value("enabled"),
+    metrics,
   });
-  const internal = internalApp(queue, env.STORM_ACCOUNT_INTERNAL_TOKEN);
+  const internal = internalApp(
+    queue,
+    env.STORM_ACCOUNT_INTERNAL_TOKEN,
+    metrics,
+  );
+  const metricsEndpoint = metricsApp(metrics);
 
-  const publicServer = Bun.serve({
-    hostname: env.HOST,
-    port: env.PORT,
-    fetch: web.fetch,
-  });
+  const servers: ReturnType<typeof Bun.serve>[] = [];
+  const cleanup = async () => {
+    await Promise.all(servers.map((server) => server.stop(true)));
+    store.close();
+    if (flags) await shutdownFeatureFlags();
+  };
   try {
+    const publicServer = Bun.serve({
+      hostname: env.HOST,
+      port: env.PORT,
+      fetch: web.fetch,
+    });
+    servers.push(publicServer);
     const internalServer = Bun.serve({
       hostname: env.HOST,
       port: env.STORM_ACCOUNT_INTERNAL_PORT,
       idleTimeout: 45,
       fetch: internal.fetch,
     });
+    servers.push(internalServer);
+    const metricsServer = Bun.serve({
+      hostname: env.HOST,
+      port: env.STORM_ACCOUNT_METRICS_PORT,
+      fetch: metricsEndpoint.fetch,
+    });
+    servers.push(metricsServer);
     process.stdout.write(
-      `Storm Account listening on ports ${String(publicServer.port)} and ${String(internalServer.port)}\n`,
+      `Storm Account listening on ports ${String(publicServer.port)}, ${String(internalServer.port)}, and ${String(metricsServer.port)}\n`,
     );
-    const stop = async () => {
-      await Promise.all([publicServer.stop(true), internalServer.stop(true)]);
-      store.close();
-      if (flags) await shutdownFeatureFlags();
-    };
-    process.once("SIGTERM", () => void stop());
-    process.once("SIGINT", () => void stop());
+    process.once("SIGTERM", () => void cleanup());
+    process.once("SIGINT", () => void cleanup());
   } catch (error) {
-    await publicServer.stop(true);
-    store.close();
-    if (flags) await shutdownFeatureFlags();
+    await cleanup();
     throw error;
   }
 }

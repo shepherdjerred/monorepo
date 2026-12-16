@@ -55,12 +55,24 @@ export const CI_WORKSPACE_STORAGE_CLASS = "ci-workspace";
 export const CI_WORKSPACE_VOLUME_SIZE = "64Gi";
 export const MC_CAPTURE_STORAGE_CLASS = "mc-capture-fixture";
 
+/**
+ * Talos SELinux mount label for ZFS datasets. OpenEBS ZFS LocalPV mounts
+ * legacy datasets with `seclabel` but leaves existing files `unlabeled_t`,
+ * generating continuous `pod_t -> unlabeled_t` AVC denials and `audit_lost`
+ * drops on both nodes. Setting a mount-level `ephemeral_t` context keeps
+ * SELinux enabled while letting pods access their ZFS volumes cleanly.
+ */
+export const ZFS_SELINUX_MOUNT_OPTIONS = [
+  "context=system_u:object_r:ephemeral_t:s0",
+];
+
 export function createStorageClasses(chart: Chart) {
   new KubeStorageClass(chart, "mc-capture-fixture", {
     metadata: { name: MC_CAPTURE_STORAGE_CLASS },
     provisioner: "zfs.csi.openebs.io",
     allowVolumeExpansion: false,
     reclaimPolicy: "Delete",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
     parameters: {
       fstype: "zfs",
       poolname: "zfspv-pool-nvme",
@@ -76,6 +88,7 @@ export function createStorageClasses(chart: Chart) {
     provisioner: "zfs.csi.openebs.io",
     allowVolumeExpansion: true,
     reclaimPolicy: "Retain",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
     parameters: {
       fstype: "zfs",
       // "csi.storage.k8s.io/fstype": "zfs",
@@ -93,6 +106,7 @@ export function createStorageClasses(chart: Chart) {
     provisioner: "zfs.csi.openebs.io",
     allowVolumeExpansion: true,
     reclaimPolicy: "Retain",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
     parameters: {
       fstype: "zfs",
       poolname: "zfspv-pool-nvme",
@@ -111,6 +125,7 @@ export function createStorageClasses(chart: Chart) {
     provisioner: "zfs.csi.openebs.io",
     allowVolumeExpansion: false,
     reclaimPolicy: "Delete",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
     parameters: {
       fstype: "zfs",
       poolname: "zfspv-pool-nvme",
@@ -135,6 +150,7 @@ export function createStorageClasses(chart: Chart) {
     provisioner: "zfs.csi.openebs.io",
     allowVolumeExpansion: true,
     reclaimPolicy: "Retain",
+    mountOptions: ZFS_SELINUX_MOUNT_OPTIONS,
     parameters: {
       fstype: "zfs",
       // "csi.storage.k8s.io/fstype": "zfs",

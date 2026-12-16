@@ -21,12 +21,19 @@ const REGION = "us-west-004";
 const S3_ENDPOINT = "https://s3.us-west-004.backblazeb2.com";
 
 // Completed objects are not expired. Abandoned large-file parts are canceled
-// after 7 days. A hidden version stays for 30 days, so an accidental hide can
-// be restored, and is then removed.
-const VERSION_LIFECYCLE = {
+// after 7 days. SeaweedFS backups keep hidden versions for 30 days so an
+// accidental hide can be restored; Velero and Postgres WAL already enforce
+// their own multi-tier retention, so keeping deleted streams hidden for 30
+// extra days only multiplies storage cost (4.9 TB of hidden Velero streams).
+const SEAWEEDFS_VERSION_LIFECYCLE = {
   fileNamePrefix: "",
   daysFromStartingToCancelingUnfinishedLargeFiles: 7,
   daysFromHidingToDeleting: 30,
+};
+const MANAGED_BACKUP_VERSION_LIFECYCLE = {
+  fileNamePrefix: "",
+  daysFromStartingToCancelingUnfinishedLargeFiles: 7,
+  daysFromHidingToDeleting: 1,
 };
 
 /** One scoped key per bucket, by the bucket's resource name. */
@@ -129,7 +136,7 @@ export class BackblazeStack extends HomelabStack {
       // File Lock is on so later writes can retain objects/ and snapshots/.
       // There is no default retention: gc/ must stay deletable.
       fileLockConfiguration: [{ isFileLockEnabled: true }],
-      lifecycleRules: [VERSION_LIFECYCLE],
+      lifecycleRules: [SEAWEEDFS_VERSION_LIFECYCLE],
       lifecycle: { preventDestroy: true },
     });
     // Object Lock stays off. A default retention period applies to every
@@ -137,14 +144,14 @@ export class BackblazeStack extends HomelabStack {
     const velero = new Bucket(this, "velero", {
       bucketName: "sjerred-velero",
       bucketType: "allPrivate",
-      lifecycleRules: [VERSION_LIFECYCLE],
+      lifecycleRules: [MANAGED_BACKUP_VERSION_LIFECYCLE],
       lifecycle: { preventDestroy: true },
     });
     // Object Lock stays off. WAL-G deletes base backups and segments itself.
     const postgresWal = new Bucket(this, "postgres_wal", {
       bucketName: "sjerred-postgres-wal",
       bucketType: "allPrivate",
-      lifecycleRules: [VERSION_LIFECYCLE],
+      lifecycleRules: [MANAGED_BACKUP_VERSION_LIFECYCLE],
       lifecycle: { preventDestroy: true },
     });
     return {

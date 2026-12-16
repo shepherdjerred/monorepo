@@ -5,14 +5,22 @@ import { Acknowledgement, PlayerId, Snapshot } from "#account/contract.ts";
 import { bearerMatches } from "./auth.ts";
 import { validSnapshot } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 
 const Wait = z
   .string()
   .regex(/^(?:\d|[12]\d|30)$/u)
   .transform(Number);
 
-export function internalApp(queue: ChangeQueue, token: string) {
+export function internalApp(
+  queue: ChangeQueue,
+  token: string,
+  metrics?: StormAccountMetrics,
+) {
   const app = new Hono();
+  if (metrics !== undefined) {
+    attachRequestMetrics(app, metrics, "internal");
+  }
   app.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
     await next();

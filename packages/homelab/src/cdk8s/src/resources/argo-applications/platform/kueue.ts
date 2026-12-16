@@ -62,6 +62,13 @@ integrations:
   frameworks:
     - batch/job
     - pod
+# Delivery jobs delete their Jobs without cascading ownerReferences on finished
+# Workloads, leaving thousands of ~33 KB Workload objects in etcd indefinitely.
+# Expire finished and deactivated Workloads after 24h.
+objectRetentionPolicies:
+  workloads:
+    afterFinished: 24h
+    afterDeactivatedByKueue: 24h
 `.trim();
 
 export function createKueueNamespace(chart: Chart): void {

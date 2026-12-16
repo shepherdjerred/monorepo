@@ -166,6 +166,27 @@ describe("NdjsonFileWriter", () => {
       /^Report-lake NDJSON write failed \(ENOSPC\)/,
     );
   });
+
+  test("compresses multi-chunk .gz files losslessly across flush boundaries", async () => {
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, "rows.ndjson.gz");
+    const writer = new NdjsonFileWriter(filePath);
+    const rows = Array.from({ length: 4500 }, (_, id) => ({
+      id,
+      payload: `match-${id.toString()}-${"a".repeat(256)}`,
+    }));
+    for (const row of rows) await writer.write(row);
+    await writer.close();
+
+    const compressed = await readFile(filePath);
+    const expected = rows.map((row) => `${JSON.stringify(row)}\n`).join("");
+    expect(compressed.byteLength).toBeLessThan(Buffer.byteLength(expected) / 5);
+    const decompressed = await new Response(
+      Bun.file(filePath).stream().pipeThrough(new DecompressionStream("gzip")),
+    ).text();
+    expect(decompressed).toBe(expected);
+    expect(writer.rows).toBe(rows.length);
+  });
 });
 
 function quilErrorMessage(error: unknown): string {

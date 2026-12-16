@@ -15,7 +15,11 @@ type EncodedRecord = { pieces: Uint8Array[]; bytes: number };
 async function* ndjsonRecords(
   sourcePath: string,
 ): AsyncGenerator<EncodedRecord> {
-  const reader = Bun.file(sourcePath).stream().getReader();
+  const fileStream = Bun.file(sourcePath).stream();
+  const byteStream = sourcePath.endsWith(".gz")
+    ? fileStream.pipeThrough(new DecompressionStream("gzip"))
+    : fileStream;
+  const reader = byteStream.getReader();
   let pieces: Uint8Array[] = [];
   let bytes = 0;
   try {
@@ -47,6 +51,48 @@ async function* ndjsonRecords(
   }
 }
 
+type BatchSink = {
+  write: (piece: Uint8Array) => Promise<void>;
+  end: () => Promise<void>;
+};
+
+function createBatchSink(batchPath: string, compressed: boolean): BatchSink {
+  const writer: FileSink = Bun.file(batchPath).writer({
+    highWaterMark: DISK_BUFFER_BYTES,
+  });
+  let pendingPieces: Uint8Array[] = [];
+  let bufferedBytes = 0;
+
+  const flush = async () => {
+    if (bufferedBytes === 0) return;
+    if (compressed) {
+      const chunk = Buffer.concat(pendingPieces);
+      pendingPieces = [];
+      await writer.write(Bun.gzipSync(chunk, { level: 1 }));
+    }
+    await writer.flush();
+    bufferedBytes = 0;
+  };
+
+  return {
+    write: async (piece) => {
+      if (compressed) {
+        pendingPieces.push(piece);
+      } else {
+        await writer.write(piece);
+      }
+      bufferedBytes += piece.byteLength;
+      if (bufferedBytes >= DISK_BUFFER_BYTES) {
+        await flush();
+      }
+    },
+    end: async () => {
+      await flush();
+      await writer.end();
+    },
+  };
+}
+
 /**
  * Bound JSON input before DuckDB materializes a vector of wide documents.
  * Row groups and partition flush thresholds only bound the downstream writer.
@@ -63,21 +109,23 @@ export async function copyNdjsonToParquet(
     fileNamePrefix?: string;
   },
 ): Promise<void> {
-  const batchPath = `${options.sourcePath}.parquet-batch`;
+  const compressed = options.sourcePath.endsWith(".gz");
+  const batchPath = compressed
+    ? `${options.sourcePath}.parquet-batch.gz`
+    : `${options.sourcePath}.parquet-batch`;
   if (await Bun.file(batchPath).exists()) {
     throw new Error(`Parquet COPY batch already exists: ${batchPath}`);
   }
-  let writer: FileSink | undefined;
+  let sink: BatchSink | undefined;
   let batchBytes = 0;
   let largestRecordBytes = 0;
-  let bufferedBytes = 0;
   let batch = 0;
 
   const copyBatch = async () => {
-    if (writer === undefined) return;
-    const sink = writer;
-    writer = undefined;
-    await sink.end();
+    if (sink === undefined) return;
+    const active = sink;
+    sink = undefined;
+    await active.end();
     batch++;
     const layout = options.partitionByMonth
       ? "PARTITION_BY (month), APPEND"
@@ -104,7 +152,6 @@ export async function copyNdjsonToParquet(
     await rm(batchPath);
     batchBytes = 0;
     largestRecordBytes = 0;
-    bufferedBytes = 0;
   };
 
   try {
@@ -112,16 +159,9 @@ export async function copyNdjsonToParquet(
       if (batchBytes > 0 && batchBytes + record.bytes > COPY_BATCH_BYTES) {
         await copyBatch();
       }
-      writer ??= Bun.file(batchPath).writer({
-        highWaterMark: DISK_BUFFER_BYTES,
-      });
+      sink ??= createBatchSink(batchPath, compressed);
       for (const piece of record.pieces) {
-        await writer.write(piece);
-        bufferedBytes += piece.byteLength;
-        if (bufferedBytes >= DISK_BUFFER_BYTES) {
-          await writer.flush();
-          bufferedBytes = 0;
-        }
+        await sink.write(piece);
       }
       batchBytes += record.bytes;
       largestRecordBytes = Math.max(largestRecordBytes, record.bytes);
@@ -130,7 +170,7 @@ export async function copyNdjsonToParquet(
     await copyBatch();
   } finally {
     try {
-      await writer?.end();
+      await sink?.end();
     } finally {
       await rm(batchPath, { force: true });
     }

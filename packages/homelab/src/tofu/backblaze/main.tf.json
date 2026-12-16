@@ -77,7 +77,7 @@
         "lifecycle": { "prevent_destroy": true },
         "lifecycle_rules": [
           {
-            "days_from_hiding_to_deleting": 30,
+            "days_from_hiding_to_deleting": 1,
             "days_from_starting_to_canceling_unfinished_large_files": 7,
             "file_name_prefix": ""
           }
@@ -102,7 +102,7 @@
         "lifecycle": { "prevent_destroy": true },
         "lifecycle_rules": [
           {
-            "days_from_hiding_to_deleting": 30,
+            "days_from_hiding_to_deleting": 1,
             "days_from_starting_to_canceling_unfinished_large_files": 7,
             "file_name_prefix": ""
           }

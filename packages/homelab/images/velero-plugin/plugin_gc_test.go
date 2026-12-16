@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	volume   = "pvc-vol-a"
 	schedule = "daily-backup-v2"
 	current  = "daily-backup-v2-20261001023000"
 )
@@ -24,8 +25,9 @@ func veleroBackup(name, schedule string, phase velerov1api.BackupPhase) velerov1
 	return backup
 }
 
-func zfsBackup(snap, prev string) apis.ZFSBackup {
+func zfsBackup(vol, snap, prev string) apis.ZFSBackup {
 	backup := apis.ZFSBackup{}
+	backup.Spec.VolumeName = vol
 	backup.Spec.SnapName = snap
 	backup.Spec.PrevSnapName = prev
 	return backup
@@ -52,19 +54,31 @@ func TestRetainedExcludesOnlyBackupsBeingDeleted(t *testing.T) {
 	// others still being deleted can appear in storage.
 	metadata := []string{current, "other-deleting", "unsynced"}
 	zfsBackups := []apis.ZFSBackup{
-		zfsBackup(current, "completed"), // another volume's record of this backup
-		zfsBackup("other-deleting", ""),
+		zfsBackup("pvc-other-vol", current, "completed"), // another volume's record of this backup
+		zfsBackup(volume, "other-deleting", ""),
 	}
-	got := sorted(retainedZFSBackups(current, schedule, backups, metadata, zfsBackups))
+	got := sorted(retainedZFSBackups(volume, current, schedule, backups, metadata, zfsBackups))
 	want := []string{"completed", "failed", "other-deleting", "partial", "unsynced"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("retained=%v want %v", got, want)
 	}
 }
 
+func TestRetainedIgnoresOtherVolumesOrphanZFSBackups(t *testing.T) {
+	zfsBackups := []apis.ZFSBackup{
+		zfsBackup("pvc-vol-b", "6hourly-backup-v2-20261121121542", "6hourly-backup-v2-20261121061542"),
+		zfsBackup(volume, "6hourly-backup-v2-20261215001500", "6hourly-backup-v2-20261214181500"),
+	}
+	got := sorted(retainedZFSBackups(volume, current, schedule, nil, nil, zfsBackups))
+	want := []string{"6hourly-backup-v2-20261214181500", "6hourly-backup-v2-20261215001500"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("retained=%v want %v", got, want)
+	}
+}
+
 func TestRetainedKeepsCurrentWhileNamedAsParent(t *testing.T) {
-	zfsBackups := []apis.ZFSBackup{zfsBackup("daily-backup-v2-20261002023000", current)}
-	if !retainedZFSBackups(current, schedule, nil, nil, zfsBackups)[current] {
+	zfsBackups := []apis.ZFSBackup{zfsBackup(volume, "daily-backup-v2-20261002023000", current)}
+	if !retainedZFSBackups(volume, current, schedule, nil, nil, zfsBackups)[current] {
 		t.Fatal("in-flight prevSnapName not retained")
 	}
 }
@@ -82,19 +96,19 @@ func TestRetainedKeepsCurrentWhileItsScheduleIsUnsettled(t *testing.T) {
 		velerov1api.BackupPhasePartiallyFailed: false,
 	} {
 		backups := []velerov1api.Backup{veleroBackup("daily-backup-v2-20261002023000", schedule, phase)}
-		if got := retainedZFSBackups(current, schedule, backups, nil, nil)[current]; got != want {
+		if got := retainedZFSBackups(volume, current, schedule, backups, nil, nil)[current]; got != want {
 			t.Errorf("phase %q: current retained=%v", phase, got)
 		}
 	}
 	other := []velerov1api.Backup{veleroBackup("weekly-backup-v2-20261002023000", "weekly-backup-v2", velerov1api.BackupPhaseInProgress)}
-	if retainedZFSBackups(current, schedule, other, nil, nil)[current] {
+	if retainedZFSBackups(volume, current, schedule, other, nil, nil)[current] {
 		t.Error("another schedule's backup retained the current backup")
 	}
 }
 
 func TestRetainedKeepsCurrentWhileVeleroStillHasIt(t *testing.T) {
 	backups := []velerov1api.Backup{veleroBackup(current, schedule, velerov1api.BackupPhaseCompleted)}
-	if !retainedZFSBackups(current, schedule, backups, nil, nil)[current] {
+	if !retainedZFSBackups(volume, current, schedule, backups, nil, nil)[current] {
 		t.Fatal("a backup Velero is not deleting lost its stream")
 	}
 }
