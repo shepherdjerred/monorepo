@@ -1,6 +1,6 @@
-// Feeds' PostgreSQL schema. It mirrors the SQLite model the service started
-// on (src/server/store-sql.ts) column for column, so the one-shot importer
-// copies every row unchanged. Epoch columns stay integer seconds (and
+// Feeds' PostgreSQL schema. It mirrors, column for column, the SQLite model
+// the service started on, so the one-shot cutover import copied every row
+// unchanged. Epoch columns stay integer seconds (and
 // milliseconds for crawled_at_ms) because the Reader API and the console
 // contract speak in those units.
 generator client {
