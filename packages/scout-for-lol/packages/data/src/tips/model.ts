@@ -165,9 +165,14 @@ export class GenerationBudget {
     this.#reservedUsd += worstCaseUsd;
   }
 
+  /** Release a reservation for a call that has not started. */
+  release(worstCaseUsd: number): void {
+    this.#reservedUsd -= worstCaseUsd;
+  }
+
   /** Settle a reservation with what the call really cost. */
   settle(worstCaseUsd: number, usage: TipUsage): void {
-    this.#reservedUsd -= worstCaseUsd;
+    this.release(worstCaseUsd);
     this.#spentUsd += usage.costUsd;
     this.#calls += 1;
     this.#inputTokens += usage.inputTokens;

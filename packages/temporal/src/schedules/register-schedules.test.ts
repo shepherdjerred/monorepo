@@ -734,6 +734,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // Awaits a single refreshChampionMeta activity (clone + install + paced
   // meta API reads + PR on drift). No workflow-level sleeps.
   "runScoutChampionMetaRefresh",
+  "runScoutTipRefresh",
   // Clones the monorepo, runs the deterministic catalog cross-check, opens a
   // PR on drift. No long sleeps of its own — the single refreshLlmCatalog
   // activity carries its own startToCloseTimeout + retry budget.
@@ -1439,5 +1440,22 @@ describe("orphan schedule detection", () => {
         deletedIds,
       }),
     ).toBe(true);
+  });
+});
+
+test("Scout tip refresh registers paused with no approved spend", () => {
+  const schedule = findScheduleById("scout-tip-weekly-refresh");
+  expect(schedule).toMatchObject({
+    namespace: "prod",
+    workflowType: "runScoutTipRefresh",
+    overlap: ScheduleOverlapPolicy.SKIP,
+    args: [
+      {
+        model: "claude-sonnet-5-5",
+        maxCostUsd: 0,
+        afterDataDragonVersion: "16.23.1",
+      },
+    ],
+    initialPauseNote: expect.stringContaining("pending owner approval"),
   });
 });

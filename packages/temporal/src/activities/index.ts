@@ -14,6 +14,7 @@ import { zfsMaintenanceActivities } from "./homelab/zfs-maintenance.ts";
 import { dataDragonActivities } from "./data-dragon/data-dragon.ts";
 import { lanePriorActivities } from "./lane-prior-refresh.ts";
 import { championMetaActivities } from "./scout/champion-meta-refresh.ts";
+import { scoutTipRefreshActivities } from "./scout/tip-refresh.ts";
 import { scoutSeasonRefreshActivities } from "./scout/scout-season-refresh.ts";
 import { veleroOrphanAuditActivities } from "./homelab/velero-orphan-audit.ts";
 import { outcomeActivities } from "./outcome.ts";
@@ -176,6 +177,7 @@ export const scoutActivities = {
   ...dataDragonActivities,
   ...lanePriorActivities,
   ...championMetaActivities,
+  ...scoutTipRefreshActivities,
   ...scoutSeasonRefreshActivities,
   ...scoutImageGcActivities,
   ...scoutShowcaseRefreshActivities,

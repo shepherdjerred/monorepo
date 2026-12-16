@@ -95,6 +95,7 @@ import type { HomelabCrdImportsRefreshResult } from "#activities/homelab/homelab
 import { runPokeemeraldDataRefresh as _runPokeemeraldDataRefresh } from "./dpp-pokeemerald-data-refresh.ts";
 import type { PokeemeraldDataRefreshResult } from "#activities/dpp-pokeemerald-data-refresh.ts";
 import { runScoutChampionMetaRefresh as _runScoutChampionMetaRefresh } from "./scout/champion-meta-refresh.ts";
+import * as scoutTipRefresh from "./scout/tip-refresh.ts";
 import type {
   ChampionMetaRefreshResult,
   ChampionMetaWorkflowInput,
@@ -284,6 +285,8 @@ export async function runScoutChampionMetaRefresh(
 ): Promise<ChampionMetaRefreshResult> {
   return _runScoutChampionMetaRefresh(input);
 }
+export const runScoutTipRefresh = scoutTipRefresh.runScoutTipRefresh;
+export const runScoutTipPatch = scoutTipRefresh.runScoutTipPatch;
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }

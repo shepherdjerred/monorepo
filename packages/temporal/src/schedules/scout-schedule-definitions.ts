@@ -10,6 +10,10 @@ import {
   scoutPrematchDiscoveryInputCodec,
 } from "@scout-for-lol/temporal/workflow-contracts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  SCOUT_TIP_MODEL,
+  type ScoutTipPolicy,
+} from "#activities/scout/tip-refresh-contract.ts";
 import type { ScheduleDefinition } from "./schedule-types.ts";
 
 const CATCHUP_TIGHT = "5 minutes";
@@ -338,7 +342,30 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
   ];
 }
 
+const TIP_REFRESH_POLICY = {
+  model: SCOUT_TIP_MODEL,
+  maxCostUsd: 0,
+  afterDataDragonVersion: "16.23.1",
+} satisfies ScoutTipPolicy;
+
 export const SCOUT_SCHEDULES: ScheduleDefinition[] = [
+  {
+    namespace: "prod",
+    id: "scout-tip-weekly-refresh",
+    workflowType: "runScoutTipRefresh",
+    args: [TIP_REFRESH_POLICY],
+    timing: {
+      kind: "cron",
+      expression: "0 8 * * 2",
+      timezone: "America/Los_Angeles",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "2 hours",
+    memo: "Refresh existing Scout tips for a Data Dragon version landed on main",
+    initialPauseNote:
+      "Paused pending owner approval of the recurring Sonnet budget and runtime provider credentials",
+  },
   ...schedulesForStage("beta"),
   ...schedulesForStage("prod"),
 ];

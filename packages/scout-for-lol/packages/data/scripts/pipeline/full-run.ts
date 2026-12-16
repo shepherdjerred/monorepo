@@ -211,7 +211,10 @@ export async function readChunks(): Promise<Chunk[]> {
 }
 
 /** What a unit kept, with the validators' own cites and the Decisions score of every tip. */
-function toStored(ctx: Context, unit: UnitState): StoredUnit | undefined {
+export function toStored(
+  ctx: Context,
+  unit: UnitState,
+): StoredUnit | undefined {
   const checked = checkUnit(ctx, unit);
   const result = checked.result;
   if (result === undefined) {

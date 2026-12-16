@@ -443,6 +443,26 @@ The glossary is emitted as keyword game facts
 The earlier per-lane layout (`generated/matchup`, `generated/general`) is the
 interactive generator's (`generate-tips.ts`) and holds only its pilot.
 
+### Weekly patch refresh
+
+The initially paused `scout-tip-weekly-refresh` Temporal schedule reads the Data
+Dragon version and its archived Riot patch notes on main. It considers only
+published general and paired matchup units affected by those notes since the
+corpus patch. Sonnet regenerates those tips and the existing Decisions judge
+triages them. Unaffected units, combos, and combo references retain their
+content. If the budget stops the run, the index retains the previous patch so
+unfinished units remain eligible on a subsequent patch.
+
+The schedule has a zero-dollar cap until an owner approves its recurring spend
+and provisions the Scout worker's provider credentials. Inspect the candidate
+set without model access from the data workspace:
+
+```bash
+bun scripts/pipeline/patch-refresh.ts --plan --model claude-sonnet-5-5
+```
+
+An unchanged corpus skips generation and writes no files.
+
 ## Patch changes
 
 `patch-notes-archive/{patch}.html` holds the raw official patch-notes page for
