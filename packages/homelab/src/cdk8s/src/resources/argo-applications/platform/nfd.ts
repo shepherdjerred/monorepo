@@ -61,7 +61,7 @@ export function createNfdApp(chart: Chart) {
     targetRevision: versions["node-feature-discovery"],
     valuesObject: nfdValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

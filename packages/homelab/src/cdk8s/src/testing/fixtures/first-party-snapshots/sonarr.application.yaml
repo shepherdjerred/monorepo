@@ -24,4 +24,5 @@ spec:
     automated:
       enabled: false
     syncOptions:
+      - CreateNamespace=true
       - ServerSideApply=true

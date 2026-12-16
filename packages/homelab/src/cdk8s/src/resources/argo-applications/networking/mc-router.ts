@@ -117,7 +117,7 @@ export function createMcRouterApp(chart: Chart) {
     targetRevision: versions["mc-router"],
     valuesObject: mcRouterValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

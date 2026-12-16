@@ -7,6 +7,7 @@ export function createSyncthingApp(chart: Chart) {
     namespace: "syncthing",
     syncPolicy: {
       automated: { enabled: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

@@ -7,7 +7,7 @@ export function createMediaApp(chart: Chart) {
     namespace: "media",
     syncPolicy: {
       automated: { enabled: true },
-      syncOptions: ["ServerSideApply=true"],
+      syncOptions: ["CreateNamespace=true", "ServerSideApply=true"],
     },
   });
 }

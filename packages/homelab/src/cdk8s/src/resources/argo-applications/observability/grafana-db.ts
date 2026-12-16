@@ -7,6 +7,7 @@ export function createGrafanaDbApp(chart: Chart) {
     namespace: "prometheus",
     syncPolicy: {
       automated: { enabled: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

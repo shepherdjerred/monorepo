@@ -127,7 +127,7 @@ export function createOnePasswordApp(chart: Chart) {
     targetRevision: versions.connect,
     valuesObject: onePasswordValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

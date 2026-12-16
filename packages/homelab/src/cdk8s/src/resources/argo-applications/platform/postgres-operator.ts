@@ -146,7 +146,7 @@ export function createPostgresOperatorApp(chart: Chart) {
       },
     ],
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

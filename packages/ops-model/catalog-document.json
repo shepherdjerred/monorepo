@@ -3032,7 +3032,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "streambot/prod/4",
+      "recipeRevisionId": "streambot/prod/5",
       "configurationRevisionId": "streambot/prod/1"
     },
     {
@@ -3353,7 +3353,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "home/prod/2",
+      "recipeRevisionId": "home/prod/3",
       "configurationRevisionId": "home/prod/1"
     },
     {
@@ -3409,7 +3409,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "syncthing/prod/2",
+      "recipeRevisionId": "syncthing/prod/3",
       "configurationRevisionId": "syncthing/prod/1"
     },
     {
@@ -3417,7 +3417,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "pinchtab/prod/3",
+      "recipeRevisionId": "pinchtab/prod/4",
       "configurationRevisionId": "pinchtab/prod/1"
     },
     {
@@ -3585,7 +3585,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "service-probes/prod/2",
+      "recipeRevisionId": "service-probes/prod/3",
       "configurationRevisionId": "service-probes/prod/1"
     },
     {
@@ -3593,7 +3593,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "grafana-db/prod/2",
+      "recipeRevisionId": "grafana-db/prod/3",
       "configurationRevisionId": "grafana-db/prod/1"
     },
     {
@@ -3761,7 +3761,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "intel-gpu-device-plugin/prod/1",
+      "recipeRevisionId": "intel-gpu-device-plugin/prod/2",
       "configurationRevisionId": "intel-gpu-device-plugin/prod/1"
     },
     {

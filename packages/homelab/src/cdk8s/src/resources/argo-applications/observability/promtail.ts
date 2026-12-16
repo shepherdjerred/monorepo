@@ -78,7 +78,7 @@ export function createPromtailApp(chart: Chart) {
     targetRevision: versions.promtail,
     valuesObject: promtailValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

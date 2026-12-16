@@ -51,7 +51,7 @@ export function createTrustManagerApp(chart: Chart) {
     targetRevision: versions["trust-manager"],
     valuesObject: values,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

@@ -6,7 +6,7 @@ export function createMcSandboxApp(chart: Chart) {
     name: "mc-sandbox",
     namespace: "mc-sandbox",
     syncPolicy: {
-      automated: {},
+      automated: { enabled: true },
       syncOptions: ["CreateNamespace=true"],
     },
   });

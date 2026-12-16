@@ -19,6 +19,7 @@ export function createServiceProbesApp(chart: Chart) {
       // stale Probe is actively harmful: it keeps probing a deregistered service, adding alert noise or
       // masking ServiceProbeAbsent (the exact failure this PR fixes).
       automated: { enabled: true, prune: true },
+      syncOptions: ["CreateNamespace=true"],
     },
   });
 }

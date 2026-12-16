@@ -183,7 +183,7 @@ export function createAlloyApp(chart: Chart) {
     targetRevision: versions.alloy,
     valuesObject: alloyValues,
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true", "ServerSideApply=true"],
     },
   });

@@ -159,7 +159,7 @@ export function createPyroscopeApp(chart: Chart) {
       },
     ],
     syncPolicy: {
-      automated: { enabled: true },
+      automated: { enabled: true, selfHeal: true },
       syncOptions: [
         "CreateNamespace=true",
         "ServerSideApply=true",
