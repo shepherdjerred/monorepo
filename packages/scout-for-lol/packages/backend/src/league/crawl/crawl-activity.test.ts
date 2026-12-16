@@ -72,6 +72,8 @@ describe("participant crawl activity in production configuration", () => {
 
     expect(result).toEqual({
       status: "disabled",
+      stopReason: "disabled",
+      matchAllowance: 0,
       seededObservations: 0,
       admittedPlayers: 0,
       playersVisited: 0,

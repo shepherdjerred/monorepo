@@ -10,7 +10,11 @@ import {
   RiotBudgetRefusedError,
   RiotHttpError,
 } from "#src/league/api/client/errors.ts";
-import { crawlBudgetRefusalsTotal } from "#src/metrics/crawl.ts";
+import {
+  crawlBudgetRefusalsTotal,
+  crawlEligibleFrontier,
+  crawlMatchesToday,
+} from "#src/metrics/crawl.ts";
 import {
   CRAWL_MATCHES_PER_COMMIT,
   CRAWL_MAX_DEPTH,
@@ -142,12 +146,21 @@ class MemoryStore implements CrawlStore {
     }
     await this.admit(input.children, input.now);
   }
-  frontierSizeByDepth() {
-    const sizes: Record<number, number> = {};
-    for (const row of this.frontier.values()) {
-      sizes[row.depth] = (sizes[row.depth] ?? 0) + 1;
-    }
-    return Promise.resolve(sizes);
+  frontierStatsByDepth(now: Date) {
+    const byDepth = Map.groupBy(this.frontier.values(), (row) => row.depth);
+    return Promise.resolve(
+      Array.from(byDepth, ([depth, rows]) => {
+        const eligible = rows.filter((row) => row.nextEligibleAt <= now);
+        const times = eligible.map((row) => row.nextEligibleAt.getTime());
+        return {
+          depth,
+          total: rows.length,
+          eligible: eligible.length,
+          oldestEligibleAt:
+            times.length === 0 ? null : new Date(Math.min(...times)),
+        };
+      }),
+    );
   }
 }
 
@@ -296,7 +309,11 @@ describe("runCrawlTick", () => {
     const riot = fakeRiot({});
     seedPlayer("p1");
     const result = await runCrawlTick(deps(riot, { enabled: () => false }));
-    expect(result.status).toBe("disabled");
+    expect(result).toMatchObject({
+      status: "disabled",
+      stopReason: "disabled",
+      matchAllowance: 0,
+    });
     expect(riot.calls).toEqual([]);
     expect(store.commits).toEqual([]);
   });
@@ -309,6 +326,7 @@ describe("runCrawlTick", () => {
       deps(riot, { dailyMatchBudget: () => 1 }),
     );
     expect(result.status).toBe("budget-exhausted");
+    expect(result.stopReason).toBe("daily-budget");
     expect(riot.calls).toEqual([]);
     const metric = await crawlBudgetRefusalsTotal.get();
     expect(
@@ -443,6 +461,7 @@ describe("runCrawlTick", () => {
     const result = await runCrawlTick(deps(riot));
     expect(result.playersVisited).toBe(0);
     expect(riot.calls).toEqual([]);
+    expect(result.stopReason).toBe("frontier-empty");
   });
 
   test("a 429 ends the tick without marking the player visited", async () => {
@@ -459,6 +478,7 @@ describe("runCrawlTick", () => {
     });
     const result = await runCrawlTick(deps(riot));
     expect(result.status).toBe("rate-limited");
+    expect(result.stopReason).toBe("rate-limited");
     expect(result.playersVisited).toBe(0);
     expect(store.frontier.get(P("p1"))?.lastVisitedAt).toBeUndefined();
   });
@@ -703,6 +723,7 @@ describe("runCrawlTick under the Riot budget", () => {
     const result = await runCrawlTick(budget.deps(fakeRiot(crowd(3, 10))));
 
     expect(result.status).toBe("completed");
+    expect(result.stopReason).toBe("budget-deferred");
     expect(budget.refusals).toBeGreaterThan(0);
     // A refusal longer than a tick may wait is never slept through.
     expect(budget.sleeps).toEqual([]);
@@ -771,6 +792,16 @@ describe("runCrawlTick under the Riot budget", () => {
     );
 
     expect(result.matchesStored).toBe(3);
+    expect(result).toMatchObject({
+      matchAllowance: 3,
+      stopReason: "allowance-reached",
+    });
+    const stored = await crawlMatchesToday.get();
+    const eligible = await crawlEligibleFrontier.get();
+    expect(stored.values[0]?.value).toBe(3);
+    expect(
+      eligible.values.find((entry) => entry.labels.depth === "0")?.value,
+    ).toBeGreaterThan(0);
     // The visit was cut short by the allowance, so its cooldown does not start.
     expect(result.playersVisited).toBe(0);
   });

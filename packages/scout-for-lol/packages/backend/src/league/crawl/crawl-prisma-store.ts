@@ -8,6 +8,7 @@ import {
 import {
   CrawlErasureFenceError,
   type CommitInput,
+  type CrawlFrontierStats,
   type CrawlStore,
   type FrontierPlayer,
   type NewFrontierPlayer,
@@ -258,14 +259,15 @@ export function createPrismaCrawlStore(
       });
     },
 
-    async frontierSizeByDepth() {
-      const rows = await prisma.crawlFrontier.groupBy({
-        by: ["depth"],
-        _count: { _all: true },
-      });
-      return Object.fromEntries(
-        rows.map((row) => [row.depth, row._count._all]),
-      );
+    async frontierStatsByDepth(now) {
+      return await prisma.$queryRaw<CrawlFrontierStats[]>`
+        SELECT "depth",
+          count(*)::int AS "total",
+          (count(*) FILTER (WHERE "nextEligibleAt" <= ${now}))::int AS "eligible",
+          min("nextEligibleAt") FILTER (WHERE "nextEligibleAt" <= ${now}) AS "oldestEligibleAt"
+        FROM "CrawlFrontier"
+        GROUP BY "depth"
+      `;
     },
   };
 }

@@ -20,6 +20,13 @@ export type FrontierPlayer = {
   depth: number;
 };
 
+export type CrawlFrontierStats = {
+  depth: number;
+  total: number;
+  eligible: number;
+  oldestEligibleAt: Date | null;
+};
+
 /** `matchId` is `null` until the first tracked observation has been read. */
 export type SeedCursor = { observedAt: Date; matchId: RiotMatchId | null };
 
@@ -83,7 +90,7 @@ export type CrawlStore = {
   commit: (input: CommitInput) => Promise<void>;
   /** Queue written-but-uncommitted crawl objects for the erasure sweep to delete. */
   queueObjectDeletions: (objectKeys: readonly string[]) => Promise<void>;
-  frontierSizeByDepth: () => Promise<Record<number, number>>;
+  frontierStatsByDepth: (now: Date) => Promise<CrawlFrontierStats[]>;
 };
 
 /** Raw-object access the crawl needs: read a tracked match, write a segment. */

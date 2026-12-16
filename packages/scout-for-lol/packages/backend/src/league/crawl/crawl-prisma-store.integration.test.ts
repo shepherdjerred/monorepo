@@ -85,6 +85,29 @@ describe("crawl schema constraints", () => {
 });
 
 describe("PostgreSQL crawl store", () => {
+  test("reports the oldest eligible row separately from cooling rows", async () => {
+    const oldest = new Date(NOW.getTime() - 1000);
+    await prisma.crawlFrontier.createMany({
+      data: [
+        { ...storedRow("o", 2), nextEligibleAt: oldest },
+        { ...storedRow("p", 2), nextEligibleAt: NOW },
+        { ...storedRow("q", 2), nextEligibleAt: crawlCooldownEnd(NOW) },
+      ],
+    });
+    try {
+      expect(await store.frontierStatsByDepth(NOW)).toContainEqual({
+        depth: 2,
+        total: 3,
+        eligible: 2,
+        oldestEligibleAt: oldest,
+      });
+    } finally {
+      await prisma.crawlFrontier.deleteMany({
+        where: { puuid: { in: [puuid("o"), puuid("p"), puuid("q")] } },
+      });
+    }
+  });
+
   test("admits new players once and refuses erased ones", async () => {
     await prisma.erasedPuuid.create({
       data: { puuidHash: puuidHash(puuid("x")) },
