@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { opsFacetResponseSchema } from "#shared/ops-schema";
+import { readAnalyticsSitesSync } from "#test-fixtures/analytics-sites-registry";
 
 import {
   DESKTOP,
@@ -138,7 +139,7 @@ test("/renovate ranks tracked updates and filters by effective effort and execut
   await expect(queue.getByRole("link", { name: "PR #5007" })).toBeVisible();
 });
 
-test("/product renders the 14-site Analytics table with sparklines, funnels, and charts", async ({
+test("/product renders the Analytics sites table with sparklines, funnels, and charts", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
@@ -156,12 +157,26 @@ test("/product renders the 14-site Analytics table with sparklines, funnels, and
     page.getByRole("article", { name: "The Storm player activation" }),
   ).toBeVisible();
 
-  const sitesTable = page.getByRole("table", {
+  const siteCount = readAnalyticsSitesSync().length;
+  const initialRowCount = Math.min(siteCount, 20);
+  const sitesSection = page.getByRole("region", {
+    name: "Site traffic & Core Web Vitals",
+  });
+  const sitesTable = sitesSection.getByRole("table", {
     name: "Analytics sites traffic and Core Web Vitals",
   });
   const rows = sitesTable.locator("tbody tr");
-  await expect(rows).toHaveCount(14);
-  await expect(sitesTable.locator("tbody svg.ui-sparkline")).toHaveCount(14);
+  await expect(rows).toHaveCount(initialRowCount);
+  await expect(sitesTable.locator("tbody svg.ui-sparkline")).toHaveCount(
+    initialRowCount,
+  );
+  if (siteCount > initialRowCount) {
+    await sitesSection.getByRole("button", { name: "Show all" }).click();
+    await expect(rows).toHaveCount(siteCount);
+    await expect(sitesTable.locator("tbody svg.ui-sparkline")).toHaveCount(
+      siteCount,
+    );
+  }
   await expect(sitesTable).toContainText("sjer.red");
   await expect(sitesTable).toContainText("scout.sjer.red");
 });
