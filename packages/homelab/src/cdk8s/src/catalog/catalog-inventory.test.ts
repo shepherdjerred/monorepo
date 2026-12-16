@@ -13,6 +13,7 @@ import {
   CATALOG_REVISIONS_DIRECTORY,
   loadCatalogDocument,
 } from "@shepherdjerred/ops-model/delivery-catalog/files.ts";
+import { renderServicesDocument } from "@shepherdjerred/ops-model/delivery-catalog/ops-view.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import {
@@ -54,6 +55,10 @@ const REGISTRATIONS = new URL(
 );
 const CATALOG_DOCUMENT = new URL(
   "../../../../../ops-model/catalog-document.json",
+  import.meta.url,
+);
+const SERVICES_DOCUMENT = new URL(
+  "../../../../../ops-model/services.json",
   import.meta.url,
 );
 const REPO_ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url));
@@ -463,6 +468,14 @@ describe("catalog revisions", () => {
       activeCore,
     );
     expect(() => CatalogDocumentSchema.parse(document)).not.toThrow();
+  });
+
+  test("services.json is mechanically derived from catalog-document.json", async () => {
+    const servicesFile = fileURLToPath(SERVICES_DOCUMENT);
+    const derived = renderServicesDocument(activeCore);
+    await expect(await formatted(derived, servicesFile)).toMatchFileSnapshot(
+      servicesFile,
+    );
   });
 
   test("auto-bumps immutable revision ids only when payload differs under the base id", async () => {

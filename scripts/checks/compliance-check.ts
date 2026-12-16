@@ -7,6 +7,7 @@ import {
   requiredScriptName,
   satisfiedByTransitTask,
 } from "./compliance-required-scripts.ts";
+import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 
 const PackageJsonSchema = z
   .object({
@@ -481,6 +482,7 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
       errors.push(`stale compliance exemption ${key}: remove it from the list`);
     }
   }
+  errors.push(...(await collectKnipGenerateSyncErrors(root, packages)));
   return errors;
 }
 

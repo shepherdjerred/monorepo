@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_BAKE_PATH, renderBakeConfig } from "./bake/config.ts";
+import imageTargetsJson from "../../../packages/ops-model/src/image-targets.json" with { type: "json" };
 
 // Rebuilding an application image from byte-identical inputs must reproduce
 // its layer diff_ids, so bake-images.ts classifies it content-unchanged and
@@ -98,8 +99,17 @@ describe("application image reproducibility", () => {
   });
 
   test("every application install sees only its projected closure", async () => {
+    const bake = renderBakeConfig();
+    const appTargets = bake.group["app"]?.targets ?? [];
+    expect(appTargets.length).toBeGreaterThan(0);
+    expect([...appTargets].toSorted()).toEqual(
+      Object.keys(imageTargetsJson.applications).toSorted(),
+    );
     const dockerfiles = applicationDockerfiles();
-    expect(dockerfiles).toHaveLength(27);
+    expect(dockerfiles.length).toBeGreaterThan(0);
+    expect(dockerfiles).toHaveLength(
+      new Set(appTargets.map((name) => bake.target[name]?.dockerfile)).size,
+    );
     expect(dockerfiles).toContain("packages/analytics/Dockerfile");
     expect(dockerfiles).toContain("packages/feeds/Dockerfile");
     expect(dockerfiles).toContain("packages/charts/Dockerfile");

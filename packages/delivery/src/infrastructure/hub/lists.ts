@@ -16,7 +16,7 @@ import { argocdApplicationLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import { PipelineRevisionSchema } from "#shared/contract.ts";
 import { releaseKindOf } from "#shared/deployment-request-contract.ts";
 import { decodeCursor, olderThan, page, PAGE_SIZE } from "./cursor.ts";
-import { buildView, serviceSummary } from "./views.ts";
+import { buildView, resolveServiceSummary } from "./views.ts";
 
 /**
  * Deployment rows as list items: each with the revision number of its set
@@ -129,7 +129,7 @@ export async function environmentDetail(
   );
   return {
     environment: env,
-    service: serviceSummary(env.serviceId),
+    service: await resolveServiceSummary(database, env.serviceId),
     pipeline,
     sourceEnvironment,
     // A release freezes the declared recipe (4.12), realised as admission

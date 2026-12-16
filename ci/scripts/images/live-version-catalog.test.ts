@@ -17,6 +17,7 @@ import {
   ServiceIndex,
   SERVICE_CATALOG,
 } from "../../../packages/ops-model/src/catalog.ts";
+import imageTargetsJson from "../../../packages/ops-model/src/image-targets.json" with { type: "json" };
 
 function original(name: string) {
   return ArtifactVersionSchema.parse({
@@ -31,9 +32,18 @@ function original(name: string) {
   });
 }
 
-test("all 33 canonical recipes have a fixed component/repository/owner without Git selected versions", () => {
-  expect(CANONICAL_IMAGE_TARGETS).toHaveLength(33);
-  expect(new Set(CANONICAL_IMAGE_TARGETS).size).toBe(33);
+test("all canonical recipes match image-targets.json and have a fixed component/repository/owner without Git selected versions", () => {
+  const declaredTargets = [
+    ...Object.keys(imageTargetsJson.applications),
+    ...imageTargetsJson.infrastructure,
+  ];
+  expect(CANONICAL_IMAGE_TARGETS.length).toBeGreaterThan(0);
+  expect(new Set(CANONICAL_IMAGE_TARGETS).size).toBe(
+    CANONICAL_IMAGE_TARGETS.length,
+  );
+  expect([...CANONICAL_IMAGE_TARGETS].toSorted()).toEqual(
+    declaredTargets.toSorted(),
+  );
   expect(CANONICAL_IMAGE_TARGETS).toContain("storm-account");
   expect(CANONICAL_IMAGE_TARGETS).toContain("feeds");
   expect(CANONICAL_IMAGE_TARGETS).toContain("charts");

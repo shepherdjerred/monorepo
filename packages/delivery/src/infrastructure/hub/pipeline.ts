@@ -24,7 +24,7 @@ import {
 import { recoveryIntentsOf, steppedReadback } from "./recovery.ts";
 import { buildStatus, stageStatus } from "./status.ts";
 import { promotionOrder } from "./topology.ts";
-import { buildView, serviceSummary } from "./views.ts";
+import { buildView, resolveServiceSummary } from "./views.ts";
 
 type BuildRow = Prisma.BuildGetPayload<object>;
 type DeploymentRow = Prisma.DeploymentGetPayload<{
@@ -301,7 +301,7 @@ export async function servicePipeline(
   serviceId: string,
   enabled: string[],
 ): Promise<ServicePipeline> {
-  const service = serviceSummary(serviceId);
+  const service = await resolveServiceSummary(database, serviceId);
   const [build, latestVersion, rows] = await Promise.all([
     database.build.findFirst({
       where: { serviceId },

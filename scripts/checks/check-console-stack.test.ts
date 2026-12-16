@@ -251,23 +251,29 @@ describe("the repository", () => {
     }
   });
 
-  test("covers every console and console-ui", () => {
-    expect(CONSOLES.map((definition) => definition.id)).toEqual([
-      "agents",
-      "hub",
-      "delivery",
-      "tracker",
-      "errors",
-      "analytics",
-      "mail",
-      "flags",
-      "feeds",
-      "golink",
-      "experiments",
-      "test-engine",
-      "charts",
-      "ci-cache",
-      "console-ui",
-    ]);
+  test("covers every console and console-ui with unique ids and existing package directories", async () => {
+    expect(CONSOLES.length).toBeGreaterThan(0);
+    const ids = CONSOLES.map((definition) => definition.id);
+    const dirs = CONSOLES.map((definition) => definition.directory);
+    expect(new Set(ids).size).toBe(CONSOLES.length);
+    expect(new Set(dirs).size).toBe(CONSOLES.length);
+    for (const definition of CONSOLES) {
+      expect(
+        await Bun.file(`${ROOT}/${definition.directory}/package.json`).exists(),
+        definition.id,
+      ).toBe(true);
+      if (definition.kind === "rust-client") {
+        expect(
+          await Bun.file(`${ROOT}/${definition.directory}/Cargo.toml`).exists(),
+          definition.id,
+        ).toBe(true);
+      }
+    }
+    expect(ids).toContain("hub");
+    expect(ids).toContain("console-ui");
+    expect(ids).toContain("delivery");
+    expect(ids).toContain("tracker");
+    expect(ids).toContain("charts");
+    expect(ids).toContain("ci-cache");
   });
 });

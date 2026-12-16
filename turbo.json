@@ -320,25 +320,14 @@
         "!packages/dotfiles/dot_agents/skills/**"
       ]
     },
-    // The ten ops consoles share one stack. The check reads each console's
-    // package.json (and the root catalog), so those manifests are its inputs.
+    // All ops consoles share one stack. The check reads each console's
+    // package.json (and Cargo.toml for Rust consoles) plus the root catalog,
+    // so globbing top-level manifests avoids a stale hardcoded list.
     "//#check-console-stack": {
       "inputs": [
         "package.json",
-        "packages/agents/package.json",
-        "packages/alert-dashboard/package.json",
-        "packages/delivery/package.json",
-        "packages/tracker/package.json",
-        "packages/errors/package.json",
-        "packages/mail/package.json",
-        "packages/flags/package.json",
-        "packages/feeds/package.json",
-        "packages/golink/package.json",
-        "packages/charts/package.json",
-        "packages/charts/Cargo.toml",
-        "packages/ci-cache/package.json",
-        "packages/ci-cache/Cargo.toml",
-        "packages/console-ui/package.json",
+        "packages/*/package.json",
+        "packages/*/Cargo.toml",
         "scripts/checks/check-console-stack.ts",
         "scripts/checks/console-stack-rules.ts"
       ]
@@ -557,6 +546,7 @@
     "//#compliance-check": {
       "inputs": [
         "package.json",
+        "turbo.json",
         "scripts/checks/compliance-check.ts",
         "scripts/lib/local-verification.ts",
         "scripts/ci/test-manifest-schema.ts",
@@ -565,6 +555,7 @@
         "scripts/package.json",
         "packages/**/package.json",
         "packages/**/turbo.json",
+        "packages/**/prisma/schema.prisma",
         "!packages/**/node_modules/**",
         "packages/*/oxlint.config.*",
         "packages/*/eslint.config.*",

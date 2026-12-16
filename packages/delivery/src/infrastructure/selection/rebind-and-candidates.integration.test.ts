@@ -400,3 +400,115 @@ describe("automatic rebind and legacy rollback candidates (AI-454, AI-432)", () 
     ]);
   });
 });
+
+describe("rebind artifact completeness guard (INC-121)", () => {
+  test("defers automatic and manual rebind when accepted version set lacks a newly required component", async () => {
+    const db = context.cluster.database;
+    await seedAcceptedFixtureBaseline();
+    const envId = context.fixture.environment.id;
+
+    // Move the service to a new lineage that adds a required component not present
+    // in the previously accepted version set, and bind a recipe requiring it.
+    await db.service.update({
+      where: { id: "arcade" },
+      data: {
+        lineage: "e".repeat(64),
+        components: [
+          { name: "server", producer: "first-party" },
+          { name: "chart", producer: "first-party" },
+          { name: "image:arcade-sidecar", producer: "first-party" },
+        ],
+      },
+    });
+    await db.pipeline.create({
+      data: {
+        id: "arcade/inc121/2",
+        definition: {
+          kind: "kubernetes-application",
+          application: {
+            name: "arcade",
+            metadata: {
+              labels: { "ci.sjer.red/managed-application": "true" },
+              annotations: {},
+              finalizers: [],
+            },
+            project: "workloads",
+            destination: {
+              server: "https://kubernetes.default.svc",
+              namespace: "arcade",
+            },
+            source: {
+              repoURL: "https://charts.tailnet-1a49.ts.net",
+              chart: "arcade",
+            },
+            syncOptions: ["CreateNamespace=true"],
+            ignoreDifferences: [],
+            revisionHistoryLimit: 5,
+            lifecycle: "retain",
+          },
+          chartComponent: "chart:arcade",
+          artifactParameters: {
+            "delivery.image": {
+              component: "image:arcade",
+              format: "reference",
+            },
+            "delivery.sidecar": {
+              component: "image:arcade-sidecar",
+              format: "reference",
+            },
+          },
+          runner: { service: "ci", component: "image:ci-base" },
+          steps: [
+            {
+              kind: "apply-safety",
+              instance: "application:arcade",
+              pointOfNoReturn: false,
+            },
+            {
+              kind: "sync",
+              instance: "application:arcade",
+              pointOfNoReturn: false,
+            },
+          ],
+          oracle: { probes: [], tests: [] },
+        },
+      },
+    });
+    await db.environment.update({
+      where: { id: envId },
+      data: {
+        pipelineRevisionId: "arcade/inc121/2",
+        catalogRevision: "cat-inc121",
+        generation: { increment: 1 },
+      },
+    });
+
+    // Automatic reconcile must defer rebind with awaiting_complete_artifacts instead
+    // of queueing a broken deployment with missing artifacts.
+    const reconciled = await context.delivery.reconcile([envId], testExecutor);
+    expect(reconciled.deployments).toEqual([]);
+    expect(reconciled.skipped).toEqual([
+      {
+        environmentId: envId,
+        reason: expect.stringMatching(/awaiting_complete_artifacts/u),
+      },
+    ]);
+
+    // Manual rebind is also refused cleanly with awaiting_complete_artifacts.
+    const env = await db.environment.findUniqueOrThrow({
+      where: { id: envId },
+    });
+    await expect(
+      context.delivery.createDeployment(
+        {
+          requestId: "rebind/inc121",
+          environmentId: envId,
+          expectedGeneration: env.generation,
+          kind: "rebind",
+          recipeRevisionId: "arcade/inc121/2",
+        },
+        testOperator,
+      ),
+    ).rejects.toThrow(/awaiting_complete_artifacts/u);
+  });
+});

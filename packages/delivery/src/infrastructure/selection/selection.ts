@@ -12,9 +12,15 @@ import {
   version,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
+import type { Database } from "#infrastructure/database.ts";
 import { lock, required, wire } from "#infrastructure/delivery-records.ts";
 import { requireRollbackCandidate } from "./candidates.ts";
-import { requiredComponents } from "#infrastructure/composition/automatic.ts";
+import {
+  optionalComponents,
+  requiredComponents,
+} from "#infrastructure/composition/automatic.ts";
+import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
+import { recipeComponents } from "#shared/model/recipe-bindings.ts";
 
 /** The frozen inputs a request selects (model 4.9). */
 export type FrozenSelection = {
@@ -67,12 +73,11 @@ function declaredBinding(env: Environment) {
   };
 }
 
-/** Eligibility of a set revision for deploy and promote (4.12, K1, R5). */
-async function eligibility(
-  tx: Transaction,
-  env: Environment,
+async function serviceComponentEligibility(
+  tx: Transaction | Database,
+  env: Pick<Environment, "serviceId">,
   selected: VersionSetRevision,
-): Promise<string[]> {
+) {
   const service = required(
     await tx.service.findUnique({ where: { id: env.serviceId } }),
     "Service",
@@ -83,10 +88,21 @@ async function eligibility(
       `set revision ${String(selected.revision)} is from a previous lineage (R5)`,
     );
   const components = new Set(Object.keys(selected.components));
-  const declared = requiredComponents(service.components);
-  const missing = declared.filter((name) => !components.has(name));
+  const missing = requiredComponents(service.components).filter(
+    (name) => !components.has(name),
+  );
   if (missing.length > 0)
     reasons.push(`set revision lacks ${missing.join(", ")} (K1)`);
+  return { service, components, reasons };
+}
+
+/** Eligibility of a set revision for deploy and promote (4.12, K1, R5). */
+async function eligibility(
+  tx: Transaction,
+  env: Environment,
+  selected: VersionSetRevision,
+): Promise<string[]> {
+  const { reasons } = await serviceComponentEligibility(tx, env, selected);
   if (env.promotionSourceEnvironmentId !== null) {
     // Only the source's current, settled acceptance is eligible, never one
     // it has since replaced or one whose monitor alarmed (4.12, W3).
@@ -97,6 +113,38 @@ async function eligibility(
       selected.id,
     );
     if (refused !== null) reasons.push(refused.reason);
+  }
+  return reasons;
+}
+
+/**
+ * Eligibility of an accepted set revision for `rebind` against the service's
+ * current lineage, required components, and the newly declared recipe's
+ * required bound components (INC-121). A rebind must never freeze an
+ * incomplete artifact set when a recipe or component list adds a required
+ * component.
+ */
+export async function rebindEligibility(
+  tx: Transaction | Database,
+  env: Pick<Environment, "serviceId">,
+  selected: VersionSetRevision,
+  pipeline: Pick<PipelineRevision, "id" | "definition">,
+): Promise<string[]> {
+  const { service, components, reasons } = await serviceComponentEligibility(
+    tx,
+    env,
+    selected,
+  );
+  const parsedRecipe = RecipeDefinitionSchema.safeParse(pipeline.definition);
+  if (parsedRecipe.success) {
+    const optional = optionalComponents(service.components);
+    const missingRecipe = recipeComponents(parsedRecipe.data).filter(
+      (name) => !optional.has(name) && !components.has(name),
+    );
+    if (missingRecipe.length > 0)
+      reasons.push(
+        `recipe ${pipeline.id} requires ${missingRecipe.join(", ")} which set revision ${String(selected.revision)} lacks`,
+      );
   }
   return reasons;
 }
@@ -420,13 +468,30 @@ export async function selectDeployment(
         ineligible: [],
       };
     }
-    case "rebind":
+    case "rebind": {
+      const selected = await frozen(
+        tx,
+        env,
+        await rebindSelection(tx, input, env),
+      );
+      const reasons = await rebindEligibility(
+        tx,
+        env,
+        selected.versionSet,
+        selected.pipeline,
+      );
+      if (reasons.length > 0)
+        throw new DeliveryError(
+          "CONFLICT",
+          `awaiting_complete_artifacts: ${reasons.join("; ")}`,
+        );
       return {
-        ...(await frozen(tx, env, await rebindSelection(tx, input, env))),
+        ...selected,
         restoredDeploymentId: null,
         sourceEnvironmentId: null,
         ineligible: [],
       };
+    }
     case "retire-host":
       throw new DeliveryError(
         "INVALID",

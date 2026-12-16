@@ -193,7 +193,7 @@ model Environment {
   serviceId                          String
   service                            Service               @relation(fields: [serviceId], references: [id])
   name                               String
-  application                        String?               @unique
+  application                        String?
   pipelineRevisionId                 String
   pipeline                           Pipeline              @relation(fields: [pipelineRevisionId], references: [id])
   declaredConfigurationId            String
@@ -227,6 +227,7 @@ model Environment {
   prerequisiteEdges                  PrerequisiteEdge[]    @relation("PrerequisiteEnvironment")
 
   @@index([serviceId])
+  @@index([application])
 }
 
 model Deployment {
@@ -579,4 +580,13 @@ model IntegrationSnapshot {
   fetchedAt DateTime
 
   @@id([source, key])
+}
+
+/// Singleton monotonic watermark for CI main-branch catalog reconciliations (AI-428).
+model CatalogState {
+  id                           String   @id @default("main")
+  lastReconciledPipelineNumber Int
+  lastReconciledCommitSha      String
+  lastCatalogRevision          String
+  updatedAt                    DateTime @updatedAt
 }

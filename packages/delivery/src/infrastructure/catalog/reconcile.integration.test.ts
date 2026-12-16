@@ -10,6 +10,10 @@ import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
 import { registerTestService } from "#testing/services.ts";
 import { V1_CATALOG_MIGRATION, type CatalogMigration } from "./reconcile.ts";
 import { reconcileSummary } from "./result.ts";
+import { resolveServiceSummary } from "#infrastructure/hub/views.ts";
+import { environmentDetail } from "#infrastructure/hub/lists.ts";
+import { servicePipeline } from "#infrastructure/hub/pipeline.ts";
+import type { Principal } from "#shared/contract.ts";
 
 /** A record with no v1 environments to carry over. */
 const NO_MIGRATION: CatalogMigration = { renames: {}, retired: [] };
@@ -240,11 +244,44 @@ describe("catalog reconcile of component lists", () => {
           : service,
       ),
     };
+    const widenedWithNewService: Document = {
+      ...widened,
+      services: [
+        ...widened.services,
+        {
+          id: "fresh-service",
+          title: "Fresh service",
+          group: "arcade",
+          lifecycle: "active",
+          selfHosted: false,
+          components: [
+            { name: "image:fresh-service", producer: "first-party" },
+          ],
+        },
+      ],
+    };
     await ownedDeployment("running");
-    await expect(
-      context.delivery.reconcileCatalog(widened, testOperator, NO_MIGRATION),
-    ).rejects.toThrow(
-      /component-list change is refused while a deployment of arcade is owned/u,
+    const refused = await context.delivery.reconcileCatalog(
+      widenedWithNewService,
+      testOperator,
+      NO_MIGRATION,
+    );
+    expect(refused.refused).toContainEqual({
+      id: "arcade",
+      reason: expect.stringMatching(
+        /component-list change is refused while a deployment of arcade is owned/u,
+      ),
+    });
+    expect(refused.services.lineageChanged).toEqual([]);
+    // Unrelated new service still commits cleanly inside the same transaction.
+    expect(refused.services.created).toEqual(["fresh-service"]);
+    const heldArcade = await context.cluster.database.service.findUniqueOrThrow(
+      {
+        where: { id: "arcade" },
+      },
+    );
+    expect(heldArcade.lineage).toBe(
+      await serviceLineage(["image:arcade", "chart:arcade"]),
     );
     await context.cluster.database.deployment.update({
       where: { id: "arcade-owned" },
@@ -1068,5 +1105,227 @@ describe("catalog retirement of a removed OpenTofu stack", () => {
     expect(
       PlatformRecoveryPlanReceiptSchema.safeParse(planReceipt).success,
     ).toBe(false);
+  });
+});
+
+const catalogReconciler: Principal = {
+  id: "ci:publisher",
+  kind: "machine",
+  scopes: ["read", "publish", "reconcile-catalog"],
+};
+
+describe("reconcileMainCatalog watermark and narrow scope (AI-428)", () => {
+  test("enforces narrow reconcile-catalog scope and monotonic CatalogState watermark (AI-428)", async () => {
+    const document = await catalogDocument();
+    // Plain publisher without reconcile-catalog scope is rejected.
+    await expect(
+      context.delivery.reconcileMainCatalog(
+        {
+          raw: document,
+          pipeline: { pipelineNumber: 100, commitSha: "a".repeat(40) },
+          migration: NO_MIGRATION,
+        },
+        testPublisher,
+      ),
+    ).rejects.toThrow(/reconcile-catalog/u);
+    // Narrow reconcile-catalog credential cannot call admin-only reconcileCatalog.
+    await expect(
+      context.delivery.reconcileCatalog(
+        document,
+        catalogReconciler,
+        NO_MIGRATION,
+      ),
+    ).rejects.toThrow(/admin/u);
+
+    const first = await context.delivery.reconcileMainCatalog(
+      {
+        raw: document,
+        pipeline: { pipelineNumber: 100, commitSha: "a".repeat(40) },
+        migration: NO_MIGRATION,
+      },
+      catalogReconciler,
+    );
+    expect(first).toMatchObject({
+      status: "reconciled",
+      pipelineNumber: 100,
+      commitSha: "a".repeat(40),
+    });
+
+    const olderDocument: Document = {
+      ...document,
+      services: document.services.filter((s) => s.id !== "sjer-red"),
+      environments: document.environments.filter(
+        (e) => e.id !== "sjer-red/prod",
+      ),
+      edges: [],
+    };
+    const stale = await context.delivery.reconcileMainCatalog(
+      {
+        raw: olderDocument,
+        pipeline: { pipelineNumber: 99, commitSha: "b".repeat(40) },
+        migration: NO_MIGRATION,
+      },
+      catalogReconciler,
+    );
+    expect(stale).toMatchObject({
+      status: "skipped-stale",
+      pipelineNumber: 99,
+      lastReconciledPipelineNumber: 100,
+      lastReconciledCommitSha: "a".repeat(40),
+    });
+    // Edges and services from pipeline 100 were NOT reverted by stale pipeline 99.
+    expect(await context.cluster.database.prerequisiteEdge.count()).toBe(2);
+    const sjerRed = await context.cluster.database.service.findUniqueOrThrow({
+      where: { id: "sjer-red" },
+    });
+    expect(sjerRed.lifecycle).toBe("active");
+
+    // Same pipeline number is idempotent, and a higher pipeline advances watermark.
+    const same = await context.delivery.reconcileMainCatalog(
+      {
+        raw: document,
+        pipeline: { pipelineNumber: 100, commitSha: "a".repeat(40) },
+        migration: NO_MIGRATION,
+      },
+      catalogReconciler,
+    );
+    expect(same.status).toBe("reconciled");
+    const next = await context.delivery.reconcileMainCatalog(
+      {
+        raw: document,
+        pipeline: { pipelineNumber: 101, commitSha: "c".repeat(40) },
+        migration: NO_MIGRATION,
+      },
+      catalogReconciler,
+    );
+    expect(next).toMatchObject({
+      status: "reconciled",
+      pipelineNumber: 101,
+      commitSha: "c".repeat(40),
+    });
+    const state = await context.cluster.database.catalogState.findUniqueOrThrow(
+      { where: { id: "main" } },
+    );
+    expect(state.lastReconciledPipelineNumber).toBe(101);
+    expect(state.lastReconciledCommitSha).toBe("c".repeat(40));
+  });
+});
+
+describe("retired application reuse (INC-119) and freshly reconciled DB fallback (AI-915)", () => {
+  test("retired environment releases its Argo Application name for reuse while active collisions still fail (INC-119)", async () => {
+    const document = await catalogDocument();
+    await context.delivery.reconcileCatalog(
+      document,
+      testOperator,
+      NO_MIGRATION,
+    );
+    const db = context.cluster.database;
+    // Two active environments sharing application "arcade" still fail unique index.
+    await expect(
+      db.environment.create({
+        data: {
+          id: "arcade/duplicate",
+          serviceId: "arcade",
+          name: "duplicate",
+          application: "arcade",
+          pipelineRevisionId: "arcade/3",
+          declaredConfigurationId: "arcade/1",
+          lifecycle: "active",
+        },
+      }),
+    ).rejects.toThrow();
+
+    // Retiring arcade/prod allows a new active environment to take application "arcade".
+    await db.environment.update({
+      where: { id: "arcade/prod" },
+      data: { lifecycle: "retired" },
+    });
+    const replacement = await db.environment.create({
+      data: {
+        id: "arcade/prod-v2",
+        serviceId: "arcade",
+        name: "prod-v2",
+        application: "arcade",
+        pipelineRevisionId: "arcade/3",
+        declaredConfigurationId: "arcade/1",
+        lifecycle: "active",
+      },
+    });
+    expect(replacement.application).toBe("arcade");
+  });
+
+  test("freshly reconciled service not yet in bundled catalog resolves via DB fallback without 404 (AI-915)", async () => {
+    const document = await catalogDocument();
+    const withFresh = {
+      ...document,
+      services: [
+        ...document.services,
+        {
+          id: "brand-new-svc",
+          title: "Brand new service",
+          group: "arcade",
+          lifecycle: "active",
+          selfHosted: false,
+          components: [
+            { name: "archive:brand-new-svc", producer: "first-party" },
+          ],
+        },
+      ],
+      environments: [
+        ...document.environments,
+        {
+          id: "brand-new-svc/prod",
+          role: "durable",
+          lifecycle: "active",
+          automatic: true,
+          approvalPolicy: "none",
+          recipeRevisionId: "brand-new-svc/1",
+          configurationRevisionId: "brand-new-svc/1",
+        },
+      ],
+      recipes: [
+        ...document.recipes,
+        {
+          id: "brand-new-svc/1",
+          definition: {
+            kind: "static-site",
+            bucket: "brand-new-svc",
+            archiveComponent: "archive:brand-new-svc",
+            immutablePrefixes: [],
+            extraExcludes: [],
+            entrypoints: ["index.html"],
+            verification: {
+              url: "https://brand-new.sjer.red/",
+              expectedStatus: 200,
+            },
+          },
+        },
+      ],
+      configurations: [
+        ...document.configurations,
+        { id: "brand-new-svc/1", content: {}, forwardOnly: [] },
+      ],
+    };
+    await context.delivery.reconcileMainCatalog(
+      {
+        raw: withFresh,
+        pipeline: { pipelineNumber: 200, commitSha: "d".repeat(40) },
+        migration: NO_MIGRATION,
+      },
+      catalogReconciler,
+    );
+    const db = context.cluster.database;
+    expect(await resolveServiceSummary(db, "brand-new-svc")).toEqual({
+      id: "brand-new-svc",
+      title: "brand-new-svc",
+      kind: "product",
+      links: [],
+    });
+    const envView = await environmentDetail(db, "brand-new-svc/prod");
+    expect(envView.service.id).toBe("brand-new-svc");
+    const pipeView = await servicePipeline(db, "brand-new-svc", [
+      "brand-new-svc/prod",
+    ]);
+    expect(pipeView.service.id).toBe("brand-new-svc");
   });
 });

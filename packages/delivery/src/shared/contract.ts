@@ -381,6 +381,7 @@ export const PrincipalSchema = z.object({
     z.enum([
       "read",
       "publish",
+      "reconcile-catalog",
       "deploy",
       "approve",
       "execute",

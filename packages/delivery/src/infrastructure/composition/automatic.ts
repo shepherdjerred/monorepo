@@ -28,6 +28,15 @@ export function requiredComponents(components: unknown): string[] {
     .map((entry) => entry.name);
 }
 
+/** Optional component names declared on the service. */
+export function optionalComponents(components: unknown): Set<string> {
+  return new Set(
+    DeclaredComponentsSchema.parse(components)
+      .filter((entry) => entry.optional === true)
+      .map((entry) => entry.name),
+  );
+}
+
 type OrderKey = { major: number; minor: number };
 function compareKeys(left: OrderKey, right: OrderKey) {
   return left.major === right.major

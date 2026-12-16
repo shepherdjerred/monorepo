@@ -86,3 +86,14 @@ export function serviceCatalogView(core: CatalogCore): Catalog {
     services,
   });
 }
+
+/**
+ * The complete JSON object for `packages/ops-model/services.json`, mechanically
+ * derived from `packages/ops-model/catalog-document.json`.
+ */
+export function renderServicesDocument(core: CatalogCore): Catalog {
+  return {
+    $schema: "./services.schema.json",
+    ...serviceCatalogView(core),
+  };
+}

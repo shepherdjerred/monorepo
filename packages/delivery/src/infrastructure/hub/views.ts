@@ -8,6 +8,7 @@ import type {
 } from "#shared/hub/hub-contract.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
+import type { Database } from "#infrastructure/database.ts";
 import { wire } from "#infrastructure/delivery-records.ts";
 import { index } from "#infrastructure/delivery-data.ts";
 import {
@@ -32,14 +33,23 @@ export function buildView(row: BuildRow): BuildView {
   };
 }
 
+export type DatabaseServiceFallback = {
+  readonly id: string;
+  readonly group: string | null;
+};
+
 /**
  * A service's title, kind and ops links. A v1 service keeps its ops-model
  * entry; a service only the v2 catalog declares reads its own ops attributes,
- * taking its group's kind when it declares none.
+ * taking its group's kind when it declares none. When a newly reconciled
+ * service is not yet in this container's static bundled catalog (AI-915), it
+ * falls back to the reconciled `database.service` row so API reads and deploys
+ * work immediately before Delivery redeploys.
  */
 export function serviceSummary(
   serviceId: string,
   catalog: CatalogCore = CATALOG_CORE,
+  fallback?: DatabaseServiceFallback,
 ): ServiceSummary {
   const service = index.byId(serviceId);
   if (service?.id === serviceId)
@@ -50,19 +60,54 @@ export function serviceSummary(
       links: opsLinks(service),
     };
   const declared = catalogService(serviceId, catalog);
-  if (declared === undefined)
-    throw new DeliveryError("NOT_FOUND", "Service not found");
-  const group = catalog.groups.find((entry) => entry.id === declared.group);
-  if (group === undefined)
-    throw new Error(
-      `Catalog service ${serviceId} names unknown group ${declared.group}`,
-    );
-  return {
-    id: declared.id,
-    title: declared.title,
-    kind: declared.ops?.kind ?? group.kind,
-    links: declared.ops === undefined ? [] : opsLinks(declared.ops),
-  };
+  if (declared !== undefined) {
+    const group = catalog.groups.find((entry) => entry.id === declared.group);
+    if (group === undefined)
+      throw new Error(
+        `Catalog service ${serviceId} names unknown group ${declared.group}`,
+      );
+    return {
+      id: declared.id,
+      title: declared.title,
+      kind: declared.ops?.kind ?? group.kind,
+      links: declared.ops === undefined ? [] : opsLinks(declared.ops),
+    };
+  }
+  if (fallback?.id === serviceId) {
+    const group =
+      fallback.group === null
+        ? undefined
+        : catalog.groups.find((entry) => entry.id === fallback.group);
+    return {
+      id: fallback.id,
+      title: fallback.id,
+      kind: group?.kind ?? "workload",
+      links: [],
+    };
+  }
+  throw new DeliveryError("NOT_FOUND", "Service not found");
+}
+
+/**
+ * Resolves `serviceSummary` from the static bundled catalog first and falls
+ * back to PostgreSQL `Service` when the service was freshly reconciled via
+ * `reconcile-main` before Delivery redeployed (AI-915).
+ */
+export async function resolveServiceSummary(
+  database: Database,
+  serviceId: string,
+  catalog: CatalogCore = CATALOG_CORE,
+): Promise<ServiceSummary> {
+  if (
+    index.byId(serviceId)?.id === serviceId ||
+    catalogService(serviceId, catalog) !== undefined
+  )
+    return serviceSummary(serviceId, catalog);
+  const row = await database.service.findUnique({
+    where: { id: serviceId },
+    select: { id: true, group: true },
+  });
+  return serviceSummary(serviceId, catalog, row ?? undefined);
 }
 
 /**

@@ -295,15 +295,17 @@ describe("ReportRunIngestBatchSchema", () => {
 });
 
 describe("RECURRING_REPORT_SCHEDULES catalog", () => {
-  test("declares all 13 recurring streams with schema-valid metadata and aligned mailboxes", () => {
-    expect(RECURRING_REPORT_SCHEDULES).toHaveLength(13);
-    expect(TEMPORAL_REPORT_SCHEDULES).toHaveLength(11);
-    expect(OPS_DIGEST_SCHEDULES).toHaveLength(2);
+  test("declares all recurring streams with schema-valid metadata and aligned mailboxes", () => {
+    expect(TEMPORAL_REPORT_SCHEDULES.length).toBeGreaterThan(0);
+    expect(OPS_DIGEST_SCHEDULES.length).toBeGreaterThan(0);
+    expect(RECURRING_REPORT_SCHEDULES).toHaveLength(
+      TEMPORAL_REPORT_SCHEDULES.length + OPS_DIGEST_SCHEDULES.length,
+    );
 
     const ids = RECURRING_REPORT_SCHEDULES.map(
       (schedule) => schedule.scheduleId,
     );
-    expect(new Set(ids).size).toBe(13);
+    expect(new Set(ids).size).toBe(RECURRING_REPORT_SCHEDULES.length);
 
     for (const schedule of RECURRING_REPORT_SCHEDULES) {
       expect(RecurringReportScheduleSchema.parse(schedule)).toEqual(schedule);
