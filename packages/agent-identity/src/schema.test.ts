@@ -181,9 +181,11 @@ describe("agent identity schemas", () => {
       headSha: "abc1234",
       dirty: true,
       agentKey: "codex:thread-1",
+      createdByAgent: true,
       observedAt: "2026-12-06T22:49:01Z",
     });
     expect(worktree.machineId).toBe("karpathy");
+    expect(worktree.createdByAgent).toBe(true);
 
     const removed = AgentWorktreeRemovedInputSchema.parse({
       machineId: "karpathy",

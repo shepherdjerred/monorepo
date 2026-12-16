@@ -30,6 +30,29 @@ function readBranch(agent: StoredAgent): string | null {
   return parsed.success ? (parsed.data.branch ?? null) : null;
 }
 
+export function inMemoryAgentProfile(input: {
+  readonly stored: StoredAgent | undefined;
+  readonly state: InMemorySnapshotState;
+  readonly snapshots: readonly AgentSnapshot[];
+  readonly priorityFor: (
+    coreId: string,
+    terminal: string,
+  ) => PriorityState | null;
+}): AgentProfile | null {
+  const stored = input.stored;
+  if (stored === undefined) return null;
+  const priority =
+    stored.herdrCoreId === null || stored.hcTerminal === null
+      ? null
+      : input.priorityFor(stored.herdrCoreId, stored.hcTerminal);
+  return buildInMemoryAgentProfile({
+    stored,
+    state: input.state,
+    snapshots: input.snapshots,
+    priority,
+  });
+}
+
 export function buildInMemoryAgentProfile(params: {
   readonly stored: StoredAgent;
   readonly state: InMemorySnapshotState;

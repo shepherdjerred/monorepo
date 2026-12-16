@@ -5,6 +5,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import {
   AgentByKeyInputSchema,
+  AgentOrphansInputSchema,
   AgentPlanContentInputSchema,
   AgentTranscriptInputSchema,
   AgentWorktreeRemovedInputSchema,
@@ -23,7 +24,6 @@ import {
   SweepStaleInputSchema,
   UpsertAgentLinksExpandedInputSchema,
   UpsertPlanInputSchema,
-  type DiscoverHit,
 } from "#shared/contract.ts";
 import type { AgentsArchive } from "#infrastructure/brim-archive.ts";
 import {
@@ -117,16 +117,19 @@ export const appRouter = router({
       .input(DiscoverAgentsInputSchema)
       .query(async ({ ctx, input }) => {
         const limit = input.limit;
-        const [entityHits, transcriptHits] = await Promise.all([
+        const [entityHits, agentKeys] = await Promise.all([
           ctx.repository.searchEntities({
             query: input.query,
             includeHistorical: input.includeHistorical,
             limit,
           }),
           input.includeTranscripts
-            ? ctx.archive.searchTranscripts(input.query, limit)
-            : Promise.resolve<DiscoverHit[]>([]),
+            ? ctx.repository.listAgentKeys()
+            : Promise.resolve<readonly string[]>([]),
         ]);
+        const transcriptHits = input.includeTranscripts
+          ? await ctx.archive.searchTranscripts(input.query, limit, agentKeys)
+          : [];
         const hits = [...entityHits, ...transcriptHits]
           .toSorted((left, right) =>
             right.score === left.score
@@ -149,6 +152,23 @@ export const appRouter = router({
         }
         return profile;
       }),
+
+    ownership: readProcedure
+      .input(AgentByKeyInputSchema)
+      .query(async ({ ctx, input }) => {
+        const ownership = await ctx.repository.getAgentOwnership(input.key);
+        if (ownership === null) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: `Agent not found: ${input.key}`,
+          });
+        }
+        return ownership;
+      }),
+
+    orphans: readProcedure
+      .input(AgentOrphansInputSchema)
+      .query(async ({ ctx, input }) => ctx.repository.listOrphans(input)),
 
     resolveTarget: readProcedure
       .input(ResolveTargetInputSchema)

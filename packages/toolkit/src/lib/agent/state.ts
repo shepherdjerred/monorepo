@@ -62,6 +62,7 @@ export const LocalSessionRecordSchema = z.looseObject({
   hcTerminal: z.string().optional(),
   hcAddress: z.string().optional(),
   herdrCoreId: z.string().optional(),
+  parentKey: z.string().optional(),
   plan: z.string().optional(),
   startedAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -111,6 +112,18 @@ export const DaemonStateSchema = z.object({
   liveTerminals: z.array(DaemonTerminalSnapshotSchema),
 });
 export type DaemonState = z.infer<typeof DaemonStateSchema>;
+
+/**
+ * File key for an identity-hook session. It never uses the bare Herdr terminal
+ * id: the local usage hook already writes and deletes `<terminal>.json`.
+ */
+export function localSessionFileKey(
+  _env: Readonly<Record<string, string | undefined>>,
+  harness: string,
+  sessionId: string,
+): string {
+  return `identity-${harness}-${sessionId}`;
+}
 
 export function sanitizeStateFileKey(raw: string): string {
   const safe = raw.replaceAll(/[^\w.-]+/gu, "_").replaceAll(/^\.+|\.+$/gu, "");

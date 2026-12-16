@@ -57,7 +57,8 @@ Monorepo workflows:
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
   security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale
   agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,
-                              transcript, plan, reach, send, link, daemon, identity-hook, backfill
+                              transcript, plan, ownership, orphans, reach, send,
+                              link, daemon, identity-hook, backfill
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity

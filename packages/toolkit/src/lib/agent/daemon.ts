@@ -185,6 +185,8 @@ async function collectEntries(params: {
       machineId: params.machineId,
       platform: params.platform,
       observedAt: params.observedAt,
+      terminals: params.terminals,
+      sessions: params.sessions,
     });
     if (entry !== null) {
       const coreId =

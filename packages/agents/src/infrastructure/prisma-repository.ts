@@ -36,6 +36,11 @@ import {
 } from "#infrastructure/prisma-agents.ts";
 import { createPrismaBrimOperations } from "#infrastructure/prisma-brim.ts";
 import {
+  getPrismaAgentOwnership,
+  listPrismaAgentKeys,
+  listPrismaOrphans,
+} from "#infrastructure/prisma-ownership.ts";
+import {
   TRANSACTION_OPTIONS,
   materialFromRow,
   parseTimestamp,
@@ -212,6 +217,10 @@ export function createPrismaAgentsRepository(
       };
     },
 
+    getAgentOwnership: (key) => getPrismaAgentOwnership(prisma, key),
+    listOrphans: (input) => listPrismaOrphans(prisma, input),
+    listAgentKeys: () => listPrismaAgentKeys(prisma),
+
     listAgents: (input) => listPrismaAgents(prisma, input),
     resolveTarget: (target) => resolvePrismaTarget(prisma, target),
 
@@ -320,6 +329,7 @@ export function createPrismaAgentsRepository(
             branch: input.branch,
             headSha: input.headSha,
             dirty: input.dirty,
+            createdByAgent: input.createdByAgent,
             removed: input.removed,
           },
           observedAt,

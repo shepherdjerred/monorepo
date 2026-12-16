@@ -4,6 +4,9 @@ import {
   type AgentKey,
   type AgentLink,
   type AgentLinkCounts,
+  type AgentOrphansInput,
+  type AgentOrphansOutput,
+  type AgentOwnership,
   type AgentPlan,
   type AgentProfile,
   type AgentRecord,
@@ -40,6 +43,7 @@ import {
   type UpsertAgentLinksOutput,
   type UpsertPlanInput,
 } from "#shared/contract.ts";
+import { compareAgentLiveness } from "#domain/staleness.ts";
 
 export class AgentNotFoundError extends Error {
   override readonly name = "AgentNotFoundError";
@@ -73,6 +77,9 @@ export type AgentsRepository = {
   endAgent: (input: EndAgentInput, now: Date) => Promise<AgentRecord>;
   findAgentByKey: (key: AgentKey) => Promise<AgentRecord | null>;
   getAgentProfile: (key: AgentKey) => Promise<AgentProfile | null>;
+  getAgentOwnership: (key: AgentKey) => Promise<AgentOwnership | null>;
+  listOrphans: (input: AgentOrphansInput) => Promise<AgentOrphansOutput>;
+  listAgentKeys: () => Promise<readonly AgentKey[]>;
   listAgents: (input: ListAgentsInput) => Promise<ListAgentsOutput>;
   resolveTarget: (target: string) => Promise<ResolveTargetOutput>;
   sweepStale: (
@@ -233,21 +240,8 @@ export function groupLinksByKind(
   return grouped;
 }
 
-const STATUS_RANK: Readonly<Record<AgentStatus, number>> = {
-  active: 0,
-  idle: 1,
-  blocked: 2,
-  stale: 3,
-  ended: 4,
-};
-
 export function sortAgentsByLiveness(
   agents: readonly AgentRecord[],
 ): AgentRecord[] {
-  return [...agents].toSorted((left, right) => {
-    const rankDiff = STATUS_RANK[left.status] - STATUS_RANK[right.status];
-    return rankDiff === 0
-      ? right.lastHeartbeatAt.localeCompare(left.lastHeartbeatAt)
-      : rankDiff;
-  });
+  return [...agents].toSorted(compareAgentLiveness);
 }

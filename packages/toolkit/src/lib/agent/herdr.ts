@@ -48,6 +48,8 @@ const TerminalFactsSchema = z.object({
       cwd: z.string().nullish(),
     })
     .nullish(),
+  /** Bare id of the terminal that started this one. `hc ls` omits it. */
+  parent: z.string().nullish(),
 });
 
 export type HerdrTerminalFacts = z.infer<typeof TerminalFactsSchema>;
@@ -168,6 +170,8 @@ export type HerdrTerminal = {
   state: string | null;
   cwd: string | null;
   where: string | null;
+  /** Bare id of the terminal that started this one, from `terminal.list`. */
+  parent?: string | undefined;
 };
 export type HerdrLocation = {
   spaceId: string;
@@ -223,6 +227,7 @@ export class HerdrClient {
         cause: error,
       });
     }
+    const parents = await this.terminalParents();
     return {
       machines: (parsed.machines ?? []).map((m) => m.name),
       connectedMachines: (parsed.machines ?? [])
@@ -230,17 +235,36 @@ export class HerdrClient {
         .map((machine) => machine.name),
       terminals: parsed.terminals.map((t) => {
         const { app, state } = statusOf(t.status);
+        const bare = bareOf(t.address);
+        const parent = parents.get(t.address);
         return {
           address: t.address,
-          bare: bareOf(t.address),
+          bare,
           machine: machineOf(t.address),
           app: t.agent ?? app,
           state,
           cwd: t.cwd ?? null,
           where: t.where ?? null,
+          ...(parent === undefined ? {} : { parent }),
         };
       }),
     };
+  }
+
+  /** `hc ls` drops `parent`. `terminal.list` keeps the starter terminal id. */
+  private async terminalParents(): Promise<Map<string, string>> {
+    try {
+      const facts = await listTerminalFacts(this.run);
+      const parents = new Map<string, string>();
+      for (const fact of facts) {
+        const parent = fact.parent?.trim();
+        if (parent === undefined || parent.length === 0) continue;
+        parents.set(fact.address, parent);
+      }
+      return parents;
+    } catch {
+      return new Map();
+    }
   }
 
   async bareShells(): Promise<Set<string>> {

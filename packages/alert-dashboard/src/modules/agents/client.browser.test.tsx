@@ -1,9 +1,14 @@
 import type {
+  AgentOwnership,
+  AgentOwnershipLink,
   AgentProfile,
   AgentRecord,
   DiscoverHit,
   ListAgentsOutput,
+  PrOrphan,
+  WorktreeOrphan,
 } from "@shepherdjerred/agents/contract";
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,7 +16,12 @@ import {
   installHubJsdomGlobals,
 } from "#client/test-mount.tsx";
 
-import { agentByKeyQuery, agentsListQuery } from "./api.ts";
+import {
+  agentByKeyQuery,
+  agentOwnershipQuery,
+  agentsListQuery,
+  agentsOrphansQuery,
+} from "./api.ts";
 import { agentsClientModule, createAgentsPaletteSearch } from "./client.tsx";
 
 vi.hoisted(() => {
@@ -114,6 +124,177 @@ const SAMPLE_PROFILE = {
   priority: null,
 } satisfies AgentProfile;
 
+const ROOT_ID = "22222222-2222-4222-8222-222222222222";
+const CHILD_ID = "55555555-5555-4555-8555-555555555555";
+const WORKTREE_ID = "66666666-6666-4666-8666-666666666666";
+const ROOT_KEY = "claude-code:parent-root";
+const CHILD_KEY = "codex:stopped-child";
+const WORKTREE_PATH = "/repo/resource-graph";
+const PR_URL = "https://github.com/shepherdjerred/monorepo/pull/6401";
+const ORPHAN_WORKTREE_PATH = "/repo/orphan-checkout";
+const ORPHAN_WORKTREE_AGENT = "codex:orphan-owner";
+const ORPHAN_PR_AGENT = "claude-code:pr-owner";
+
+function agentRecord(
+  overrides: Partial<AgentRecord> & Pick<AgentRecord, "id" | "key" | "name">,
+): AgentRecord {
+  return { ...SAMPLE_AGENT, ...overrides };
+}
+
+function ownershipLink(input: {
+  readonly id: string;
+  readonly kind: AgentOwnershipLink["kind"];
+  readonly refId: string;
+  readonly title: string;
+  readonly url: string | null;
+}): AgentOwnershipLink {
+  return {
+    id: input.id,
+    agentId: AGENT_ID,
+    agentKey: SAMPLE_AGENT.key,
+    kind: input.kind,
+    role: "authored",
+    refId: input.refId,
+    title: input.title,
+    url: input.url,
+    status: "open",
+    viaLinkId: null,
+    metadata: {},
+    createdAt: NOW_ISO,
+    updatedAt: NOW_ISO,
+  };
+}
+
+const ROOT_AGENT = agentRecord({
+  id: ROOT_ID,
+  key: ROOT_KEY,
+  name: "Parent Coordinator",
+  parentKey: null,
+  status: "active",
+});
+
+const STOPPED_CHILD = agentRecord({
+  id: CHILD_ID,
+  key: CHILD_KEY,
+  name: "Stopped Child",
+  parentKey: SAMPLE_AGENT.key,
+  status: "ended",
+  hostname: "karpathy",
+});
+
+const POPULATED_OWNERSHIP = {
+  agent: SAMPLE_AGENT,
+  root: ROOT_AGENT,
+  rootLive: true,
+  children: [STOPPED_CHILD],
+  worktrees: [
+    {
+      id: WORKTREE_ID,
+      agentId: AGENT_ID,
+      agentKey: SAMPLE_AGENT.key,
+      hostname: "macbook",
+      machineId: "macbook-pro-m4",
+      path: WORKTREE_PATH,
+      repo: "monorepo",
+      branch: "resource-graph",
+      headSha: null,
+      dirty: false,
+      createdByAgent: true,
+      isHerdrPool: false,
+      status: "active",
+      firstSeenAt: NOW_ISO,
+      lastSeenAt: NOW_ISO,
+      removedAt: null,
+    },
+  ],
+  links: [
+    ownershipLink({
+      id: PR_ID,
+      kind: "pr",
+      refId: "shepherdjerred/monorepo#6401",
+      title: "Ownership pull request",
+      url: PR_URL,
+    }),
+    ownershipLink({
+      id: "77777777-7777-4777-8777-777777777777",
+      kind: "plan",
+      refId: "plan-ownership",
+      title: "Ownership plan",
+      url: null,
+    }),
+    ownershipLink({
+      id: "88888888-8888-4888-8888-888888888888",
+      kind: "artifact",
+      refId: "art-ownership",
+      title: "Ownership artifact",
+      url: null,
+    }),
+    ownershipLink({
+      id: "99999999-9999-4999-8999-999999999999",
+      kind: "session_archive",
+      refId: "sess-ownership",
+      title: "Ownership archive",
+      url: null,
+    }),
+  ],
+} satisfies AgentOwnership;
+
+const EMPTY_OWNERSHIP = {
+  agent: { ...SAMPLE_AGENT, status: "stale" },
+  root: {
+    ...SAMPLE_AGENT,
+    status: "stale",
+    name: "Stale Root",
+  },
+  rootLive: false,
+  children: [],
+  worktrees: [],
+  links: [],
+} satisfies AgentOwnership;
+
+const ORPHAN_WORKTREE = {
+  path: ORPHAN_WORKTREE_PATH,
+  hostname: "karpathy",
+  machineId: "karpathy",
+  agentKey: ORPHAN_WORKTREE_AGENT,
+  rootKey: ORPHAN_WORKTREE_AGENT,
+  rootStatus: "ended",
+} satisfies WorktreeOrphan;
+
+const ORPHAN_PR = {
+  refId: "shepherdjerred/monorepo#6402",
+  title: "Orphan pull request",
+  url: "https://github.com/shepherdjerred/monorepo/pull/6402",
+  status: "open",
+  agentKeys: [ORPHAN_PR_AGENT],
+  rootKeys: [ORPHAN_PR_AGENT],
+} satisfies PrOrphan;
+
+function seedEmptyOrphans(queryClient: QueryClient): void {
+  queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
+    kind: "worktree",
+    items: [],
+  });
+  queryClient.setQueryData(agentsOrphansQuery("pr").queryKey, {
+    kind: "pr",
+    items: [],
+  });
+}
+
+function seedOwnership(
+  queryClient: QueryClient,
+  ownership: AgentOwnership,
+): void {
+  queryClient.setQueryData(
+    agentByKeyQuery(SAMPLE_AGENT.key).queryKey,
+    SAMPLE_PROFILE,
+  );
+  queryClient.setQueryData(
+    agentOwnershipQuery(SAMPLE_AGENT.key).queryKey,
+    ownership,
+  );
+}
+
 const { mount: mountHub, cleanup } = createHubMountHarness();
 afterEach(cleanup);
 
@@ -205,6 +386,7 @@ describe("Hub Agents client module", () => {
           agentByKeyQuery(SAMPLE_AGENT.key).queryKey,
           SAMPLE_PROFILE,
         );
+        seedEmptyOrphans(queryClient);
       },
     );
     await vi.waitFor(() => {
@@ -231,5 +413,131 @@ describe("Hub Agents client module", () => {
       "via shepherdjerred/monorepo#5201",
     );
     expect(detailContainer.textContent).toContain("rel-hub-20261206");
+  });
+});
+
+describe("Hub agent ownership neighborhood", () => {
+  it("renders the ownership graph with a parent, a stopped child, a worktree, and a PR link", async () => {
+    const { container } = await mountHub(
+      `/agents/${encodeURIComponent(SAMPLE_AGENT.key)}?tab=graph`,
+      (queryClient) => {
+        seedOwnership(queryClient, POPULATED_OWNERSHIP);
+      },
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Parent Coordinator");
+      expect(container.textContent).toContain("Stopped Child");
+    }, 10_000);
+
+    const graphTab = [...container.querySelectorAll('[role="radio"]')].find(
+      (tab) => tab.textContent?.includes("Graph"),
+    );
+    expect(graphTab?.getAttribute("aria-checked")).toBe("true");
+    expect(container.textContent).toContain("Root session");
+    expect(container.textContent).toContain("Ended");
+    expect(container.textContent).toContain(WORKTREE_PATH);
+    expect(container.textContent).toContain("Ownership pull request");
+    expect(container.textContent).not.toContain(
+      "The root session is not live.",
+    );
+    expect(container.textContent).not.toContain(
+      "No child agents, worktrees, or ownership links.",
+    );
+
+    const rootLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Parent Coordinator"),
+    );
+    expect(rootLink?.getAttribute("href")).toContain(
+      encodeURIComponent(ROOT_KEY),
+    );
+
+    const childLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Stopped Child"),
+    );
+    expect(childLink?.getAttribute("href")).toContain(
+      `/agents/${encodeURIComponent(CHILD_KEY)}`,
+    );
+
+    const worktreeLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes(WORKTREE_PATH),
+    );
+    expect(worktreeLink?.getAttribute("href")).toContain("tab=worktrees");
+    expect(worktreeLink?.getAttribute("href")).toContain(
+      encodeURIComponent(SAMPLE_AGENT.key),
+    );
+
+    const prLink = container.querySelector(`a[href="${PR_URL}"]`);
+    expect(prLink?.textContent).toContain("Ownership pull request");
+
+    const planLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Ownership plan"),
+    );
+    expect(planLink?.getAttribute("href")).toContain("tab=plans");
+
+    const artifactLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Ownership artifact"),
+    );
+    expect(artifactLink?.getAttribute("href")).toContain("tab=links");
+
+    const archiveLink = [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("Ownership archive"),
+    );
+    expect(archiveLink?.getAttribute("href")).toContain("tab=transcript");
+  });
+
+  it("renders an empty ownership neighborhood when the root session is not live", async () => {
+    const { container } = await mountHub(
+      `/agents/${encodeURIComponent(SAMPLE_AGENT.key)}?tab=graph`,
+      (queryClient) => {
+        seedOwnership(queryClient, EMPTY_OWNERSHIP);
+      },
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("The root session is not live.");
+    }, 10_000);
+    expect(container.textContent).toContain("Stale Root");
+    expect(container.textContent).toContain(
+      "No child agents, worktrees, or ownership links.",
+    );
+    expect(container.textContent).not.toContain("Direct children");
+    expect(container.textContent).not.toContain("Stopped Child");
+  });
+
+  it("renders fleet orphan worktrees and pull requests linked to their owners", async () => {
+    const { container } = await mountHub("/agents", (queryClient) => {
+      queryClient.setQueryData(
+        agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
+        { items: [], nextCursor: null, total: 0, countsByKey: {} },
+      );
+      queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
+        kind: "worktree",
+        items: [ORPHAN_WORKTREE],
+      });
+      queryClient.setQueryData(agentsOrphansQuery("pr").queryKey, {
+        kind: "pr",
+        items: [ORPHAN_PR],
+      });
+    });
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(ORPHAN_WORKTREE_PATH);
+      expect(container.textContent).toContain("Orphan pull request");
+    }, 10_000);
+
+    expect(container.textContent).toContain("Orphans");
+    expect(container.textContent).toContain("Pull requests");
+
+    const worktreeOwner = [...container.querySelectorAll("a")].find(
+      (link) => link.textContent === ORPHAN_WORKTREE_AGENT,
+    );
+    expect(worktreeOwner?.getAttribute("href")).toContain(
+      `/agents/${encodeURIComponent(ORPHAN_WORKTREE_AGENT)}`,
+    );
+
+    const prOwner = [...container.querySelectorAll("a")].find(
+      (link) => link.textContent === ORPHAN_PR_AGENT,
+    );
+    expect(prOwner?.getAttribute("href")).toContain(
+      `/agents/${encodeURIComponent(ORPHAN_PR_AGENT)}`,
+    );
   });
 });

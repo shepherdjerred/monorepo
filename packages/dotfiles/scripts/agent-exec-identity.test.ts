@@ -482,40 +482,44 @@ describe.skipIf(process.platform === "win32")(
   },
 );
 
-test("harness hook configs wire Toolkit and Herdr session identity", async () => {
-  const dotfilesRoot = path.resolve(import.meta.dir, "..");
+const commandHooks = z.array(
+  z.object({
+    hooks: z.array(z.object({ command: z.string(), timeout: z.number() })),
+  }),
+);
 
+function dotfilesRoot(): string {
+  return path.resolve(import.meta.dir, "..");
+}
+
+test("Claude hooks wire the identity command", async () => {
   const claudeSettings = z
     .object({
       hooks: z.object({
-        SessionStart: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
-        SessionEnd: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
+        SessionStart: commandHooks,
+        SessionEnd: commandHooks,
+        SubagentStart: commandHooks,
+        SubagentStop: commandHooks,
       }),
     })
     .parse(
       await Bun.file(
-        path.join(dotfilesRoot, "claude-managed/managed-settings.json"),
+        path.join(dotfilesRoot(), "claude-managed/managed-settings.json"),
       ).json(),
     );
-  expect(claudeSettings.hooks.SessionStart[0]?.hooks[0]?.command).toContain(
+  for (const event of ["SessionStart", "SessionEnd", "SubagentStop"] as const) {
+    const hook = claudeSettings.hooks[event][0]?.hooks[0];
+    expect(hook?.command).toContain("toolkit agent identity-hook claude-code");
+    expect(hook?.timeout).toBe(3);
+  }
+  const subagentStart = claudeSettings.hooks.SubagentStart[0]?.hooks[0];
+  expect(subagentStart?.command).toContain(
     "toolkit agent identity-hook claude-code",
   );
-  expect(claudeSettings.hooks.SessionEnd[0]?.hooks[0]?.command).toContain(
-    "toolkit agent identity-hook claude-code",
-  );
+  expect(subagentStart?.timeout).toBe(8);
+});
 
+test("Cursor hooks wire the identity command", async () => {
   const cursorHooks = z
     .object({
       hooks: z.object({
@@ -527,7 +531,7 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
     })
     .parse(
       await Bun.file(
-        path.join(dotfilesRoot, "private_dot_cursor/hooks.json.tmpl"),
+        path.join(dotfilesRoot(), "private_dot_cursor/hooks.json.tmpl"),
       ).json(),
     );
   expect(
@@ -542,30 +546,22 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
       entry.command.includes("toolkit agent identity-hook cursor"),
     ),
   ).toBe(true);
+});
 
+test("Codex hooks wire the identity command", async () => {
   const codexConfig = z
     .object({
       hooks: z.object({
-        SessionStart: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
-        UserPromptSubmit: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
+        SessionStart: commandHooks,
+        UserPromptSubmit: commandHooks,
+        SubagentStart: commandHooks,
+        SubagentStop: commandHooks,
       }),
     })
     .parse(
       Bun.TOML.parse(
         await Bun.file(
-          path.join(dotfilesRoot, "agent-policy/codex-hooks.toml"),
+          path.join(dotfilesRoot(), "agent-policy/codex-hooks.toml"),
         ).text(),
       ),
     );
@@ -584,6 +580,12 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
       h.command.includes("codex_theme_restart_identity.ts"),
     ),
   ).toBe(true);
+  for (const event of ["SubagentStart", "SubagentStop"] as const) {
+    expect(codexConfig.hooks[event][0]?.hooks[0]?.command).toContain(
+      "toolkit agent identity-hook codex",
+    );
+    expect(codexConfig.hooks[event][0]?.hooks[0]?.timeout).toBe(3);
+  }
 });
 
 async function waitForFile(file: string): Promise<string | null> {

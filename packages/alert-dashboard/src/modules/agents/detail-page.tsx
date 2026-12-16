@@ -2,9 +2,19 @@ import {
   AGENT_STATUS_LABEL,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
-import { AgentDetailTabsBar, QueryErrorState } from "@shepherdjerred/agents/ui";
+import {
+  agentDetailSectionTabOptions,
+  QueryErrorState,
+} from "@shepherdjerred/agents/ui";
 import { useRouteSearch } from "@shepherdjerred/console-client";
-import { BackLink, Chip, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  BackLink,
+  Chip,
+  State,
+  StatusGlyph,
+  Tabs,
+  type TabOption,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +29,7 @@ import {
   type AgentDetailSearch,
   type HubAgentDetailTab,
 } from "./api.ts";
+import { HubOwnershipGraphTab } from "./detail-graph.tsx";
 import { HubLinksTab, HubTimelineTab } from "./detail-links.tsx";
 import {
   HubOverviewTab,
@@ -98,12 +109,18 @@ export function AgentDetailPageView({
               title={profile.agent.name}
               lead={backLead}
               tabs={
-                <AgentDetailTabsBar
-                  activeTab={activeTab}
-                  profile={profile}
+                <Tabs
+                  label="Agent sections"
+                  value={activeTab}
                   onChange={(nextTab) => {
                     updateSearch({ tab: nextTab });
                   }}
+                  options={
+                    [
+                      ...agentDetailSectionTabOptions(profile),
+                      { value: "graph", label: "Graph" },
+                    ] satisfies readonly TabOption<HubAgentDetailTab>[]
+                  }
                 />
               }
             >
@@ -142,6 +159,9 @@ export function AgentDetailPageView({
             ) : null}
             {activeTab === "timeline" ? (
               <HubTimelineTab snapshots={profile.snapshots} />
+            ) : null}
+            {activeTab === "graph" ? (
+              <HubOwnershipGraphTab agentKey={profile.agent.key} />
             ) : null}
           </>
         )}

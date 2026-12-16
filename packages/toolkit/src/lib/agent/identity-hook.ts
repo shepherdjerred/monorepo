@@ -8,7 +8,15 @@ import {
 import { z } from "zod";
 import type { AgentsClient } from "./client.ts";
 import {
+  classifyIdentityEvent,
+  codexParentKey,
+  compactRecord,
+  runSubagentIdentity,
+} from "./identity-subagent.ts";
+import {
   defaultAgentReporterPaths,
+  localSessionFileKey,
+  readLocalSessionRecord,
   removeLocalSessionRecord,
   writeLocalSessionRecord,
   type LocalSessionRecord,
@@ -58,7 +66,8 @@ const CodexHookSchema = z.looseObject({
 
 export type IdentityHookEvent = "start" | "end";
 
-export type IdentityHookClient = Pick<AgentsClient, "register" | "end">;
+export type IdentityHookClient = Pick<AgentsClient, "register" | "end"> &
+  Partial<Pick<AgentsClient, "reportWorktree">>;
 
 export type IdentityHookOptions = {
   readonly event?: IdentityHookEvent | undefined;
@@ -143,6 +152,7 @@ export type ParsedHookSession = {
   readonly effort: string | undefined;
   readonly cwd: string | undefined;
   readonly reason: string | undefined;
+  readonly parentKey?: string | undefined;
 };
 
 export function parseStartSession(
@@ -264,16 +274,6 @@ function parseEndSession(
   return parseCodexEnd(input, env);
 }
 
-function compactRecord(
-  entries: Readonly<Record<string, string | undefined>>,
-): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(entries)) {
-    if (value !== undefined) result[key] = value;
-  }
-  return result;
-}
-
 export function buildStateRecord(
   session: ParsedHookSession,
   env: Readonly<Record<string, string | undefined>>,
@@ -292,6 +292,7 @@ export function buildStateRecord(
     hcAddress: nonEmpty(env["HC_ADDRESS"]),
     herdrCoreId: nonEmpty(env["HERDR_CORE_ID"]) ?? nonEmpty(env["HC_CORE_ID"]),
     plan: nonEmpty(env["AGENT_PLAN"]) ?? nonEmpty(env["TRACKER_ACTOR_PLAN"]),
+    parentKey: session.parentKey,
   });
   return {
     agentKey: `${session.harness}:${session.sessionId}`,
@@ -302,14 +303,6 @@ export function buildStateRecord(
     updatedAt: nowIso,
     ...extras,
   };
-}
-
-function stateFileKey(
-  env: Readonly<Record<string, string | undefined>>,
-  harness: string,
-  sessionId: string,
-): string {
-  return nonEmpty(env["HC_TERMINAL_ID"]) ?? `${harness}-${sessionId}`;
 }
 
 async function applyHarnessExports(
@@ -350,6 +343,7 @@ async function registerStartSession(
     hcAddress: record.hcAddress,
     herdrCoreId: record.herdrCoreId,
     plan: record.plan,
+    parentKey: record.parentKey,
   });
   try {
     await client.register(
@@ -389,10 +383,18 @@ async function handleEndEvent(
   const ending = parseEndSession(harness, input, environment);
   if (context.writeState) {
     try {
-      await removeLocalSessionRecord(
-        context.sessionsDir,
-        stateFileKey(environment, harness, ending.sessionId),
+      const fileKey = localSessionFileKey(
+        environment,
+        harness,
+        ending.sessionId,
       );
+      const current = await readLocalSessionRecord(
+        context.sessionsDir,
+        fileKey,
+      );
+      if (current?.agentKey === ending.agentKey) {
+        await removeLocalSessionRecord(context.sessionsDir, fileKey);
+      }
     } catch {
       // Best-effort cleanup.
     }
@@ -431,8 +433,22 @@ export async function runIdentityHook(
   const sessionsDir =
     options.sessionsDir ?? defaultAgentReporterPaths().sessionsDir;
   const writeState = options.writeState !== false;
+  const kind = classifyIdentityEvent(input, options.event);
 
-  if ((options.event ?? "start") === "end") {
+  if (kind === "subagent-start" || kind === "subagent-stop") {
+    return runSubagentIdentity({
+      harness: harnessRaw,
+      kind,
+      payload: input,
+      environment,
+      sessionsDir,
+      hostname: options.hostname ?? os.hostname(),
+      nowIso,
+      client: options.client ?? null,
+    });
+  }
+
+  if (kind === "session-end") {
     return handleEndEvent(harnessRaw, input, environment, {
       sessionsDir,
       nowIso,
@@ -442,7 +458,16 @@ export async function runIdentityHook(
   }
 
   const output = await applyHarnessExports(harnessRaw, input, environment);
-  const session = parseStartSession(harnessRaw, input, environment);
+  const parsed = parseStartSession(harnessRaw, input, environment);
+  const parentKey =
+    parsed.harness === "codex"
+      ? await codexParentKey({
+          childThreadId: parsed.sessionId,
+          transcriptPath: parsed.sessionFile,
+          home: nonEmpty(environment["HOME"]) ?? os.homedir(),
+        })
+      : undefined;
+  const session = parentKey === undefined ? parsed : { ...parsed, parentKey };
   const record = buildStateRecord(
     session,
     environment,
@@ -453,7 +478,7 @@ export async function runIdentityHook(
     try {
       await writeLocalSessionRecord(
         sessionsDir,
-        stateFileKey(environment, session.harness, session.sessionId),
+        localSessionFileKey(environment, session.harness, session.sessionId),
         record,
       );
     } catch {

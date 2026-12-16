@@ -20,6 +20,7 @@ import {
   StatusGlyph,
   Tabs,
   type DescriptionItem,
+  type TabOption,
 } from "@shepherdjerred/console-ui";
 import {
   AGENT_STATUS_LABEL,
@@ -243,6 +244,27 @@ export function buildAgentRuntimeItems(
   ];
 }
 
+export function agentDetailSectionTabOptions(
+  profile: AgentProfile,
+): readonly TabOption<AgentDetailSectionTab>[] {
+  return [
+    { value: "overview", label: "Overview" },
+    { value: "transcript", label: "Transcript" },
+    { value: "plans", label: "Plans", count: profile.plans.length },
+    {
+      value: "worktrees",
+      label: "Worktrees",
+      count: profile.worktrees.length,
+    },
+    { value: "links", label: "Links", count: profile.links.length },
+    {
+      value: "timeline",
+      label: "Timeline",
+      count: profile.snapshots.length,
+    },
+  ];
+}
+
 export function AgentDetailTabsBar({
   activeTab,
   profile,
@@ -257,22 +279,7 @@ export function AgentDetailTabsBar({
       label="Agent sections"
       value={activeTab}
       onChange={onChange}
-      options={[
-        { value: "overview", label: "Overview" },
-        { value: "transcript", label: "Transcript" },
-        { value: "plans", label: "Plans", count: profile.plans.length },
-        {
-          value: "worktrees",
-          label: "Worktrees",
-          count: profile.worktrees.length,
-        },
-        { value: "links", label: "Links", count: profile.links.length },
-        {
-          value: "timeline",
-          label: "Timeline",
-          count: profile.snapshots.length,
-        },
-      ]}
+      options={agentDetailSectionTabOptions(profile)}
     />
   );
 }

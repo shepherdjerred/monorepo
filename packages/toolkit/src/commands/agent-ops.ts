@@ -3,6 +3,7 @@ import {
   AgentKeySchema,
   AgentLinkKindSchema,
   type AgentEnvelope,
+  type AgentKey,
   type AgentLinkKind,
 } from "@shepherdjerred/agent-identity/schema";
 import { z } from "zod";
@@ -11,7 +12,13 @@ import {
   type BackfillReport,
   type BackfillSources,
 } from "#lib/agent/backfill.ts";
-import { createAgentsClient, type AgentsClient } from "#lib/agent/client.ts";
+import { createAgentsClient } from "#lib/agent/client-config.ts";
+import type { AgentsClient } from "#lib/agent/client.ts";
+import type {
+  AgentOrphansOutput,
+  AgentOwnership,
+  OrphanKind,
+} from "@shepherdjerred/agent-identity/ownership-contract";
 import type {
   AgentLink,
   AgentPlanContentOutput,
@@ -117,6 +124,26 @@ export async function resolveAgentKeyForTarget(
   if (resolved.primaryAgent !== null) return resolved.primaryAgent.key;
   if (AgentKeySchema.safeParse(target).success) return target;
   throw new Error(`No agent found for target "${target}"`);
+}
+
+export async function agentOwnership(
+  client: Pick<AgentsClient, "ownership">,
+  key: AgentKey,
+): Promise<AgentOwnership> {
+  return client.ownership({ key });
+}
+
+export async function agentOrphans(
+  client: Pick<AgentsClient, "orphans">,
+  options: {
+    readonly kind: OrphanKind;
+    readonly limit?: number | undefined;
+  },
+): Promise<AgentOrphansOutput> {
+  return client.orphans({
+    kind: options.kind,
+    ...(options.limit === undefined ? {} : { limit: options.limit }),
+  });
 }
 
 export async function agentList(

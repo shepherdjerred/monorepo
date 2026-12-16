@@ -150,6 +150,7 @@ export const AgentWorktreeReportSchema = z.strictObject({
   machineId: z.string().trim().min(1).max(200),
   ...WORKTREE_LOCATION_FIELDS,
   agentKey: AgentKeySchema.optional(),
+  createdByAgent: z.boolean().optional(),
   removed: z.boolean().optional(),
   observedAt: z.iso.datetime({ offset: true }).optional(),
 });

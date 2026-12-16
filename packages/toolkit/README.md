@@ -804,6 +804,9 @@ toolkit agent discover "agent registry" --active --json
 toolkit agent show AI-42 --transcript --plans --json
 toolkit agent transcript codex:<session> --tail 20 --json
 toolkit agent plan AI-42 --json
+toolkit agent ownership claude-code:<session> --json
+toolkit agent orphans --kind worktree --json
+toolkit agent orphans --kind pr --limit 50 --json
 toolkit agent reach AI-42 --json
 toolkit agent reach INC-12 --json
 toolkit agent reach PR#450 --json
@@ -834,6 +837,16 @@ toolkit agent backfill --dry-run --limit 200 --json
   for live and historical agents, cross-entity discovery hits, full profile
   cards, Brim-archived session transcripts, and encrypted preserved plan
   markdown (`plans/v1/<machineId>/<agentKey>/<sha256>.md.age`).
+- **`ownership <KEY>`** prints that agent, the root reached by walking
+  `parentKey`, whether the root is live (`active`, `idle`, or `blocked`),
+  direct children, and the worktrees plus `pr` / `plan` / `artifact` /
+  `session_archive` links owned by the agent and its descendants.
+- **`orphans --kind worktree|pr`** lists active worktrees whose machine and
+  path have no live root, or PR links whose every linked root is not live.
+  A stopped child does not orphan a worktree while its root is live.
+  `--kind pr` then keeps rows that `gh pr list --state open` still shows for
+  `shepherdjerred/monorepo`. If `gh` fails, the command prints the registry
+  rows and a warning.
 - **`reach` and `send`** resolve targets (`AI-N`, `FM-N`, `INC-N`, `PR#N`,
   `owner/repo#N`, worktree paths, `harness:session` keys, or direct `hc`
   addresses) via `packages/agents` first, seamlessly falling back to Tracker +

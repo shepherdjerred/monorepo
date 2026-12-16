@@ -32,6 +32,7 @@ import {
 } from "#infrastructure/brim-archive.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
+import { TrpcResultSchema } from "#server/trpc-result.ts";
 import { loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 
@@ -43,16 +44,6 @@ const TOKENS = {
   service: "service-secret-token",
   scheduler: "scheduler-secret-token",
 } as const;
-
-const TrpcResultSchema = z.object({
-  result: z.object({ data: z.unknown() }).optional(),
-  error: z
-    .object({
-      message: z.string().optional(),
-      data: z.object({ code: z.string().optional() }).optional(),
-    })
-    .optional(),
-});
 
 const OverviewHttpSchema = z.object({
   version: z.number(),
@@ -486,11 +477,13 @@ describe("Agents server discovery, transcripts, encrypted plans, and heartbeats"
       TOKENS.hub,
     );
     expect(discoveredRes.status).toBe(200);
-    const kinds = DiscoverAgentsOutputSchema.parse(discoveredRes.data).hits.map(
-      (hit) => hit.kind,
-    );
+    const discovered = DiscoverAgentsOutputSchema.parse(discoveredRes.data);
+    const kinds = discovered.hits.map((hit) => hit.kind);
     expect(kinds).toContain("plan");
     expect(kinds).toContain("transcript");
+    expect(
+      discovered.hits.find((hit) => hit.kind === "transcript")?.agentKey,
+    ).toBe("claude-code:sess-macbook-registry-01");
 
     const byRefRes = await trpcQuery(
       server.app,

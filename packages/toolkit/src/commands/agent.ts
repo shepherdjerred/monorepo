@@ -5,7 +5,8 @@ import {
   ReplyForumSchema,
   type ActorEnvelope,
 } from "@shepherdjerred/tracker/contract";
-import { createAgentsClient, type AgentsClient } from "#lib/agent/client.ts";
+import { createAgentsClient } from "#lib/agent/client-config.ts";
+import type { AgentsClient } from "#lib/agent/client.ts";
 import {
   HerdrClient,
   type HerdrLocation,
@@ -38,6 +39,10 @@ import {
   handleUsageSubcommand,
   handleWhoamiSubcommand,
 } from "./agent-cli.ts";
+import {
+  handleOrphansSubcommand,
+  handleOwnershipSubcommand,
+} from "./agent-ownership-cli.ts";
 import { handleResumeReportSubcommand } from "./agent-resume-report.ts";
 
 export type AgentTrackerPort = {
@@ -455,6 +460,8 @@ const SUBCOMMAND_DISPATCH: Readonly<
   show: handleShowSubcommand,
   transcript: handleTranscriptSubcommand,
   plan: handlePlanSubcommand,
+  ownership: handleOwnershipSubcommand,
+  orphans: handleOrphansSubcommand,
   link: handleLinkSubcommand,
   daemon: handleDaemonSubcommand,
   "identity-hook": handleIdentityHookSubcommand,

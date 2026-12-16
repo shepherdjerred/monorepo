@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
-import { createAgentsClient } from "#lib/agent/client.ts";
+import { createAgentsClient } from "#lib/agent/client-config.ts";
 import { collectHcTerminals } from "./liveness.ts";
 import {
   canonicalizeExistingPath,
