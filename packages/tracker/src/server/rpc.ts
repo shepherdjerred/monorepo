@@ -6,6 +6,7 @@ import type { Forum } from "#infrastructure/forum.ts";
 import type { Collaboration } from "#infrastructure/collaboration.ts";
 import type { Catalog } from "#infrastructure/catalog.ts";
 import type { Attachments } from "#infrastructure/attachments.ts";
+import type { LiveMessage } from "#shared/live-updates.ts";
 import { MutationSchema } from "#shared/schema.ts";
 
 export type RouterContext = {
@@ -17,8 +18,17 @@ export type RouterContext = {
   attachments: Attachments;
   requestId: string;
   liveUpdatesEnabled: () => Promise<boolean>;
+  /** Shared live-change stream for the `events.live` subscription. */
+  liveEvents?: (signal: AbortSignal) => AsyncGenerator<LiveMessage>;
 };
-export const t = initTRPC.context<RouterContext>().create();
+export const t = initTRPC.context<RouterContext>().create({
+  // Below Bun's default 10 s idle timeout, which `Bun.serve` in `main.ts`
+  // does not override, so quiet tRPC SSE subscriptions stay open.
+  sse: {
+    ping: { enabled: true, intervalMs: 8000 },
+    client: { reconnectAfterInactivityMs: 24_000 },
+  },
+});
 export const procedure = t.procedure.use(async ({ next }) => {
   const result = await next();
   if (!result.ok) {

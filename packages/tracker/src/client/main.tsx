@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/console-client/error-reporting";
 import { RouterProvider } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "#client/data/api.ts";
+import { api, queryClient, TRPCProvider } from "#client/data/api.ts";
 import { z } from "zod";
 import { drafts } from "#client/data/drafts.ts";
 import { listRestore } from "#client/data/list-restore.ts";
@@ -59,7 +59,9 @@ async function start(element: Element) {
   createRoot(element, { onCaughtError: reportCaughtConsoleError }).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <TRPCProvider trpcClient={api} queryClient={queryClient}>
+          <RouterProvider router={router} />
+        </TRPCProvider>
       </QueryClientProvider>
     </StrictMode>,
   );

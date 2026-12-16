@@ -19,11 +19,12 @@ import {
   cacheSnapshot,
   detailFixture,
   issueFixture,
+  teamListKey,
   workspaceFixture,
 } from "./testing.ts";
 
 const list = (client: ReturnType<typeof cacheFixture>) =>
-  client.getQueryData<IssueListData>(["issues", { teamKey: "AI" }]);
+  client.getQueryData<IssueListData>(teamListKey);
 
 describe("issue cache", () => {
   test("a patch reaches the detail and each list page that holds the issue", () => {
@@ -49,7 +50,7 @@ describe("issue cache", () => {
 
   test("the newest cached copy of an issue wins", () => {
     const client = cacheFixture();
-    client.setQueryData<IssueListData>(["issues", { teamKey: "AI" }], {
+    client.setQueryData<IssueListData>(teamListKey, {
       pages: [
         {
           items: [issueFixture(1, { revision: 4, title: "Newer row" })],

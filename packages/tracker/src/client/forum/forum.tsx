@@ -10,7 +10,6 @@ import {
 } from "#client/routes/navigation.tsx";
 import { forumSearch, type ForumSearch } from "#client/routes/search.ts";
 import { Inbox, Plus } from "lucide-react";
-import { z } from "zod";
 import {
   Banner,
   Button,
@@ -19,7 +18,7 @@ import {
   Section,
   State,
 } from "@shepherdjerred/console-ui";
-import { api, type BootstrapData } from "#client/data/api.ts";
+import { useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import {
@@ -293,37 +292,34 @@ export function Forum() {
   const input = toForumListInput(filters, actor.key);
   const queryActive = bootstrap.forumEnabled && legacyPost === "";
 
-  const posts = useInfiniteQuery({
-    queryKey: ["forum", "list", input],
-    queryFn: ({ pageParam }) =>
-      api.forum.list.query({ ...input, cursor: pageParam }),
-    initialPageParam: z.string().optional().parse(undefined),
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: (observed) =>
-      expiryDelay(
-        observed.state.data?.pages.flatMap((page) => page.items) ?? [],
-        observed.state.data?.pages.at(-1)?.checkedAt,
-        observed.state.dataUpdatedAt,
-      ),
-    enabled: queryActive,
-  });
+  const trpc = useTRPC();
+  const posts = useInfiniteQuery(
+    trpc.forum.list.infiniteQueryOptions(input, {
+      getNextPageParam: (last) => last.nextCursor ?? undefined,
+      refetchInterval: (observed) =>
+        expiryDelay(
+          observed.state.data?.pages.flatMap((page) => page.items) ?? [],
+          observed.state.data?.pages.at(-1)?.checkedAt,
+          observed.state.dataUpdatedAt,
+        ),
+      enabled: queryActive,
+    }),
+  );
 
-  const inbox = useQuery({
-    queryKey: ["forum", "inbox-count", actor.key],
-    queryFn: () =>
-      api.forum.inbox.query({
+  const inbox = useQuery(
+    trpc.forum.inbox.queryOptions(
+      {
         viewerActorKey: actor.key,
         unreadOnly: true,
         limit: 1,
-      }),
-    enabled: queryActive,
-  });
+      },
+      { enabled: queryActive },
+    ),
+  );
 
-  const scopes = useQuery({
-    queryKey: ["forum", "scopes"],
-    queryFn: () => api.forum.scopes.query(),
-    enabled: queryActive,
-  });
+  const scopes = useQuery(
+    trpc.forum.scopes.queryOptions(undefined, { enabled: queryActive }),
+  );
 
   const postsState = Loaded.fromQuery(posts);
   const feed = Loaded.getOrElse(postsState, undefined);

@@ -21,7 +21,7 @@ const peer = {
   name: "Live Peer",
   metadata: { harness: "playwright" },
 };
-const stream = "**/api/events/stream";
+const stream = "**/trpc/events.live*";
 
 /** The presence indicator in the page header. */
 const indicator = (page: Page) =>
@@ -182,7 +182,7 @@ test("a dropped stream shows Reconnecting… and recovers", async ({ page }) => 
     await route.fulfill({
       status: 200,
       headers: { "content-type": "text/event-stream" },
-      body: 'retry: 300\nevent: resync\ndata: {"type":"resync"}\n\n',
+      body: 'retry: 300\nevent: connected\ndata: {}\n\ndata: {"type":"resync"}\n\n',
     });
   });
   await page.goto("/issues");

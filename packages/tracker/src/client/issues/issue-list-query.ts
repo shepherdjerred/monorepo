@@ -5,7 +5,7 @@ import {
   useInfiniteQuery,
 } from "@tanstack/react-query";
 import { z } from "zod";
-import { api } from "#client/data/api.ts";
+import { useTRPC, useTRPCClient } from "#client/data/api.ts";
 import type { IssuePage } from "#client/data/cache.ts";
 import { hiddenIssues } from "#client/data/mutations.ts";
 import { IssueListSchema, type IssueListInput } from "#shared/schema.ts";
@@ -34,18 +34,21 @@ const boardPageSize = 250;
  * A board column has no window to scroll pages into, and a drag needs every
  * neighbouring card, so the board reads the whole team as one cached page.
  */
-async function everyIssue(input: IssueListInput): Promise<IssuePage> {
+async function everyIssue(
+  client: ReturnType<typeof useTRPCClient>,
+  input: IssueListInput,
+) {
   const items: IssuePage["items"] = [];
   let cursor: string | undefined;
   do {
-    const page = await api.issues.list.query({
+    const page = await client.issues.list.query({
       ...input,
       ...(cursor === undefined ? {} : { cursor }),
     });
     items.push(...page.items);
     cursor = page.nextCursor ?? undefined;
   } while (cursor !== undefined);
-  return { items, nextCursor: null };
+  return { items, nextCursor: null, total: items.length };
 }
 
 /** The first page has no cursor; later ones carry the previous `nextCursor`. */
@@ -71,6 +74,37 @@ function visibleItems(
     });
 }
 
+/** Runs either the paged `issues.list` infinite query or the whole-board loader. */
+function useIssuePagesQuery(input: IssueListInput | undefined, whole: boolean) {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const paged = useInfiniteQuery(
+    trpc.issues.list.infiniteQueryOptions(
+      input === undefined || whole ? skipToken : input,
+      {
+        getNextPageParam: (last) => last.nextCursor ?? undefined,
+        placeholderData: keepPreviousData,
+      },
+    ),
+  );
+  const board = useInfiniteQuery({
+    queryKey: [
+      ...(input === undefined
+        ? trpc.issues.list.infiniteQueryKey()
+        : trpc.issues.list.infiniteQueryKey(input)),
+      "whole",
+    ],
+    queryFn:
+      input === undefined || !whole
+        ? skipToken
+        : () => everyIssue(client, input),
+    initialPageParam: firstCursor(),
+    getNextPageParam: () => firstCursor(),
+    placeholderData: keepPreviousData,
+  });
+  return whole ? board : paged;
+}
+
 /**
  * One `issues.list` query, a page at a time. Issues whose delete is waiting
  * to be undone are left out, as is an issue archived a moment ago in a list
@@ -80,22 +114,7 @@ export function useIssuePages(
   input: IssueListInput | undefined,
   whole = input?.sort === "board",
 ) {
-  const query = useInfiniteQuery({
-    queryKey: whole ? ["issues", input, "whole"] : ["issues", input],
-    queryFn:
-      input === undefined
-        ? skipToken
-        : ({ pageParam }) =>
-            whole
-              ? everyIssue(input)
-              : api.issues.list.query({
-                  ...input,
-                  ...(pageParam === undefined ? {} : { cursor: pageParam }),
-                }),
-    initialPageParam: firstCursor(),
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    placeholderData: keepPreviousData,
-  });
+  const query = useIssuePagesQuery(input, whole);
   const hidden = useSyncExternalStore(hiddenIssues.subscribe, hiddenIssues.get);
   const pages = query.data?.pages;
   const includeArchived = input?.includeArchived === true;

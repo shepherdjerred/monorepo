@@ -49,6 +49,14 @@ does not send request bodies, actor metadata or issue descriptions.
 
 ## Browser data layer
 
+The browser reads and writes through `@trpc/tanstack-react-query`
+(`createConsoleTRPCReact` / `TRPCProvider` / `useTRPC` / `useTRPCClient` from
+`@shepherdjerred/console-client`, plus `createTRPCOptionsProxy` in
+`src/client/data/api.ts` for cache helpers and live-sync invalidation). Queries
+and mutations batch over HTTP (`httpBatchLink`) with per-request
+`X-Tracker-Request-Id` headers; live updates stream over the `events.live` tRPC
+subscription (`httpSubscriptionLink`). Attachment uploads stay plain HTTP.
+
 The UI never asks for `limit: "all"`. Lists page through `issues.list` 100 at
 a time and render only the rows near the viewport; the board reads its team in
 250-issue pages until the cursor ends, because a drag needs every neighbouring
@@ -468,15 +476,21 @@ responses use `nosniff`. Images can be previewed in the UI.
 
 ## Live updates
 
-`GET /api/events/stream` is a Server-Sent Events stream of committed changes.
+The `events.live` tRPC subscription (SSE via `httpSubscriptionLink`) and the
+legacy `GET /api/events/stream` route share one server-side stream loop
+(`src/server/events-route.ts`) of committed changes. The legacy
+`/api/events/stream` route stays alongside `events.live` until its request
+counter (`tracker_requests_total{route="events"}`) reaches zero across a
+release (once external watchers such as `toolkit forum watch` migrate).
 An `AFTER INSERT` trigger on `Event` publishes each audit row on the
 `tracker_events` PostgreSQL channel. NOTIFY is delivered only when the writing
 transaction commits, and in commit order, so a message never precedes the data
 it names and a rolled-back mutation publishes nothing. The server holds one
 dedicated `LISTEN` connection and fans messages out to connected browsers.
 
-Each SSE message has an `event` of `change` or `resync` and a JSON `data` body
-matching `LiveMessageSchema` from `@shepherdjerred/tracker/contract`:
+Each message is a JSON payload matching `LiveMessageSchema` from
+`@shepherdjerred/tracker/contract` (yielded directly on `events.live`, and
+wrapped in SSE `event: change` / `event: resync` frames on `/api/events/stream`):
 
 - `change` carries `eventId`, `entityType`, `entityId`, `issueIdentifier`
   (null for catalog changes), `action`, `actorId`, `requestId` and
@@ -495,22 +509,24 @@ that needs to recognise its own changes sends a UUID of its choosing in the
 contract); the server uses it as the request ID and rejects a value that is not
 a UUID with 400. Without the header the server generates the ID.
 
-The first message sets `retry: 3000`. An idle stream sends a `: heartbeat`
-comment every 8 seconds, because `Bun.serve` closes connections idle for its
-default 10 seconds and the server does not raise that limit.
+The legacy SSE route sets `retry: 3000` and writes a `: heartbeat` comment
+every 8 seconds; `events.live` configures tRPC SSE pings every 8 seconds. Both
+stay below `Bun.serve`'s default 10-second idle timeout so quiet streams stay
+open.
 
-`tracker-live-updates-enabled` defaults on. While it is off the route returns
+`tracker-live-updates-enabled` defaults on. While it is off `events.live`
+rejects with a `NOT_FOUND` subscription error and `/api/events/stream` returns
 404, the server opens no `LISTEN` connection, and open streams end within one
 heartbeat. `meta.bootstrap` reports the value as `liveUpdatesEnabled`.
 
 ### In the browser
 
-The shell holds one stream open while `liveUpdatesEnabled` is true
-(`src/client/live/`). Every tRPC request and attachment upload sends a fresh
-`X-Tracker-Request-Id`; the tab remembers its last 500 IDs for five minutes
-and skips changes they caused, because the mutation already refetched what it
-touched. A frame that fails `LiveMessageSchema` is logged, reported once in a
-toast, and handled as a resync.
+The shell holds one `events.live` subscription open while `liveUpdatesEnabled`
+is true (`src/client/live/`). Every tRPC HTTP request and attachment upload
+sends a fresh `X-Tracker-Request-Id`; the tab remembers its last 500 IDs for
+five minutes and skips changes they caused, because the mutation already
+refetched what it touched. A payload that fails `LiveMessageSchema` is logged,
+reported once in a toast, and handled as a resync.
 
 Changes gather for 150 ms and are deduplicated per issue, then:
 

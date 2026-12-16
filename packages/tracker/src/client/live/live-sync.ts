@@ -10,7 +10,9 @@ import {
   cachedIssue,
   eventsKey,
   forgetIssue,
+  forumPathKey,
   issueKey,
+  issuesDetailKey,
   listsKey,
   parentsOf,
   patchDetail,
@@ -30,8 +32,12 @@ const WINDOW_MS = 150;
  */
 const FIRST_LOAD_GRACE_MS = 2000;
 /** Queries that list events across issues; any change can add to them. */
-const activityKeys = new Set(["global-events", "actors", "actor-events"]);
-const voteKeys = new Set(["actor-votes"]);
+const activityPaths = new Set([
+  "events.list",
+  "actors.list",
+  "actors.activity",
+]);
+const votePaths = new Set(["actors.votes"]);
 
 /** One server-sent event: its `event` name and raw `data`. */
 type LiveFrame = { event: string; data: unknown };
@@ -66,6 +72,26 @@ export function parseFrame(frame: LiveFrame): ParsedFrame {
 
 /** Refetch shown queries whose data is older than `before`. */
 type Resync = { before: number; skipInFlight: boolean };
+type Connection = { openedAt: number; initial: boolean; fresh: boolean };
+
+function mergeResync(current: Resync | undefined, next: Resync): Resync {
+  return current === undefined
+    ? next
+    : {
+        before: Math.max(current.before, next.before),
+        skipInFlight: current.skipInFlight && next.skipInFlight,
+      };
+}
+
+function resyncCutoff(connection: Connection, opening: boolean): Resync {
+  return opening
+    ? {
+        before:
+          connection.openedAt - (connection.initial ? FIRST_LOAD_GRACE_MS : 0),
+        skipInFlight: connection.initial,
+      }
+    : { before: Infinity, skipInFlight: false };
+}
 
 export type LiveSyncDeps = {
   client: QueryClient;
@@ -137,10 +163,22 @@ function batchScope(batch: LiveChange[]): BatchScope {
   return scope;
 }
 
-const firstKey = (query: Query) => {
-  const [key] = query.queryKey;
-  return typeof key === "string" ? key : undefined;
+const procedurePath = (query: Query) => {
+  const [path] = query.queryKey;
+  return Array.isArray(path) &&
+    path.every((segment) => typeof segment === "string")
+    ? path.join(".")
+    : undefined;
 };
+
+/** Validate one message object against the live-update contract. */
+export function parseMessage(data: unknown): ParsedFrame {
+  const parsed = LiveMessageSchema.safeParse(data);
+  if (!parsed.success) {
+    return { ok: false, reason: z.prettifyError(parsed.error) };
+  }
+  return { ok: true, message: parsed.data };
+}
 
 /**
  * Applies the stream to the query cache. Changes gather for a short window
@@ -162,20 +200,10 @@ export function createLiveSync(deps: LiveSyncDeps) {
   let changes: LiveChange[] = [];
   let resync: Resync | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let connection: { openedAt: number; initial: boolean; fresh: boolean } = {
-    openedAt: 0,
-    initial: false,
-    fresh: false,
-  };
+  let connection: Connection = { openedAt: 0, initial: false, fresh: false };
 
   function requestResync(next: Resync) {
-    resync =
-      resync === undefined
-        ? next
-        : {
-            before: Math.max(resync.before, next.before),
-            skipInFlight: resync.skipInFlight && next.skipInFlight,
-          };
+    resync = mergeResync(resync, next);
   }
 
   function refetchShown({ before, skipInFlight }: Resync) {
@@ -187,10 +215,10 @@ export function createLiveSync(deps: LiveSyncDeps) {
     });
   }
 
-  function invalidateKeys(keys: Set<string>) {
+  function invalidatePaths(paths: Set<string>) {
     return client.invalidateQueries({
       refetchType: "active",
-      predicate: (query) => keys.has(firstKey(query) ?? ""),
+      predicate: (query) => paths.has(procedurePath(query) ?? ""),
     });
   }
 
@@ -258,21 +286,24 @@ export function createLiveSync(deps: LiveSyncDeps) {
     // An issue shown can have gained one of them as a sub-issue.
     await Promise.all([
       client.invalidateQueries({ queryKey: listsKey, refetchType: "active" }),
-      client.invalidateQueries({ queryKey: ["issue"], refetchType: "active" }),
+      client.invalidateQueries({
+        queryKey: issuesDetailKey,
+        refetchType: "active",
+      }),
     ]);
     deps.onRemoteCreated?.(identifiers);
   }
 
   async function applyChanges(batch: LiveChange[], scope: BatchScope) {
     const work: Promise<unknown>[] = [
-      invalidateKeys(
-        scope.votes ? new Set([...activityKeys, ...voteKeys]) : activityKeys,
+      invalidatePaths(
+        scope.votes ? new Set([...activityPaths, ...votePaths]) : activityPaths,
       ),
     ];
     if (batch.some((change) => change.entityType.startsWith("forum"))) {
       work.push(
         client.invalidateQueries({
-          queryKey: ["forum"],
+          queryKey: forumPathKey,
           refetchType: "active",
         }),
       );
@@ -331,40 +362,39 @@ export function createLiveSync(deps: LiveSyncDeps) {
     await apply(batch, pending);
   }
 
+  function handleParsed(parsed: ParsedFrame) {
+    const opening = connection.fresh;
+    connection.fresh = false;
+    if (!parsed.ok) {
+      deps.onBroken(parsed.reason);
+      requestResync({ before: Infinity, skipInFlight: false });
+    } else if (parsed.message.type === "resync") {
+      requestResync(resyncCutoff(connection, opening));
+    } else if (deps.isOwn(parsed.message.requestId)) {
+      return;
+    } else {
+      const { type: _type, ...change } = parsed.message;
+      changes.push(change);
+    }
+    timer ??= setTimeout(() => {
+      void flush();
+    }, windowMs);
+  }
+
   return {
     /** The stream opened; `initial` marks the page's first connection. */
     opened(initial: boolean) {
       connection = { openedAt: now(), initial, fresh: true };
     },
 
-    /** Take one frame from the stream. */
+    /** Take one raw SSE frame (legacy `/api/events/stream`). */
     receive(frame: LiveFrame) {
-      const parsed = parseFrame(frame);
-      const opening = connection.fresh;
-      connection.fresh = false;
-      if (!parsed.ok) {
-        deps.onBroken(parsed.reason);
-        requestResync({ before: Infinity, skipInFlight: false });
-      } else if (parsed.message.type === "resync") {
-        requestResync(
-          opening
-            ? {
-                before:
-                  connection.openedAt -
-                  (connection.initial ? FIRST_LOAD_GRACE_MS : 0),
-                skipInFlight: connection.initial,
-              }
-            : { before: Infinity, skipInFlight: false },
-        );
-      } else if (deps.isOwn(parsed.message.requestId)) {
-        return;
-      } else {
-        const { type: _type, ...change } = parsed.message;
-        changes.push(change);
-      }
-      timer ??= setTimeout(() => {
-        void flush();
-      }, windowMs);
+      handleParsed(parseFrame(frame));
+    },
+
+    /** Take one decoded message from the `events.live` tRPC subscription. */
+    receiveMessage(data: unknown) {
+      handleParsed(parseMessage(data));
     },
 
     /** Apply what has gathered now instead of at the end of the window. */
