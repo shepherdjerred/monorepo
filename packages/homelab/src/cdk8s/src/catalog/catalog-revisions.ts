@@ -41,6 +41,7 @@ import {
 import {
   artifactParameter,
   chartImageParameters,
+  kustomizeImageParameters,
   splitUpstreamValues,
 } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-values.ts";
 
@@ -206,8 +207,16 @@ function applicationParameters(
   values: Record<string, unknown>;
 } {
   const { source } = manifest.spec;
-  // A Git path takes no Helm values or parameters.
-  if (!("chart" in source)) return { parameters: {}, values: {} };
+  // A Git path takes no Helm values; its Kustomize image overrides bind
+  // acquired images.
+  if (!("chart" in source))
+    return {
+      parameters: kustomizeImageParameters(
+        manifest.metadata.name,
+        source.kustomize?.images ?? [],
+      ),
+      values: {},
+    };
   const values = source.helm?.valuesObject;
   const repositoryChart = inputs.app.charts.some(
     (chart) => chart.node.id === source.chart,

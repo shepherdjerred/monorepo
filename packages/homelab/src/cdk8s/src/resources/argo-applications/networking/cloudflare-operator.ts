@@ -39,6 +39,14 @@ export function createCloudflareOperatorApp(chart: Chart) {
       repoUrl: "https://github.com/adyanth/cloudflare-operator.git",
       targetRevision: versions["adyanth/cloudflare-operator"],
       path: "config/default",
+      // Upstream's config/manager names its image `controller` and, since
+      // v0.14.0, no longer pins it at the tag; Delivery binds this override
+      // to the acquired image of the same release.
+      kustomize: {
+        images: [
+          `controller=docker.io/adyanth/cloudflare-operator:${versions["docker.io/adyanth/cloudflare-operator"]}`,
+        ],
+      },
     },
     syncPolicy: {
       automated: { enabled: true },

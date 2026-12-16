@@ -2349,6 +2349,10 @@
           "producer": "acquisition"
         },
         {
+          "name": "image:cloudflare-operator",
+          "producer": "acquisition"
+        },
+        {
           "name": "chart:cloudflare-operator-companion",
           "producer": "first-party"
         },
@@ -3696,7 +3700,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "cloudflare-operator/prod/2",
+      "recipeRevisionId": "cloudflare-operator/prod/3",
       "configurationRevisionId": "cloudflare-operator/prod/1"
     },
     {

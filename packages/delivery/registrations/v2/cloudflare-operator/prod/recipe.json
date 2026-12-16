@@ -1,5 +1,5 @@
 {
-  "id": "cloudflare-operator/prod/2",
+  "id": "cloudflare-operator/prod/3",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -98,7 +98,12 @@
             "lifecycle": "retain"
           },
           "chartComponent": "archive:cloudflare-operator",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "kustomize.images.controller": {
+              "component": "image:cloudflare-operator",
+              "format": "reference"
+            }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {
