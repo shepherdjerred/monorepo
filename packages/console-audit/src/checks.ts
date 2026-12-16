@@ -65,12 +65,27 @@ export type PageMeasure = {
  */
 export const USER_CONTENT_SELECTOR = "[data-user-content]";
 
+/**
+ * uPlot renders its interactive series legend as `<table class="u-legend">`
+ * inside `.uplot`; that is chart widget chrome rather than a data table.
+ */
+export const CHART_LEGEND_SELECTOR = ".uplot table, table.u-legend";
+
 /** The elements that belong to the console itself, not to user content. */
 export function chromeOnly<
   T extends { readonly closest: (selector: string) => unknown },
 >(elements: Iterable<T>): T[] {
   return [...elements].filter(
     (element) => element.closest(USER_CONTENT_SELECTOR) === null,
+  );
+}
+
+/** Data tables that belong to console chrome, excluding uPlot chart legends. */
+export function chromeTables<
+  T extends { readonly closest: (selector: string) => unknown },
+>(elements: Iterable<T>): T[] {
+  return chromeOnly(elements).filter(
+    (element) => element.closest(CHART_LEGEND_SELECTOR) === null,
   );
 }
 
@@ -103,7 +118,7 @@ export function measure(document: Document): PageMeasure {
   const view = document.defaultView;
   if (view === null) throw new Error("the console document has no window");
   const body = view.getComputedStyle(document.body);
-  const tables = chromeOnly(document.querySelectorAll("table"))
+  const tables = chromeTables(document.querySelectorAll("table"))
     .filter((table) => rendered(table))
     .map((table, index) => ({
       name: tableName(table, index),

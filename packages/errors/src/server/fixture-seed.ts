@@ -247,10 +247,10 @@ export async function seedRichDemoFixture(
     }),
   });
 
-  // 4. Muted Birmel Discord gateway reconnect noise
-  const birmelNoise = await repo.ingestEvent({
-    projectId: 7,
-    publicKey: findSeedKey(7),
+  // 4. Muted Streambot Discord gateway reconnect noise
+  const streambotNoise = await repo.ingestEvent({
+    projectId: 14,
+    publicKey: findSeedKey(14),
     normalizedEvent: normalizeSentryEventPayload({
       event_id: "f4000000000040008000000000000001",
       timestamp: new Date(Date.now() - 4 * 3_600_000).toISOString(),
@@ -262,8 +262,8 @@ export async function seedRichDemoFixture(
       message: "WebSocket shard 0 closed with code 1001; resuming session",
     }),
   });
-  if (birmelNoise.status === "accepted") {
-    await repo.updateIssueState(birmelNoise.issueId, { state: "MUTED" });
+  if (streambotNoise.status === "accepted") {
+    await repo.updateIssueState(streambotNoise.issueId, { state: "MUTED" });
   }
 
   // 5. Resolved Starlight issue

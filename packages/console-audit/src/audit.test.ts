@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
+  CHART_LEGEND_SELECTOR,
   chromeOnly,
+  chromeTables,
   firstFamily,
   layoutFailures,
   type PageMeasure,
@@ -181,13 +183,22 @@ type FakeElement = {
   readonly closest: (selector: string) => string | null;
 };
 
-function fakeElement(name: string, insideUserContent: boolean): FakeElement {
+function fakeElement(
+  name: string,
+  insideUserContent: boolean,
+  insideChartLegend = false,
+): FakeElement {
   return {
     name,
-    closest: (selector) =>
-      insideUserContent && selector === "[data-user-content]"
-        ? "artifact"
-        : null,
+    closest: (selector) => {
+      if (insideUserContent && selector === "[data-user-content]") {
+        return "artifact";
+      }
+      if (insideChartLegend && selector === CHART_LEGEND_SELECTOR) {
+        return "u-legend";
+      }
+      return null;
+    },
   };
 }
 
@@ -203,6 +214,17 @@ describe("chromeOnly", () => {
       "header h1",
       "console table",
     ]);
+  });
+});
+
+describe("chromeTables", () => {
+  test("drops user-content tables and uPlot chart legend tables", () => {
+    const kept = chromeTables([
+      fakeElement("console table", false, false),
+      fakeElement("artifact table", true, false),
+      fakeElement("uPlot legend", false, true),
+    ]);
+    expect(kept.map((item) => item.name)).toEqual(["console table"]);
   });
 });
 
