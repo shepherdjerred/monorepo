@@ -1493,6 +1493,34 @@
       ]
     },
     {
+      "id": "tofu-apple",
+      "title": "OpenTofu apple stack",
+      "package": "homelab",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "gitops",
+      "components": [
+        {
+          "name": "archive:tofu-apple",
+          "producer": "first-party"
+        }
+      ]
+    },
+    {
+      "id": "tofu-apple-portal",
+      "title": "OpenTofu apple-portal stack",
+      "package": "homelab",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "gitops",
+      "components": [
+        {
+          "name": "archive:tofu-apple-portal",
+          "producer": "first-party"
+        }
+      ]
+    },
+    {
       "id": "tofu-argocd",
       "title": "OpenTofu argocd stack",
       "package": "homelab",
@@ -3443,6 +3471,22 @@
       "automatic": false,
       "recipeRevisionId": "tofu-anthropic-federation/prod/1",
       "configurationRevisionId": "tofu-anthropic-federation/prod/3"
+    },
+    {
+      "id": "tofu-apple/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": false,
+      "recipeRevisionId": "tofu-apple/prod/1",
+      "configurationRevisionId": "tofu-apple/prod/1"
+    },
+    {
+      "id": "tofu-apple-portal/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": false,
+      "recipeRevisionId": "tofu-apple-portal/prod/1",
+      "configurationRevisionId": "tofu-apple-portal/prod/1"
     },
     {
       "id": "tofu-argocd/prod",

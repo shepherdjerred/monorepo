@@ -52,6 +52,8 @@ describe("reviewed isolated deployment Job recipes", () => {
       key: "CLOUDFLARE_API_TOKEN",
     });
     for (const stack of [
+      "apple",
+      "apple-portal",
       "argocd",
       "asuswrt",
       "backblaze",

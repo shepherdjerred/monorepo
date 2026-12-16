@@ -809,6 +809,12 @@
       "enabled": false
     },
     {
+      "description": "The repository-owned Apple provider is built and installed from packages/terraform-provider-apple; it is intentionally not published to a provider registry.",
+      "matchDatasources": ["terraform-provider"],
+      "matchPackageNames": ["shepherdjerred/apple"],
+      "enabled": false
+    },
+    {
       "description": "The repository-owned AsusWRT provider is built and installed from packages/terraform-provider-asuswrt; it is intentionally not published to a provider registry.",
       "matchDatasources": ["terraform-provider"],
       "matchPackageNames": ["shepherdjerred/asuswrt"],

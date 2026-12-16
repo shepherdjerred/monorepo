@@ -5,6 +5,8 @@ export const TofuStackSchema = z.enum([
   "application-secrets",
   "anthropic",
   "anthropic-federation",
+  "apple",
+  "apple-portal",
   "argocd",
   "arr",
   "asuswrt",

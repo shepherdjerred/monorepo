@@ -332,6 +332,20 @@ test("does not query a registry for the repository-owned AsusWRT provider", asyn
     matchPackageNames: ["shepherdjerred/asuswrt"],
     enabled: false,
   });
+
+  const appleRule = config.packageRules.find(
+    (candidate) =>
+      candidate.description ===
+      "The repository-owned Apple provider is built and installed from packages/terraform-provider-apple; it is intentionally not published to a provider registry.",
+  );
+
+  expect(appleRule).toEqual({
+    description:
+      "The repository-owned Apple provider is built and installed from packages/terraform-provider-apple; it is intentionally not published to a provider registry.",
+    matchDatasources: ["terraform-provider"],
+    matchPackageNames: ["shepherdjerred/apple"],
+    enabled: false,
+  });
 });
 
 test("drives Playwright upgrades from the official image source only", async () => {

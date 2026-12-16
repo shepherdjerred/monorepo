@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "teamId": "63ZAG7X889",
+  "appGroups": [
+    {
+      "key": "tasksforobsidian",
+      "identifier": "group.com.tasksforobsidian",
+      "name": "Facet Shared App Group",
+      "importId": "group.com.tasksforobsidian"
+    }
+  ],
+  "icloudContainers": [],
+  "cloudkitSchemas": [],
+  "bundleIds": [
+    {
+      "key": "facet_ios",
+      "package": "packages/tasks-for-obsidian",
+      "target": "TasksForObsidian",
+      "identifier": "org.reactjs.native.example.TasksForObsidian",
+      "name": "TasksForObsidian created by Xcode Cloud",
+      "platform": "UNIVERSAL",
+      "importId": "4Z4R945939",
+      "capabilities": [
+        {
+          "type": "APP_GROUPS",
+          "importId": "4Z4R945939/APP_GROUPS"
+        }
+      ],
+      "appGroups": ["group.com.tasksforobsidian"],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "facet_ios_widget",
+      "package": "packages/tasks-for-obsidian",
+      "target": "TasksWidget",
+      "identifier": "org.reactjs.native.example.TasksForObsidian.TasksWidget",
+      "name": "TasksForObsidian TasksWidget",
+      "platform": "UNIVERSAL",
+      "importId": "XQMCH8AU4V",
+      "capabilities": [
+        {
+          "type": "APP_GROUPS",
+          "importId": "XQMCH8AU4V/APP_GROUPS"
+        }
+      ],
+      "appGroups": ["group.com.tasksforobsidian"],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "facet_ios_share_extension",
+      "package": "packages/tasks-for-obsidian",
+      "target": "FacetShareExtension",
+      "identifier": "org.reactjs.native.example.TasksForObsidian.ShareExtension",
+      "name": "TasksForObsidian ShareExtension",
+      "platform": "UNIVERSAL",
+      "importId": "X8483B33DP",
+      "capabilities": [
+        {
+          "type": "APP_GROUPS",
+          "importId": "X8483B33DP/APP_GROUPS"
+        }
+      ],
+      "appGroups": ["group.com.tasksforobsidian"],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "facet_watch",
+      "package": "packages/tasks-for-obsidian",
+      "target": "FacetWatch",
+      "identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp",
+      "name": "TasksForObsidian FacetWatch",
+      "platform": "UNIVERSAL",
+      "importId": "NFCP87KM4P",
+      "capabilities": [
+        {
+          "type": "APP_GROUPS",
+          "importId": "NFCP87KM4P/APP_GROUPS"
+        }
+      ],
+      "appGroups": ["group.com.tasksforobsidian"],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "facet_watch_widgets",
+      "package": "packages/tasks-for-obsidian",
+      "target": "FacetWatchWidgets",
+      "identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
+      "name": "TasksForObsidian FacetWatchWidgets",
+      "platform": "UNIVERSAL",
+      "importId": "NSY6YUG5SN",
+      "capabilities": [
+        {
+          "type": "APP_GROUPS",
+          "importId": "NSY6YUG5SN/APP_GROUPS"
+        }
+      ],
+      "appGroups": ["group.com.tasksforobsidian"],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "facet_macos",
+      "package": "packages/tasknotes-macos",
+      "target": "TaskNotes",
+      "identifier": "red.sjer.tasknotes.mac",
+      "name": "Facet macOS",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "brim_quotabar",
+      "package": "packages/macos-ai-subscription-tracker",
+      "target": "QuotaBar",
+      "identifier": "com.sjerred.QuotaBar",
+      "name": "Brim QuotaBar",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "hkctl",
+      "package": "packages/hkctl",
+      "target": "hkctl",
+      "identifier": "red.sjer.hkctl",
+      "name": "XC red sjer hkctl",
+      "platform": "UNIVERSAL",
+      "importId": "CU5U2GN3KC",
+      "capabilities": [
+        {
+          "type": "HOMEKIT",
+          "importId": "CU5U2GN3KC/HOMEKIT"
+        }
+      ],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "machine_vitals",
+      "package": "packages/macos-machine-vitals",
+      "target": "MachineVitals",
+      "identifier": "red.sjer.machine-vitals",
+      "name": "Machine Vitals",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    }
+  ],
+  "apps": [
+    {
+      "key": "facet_ios",
+      "bundleIdKey": "facet_ios",
+      "appId": "6761585663",
+      "primaryLocale": "en-US",
+      "betaGroups": [
+        {
+          "key": "development",
+          "name": "Development",
+          "isInternalGroup": true,
+          "hasAccessToAllBuilds": true,
+          "publicLinkEnabled": false,
+          "feedbackEnabled": true,
+          "importId": "6761585663/2396b443-4959-429a-afa9-3536dc7c0280"
+        }
+      ],
+      "betaAppLocalizations": [],
+      "xcodeCloud": {
+        "productId": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
+        "webhookHostname": "xcode-cloud-webhook.sjer.red",
+        "webhookName": "Homelab Temporal Alertmanager",
+        "envVars": []
+      }
+    }
+  ]
+}

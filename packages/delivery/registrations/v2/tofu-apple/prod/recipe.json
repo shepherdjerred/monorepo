@@ -1,0 +1,18 @@
+{
+  "id": "tofu-apple/prod/1",
+  "definition": {
+    "kind": "operator-run",
+    "wrapped": {
+      "kind": "tofu",
+      "stack": "apple",
+      "archiveComponent": "archive:tofu-apple",
+      "runner": { "service": "ci", "component": "image:ci-base" },
+      "steps": [
+        { "kind": "plan", "instance": "stack:apple", "pointOfNoReturn": false },
+        { "kind": "apply", "instance": "stack:apple", "pointOfNoReturn": false }
+      ],
+      "sharedLock": "platform"
+    },
+    "stages": ["plan", "apply"]
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "import": [
+    {
+      "id": "group.com.tasksforobsidian",
+      "to": "apple_app_group.tasksforobsidian"
+    },
+    {
+      "id": "org.reactjs.native.example.TasksForObsidian",
+      "to": "apple_bundle_id_app_groups.facet_ios_app_groups"
+    },
+    {
+      "id": "org.reactjs.native.example.TasksForObsidian.TasksWidget",
+      "to": "apple_bundle_id_app_groups.facet_ios_widget_app_groups"
+    },
+    {
+      "id": "org.reactjs.native.example.TasksForObsidian.ShareExtension",
+      "to": "apple_bundle_id_app_groups.facet_ios_share_extension_app_groups"
+    },
+    {
+      "id": "org.reactjs.native.example.TasksForObsidian.watchkitapp",
+      "to": "apple_bundle_id_app_groups.facet_watch_app_groups"
+    },
+    {
+      "id": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
+      "to": "apple_bundle_id_app_groups.facet_watch_widgets_app_groups"
+    }
+  ],
+  "provider": {
+    "apple": [
+      {
+        "apple_id": "${var.apple_id}",
+        "auth_mode": "web_session",
+        "cloudkit_management_token": "${var.cloudkit_management_token}",
+        "team_id": "63ZAG7X889"
+      }
+    ]
+  },
+  "resource": {
+    "apple_app_group": {
+      "tasksforobsidian": {
+        "identifier": "group.com.tasksforobsidian",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Facet Shared App Group"
+      }
+    },
+    "apple_bundle_id_app_groups": {
+      "facet_ios_app_groups": {
+        "app_group_identifiers": ["group.com.tasksforobsidian"],
+        "bundle_identifier": "org.reactjs.native.example.TasksForObsidian",
+        "depends_on": ["apple_app_group.tasksforobsidian"]
+      },
+      "facet_ios_share_extension_app_groups": {
+        "app_group_identifiers": ["group.com.tasksforobsidian"],
+        "bundle_identifier": "org.reactjs.native.example.TasksForObsidian.ShareExtension",
+        "depends_on": ["apple_app_group.tasksforobsidian"]
+      },
+      "facet_ios_widget_app_groups": {
+        "app_group_identifiers": ["group.com.tasksforobsidian"],
+        "bundle_identifier": "org.reactjs.native.example.TasksForObsidian.TasksWidget",
+        "depends_on": ["apple_app_group.tasksforobsidian"]
+      },
+      "facet_watch_app_groups": {
+        "app_group_identifiers": ["group.com.tasksforobsidian"],
+        "bundle_identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp",
+        "depends_on": ["apple_app_group.tasksforobsidian"]
+      },
+      "facet_watch_widgets_app_groups": {
+        "app_group_identifiers": ["group.com.tasksforobsidian"],
+        "bundle_identifier": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
+        "depends_on": ["apple_app_group.tasksforobsidian"]
+      }
+    },
+    "apple_xcode_cloud_webhook": {
+      "facet_ios_xc_webhook": {
+        "enabled": true,
+        "name": "Homelab Temporal Alertmanager",
+        "product_id": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
+        "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
+      }
+    }
+  },
+  "terraform": {
+    "backend": {
+      "s3": {
+        "bucket": "homelab-tofu-state",
+        "endpoints": { "s3": "https://seaweedfs-s3.tailnet-1a49.ts.net" },
+        "key": "apple-portal/terraform.tfstate",
+        "region": "auto",
+        "skip_credentials_validation": true,
+        "skip_metadata_api_check": true,
+        "skip_region_validation": true,
+        "skip_requesting_account_id": true,
+        "skip_s3_checksum": true,
+        "use_lockfile": true,
+        "use_path_style": true
+      }
+    },
+    "encryption": {
+      "key_provider": {
+        "pbkdf2": {
+          "state": { "passphrase": "${var.tofu_state_encryption_passphrase}" }
+        }
+      },
+      "method": {
+        "aes_gcm": { "encrypted": { "keys": "${key_provider.pbkdf2.state}" } }
+      },
+      "plan": { "enforced": true, "method": "method.aes_gcm.encrypted" },
+      "state": { "enforced": true, "method": "method.aes_gcm.encrypted" }
+    },
+    "required_providers": {
+      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" }
+    },
+    "required_version": ">= 1.11.0"
+  },
+  "variable": {
+    "apple_id": {
+      "description": "Apple Account email authenticated via `asc web auth login`. Set via TF_VAR_apple_id.",
+      "type": "string"
+    },
+    "cloudkit_management_token": {
+      "default": "",
+      "description": "Optional CloudKit management API token for .ckdb schema imports. Set via TF_VAR_cloudkit_management_token when CloudKit schemas are configured.",
+      "sensitive": true,
+      "type": "string"
+    },
+    "tofu_state_encryption_passphrase": {
+      "description": "Passphrase for client-side AES-GCM encryption of the apple-portal OpenTofu state and saved plans.",
+      "sensitive": true,
+      "type": "string",
+      "validation": [
+        {
+          "condition": "${(length(var.tofu_state_encryption_passphrase) >= 16)}",
+          "error_message": "tofu_state_encryption_passphrase must be at least 16 characters."
+        }
+      ]
+    },
+    "xcode_cloud_webhook_token": {
+      "description": "Shared secret path token for https://xcode-cloud-webhook.sjer.red/hook/<token>. Set via TF_VAR_xcode_cloud_webhook_token.",
+      "sensitive": true,
+      "type": "string"
+    }
+  }
+}
