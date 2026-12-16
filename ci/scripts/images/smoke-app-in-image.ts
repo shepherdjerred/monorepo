@@ -395,9 +395,9 @@ const commands: Record<string, SmokeCommand> = {
       SCOUT_RUNTIME_ROLE: "application",
       SCOUT_DEV_SKIP_REPORT_LAKE_FOLD: "true",
       REPORT_LAKE_DIR: "/tmp/report-lake",
-      // Keep an explicit contract port for CI migration validation; the
-      // command above overrides it with a per-invocation ephemeral port.
-      PORT: "18791",
+      // Migration validation requires PORT. Zero records that the command
+      // above selects an ephemeral port before starting the application.
+      PORT: "0",
     },
   },
   arcade: {
