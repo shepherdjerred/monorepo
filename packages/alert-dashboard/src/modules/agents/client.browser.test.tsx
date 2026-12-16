@@ -507,7 +507,7 @@ describe("Hub agent ownership neighborhood", () => {
     const { container } = await mountHub("/agents", (queryClient) => {
       queryClient.setQueryData(
         agentsListQuery({ activeOnly: true, limit: 100 }).queryKey,
-        { items: [], nextCursor: null, total: 0 },
+        { items: [], nextCursor: null, total: 0, countsByKey: {} },
       );
       queryClient.setQueryData(agentsOrphansQuery("worktree").queryKey, {
         kind: "worktree",
