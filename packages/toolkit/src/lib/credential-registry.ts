@@ -33,6 +33,7 @@ const DELIVERY_CACHE_PURGE_ITEM_ID = "la7gkfl5eqtxiiv2hq3qujx2gi";
 const SCOUT_BETA_ITEM_ID = "rtu44pohnp5ixdp2njuv5f6t2e";
 const SCOUT_PROD_ITEM_ID = "pacrc4wfbtct4y3qazkvazop5a";
 const FLAGS_ITEM_ID = "dzcroze2qcoibfz3illceozbea";
+const CI_TURBO_CACHE_ITEM_ID = "mzvcz4pqqbda75ufu7l5myd4ey";
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -360,6 +361,21 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     source: {
       kind: "op",
       ref: `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
+    },
+  },
+  TURBO_TOKEN: {
+    description: "Homelab ci-cache Turborepo remote cache bearer token",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM_ID}/honepyssg5wgm7wo7lpmwtr5my`,
+    },
+  },
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: {
+    description:
+      "Homelab ci-cache Turborepo trusted artifact HMAC-SHA256 signing key",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM_ID}/TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`,
     },
   },
 };

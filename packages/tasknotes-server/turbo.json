@@ -3,7 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["generate", "^build"]
+      // `bun build --compile` produces a ~118 MB OS/arch-specific executable in
+      // ~0.5s. Runtime images and tests run `src/index.ts` via Bun directly;
+      // omit `dist/tasknotes-server` from outputs to prevent cross-OS ELF /
+      // Mach-O corruption on remote cache hits.
+      "dependsOn": ["generate", "^build"],
+      "outputs": []
     }
   }
 }

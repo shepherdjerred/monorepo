@@ -1,0 +1,4 @@
+#!/bin/sh
+# Credential-brokered turbo wrapper: toolkit resolves ci-cache credentials from
+# the macOS login Keychain cache and execs the real native turbo binary.
+exec '{{ joinPath .chezmoi.homeDir ".local/bin/toolkit" | replace "'" "'\\''" }}' turbo "$@"

@@ -19,6 +19,16 @@ set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
 set -gx RIPGREP_CONFIG_PATH ~/.config/ripgrep/ripgreprc
 
+function turbo_cache_local
+    set -gx TURBO_CACHE 'local:rw'
+end
+function turbo_cache_remote
+    set -gx TURBO_CACHE 'local:rw,remote:r'
+end
+function turbo_cache_remote_only
+    set -gx TURBO_CACHE 'remote:r'
+end
+
 abbr vim nvim
 abbr ls eza
 abbr grep rg

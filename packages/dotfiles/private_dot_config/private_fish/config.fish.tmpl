@@ -96,9 +96,6 @@ set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
 {{ end -}}
-if test -f ~/.config/turbo-cache/env.fish
-    source ~/.config/turbo-cache/env.fish
-end
 {{ if not $renderSecrets -}}
 # Secrets not rendered: either 1Password CLI (op) is unavailable (install it
 # and run 'chezmoi apply') or this is an agent or assistant host

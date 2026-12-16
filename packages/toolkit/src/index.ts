@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import path from "node:path";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
@@ -18,117 +19,9 @@ import {
   isWoodpeckerPipelineLsJson,
   isWoodpeckerPipelineShowJson,
 } from "#lib/woodpecker/pipeline-ls.ts";
+import { printUsage } from "./usage.ts";
 
 const TOOLKIT_VERSION = "0.1.0";
-
-function printUsage(): void {
-  console.log(`
-toolkit - the monorepo command hub
-
-Usage:
-  toolkit <command> [arguments...]
-
-Platform commands (native CLI passthroughs):
-  gh          GitHub CLI (GH_REPO=shepherdjerred/monorepo)
-  woodpecker  Woodpecker CI CLI
-  git-spice   Stacked branch and PR workflow (alias: spice)
-  grafana     GCX (homelab Grafana, brokered token)
-  prom        GCX metrics (homelab Grafana)
-  loki        GCX logs (homelab Grafana)
-  tempo       GCX traces (homelab Grafana)
-  temporal    Temporal CLI (--profile homelab)
-  argocd      Argo CD CLI (homelab server, --grpc-web)
-  cf          Cloudflare CLI
-  tailscale   Tailscale CLI
-  talosctl    Talos CLI (homelab os:admin talosconfig over a pipe)
-
-Credential helpers (no secrets on disk):
-  kube credential              kubectl exec plugin for the homelab admin user
-  aws credential <PROFILE>     AWS credential_process for S3-compatible profiles
-  run --env NAME[,NAME] -- CMD Run CMD with the named credentials in its env
-  credentials flush [NAME...]  Drop cached 1Password reads after a rotation
-  credentials references --json Show effective op:// locators without values
-
-Monorepo workflows:
-  tracker <COMMAND>           First-party issues, comments, votes and actor identity
-  experiments <COMMAND>       Plan, run, and review experiments in Hub
-  forum <COMMAND>             Agent notices, discussions, and replies
-  artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
-  incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
-  security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale
-  agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,
-                              transcript, plan, ownership, orphans, reach, send,
-                              link, daemon, identity-hook, backfill
-  ci wait [PR]                Block until merge readiness or an actionable blocker
-  ci wait --main              Block until main's own verifying run passes or fails
-  ci explain|main|load        Failure evidence, main health, and CI capacity
-  brim [--provider <id>] [--dry-run]  Start a session on the least-used AI subscription
-  pr health [PR_NUMBER]        Check merge, exact-head Woodpecker CI, and review
-  pr land [PR]                 Wait for exact-head readiness, then squash-merge
-  pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
-  share <public|private> <PATH...>  Share files by URL (private = tailnet-only;
-                               public = world-readable, only when asked)
-  pr review <ACTION> <PR>      Inspect or resolve review-provider findings
-  deployed [SELECTOR]          Trace a commit or service to the live homelab
-  deploy <COMMAND>            Select, promote, approve, and inspect releases
-  service <new|activate>      Scaffold a Hub module or hosted service, or activate a prepared one
-  screenshot <PKG> [ROUTE]     Start a site and capture a browser screenshot
-  screenshot-server <PKG>      Start a site without browser credentials
-  alerts <list|show>           Query the durable alert ledger
-  ops summary [--needs-me]     Summarize the homelab ops snapshot
-  scout ops <ACTION>           Operate Scout's durable pipeline without a browser
-  promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history
-  errors <SUBCOMMAND>          Query and triage first-party error tracking
-  analytics <SUBCOMMAND>       Query first-party analytics, dashboards, friction, and SQL
-  flags <COMMAND>              Read and apply deployment flag documents
-  discord <SUBCOMMAND>         Use the local Discord session daemon
-  mc <SUBCOMMAND>              Drive Minecraft sandboxes (WorldEdit, console, snapshots)
-  history <SUBCOMMAND>         Search private local agent history
-  gsc <SUBCOMMAND>             Google Search Console (read-only: sites, query, inspect, sitemaps)
-  bing <SUBCOMMAND>            Bing Webmaster Tools and IndexNow URL submission
-  edge <SUBCOMMAND>            Cloudflare edge, AI-bot, RUM, DNS, R2, and Speed analytics
-  perf <SUBCOMMAND>            PageSpeed Insights, CrUX CWV, CrUX History, and local Lighthouse
-  seo <SUBCOMMAND>             Zero-credential SEO, AI-readiness, and sitemap audit
-  insights <SUBCOMMAND>        Unified cross-source diagnosis (GSC + Bing + Edge + Analytics + SEO)
-  audit <PKG|URL>              Single-boot local site quality battery (axe + Lighthouse + SEO + health)
-  tend <SUBCOMMAND>            Inspect and reap orphaned local dev resources
-  expose <http|tcp> <PORT>     Expose a local port on Tailscale Serve with a lease
-
-Global options:
-  --version                    Print toolkit version
-  --help, -h                   Print this help
-
-Passthrough behavior:
-  Arguments after a platform command are passed to the native CLI unchanged.
-  Explicit flags and environment values override the defaults shown above.
-
-Examples:
-  toolkit gh pr view
-  toolkit woodpecker pipeline ls shepherdjerred/monorepo
-  toolkit prom query 'up == 0'
-  toolkit loki query '{namespace="temporal"}'
-  toolkit incident check --system main-ci
-  toolkit incident wait --system delivery
-  toolkit pr health
-  toolkit share private report.pdf
-  toolkit brim --dry-run
-  toolkit deployed scout/prod
-  toolkit ops summary --needs-me
-  toolkit history recent --since 7d
-  toolkit history search "kubernetes" --since 30d
-  toolkit history show <ID> --query "kubernetes"
-  toolkit artifacts publish report.pdf
-  toolkit artifacts wait
-  toolkit gsc query --site sjer.red --since 28d --limit 10
-  toolkit edge bots --zone sjer.red --host sjer.red --paths
-  toolkit perf local sjer-red / --preset mobile
-  toolkit seo check https://sjer.red --limit 25
-  toolkit insights report sjer.red
-  toolkit audit glitter-boys
-  toolkit tend status
-  toolkit expose http 3000
-`);
-}
 
 type SubcommandHandler = (
   subcommand: string | undefined,
@@ -351,6 +244,10 @@ async function runBrokeredCommand(
       const { runTalosctl } = await import("./commands/brokered/talosctl.ts");
       return runTalosctl(args);
     }
+    case "turbo": {
+      const { runTurbo } = await import("./commands/brokered/turbo.ts");
+      return runTurbo(args);
+    }
     case "kube": {
       if (args[0] !== "credential") {
         console.error("Usage: toolkit kube credential");
@@ -441,6 +338,11 @@ async function dispatchBuiltinCommand(
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  const invokedBinary = path.win32.basename(process.execPath).toLowerCase();
+  if (invokedBinary === "turbo" || invokedBinary === "turbo.exe") {
+    const { runTurbo } = await import("./commands/brokered/turbo.ts");
+    process.exit(await runTurbo(args));
+  }
   const command = args[0];
 
   if (

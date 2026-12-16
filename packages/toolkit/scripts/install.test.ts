@@ -1,4 +1,12 @@
-import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { useTempDirectories } from "#test/support/temp-directories.ts";
@@ -15,6 +23,9 @@ import {
   installBinary,
   installPaths,
   installPlatform,
+  replaceInstalledFile,
+  syncTurboShimHardlink,
+  windowsTurboShimPath,
 } from "./install-core.ts";
 
 const makeTempDir = useTempDirectories("toolkit-install-test-");
@@ -61,6 +72,100 @@ test("Windows installs native toolkit.exe and brim.exe under the user profile", 
   expect(installPaths(home, "win32").legacyBinary).toBe(
     String.raw`C:\Users\Test User\.local\bin\tools.exe`,
   );
+  expect(windowsTurboShimPath(home)).toBe(
+    String.raw`C:\Users\Test User\.local\share\toolkit\shims\turbo.exe`,
+  );
+});
+
+test("syncTurboShimHardlink creates and refreshes a hardlink for Windows and POSIX paths", async () => {
+  const ops: string[] = [];
+  await syncTurboShimHardlink(
+    String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+    String.raw`C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+    {
+      mkdir: async (dir) => {
+        ops.push(`mkdir:${dir}`);
+      },
+      rm: async (filePath) => {
+        ops.push(`rm:${filePath}`);
+      },
+      rename: async (oldPath, newPath) => {
+        ops.push(`rename:${oldPath}->${newPath}`);
+      },
+      link: async (src, dst) => {
+        ops.push(`link:${src}->${dst}`);
+      },
+    },
+  );
+  expect(ops).toEqual([
+    String.raw`mkdir:C:\Users\Test\.local\share\toolkit\shims`,
+    String.raw`rm:C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+    String.raw`link:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\share\toolkit\shims\turbo.exe`,
+  ]);
+
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "toolkit-install-shim-"));
+  try {
+    const src = path.join(tmp, "toolkit");
+    const dst = path.join(tmp, "shims", "turbo");
+    await writeFile(src, "binary-v1");
+    await syncTurboShimHardlink(src, dst);
+    expect(await readFile(dst, "utf8")).toBe("binary-v1");
+    const [srcStat, dstStat] = await Promise.all([stat(src), stat(dst)]);
+    expect(dstStat.ino).toBe(srcStat.ino);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("replaceInstalledFile renames aside locked Windows binaries and rolls back on failure", async () => {
+  const ops: string[] = [];
+  await replaceInstalledFile(
+    String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+    async () => {
+      ops.push("place");
+    },
+    {
+      rm: async (filePath) => {
+        ops.push(`rm:${filePath}`);
+        throw new Error("EFAULT");
+      },
+      rename: async (oldPath, newPath) => {
+        ops.push(`rename:${oldPath}->${newPath}`);
+      },
+    },
+    4242,
+  );
+  expect(ops).toEqual([
+    String.raw`rm:C:\Users\Test\.local\bin\toolkit.exe`,
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\bin\toolkit.exe.4242.old`,
+    "place",
+    String.raw`rm:C:\Users\Test\.local\bin\toolkit.exe.4242.old`,
+  ]);
+
+  const rollbackOps: string[] = [];
+  await expect(
+    replaceInstalledFile(
+      String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+      async () => {
+        rollbackOps.push("place-fail");
+        throw new Error("disk full");
+      },
+      {
+        rm: async () => {
+          throw new Error("EFAULT");
+        },
+        rename: async (oldPath, newPath) => {
+          rollbackOps.push(`rename:${oldPath}->${newPath}`);
+        },
+      },
+      99,
+    ),
+  ).rejects.toThrow("disk full");
+  expect(rollbackOps).toEqual([
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\bin\toolkit.exe.99.old`,
+    "place-fail",
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe.99.old->C:\Users\Test\.local\bin\toolkit.exe`,
+  ]);
 });
 
 test("macOS builds toolkit and brim", () => {

@@ -921,6 +921,17 @@ anonymous pipe; nothing is written to disk. It refuses `config`, `kubeconfig`,
 explicit `--talosconfig` or `TALOSCONFIG` runs talosctl unchanged without
 brokered credentials. `--help` and `version --client` need no credentials.
 
+`turbo` (invoked either as `toolkit turbo …` or as a multi-call `turbo` /
+`turbo.exe` shim through `TURBO_BINARY_PATH`) resolves `TURBO_TOKEN` and
+`TURBO_REMOTE_CACHE_SIGNATURE_KEY` from the Keychain / Windows DPAPI cache
+only inside checkouts of this monorepo when targeting the homelab `ci-cache`
+origin, unsets `TURBO_BINARY_PATH`, `OP_SERVICE_ACCOUNT_TOKEN`, and
+`__TURBO_WINDOWS_CTRL_C_FD`, defaults to `TURBO_CACHE=local:rw,remote:r` with
+`TURBO_REMOTE_CACHE_TIMEOUT=8`, and runs the workspace's native Rust `turbo`
+binary directly. Credential-free invocations (`--help`, `--version`, `--dry`,
+`query`, `prune`, or `TURBO_CACHE=local:rw`) skip credential lookup; if
+credentials are unavailable, it warns once and falls back to `local:rw`.
+
 Toolkit looks up native binaries on `PATH` minus relative entries,
 `node_modules` bin directories, and the shim directory
 `~/.local/share/toolkit/shims`, so a dependency's same-named binary never

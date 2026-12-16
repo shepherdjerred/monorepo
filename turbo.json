@@ -65,10 +65,13 @@
     "UV_PYTHON_INSTALL_DIR",
     "XDG_CACHE_HOME"
   ],
-  // The toolkit / tasknotes-server `bun --compile` binaries are ~180 MB
-  // (64 MB zstd) — over the default upload timeout, so those tasks
-  // remote-MISSED every build ("cache artifact ... too large to upload
-  // within the timeout").
+  // Bound local `.turbo/cache` on MacBook, Karpathy, and Windows (Woodpecker CI
+  // runs `TURBO_CACHE=remote:rw` so local eviction never runs in CI).
+  "cacheMaxAge": "14d",
+  "cacheMaxSize": "15GB",
+  // Large portable build outputs (scout-for-lol/frontend ~260 MiB,
+  // design-system ~126 MiB, the-storm ~92 MiB) can exceed Turbo's 60s default
+  // upload timeout under CI contention.
   "remoteCache": { "uploadTimeout": 300, "signature": true },
   "futureFlags": { "longerSignatureKey": true },
   "tasks": {
