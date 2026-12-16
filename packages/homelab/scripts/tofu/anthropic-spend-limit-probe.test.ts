@@ -40,7 +40,7 @@ test("extracts configured caps from committed anthropic and anthropic-federation
     workspaceId: null,
     period: "monthly",
     desiredAmountCents: "20000",
-    tofuManaged: true,
+    tofuManaged: false,
   });
   expect(caps).toContainEqual({
     stack: "anthropic-federation",
@@ -67,7 +67,7 @@ test("extracts configured caps from committed anthropic and anthropic-federation
 test("classifies caps as api-managed, manually-verified, or unverified when the spend-limit API is available", async () => {
   const methods: string[] = [];
   const caps = extractConfiguredAnthropicCaps({
-    anthropic: anthropicDesired,
+    anthropic: { ...anthropicDesired, anthropic_manage_spend_limits: true },
     anthropicFederation: anthropicFederationDesired,
   });
   const fakeFetch: FetchLike = async (url, init) => {

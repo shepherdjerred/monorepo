@@ -112,6 +112,7 @@ export function extractConfiguredAnthropicCaps(input: {
 
   if (input.anthropic !== undefined) {
     const parsed = anthropicDesiredState.parse(input.anthropic);
+    const tofuManaged = parsed.anthropic_manage_spend_limits === true;
     for (const [key, limit] of Object.entries(
       parsed.anthropic_organization_spend_limits,
     )) {
@@ -123,7 +124,7 @@ export function extractConfiguredAnthropicCaps(input: {
         workspaceId: null,
         period: limit.period,
         desiredAmountCents: limit.amount,
-        tofuManaged: true,
+        tofuManaged,
       });
     }
     for (const [key, limit] of Object.entries(
@@ -138,7 +139,7 @@ export function extractConfiguredAnthropicCaps(input: {
         workspaceId: workspace?.workspace_id ?? null,
         period: limit.period,
         desiredAmountCents: limit.amount,
-        tofuManaged: true,
+        tofuManaged,
       });
     }
   }
