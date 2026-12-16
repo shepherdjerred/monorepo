@@ -26,6 +26,7 @@ export function justinFeatureFlagEnvironment(
     FLAGS_URL: nonEmpty(environment["FLAGS_URL"]) ?? DEFAULT_FLAGS_URL,
     FLAGS_DEPLOYMENT:
       nonEmpty(environment["FLAGS_DEPLOYMENT"]) ?? DEFAULT_FLAGS_DEPLOYMENT,
+    FLAGS_TRANSPORT: nonEmpty(environment["FLAGS_TRANSPORT"]) ?? "trpc",
   };
 }
 

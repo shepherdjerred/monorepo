@@ -1,4 +1,5 @@
 import path from "node:path";
+import { reportServerError } from "@shepherdjerred/bugsink-config/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -45,6 +46,12 @@ export function publicApp(options: PublicOptions) {
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "https://t.sjer.red"],
+        connectSrc: [
+          "'self'",
+          "https://logging.sjer.red",
+          "https://t.sjer.red",
+        ],
         imgSrc: ["'self'", "data:"],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
@@ -65,7 +72,8 @@ export function publicApp(options: PublicOptions) {
       return c.text("Storm Account is temporarily unavailable.", 503);
     return next();
   });
-  app.onError((_error, c) => {
+  app.onError((error, c) => {
+    reportServerError(error);
     console.error("Storm Account public request failed");
     return c.text("Storm Account could not complete this request.", 500);
   });

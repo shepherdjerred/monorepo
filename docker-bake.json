@@ -452,6 +452,9 @@
     "glitter-boys-launcher": {
       "context": "packages/glitter-boys-launcher",
       "target": "image",
+      "contexts": {
+        "errors-rust": "packages/errors-rust"
+      },
       "tags": [
         "glitter-boys-launcher:dev"
       ],
@@ -492,6 +495,9 @@
     "velero-plugin": {
       "context": "packages/homelab/images/velero-plugin",
       "target": "image",
+      "contexts": {
+        "errors-go": "packages/errors-go"
+      },
       "tags": [
         "velero-plugin:dev"
       ],

@@ -19,6 +19,7 @@ export type McpExecCtx = {
   userId: string;
   principal: AuthPrincipal;
   voiceNoteProcessor?: VoiceNoteProcessor | undefined;
+  isVoiceNotesEnabled?: (() => Promise<boolean>) | undefined;
 };
 
 const ManageOrgToolSchema = z.object({

@@ -1,5 +1,6 @@
 import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
+  ERRORS_INGEST_ENDPOINT,
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
@@ -123,6 +124,14 @@ export function flagsManagementEgress() {
 export function otlpEgress() {
   const gateway = OTLP_GATEWAY_ENDPOINT;
   return { to: [gateway.namespacePeer()], ports: [gateway.tcp()] };
+}
+
+/** In-cluster Sentry envelope ingest against Errors (`errors-ingest.errors`, HTTP 7371). */
+export function errorsEgress() {
+  return {
+    to: [ERRORS_INGEST_ENDPOINT.peer()],
+    ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+  };
 }
 
 /**

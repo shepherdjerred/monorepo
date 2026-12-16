@@ -10,13 +10,19 @@ import {
 } from "cdk8s-plus-31";
 import { publicHostname, tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   cloudflareTunnelIngressRule,
   dnsEgressRule,
+  errorsEgress,
   flagsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tailscaleIngressRule,
   tcp,
@@ -94,9 +100,11 @@ export function createStormStatsDeployment(chart: Chart) {
                 "/var/lib/storm-stats/storm-stats.sqlite",
               ),
               ENVIRONMENT: EnvValue.fromValue("production"),
-              BUGSINK_DSN: EnvValue.fromValue(
-                "http://5ef536cf7dda4a7fbc325038973f8374@errors-ingest.errors.svc.cluster.local:7371/23",
-              ),
+              ...errorsEnv({
+                projectId: 23,
+                publicKey: "5ef536cf7dda4a7fbc325038973f8374",
+              }),
+              ...otelEnv("storm-stats"),
               ...flagsEnv({ deployment: "storm/prod" }),
             },
           },
@@ -127,7 +135,8 @@ export function createStormStatsDeployment(chart: Chart) {
           egress: [
             dnsEgressRule(),
             flagsEgress(),
-            { to: [nsPeer("errors")], ports: [tcp(7371)] },
+            errorsEgress(),
+            otlpEgress(),
             // The head route fetches each skin PNG once from Mojang's texture
             // host (see mojang-textures.ts for the block and how to refresh it).
             {

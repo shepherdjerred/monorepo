@@ -13,14 +13,18 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import { STORM_ACCOUNT_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
+  otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   cloudflareTunnelIngressRule,
   dnsEgressRule,
+  errorsEgress,
   flagsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -89,6 +93,11 @@ export function createStormAccountDeployment(chart: Chart) {
               key: "STORM_ACCOUNT_INTERNAL_TOKEN",
             }),
             ...flagsEnv({ deployment: "storm/prod" }),
+            ...errorsEnv({
+              projectId: 47,
+              publicKey: "a7f3c1e8b4d249068e5a2f9c71b40d63",
+            }),
+            ...otelEnv("storm-account"),
           },
         },
       };
@@ -137,7 +146,7 @@ export function createStormAccountDeployment(chart: Chart) {
             ports: [STORM_ACCOUNT_INTERNAL_ENDPOINT.tcp()],
           },
         ],
-        egress: [dnsEgressRule(), flagsEgress()],
+        egress: [dnsEgressRule(), flagsEgress(), errorsEgress(), otlpEgress()],
       },
     ],
   });

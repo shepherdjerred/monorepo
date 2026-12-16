@@ -7,16 +7,26 @@ import {
   httpIntegration,
 } from "@sentry/bun";
 import type { DataCollection, ErrorEvent, Integration } from "@sentry/core";
-import { bugsinkDataCollection } from "./index.ts";
+import { errorsDataCollection } from "./index.ts";
 
 let reportingDsn: string | undefined;
+
+/** Resolve the Errors DSN from canonical `ERRORS_DSN` or legacy `BUGSINK_DSN`. */
+export function resolveErrorsDsn(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): string | undefined {
+  const canonical = env["ERRORS_DSN"];
+  if (canonical !== undefined && canonical !== "") return canonical;
+  const legacy = env["BUGSINK_DSN"];
+  return legacy !== undefined && legacy !== "" ? legacy : undefined;
+}
 
 /** Initialize before importing application code so startup errors are captured. */
 export function initServerErrorReporting(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): void {
-  const dsn = env["BUGSINK_DSN"];
-  if (dsn === undefined || dsn === "") return;
+  const dsn = resolveErrorsDsn(env);
+  if (dsn === undefined) return;
   if (reportingDsn !== undefined) {
     if (reportingDsn !== dsn)
       throw new Error(
@@ -25,7 +35,7 @@ export function initServerErrorReporting(
     return;
   }
   init({
-    ...bugsinkServerOptions({
+    ...errorsServerOptions({
       dsn,
       environment: env["ENVIRONMENT"] ?? "production",
       release: env["VERSION"],
@@ -64,8 +74,8 @@ export function privateServerErrorOptions(
   replacement: string,
 ) {
   return {
-    ...bugsinkServerOptions({
-      dsn: Bun.env["BUGSINK_DSN"],
+    ...errorsServerOptions({
+      dsn: resolveErrorsDsn(Bun.env),
       environment,
       release: Bun.env["VERSION"],
     }),
@@ -144,7 +154,7 @@ function bugsinkServerIntegrations(defaults: Integration[]): Integration[] {
  * integrations because Bugsink/Errors only ingests error events; session and
  * client-report envelopes are ignored on ingest.
  */
-export function bugsinkServerOptions({
+export function errorsServerOptions({
   dsn,
   environment,
   release,
@@ -172,7 +182,9 @@ export function bugsinkServerOptions({
     debug: false,
     attachStacktrace: false,
     sendClientReports: false,
-    dataCollection: bugsinkDataCollection(),
+    dataCollection: errorsDataCollection(),
     integrations: bugsinkServerIntegrations,
   };
 }
+
+export const bugsinkServerOptions = errorsServerOptions;

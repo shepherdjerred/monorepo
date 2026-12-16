@@ -222,6 +222,9 @@ export async function startK8sTailscaleDiscovery(options?: {
   };
 
   await refresh();
+  // Process-local in-memory discovery cache refresh (populates `cachedHosts`
+  // from Kubernetes API objects for redirect suggestions; not a durable
+  // recurring business job).
   const timer = setInterval(() => {
     void refresh();
   }, options?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);

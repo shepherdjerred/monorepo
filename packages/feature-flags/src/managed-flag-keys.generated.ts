@@ -21,6 +21,11 @@ export const MANAGED_NAMESPACES = [
   "mail",
   "errors",
   "artifacts",
+  "analytics",
+  "experiments",
+  "tasknotes",
+  "test-engine",
+  "agents",
 ] as const;
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
@@ -588,6 +593,102 @@ export const ARTIFACTS_FLAG_KEYS = [
 
 export type ArtifactsFlagKey = (typeof ARTIFACTS_FLAG_KEYS)[number];
 
+export const ANALYTICS_BOOLEAN_FLAG_KEYS = [
+  "analytics-ingest-enabled",
+  "analytics-sql-explorer-enabled",
+] as const;
+
+export type AnalyticsBooleanFlagKey =
+  (typeof ANALYTICS_BOOLEAN_FLAG_KEYS)[number];
+
+export const ANALYTICS_VARIANT_FLAG_KEYS = [
+  "analytics-daily-row-limit",
+] as const;
+
+export type AnalyticsVariantFlagKey =
+  (typeof ANALYTICS_VARIANT_FLAG_KEYS)[number];
+
+export const ANALYTICS_FLAG_KEYS = [
+  ...ANALYTICS_BOOLEAN_FLAG_KEYS,
+  ...ANALYTICS_VARIANT_FLAG_KEYS,
+] as const;
+
+export type AnalyticsFlagKey = (typeof ANALYTICS_FLAG_KEYS)[number];
+
+export const EXPERIMENTS_BOOLEAN_FLAG_KEYS = [] as const;
+
+export type ExperimentsBooleanFlagKey =
+  (typeof EXPERIMENTS_BOOLEAN_FLAG_KEYS)[number];
+
+export const EXPERIMENTS_VARIANT_FLAG_KEYS = [
+  "experiments-operator-logins",
+] as const;
+
+export type ExperimentsVariantFlagKey =
+  (typeof EXPERIMENTS_VARIANT_FLAG_KEYS)[number];
+
+export const EXPERIMENTS_FLAG_KEYS = [
+  ...EXPERIMENTS_BOOLEAN_FLAG_KEYS,
+  ...EXPERIMENTS_VARIANT_FLAG_KEYS,
+] as const;
+
+export type ExperimentsFlagKey = (typeof EXPERIMENTS_FLAG_KEYS)[number];
+
+export const TASKNOTES_BOOLEAN_FLAG_KEYS = [
+  "tasknotes-voice-notes-enabled",
+] as const;
+
+export type TasknotesBooleanFlagKey =
+  (typeof TASKNOTES_BOOLEAN_FLAG_KEYS)[number];
+
+export const TASKNOTES_VARIANT_FLAG_KEYS = [] as const;
+
+export type TasknotesVariantFlagKey =
+  (typeof TASKNOTES_VARIANT_FLAG_KEYS)[number];
+
+export const TASKNOTES_FLAG_KEYS = [
+  ...TASKNOTES_BOOLEAN_FLAG_KEYS,
+  ...TASKNOTES_VARIANT_FLAG_KEYS,
+] as const;
+
+export type TasknotesFlagKey = (typeof TASKNOTES_FLAG_KEYS)[number];
+
+export const TEST_ENGINE_BOOLEAN_FLAG_KEYS = [
+  "test-engine-ingest-enabled",
+] as const;
+
+export type TestEngineBooleanFlagKey =
+  (typeof TEST_ENGINE_BOOLEAN_FLAG_KEYS)[number];
+
+export const TEST_ENGINE_VARIANT_FLAG_KEYS = [] as const;
+
+export type TestEngineVariantFlagKey =
+  (typeof TEST_ENGINE_VARIANT_FLAG_KEYS)[number];
+
+export const TEST_ENGINE_FLAG_KEYS = [
+  ...TEST_ENGINE_BOOLEAN_FLAG_KEYS,
+  ...TEST_ENGINE_VARIANT_FLAG_KEYS,
+] as const;
+
+export type TestEngineFlagKey = (typeof TEST_ENGINE_FLAG_KEYS)[number];
+
+export const AGENTS_BOOLEAN_FLAG_KEYS = [
+  "agents-brim-archive-enabled",
+] as const;
+
+export type AgentsBooleanFlagKey = (typeof AGENTS_BOOLEAN_FLAG_KEYS)[number];
+
+export const AGENTS_VARIANT_FLAG_KEYS = [] as const;
+
+export type AgentsVariantFlagKey = (typeof AGENTS_VARIANT_FLAG_KEYS)[number];
+
+export const AGENTS_FLAG_KEYS = [
+  ...AGENTS_BOOLEAN_FLAG_KEYS,
+  ...AGENTS_VARIANT_FLAG_KEYS,
+] as const;
+
+export type AgentsFlagKey = (typeof AGENTS_FLAG_KEYS)[number];
+
 export const MANAGED_FLAG_KEYS = [
   ...DELIVERY_FLAG_KEYS,
   ...MEDIA_FLAG_KEYS,
@@ -607,6 +708,11 @@ export const MANAGED_FLAG_KEYS = [
   ...MAIL_FLAG_KEYS,
   ...ERRORS_FLAG_KEYS,
   ...ARTIFACTS_FLAG_KEYS,
+  ...ANALYTICS_FLAG_KEYS,
+  ...EXPERIMENTS_FLAG_KEYS,
+  ...TASKNOTES_FLAG_KEYS,
+  ...TEST_ENGINE_FLAG_KEYS,
+  ...AGENTS_FLAG_KEYS,
 ] as const;
 
 export type ManagedFlagKey = (typeof MANAGED_FLAG_KEYS)[number];
@@ -630,6 +736,11 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...MAIL_BOOLEAN_FLAG_KEYS,
   ...ERRORS_BOOLEAN_FLAG_KEYS,
   ...ARTIFACTS_BOOLEAN_FLAG_KEYS,
+  ...ANALYTICS_BOOLEAN_FLAG_KEYS,
+  ...EXPERIMENTS_BOOLEAN_FLAG_KEYS,
+  ...TASKNOTES_BOOLEAN_FLAG_KEYS,
+  ...TEST_ENGINE_BOOLEAN_FLAG_KEYS,
+  ...AGENTS_BOOLEAN_FLAG_KEYS,
 ] as const;
 
 export type ManagedBooleanFlagKey = (typeof MANAGED_BOOLEAN_FLAG_KEYS)[number];
@@ -653,6 +764,11 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...MAIL_VARIANT_FLAG_KEYS,
   ...ERRORS_VARIANT_FLAG_KEYS,
   ...ARTIFACTS_VARIANT_FLAG_KEYS,
+  ...ANALYTICS_VARIANT_FLAG_KEYS,
+  ...EXPERIMENTS_VARIANT_FLAG_KEYS,
+  ...TASKNOTES_VARIANT_FLAG_KEYS,
+  ...TEST_ENGINE_VARIANT_FLAG_KEYS,
+  ...AGENTS_VARIANT_FLAG_KEYS,
 ] as const;
 
 export type ManagedVariantFlagKey = (typeof MANAGED_VARIANT_FLAG_KEYS)[number];

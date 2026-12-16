@@ -384,6 +384,12 @@ const MCP_TOOL_RUNNERS: Record<
     return { deleted: true, id };
   },
   facet_reprocess_voice_note: async (ctx, args) => {
+    if (
+      ctx.isVoiceNotesEnabled !== undefined &&
+      !(await ctx.isVoiceNotesEnabled())
+    ) {
+      throw new Error("Voice notes are currently disabled");
+    }
     const { id } = IdArgSchema.parse(args);
     const existing = await ctx.store.getVoiceNote(id, ctx.userId);
     if (existing === null || existing.is_deleted) {

@@ -38,6 +38,7 @@ describe("autonomous delivery policy", () => {
       FEATURE_FLAGS_MODE: "flags",
       FLAGS_URL: "https://flags.tailnet-1a49.ts.net",
       FLAGS_DEPLOYMENT: "justin/prod",
+      FLAGS_TRANSPORT: "trpc",
     });
     expect(
       justinFeatureFlagEnvironment({
@@ -49,6 +50,7 @@ describe("autonomous delivery policy", () => {
       FEATURE_FLAGS_MODE: "disabled",
       FLAGS_URL: "http://127.0.0.1:7361",
       FLAGS_DEPLOYMENT: "justin/beta",
+      FLAGS_TRANSPORT: "trpc",
     });
   });
 

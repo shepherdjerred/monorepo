@@ -12,6 +12,7 @@ import { mountWebUi } from "./web-ui.ts";
 export type CreateFacetAppOptions = {
   store: FacetStore;
   voiceNoteProcessor?: VoiceNoteProcessor | undefined;
+  isVoiceNotesEnabled?: (() => Promise<boolean>) | undefined;
   getAuthToken?: (() => string) | undefined;
   enableRequestLogging?: boolean | undefined;
   /** Built `tasknotes-web` directory. Omitted when the client has not been built. */
@@ -45,6 +46,7 @@ export function createFacetApp(options: CreateFacetAppOptions): Hono {
     v1Routes({
       store: options.store,
       voiceNoteProcessor: options.voiceNoteProcessor,
+      isVoiceNotesEnabled: options.isVoiceNotesEnabled,
     }),
   );
 

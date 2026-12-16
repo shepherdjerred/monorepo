@@ -41,7 +41,13 @@ const applicationOverrides: Readonly<Record<string, BakeTarget>> = {
 };
 
 const infrastructureOverrides: Readonly<Record<string, BakeTarget>> = {
-  "glitter-boys-launcher": { context: "packages/glitter-boys-launcher" },
+  "glitter-boys-launcher": {
+    context: "packages/glitter-boys-launcher",
+    contexts: { "errors-rust": "packages/errors-rust" },
+  },
+  "velero-plugin": {
+    contexts: { "errors-go": "packages/errors-go" },
+  },
   "the-storm-server": {
     context: "packages/the-storm",
     dockerfile: "server/Dockerfile",

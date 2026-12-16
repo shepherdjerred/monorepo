@@ -434,8 +434,16 @@
   "storm-account": {
     "kind": "components",
     "components": {
-      "server": { "kind": "gap" },
-      "browser": { "kind": "gap" }
+      "server": {
+        "kind": "project",
+        "project": "storm-account",
+        "source": "packages/storm-account/src/server/index.ts"
+      },
+      "browser": {
+        "kind": "project",
+        "project": "storm-account",
+        "source": "packages/storm-account/src/client/main.tsx"
+      }
     }
   },
   "golink": {
@@ -671,10 +679,14 @@
     "kind": "components",
     "components": {
       "server": {
-        "kind": "gap"
+        "kind": "project",
+        "project": "test-engine",
+        "source": "packages/test-engine/src/index.ts"
       },
       "browser": {
-        "kind": "gap"
+        "kind": "project",
+        "project": "test-engine",
+        "source": "packages/test-engine/src/client/main.tsx"
       }
     }
   }

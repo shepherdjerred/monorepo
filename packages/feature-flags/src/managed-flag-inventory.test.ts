@@ -370,6 +370,11 @@ describe("ManagedFlagInventorySchema", () => {
       "mail",
       "errors",
       "artifacts",
+      "analytics",
+      "experiments",
+      "tasknotes",
+      "test-engine",
+      "agents",
     ]);
     expect(
       materializeManagedNamespaceEnvironment(

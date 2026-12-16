@@ -14,11 +14,16 @@ export function createStormStatsSecurityHeaders(): MiddlewareHandler {
   return secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://t.sjer.red"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
       fontSrc: ["'self'", "data:"],
-      connectSrc: ["'self'", "https://ts-mc.net"],
+      connectSrc: [
+        "'self'",
+        "https://ts-mc.net",
+        "https://t.sjer.red",
+        "https://logging.sjer.red",
+      ],
       manifestSrc: ["'self'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],

@@ -1,5 +1,6 @@
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import * as Sentry from "@sentry/bun";
+import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { flagValueKind } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { createBrainApp, createBrainLogger } from "./app.ts";
@@ -9,6 +10,7 @@ import { initBrainFlags, shutdownBrainFlags } from "./flags.ts";
 import { createBrainMetrics, createMetricsHandler } from "./metrics.ts";
 
 const logger = createBrainLogger();
+const tracing = initServerTracing({ serviceName: "storm-brain" });
 Sentry.init(
   privateServerErrorOptions(
     Bun.env["ENVIRONMENT"] ?? "production",
@@ -61,6 +63,7 @@ async function shutdown(): Promise<void> {
   await shutdownBrainFlags();
   await appServer.stop();
   await metricsServer.stop();
+  await tracing.shutdown();
   await Sentry.close(2000);
 }
 

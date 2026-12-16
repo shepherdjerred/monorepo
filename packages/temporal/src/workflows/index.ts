@@ -190,6 +190,8 @@ export const runMainVulnScanWorkflow = () =>
   runMainVulnScanWorkflowImplementation();
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
+export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
+export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;

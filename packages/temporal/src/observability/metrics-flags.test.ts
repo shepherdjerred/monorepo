@@ -153,7 +153,8 @@ test("sets expected gauges only for active flagDeployments and matches observed 
     .map((v) => String(v.labels["deployment"]))
     .toSorted();
 
-  expect(expectedPairs).toHaveLength(20);
+  expect(flagDeployments.length).toBeGreaterThan(0);
+  expect(expectedPairs).toHaveLength(flagDeployments.length);
   expect(expectedPairs).toContain("artifacts/prod");
   expect(observedPairs).toEqual(expectedPairs);
   expect(expectedPairs).toContain("golink/prod");

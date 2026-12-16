@@ -3,11 +3,24 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createTRPCClient, httpLink } from "@trpc/client";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  initStaticBrowserErrors,
+  reportCaughtBrowserError,
+} from "@shepherdjerred/bugsink-config/browser";
 import type { AppRouter } from "@shepherdjerred/test-engine/router.ts";
 import { createAppRouter } from "./routes.tsx";
 import { TRPCProvider } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./styles.css";
+
+initStaticBrowserErrors({
+  dsn: "https://c2d8e4f1a9b7435091f6a3c8d5e27b49@logging.sjer.red/48",
+  service: "test-engine",
+  hostname: location.hostname,
+  allowedHosts: ["tests.tailnet-1a49.ts.net"],
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"],
+});
 
 const queryClient = new QueryClient();
 const trpcClient = createTRPCClient<AppRouter>({
@@ -18,7 +31,9 @@ const router = createAppRouter();
 const root = document.querySelector("#root");
 if (root === null) throw new Error("test-engine page is missing #root");
 
-createRoot(root).render(
+createRoot(root, {
+  onCaughtError: reportCaughtBrowserError,
+}).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>

@@ -26,6 +26,8 @@ describe("Temporal LLM billing boundary", () => {
       "ENVIRONMENT",
       "FEATURE_FLAGS_MODE",
       "OPENAI_ADMIN_KEY",
+      "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "OTEL_SERVICE_NAME",
       "OTLP_ENDPOINT",
       "TELEMETRY_ENABLED",
       "TELEMETRY_SERVICE_NAME",

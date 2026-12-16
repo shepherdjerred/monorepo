@@ -10,7 +10,7 @@ test("reports inventory documents no deployment reads", () => {
   expect(keys).toContain("justin/beta");
   expect(keys).toContain("temporal/beta");
   expect(keys).toContain("delivery/beta");
-  expect(keys).toContain("storm/beta");
+  expect(keys).not.toContain("storm/beta");
   expect(keys).not.toContain("justin/prod");
   expect(keys).not.toContain("scout/beta");
   expect(keys).not.toContain("scout/prod");

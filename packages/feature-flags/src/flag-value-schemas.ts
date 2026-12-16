@@ -341,6 +341,17 @@ export const flagValueSchemas = {
 
   // mail (`mail/src/server/config.ts`)
   "mail-settings": variantJson(MailSettingsSchema),
+
+  // analytics (`analytics/src/infrastructure/config.ts`)
+  "analytics-daily-row-limit": variantNumber(PositiveIntSchema),
+
+  // experiments (`experiments/src/bootstrap.ts`)
+  "experiments-operator-logins": variantString(
+    commaListSchema(
+      String.raw`[^,\s]+`,
+      "Expected comma-separated operator logins",
+    ),
+  ),
 } as const satisfies Record<ManagedVariantFlagKey, VariantValueSpec>;
 
 type FlagValueSchemas = typeof flagValueSchemas;

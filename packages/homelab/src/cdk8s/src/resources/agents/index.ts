@@ -9,28 +9,29 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import {
-  AGENTS_ENDPOINT,
-  ERRORS_INGEST_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { AGENTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   bunServerEnv,
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
+  flagsEgress,
   nsPeer,
   otlpEgress,
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
@@ -108,9 +109,11 @@ export function createAgentsDeployment(
             ...dbEnv,
             ...bunServerEnv(AGENTS_ENDPOINT.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://8f7335cd64e1416bbdfdc2ec6fa1b671@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/30`,
-            ),
+            ...errorsEnv({
+              projectId: 30,
+              publicKey: "8f7335cd64e1416bbdfdc2ec6fa1b671",
+            }),
+            ...flagsEnv({ deployment: "agents/prod" }),
             TRUSTED_PROXIES: EnvValue.fromValue("10.244.0.0/16"),
             OPERATOR_LOGINS: EnvValue.fromValue("shepherdjerred@gmail.com"),
             PUBLIC_ORIGIN: EnvValue.fromValue(agentsHost.origin),
@@ -127,9 +130,7 @@ export function createAgentsDeployment(
             ),
             AGENTS_SERVICE_TOKEN: credential("AGENTS_SERVICE_TOKEN"),
             AGENTS_SCHEDULER_TOKEN: credential("AGENTS_SCHEDULER_TOKEN"),
-            OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(
-              OTLP_GATEWAY_BASE_URL,
-            ),
+            ...otelEnv("agents"),
           },
         },
       };
@@ -187,11 +188,9 @@ export function createAgentsDeployment(
           dnsEgressRule(),
           database.egress,
           seaweedfsEgress(),
+          flagsEgress(),
           otlpEgress(),
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
+          errorsEgress(),
         ],
       },
     ],

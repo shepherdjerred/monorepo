@@ -100,6 +100,8 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     ],
     // analytics's build and runtime both copy the first-party site registry.
     analytics: ["config/analytics-sites.json"],
+    charts: ["packages/errors-rust/"],
+    "ci-cache": ["packages/errors-rust/"],
     // golink's client build and runtime both copy the platform model.
     golink: ["packages/homelab/src/platform-model.json"],
     errors: ["ci/scripts/images/smoke/errors-postgres.ts"],
@@ -148,6 +150,9 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/glitter-boys-launcher/catalog.json",
       "packages/glitter-boys-launcher/prerequisites.json",
       "packages/glitter-boys-launcher/release-profile.json",
+      // Shared non-TS first-party Errors SDKs read by glitter-boys-launcher and velero-plugin.
+      "packages/errors-rust/",
+      "packages/errors-go/",
     ],
   };
 
@@ -536,18 +541,15 @@ async function main(): Promise<void> {
   }
   const changedPaths = await changedPathsSince(base);
   const inputs: SelectorInputs = {};
-  if (changedPaths.includes("bun.lock")) {
+  if (changedPaths.includes("bun.lock"))
     inputs.lockfiles = await changedFilePair(base, "bun.lock");
-  }
-  if (changedPaths.includes("package.json")) {
+  if (changedPaths.includes("package.json"))
     inputs.rootPackageJson = await changedFilePair(base, "package.json");
-  }
   const toolingPackageJsons: Record<string, FilePair> = {};
   for (const dir of NON_IMAGE_WORKSPACE_DIRS) {
     const manifest = `${dir}package.json`;
-    if (changedPaths.includes(manifest)) {
+    if (changedPaths.includes(manifest))
       toolingPackageJsons[manifest] = await changedFilePair(base, manifest);
-    }
   }
   inputs.toolingPackageJsons = toolingPackageJsons;
   const { targets, report } = await selectImageTargetsWithReasons(
@@ -555,9 +557,8 @@ async function main(): Promise<void> {
     process.cwd(),
     inputs,
   );
-  if (reasonsOut !== undefined) {
+  if (reasonsOut !== undefined)
     await Bun.write(reasonsOut, JSON.stringify({ ...report, base }, null, 2));
-  }
   console.log(JSON.stringify(targets));
 }
 

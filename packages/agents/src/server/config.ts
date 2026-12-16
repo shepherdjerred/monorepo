@@ -1,3 +1,10 @@
+import { defineConfig } from "@shepherdjerred/config";
+import {
+  initFeatureFlags,
+  shutdownFeatureFlags,
+} from "@shepherdjerred/feature-flags";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
 import { z } from "zod";
 
 export type BearerScope =
@@ -69,6 +76,7 @@ const RawEnvSchema = z.object({
   AWS_REGION: nonEmpty,
   AWS_ACCESS_KEY_ID: nonEmpty,
   AWS_SECRET_ACCESS_KEY: nonEmpty,
+  FEATURE_FLAGS_MODE: FeatureFlagModeSchema.optional(),
 });
 
 type ParsedEnv = z.infer<typeof RawEnvSchema>;
@@ -176,5 +184,48 @@ export function loadAgentsConfig(
     tailscale: parseTailscale(parsed),
     brimArchive: parseBrimArchive(parsed),
     staticDir: parsed.AGENTS_STATIC_DIR,
+  };
+}
+
+export async function initAgentsBehavior(
+  rawEnv: Readonly<Record<string, string | undefined>> = Bun.env,
+) {
+  const parsed = RawEnvSchema.pick({ FEATURE_FLAGS_MODE: true }).parse(
+    emptyToUndefined(rawEnv),
+  );
+  const flagsEnabled =
+    parsed.FEATURE_FLAGS_MODE !== undefined &&
+    parsed.FEATURE_FLAGS_MODE !== "disabled";
+  if (flagsEnabled) {
+    await initFeatureFlags({ environment: rawEnv });
+  }
+  const behavior = defineConfig({
+    definition: {
+      brimArchiveEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"] as const,
+        default: true,
+        names: { flag: "agents-brim-archive-enabled" },
+      },
+    },
+    sources: flagsEnabled
+      ? {
+          flag: createFlagConfigSource({
+            targetingKey: "agents",
+            kinds: { brimArchiveEnabled: "boolean" },
+          }),
+        }
+      : {},
+    hooks: {
+      onSourceError: () => {
+        console.warn("Could not resolve agents flag source");
+      },
+    },
+  });
+  return {
+    behavior,
+    shutdown: async () => {
+      if (flagsEnabled) await shutdownFeatureFlags();
+    },
   };
 }

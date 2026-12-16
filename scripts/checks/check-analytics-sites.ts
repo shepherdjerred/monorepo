@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STATIC_TRACKERS as staticTrackers } from "../lib/analytics-sites-targets.ts";
 import { parseAnalyticsRegistry } from "../lib/scout/scout-analytics-config.ts";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
@@ -24,80 +25,6 @@ function assertNoRetiredPostHogMarkers(path: string, source: string): void {
     }
   }
 }
-
-type StaticTrackerSpec = {
-  readonly path: string;
-  readonly hostname: string;
-  readonly tokenConfigPath?: string;
-  readonly entrypoint?: string;
-  readonly wiring?: RegExp;
-  readonly requireSpa?: boolean;
-  readonly requirePageKeyAttr?: boolean;
-  readonly extraChecks?: readonly string[];
-};
-
-const staticTrackers: readonly StaticTrackerSpec[] = [
-  {
-    path: "packages/sjer.red/src/layouts/BaseLayout.astro",
-    hostname: "sjer.red",
-    tokenConfigPath: "packages/sjer.red/astro.config.ts",
-    requireSpa: true,
-  },
-  {
-    path: "packages/resume/index.html",
-    hostname: "resume.sjer.red",
-  },
-  {
-    path: "packages/webring/analytics.js",
-    entrypoint: "packages/webring/typedoc.json",
-    hostname: "webring.sjer.red",
-    wiring: /"customJs"\s*:\s*["'][^"']*analytics\.js["']/,
-  },
-  {
-    path: "packages/better-skill-capped/index.html",
-    hostname: "better-skill-capped.com",
-    requireSpa: true,
-  },
-  {
-    path: "packages/cooklang-rich-preview/src/layouts/Layout.astro",
-    hostname: "cook.sjer.red",
-    tokenConfigPath: "packages/cooklang-rich-preview/astro.config.ts",
-  },
-  {
-    path: "packages/stocks-sjer-red/src/layouts/Layout.astro",
-    hostname: "stocks.sjer.red",
-    tokenConfigPath: "packages/stocks-sjer-red/astro.config.ts",
-  },
-  {
-    path: "packages/docs/wiki/astro.config.ts",
-    hostname: "wiki.sjer.red",
-  },
-  {
-    path: "packages/glitter/public/index.html",
-    hostname: "ppl.glitter-boys.com",
-  },
-  {
-    path: "packages/ts-mc-docs/astro.config.ts",
-    hostname: "docs.ts-mc.net",
-  },
-  {
-    path: "packages/landing-pages/src/layouts/Base.astro",
-    hostname: "public.ts-mc.net",
-    tokenConfigPath: "packages/landing-pages/astro.config.ts",
-    requirePageKeyAttr: true,
-  },
-  {
-    path: "packages/storm-forum/assets/analytics.js",
-    entrypoint: "packages/storm-forum/addon/Storm/Forum/_data/templates.xml",
-    hostname: "ts-mc.net",
-    wiring: /<script[^>]+\bsrc="[^"\n]*styles\/storm\/analytics\.js/,
-    extraChecks: [
-      'window.location.hostname !== "ts-mc.net"',
-      "storm:server-address-copied",
-      "window.sjAnalytics.capture",
-    ],
-  },
-];
 
 const registry = parseAnalyticsRegistry(
   JSON.parse(await Bun.file(registryPath).text()) as unknown,
@@ -157,7 +84,37 @@ const expectedHostnames = new Set([
   "wiki.sjer.red",
   "public.ts-mc.net",
   "streambot.sjer.red",
+  "glitter-boys.com",
+  "design.scout-for-lol.com",
+  "cross-compilers.sjer.red",
+  "arcade.sjer.red",
+  "account.ts-mc.net",
+  "stats.ts-mc.net",
+  "livemap.ts-mc.net",
+  "feeds.sjer.red",
+  "launcher.glitter-boys.com",
 ]);
+
+const expectedExcludedHostnames = new Set([
+  "statically-typed.com",
+  "download.scout-for-lol.com",
+  "public.sjer.red",
+  "clauderon.com",
+]);
+
+const actualExcludedHostnames = new Set(
+  (registry.excludedHosts ?? []).map((entry) => entry.hostname),
+);
+if (
+  actualExcludedHostnames.size !== expectedExcludedHostnames.size ||
+  [...expectedExcludedHostnames].some(
+    (hostname) => !actualExcludedHostnames.has(hostname),
+  )
+) {
+  throw new Error(
+    "Analytics registry excludedHosts must classify all non-JS/binary public hosts",
+  );
+}
 
 const actualHostnames = new Set(registry.sites.map((site) => site.hostname));
 if (
@@ -169,13 +126,19 @@ if (
   );
 }
 
+const NO_FRICTION_SITE_KEYS = new Set([
+  "streambot",
+  "feeds",
+  "glitter-boys-launcher",
+]);
+
 const keys = new Set<string>();
 for (const site of registry.sites) {
   if (keys.has(site.key)) {
     throw new Error(`Duplicate analytics site key: ${site.key}`);
   }
   keys.add(site.key);
-  const expectedFriction = site.key !== "streambot";
+  const expectedFriction = !NO_FRICTION_SITE_KEYS.has(site.key);
   if (site.captureFriction !== expectedFriction) {
     throw new Error(
       `captureFriction must be ${String(expectedFriction)} for ${site.hostname}`,

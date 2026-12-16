@@ -26,8 +26,12 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   flagsEgress,
+  otlpEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 /**
  * The service that generates every build's pipeline.
@@ -70,6 +74,7 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
       ports: [{ name: "http", number: CONFIG_EXTENSION_PORT }],
       envVariables: {
         ...flagsEnv({ deployment: "woodpecker/prod" }),
+        ...otelEnv("woodpecker-config-extension"),
         BUGSINK_DSN: EnvValue.fromValue(
           "https://0713744a497b424e879ea7b88157323a@logging.sjer.red/45",
         ),
@@ -124,6 +129,7 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
       ],
       egress: [
         flagsEgress(),
+        otlpEgress(),
         dnsEgressRule(),
         // The server's own API (to resolve the last green commit) and
         // raw.githubusercontent.com (to read the committed image digests at

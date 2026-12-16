@@ -1,6 +1,10 @@
 import { createIngestRateLimiter } from "#domain/rate-limit.ts";
 import { reportConsoleError } from "@shepherdjerred/console-server";
 import {
+  initFeatureFlags,
+  shutdownFeatureFlags,
+} from "@shepherdjerred/feature-flags";
+import {
   analyticsBehaviorConfig,
   BootstrapSchema,
   DEFAULT_TRACKER_BUNDLE_PATH,
@@ -17,11 +21,18 @@ import { createIngestApp } from "./ingest-app.ts";
 
 export async function startAnalyticsService(): Promise<void> {
   const config = BootstrapSchema.parse(Bun.env);
+  const flagsEnabled =
+    config.FEATURE_FLAGS_MODE !== undefined &&
+    config.FEATURE_FLAGS_MODE !== "disabled";
+  if (flagsEnabled) {
+    await initFeatureFlags({ environment: Bun.env });
+  }
   const catalog = await loadSitesCatalog(config.ANALYTICS_SITES_CONFIG_PATH);
-  const behavior = analyticsBehaviorConfig();
+  const behavior = analyticsBehaviorConfig({ flagsEnabled, env: Bun.env });
   const metrics = createAnalyticsMetrics();
+  const dailyRowLimit = await behavior.value("dailyRowLimit");
   const rateLimiter = createIngestRateLimiter({
-    dailyRowLimit: config.ANALYTICS_DAILY_ROW_LIMIT,
+    dailyRowLimit,
   });
 
   const databaseUrl = config.DATABASE_URL;
@@ -43,6 +54,9 @@ export async function startAnalyticsService(): Promise<void> {
     onShutdown: async () => {
       if (ingestServer !== undefined) {
         await ingestServer.stop();
+      }
+      if (flagsEnabled) {
+        await shutdownFeatureFlags();
       }
       await repo.close();
     },

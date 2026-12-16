@@ -294,12 +294,6 @@ async function drainEmail(): Promise<void> {
   }
 }
 
-async function purge(): Promise<void> {
-  const purged = await service.purgeExpiredRecords();
-  if (purged.webhookDeliveries > 0 || purged.snapshotRuns > 0)
-    changes.publish("retention");
-}
-
 const runReconciliationWorker = serializedWorker(async () => {
   try {
     await reconcile();
@@ -330,37 +324,21 @@ const runEmailWorker = serializedWorker(async () => {
   }
 });
 
-async function runRetentionWorker(): Promise<void> {
-  try {
-    await purge();
-  } catch (error) {
-    Sentry.captureException(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "retention_worker_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
-  }
-}
-
 void runReconciliationWorker();
 void runHomeAssistantWorker();
+// Process-local high-frequency loops: reconciliation feeds the in-process SSE
+// ChangeBus every 15s, and emailTimer drains the alert email outbox every 5s.
+// Hourly retention pruning is owned by Temporal Schedule `hub-retention-purge`
+// calling `POST /internal/v1/retention/purge`.
 const reconciliationTimer = setInterval(
   () => void runReconciliationWorker(),
   15_000,
 );
 const emailTimer = setInterval(() => void runEmailWorker(), 5000);
-const retentionTimer = setInterval(
-  () => void runRetentionWorker(),
-  60 * 60 * 1000,
-);
 
 async function shutdown(): Promise<void> {
   clearInterval(reconciliationTimer);
   clearInterval(emailTimer);
-  clearInterval(retentionTimer);
   await server.stop();
   await closeModules(serverModules);
   await service.disconnect();

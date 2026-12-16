@@ -58,6 +58,14 @@ const jsonLd = JSON.stringify({
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <script type="application/ld+json" is:inline set:html={jsonLd} />
+    <script
+      defer
+      src="https://t.sjer.red/t.js"
+      data-site="cross-compilers"
+      data-token={import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN}
+      data-ingest="https://t.sjer.red"
+      data-allowed-hosts="cross-compilers.sjer.red"
+    ></script>
   </head>
   <body class="bg-white text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
     <a

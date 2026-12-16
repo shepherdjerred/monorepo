@@ -1,31 +1,34 @@
 import * as SentryLib from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  errorsServerOptions,
+  resolveErrorsDsn,
+} from "@shepherdjerred/bugsink-config/server";
 
-const dsn = Bun.env["BUGSINK_DSN"];
-const enabled = Bun.env["BUGSINK_ENABLED"] === "true";
+const dsn = resolveErrorsDsn(Bun.env);
+const enabled = Bun.env["BUGSINK_ENABLED"] !== "false";
 
 // Graceful shutdown handler to flush pending events before exit
 async function gracefulShutdown(): Promise<void> {
-  console.log("Shutting down, flushing Bugsink events...");
+  console.log("Shutting down, flushing error events...");
   await SentryLib.close(2000);
   process.exit(0);
 }
 
-if (enabled && dsn !== undefined && dsn !== "") {
+if (enabled && dsn !== undefined) {
   SentryLib.init(
-    bugsinkServerOptions({
+    errorsServerOptions({
       dsn,
-      environment: Bun.env["BUGSINK_ENVIRONMENT"] ?? "development",
-      release: Bun.env["BUGSINK_RELEASE"],
+      environment:
+        Bun.env["ENVIRONMENT"] ??
+        Bun.env["BUGSINK_ENVIRONMENT"] ??
+        "development",
+      release: Bun.env["VERSION"] ?? Bun.env["BUGSINK_RELEASE"],
     }),
   );
-  console.log("Bugsink initialized");
+  console.log("Error reporting initialized");
 
   process.on("SIGTERM", () => void gracefulShutdown());
   process.on("SIGINT", () => void gracefulShutdown());
 } else {
-  console.log("Bugsink disabled or DSN not configured");
+  console.log("Error reporting disabled or DSN not configured");
 }
-
-// Re-export Bugsink as an initialized module.
-// Consumers import from here to guarantee Sentry.init() has executed.

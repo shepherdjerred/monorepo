@@ -17,7 +17,7 @@ const config: StorybookConfig = {
   core: { disableTelemetry: true },
   managerHead: (head = "") =>
     env["SCOUT_STORYBOOK_COMPOSED"] === "true"
-      ? `${head}<script defer src="/errors.js"></script>`
+      ? `${head}<script defer src="/errors.js"></script><script defer src="https://t.sjer.red/t.js" data-site="scout-design-system" data-token="sjw_d68613bca4113bc11177ceed459fb035" data-ingest="https://t.sjer.red" data-allowed-hosts="design.scout-for-lol.com" data-spa="true"></script>`
       : head,
   // Controls are declared through story args. react-docgen parses component
   // sources with its own Babel pass, which trails the TypeScript version this

@@ -33,6 +33,7 @@ const ToolCallParamsSchema = z.object({
 type McpRouteDeps = {
   store: FacetStore;
   voiceNoteProcessor?: VoiceNoteProcessor | undefined;
+  isVoiceNotesEnabled?: (() => Promise<boolean>) | undefined;
 };
 
 type McpDispatchOutcome =
@@ -110,6 +111,7 @@ async function handleToolsCall(
     userId: resolvedUser.userId,
     principal: getRequestPrincipal(c),
     voiceNoteProcessor: deps.voiceNoteProcessor,
+    isVoiceNotesEnabled: deps.isVoiceNotesEnabled,
   };
 
   try {
@@ -252,8 +254,13 @@ export function mountMcpRoutes(
   app: Hono,
   baseStore: FacetStore,
   voiceNoteProcessor?: VoiceNoteProcessor,
+  isVoiceNotesEnabled?: () => Promise<boolean>,
 ): void {
-  const deps: McpRouteDeps = { store: baseStore, voiceNoteProcessor };
+  const deps: McpRouteDeps = {
+    store: baseStore,
+    voiceNoteProcessor,
+    isVoiceNotesEnabled,
+  };
   app.get("/api/v1/mcp", (c) =>
     c.json({ error: "Facet MCP uses stateless HTTP POST requests" }, 405, {
       Allow: "POST",

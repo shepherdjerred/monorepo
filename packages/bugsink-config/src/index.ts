@@ -7,7 +7,7 @@ import type { DataCollection, Integration } from "@sentry/core";
  * `sendClientReports` is false and `BrowserSession` is filtered out because
  * Bugsink/Errors only ingests error events, not client reports or sessions.
  */
-export function bugsinkBrowserOptions({
+export function errorsBrowserOptions({
   dsn,
   environment,
   release,
@@ -30,14 +30,14 @@ export function bugsinkBrowserOptions({
     release: typeof release === "string" ? release : undefined,
     attachStacktrace: false,
     sendClientReports: false,
-    dataCollection: bugsinkDataCollection(),
+    dataCollection: errorsDataCollection(),
     integrations: (defaults: Integration[]) =>
       defaults.filter((integration) => integration.name !== "BrowserSession"),
   };
 }
 
 /** Preserve the SDK v10 privacy baseline when initializing a Sentry SDK v11 client. */
-export function bugsinkDataCollection(): DataCollection {
+export function errorsDataCollection(): DataCollection {
   const deniedFields = ["forwarded", "-ip", "remote-", "via", "-user"];
   return {
     userInfo: false,
@@ -54,3 +54,6 @@ export function bugsinkDataCollection(): DataCollection {
     graphQL: { document: false, variables: false },
   };
 }
+
+export const bugsinkBrowserOptions = errorsBrowserOptions;
+export const bugsinkDataCollection = errorsDataCollection;

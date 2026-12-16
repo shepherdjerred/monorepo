@@ -190,21 +190,24 @@ test("an activated service renders its multi-port workload, PVC, and network pol
     },
   });
 
-  // The app also sends private event reports to Errors. Skin PNGs arrive
-  // over HTTPS from Mojang's texture block only.
+  // The app sends private event reports to Errors and traces to the OTLP
+  // gateway. Skin PNGs arrive over HTTPS from Mojang's texture block only.
   const egress = EgressSchema.parse(netpol).spec.egress;
-  expect(egress).toHaveLength(4);
+  expect(egress).toHaveLength(5);
   expect(egress[2]).toEqual({
     to: [
       {
         namespaceSelector: {
           matchLabels: { "kubernetes.io/metadata.name": "errors" },
         },
+        podSelector: {
+          matchLabels: { app: "errors" },
+        },
       },
     ],
     ports: [{ port: 7371, protocol: "TCP" }],
   });
-  expect(egress[3]).toEqual({
+  expect(egress[4]).toEqual({
     to: [{ ipBlock: { cidr: MOJANG_TEXTURES_CIDR } }],
     ports: [{ port: 443, protocol: "TCP" }],
   });

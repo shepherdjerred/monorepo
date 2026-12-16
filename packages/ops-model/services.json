@@ -82,7 +82,7 @@
       "images": ["arcade"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": [],
+      "analyticsSites": ["arcade"],
       "grafanaDashboards": [],
       "deploy": [
         {
@@ -104,7 +104,7 @@
       "images": ["scout-for-lol"],
       "bootstrapImages": [],
       "bugsinkProjects": ["scout-for-lol", "sentinel"],
-      "analyticsSites": ["scout-prod", "scout-beta"],
+      "analyticsSites": ["scout-prod", "scout-beta", "scout-design-system"],
       "grafanaDashboards": ["scout-for-lol-durable"],
       "deploy": [
         {
@@ -211,7 +211,9 @@
         "cook",
         "stocks",
         "wiki",
-        "landing-pages"
+        "landing-pages",
+        "glitter-boys",
+        "cross-compilers"
       ],
       "grafanaDashboards": ["static-site-probes"],
       "deploy": [
@@ -240,7 +242,7 @@
       "images": ["the-storm-server"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": ["ts-mc", "ts-mc-docs"],
+      "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"],
       "grafanaDashboards": [],
       "deploy": [
         {
@@ -323,7 +325,7 @@
       "images": ["glitter-boys-launcher"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": [],
+      "analyticsSites": ["glitter-boys-launcher"],
       "grafanaDashboards": ["glitter-boys-launcher"],
       "deploy": [
         {
@@ -783,7 +785,7 @@
       "images": ["storm-stats"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": [],
+      "analyticsSites": ["storm-stats"],
       "grafanaDashboards": [],
       "deploy": [
         {
@@ -805,7 +807,7 @@
       "images": ["feeds"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": [],
+      "analyticsSites": ["feeds"],
       "grafanaDashboards": [],
       "deploy": [
         {
@@ -1004,7 +1006,7 @@
       "images": ["storm-account"],
       "bootstrapImages": [],
       "bugsinkProjects": [],
-      "analyticsSites": [],
+      "analyticsSites": ["storm-account"],
       "grafanaDashboards": [],
       "deploy": [
         {

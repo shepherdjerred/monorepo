@@ -62,6 +62,10 @@ const CONSUMER_NAMESPACES = [
   "errors",
   "artifacts",
   "analytics",
+  "agents",
+  "experiments",
+  "tasknotes",
+  "test-engine",
 ] as const;
 
 export function createFlagsDeployment(chart: Chart) {

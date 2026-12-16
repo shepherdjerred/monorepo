@@ -11,12 +11,16 @@ import {
 } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 import { createAgentsServer } from "#server/app.ts";
-import { loadAgentsConfig } from "#server/config.ts";
+import { initAgentsBehavior, loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 
 export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
   const fixtureMode = argv.includes("--fixture");
   const config = loadAgentsConfig(Bun.env, { fixtureMode });
+  const { behavior, shutdown: shutdownBehavior } = await initAgentsBehavior(
+    Bun.env,
+  );
+  const brimArchiveEnabled = await behavior.value("brimArchiveEnabled");
 
   let repository: AgentsRepository;
   let archive: AgentsArchive;
@@ -35,7 +39,7 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     repository = createPrismaAgentsRepository(prisma);
 
     archive =
-      config.brimArchive === undefined
+      !brimArchiveEnabled || config.brimArchive === undefined
         ? createMemoryBrimArchive()
         : await openConfiguredBrimArchive({
             home: config.brimArchive.home,
@@ -60,6 +64,13 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     ...(config.tailscale === undefined ? {} : { tailscale: config.tailscale }),
     staticDir,
     enforceAuth: !config.fixtureMode,
+  });
+
+  process.on("SIGTERM", () => {
+    void shutdownBehavior();
+  });
+  process.on("SIGINT", () => {
+    void shutdownBehavior();
   });
 
   const listening = consoleServer.start();

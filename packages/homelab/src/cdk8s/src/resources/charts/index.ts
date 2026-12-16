@@ -11,11 +11,16 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  errorsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -45,9 +50,11 @@ function buildChartsEnv(authSecret: ISecret): Record<string, EnvValue> {
     HOME: EnvValue.fromValue("/tmp"),
     HOST: EnvValue.fromValue("0.0.0.0"),
     PORT: EnvValue.fromValue(String(CHARTS_PORT)),
-    BUGSINK_DSN: EnvValue.fromValue(
-      `http://fab44c6c7b5346f1af1ef2cd88f2a612@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/42`,
-    ),
+    ...errorsEnv({
+      projectId: 42,
+      publicKey: "fab44c6c7b5346f1af1ef2cd88f2a612",
+    }),
+    ...otelEnv("charts"),
     CHARTS_DATA_DIR: EnvValue.fromValue(CHARTS_DATA_PATH),
     CHARTS_BASIC_AUTH_USER: EnvValue.fromSecretValue({
       secret: authSecret,
@@ -142,13 +149,7 @@ export function createChartsDeployment(chart: Chart) {
             ports: [tcp(CHARTS_PORT)],
           },
         ],
-        egress: [
-          dnsEgressRule(),
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
-        ],
+        egress: [dnsEgressRule(), errorsEgress(), otlpEgress()],
       },
     ],
   });

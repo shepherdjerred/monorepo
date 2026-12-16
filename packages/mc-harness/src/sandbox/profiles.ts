@@ -206,6 +206,7 @@ function stormDevProfile(
       // are intentionally inert in a disposable local sandbox.
       FLAGS_URL: "http://127.0.0.1:9",
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
+      FLAGS_TRANSPORT: "trpc",
       // Loads an empty creative plot world before the module enables. Production
       // does not set this, so a missing restored world still refuses to start.
       THESTORM_CREATIVE_BOOTSTRAP: "true",
@@ -296,6 +297,7 @@ function stormImageProfile(
       // the unreachable Flags endpoint makes rollout evaluation fail closed.
       FLAGS_URL: "http://127.0.0.1:9",
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
+      FLAGS_TRANSPORT: "trpc",
       ...bridgeAndRconEnv(secrets),
     },
     plugins: [],
@@ -383,6 +385,7 @@ export function resolveProfile(
         : {
             FLAGS_URL: request.rollout.url,
             FLAGS_DEPLOYMENT: request.rollout.deployment,
+            FLAGS_TRANSPORT: "trpc",
           }),
     },
     staged: [

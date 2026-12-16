@@ -9,6 +9,7 @@ publish = false
 axum = "0.8"
 base64 = "0.23"
 bytes = "1"
+errors-rust = { path = "../errors-rust", features = ["sentry-sdk"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4"
 http = "1"

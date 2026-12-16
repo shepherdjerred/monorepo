@@ -203,6 +203,19 @@ export function createApp(options: AppOptions): Hono {
     },
   );
 
+  app.post("/internal/v1/retention/purge", async (context) => {
+    if (
+      !hasBearer(context.req.header("authorization"), options.opsIngestToken)
+    ) {
+      return context.json({ error: "Unauthorized" }, 401);
+    }
+    const purged = await options.service.purgeExpiredRecords();
+    if (purged.webhookDeliveries > 0 || purged.snapshotRuns > 0) {
+      options.changes.publish("retention");
+    }
+    return context.json(purged);
+  });
+
   app.get("/api/v1/summary", async (context) => {
     const input = SummaryInputSchema.parse(context.req.query());
     return context.json(await options.service.summary(input));

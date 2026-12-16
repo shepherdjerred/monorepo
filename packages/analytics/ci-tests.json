@@ -8,12 +8,6 @@
         "src/shared",
         "src/domain",
         "src/infrastructure/memory/in-memory-repository.test.ts",
-        "src/infrastructure/posthog-catchup.test.ts",
-        "src/infrastructure/posthog-catchup-export.test.ts",
-        "src/infrastructure/posthog-catchup-fetch.test.ts",
-        "src/infrastructure/posthog-catchup-cli.test.ts",
-        "src/infrastructure/posthog-catchup-controlled.test.ts",
-        "src/infrastructure/posthog-catchup-provenance.test.ts",
         "src/server",
         "src/client",
         "src/architecture-boundaries.test.ts",
@@ -29,18 +23,6 @@
       "tier": "extended",
       "args": [
         "src/infrastructure/postgres.integration.test.ts",
-        "--testTimeout",
-        "60000",
-        "--hookTimeout",
-        "60000"
-      ]
-    },
-    {
-      "runner": "vitest",
-      "name": "catchup-postgres-integration",
-      "tier": "extended",
-      "args": [
-        "src/infrastructure/posthog-catchup-postgres.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

@@ -42,7 +42,7 @@ export type FlagsProviderOptions = {
   readonly url: string;
   readonly deployment: string;
   readonly pollIntervalSeconds: number;
-  /** `FLAGS_TRANSPORT`. @default "rest" */
+  /** `FLAGS_TRANSPORT`. @default "trpc" */
   readonly transport?: FlagsTransport;
   readonly requestTimeoutMilliseconds?: number;
   /** Injected by tests to exercise polling, ETag, and validation without sockets (REST). */
@@ -186,8 +186,13 @@ export class FlagsProvider implements Provider {
       );
     }
     this.options = options;
+    const resolvedTransport =
+      options.transport ??
+      (options.fetcher !== undefined && options.trpcFetch === undefined
+        ? "rest"
+        : "trpc");
     this.transport =
-      (options.transport ?? "rest") === "rest"
+      resolvedTransport === "rest"
         ? createRestSnapshotTransport({
             url: options.url,
             deployment: parsedDeployment,

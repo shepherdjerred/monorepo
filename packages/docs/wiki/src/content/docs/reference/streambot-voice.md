@@ -59,26 +59,26 @@ gates durable history and personal commands. Both default to false.
 Streambot parses these variables once at boot. Invalid values and missing
 required settings fail startup.
 
-| Variable                       | Default                                     | Meaning                                                                        |
-| ------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `VOICE_ASSISTANT_ENABLED`      | `false`                                     | Global voice on/off and rollback control.                                      |
-| `OPENAI_API_KEY`               | —                                           | Required when voice is enabled.                                                |
-| `VOICE_ASSETS_DIR`             | `/opt/streambot/voice`                      | Directory containing the pinned local models.                                  |
-| `VOICE_KWS_RUNTIME`            | `auto`                                      | `auto`, `native`, or `wasm`; `auto` prefers native.                            |
-| `VOICE_PRE_ROLL_MS`            | `2000`                                      | Rolling input retained before a candidate; maximum `3000`.                     |
-| `VOICE_MAX_UTTERANCE_MS`       | `15000`                                     | Audio cap after a candidate; maximum `15000`.                                  |
-| `VOICE_TRANSACTION_TIMEOUT_MS` | `30000`                                     | Whole cloud turn, including spoken reply; maximum `30000`.                     |
-| `VOICE_CAPTURE_ENABLED`        | `false`                                     | Enables wake-candidate and manual debug capture upload.                        |
-| `VOICE_CAPTURE_BUCKET`         | —                                           | Required when capture is enabled; production uses `streambot-voice-captures`.  |
-| `S3_ENDPOINT`                  | —                                           | Required capture S3 endpoint. Production uses the in-cluster SeaweedFS S3 API. |
-| `S3_FORCE_PATH_STYLE`          | `true`                                      | Uses path-style S3 requests.                                                   |
-| `AWS_REGION`                   | `us-east-1`                                 | S3 signing region.                                                             |
-| `AWS_ACCESS_KEY_ID`            | —                                           | Required when capture is enabled.                                              |
-| `AWS_SECRET_ACCESS_KEY`        | —                                           | Required when capture is enabled.                                              |
-| `TELEMETRY_ENABLED`            | `false`                                     | Enables controlled OTLP trace and log export.                                  |
-| `TELEMETRY_SERVICE_NAME`       | `streambot`                                 | OpenTelemetry `service.name`.                                                  |
-| `OTLP_ENDPOINT`                | `http://tempo.tempo.svc.cluster.local:4318` | Base OTLP/HTTP trace endpoint; Streambot appends `/v1/traces`.                 |
-| `LOKI_OTLP_ENDPOINT`           | `http://loki-gateway.loki/otlp/v1/logs`     | Complete OTLP/HTTP log endpoint.                                               |
+| Variable                                           | Default                                                     | Meaning                                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `VOICE_ASSISTANT_ENABLED`                          | `false`                                                     | Global voice on/off and rollback control.                                      |
+| `OPENAI_API_KEY`                                   | —                                                           | Required when voice is enabled.                                                |
+| `VOICE_ASSETS_DIR`                                 | `/opt/streambot/voice`                                      | Directory containing the pinned local models.                                  |
+| `VOICE_KWS_RUNTIME`                                | `auto`                                                      | `auto`, `native`, or `wasm`; `auto` prefers native.                            |
+| `VOICE_PRE_ROLL_MS`                                | `2000`                                                      | Rolling input retained before a candidate; maximum `3000`.                     |
+| `VOICE_MAX_UTTERANCE_MS`                           | `15000`                                                     | Audio cap after a candidate; maximum `15000`.                                  |
+| `VOICE_TRANSACTION_TIMEOUT_MS`                     | `30000`                                                     | Whole cloud turn, including spoken reply; maximum `30000`.                     |
+| `VOICE_CAPTURE_ENABLED`                            | `false`                                                     | Enables wake-candidate and manual debug capture upload.                        |
+| `VOICE_CAPTURE_BUCKET`                             | —                                                           | Required when capture is enabled; production uses `streambot-voice-captures`.  |
+| `S3_ENDPOINT`                                      | —                                                           | Required capture S3 endpoint. Production uses the in-cluster SeaweedFS S3 API. |
+| `S3_FORCE_PATH_STYLE`                              | `true`                                                      | Uses path-style S3 requests.                                                   |
+| `AWS_REGION`                                       | `us-east-1`                                                 | S3 signing region.                                                             |
+| `AWS_ACCESS_KEY_ID`                                | —                                                           | Required when capture is enabled.                                              |
+| `AWS_SECRET_ACCESS_KEY`                            | —                                                           | Required when capture is enabled.                                              |
+| `TELEMETRY_ENABLED`                                | `false`                                                     | Enables controlled OTLP trace and log export.                                  |
+| `TELEMETRY_SERVICE_NAME`                           | `streambot`                                                 | OpenTelemetry `service.name`.                                                  |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTLP_ENDPOINT`) | `http://alloy-gateway.alloy-gateway.svc.cluster.local:4318` | Base OTLP/HTTP trace endpoint; Streambot appends `/v1/traces`.                 |
+| `LOKI_OTLP_ENDPOINT`                               | `http://loki-gateway.loki/otlp/v1/logs`                     | Complete OTLP/HTTP log endpoint.                                               |
 
 ## Diagnostic commands
 

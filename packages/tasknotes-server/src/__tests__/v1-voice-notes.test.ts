@@ -801,4 +801,37 @@ describe("Voice Notes Boot Recovery & Concurrency", () => {
       expect(note?.status).toBe(VoiceNoteStatus.Ready);
     }
   });
+
+  test("rejects voice note upload and reprocess with 503 when voiceNotesEnabled flag is false", async () => {
+    const store = new InMemoryFacetStore();
+    const { transcriber, analyzer } = makeFakeAi();
+    const processor = new VoiceNoteProcessor({ store, transcriber, analyzer });
+    const app = createFacetApp({
+      store,
+      voiceNoteProcessor: processor,
+      isVoiceNotesEnabled: () => Promise.resolve(false),
+      getAuthToken: () => ADMIN_TOKEN,
+    });
+
+    const form = new FormData();
+    form.set(
+      "audio",
+      new File([new Uint8Array([1, 2, 3])], "note.m4a", { type: "audio/mp4" }),
+    );
+    const uploadRes = await app.request("/api/v1/voice-notes", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
+      body: form,
+    });
+    expect(uploadRes.status).toBe(503);
+
+    const reprocessRes = await app.request(
+      "/api/v1/voice-notes/vn-1/reprocess",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
+      },
+    );
+    expect(reprocessRes.status).toBe(503);
+  });
 });

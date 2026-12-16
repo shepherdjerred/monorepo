@@ -1,4 +1,10 @@
 import path from "node:path";
+import {
+  flushServerErrors,
+  initServerErrorReporting,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
+import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { defineConfig } from "@shepherdjerred/config";
 import {
   initFeatureFlags,
@@ -36,6 +42,8 @@ const Bootstrap = z.object({
 });
 
 async function main(): Promise<void> {
+  initServerErrorReporting();
+  const tracing = initServerTracing({ serviceName: "storm-account" });
   const parsed = Bootstrap.safeParse(Bun.env);
   if (!parsed.success) {
     throw new Error(
@@ -101,6 +109,7 @@ async function main(): Promise<void> {
     await Promise.all(servers.map((server) => server.stop(true)));
     store.close();
     if (flags) await shutdownFeatureFlags();
+    await Promise.all([tracing.shutdown(), flushServerErrors()]);
   };
   try {
     const publicServer = Bun.serve({
@@ -128,6 +137,7 @@ async function main(): Promise<void> {
     process.once("SIGTERM", () => void cleanup());
     process.once("SIGINT", () => void cleanup());
   } catch (error) {
+    reportServerError(error);
     await cleanup();
     throw error;
   }

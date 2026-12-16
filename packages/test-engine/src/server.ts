@@ -1,6 +1,8 @@
 import { serveStatic } from "@hono/bun";
+import { reportServerError } from "@shepherdjerred/bugsink-config/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
+import type { TestEngineBootstrap } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
 import { createIngestEvalHandler, createIngestRunHandler } from "./ingest.ts";
 import { InMemoryTestEngineRepository } from "./repository-memory.ts";
@@ -15,6 +17,8 @@ export type AppOptions = {
   readonly repository?: TestEngineRepository;
   /** Optional Bearer token required by `POST /api/ingest/run` and `POST /api/ingest/eval`. */
   readonly ingestToken?: string | undefined;
+  /** Optional runtime gate controlling ingest endpoints. */
+  readonly ingestEnabled?: () => Promise<boolean>;
 };
 
 /**
@@ -26,9 +30,21 @@ export function createApp({
   clientRoot,
   repository = new InMemoryTestEngineRepository(),
   ingestToken,
+  ingestEnabled,
 }: AppOptions = {}): Hono {
   const app = new Hono();
+  app.onError((error, context) => {
+    reportServerError(error);
+    console.error("test-engine request failed:", error);
+    return context.text("Internal Server Error", 500);
+  });
   app.get("/healthz", (context) => context.text("ok"));
+  app.use("/api/ingest/*", async (context, next) => {
+    if (ingestEnabled !== undefined && !(await ingestEnabled())) {
+      return context.text("Ingest temporarily disabled", 503);
+    }
+    return next();
+  });
   app.post(
     "/api/ingest/run",
     createIngestRunHandler({ repository, ingestToken }),
@@ -52,18 +68,32 @@ export function createApp({
   return app;
 }
 
-export function startServer(port: number, hostname: string) {
-  const databaseUrl = Bun.env["DATABASE_URL"];
-  const ingestToken = Bun.env["TEST_ENGINE_INGEST_TOKEN"];
-  const repository: TestEngineRepository =
+export function startServer(
+  port: number,
+  hostname: string,
+  bootstrap?: Pick<
+    TestEngineBootstrap,
+    "DATABASE_URL" | "TEST_ENGINE_INGEST_TOKEN"
+  >,
+  ingestEnabled?: () => Promise<boolean>,
+) {
+  const databaseUrl = bootstrap?.DATABASE_URL ?? Bun.env["DATABASE_URL"];
+  const ingestToken =
+    bootstrap?.TEST_ENGINE_INGEST_TOKEN ?? Bun.env["TEST_ENGINE_INGEST_TOKEN"];
+  const prisma =
     databaseUrl !== undefined && databaseUrl.length > 0
-      ? new PrismaTestEngineRepository(createPrismaClient(databaseUrl))
-      : new InMemoryTestEngineRepository();
+      ? createPrismaClient(databaseUrl)
+      : undefined;
+  const repository: TestEngineRepository =
+    prisma === undefined
+      ? new InMemoryTestEngineRepository()
+      : new PrismaTestEngineRepository(prisma);
 
   const app = createApp({
     clientRoot: "./dist/client",
     repository,
     ingestToken,
+    ...(ingestEnabled === undefined ? {} : { ingestEnabled }),
   });
   const server = Bun.serve({
     port,
@@ -72,5 +102,13 @@ export function startServer(port: number, hostname: string) {
     fetch: app.fetch,
   });
   console.warn(`test-engine listening on :${String(server.port)}`);
-  return server;
+  return {
+    server,
+    close: async () => {
+      await server.stop(true);
+      if (prisma !== undefined) {
+        await prisma.$disconnect();
+      }
+    },
+  };
 }

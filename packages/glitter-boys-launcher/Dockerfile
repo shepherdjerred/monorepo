@@ -29,8 +29,10 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
     SCCACHE_DIR=/var/cache/sccache
 
 FROM rust-toolchain AS builder
-WORKDIR /src
-# The build context is this package (Bake target glitter-boys-launcher).
+WORKDIR /src/packages/glitter-boys-launcher
+# The build context is this package (Bake target glitter-boys-launcher), plus named context errors-rust.
+# hadolint ignore=DL3022
+COPY --from=errors-rust . /src/packages/errors-rust
 COPY . ./
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git,sharing=locked \
@@ -39,7 +41,7 @@ RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharin
     && sccache --show-stats
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
-COPY --from=builder /src/target/release/glitter-boys-service /usr/local/bin/glitter-boys-service
+COPY --from=builder /src/packages/glitter-boys-launcher/target/release/glitter-boys-service /usr/local/bin/glitter-boys-service
 COPY --from=builder /etc/ssl/certs/ /etc/ssl/certs/
 USER 1000:1000
 EXPOSE 8080 9091

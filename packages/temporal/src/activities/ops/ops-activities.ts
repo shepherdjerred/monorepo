@@ -1,5 +1,5 @@
 import { AlertmanagerClient } from "@shepherdjerred/ops-clients/alertmanager.ts";
-import { BugsinkClient } from "@shepherdjerred/ops-clients/bugsink.ts";
+import { ErrorsClient } from "@shepherdjerred/ops-clients/errors.ts";
 import { WoodpeckerClient } from "@shepherdjerred/ops-clients/woodpecker.ts";
 import {
   GitHubClient,
@@ -399,7 +399,7 @@ export const opsActivities = {
   async collectOpsBugsink(): Promise<OpsSourceResult> {
     return await timed("bugsink", (context) =>
       collectBugsink(
-        new BugsinkClient({
+        new ErrorsClient({
           baseUrl: requiredEnvironment("ERRORS_URL"),
         }),
         context,
@@ -414,10 +414,6 @@ export const opsActivities = {
         context,
       );
     });
-  },
-  /** Retained command name for histories recorded before ops-analytics-source. */
-  async collectOpsPosthog(): Promise<OpsSourceResult> {
-    return await opsActivities.collectOpsAnalytics();
   },
   async collectOpsProbes(): Promise<OpsSourceResult> {
     return await timed("probes", (context) =>

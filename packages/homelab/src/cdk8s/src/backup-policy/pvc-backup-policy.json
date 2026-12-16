@@ -126,12 +126,6 @@
     "reason": "Rebuildable decrypted mirror and HistoryIndex cache of the encrypted SeaweedFS Brim archive"
   },
   {
-    "namespace": "bugsink",
-    "name": "pgdata-bugsink-postgresql-0",
-    "backup": "enabled",
-    "reason": "Bugsink PostgreSQL database"
-  },
-  {
     "namespace": "woodpecker",
     "name": "pgdata-woodpecker-postgresql-0",
     "backup": "enabled",

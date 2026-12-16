@@ -426,6 +426,8 @@ test.each([
   "the-storm-seasonal-calendar",
   "the-storm-rwf-recording-archive",
   "artifacts-cleanup",
+  "hub-retention-purge",
+  "starlight-karma-recap",
 ])("%s starts paused until its new Workflow is deployed", (scheduleId) => {
   const schedule = findScheduleById(scheduleId);
   expect(schedule.initialPauseNote).toContain("100% candidate traffic");
@@ -696,6 +698,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // One bounded list-and-delete Activity on the infra queue.
   "runCiWorkspaceReaperWorkflow",
   "runTrackerAttachmentCleanup",
+  "runHubRetentionPurge",
+  "runStarlightKarmaRecap",
   // Chunked sweep Activities on the infra queue; no Workflow-level sleeps.
   "runSeaweedfsLifecycleEnforcer",
   // One bounded cleanup Activity per pass on the infra queue, at most ten

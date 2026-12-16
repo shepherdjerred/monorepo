@@ -7,7 +7,7 @@ describe("flag deployments", () => {
     const selectors = flagDeployments.map(
       (deployment) => `${deployment.catalog}/${deployment.stage}`,
     );
-    expect(flagDeployments).toHaveLength(20);
+    expect(flagDeployments).toHaveLength(26);
     expect(ids).toEqual([...ids].toSorted());
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(selectors).size).toBe(selectors.length);
@@ -21,13 +21,13 @@ describe("flag deployments", () => {
     expect(flagDeploymentForSelector("justin", "prod")?.id).toBe("justin/prod");
   });
 
-  test("only Scout and Karma have a second stage", () => {
+  test("Scout, Karma, and Storm have a second stage", () => {
     const beta = flagDeployments
       .filter((deployment) => deployment.stage === "beta")
       .map((deployment) => deployment.catalog)
       .toSorted();
-    expect(beta).toEqual(["scout", "starlight-karma-bot"]);
-    expect(flagDeploymentForSelector("storm", "beta")).toBeUndefined();
+    expect(beta).toEqual(["scout", "starlight-karma-bot", "storm"]);
+    expect(flagDeploymentForSelector("storm", "beta")?.id).toBe("storm/beta");
     expect(flagDeploymentForSelector("storm", "prod")?.id).toBe("storm/prod");
   });
 

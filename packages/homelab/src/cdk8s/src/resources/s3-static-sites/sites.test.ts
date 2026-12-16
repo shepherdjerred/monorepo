@@ -51,14 +51,18 @@ describe("Scout Storybook catalog site", () => {
     expect(csp).toContain("frame-src 'self'");
   });
 
-  test("permits only same-origin and first-party error reporting connections", () => {
+  test("permits only same-origin, first-party analytics, and error reporting connections", () => {
     const csp = catalog.responseHeaders?.["Content-Security-Policy"] ?? "";
     expect(
       csp
         .split("; ")
         .filter((directive) => directive.startsWith("connect-src ")),
-    ).toEqual(["connect-src 'self' https://logging.sjer.red"]);
+    ).toEqual([
+      "connect-src 'self' https://t.sjer.red https://logging.sjer.red",
+    ]);
     expect(csp.match(/https:\/\/[^; ]+/gu)).toEqual([
+      "https://t.sjer.red",
+      "https://t.sjer.red",
       "https://logging.sjer.red",
     ]);
   });

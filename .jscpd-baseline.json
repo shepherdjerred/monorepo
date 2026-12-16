@@ -1606,7 +1606,7 @@
     },
     "packages/scout-for-lol/packages/backend/src/observability/tracing.ts|packages/temporal/src/observability/tracing.ts": {
       "clones": 2,
-      "tokens": 202
+      "tokens": 178
     },
     "packages/starlight-karma-bot/scripts/smoke.ts|packages/tasknotes-server/scripts/smoke.ts": {
       "clones": 2,

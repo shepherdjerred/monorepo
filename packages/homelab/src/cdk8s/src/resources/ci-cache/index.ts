@@ -11,11 +11,16 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  errorsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -103,9 +108,11 @@ export function createCiCacheDeployment(chart: Chart) {
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue(String(CI_CACHE_PORT)),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://405c4ee6931441198ca0044e5fa076d8@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/43`,
-            ),
+            ...errorsEnv({
+              projectId: 43,
+              publicKey: "405c4ee6931441198ca0044e5fa076d8",
+            }),
+            ...otelEnv("ci-cache"),
             CI_CACHE_DATA_DIR: EnvValue.fromValue("/var/cache/ci-cache"),
             TURBO_TOKEN: EnvValue.fromSecretValue({
               secret: turboSecret,
@@ -152,13 +159,7 @@ export function createCiCacheDeployment(chart: Chart) {
             ports: [tcp(CI_CACHE_PORT)],
           },
         ],
-        egress: [
-          dnsEgressRule(),
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
-        ],
+        egress: [dnsEgressRule(), errorsEgress(), otlpEgress()],
       },
     ],
   });

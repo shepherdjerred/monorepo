@@ -32,7 +32,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/test-engine'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/test-engine packages/console-ui packages/ops-model ./
+COPY --parents tsconfig.base.json packages/test-engine packages/bugsink-config packages/config packages/feature-flags packages/console-ui packages/ops-model ./
 RUN cd packages/test-engine && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -47,6 +47,9 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/test-engine /app/packages/test-engine
+COPY --from=build --exclude=node_modules /app/packages/bugsink-config /app/packages/bugsink-config
+COPY --from=build --exclude=node_modules /app/packages/config /app/packages/config
+COPY --from=build --exclude=node_modules /app/packages/feature-flags /app/packages/feature-flags
 # prisma generate loads prisma.config.ts through tsconfig.json, which extends the repo base.
 COPY --parents tsconfig.base.json ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
