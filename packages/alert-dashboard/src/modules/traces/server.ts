@@ -74,14 +74,15 @@ async function searchTempoTraces(input: {
   store: LlmTraceArchiveStore;
   query: TracesSearchQuery;
   nowMs: number;
+  signal: AbortSignal;
 }): Promise<TracesSearchResponse> {
-  const { tempo, store, query, nowMs } = input;
+  const { tempo, store, query, nowMs, signal } = input;
   const fromMs = Math.max(0, nowMs - traceRangeDurationMs(query.range));
 
   const directId =
     query.q === undefined ? null : TraceIdTextSchema.safeParse(query.q);
   if (directId?.success === true) {
-    const otlp = await tempo.getTrace(directId.data);
+    const otlp = await tempo.getTrace(directId.data, signal);
     if (otlp === null) {
       return TracesSearchResponseSchema.parse({
         source: "tempo",
@@ -123,6 +124,7 @@ async function searchTempoTraces(input: {
     end,
     limit: query.limit,
     spss: 5,
+    signal,
   });
 
   const indexedById = store.summariesByTraceIds(
@@ -227,7 +229,13 @@ export function createTracesServerModule(
         }
         try {
           return context.json(
-            await searchTempoTraces({ tempo, store, query, nowMs }),
+            await searchTempoTraces({
+              tempo,
+              store,
+              query,
+              nowMs,
+              signal: context.req.raw.signal,
+            }),
           );
         } catch (error) {
           const mapped = upstreamErrorResponse(error, context);
@@ -247,7 +255,7 @@ export function createTracesServerModule(
 
         if (tempo !== null) {
           try {
-            const otlp = await tempo.getTrace(traceId);
+            const otlp = await tempo.getTrace(traceId, context.req.raw.signal);
             if (otlp !== null) {
               const hydratedEnvelopes = await hydrateOtlpEnvelopes(
                 otlp,

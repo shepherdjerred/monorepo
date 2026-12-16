@@ -1,3 +1,4 @@
+import { createTestQueryClient } from "@shepherdjerred/console-client/testing";
 import {
   THEMES,
   VIEWPORTS,
@@ -7,12 +8,16 @@ import {
   setViewport,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "@shepherdjerred/console-ui/styles/index.css";
 import "#styles/globals.css";
 
+import { TrackerHomeCard } from "#modules/tracker/client.tsx";
 import {
   createHubMountHarness,
   installHubJsdomGlobals,
@@ -274,5 +279,133 @@ describe("Hub Power-Up interactive workflows", () => {
         "AI-1698 · Fix event-exporter Loki port",
       );
     }, 10_000);
+  }, 20_000);
+
+  it("deduplicates repeated agent actors in TrackerHomeCard assignee dropdowns", async () => {
+    await setViewport(VIEWPORTS.desktop);
+    const realFetch = globalThis.fetch.bind(globalThis);
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      if (url.includes("/api/tracker/trpc/meta.bootstrap")) {
+        return Promise.resolve(
+          Response.json({
+            result: {
+              data: {
+                teams: [{ id: "t-ai", key: "AI", name: "AI" }],
+                states: [
+                  { id: "st-triage", name: "Triage", type: "triage" },
+                  { id: "st-backlog", name: "Backlog", type: "backlog" },
+                ],
+                labels: [],
+                projects: [],
+                actors: [
+                  {
+                    key: "antigravity:sess-1",
+                    name: "antigravity",
+                    kind: "agent",
+                    lastSeenAt: "2026-12-10T00:00:00Z",
+                  },
+                  {
+                    key: "antigravity:sess-2",
+                    name: "antigravity",
+                    kind: "agent",
+                    lastSeenAt: "2026-12-16T18:00:00Z",
+                  },
+                  {
+                    key: "antigravity:sess-3",
+                    name: "antigravity",
+                    kind: "agent",
+                    lastSeenAt: "2026-12-12T00:00:00Z",
+                  },
+                  {
+                    key: "codex:sess-a",
+                    name: "codex",
+                    kind: "agent",
+                    lastSeenAt: "2026-12-16T12:00:00Z",
+                  },
+                  {
+                    key: "codex:sess-b",
+                    name: "codex",
+                    kind: "agent",
+                    lastSeenAt: "2026-12-14T12:00:00Z",
+                  },
+                  {
+                    key: "human:jerred",
+                    name: "Jerred Shepherd",
+                    kind: "human",
+                  },
+                ],
+              },
+            },
+          }),
+        );
+      }
+      if (url.includes("/api/tracker/trpc/issues.triageQueue")) {
+        return Promise.resolve(
+          Response.json({
+            result: {
+              data: [
+                {
+                  identifier: "AI-1701",
+                  title: "Deduplicate assignee select options",
+                  revision: 2,
+                  priority: 2,
+                  state: { name: "Triage", type: "triage" },
+                  assignee: {
+                    key: "antigravity:sess-1",
+                    name: "antigravity",
+                    kind: "agent",
+                  },
+                  labels: [],
+                },
+              ],
+            },
+          }),
+        );
+      }
+      return realFetch(input, init);
+    });
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const queryClient = createTestQueryClient();
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <TrackerHomeCard />
+        </QueryClientProvider>,
+      );
+    });
+
+    try {
+      await vi.waitFor(() => {
+        const select = container.querySelector<HTMLSelectElement>(
+          'select[aria-label="Assignee for AI-1701"]',
+        );
+        expect(select).not.toBeNull();
+        const labels = [...(select?.options ?? [])].map(
+          (option) => option.textContent ?? "",
+        );
+        expect(labels).toEqual([
+          "Unassigned",
+          "Jerred Shepherd",
+          "antigravity",
+          "codex",
+        ]);
+        expect(select?.value).toBe("antigravity:sess-1");
+      }, 10_000);
+      await expectNoAxeViolations();
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
   }, 20_000);
 });

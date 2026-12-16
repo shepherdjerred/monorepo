@@ -46,7 +46,7 @@ const SearchQuerySchema = z.object({
   scope: z.enum(SEARCH_SCOPES).default("all"),
 });
 
-const SOURCE_TIMEOUT_MS = 800;
+const SOURCE_TIMEOUT_MS = 1200;
 
 export type FederatedSearchUpstreams = {
   readonly trackerInternalUrl?: string | undefined;
@@ -98,10 +98,6 @@ export type SearchRoutesOptions = {
   readonly now?: (() => string) | undefined;
 };
 
-function combineTimeout(parent: AbortSignal, timeoutMs: number): AbortSignal {
-  return AbortSignal.any([parent, AbortSignal.timeout(timeoutMs)]);
-}
-
 async function runSource(params: {
   readonly name: string;
   readonly parentSignal: AbortSignal;
@@ -111,10 +107,23 @@ async function runSource(params: {
     signal: AbortSignal,
   ) => Promise<readonly HubFederatedSearchItem[]>;
 }): Promise<readonly HubFederatedSearchItem[]> {
-  const signal = combineTimeout(params.parentSignal, params.timeoutMs);
+  const controller = new AbortController();
+  const abortFromParent = (): void => {
+    controller.abort(params.parentSignal.reason);
+  };
+  if (params.parentSignal.aborted) {
+    abortFromParent();
+  } else {
+    params.parentSignal.addEventListener("abort", abortFromParent, {
+      once: true,
+    });
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<{ readonly ok: false }>((resolve) => {
     timer = setTimeout(() => {
+      controller.abort(
+        new DOMException("Source search timed out", "TimeoutError"),
+      );
       resolve({ ok: false });
     }, params.timeoutMs);
   });
@@ -123,7 +132,7 @@ async function runSource(params: {
     | { readonly ok: false }
   > => {
     try {
-      return { ok: true, items: await params.load(signal) };
+      return { ok: true, items: await params.load(controller.signal) };
     } catch {
       return { ok: false };
     }
@@ -135,6 +144,7 @@ async function runSource(params: {
     return [];
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    params.parentSignal.removeEventListener("abort", abortFromParent);
   }
 }
 
@@ -371,28 +381,6 @@ export function registerSearchRoutes(
       tasks.push(Promise.resolve(searchCatalogServices(services, parsed.q)));
     }
 
-    if (include("alerts")) {
-      add("alerts", async () => {
-        const { items } = await options.service.listAlerts({
-          search: parsed.q,
-          scope: "all",
-          limit: PER_SOURCE_LIMIT,
-        });
-        return items.map((alert) => ({
-          id: `alert:${alert.id}`,
-          category:
-            alert.labels["category"] === "household" ? "House" : "Alerts",
-          label: alert.summary,
-          detail: `${alert.alertname} · ${alert.lifecycleState}`,
-          href: absoluteHref(
-            APP_HOSTS.hub,
-            `/alerts/${encodeURIComponent(alert.id)}`,
-          ),
-          icon: "bell-ring",
-        }));
-      });
-    }
-
     if (include("incidents")) {
       add("incidents", (signal) =>
         searchInternalIncidents(internalRequest, parsed.q, signal),
@@ -417,6 +405,38 @@ export function registerSearchRoutes(
       rawRequest: context.req.raw,
       add,
     });
+
+    // Dispatch local SQLite alert search after async network/internal sources
+    // are in flight so synchronous SQLite scans do not delay upstream socket
+    // dispatch or starve sibling deadlines.
+    if (include("alerts")) {
+      const deferToNetworkDispatch =
+        tasks.length > (include("services") ? 1 : 0);
+      add("alerts", async () => {
+        if (deferToNetworkDispatch) {
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, 0);
+          });
+        }
+        const { items } = await options.service.listAlerts({
+          search: parsed.q,
+          scope: "all",
+          limit: PER_SOURCE_LIMIT,
+        });
+        return items.map((alert) => ({
+          id: `alert:${alert.id}`,
+          category:
+            alert.labels["category"] === "household" ? "House" : "Alerts",
+          label: alert.summary,
+          detail: `${alert.alertname} · ${alert.lifecycleState}`,
+          href: absoluteHref(
+            APP_HOSTS.hub,
+            `/alerts/${encodeURIComponent(alert.id)}`,
+          ),
+          icon: "bell-ring",
+        }));
+      });
+    }
 
     const settled = await Promise.all(tasks);
     return context.json(

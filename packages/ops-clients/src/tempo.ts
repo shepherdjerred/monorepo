@@ -197,6 +197,7 @@ export class TempoClient {
     end: Date;
     limit: number;
     spss?: number | undefined;
+    signal?: AbortSignal | undefined;
   }): Promise<TraceSearch> {
     const url = new URL("/api/search", this.#baseUrl);
     url.searchParams.set("q", request.query);
@@ -214,7 +215,12 @@ export class TempoClient {
     }
     const body = await fetchJson(
       this.#fetch,
-      { upstream: "tempo", url, timeoutMs: 30_000 },
+      {
+        upstream: "tempo",
+        url,
+        timeoutMs: 30_000,
+        ...(request.signal === undefined ? {} : { signal: request.signal }),
+      },
       TempoSearchResponseSchema,
     );
     return {
@@ -223,14 +229,19 @@ export class TempoClient {
     };
   }
 
-  async getTrace(traceId: string): Promise<OtlpTrace | null> {
+  async getTrace(
+    traceId: string,
+    signal?: AbortSignal,
+  ): Promise<OtlpTrace | null> {
     const url = new URL(
       `/api/traces/${encodeURIComponent(traceId)}`,
       this.#baseUrl,
     );
+    const timeout = AbortSignal.timeout(30_000);
     const response = await this.#fetch(url, {
       headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
+      signal:
+        signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
     });
     if (response.status === 404) {
       await response.body?.cancel();

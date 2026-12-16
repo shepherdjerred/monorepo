@@ -267,6 +267,10 @@ export function createAlertDashboardDeployment(
             TRACKER_INTERNAL_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
             ERRORS_INTERNAL_URL: EnvValue.fromValue(ERRORS_ADMIN_ENDPOINT.url),
             DELIVERY_INTERNAL_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
+            DELIVERY_READ_TOKEN: EnvValue.fromSecretValue({
+              secret,
+              key: "DELIVERY_READ_TOKEN",
+            }),
             ...seaweedfsS3.bucketEnv(
               "LLM_ARCHIVE_S3_BUCKET",
               "alert-dashboard",

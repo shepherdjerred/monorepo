@@ -12,6 +12,7 @@ import {
   dnsEgressRule,
   grafanaImageRendererPeer,
   grafanaPeer,
+  homeAssistantEgressRule,
   kubernetesApiEgressRule,
   lokiGatewayEgress,
   lokiSingleBinaryPeer,
@@ -23,6 +24,7 @@ import {
   prometheusServerPeer,
   publicAddressPeer,
   pyroscopePeer,
+  scryptedEgressRule,
   tailscaleIngressRule,
   tcp,
   tempoPeer,
@@ -319,7 +321,8 @@ export function createPrometheusNetworkPolicies(chart: Chart): void {
   });
 
   // blackbox-exporter: accepts probe requests from Prometheus on 9115 and
-  // probes registered in-cluster backend Services plus public external sites.
+  // probes registered in-cluster backend Services (including hostNetwork
+  // workloads on torvalds) plus public external sites.
   new KubeNetworkPolicy(chart, "blackbox-exporter-netpol", {
     metadata: { name: "blackbox-exporter-netpol", namespace: "prometheus" },
     spec: {
@@ -329,6 +332,8 @@ export function createPrometheusNetworkPolicies(chart: Chart): void {
       egress: [
         dnsEgressRule(),
         { to: [{ namespaceSelector: {} }] },
+        homeAssistantEgressRule(),
+        scryptedEgressRule(),
         { to: [publicAddressPeer()], ports: [tcp(443), tcp(80)] },
       ],
     },

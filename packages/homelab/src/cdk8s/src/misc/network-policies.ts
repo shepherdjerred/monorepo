@@ -437,6 +437,20 @@ export function homeAssistantEgressRule() {
 }
 
 /**
+ * Scrypted, as a pod's connection to `scrypted.home` looks after DNAT.
+ *
+ * `scrypted` runs with `hostNetwork: true` on the production node, so its
+ * Service Endpoints advertise `PROD_NODE_INTERNAL_IP:11080` rather than a pod
+ * network IP selectable by `nsPeer("home")`.
+ */
+export function scryptedEgressRule() {
+  return {
+    to: [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
+    ports: [tcp(11_080)],
+  };
+}
+
+/**
  * Metrics scraped by the Prometheus server from explicitly named workload
  * ports, selected by its pod labels so sibling pods in `prometheus` are not
  * admitted.
