@@ -48,8 +48,7 @@ function selectionValidationValues(name: string) {
     name === "temporal-workers" ||
     name === "scout-beta" ||
     name === "scout-prod";
-  if (name === "delivery" || name === "arcade")
-    return { delivery: { image: image(name) } };
+  if (name === "delivery") return { delivery: { image: image(name) } };
   if (name === "delivery-control-plane")
     return {
       delivery: {

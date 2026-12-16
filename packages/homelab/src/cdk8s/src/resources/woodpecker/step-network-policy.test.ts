@@ -314,10 +314,19 @@ describe("CI step pod network boundary", () => {
     expect(rules[0]?.to?.[0]?.ipBlock).toBeUndefined();
   });
 
-  it("allows outbound HTTPS", () => {
+  it("allows outbound HTTPS to public addresses and tailnet services", () => {
     const rules = egressTo(stepPolicy(), 443);
-    expect(rules).toHaveLength(1);
-    expect(rules[0]?.to?.[0]?.ipBlock?.cidr).toBe("0.0.0.0/0");
+    expect(rules).toHaveLength(2);
+    expect(rules[0]?.to?.[0]?.ipBlock).toEqual({
+      cidr: "0.0.0.0/0",
+      except: [
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "100.64.0.0/10",
+      ],
+    });
+    expect(rules[1]?.to?.[0]?.ipBlock).toEqual({ cidr: "100.64.0.0/10" });
   });
 
   /**

@@ -13,7 +13,6 @@ import type * as ArgoClient from "#lib/delivery/argo-client.ts";
 import type * as Argocd from "#activities/delivery/argocd.ts";
 import type * as Stages from "./stages.ts";
 import {
-  MEDIA_INGRESS_PRUNE_FLAG,
   MEDIA_INGRESS_PRUNE_INFO,
   mediaIngressSourceHash,
   type MediaIngressPruning,
@@ -25,11 +24,7 @@ const calls = vi.hoisted(() => {
   const updates: unknown[] = [];
   const stages: { key: string; status: string; receipt: unknown }[] = [];
   const argoResponses = new Map<string, unknown[]>();
-  const hubReleases: unknown[] = [];
-  const serviceProbesReleases: unknown[] = [];
-  const clusterObservabilityReleases: unknown[] = [];
-  const credentialDecision: { credentialPrune: boolean | MediaIngressPruning } =
-    { credentialPrune: false };
+  const statelessPruneReleases: unknown[] = [];
   return {
     events,
     reads,
@@ -37,14 +32,8 @@ const calls = vi.hoisted(() => {
     stages,
     argoResponses,
     prune: false,
-    ...credentialDecision,
-    credentialFailure: false,
-    hubPrune: false,
-    hubReleases,
-    serviceProbesPrune: false,
-    serviceProbesReleases,
-    clusterObservabilityPrune: false,
-    clusterObservabilityReleases,
+    pruneFailure: false,
+    statelessPruneReleases,
     lapsed: false,
     refuse: false,
     failSync: "",
@@ -155,34 +144,13 @@ vi.mock("./forum-bundle.ts", () => ({
     calls.events.push("baseline-check");
     return Promise.resolve();
   },
-  forumSyncPrune: () => Promise.resolve(calls.prune),
 }));
-vi.mock("#lib/delivery/credential-prune.ts", () => ({
-  credentialSyncPrunes: () => {
-    if (calls.credentialFailure)
-      throw new Error("Credential retirement proof failed");
-    return Promise.resolve(calls.credentialPrune);
-  },
-}));
-
-vi.mock("#lib/delivery/alert-dashboard/prune.ts", () => ({
-  alertDashboardSyncPrunes: (release: unknown) => {
-    calls.hubReleases.push(release);
-    return Promise.resolve(calls.hubPrune);
-  },
-}));
-
-vi.mock("#lib/delivery/service-probes/prune.ts", () => ({
-  serviceProbesSyncPrunes: (release: unknown) => {
-    calls.serviceProbesReleases.push(release);
-    return Promise.resolve(calls.serviceProbesPrune);
-  },
-}));
-
-vi.mock("#lib/delivery/cluster-observability/prune.ts", () => ({
-  clusterObservabilitySyncPrunes: (release: unknown) => {
-    calls.clusterObservabilityReleases.push(release);
-    return Promise.resolve(calls.clusterObservabilityPrune);
+vi.mock("#lib/delivery/stateless-prune.ts", () => ({
+  statelessObjectSyncPrunes: (release: unknown) => {
+    calls.statelessPruneReleases.push(release);
+    if (calls.pruneFailure)
+      return Promise.reject(new Error("Stateless prune guard failed"));
+    return Promise.resolve(calls.prune);
   },
 }));
 
@@ -213,14 +181,8 @@ afterEach(() => {
   calls.events = [];
   calls.reads = [];
   calls.prune = false;
-  calls.credentialPrune = false;
-  calls.credentialFailure = false;
-  calls.hubPrune = false;
-  calls.hubReleases = [];
-  calls.serviceProbesPrune = false;
-  calls.serviceProbesReleases = [];
-  calls.clusterObservabilityPrune = false;
-  calls.clusterObservabilityReleases = [];
+  calls.pruneFailure = false;
+  calls.statelessPruneReleases = [];
   calls.argoResponses.clear();
   calls.lapsed = false;
   calls.updates = [];
@@ -568,16 +530,16 @@ function mediaRetirementFixture() {
 }
 
 describe("Media ingress retirement", () => {
-  test("passes the reviewed candidates to guarded sync and verifies actual absence", async () => {
+  test("passes --prune when the generalized stateless guard approves retired Ingresses and verifies actual absence", async () => {
     const f = mediaRetirementFixture();
-    calls.credentialPrune = f.proof;
+    calls.prune = true;
     calls.reads = [f.before, f.after];
     calls.argoResponses.set("media?refresh=hard", [f.after]);
     calls.argoResponses.set("media/managed-resources", [{ items: [] }]);
     await sync(f.current, f.recipe, "step-sync");
     expect(
       calls.events.find((event) => event.startsWith("sync-managed")),
-    ).toContain(`${MEDIA_INGRESS_PRUNE_FLAG} ${JSON.stringify(f.proof)}`);
+    ).toContain("--prune");
     expect(calls.events.slice(-3)).toEqual([
       "media?refresh=hard",
       "media/managed-resources",
@@ -705,9 +667,9 @@ describe("Kubernetes steps of a forum release", () => {
     expect(intent).toBeLessThan(effect);
   });
 
-  test("the credential guard authorizes pruning through the owned sync", async () => {
+  test("the generalized stateless prune guard receives the rendered release and authorizes pruning", async () => {
     const { current, recipe } = fixture();
-    calls.credentialPrune = true;
+    calls.prune = true;
     calls.reads = [application(false), application(true)];
     await sync(current, recipe, "step-sync");
     expect(
@@ -716,17 +678,7 @@ describe("Kubernetes steps of a forum release", () => {
     expect(calls.events.indexOf("step-sync running")).toBeLessThan(
       calls.events.findIndex((event) => event.startsWith("sync-managed")),
     );
-  });
-
-  test("the Hub route guard authorizes pruning for the rendered release", async () => {
-    const { current, recipe } = fixture();
-    calls.hubPrune = true;
-    calls.reads = [application(false), application(true)];
-    await sync(current, recipe, "step-sync");
-    expect(
-      calls.events.find((event) => event.startsWith("sync-managed")),
-    ).toContain("--prune");
-    expect(calls.hubReleases).toEqual([
+    expect(calls.statelessPruneReleases).toEqual([
       expect.objectContaining({
         application: "storm-forum",
         chart: "storm-forum",
@@ -737,48 +689,12 @@ describe("Kubernetes steps of a forum release", () => {
     ]);
   });
 
-  test("the Hub route guard is not consulted once another guard prunes", async () => {
+  test("failed pre-sync guard proof prevents the native sync", async () => {
     const { current, recipe } = fixture();
-    calls.credentialPrune = true;
-    calls.reads = [application(false), application(true)];
-    await sync(current, recipe, "step-sync");
-    expect(calls.hubReleases).toEqual([]);
-    expect(calls.serviceProbesReleases).toEqual([]);
-  });
-
-  test("the service-probes guard authorizes pruning for the rendered release", async () => {
-    const { current, recipe } = fixture();
-    calls.serviceProbesPrune = true;
-    calls.reads = [application(false), application(true)];
-    await sync(current, recipe, "step-sync");
-    expect(
-      calls.events.find((event) => event.startsWith("sync-managed")),
-    ).toContain("--prune");
-    expect(calls.serviceProbesReleases).toEqual([
-      expect.objectContaining({
-        application: "storm-forum",
-        chart: "storm-forum",
-        namespace: "storm-forum",
-        environmentId: "storm-forum/prod",
-        revision: "1.0.1",
-      }),
-    ]);
-  });
-
-  test("the service-probes guard is not consulted once Hub prunes", async () => {
-    const { current, recipe } = fixture();
-    calls.hubPrune = true;
-    calls.reads = [application(false), application(true)];
-    await sync(current, recipe, "step-sync");
-    expect(calls.serviceProbesReleases).toEqual([]);
-  });
-
-  test("failed credential proof prevents the native sync", async () => {
-    const { current, recipe } = fixture();
-    calls.credentialFailure = true;
+    calls.pruneFailure = true;
     calls.reads = [application(false)];
     await expect(sync(current, recipe, "step-sync")).rejects.toThrow(
-      "Credential retirement proof failed",
+      "Stateless prune guard failed",
     );
     // No synced history: the step cannot prove what apply-safety replaced,
     // so the stage stays running for recovery (D5).
@@ -1073,7 +989,7 @@ function refusedApplication(requestId: string) {
 describe("a pre-sync guard refusal (AI-884)", () => {
   test("a guard refusal before any operation undoes the written body and settles the stage failed (AI-884)", async () => {
     const { current, recipe } = fixture();
-    calls.credentialFailure = true;
+    calls.pruneFailure = true;
     calls.reads = [refusedApplication("prior-request")];
     const failure = await sync(current, recipe, "step-sync").catch(
       (error: unknown) => error,
@@ -1099,12 +1015,12 @@ describe("a pre-sync guard refusal (AI-884)", () => {
 
   test("a guard refusal stays recovery-required while an operation is pending", async () => {
     const { current, recipe } = fixture();
-    calls.credentialFailure = true;
+    calls.pruneFailure = true;
     calls.reads = [
       { ...refusedApplication("prior-request"), operation: { sync: {} } },
     ];
     await expect(sync(current, recipe, "step-sync")).rejects.toThrow(
-      "Credential retirement proof failed",
+      "Stateless prune guard failed",
     );
     expect(calls.updates).toEqual([]);
     expect(calls.stages.map(({ status }) => status)).toEqual(["running"]);
@@ -1112,11 +1028,11 @@ describe("a pre-sync guard refusal (AI-884)", () => {
 
   test("a guard refusal stays recovery-required when undoing the body fails", async () => {
     const { current, recipe } = fixture();
-    calls.credentialFailure = true;
+    calls.pruneFailure = true;
     calls.failUpdate = true;
     calls.reads = [refusedApplication("prior-request")];
     await expect(sync(current, recipe, "step-sync")).rejects.toThrow(
-      "Credential retirement proof failed",
+      "Stateless prune guard failed",
     );
     expect(calls.stages.map(({ status }) => status)).toEqual(["running"]);
   });
@@ -1238,27 +1154,6 @@ describe("Scout child sync timeout floor (AI-658)", () => {
         "Timeout: sync operation for scout-prod did not complete within 2700s",
     });
     expect(calls.stages.map(({ status }) => status)).toEqual(["running"]);
-  });
-});
-
-describe("cluster-observability prune guard (AI-908)", () => {
-  test("the cluster-observability guard authorizes pruning when earlier guards do not", async () => {
-    const { current, recipe } = fixture();
-    calls.clusterObservabilityPrune = true;
-    calls.reads = [application(false), application(true)];
-    await sync(current, recipe, "step-sync");
-    expect(
-      calls.events.find((event) => event.startsWith("sync-managed")),
-    ).toContain("--prune");
-    expect(calls.clusterObservabilityReleases).toEqual([
-      expect.objectContaining({
-        application: "storm-forum",
-        chart: "storm-forum",
-        namespace: "storm-forum",
-        environmentId: "storm-forum/prod",
-        revision: "1.0.1",
-      }),
-    ]);
   });
 });
 

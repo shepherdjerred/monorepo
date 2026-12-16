@@ -23,12 +23,28 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import {
   blackboxExporterPeer,
   nsPeer,
-  prometheusServerPeer,
+  prometheusIngressRule,
   tcp,
   tailscaleIngressRule,
   cloudflareTunnelIngressRule,
   intraNamespaceRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+
+/**
+ * Legacy media web/API ports exposed via Tailscale Ingress (and probed by
+ * blackbox-exporter): Bazarr (6767), Tautulli (8181), Plex (32400), Radarr
+ * (7878), Seerr (5055), qBittorrent/Streambot Web (8080), Sonarr (8989),
+ * Prowlarr (9696), Maintainerr (6246).
+ */
+const MEDIA_TAILSCALE_PORTS = [
+  6767, 8181, 32_400, 7878, 5055, 8080, 8989, 9696, 6246,
+] as const;
+
+/** Public media endpoints routed through Cloudflare Tunnel (Plex, Seerr, Streambot Web). */
+const MEDIA_CLOUDFLARE_PORTS = [32_400, 5055, 8080] as const;
+
+/** Prometheus exporter / metrics ports in the legacy media namespace (Plex, qBittorrent, Streambot). */
+const MEDIA_METRICS_PORTS = [9000, 17_871, 9466] as const;
 
 export async function createMediaChart(app: App, applicationImage?: string) {
   const mediaImage = mediaImageReference(applicationImage);
@@ -125,16 +141,19 @@ export async function createMediaChart(app: App, applicationImage?: string) {
       },
       policyTypes: ["Ingress"],
       ingress: [
-        // Allow from Tailscale (private access)
-        tailscaleIngressRule(),
+        // Allow from Tailscale (private access) on published media UI/API ports
+        tailscaleIngressRule(MEDIA_TAILSCALE_PORTS),
         // Allow from Cloudflare tunnel (public access for Plex, Seerr, Streambot)
-        cloudflareTunnelIngressRule(),
+        cloudflareTunnelIngressRule(MEDIA_CLOUDFLARE_PORTS),
         // Allow all intra-namespace communication
         // Media services are highly interconnected: sonarr<->radarr<->prowlarr<->qbittorrent<->bazarr<->plex<->seerr<->maintainerr
         intraNamespaceRule(),
-        // Allow Prometheus scraping and blackbox probes from monitoring namespace
+        // Allow Prometheus scraping on explicit exporter/metrics ports
+        prometheusIngressRule(MEDIA_METRICS_PORTS),
+        // Allow blackbox-exporter in-cluster probes on published UI/API ports
         {
-          from: [prometheusServerPeer(), blackboxExporterPeer()],
+          from: [blackboxExporterPeer()],
+          ports: MEDIA_TAILSCALE_PORTS.map((port) => tcp(port)),
         },
         {
           // Kometa runs in the Woodpecker-owned Temporal maintenance worker and

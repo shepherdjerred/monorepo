@@ -242,7 +242,7 @@ function observe(
   const image = detail.versionSet.components["image:arcade"];
   if (image === undefined)
     throw new Error("Real Arcade image component missing");
-  expect(selection.parameters["delivery.image"]).toBe(
+  expect(selection.parameters["delivery.images.arcade"]).toBe(
     `${image.uri}@${image.digest}`,
   );
   expect(selection.parameters["image.ref"]).toBeUndefined();

@@ -12,9 +12,6 @@ import type {
   EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
-import { MEDIA_INGRESS_PRUNE_FLAG } from "homelab/scripts/argocd/argocd-media-ingress-prunes.ts";
-import { livemapSyncPrunes } from "#lib/delivery/livemap/prune.ts";
-import { renderedRelease } from "#lib/delivery/retired-route-prune.ts";
 import { childSyncTimeoutSeconds } from "homelab/scripts/argocd/argocd-child-sync-timeout.ts";
 import { CHILD_SYNC_TIMEOUT_FLOORS } from "homelab/scripts/argocd/argocd.ts";
 import {
@@ -429,15 +426,10 @@ async function syncOwned(
   // deployment under a live lease (D7), which a read cannot prove.
   await recordStage(current, key, "running", { operationId: requestId });
   if (!before.requested) {
-    let prune: Awaited<ReturnType<typeof syncPruneDecision>>;
+    let prune: boolean;
     try {
-      const livemapRetirementRequested = await livemapSyncPrunes(
-        renderedRelease(rendered),
-        argoRequest,
-      );
       prune = await syncPruneDecision(current, recipe, rendered, {
         application: raw,
-        livemapRetirementRequested,
       });
     } catch (error) {
       return await settleRefusedSyncGuard(
@@ -453,10 +445,7 @@ async function syncOwned(
         rendered.revision,
         "--request-id",
         requestId,
-        ...(prune === false ? [] : ["--prune"]),
-        ...(typeof prune === "boolean"
-          ? []
-          : [MEDIA_INGRESS_PRUNE_FLAG, JSON.stringify(prune)]),
+        ...(prune ? ["--prune"] : []),
         "--timeout",
         childSyncTimeoutSeconds(
           rendered.name,

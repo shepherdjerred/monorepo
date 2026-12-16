@@ -5,6 +5,7 @@ import {
   externalHttpsEgressRule,
   kubernetesApiEgressRule,
   nsPeer,
+  tailnetHttpsEgressRule,
   tcp,
   flagsEgress,
   blackboxProbeIngressRule,
@@ -107,6 +108,7 @@ export function createDeliveryNetworkPolicy(
       egress: [
         dnsEgressRule(),
         externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
         kubernetesApiEgressRule(),
         database.egress,
         flagsEgress(),

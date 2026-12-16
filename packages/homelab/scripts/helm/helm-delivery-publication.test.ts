@@ -347,12 +347,18 @@ test("producer validation supplies required selections outside packaged chart de
       },
     });
   expect(chartValidationValues("not-a-chart")).toBeUndefined();
-  for (const name of ["arcade", "delivery"])
-    expect(chartValidationValues(name)).toMatchObject({
-      delivery: {
-        image: `docker.io/shepherdjerred/${name}@sha256:${"f".repeat(64)}`,
+  expect(chartValidationValues("delivery")).toMatchObject({
+    delivery: {
+      image: `docker.io/shepherdjerred/delivery@sha256:${"f".repeat(64)}`,
+    },
+  });
+  expect(chartValidationValues("arcade")).toMatchObject({
+    delivery: {
+      images: {
+        arcade: `docker.io/shepherdjerred/arcade@sha256:${"f".repeat(64)}`,
       },
-    });
+    },
+  });
   for (const name of ["temporal-workers", "scout-beta", "scout-prod"])
     expect(chartValidationValues(name)).toMatchObject({
       delivery: {

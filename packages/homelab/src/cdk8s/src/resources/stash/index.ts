@@ -121,7 +121,7 @@ export function createStashDeployment(chart: Chart) {
   deployment.addInitContainer(
     withCommonProps({
       name: "configure-auth",
-      image: `library/busybox:${versions["library/busybox"]}`,
+      image: `docker.io/library/busybox:${versions["library/busybox"]}`,
       command: ["/bin/sh", "-c"],
       args: [STASH_AUTH_INIT_SCRIPT],
       envVariables: {

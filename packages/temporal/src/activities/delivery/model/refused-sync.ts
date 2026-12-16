@@ -15,16 +15,10 @@ import {
 import type { RenderedApplication } from "#lib/delivery/model/application.ts";
 import type { KubernetesApplicationRecipe } from "#lib/delivery/model/recipe.ts";
 import { argoRequest } from "#activities/delivery/argocd.ts";
-import { credentialSyncPrunes } from "#lib/delivery/credential-prune.ts";
-import { workerSyncPrunes } from "#lib/delivery/workers/worker-prune.ts";
-import { alertDashboardSyncPrunes } from "#lib/delivery/alert-dashboard/prune.ts";
-import { serviceProbesSyncPrunes } from "#lib/delivery/service-probes/prune.ts";
-import { clusterObservabilitySyncPrunes } from "#lib/delivery/cluster-observability/prune.ts";
 import { renderedRelease } from "#lib/delivery/retired-route-prune.ts";
-import { enforcementStagingSyncPrunes } from "#lib/delivery/network-policy/enforcement-staging-sync-prune.ts";
+import { statelessObjectSyncPrunes } from "#lib/delivery/stateless-prune.ts";
 import { recordStage } from "./stages.ts";
 import { minecraftSyncFence } from "./minecraft-upgrade.ts";
-import { forumSyncPrune } from "./forum-bundle.ts";
 
 /** The Delivery API caps an evidence summary at 4000 chars. */
 export const EVIDENCE_SUMMARY_LIMIT = 4000;
@@ -88,8 +82,8 @@ export async function restoreWrittenBody(
 
 /**
  * The sync step's pre-sync guards: fences that refuse an unsafe sync and the
- * prune decisions that keep it to the resources a release may remove. Every
- * one only reads; none submits an Argo operation.
+ * generalized stateless-object prune proof (AI-855). Every check only reads;
+ * none submits an Argo operation.
  */
 export async function syncPruneDecision(
   current: DeploymentDetail,
@@ -97,9 +91,8 @@ export async function syncPruneDecision(
   rendered: RenderedApplication,
   options: {
     application: unknown;
-    livemapRetirementRequested?: boolean;
   },
-) {
+): Promise<boolean> {
   // Every prune guard below reads Argo's comparison; a failed one proves
   // nothing. `application` is the sync step's own read, taken after
   // apply-safety hard-refreshed the written body, so it describes this
@@ -107,29 +100,13 @@ export async function syncPruneDecision(
   assertComparedApplication(rendered.name, options.application);
   // A preserved world switches images only with fresh preservation proof.
   minecraftSyncFence(current, recipe);
-  // A forum release replaces the prior release's terminal migration Job;
-  // Hub's release removes its retired alerts and ops Ingresses; service-probes
-  // removes retired Probe CRs; a worker release removes the hosts earlier
-  // retirements scaled to zero; any release removes a retired, inert
-  // enforcement-staging NetworkPolicy when it is the only obsolete resource.
-  const applicationPrune = (await forumSyncPrune(current, recipe, argoRequest))
-    ? true
-    : await credentialSyncPrunes(
-        {
-          ...rendered,
-          namespace: rendered.body.spec.destination.namespace,
-        },
-        argoRequest,
-      );
-  if (applicationPrune !== false) return applicationPrune;
-  const release = renderedRelease(rendered);
-  return (
-    (await alertDashboardSyncPrunes(release, argoRequest)) ||
-    (await serviceProbesSyncPrunes(release, argoRequest)) ||
-    (await clusterObservabilitySyncPrunes(release, argoRequest)) ||
-    options.livemapRetirementRequested === true ||
-    (await workerSyncPrunes(current, rendered, argoRequest)) ||
-    (await enforcementStagingSyncPrunes(release, argoRequest))
+  // Generalized fail-closed stateless-object prune proof (AI-855): prunes
+  // only when every obsolete object is in the explicit stateless GVK allowlist
+  // (or a zero-replica Deployment / terminal Job), absent from the rendered
+  // target chart revision, and owned by this Application.
+  return await statelessObjectSyncPrunes(
+    renderedRelease(rendered),
+    argoRequest,
   );
 }
 

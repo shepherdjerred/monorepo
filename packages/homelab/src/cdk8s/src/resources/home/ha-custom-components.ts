@@ -309,7 +309,7 @@ export async function createHaCustomComponentInitContainer(
 ): Promise<ContainerProps> {
   return {
     name: containerNameFor(spec),
-    image: `docker.io/alpine:${versions["library/alpine"]}`,
+    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
     command: ["/bin/sh"],
     args: ["-c", await buildHaCustomComponentInstallScript(spec)],
     securityContext: {
@@ -395,7 +395,7 @@ export function createPruneStaleComponentsInitContainer(
 ): ContainerProps {
   return {
     name: "prune-stale-ha-components",
-    image: `docker.io/alpine:${versions["library/alpine"]}`,
+    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
     command: ["/bin/sh"],
     args: ["-c", buildPruneScript(specs)],
     securityContext: {

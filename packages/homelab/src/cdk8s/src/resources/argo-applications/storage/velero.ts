@@ -315,9 +315,7 @@ export function createVeleroApp(chart: Chart) {
     kubectl: {
       image: {
         repository: "bitnamilegacy/kubectl",
-        tag:
-          versions["bitnamilegacy/kubectl"].split("@")[0] ??
-          versions["bitnamilegacy/kubectl"],
+        tag: versions["bitnamilegacy/kubectl"],
       },
     },
     podSecurityContext: { fsGroup: 65_532 },

@@ -12,6 +12,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
 import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import {
   getMinecraftLiveMapPort,
@@ -295,7 +296,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
     // The chart sets no command or args, so the image's storm-entrypoint runs.
     image: {
-      repository: "docker.io/shepherdjerred/the-storm-server",
+      repository: firstPartyImageRepository("the-storm-server"),
       pullSecret: "dockerhub-pull-minecraft-tsmc",
       // Delivery preserves its frozen image.tag parameter on the live source.
     },

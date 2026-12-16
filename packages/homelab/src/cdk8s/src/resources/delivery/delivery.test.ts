@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createAppsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/apps.ts";
 import { assertDeliveryRootPreservesSelection } from "@shepherdjerred/homelab/scripts/argocd/argocd-delivery.ts";
 import { createArcadeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/games/arcade.ts";
+import { applyOrdinaryDeliveryImageBindings } from "@shepherdjerred/homelab/cdk8s/src/ordinary-delivery-image-bindings.ts";
 import { createDeliveryJobs } from "./jobs.ts";
 import { createDeliveryWorker } from "./worker.ts";
 import { renderedClaims } from "@shepherdjerred/homelab/cdk8s/src/testing/claim-manifest-schema.ts";
@@ -81,12 +82,13 @@ it("root applies preserve delegated fields and the pilot image has an explicit H
   ).not.toThrow();
   const app = new App();
   createArcadeChart(app);
+  applyOrdinaryDeliveryImageBindings(app);
   const chart = app.node.findChild("arcade");
   if (!(chart instanceof Chart)) throw new TypeError("Arcade chart is missing");
   const resources = JSON.stringify(chart.toJson());
   expect(resources).toContain(
     JSON.stringify(
-      '{{ required `Delivery requires image` (get (.Values.delivery | default dict) "image") }}',
+      '{{ required `Delivery requires image:arcade` (get (get (.Values.delivery | default dict) "images" | default dict) "arcade") }}',
     ),
   );
 });

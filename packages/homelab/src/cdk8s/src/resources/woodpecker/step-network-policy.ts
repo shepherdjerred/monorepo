@@ -4,6 +4,7 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   nsPeer,
+  tailnetHttpsEgressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
@@ -101,12 +102,10 @@ export function createWoodpeckerStepNetworkPolicy(chart: Chart) {
           ports: [tcp(BUILDKITD_PORT)],
         },
         // Everything else a step reaches is HTTPS: github.com and its API,
-        // ghcr.io, registry.npmjs.org, the published sites, and SeaweedFS S3
-        // — which is reached over the tailnet rather than by cluster DNS.
-        // A CIDR allowlist is not an option: GitHub's and npm's ranges
-        // change, and a rotted list would fail builds once the boundary is
-        // enforced while narrowing nothing before then.
+        // ghcr.io, registry.npmjs.org, the published sites, plus tailnet-only
+        // build services (ci-cache, charts, tests, seaweedfs-s3).
         externalHttpsEgressRule(),
+        tailnetHttpsEgressRule(),
       ],
     },
   });

@@ -1,6 +1,5 @@
 import type { Chart } from "cdk8s";
 import {
-  Deployment,
   DeploymentStrategy,
   EnvValue,
   Secret,
@@ -9,10 +8,7 @@ import {
 } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import {
-  setRevisionHistoryLimit,
-  withCommonProps,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { authenticatedGatewayContainerDefaults } from "@shepherdjerred/homelab/cdk8s/src/misc/authenticated-gateway-container.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -73,48 +69,54 @@ ${renderHeaderBlock(undefined)}
  * Cloudflare tunnel binding or public DNS.
  */
 export function createPrivateShareSite(chart: Chart) {
-  const deployment = new Deployment(chart, "s3-static-sites-private", {
-    replicas: 1,
-    strategy: DeploymentStrategy.rollingUpdate(),
-    metadata: { name: "s3-static-sites-private" },
-    podMetadata: { labels: { ...PRIVATE_SHARE_APP_LABELS } },
+  const worker = new FirstPartyWorker(chart, "s3-static-sites-private-worker", {
+    name: "s3-static-sites-private",
+    deployment: {
+      strategy: DeploymentStrategy.rollingUpdate(),
+      metadata: { name: "s3-static-sites-private" },
+      podMetadata: { labels: { ...PRIVATE_SHARE_APP_LABELS } },
+    },
+    containers: () => {
+      const tmpVolume = Volume.fromEmptyDir(
+        chart,
+        "s3-static-sites-private-tmp",
+        "gateway-tmp",
+      );
+      const credentials = Secret.fromSecretName(
+        chart,
+        "s3-static-sites-private-credentials",
+        S3_CREDENTIALS_SECRET_NAME,
+      );
+      return {
+        main: {
+          name: "caddy",
+          image: firstPartyImageRecipe("caddy-s3proxy"),
+          command: ["/bin/sh", "-c"],
+          args: [
+            'printf "%s" "$CADDY_CONFIG" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile',
+          ],
+          ports: [{ name: "http", number: PRIVATE_SHARE_PORT }],
+          envVariables: {
+            CADDY_CONFIG: EnvValue.fromValue(privateShareCaddyfile()),
+            // The literal bucket name: the platform model's consumer rule reads
+            // this variable, and the Caddyfile reads it as `{$S3_BUCKET}`.
+            ...seaweedfsS3.bucketEnv("S3_BUCKET", "s3-static-sites"),
+            S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
+            S3_REGION: EnvValue.fromValue(seaweedfsS3.region),
+            ...seaweedfsS3.credentialsEnv(credentials),
+          },
+          volumeMounts: [{ path: "/tmp", volume: tmpVolume }],
+          ...authenticatedGatewayContainerDefaults(),
+          ...httpProbes(PRIVATE_SHARE_PORT, {
+            live: "/health",
+            ready: "/health",
+          }),
+        },
+      };
+    },
+    policies: [],
   });
-
-  const tmpVolume = Volume.fromEmptyDir(
-    chart,
-    "s3-static-sites-private-tmp",
-    "gateway-tmp",
-  );
-  const credentials = Secret.fromSecretName(
-    chart,
-    "s3-static-sites-private-credentials",
-    S3_CREDENTIALS_SECRET_NAME,
-  );
-
-  deployment.addContainer(
-    withCommonProps({
-      name: "caddy",
-      image: firstPartyImageRecipe("caddy-s3proxy"),
-      command: ["/bin/sh", "-c"],
-      args: [
-        'printf "%s" "$CADDY_CONFIG" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile',
-      ],
-      ports: [{ name: "http", number: PRIVATE_SHARE_PORT }],
-      envVariables: {
-        CADDY_CONFIG: EnvValue.fromValue(privateShareCaddyfile()),
-        // The literal bucket name: the platform model's consumer rule reads
-        // this variable, and the Caddyfile reads it as `{$S3_BUCKET}`.
-        ...seaweedfsS3.bucketEnv("S3_BUCKET", "s3-static-sites"),
-        S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
-        S3_REGION: EnvValue.fromValue(seaweedfsS3.region),
-        ...seaweedfsS3.credentialsEnv(credentials),
-      },
-      volumeMounts: [{ path: "/tmp", volume: tmpVolume }],
-      ...authenticatedGatewayContainerDefaults(),
-      ...httpProbes(PRIVATE_SHARE_PORT, { live: "/health", ready: "/health" }),
-    }),
-  );
-  setRevisionHistoryLimit(deployment);
+  const deployment = worker.deployment;
 
   const service = new Service(chart, "s3-static-sites-private-service", {
     metadata: {

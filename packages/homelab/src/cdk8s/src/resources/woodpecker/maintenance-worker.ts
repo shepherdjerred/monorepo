@@ -8,8 +8,6 @@ import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
 import {
   ConfigMap,
   Cpu,
-  Deployment,
-  DeploymentStrategy,
   EnvValue,
   FsGroupChangePolicy,
   PersistentVolumeClaim,
@@ -36,11 +34,7 @@ import {
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
-import {
-  DEFAULT_POD_DNS,
-  setRevisionHistoryLimit,
-  withCommonProps,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { CI_MAINTENANCE_LOCAL_QUEUE } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
@@ -176,44 +170,6 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
     "temporal-maintenance-turbo-cache-secret",
     "ci-turbo-cache-credentials",
   );
-  const deployment = new Deployment(chart, WORKER_NAME, {
-    replicas: 1,
-    strategy: DeploymentStrategy.recreate(),
-    automountServiceAccountToken: false,
-    dns: DEFAULT_POD_DNS,
-    metadata: {
-      name: WORKER_NAME,
-      namespace: NAMESPACE,
-      annotations: {
-        "ignore-check.kube-linter.io/run-as-non-root":
-          "CI cache writers run as root; maintenance must share their UID to prune cache entries",
-      },
-    },
-    podMetadata: {
-      labels: {
-        ...WORKER_LABELS,
-        "kueue.x-k8s.io/queue-name": CI_MAINTENANCE_LOCAL_QUEUE,
-      },
-      annotations: {
-        "sjer.red/kometa-config-sha256": createHash("sha256")
-          .update(KOMETA_CONFIG)
-          .digest("hex"),
-      },
-    },
-    securityContext: {
-      fsGroup: 1000,
-      fsGroupChangePolicy: FsGroupChangePolicy.ON_ROOT_MISMATCH,
-    },
-  });
-  deployment.scheduling.tolerate(ciNodeTaintedNode());
-  // A nodeSelector rather than cdk8s-plus's node affinity: the CI namespace's
-  // pod guard (`ci-pod-guard.ts`) requires one on every pod created there.
-  ApiObject.of(deployment).addJsonPatch(
-    JsonPatch.add("/spec/template/spec/nodeSelector", {
-      "kubernetes.io/hostname": CI_NODE_HOSTNAME,
-    }),
-  );
-
   const bunCache = Volume.fromPersistentVolumeClaim(
     chart,
     "temporal-maintenance-bun-cache-volume",
@@ -302,126 +258,172 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
     { items: { TURBO_TOKEN: { path: "token" } } },
   );
 
-  deployment.addInitContainer(
-    withCommonProps({
-      name: "copy-kometa-config",
-      image: WORKER_IMAGE,
-      command: ["/bin/sh", "-c"],
-      args: ["cp /etc/kometa-config/config.yml /etc/kometa/config.yml"],
+  const worker = new FirstPartyWorker(chart, "temporal-maintenance-workload", {
+    name: WORKER_NAME,
+    revisionHistoryLimit: 5,
+    deployment: {
+      automountServiceAccountToken: false,
+      metadata: {
+        name: WORKER_NAME,
+        namespace: NAMESPACE,
+        annotations: {
+          "ignore-check.kube-linter.io/run-as-non-root":
+            "CI cache writers run as root; maintenance must share their UID to prune cache entries",
+        },
+      },
+      podMetadata: {
+        labels: {
+          ...WORKER_LABELS,
+          "kueue.x-k8s.io/queue-name": CI_MAINTENANCE_LOCAL_QUEUE,
+        },
+        annotations: {
+          "sjer.red/kometa-config-sha256": createHash("sha256")
+            .update(KOMETA_CONFIG)
+            .digest("hex"),
+        },
+      },
       securityContext: {
-        user: 0,
-        group: 0,
-        ensureNonRoot: false,
-        allowPrivilegeEscalation: false,
-        readOnlyRootFilesystem: false,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+        fsGroup: 1000,
+        fsGroupChangePolicy: FsGroupChangePolicy.ON_ROOT_MISMATCH,
       },
-      resources: {
-        cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
-        memory: {
-          request: Size.mebibytes(16),
-          limit: Size.mebibytes(64),
+    },
+    containers: () => ({
+      init: [
+        {
+          name: "copy-kometa-config",
+          image: WORKER_IMAGE,
+          command: ["/bin/sh", "-c"],
+          args: ["cp /etc/kometa-config/config.yml /etc/kometa/config.yml"],
+          securityContext: {
+            user: 0,
+            group: 0,
+            ensureNonRoot: false,
+            allowPrivilegeEscalation: false,
+            readOnlyRootFilesystem: false,
+            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+          },
+          resources: {
+            cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
+            memory: {
+              request: Size.mebibytes(16),
+              limit: Size.mebibytes(64),
+            },
+            // cdk8s-plus renders ephemeral storage in whole gibibytes.
+            ephemeralStorage: {
+              request: Size.gibibytes(1),
+              limit: Size.gibibytes(1),
+            },
+          },
+          volumeMounts: [
+            {
+              path: "/etc/kometa-config",
+              volume: kometaConfig,
+              readOnly: true,
+            },
+            { path: "/etc/kometa", volume: kometaState },
+          ],
         },
-        // cdk8s-plus renders ephemeral storage in whole gibibytes.
-        ephemeralStorage: {
-          request: Size.gibibytes(1),
-          limit: Size.gibibytes(1),
-        },
-      },
-      volumeMounts: [
-        { path: "/etc/kometa-config", volume: kometaConfig, readOnly: true },
-        { path: "/etc/kometa", volume: kometaState },
       ],
+      main: {
+        name: WORKER_NAME,
+        image: WORKER_IMAGE,
+        ports: [
+          { name: "metrics", number: 9464 },
+          { name: "app-metrics", number: 9465 },
+        ],
+        securityContext: {
+          // The CI image has no USER directive and writes the shared cache as
+          // root. Run maintenance with the same UID so root-owned cache entries
+          // remain writable and prunable after GC.
+          user: 0,
+          group: 0,
+          ensureNonRoot: false,
+          allowPrivilegeEscalation: false,
+          readOnlyRootFilesystem: false,
+          seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+        },
+        resources: {
+          cpu: { request: Cpu.millis(500), limit: Cpu.millis(2000) },
+          memory: { request: Size.gibibytes(1), limit: Size.gibibytes(2) },
+          // Kometa's cache and logs live on emptyDir, which counts here.
+          ephemeralStorage: {
+            request: Size.gibibytes(1),
+            limit: Size.gibibytes(8),
+          },
+        },
+        startup: Probe.fromHttpGet("/healthz", { port: 9465 }),
+        liveness: Probe.fromHttpGet("/healthz", { port: 9465 }),
+        readiness: Probe.fromHttpGet("/healthz", { port: 9465 }),
+        envVariables: {
+          // This role's worker.ts main() calls initializeCallGraphTracing()
+          // unconditionally on every boot, which loads feature-flag config
+          // before anything else; without FEATURE_FLAGS_MODE that throws
+          // immediately, crash-looping this worker.
+          ...temporalFeatureFlagEnvironment(),
+          ...temporalAddressEnv(),
+          TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
+          ...temporalMetricsAddressEnv(),
+          TEMPORAL_WORKER_ROLE: EnvValue.fromValue("maintenance"),
+          ENVIRONMENT: EnvValue.fromValue("production"),
+          ...telemetryEnv({ serviceName: WORKER_NAME }),
+          HOME: EnvValue.fromValue("/tmp"),
+          KOMETA_PLEXTOKEN_FILE: EnvValue.fromValue(
+            "/run/secrets/kometa-plex/plex-token",
+          ),
+          KOMETA_TMDBAPIKEY_FILE: EnvValue.fromValue(
+            "/run/secrets/kometa-tmdb/tmdb-api-key",
+          ),
+          TURBO_CACHE_TOKEN_FILE: EnvValue.fromValue(
+            "/run/secrets/turbo-cache/token",
+          ),
+        },
+        volumeMounts: [
+          { path: WOODPECKER_BUN_CACHE_PATH, volume: bunCache },
+          ...sourceCacheMounts,
+          { path: WOODPECKER_BUN_CACHE_CONTROL_PATH, volume: bunCacheControl },
+          { path: WOODPECKER_UV_CACHE_PATH, volume: uvCache },
+          { path: WOODPECKER_TRIVY_DB_PATH, volume: trivyDb },
+          { path: MAINTENANCE_SCRIPT_PATH, volume: gcScript, readOnly: true },
+          // Kometa writes logs and cache beside config.yml. Keep its state
+          // writable and project only the declarative configuration read-only.
+          { path: "/etc/kometa", volume: kometaState },
+          {
+            path: "/run/secrets/kometa-plex",
+            volume: plexSecretVolume,
+            readOnly: true,
+          },
+          {
+            path: "/run/secrets/kometa-tmdb",
+            volume: tmdbSecretVolume,
+            readOnly: true,
+          },
+          {
+            path: "/run/secrets/turbo-cache",
+            volume: turboCacheTokenVolume,
+            readOnly: true,
+          },
+          {
+            path: "/tmp",
+            volume: Volume.fromEmptyDir(
+              chart,
+              "temporal-maintenance-tmp",
+              "tmp",
+            ),
+          },
+        ],
+      },
+    }),
+    // Policy targets the CI namespace explicitly, so it renders below.
+    policies: [],
+  });
+  worker.deployment.scheduling.tolerate(ciNodeTaintedNode());
+  // A nodeSelector rather than cdk8s-plus's node affinity: the CI namespace's
+  // pod guard (`ci-pod-guard.ts`) requires one on every pod created there.
+  ApiObject.of(worker.deployment).addJsonPatch(
+    JsonPatch.add("/spec/template/spec/nodeSelector", {
+      "kubernetes.io/hostname": CI_NODE_HOSTNAME,
     }),
   );
-
-  deployment.addContainer(
-    withCommonProps({
-      name: WORKER_NAME,
-      image: WORKER_IMAGE,
-      ports: [
-        { name: "metrics", number: 9464 },
-        { name: "app-metrics", number: 9465 },
-      ],
-      securityContext: {
-        // The CI image has no USER directive and writes the shared cache as
-        // root. Run maintenance with the same UID so root-owned cache entries
-        // remain writable and prunable after GC.
-        user: 0,
-        group: 0,
-        ensureNonRoot: false,
-        allowPrivilegeEscalation: false,
-        readOnlyRootFilesystem: false,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
-      resources: {
-        cpu: { request: Cpu.millis(500), limit: Cpu.millis(2000) },
-        memory: { request: Size.gibibytes(1), limit: Size.gibibytes(2) },
-        // Kometa's cache and logs live on emptyDir, which counts here.
-        ephemeralStorage: {
-          request: Size.gibibytes(1),
-          limit: Size.gibibytes(8),
-        },
-      },
-      startup: Probe.fromHttpGet("/healthz", { port: 9465 }),
-      liveness: Probe.fromHttpGet("/healthz", { port: 9465 }),
-      readiness: Probe.fromHttpGet("/healthz", { port: 9465 }),
-      envVariables: {
-        // This role's worker.ts main() calls initializeCallGraphTracing()
-        // unconditionally on every boot, which loads feature-flag config
-        // before anything else; without FEATURE_FLAGS_MODE that throws
-        // immediately, crash-looping this worker.
-        ...temporalFeatureFlagEnvironment(),
-        ...temporalAddressEnv(),
-        TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
-        ...temporalMetricsAddressEnv(),
-        TEMPORAL_WORKER_ROLE: EnvValue.fromValue("maintenance"),
-        ENVIRONMENT: EnvValue.fromValue("production"),
-        ...telemetryEnv({ serviceName: WORKER_NAME }),
-        HOME: EnvValue.fromValue("/tmp"),
-        KOMETA_PLEXTOKEN_FILE: EnvValue.fromValue(
-          "/run/secrets/kometa-plex/plex-token",
-        ),
-        KOMETA_TMDBAPIKEY_FILE: EnvValue.fromValue(
-          "/run/secrets/kometa-tmdb/tmdb-api-key",
-        ),
-        TURBO_CACHE_TOKEN_FILE: EnvValue.fromValue(
-          "/run/secrets/turbo-cache/token",
-        ),
-      },
-      volumeMounts: [
-        { path: WOODPECKER_BUN_CACHE_PATH, volume: bunCache },
-        ...sourceCacheMounts,
-        { path: WOODPECKER_BUN_CACHE_CONTROL_PATH, volume: bunCacheControl },
-        { path: WOODPECKER_UV_CACHE_PATH, volume: uvCache },
-        { path: WOODPECKER_TRIVY_DB_PATH, volume: trivyDb },
-        { path: MAINTENANCE_SCRIPT_PATH, volume: gcScript, readOnly: true },
-        // Kometa writes logs and cache beside config.yml. Keep its state
-        // writable and project only the declarative configuration read-only.
-        { path: "/etc/kometa", volume: kometaState },
-        {
-          path: "/run/secrets/kometa-plex",
-          volume: plexSecretVolume,
-          readOnly: true,
-        },
-        {
-          path: "/run/secrets/kometa-tmdb",
-          volume: tmdbSecretVolume,
-          readOnly: true,
-        },
-        {
-          path: "/run/secrets/turbo-cache",
-          volume: turboCacheTokenVolume,
-          readOnly: true,
-        },
-        {
-          path: "/tmp",
-          volume: Volume.fromEmptyDir(chart, "temporal-maintenance-tmp", "tmp"),
-        },
-      ],
-    }),
-  );
-  setRevisionHistoryLimit(deployment, 5);
 
   const maintenanceSelector = Pods.select(
     chart,

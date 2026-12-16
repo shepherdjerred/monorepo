@@ -310,6 +310,6 @@ describe("createGolinkChart policies and validation", () => {
       createGolinkChart(new App(), {
         image: "docker.io/shepherdjerred/golink:latest",
       }),
-    ).toThrow("pinned public image digest");
+    ).toThrow("published immutable image digest");
   });
 });

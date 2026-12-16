@@ -9,11 +9,7 @@ import { forumReleaseOf } from "@shepherdjerred/delivery/model-contract";
 import { getArgoApplication } from "#lib/delivery/argo-client.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { forumReleaseId, forumReleaseParameters } from "#lib/delivery/forum.ts";
-import { forumSyncPrunes } from "#lib/delivery/forum-prune.ts";
-import {
-  forumSelection,
-  renderApplication,
-} from "#lib/delivery/model/application.ts";
+import { renderApplication } from "#lib/delivery/model/application.ts";
 import { applicationProgress } from "#lib/delivery/model/application-proof.ts";
 import type { KubernetesApplicationRecipe } from "#lib/delivery/model/recipe.ts";
 import {
@@ -98,22 +94,6 @@ export async function forumBaselineFence(
     z.object({ verified: z.literal(true) }),
     {},
   );
-}
-
-/**
- * Whether the forum's sync prunes. Each release creates a Job named by its
- * deployment, so the prior release's Job leaves the new render. Pruning
- * removes only a prior terminal migration Job of this exact scope, after
- * re-reading the Application to confirm its source and incarnation are
- * still what the apply-safety step wrote (`forumSyncPrunes`).
- */
-export async function forumSyncPrune(
-  current: DeploymentDetail,
-  recipe: KubernetesApplicationRecipe,
-  read: (path: string) => Promise<unknown>,
-): Promise<boolean> {
-  const selection = forumSelection(current, recipe);
-  return selection === null ? false : await forumSyncPrunes(selection, read);
 }
 
 type ReleaseJob = { state: "running" } | { state: "complete" };

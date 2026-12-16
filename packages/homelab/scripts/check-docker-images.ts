@@ -2,8 +2,9 @@
 /**
  * Docker Image Digest Existence Checker
  *
- * Verifies that all Docker image digests in versions.ts actually exist
- * in their upstream registries. Uses the Docker Registry HTTP API v2.
+ * Verifies that all managed Docker image digests in `@shepherdjerred/version-catalog`
+ * actually exist in their upstream registries. Uses the OCI / Docker Registry
+ * HTTP API v2.
  *
  * Usage: bun run scripts/check-docker-images.ts
  *
@@ -12,23 +13,25 @@
  *   1 - One or more digests not found
  */
 
-import path from "node:path";
+import rawCatalog from "@shepherdjerred/version-catalog/catalog.json";
+import {
+  parseVersionCatalog,
+  type VersionCatalog,
+} from "@shepherdjerred/version-catalog";
 import { z } from "zod";
-
-const VERSIONS_PATH = path.join(
-  import.meta.dir,
-  "../src/cdk8s/src/versions.ts",
-);
 
 const MAX_CONCURRENCY = 5;
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 1000;
 
-// Registry auth endpoints
-const REGISTRY_AUTH: Record<
-  string,
-  { tokenUrl: string; service: string; apiBase: string }
-> = {
+export type RegistryAuthConfig = {
+  tokenUrl?: string;
+  service?: string;
+  apiBase: string;
+};
+
+// Registry API and token endpoints
+const REGISTRY_AUTH: Readonly<Record<string, RegistryAuthConfig>> = {
   "docker.io": {
     tokenUrl: "https://auth.docker.io/token",
     service: "registry.docker.io",
@@ -44,157 +47,203 @@ const REGISTRY_AUTH: Record<
     service: "quay.io",
     apiBase: "https://quay.io",
   },
+  "factory.talos.dev": {
+    apiBase: "https://factory.talos.dev",
+  },
 };
 
-const VersionEntrySchema = z.object({
-  key: z.string(),
-  value: z.string(),
-  registryUrl: z.string(),
-  packageName: z.string().optional(),
-  isManaged: z.boolean(),
+const TokenResponseSchema = z.object({
+  token: z.string().optional(),
 });
 
-type VersionEntry = z.infer<typeof VersionEntrySchema>;
+export type DockerCatalogEntry = {
+  key: string;
+  value: string;
+  registryUrl: string;
+  packageName?: string;
+  isManaged: boolean;
+};
 
-type CheckResult = {
+export type ParsedImageRef = {
+  registry: string;
+  repository: string;
+  digest: string;
+};
+
+export type CheckResult = {
   key: string;
   status: "ok" | "fail" | "skip";
   message: string;
 };
 
-async function parseDockerEntriesAsync(): Promise<VersionEntry[]> {
-  const content = await Bun.file(VERSIONS_PATH).text();
-  const lines = content.split("\n");
-  const entries: VersionEntry[] = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line === undefined) continue;
-
-    // Match key-value lines
-    const kvMatchInline =
-      /^\s*"?([^":\s]+(?:\/[^":\s]+)*)"?\s*:\s*"([^"]+)"/.exec(line);
-    let key: string | undefined;
-    let value: string | undefined;
-
-    if (kvMatchInline) {
-      key = kvMatchInline[1];
-      value = kvMatchInline[2];
-    } else {
-      const kvMatch = /^\s*"?([^":\s]+(?:\/[^":\s]+)*)"?\s*:\s*$/.exec(line);
-      if (kvMatch) {
-        const nextLine = lines[i + 1];
-        if (nextLine !== undefined) {
-          const valueMatch = /^\s*"([^"]+)"/.exec(nextLine);
-          if (valueMatch) {
-            key = kvMatch[1];
-            value = valueMatch[1];
-          }
-        }
-      }
-    }
-
-    if (key === undefined || value === undefined) continue;
-    if (!value.includes("@sha256:")) continue;
-
-    // Look backwards for comment
-    const commentLines: string[] = [];
-    for (let j = i - 1; j >= 0; j--) {
-      const commentLine = lines[j];
-      if (commentLine !== undefined && commentLine.trim().startsWith("//")) {
-        commentLines.unshift(commentLine.trim());
-      } else {
-        break;
-      }
-    }
-
-    const rawComment = commentLines.join("\n");
-    const isManaged = !rawComment.includes("not managed by renovate");
-
-    // Extract registryUrl and packageName from comment
-    const registryUrlMatch = /registryUrl=(\S+)/.exec(rawComment);
-    const registryUrl = registryUrlMatch?.[1] ?? "";
-    const packageNameMatch = /packageName=(\S+)/.exec(rawComment);
-    const packageName = packageNameMatch?.[1];
-
-    entries.push({ key, value, registryUrl, packageName, isManaged });
+export function extractDockerEntries(
+  catalog: VersionCatalog = parseVersionCatalog(rawCatalog),
+): DockerCatalogEntry[] {
+  const entries: DockerCatalogEntry[] = [];
+  for (const entry of catalog.entries) {
+    if (entry.artifactType !== "image") continue;
+    if (!entry.value.includes("@sha256:")) continue;
+    const isManaged = entry.management.managed;
+    const registryUrl = isManaged ? (entry.management.registryUrl ?? "") : "";
+    const packageName = isManaged ? entry.management.packageName : undefined;
+    entries.push({
+      key: entry.name,
+      value: entry.value,
+      registryUrl,
+      ...(packageName === undefined ? {} : { packageName }),
+      isManaged,
+    });
   }
-
   return entries;
 }
 
-function getRegistryInfo(
+export function getRegistryInfo(
   registryUrl: string,
-): { tokenUrl: string; service: string; apiBase: string } | undefined {
-  // Normalize registry URL
-  const normalized = registryUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+): RegistryAuthConfig | undefined {
+  const normalized = registryUrl
+    .replace(/^https?:\/\//u, "")
+    .replace(/\/$/u, "");
 
   for (const [key, info] of Object.entries(REGISTRY_AUTH)) {
-    if (normalized.includes(key)) {
+    if (normalized === key || normalized.startsWith(`${key}/`)) {
       return info;
     }
-  }
-
-  // Match GitHub Container Registry entries with namespace prefixes.
-  if (normalized.startsWith("ghcr.io")) {
-    return REGISTRY_AUTH["ghcr.io"];
   }
 
   return undefined;
 }
 
-function parseImageRef(
-  entry: VersionEntry,
-): { registry: string; repository: string; digest: string } | undefined {
-  const digestMatch = /@sha256:([a-f0-9]{64})$/.exec(entry.value);
-  if (!digestMatch) return undefined;
-
-  const digest = digestMatch[1];
+export function parseImageRef(
+  entry: DockerCatalogEntry,
+): ParsedImageRef | undefined {
+  const digestMatch = /@sha256:([a-f0-9]{64})$/u.exec(entry.value);
+  const digest = digestMatch?.[1];
   if (digest === undefined) return undefined;
 
   const registryInfo = getRegistryInfo(entry.registryUrl);
   if (!registryInfo) return undefined;
 
-  // Determine the actual Docker repository name. Registry URLs may carry a
-  // namespace prefix in addition to the chart or image name.
   const normalized = entry.registryUrl
-    .replace(/^https?:\/\//, "")
-    .replace(/\/$/, "");
+    .replace(/^https?:\/\//u, "")
+    .replace(/\/$/u, "");
   let baseRegistry = "";
   for (const registryKey of Object.keys(REGISTRY_AUTH)) {
-    if (normalized.startsWith(registryKey)) {
+    if (
+      normalized === registryKey ||
+      normalized.startsWith(`${registryKey}/`)
+    ) {
       baseRegistry = registryKey;
       break;
     }
   }
   const subPath =
     baseRegistry && normalized.length > baseRegistry.length
-      ? normalized.substring(baseRegistry.length + 1)
+      ? normalized.slice(baseRegistry.length + 1)
       : "";
-  const repositoryBase = entry.packageName ?? entry.key;
-  const repository = subPath ? `${subPath}/${repositoryBase}` : repositoryBase;
+  const rawRepositoryBase = entry.packageName ?? entry.key;
+  const repositoryBase =
+    baseRegistry && rawRepositoryBase.startsWith(`${baseRegistry}/`)
+      ? rawRepositoryBase.slice(baseRegistry.length + 1)
+      : rawRepositoryBase;
+  let repository = subPath ? `${subPath}/${repositoryBase}` : repositoryBase;
+  if (baseRegistry === "docker.io" && !repository.includes("/")) {
+    repository = `library/${repository}`;
+  }
 
   return {
-    registry: entry.registryUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""),
+    registry: normalized,
     repository,
     digest,
   };
 }
 
-async function getAuthToken(
-  registryInfo: { tokenUrl: string; service: string },
-  repository: string,
-): Promise<string | undefined> {
-  const url = `${registryInfo.tokenUrl}?scope=repository:${repository}:pull&service=${registryInfo.service}`;
+type FetchLike = (
+  input: string,
+  init?: RequestInit,
+) => Promise<Pick<Response, "ok" | "status" | "statusText" | "json">>;
 
-  const response = await fetch(url);
+async function getAuthToken(
+  registryInfo: RegistryAuthConfig,
+  repository: string,
+  fetchFn: FetchLike,
+): Promise<string | undefined> {
+  if (
+    registryInfo.tokenUrl === undefined ||
+    registryInfo.service === undefined
+  ) {
+    return undefined;
+  }
+  const url = `${registryInfo.tokenUrl}?scope=repository:${repository}:pull&service=${registryInfo.service}`;
+  const response = await fetchFn(url);
   if (!response.ok) return undefined;
 
-  const body = (await response.json()) as { token?: string };
-  return body.token;
+  const parsed = TokenResponseSchema.safeParse(await response.json());
+  return parsed.success ? parsed.data.token : undefined;
 }
 
-async function checkDigestExists(entry: VersionEntry): Promise<CheckResult> {
+const MANIFEST_ACCEPT_HEADER = [
+  "application/vnd.docker.distribution.manifest.v2+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.oci.image.index.v1+json",
+].join(", ");
+
+async function probeManifestOnce(
+  entryKey: string,
+  imageRef: ParsedImageRef,
+  registryInfo: RegistryAuthConfig,
+  fetchFn: FetchLike,
+): Promise<CheckResult | "retry"> {
+  const headers: Record<string, string> = { Accept: MANIFEST_ACCEPT_HEADER };
+  if (registryInfo.tokenUrl !== undefined) {
+    const token = await getAuthToken(
+      registryInfo,
+      imageRef.repository,
+      fetchFn,
+    );
+    if (token === undefined || token === "") {
+      return {
+        key: entryKey,
+        status: "fail",
+        message: "failed to get auth token",
+      };
+    }
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const manifestUrl = `${registryInfo.apiBase}/v2/${imageRef.repository}/manifests/sha256:${imageRef.digest}`;
+  const response = await fetchFn(manifestUrl, {
+    method: "HEAD",
+    headers,
+  });
+
+  if (response.ok) {
+    return {
+      key: entryKey,
+      status: "ok",
+      message: `sha256:${imageRef.digest.slice(0, 12)}...`,
+    };
+  }
+  if (response.status === 429) {
+    return "retry";
+  }
+  return {
+    key: entryKey,
+    status: "fail",
+    message: `HTTP ${String(response.status)}: ${response.statusText}`,
+  };
+}
+
+export async function checkDigestExists(
+  entry: DockerCatalogEntry,
+  options: {
+    fetchFn?: FetchLike;
+    sleepFn?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<CheckResult> {
+  const fetchFn: FetchLike = options.fetchFn ?? fetch;
+  const sleepFn = options.sleepFn ?? ((ms: number) => Bun.sleep(ms));
+
   if (!entry.isManaged) {
     return {
       key: entry.key,
@@ -204,70 +253,29 @@ async function checkDigestExists(entry: VersionEntry): Promise<CheckResult> {
   }
 
   const imageRef = parseImageRef(entry);
-  if (!imageRef) {
-    return {
-      key: entry.key,
-      status: "skip",
-      message: `unknown registry: ${entry.registryUrl}`,
-    };
-  }
-
   const registryInfo = getRegistryInfo(entry.registryUrl);
-  if (!registryInfo) {
+  if (imageRef === undefined || registryInfo === undefined) {
     return {
       key: entry.key,
       status: "skip",
-      message: `no auth config for: ${entry.registryUrl}`,
+      message: `unknown registry or digest format: ${entry.registryUrl}`,
     };
   }
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
-      const token = await getAuthToken(registryInfo, imageRef.repository);
-      if (!token) {
-        return {
-          key: entry.key,
-          status: "fail",
-          message: "failed to get auth token",
-        };
-      }
-
-      const manifestUrl = `${registryInfo.apiBase}/v2/${imageRef.repository}/manifests/sha256:${imageRef.digest}`;
-      const response = await fetch(manifestUrl, {
-        method: "HEAD",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: [
-            "application/vnd.docker.distribution.manifest.v2+json",
-            "application/vnd.docker.distribution.manifest.list.v2+json",
-            "application/vnd.oci.image.manifest.v1+json",
-            "application/vnd.oci.image.index.v1+json",
-          ].join(", "),
-        },
-      });
-
-      if (response.ok) {
-        return {
-          key: entry.key,
-          status: "ok",
-          message: `sha256:${imageRef.digest.substring(0, 12)}...`,
-        };
-      }
-
-      if (response.status === 429) {
-        const backoff = INITIAL_BACKOFF_MS * Math.pow(2, attempt);
-        console.warn(
-          `  [RATE LIMITED] ${entry.key} — retrying in ${String(backoff)}ms`,
-        );
-        await Bun.sleep(backoff);
-        continue;
-      }
-
-      return {
-        key: entry.key,
-        status: "fail",
-        message: `HTTP ${String(response.status)}: ${response.statusText}`,
-      };
+      const outcome = await probeManifestOnce(
+        entry.key,
+        imageRef,
+        registryInfo,
+        fetchFn,
+      );
+      if (outcome !== "retry") return outcome;
+      const backoff = INITIAL_BACKOFF_MS * Math.pow(2, attempt);
+      console.warn(
+        `  [RATE LIMITED] ${entry.key} — retrying in ${String(backoff)}ms`,
+      );
+      await sleepFn(backoff);
     } catch (error) {
       if (attempt === MAX_RETRIES - 1) {
         const msg = error instanceof Error ? error.message : String(error);
@@ -277,8 +285,7 @@ async function checkDigestExists(entry: VersionEntry): Promise<CheckResult> {
           message: `network error: ${msg}`,
         };
       }
-      const backoff = INITIAL_BACKOFF_MS * Math.pow(2, attempt);
-      await Bun.sleep(backoff);
+      await sleepFn(INITIAL_BACKOFF_MS * Math.pow(2, attempt));
     }
   }
 
@@ -290,12 +297,15 @@ async function checkDigestExists(entry: VersionEntry): Promise<CheckResult> {
 }
 
 async function main() {
-  const entries = await parseDockerEntriesAsync();
+  const entries = extractDockerEntries();
+  if (entries.length === 0) {
+    console.error("No Docker image digests found in version catalog.");
+    process.exit(1);
+  }
   console.log(`Checking ${String(entries.length)} Docker image digests...\n`);
 
   const results: CheckResult[] = [];
 
-  // Process in batches for concurrency control
   for (let i = 0; i < entries.length; i += MAX_CONCURRENCY) {
     const batch = entries.slice(i, i + MAX_CONCURRENCY);
     const batchResults = await Promise.all(
@@ -304,7 +314,6 @@ async function main() {
     results.push(...batchResults);
   }
 
-  // Print results
   const ok = results.filter((r) => r.status === "ok");
   const fail = results.filter((r) => r.status === "fail");
   const skip = results.filter((r) => r.status === "skip");
@@ -324,4 +333,6 @@ async function main() {
   }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

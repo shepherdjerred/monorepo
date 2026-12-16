@@ -2982,7 +2982,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "arcade/4",
+      "recipeRevisionId": "arcade/5",
       "configurationRevisionId": "arcade/1"
     },
     {

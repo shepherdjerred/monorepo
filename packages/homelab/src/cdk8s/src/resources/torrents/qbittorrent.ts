@@ -28,6 +28,11 @@ import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailsca
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
+  dnsEgressRule,
+  publicAddressPeer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
 const CURRENT_FILENAME = fileURLToPath(import.meta.url);
 const CURRENT_DIRNAME = path.dirname(CURRENT_FILENAME);
@@ -388,6 +393,23 @@ export function createQBitTorrentDeployment(
   new TailscaleIngress(chart, "qbittorrent-tailscale-ingress", {
     service,
     host: tailnetService("qbittorrent"),
+  });
+
+  // Outbound traffic for qBittorrent + gluetun: cluster DNS, intra-namespace
+  // media peers, and public internet endpoints for AirVPN WireGuard tunnels
+  // and gluetun server-list updates. Blocks RFC 1918 cluster/LAN and Tailscale
+  // CGNAT (`100.64.0.0/10`) lateral egress.
+  new KubeNetworkPolicy(chart, "qbittorrent-egress-policy", {
+    metadata: { name: "qbittorrent-egress-policy" },
+    spec: {
+      podSelector: { matchLabels: { app: "qbittorrent" } },
+      policyTypes: ["Egress"],
+      egress: [
+        dnsEgressRule(),
+        { to: [{ podSelector: {} }] },
+        { to: [publicAddressPeer()] },
+      ],
+    },
   });
 
   // Create ServiceMonitor for Prometheus to scrape qBittorrent metrics

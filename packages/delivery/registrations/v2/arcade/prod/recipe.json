@@ -1,5 +1,5 @@
 {
-  "id": "arcade/4",
+  "id": "arcade/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,7 +28,10 @@
     },
     "chartComponent": "chart:arcade",
     "artifactParameters": {
-      "delivery.image": { "component": "image:arcade", "format": "reference" },
+      "delivery.images.arcade": {
+        "component": "image:arcade",
+        "format": "reference"
+      },
       "delivery.dependencies.caddy-s3proxy": {
         "component": "image:caddy-s3proxy",
         "format": "reference"

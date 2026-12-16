@@ -1,5 +1,6 @@
 import { publicationImageDigests } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
 import { MC_SANDBOX_STORM_IMAGE_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/mc-sandbox/image-parameters.ts";
 
 /**
@@ -39,7 +40,7 @@ export function mcSandboxImageAllowlist(
       if (digest === undefined) return [];
       if (!/^sha256:[a-f0-9]{64}$/u.test(digest))
         throw new Error("Frozen Minecraft image digest is invalid");
-      return [`docker.io/shepherdjerred/the-storm-server@${digest}`];
+      return [`${firstPartyImageRepository("the-storm-server")}@${digest}`];
     }),
   ];
 }

@@ -12,12 +12,19 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   blackboxExporterPeer,
-  prometheusServerPeer,
+  prometheusIngressRule,
+  publicAddressPeer,
   tcp,
   tailscaleIngressRule,
   cloudflareTunnelIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { PROD_NODE_LAN_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+
+/** Published Tailscale UI ports in `home`: Home Assistant (8123), zwave-js-ui (8091), Scrypted (11080). */
+const HOME_TAILSCALE_PORTS = [8123, 8091, 11_080] as const;
+
+/** Public Cloudflare Tunnel port in `home`: Home Assistant (8123). */
+const HOME_CLOUDFLARE_PORTS = [8123] as const;
 
 export async function createHomeChart(app: App) {
   const chart = new Chart(app, "home", {
@@ -44,13 +51,16 @@ export async function createHomeChart(app: App) {
       podSelector: {},
       policyTypes: ["Ingress"],
       ingress: [
-        // Allow from Tailscale (private access)
-        tailscaleIngressRule(),
-        // Allow from Cloudflare tunnel (public access)
-        cloudflareTunnelIngressRule(),
-        // Allow Prometheus scraping and blackbox probes from monitoring namespace
+        // Allow from Tailscale (private access) on published UI ports
+        tailscaleIngressRule(HOME_TAILSCALE_PORTS),
+        // Allow from Cloudflare tunnel (public access for Home Assistant)
+        cloudflareTunnelIngressRule(HOME_CLOUDFLARE_PORTS),
+        // Allow Prometheus scraping on Home Assistant metrics port
+        prometheusIngressRule(HOME_CLOUDFLARE_PORTS),
+        // Allow blackbox-exporter probes on published UI ports
         {
-          from: [prometheusServerPeer(), blackboxExporterPeer()],
+          from: [blackboxExporterPeer()],
+          ports: HOME_TAILSCALE_PORTS.map((port) => tcp(port)),
         },
         // Allow HomeKit from LAN (mDNS discovery + Home Assistant bridge ports).
         // 21063 = HA1, 21064 = HA2 lights. The front-door doorbell accessory
@@ -129,14 +139,14 @@ export async function createHomeChart(app: App) {
         // mtalk.google.com:5228 (eufy-security-client `src/push/client.ts`).
         // Google publishes no fixed range for it.
         {
-          to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
+          to: [publicAddressPeer()],
           ports: [tcp(5228)],
         },
         // Station and device events also arrive over Eufy's MQTT broker
         // (TLS on 8789, security-mqtt-*.anker.com), a long-lived connection
         // from eufy-security-client. Anker publishes no fixed range for it.
         {
-          to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
+          to: [publicAddressPeer()],
           ports: [tcp(8789)],
         },
         // Allow all UDP egress (any port, any destination) for Eufy P2P.

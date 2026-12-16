@@ -26,7 +26,7 @@ test("reviewed Arcade registration matches the catalog and published artifact co
   expect(pipeline).toMatchObject({
     application: environment.application,
     chartComponent: "chart:arcade",
-    artifactParameters: { "delivery.image": "image:arcade" },
+    artifactParameters: { "delivery.images.arcade": "image:arcade" },
     namespace: "arcade",
     verification: {
       url: "https://arcade.sjer.red/health",

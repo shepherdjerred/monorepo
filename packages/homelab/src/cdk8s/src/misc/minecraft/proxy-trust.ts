@@ -1,10 +1,13 @@
 import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
+  blackboxExporterPeer,
+  cloudflareTunnelPeer,
+  nsPeer,
   tcp,
   udp,
-  nsPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { MINECRAFT_LIVEMAP_PORT } from "./minecraft-ports.ts";
 
 /** PROXY headers are trusted only on TCP ingress from the router namespace. */
 export function createMinecraftProxyTrust(
@@ -29,8 +32,17 @@ export function createMinecraftProxyTrust(
           ],
           ports: [tcp(proxyPort)],
         },
+        // BlueMap livemap is exposed only via Tailscale Ingress, Cloudflare
+        // Tunnel, and blackbox-exporter probes. RCON (25575) and MCBridge
+        // (25580) are reached strictly over loopback via `kubectl exec` and
+        // `kubectl port-forward`, so neither needs pod-network ingress.
         {
-          ports: [8123, 8100, 25_575, 25_580].map((port) => tcp(port)),
+          from: [
+            nsPeer("tailscale"),
+            cloudflareTunnelPeer(),
+            blackboxExporterPeer(),
+          ],
+          ports: [tcp(MINECRAFT_LIVEMAP_PORT)],
         },
         {
           // Bedrock from the internet. NodePort externalTrafficPolicy Local

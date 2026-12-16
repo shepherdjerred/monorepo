@@ -3,15 +3,12 @@ import { Chart, Size } from "cdk8s";
 import {
   ConfigMap,
   Cpu,
-  Deployment,
+  DeploymentStrategy,
   Namespace,
   Secret,
   Service,
 } from "cdk8s-plus-31";
-import {
-  KubeNetworkPolicy,
-  IntOrString,
-} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import { IntOrString } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   PrometheusRule,
   PrometheusRuleSpecGroupsRulesExpr as Expr,
@@ -20,15 +17,13 @@ import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import {
   dnsEgressRule,
+  externalHttpsEgressRule,
   blackboxExporterPeer,
   prometheusServerPeer,
   cloudflareTunnelPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import {
-  withCommonProps,
-  setRevisionHistoryLimit,
-  restrictedContainer,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   firstPartyImageRecipe,
@@ -65,36 +60,60 @@ export function createGlitterBoysLauncherChart(
     "glitter-boys-launcher-credentials",
   );
   const secret = Secret.fromSecretName(chart, "secret", item.name);
-  const deployment = new Deployment(chart, "service", {
-    replicas: 1,
-    podMetadata: { labels: { app: name } },
-  });
-  deployment.addContainer(
-    withCommonProps({
-      name,
-      image,
-      ports: [
-        { number: 8080, name: "http" },
-        { number: 9091, name: "metrics" },
-      ],
-      envVariables: {
-        ...bugsinkEnv(secret),
+  const worker = new FirstPartyWorker(chart, "launcher-workload", {
+    name: "service",
+    deployment: {
+      strategy: DeploymentStrategy.rollingUpdate(),
+      podMetadata: { labels: { app: name } },
+    },
+    revisionHistoryLimit: 5,
+    containers: () => ({
+      main: {
+        name,
+        image,
+        ports: [
+          { number: 8080, name: "http" },
+          { number: 9091, name: "metrics" },
+        ],
+        envVariables: {
+          ...bugsinkEnv(secret),
+        },
+        securityContext: restrictedContainer(1000),
+        resources: {
+          cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+          memory: { request: Size.mebibytes(32), limit: Size.mebibytes(128) },
+        },
+        ...httpProbes(8080, { live: "/healthz", ready: "/healthz" }),
       },
-      securityContext: restrictedContainer(1000),
-      resources: {
-        cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-        memory: { request: Size.mebibytes(32), limit: Size.mebibytes(128) },
-      },
-      ...httpProbes(8080, { live: "/healthz", ready: "/healthz" }),
     }),
-  );
-  setRevisionHistoryLimit(deployment, 5);
+    policies: [
+      {
+        name: "glitter-boys-launcher-network",
+        selects: "namespace",
+        ingress: [
+          {
+            from: [cloudflareTunnelPeer()],
+            ports: [{ port: IntOrString.fromNumber(8080) }],
+          },
+          {
+            from: [blackboxExporterPeer()],
+            ports: [{ port: IntOrString.fromNumber(8080) }],
+          },
+          {
+            from: [prometheusServerPeer()],
+            ports: [{ port: IntOrString.fromNumber(9091) }],
+          },
+        ],
+        egress: [dnsEgressRule(), externalHttpsEgressRule()],
+      },
+    ],
+  });
   const service = new Service(chart, "http", {
-    selector: deployment,
+    selector: worker.deployment,
     ports: [{ name: "http", port: 8080 }],
   });
   new Service(chart, "metrics", {
-    selector: deployment,
+    selector: worker.deployment,
     metadata: { labels: { app: name, component: "metrics" } },
     ports: [{ name: "metrics", port: 9091 }],
   });
@@ -109,33 +128,6 @@ export function createGlitterBoysLauncherChart(
     namespace: name,
     matchLabels: { app: name, component: "metrics" },
     port: "metrics",
-  });
-  new KubeNetworkPolicy(chart, "network", {
-    spec: {
-      podSelector: {},
-      policyTypes: ["Ingress", "Egress"],
-      ingress: [
-        {
-          from: [cloudflareTunnelPeer()],
-          ports: [{ port: IntOrString.fromNumber(8080) }],
-        },
-        {
-          from: [blackboxExporterPeer()],
-          ports: [{ port: IntOrString.fromNumber(8080) }],
-        },
-        {
-          from: [prometheusServerPeer()],
-          ports: [{ port: IntOrString.fromNumber(9091) }],
-        },
-      ],
-      egress: [
-        dnsEgressRule(),
-        {
-          to: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
-          ports: [{ port: IntOrString.fromNumber(443) }],
-        },
-      ],
-    },
   });
   new PrometheusRule(chart, "alerts", {
     metadata: { labels: { release: "prometheus" } },
