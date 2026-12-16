@@ -167,6 +167,7 @@ export function createErrorsDeployment(
           {
             from: [
               nsPeer("tailscale"),
+              nsPeer("alert-dashboard"),
               {
                 ...nsPeer("temporal"),
                 podSelector: { matchLabels: { component: "infra-worker" } },

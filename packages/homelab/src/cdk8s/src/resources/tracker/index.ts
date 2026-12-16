@@ -119,6 +119,7 @@ export function createTrackerDeployment(
               prometheusServerPeer(),
               blackboxExporterPeer(),
               nsPeer("errors"),
+              nsPeer("alert-dashboard"),
             ],
             ports: [TRACKER_ENDPOINT.tcp()],
           },

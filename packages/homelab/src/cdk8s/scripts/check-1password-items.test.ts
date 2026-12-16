@@ -5,8 +5,8 @@ import {
   extractTsOpReferences,
   validateRepoOpReferences,
 } from "./check-1password-env-refs.ts";
+import { collectConsumption } from "./check-1password-consumption.ts";
 import {
-  collectConsumption,
   collectDesiredStateTargets,
   snapshotStalenessWarning,
   validateDesiredStateTargets,
@@ -244,7 +244,7 @@ describe("snapshotStalenessWarning", () => {
 });
 
 describe("optional secret rejection and repo op:// validation", () => {
-  test("rejects optional: true on secretKeyRef and secret volumes", () => {
+  test("rejects optional: true on secretKeyRef, envFrom secretRef, and secret volumes", () => {
     const consumed = new Map<string, Set<string>>();
     const optionalRefs: string[] = [];
     collectConsumption(
@@ -261,6 +261,11 @@ describe("optional secret rejection and repo op:// validation", () => {
             },
           },
         ],
+        envFrom: [
+          { secretRef: { name: "app-envfrom-optional", optional: true } },
+          { secretRef: { name: "app-envfrom-required", optional: false } },
+          { secretRef: { name: "app-envfrom-default" } },
+        ],
         volumes: [
           {
             name: "secret-vol",
@@ -272,9 +277,12 @@ describe("optional secret rejection and repo op:// validation", () => {
       optionalRefs,
       "Deployment/demo/app",
     );
-    expect(optionalRefs).toHaveLength(2);
+    expect(optionalRefs).toHaveLength(3);
     expect(optionalRefs[0]).toContain("optional secretKeyRef app-secret/TOKEN");
-    expect(optionalRefs[1]).toContain("optional secret volume app-vol");
+    expect(optionalRefs[1]).toContain(
+      "optional secretRef app-envfrom-optional",
+    );
+    expect(optionalRefs[2]).toContain("optional secret volume app-vol");
   });
 
   test("validates toolkit credential-registry and tofu env op:// refs against snapshot", () => {
