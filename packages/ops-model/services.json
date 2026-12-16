@@ -672,12 +672,13 @@
         "cloudflare-tunnel",
         "cloudflare-operator",
         "cert-manager",
-        "trust-manager"
+        "cluster-trust-manager"
       ],
       "charts": [
         "tailscale-companion",
         "cloudflare-operator-companion",
-        "argocd-tunnel"
+        "argocd-tunnel",
+        "trust-manager"
       ],
       "rootReleaseExclusions": {
         "tailscale": "upstream",
@@ -686,7 +687,8 @@
         "cloudflare-operator-companion": "inactive",
         "argocd-tunnel": "inactive",
         "cert-manager": "upstream",
-        "trust-manager": "upstream"
+        "trust-manager": "upstream",
+        "cluster-trust-manager": "upstream"
       },
       "images": [],
       "bootstrapImages": [],

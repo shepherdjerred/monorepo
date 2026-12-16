@@ -1,9 +1,9 @@
 {
-  "id": "cluster-trust-manager/prod/1",
+  "id": "cluster-trust-manager/prod/2",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
-      "name": "trust-manager",
+      "name": "cluster-trust-manager",
       "metadata": {
         "labels": { "ci.sjer.red/managed-application": "true" },
         "annotations": {
@@ -19,7 +19,8 @@
       },
       "source": {
         "repoURL": "https://charts.jetstack.io",
-        "chart": "trust-manager"
+        "chart": "trust-manager",
+        "helm": { "releaseName": "trust-manager" }
       },
       "syncOptions": ["CreateNamespace=true"],
       "ignoreDifferences": [],
@@ -32,12 +33,12 @@
     "steps": [
       {
         "kind": "apply-safety",
-        "instance": "application:trust-manager",
+        "instance": "application:cluster-trust-manager",
         "pointOfNoReturn": false
       },
       {
         "kind": "sync",
-        "instance": "application:trust-manager",
+        "instance": "application:cluster-trust-manager",
         "pointOfNoReturn": false
       }
     ],

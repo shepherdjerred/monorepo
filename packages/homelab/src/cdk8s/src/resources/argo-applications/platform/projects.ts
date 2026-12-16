@@ -44,6 +44,7 @@ const CLUSTER_SCOPED_APPLICATIONS: ReadonlySet<string> = new Set([
   "argocd",
   "cert-manager",
   "cloudflare-operator",
+  "cluster-trust-manager",
   "intel-device-plugin-operator",
   "intel-gpu-device-plugin",
   "kueue",
@@ -57,7 +58,6 @@ const CLUSTER_SCOPED_APPLICATIONS: ReadonlySet<string> = new Set([
   "promtail",
   "seaweedfs",
   "tailscale",
-  "trust-manager",
   "velero",
   // First-party charts rendering ClusterRole, ClusterTunnel or admission policies.
   "cloudflare-tunnel",
