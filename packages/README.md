@@ -126,6 +126,7 @@ hold only scoped invariants that agents must keep in context.
 | [unix-socket-daemon](unix-socket-daemon/)                 | Shared unix-socket HTTP daemon scaffolding (serve, idle TTL, PID identity)     |
 | [test-postgres](test-postgres/)                           | Shared local PostgreSQL 18 test server, hash-scoped templates, and owner sweep |
 | [hkctl](hkctl/)                                           | Development-signed Apple HomeKit command-line app (Mac Catalyst)               |
+| [terraform-provider-apple](terraform-provider-apple/)     | OpenTofu provider for Apple Developer Portal, ASC, CloudKit, and Xcode Cloud   |
 | [terraform-provider-asuswrt](terraform-provider-asuswrt/) | Terraform/OpenTofu provider for Asuswrt-Merlin routers                         |
 | [toolkit](toolkit/)                                       | CLI developer tools (`pr`, `alerts`, `bugsink`, `grafana`, `discord`, …)       |
 | [windows-cross-compiler](windows-cross-compiler/)         | Linux images that cross-compile C, C++, Rust, .NET, and WinUI/MSIX for Windows |

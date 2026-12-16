@@ -1,0 +1,5 @@
+terraform-provider-apple
+*.exe
+*.test
+*.out
+coverage.txt

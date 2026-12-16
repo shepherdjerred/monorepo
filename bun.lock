@@ -2993,6 +2993,9 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/terraform-provider-apple": {
+      "name": "@shepherdjerred/terraform-provider-apple",
+    },
     "packages/terraform-provider-asuswrt": {
       "name": "@shepherdjerred/terraform-provider-asuswrt",
     },
@@ -5058,6 +5061,8 @@
     "@shepherdjerred/temporal": ["@shepherdjerred/temporal@workspace:packages/temporal"],
 
     "@shepherdjerred/temporal-observability": ["@shepherdjerred/temporal-observability@workspace:packages/temporal-observability"],
+
+    "@shepherdjerred/terraform-provider-apple": ["@shepherdjerred/terraform-provider-apple@workspace:packages/terraform-provider-apple"],
 
     "@shepherdjerred/terraform-provider-asuswrt": ["@shepherdjerred/terraform-provider-asuswrt@workspace:packages/terraform-provider-asuswrt"],
 
