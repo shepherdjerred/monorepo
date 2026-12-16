@@ -44,6 +44,7 @@ describe("Hub's route tree", () => {
       [
         "/",
         "/overview",
+        "/investigate",
         "/cluster",
         "/services",
         "/services/$id",

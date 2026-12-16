@@ -251,7 +251,7 @@
   padding: var(--ui-space-3) var(--ui-gutter);
 }
 
-.rep-active-schedule-banner {
+.rep-active-schedule-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -349,7 +349,7 @@
   overflow-wrap: anywhere;
 }
 
-.rep-remediation-banner {
+.rep-remediation-callout {
   display: grid;
   gap: 10px;
   padding: var(--ui-space-4) var(--ui-gutter);
@@ -550,7 +550,8 @@
   border: 1px solid var(--ui-line);
   border-radius: 8px;
   overflow: hidden;
-  background: #fff;
+  color-scheme: light;
+  background: Canvas;
   min-width: 0;
 }
 
@@ -560,7 +561,8 @@
   min-height: 620px;
   height: clamp(540px, 72vh, 880px);
   border: 0;
-  background: #fff;
+  color-scheme: light;
+  background: Canvas;
 }
 
 .rep-plain-email {

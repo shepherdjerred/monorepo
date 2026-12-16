@@ -12,6 +12,7 @@ export const MODULE_IDS: readonly string[] = [
   "security",
   "traces",
   "experiments",
+  "tracker",
 ];
 
 /** The core module's inner layers, which no other module may reach into. */

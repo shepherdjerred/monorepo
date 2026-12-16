@@ -311,7 +311,7 @@ export function ReportsFeedSection(p: {
         </div>
 
         {query.scheduleId === undefined ? null : (
-          <div className="rep-active-schedule-banner">
+          <div className="rep-active-schedule-bar">
             <span>
               Filtered to stream:{" "}
               <Chip>

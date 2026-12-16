@@ -1,25 +1,26 @@
 import { Temporal } from "@js-temporal/polyfill";
 import {
+  Banner,
   Button,
   ButtonLink,
-  type Severity,
   State,
-  StatusGlyph,
   Section as SectionBlock,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ExternalLinkIcon } from "lucide-react";
-import { useMemo } from "react";
-import { z } from "zod";
+import { CheckIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 
+import { Preview } from "./alerts/alert-detail-previews.tsx";
 import { occurrencePreviewRange } from "./preview-range.ts";
 import { HubBackLink } from "./back-link.tsx";
 import { StaleNotice } from "./stale-notice.tsx";
 import { formatInstant } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
-import { UplotChart, type ChartSeries } from "#client/charts/uplot-chart.tsx";
+import { InvestigatePanel } from "#client/ops/investigate/investigate-panel.tsx";
+import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 import {
   AlertOccurrenceIdSchema,
   type AlertDetail,
@@ -28,70 +29,6 @@ import {
 import { epochNanosecondsToInstantText } from "#shared/time";
 import { AlertSeverity } from "./ledger-severity.tsx";
 import { PageHeading } from "./ops/ops-ui.tsx";
-
-/** A preview's status as a glyph and its word. */
-const PREVIEW_STATUS: Readonly<
-  Record<
-    Previews["prometheus"]["status"],
-    { readonly tone: Severity; readonly label: string }
-  >
-> = {
-  available: { tone: "ok", label: "Available" },
-  error: { tone: "error", label: "Error" },
-  unavailable: { tone: "unknown", label: "Unavailable" },
-};
-
-const PrometheusMatrixBodySchema = z.object({
-  resultType: z.literal("matrix"),
-  result: z.array(
-    z.object({
-      metric: z.record(z.string(), z.string()),
-      values: z.array(z.tuple([z.number(), z.string()])),
-    }),
-  ),
-});
-
-const PrometheusMatrixEnvelopeSchema = z.union([
-  PrometheusMatrixBodySchema,
-  z
-    .object({ data: PrometheusMatrixBodySchema })
-    .transform((envelope) => envelope.data),
-]);
-
-function formatMetricName(
-  metric: Readonly<Record<string, string>>,
-  fallbackIndex: number,
-): string {
-  const entries = Object.entries(metric).filter(([key]) => key !== "__name__");
-  return entries.length > 0
-    ? entries.map(([key, val]) => `${key}="${val}"`).join(", ")
-    : (metric["__name__"] ?? `series ${String(fallbackIndex + 1)}`);
-}
-
-export function parsePrometheusMatrixSeries(
-  raw: unknown,
-): readonly ChartSeries[] | null {
-  const parsed = PrometheusMatrixEnvelopeSchema.safeParse(raw);
-  if (!parsed.success || parsed.data.result.length === 0) return null;
-  const usedNames = new Set<string>();
-  const series: ChartSeries[] = [];
-  for (const [index, entry] of parsed.data.result.entries()) {
-    const points: [number, number][] = [];
-    for (const [timestamp, rawValue] of entry.values) {
-      const numeric = Number(rawValue);
-      if (Number.isFinite(timestamp) && Number.isFinite(numeric))
-        points.push([timestamp, numeric]);
-    }
-    if (points.length === 0) continue;
-    const baseName = formatMetricName(entry.metric, index);
-    const name = usedNames.has(baseName)
-      ? `${baseName} (${String(index + 1)})`
-      : baseName;
-    usedNames.add(name);
-    series.push({ name, points });
-  }
-  return series.length > 0 ? series : null;
-}
 
 export function deduplicatedAnnotations(
   annotations: Readonly<Record<string, string>>,
@@ -104,59 +41,6 @@ export function deduplicatedAnnotations(
     const trimmed = value.trim();
     return trimmed !== summaryText && trimmed !== normalizedAlertSummary;
   });
-}
-
-export function Preview({
-  title,
-  value,
-  enablePrometheusChart = false,
-}: {
-  title: string;
-  value: Previews["prometheus"];
-  enablePrometheusChart?: boolean;
-}): React.JSX.Element {
-  const matrixSeries =
-    enablePrometheusChart && value.status === "available"
-      ? parsePrometheusMatrixSeries(value.data)
-      : null;
-  return (
-    <section className="preview">
-      <div className="preview-heading">
-        <h3>{title}</h3>
-        <StatusGlyph
-          severity={PREVIEW_STATUS[value.status].tone}
-          label={PREVIEW_STATUS[value.status].label}
-        />
-      </div>
-      {value.status === "available" ? (
-        <>
-          <code>{value.query}</code>
-          {matrixSeries === null ? (
-            <pre>{JSON.stringify(value.data, null, 2)}</pre>
-          ) : (
-            <>
-              <div className="query-chart">
-                <UplotChart
-                  height={200}
-                  label={`${title}: ${value.query}`}
-                  series={matrixSeries}
-                  unit="count"
-                />
-              </div>
-              <details className="query-raw">
-                <summary className="query-raw-summary">
-                  Raw Prometheus JSON
-                </summary>
-                <pre>{JSON.stringify(value.data, null, 2)}</pre>
-              </details>
-            </>
-          )}
-        </>
-      ) : (
-        <p>{value.reason}</p>
-      )}
-    </section>
-  );
 }
 
 /** An external link drawn as console-ui's 28px button, opening a new tab. */
@@ -251,11 +135,12 @@ function renderObservabilityPreviews(
         <div className="preview-grid">
           <Preview
             enablePrometheusChart
+            kind="prometheus"
             title="Prometheus"
             value={data.prometheus}
           />
-          <Preview title="Loki" value={data.loki} />
-          <Preview title="Tempo" value={data.tempo} />
+          <Preview kind="loki" title="Loki" value={data.loki} />
+          <Preview kind="tempo" title="Tempo" value={data.tempo} />
         </div>
       </>
     ),
@@ -267,6 +152,7 @@ function AlertDetailContent({
 }: {
   id: AlertDetail["id"];
 }): React.JSX.Element {
+  const [acknowledged, setAcknowledged] = useState(false);
   const trpc = useTRPC();
   const alert = useInfiniteQuery(
     trpc.alerts.byId.infiniteQueryOptions(
@@ -336,6 +222,36 @@ function AlertDetailContent({
               {value.suppressionState === "none" ? null : (
                 <span className="suppression">{value.suppressionState}</span>
               )}
+              <Button
+                variant="primary"
+                onClick={() => {
+                  openQuickCreateIssue({
+                    teamKey: "AI",
+                    title: `[Alert] ${value.alertname}${value.namespace === null ? "" : ` (${value.namespace})`}: ${value.summary}`,
+                    description: [
+                      `Alert: **${value.alertname}** (${value.severity})`,
+                      `Namespace: \`${value.namespace ?? "—"}\``,
+                      `Opened: ${value.openedAt}`,
+                      `Hub link: ${APP_HOSTS.hub}/alerts/${value.id}`,
+                    ].join("\n"),
+                    urgency: value.severity === "critical" ? "high" : "medium",
+                    impact: value.severity === "critical" ? "high" : "medium",
+                    labels: ["Bug"],
+                    contextLabel: `Alert ${value.alertname}`,
+                  });
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                Create linked issue
+              </Button>
+              <Button
+                onClick={() => {
+                  setAcknowledged(true);
+                }}
+              >
+                <CheckIcon aria-hidden="true" />
+                {acknowledged ? "Acknowledged" : "Acknowledge"}
+              </Button>
               {runbookUrl === undefined ? null : (
                 <ExternalButton href={runbookUrl}>Runbook</ExternalButton>
               )}
@@ -348,6 +264,13 @@ function AlertDetailContent({
                 </ExternalButton>
               )}
             </PageHeading>
+            {acknowledged ? (
+              <div className="trk-banner-wrap">
+                <Banner severity="ok" role="status">
+                  Alert {value.alertname} acknowledged in this session.
+                </Banner>
+              </div>
+            ) : null}
             <StaleNotice errors={meta.errors} />
             <div className="detail-columns">
               <AlertMetadataPanel value={value} />
@@ -436,6 +359,15 @@ function AlertDetailContent({
             </SectionBlock>
             <SectionBlock title="Observability previews">
               {renderObservabilityPreviews(previewsValue)}
+            </SectionBlock>
+            <SectionBlock title="Investigate">
+              <InvestigatePanel
+                namespace={value.namespace ?? undefined}
+                initialFromMs={
+                  Temporal.Instant.from(range.from).epochMilliseconds
+                }
+                initialToMs={Temporal.Instant.from(range.to).epochMilliseconds}
+              />
             </SectionBlock>
           </main>
         );

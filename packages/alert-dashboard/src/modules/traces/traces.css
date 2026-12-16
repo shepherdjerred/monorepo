@@ -377,40 +377,39 @@
   .traces-table-wrap {
     overflow-x: visible;
   }
-  .traces-table,
-  .traces-table tbody,
-  .traces-table tr,
-  .traces-table td {
+  .traces-table {
     display: block;
     width: 100%;
   }
   @layer ui.app {
+    .traces-table tbody,
+    .traces-table tr,
+    .traces-table td {
+      display: block;
+      width: 100%;
+    }
     .traces-table thead {
       display: none;
     }
-  }
-  .traces-table tbody {
-    display: grid;
-  }
-  @layer ui.app {
+    .traces-table tbody {
+      display: grid;
+    }
     .traces-table tbody tr {
       padding: 8px var(--ui-gutter);
       border-bottom: 1px solid var(--ui-line);
     }
-  }
-  .traces-table td {
-    display: grid;
-    grid-template-columns: 88px minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--ui-line-soft);
-    white-space: normal;
-  }
-  .traces-table td:last-child {
-    border-bottom: 0;
-  }
-  @layer ui.app {
+    .traces-table td {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--ui-line-soft);
+      white-space: normal;
+    }
+    .traces-table td:last-child {
+      border-bottom: 0;
+    }
     .traces-table td::before {
       content: attr(data-label);
       color: var(--ui-muted);

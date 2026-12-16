@@ -145,6 +145,7 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
       url: "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-599",
     });
     expect(capturedBody).toContain('"teamKey":"AI"');
+    expect(capturedBody).toContain('"kind":"runner"');
     expect(capturedBody).toContain('"key":"service:errors"');
   });
 });

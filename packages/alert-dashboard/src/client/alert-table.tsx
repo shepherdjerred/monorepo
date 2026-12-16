@@ -111,7 +111,9 @@ function AlertRow({
   return (
     <tr
       className={
-        memberOf === undefined ? "alert-row" : "alert-row ui-table-child"
+        memberOf === undefined
+          ? "alert-row"
+          : "alert-row ui-table-child ledger-child-row"
       }
       data-alert-id={alert.id}
       data-sev={LEDGER_TONE[alert.severity]}
@@ -285,7 +287,7 @@ export function AlertTable({
         </thead>
         {bySeverity(groups, singles).map(([severity, bucket]) => (
           <tbody key={severity} data-sev={LEDGER_TONE[severity]}>
-            <tr className="ui-table-group">
+            <tr className="ui-table-group ledger-group-row">
               <th scope="rowgroup" colSpan={COLUMNS.length}>
                 <AlertSeverity severity={severity} />
                 <span className="ui-count">

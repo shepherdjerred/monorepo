@@ -41,6 +41,7 @@ COPY --parents \
   packages/agents \
   packages/alert-dashboard \
   packages/console-client \
+  packages/console-server \
   packages/bugsink-config \
   packages/console-ui \
   packages/incidents \

@@ -37,14 +37,21 @@
 }
 /* The last reading before a reset: hatched and grey whatever its severity,
    so it is never taken for the window's level now. */
-.ui-meter[data-reset] .ui-meter-fill {
+.quota-row[data-reset]
+  .quota-meter
+  [role="meter"]
+  > [aria-hidden="true"]:first-child
+  > [style] {
   background: repeating-linear-gradient(
     -45deg,
     var(--ui-sev-unknown) 0 2px,
     transparent 2px 5px
   );
 }
-.ui-meter[data-reset] .ui-meter-text {
+.quota-row[data-reset]
+  .quota-meter
+  [role="meter"]
+  > [aria-hidden="true"]:last-child {
   color: var(--ui-muted);
 }
 .quota-flag {

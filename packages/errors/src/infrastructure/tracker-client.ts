@@ -52,7 +52,7 @@ export function createTrackerIssueClient(options: {
         },
         body: JSON.stringify({
           actor: {
-            kind: "service",
+            kind: "runner",
             key: "service:errors",
             name: "Errors",
           },

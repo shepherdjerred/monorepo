@@ -1,0 +1,385 @@
+import { Temporal } from "@js-temporal/polyfill";
+import {
+  HubFederatedSearchResponseSchema,
+  HubRailStatusResponseSchema,
+  type HubFederatedSearchItem,
+  type HubRailStatusEntry,
+} from "@shepherdjerred/console-client";
+import { tailnetReadOnlyCors } from "@shepherdjerred/console-server";
+import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
+import type { Hono } from "hono";
+import { z } from "zod";
+
+import type { AlertService } from "#application/alert-service";
+import {
+  PER_SOURCE_LIMIT,
+  absoluteHref,
+  searchAgentsSource,
+  searchCatalogServices,
+  searchDeliverySource,
+  searchErrorsSource,
+  searchExperimentsSource,
+  searchInternalIncidents,
+  searchInternalSecurity,
+  searchInternalTraces,
+  searchTrackerSource,
+  type FetchLike,
+  type InternalRequestFn,
+} from "./search-sources.ts";
+
+const SEARCH_SCOPES = [
+  "all",
+  "services",
+  "tracker",
+  "incidents",
+  "errors",
+  "deployments",
+  "alerts",
+  "agents",
+] as const;
+
+export type SearchScope = (typeof SEARCH_SCOPES)[number];
+
+const SearchQuerySchema = z.object({
+  q: z.string().trim().max(200).default(""),
+  scope: z.enum(SEARCH_SCOPES).default("all"),
+});
+
+const SOURCE_TIMEOUT_MS = 800;
+
+export type FederatedSearchUpstreams = {
+  readonly trackerInternalUrl?: string | undefined;
+  readonly errorsInternalUrl?: string | undefined;
+  readonly errorsReadToken?: string | undefined;
+  readonly deliveryInternalUrl?: string | undefined;
+  readonly deliveryReadToken?: string | undefined;
+  readonly agentsInternalUrl?: string | undefined;
+  readonly agentsHubToken?: string | undefined;
+  readonly experimentsInternalUrl?: string | undefined;
+  readonly experimentsHubToken?: string | undefined;
+  readonly fetch?: FetchLike | undefined;
+  readonly sourceTimeoutMs?: number | undefined;
+};
+
+export type SearchAlertPort = Pick<AlertService, "listAlerts" | "summary">;
+export type SearchOpsPort = {
+  readonly freshSnapshot: (includeStale?: boolean) => Promise<{
+    readonly fresh: {
+      readonly sections: readonly {
+        readonly signals: readonly {
+          readonly source: string;
+          readonly severity: string;
+        }[];
+        readonly metrics: readonly {
+          readonly id: string;
+          readonly source: string;
+          readonly value: unknown;
+        }[];
+      }[];
+    };
+  } | null>;
+};
+
+export type SearchRoutesOptions = {
+  readonly service: SearchAlertPort;
+  readonly ops: SearchOpsPort;
+  readonly services?: ServiceIndex | undefined;
+  readonly upstreams?: FederatedSearchUpstreams | undefined;
+  readonly internalRequest?: InternalRequestFn | undefined;
+  readonly now?: (() => string) | undefined;
+};
+
+function combineTimeout(parent: AbortSignal, timeoutMs: number): AbortSignal {
+  return AbortSignal.any([parent, AbortSignal.timeout(timeoutMs)]);
+}
+
+async function runSource(params: {
+  readonly name: string;
+  readonly parentSignal: AbortSignal;
+  readonly timeoutMs: number;
+  readonly degraded: string[];
+  readonly load: (
+    signal: AbortSignal,
+  ) => Promise<readonly HubFederatedSearchItem[]>;
+}): Promise<readonly HubFederatedSearchItem[]> {
+  try {
+    return await params.load(
+      combineTimeout(params.parentSignal, params.timeoutMs),
+    );
+  } catch {
+    params.degraded.push(params.name);
+    return [];
+  }
+}
+
+function railToneFromSeverity(
+  criticalCount: number,
+  warningCount: number,
+): HubRailStatusEntry["tone"] {
+  if (criticalCount > 0) return "error";
+  if (warningCount > 0) return "warning";
+  return "ok";
+}
+
+function deriveRailStatusFromOps(
+  summary: { critical: number; warning: number; open: number },
+  snapshot: Awaited<ReturnType<SearchOpsPort["freshSnapshot"]>>,
+): Record<string, HubRailStatusEntry> {
+  const consoles: Record<string, HubRailStatusEntry> = {
+    hub: {
+      tone: railToneFromSeverity(summary.critical, summary.warning),
+      count: summary.open,
+      label:
+        summary.open === 0
+          ? "No open alerts"
+          : `${String(summary.open)} open alerts`,
+    },
+  };
+
+  if (snapshot === null) {
+    return consoles;
+  }
+
+  const allSignals = snapshot.fresh.sections.flatMap(
+    (section) => section.signals,
+  );
+  const bySource = (source: string) =>
+    allSignals.filter((signal) => signal.source === source);
+
+  const trackerSignals = bySource("tracker");
+  const trackerWarnings = trackerSignals.filter(
+    (signal) => signal.severity === "warning" || signal.severity === "error",
+  );
+  const trackerTriageMetric = snapshot.fresh.sections
+    .flatMap((section) => section.metrics)
+    .find(
+      (metric) => metric.source === "tracker" && /triage/iu.test(metric.id),
+    );
+  const triageCount =
+    typeof trackerTriageMetric?.value === "number"
+      ? Math.max(0, Math.round(trackerTriageMetric.value))
+      : trackerWarnings.length;
+  consoles["tracker"] = {
+    tone: triageCount > 0 ? "warning" : "ok",
+    ...(triageCount > 0 ? { count: triageCount } : {}),
+    label:
+      triageCount === 0
+        ? "Triage queue clear"
+        : `${String(triageCount)} awaiting triage`,
+  };
+
+  const deliverySignals = bySource("delivery");
+  const deliveryErrors = deliverySignals.filter(
+    (signal) => signal.severity === "error",
+  ).length;
+  const deliveryWarnings = deliverySignals.filter(
+    (signal) => signal.severity === "warning",
+  ).length;
+  const deliveryAttention = deliveryErrors + deliveryWarnings;
+  consoles["delivery"] = {
+    tone: railToneFromSeverity(deliveryErrors, deliveryWarnings),
+    ...(deliveryAttention > 0 ? { count: deliveryAttention } : {}),
+    label:
+      deliveryAttention === 0
+        ? "Releases healthy"
+        : `${String(deliveryAttention)} delivery items`,
+  };
+
+  const errorSignals = bySource("bugsink");
+  const errorCritical = errorSignals.filter(
+    (signal) => signal.severity === "error",
+  ).length;
+  const errorWarn = errorSignals.filter(
+    (signal) => signal.severity === "warning",
+  ).length;
+  const errorCount = errorCritical + errorWarn;
+  consoles["errors"] = {
+    tone: railToneFromSeverity(errorCritical, errorWarn),
+    ...(errorCount > 0 ? { count: errorCount } : {}),
+    label:
+      errorCount === 0
+        ? "No active error spikes"
+        : `${String(errorCount)} error signals`,
+  };
+
+  return consoles;
+}
+
+/**
+ * Registers Hub's read-only cross-console CORS endpoints:
+ * - `GET /api/v1/search?q=<query>&scope=<scope>`
+ * - `GET /api/v1/rail-status`
+ */
+export function registerSearchRoutes(
+  app: Hono,
+  options: SearchRoutesOptions,
+): void {
+  const cors = tailnetReadOnlyCors(APP_HOSTS);
+  const services = options.services ?? new ServiceIndex();
+  const upstreams = options.upstreams ?? {};
+  const fetchImpl: FetchLike = upstreams.fetch ?? globalThis.fetch;
+  const timeoutMs = upstreams.sourceTimeoutMs ?? SOURCE_TIMEOUT_MS;
+  const now = options.now ?? (() => Temporal.Now.instant().toString());
+  const internalRequest: InternalRequestFn =
+    options.internalRequest ??
+    ((path: string, signal: AbortSignal) =>
+      Promise.resolve(
+        app.request(
+          new Request(new URL(path, "http://hub.internal"), {
+            method: "GET",
+            headers: { accept: "application/json" },
+            signal,
+          }),
+        ),
+      ));
+
+  app.use("/api/v1/search", cors);
+  app.use("/api/v1/rail-status", cors);
+
+  app.get("/api/v1/search", async (context) => {
+    const parsed = SearchQuerySchema.parse(context.req.query());
+    if (parsed.q === "") {
+      return context.json(
+        HubFederatedSearchResponseSchema.parse({
+          results: [],
+          degradedSources: [],
+        }),
+      );
+    }
+
+    const scope = parsed.scope;
+    const include = (target: SearchScope): boolean =>
+      scope === "all" || scope === target;
+    const degraded: string[] = [];
+    const parentSignal = context.req.raw.signal;
+    const tasks: Promise<readonly HubFederatedSearchItem[]>[] = [];
+
+    const add = (
+      name: string,
+      load: (signal: AbortSignal) => Promise<readonly HubFederatedSearchItem[]>,
+    ): void => {
+      tasks.push(runSource({ name, parentSignal, timeoutMs, degraded, load }));
+    };
+
+    if (include("services")) {
+      tasks.push(Promise.resolve(searchCatalogServices(services, parsed.q)));
+    }
+
+    if (include("alerts")) {
+      add("alerts", async () => {
+        const { items } = await options.service.listAlerts({
+          search: parsed.q,
+          scope: "all",
+          limit: PER_SOURCE_LIMIT,
+        });
+        return items.map((alert) => ({
+          id: `alert:${alert.id}`,
+          category:
+            alert.labels["category"] === "household" ? "House" : "Alerts",
+          label: alert.summary,
+          detail: `${alert.alertname} · ${alert.lifecycleState}`,
+          href: absoluteHref(
+            APP_HOSTS.hub,
+            `/alerts/${encodeURIComponent(alert.id)}`,
+          ),
+          icon: "bell-ring",
+        }));
+      });
+    }
+
+    if (include("tracker") && upstreams.trackerInternalUrl !== undefined) {
+      const baseUrl = upstreams.trackerInternalUrl;
+      add("tracker", (signal) =>
+        searchTrackerSource({ fetchImpl, baseUrl, query: parsed.q, signal }),
+      );
+    }
+
+    if (include("errors") && upstreams.errorsInternalUrl !== undefined) {
+      const baseUrl = upstreams.errorsInternalUrl;
+      add("errors", (signal) =>
+        searchErrorsSource({
+          fetchImpl,
+          baseUrl,
+          query: parsed.q,
+          signal,
+          token: upstreams.errorsReadToken,
+        }),
+      );
+    }
+
+    if (include("deployments") && upstreams.deliveryInternalUrl !== undefined) {
+      const baseUrl = upstreams.deliveryInternalUrl;
+      add("deployments", (signal) =>
+        searchDeliverySource({
+          fetchImpl,
+          baseUrl,
+          query: parsed.q,
+          signal,
+          token: upstreams.deliveryReadToken,
+        }),
+      );
+    }
+
+    if (include("incidents")) {
+      add("incidents", (signal) =>
+        searchInternalIncidents(internalRequest, parsed.q, signal),
+      );
+    }
+
+    if (scope === "all") {
+      add("security", (signal) =>
+        searchInternalSecurity(internalRequest, parsed.q, signal),
+      );
+      add("traces", (signal) =>
+        searchInternalTraces(internalRequest, parsed.q, signal),
+      );
+      if (upstreams.experimentsInternalUrl !== undefined) {
+        const baseUrl = upstreams.experimentsInternalUrl;
+        add("experiments", (signal) =>
+          searchExperimentsSource({
+            fetchImpl,
+            baseUrl,
+            query: parsed.q,
+            signal,
+            token: upstreams.experimentsHubToken,
+          }),
+        );
+      }
+    }
+
+    if (include("agents") && upstreams.agentsInternalUrl !== undefined) {
+      const baseUrl = upstreams.agentsInternalUrl;
+      add("agents", (signal) =>
+        searchAgentsSource({
+          fetchImpl,
+          baseUrl,
+          query: parsed.q,
+          signal,
+          token: upstreams.agentsHubToken,
+        }),
+      );
+    }
+
+    const settled = await Promise.all(tasks);
+    return context.json(
+      HubFederatedSearchResponseSchema.parse({
+        results: settled.flat(),
+        degradedSources: degraded,
+      }),
+    );
+  });
+
+  app.get("/api/v1/rail-status", async (context) => {
+    const [summary, snapshot] = await Promise.all([
+      options.service.summary(),
+      options.ops.freshSnapshot(true),
+    ]);
+    const payload = HubRailStatusResponseSchema.parse({
+      generatedAt: now(),
+      consoles: deriveRailStatusFromOps(summary, snapshot),
+    });
+    context.header("Cache-Control", "private, max-age=30");
+    return context.json(payload);
+  });
+}

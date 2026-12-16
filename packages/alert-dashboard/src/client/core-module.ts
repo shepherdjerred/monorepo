@@ -15,6 +15,7 @@ import {
   MailIcon,
   MegaphoneIcon,
   RefreshCwIcon,
+  SearchIcon,
   ServerCogIcon,
   TrendingUpIcon,
   WrenchIcon,
@@ -48,6 +49,20 @@ export const coreModule: ClientModule = {
   // Entries without a `group` sit under the module title, "Ops".
   nav: [
     { label: "Home", icon: HouseIcon, path: "" },
+    {
+      label: "Investigate",
+      icon: SearchIcon,
+      path: "investigate",
+      keywords: [
+        "promql",
+        "logql",
+        "traceql",
+        "metrics",
+        "logs",
+        "traces",
+        "grafana",
+      ],
+    },
     { label: "Cluster", icon: CpuIcon, path: "cluster" },
     { label: "Services", icon: BoxesIcon, path: "services" },
     { label: "Monorepo", icon: FolderGit2Icon, path: "monorepo" },

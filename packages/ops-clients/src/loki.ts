@@ -18,6 +18,38 @@ const LokiVectorSchema = z.object({
   }),
 });
 
+export const LokiStreamsDataSchema = z.object({
+  resultType: z.literal("streams").optional(),
+  result: z.array(
+    z.object({
+      stream: z.record(z.string(), z.string()).default({}),
+      values: z.array(z.tuple([z.string(), z.string()])),
+    }),
+  ),
+});
+
+const LokiStreamsSchema = z.object({
+  status: z.literal("success"),
+  data: LokiStreamsDataSchema.extend({
+    resultType: z.literal("streams"),
+  }),
+});
+
+export type LokiLogStreamLine = {
+  readonly timestampNs: string;
+  readonly timestampMs: number;
+  readonly line: string;
+  readonly labels: Readonly<Record<string, string>>;
+};
+
+export type LokiQueryRangeRequest = {
+  readonly query: string;
+  readonly start: Date;
+  readonly end: Date;
+  readonly limit?: number | undefined;
+  readonly direction?: "backward" | "forward" | undefined;
+};
+
 const PrometheusRulesJsonSchema = z.object({
   data: z.object({
     groups: z.array(
@@ -124,6 +156,51 @@ export class LokiClient {
       metric: sample.metric,
       value: Number(sample.value[1]),
     }));
+  }
+
+  /** Queries log streams over `[start, end]`, flattened and ordered by timestamp. */
+  async queryRange(
+    request: LokiQueryRangeRequest,
+    signal?: AbortSignal,
+  ): Promise<LokiLogStreamLine[]> {
+    const limit = Math.max(1, Math.min(500, Math.trunc(request.limit ?? 200)));
+    const direction = request.direction ?? "backward";
+    const url = new URL("/loki/api/v1/query_range", this.#baseUrl);
+    url.searchParams.set("query", request.query);
+    url.searchParams.set("start", `${String(request.start.getTime())}000000`);
+    url.searchParams.set("end", `${String(request.end.getTime())}000000`);
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("direction", direction);
+    const body = await fetchJson(
+      this.#fetch,
+      {
+        upstream: "loki",
+        url,
+        timeoutMs: 30_000,
+        ...(signal === undefined ? {} : { signal }),
+      },
+      LokiStreamsSchema,
+    );
+    const lines: LokiLogStreamLine[] = [];
+    for (const stream of body.data.result) {
+      for (const [timestampNs, line] of stream.values) {
+        const ns = BigInt(timestampNs);
+        lines.push({
+          timestampNs,
+          timestampMs: Number(ns / 1_000_000n),
+          line,
+          labels: stream.stream,
+        });
+      }
+    }
+    return lines
+      .toSorted((left, right) => {
+        const diff = BigInt(left.timestampNs) - BigInt(right.timestampNs);
+        if (diff === 0n) return 0;
+        const cmp = diff < 0n ? -1 : 1;
+        return direction === "backward" ? -cmp : cmp;
+      })
+      .slice(0, limit);
   }
 
   /** Error log lines per namespace, largest first. */

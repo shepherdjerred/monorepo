@@ -37,7 +37,9 @@ import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
+import { createFixtureTrackerServerModule } from "../src/modules/tracker/fixture-server.ts";
 import { createBrimFixtureModule } from "./brim-fixture.ts";
+import { createFixtureInvestigateOptions } from "./fixture-investigate.ts";
 
 const alert = AlertDetailSchema.parse({
   id: `alert_${"a".repeat(32)}`,
@@ -417,11 +419,13 @@ const app = createApp({
   digests: opsFixture.digests,
   reports: opsFixture.reports,
   opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
+  investigate: createFixtureInvestigateOptions(),
   modules: [
     await createFixtureIncidentsServerModule(),
     await createFixtureSecurityServerModule(),
     tracesFixture.module,
     await createBrimFixtureModule(),
+    createFixtureTrackerServerModule(),
   ],
 });
 const port = Number(

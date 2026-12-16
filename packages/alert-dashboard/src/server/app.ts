@@ -1,3 +1,4 @@
+import { buildServerThemeCookie } from "@shepherdjerred/console-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -7,18 +8,29 @@ import { z } from "zod";
 import type { AlertService } from "#application/alert-service";
 import type { DigestService } from "#application/ops-digest-service";
 import type { OpsService } from "#application/ops-service";
+import type { SeriesPort } from "#application/ports";
 import type { ReportService } from "#application/reports/report-service";
+import type { GrafanaDatasourceUids } from "#domain/ops-links";
 import { hasBearer } from "#server/bearer";
 import type { ChangeBus } from "#server/change-bus";
 import {
   registerCiDashboardRoutes,
   type CiDashboardOptions,
 } from "#server/ci-dashboard-routes";
+import {
+  registerInvestigateRoutes,
+  type InvestigateTempoPort,
+  type LokiProxyPort,
+} from "#server/investigate-routes";
 import type { Metrics } from "#server/metrics";
 import { withSpan } from "#infrastructure/observability";
 import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";
 import { mountModules, type ServerModule } from "#server/platform/module";
 import { registerReportRoutes } from "#server/report-routes";
+import {
+  registerSearchRoutes,
+  type FederatedSearchUpstreams,
+} from "#server/search-routes";
 import { appRouter } from "#server/trpc";
 import {
   registerPromotionRoutes,
@@ -45,6 +57,13 @@ type AppOptions = {
   ciDashboard?: CiDashboardOptions;
   promotionStatusUrl?: string;
   verifyHubOperator?: VerifyPromotionOperator;
+  searchUpstreams?: FederatedSearchUpstreams;
+  investigate?: {
+    readonly series?: SeriesPort | undefined;
+    readonly loki?: LokiProxyPort | undefined;
+    readonly tempo?: InvestigateTempoPort | null | undefined;
+    readonly grafanaUids?: GrafanaDatasourceUids | undefined;
+  };
   onWebhookIngested?: () => void;
   reportError?: (error: unknown) => void;
   /** Modules mounted under `/api/<id>` beside the built-in core routes. */
@@ -276,6 +295,36 @@ export function createApp(options: AppOptions): Hono {
   app.all("/trpc/*", handleTrpc);
 
   registerOpsRoutes(app, options);
+  registerSearchRoutes(app, {
+    service: options.service,
+    ops: options.ops,
+    upstreams: options.searchUpstreams,
+  });
+  registerInvestigateRoutes(app, {
+    series: options.investigate?.series,
+    loki: options.investigate?.loki,
+    tempo: options.investigate?.tempo,
+    grafanaUids: options.investigate?.grafanaUids,
+    verifyOperator: options.verifyHubOperator,
+  });
+  app.post("/api/theme", async (context) => {
+    const parsed = z
+      .object({ theme: z.enum(["system", "light", "dark"]) })
+      .safeParse(await context.req.json().catch(() => null));
+    if (!parsed.success) {
+      return context.json({ error: "Invalid theme preference" }, 400);
+    }
+    const url = new URL(context.req.url);
+    const cookie = buildServerThemeCookie({
+      theme: parsed.data.theme,
+      hostname: context.req.header("host") ?? url.hostname,
+      secure:
+        url.protocol === "https:" ||
+        context.req.header("x-forwarded-proto") === "https",
+    });
+    context.header("Set-Cookie", cookie);
+    return context.body(null, 204);
+  });
   if (options.ciDashboard !== undefined) {
     registerCiDashboardRoutes(app, options.ciDashboard, options.opsIngestToken);
   }

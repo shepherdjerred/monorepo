@@ -43,6 +43,32 @@ export class GrafanaPreviewClient implements PreviewPort {
     return response.ok;
   }
 
+  /**
+   * Executes a bounded Loki `query_range` request through Grafana's datasource
+   * proxy so Hub can investigate log streams without a direct `LOKI_URL`.
+   */
+  async queryLokiRange(input: {
+    readonly query: string;
+    readonly fromMs: number;
+    readonly toMs: number;
+    readonly limit: number;
+    readonly direction?: "backward" | "forward";
+    readonly signal?: AbortSignal;
+  }): Promise<unknown> {
+    const parsedQuery = QuerySchema.parse(input.query);
+    const limit = Math.max(1, Math.min(500, Math.trunc(input.limit)));
+    const url = this.#datasourceUrl(
+      this.#options.lokiUid,
+      "/loki/api/v1/query_range",
+    );
+    url.searchParams.set("query", parsedQuery);
+    url.searchParams.set("start", `${String(Math.trunc(input.fromMs))}000000`);
+    url.searchParams.set("end", `${String(Math.trunc(input.toMs))}000000`);
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("direction", input.direction ?? "backward");
+    return this.#get(url, input.signal);
+  }
+
   async previews(input: PreviewInput, alert: AlertDetail): Promise<Previews> {
     const from = Temporal.Instant.from(input.from);
     const to = Temporal.Instant.from(input.to);
@@ -188,10 +214,15 @@ export class GrafanaPreviewClient implements PreviewPort {
     };
   }
 
-  async #get(url: URL): Promise<z.infer<typeof GrafanaDataSchema>> {
+  async #get(
+    url: URL,
+    signal?: AbortSignal,
+  ): Promise<z.infer<typeof GrafanaDataSchema>> {
+    const timeout = AbortSignal.timeout(10_000);
     const response = await fetch(url, {
       headers: this.#headers(),
-      signal: AbortSignal.timeout(10_000),
+      signal:
+        signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
     });
     const body = await response.text();
     if (!response.ok)

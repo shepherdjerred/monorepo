@@ -44,6 +44,7 @@ describe("the composed module registry", () => {
         label: "Ops",
         items: [
           "Home /",
+          "Investigate /investigate",
           "Cluster /cluster",
           "Services /services",
           "Monorepo /monorepo",
@@ -85,6 +86,7 @@ describe("the composed module registry", () => {
   it("lists every module's navigation entries in module declaration order, with full names", () => {
     expect(registry.nav.map((item) => item.title)).toEqual([
       "Home",
+      "Investigate",
       "Cluster",
       "Services",
       "Monorepo",
