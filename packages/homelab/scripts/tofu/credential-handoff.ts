@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   loadPlatformDesiredState,
@@ -273,7 +274,7 @@ async function loadStackTargetsAndDesired(stack: HandoffStack) {
     stack === "application-secrets"
       ? applicationSecrets
       : await loadPlatformDesiredState(
-          new URL(`../../src/tofu/${stack}/`, import.meta.url).pathname,
+          fileURLToPath(new URL(`../../src/tofu/${stack}/`, import.meta.url)),
           stack,
         ),
     stack,

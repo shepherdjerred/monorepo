@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { stat } from "node:fs/promises";
+import path from "node:path";
+import { TOFU_STACK_ROOT } from "./tofu-external-files.ts";
 import {
   withDeliveryTofuStack,
   deliveryTofuChanges,
@@ -52,7 +54,7 @@ test("saved execution uses native locks, private disposable state, and only prov
     async (context) => {
       directory = context.workspace;
       const metadata = await stat(directory);
-      expect(metadata.mode & 0o077).toBe(0);
+      if (process.platform !== "win32") expect(metadata.mode & 0o077).toBe(0);
       expect(await context.state()).toEqual({ lineage: "original", serial: 4 });
       await context.command([
         "apply",
@@ -107,7 +109,7 @@ test("an extracted archive runs the stack at its repository-relative path", asyn
     { directory: "/workspace/stack" },
   );
   expect(seen).toEqual([
-    "-chdir=/workspace/stack/packages/homelab/src/tofu/cloudflare",
+    `-chdir=${path.join("/workspace/stack", TOFU_STACK_ROOT, "cloudflare")}`,
   ]);
 });
 async function effect() {

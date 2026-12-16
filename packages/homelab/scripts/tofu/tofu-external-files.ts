@@ -70,7 +70,10 @@ export async function assertSynthesizedStack(
   );
   if (hcl.length > 0)
     throw new Error(
-      `Stack ${stack} holds HCL next to its synthesized main.tf.json: ${hcl.toSorted().join(", ")}`,
+      `Stack ${stack} holds HCL next to its synthesized main.tf.json: ${hcl
+        .map((file) => file.replaceAll("\\", "/"))
+        .toSorted()
+        .join(", ")}`,
     );
 }
 
@@ -83,8 +86,12 @@ export type StackFileReference = {
   target: string;
 };
 
+function toPosixRelative(from: string, to: string): string {
+  return path.relative(from, to).replaceAll("\\", "/");
+}
+
 function within(file: string, directory: string): boolean {
-  return file === directory || file.startsWith(`${directory}${path.sep}`);
+  return file === directory || file.startsWith(`${directory}/`);
 }
 
 /** Every string of a JSON configuration, one per line: its expressions, unescaped. */
@@ -111,7 +118,7 @@ function resolveReference(
   expression: string,
   resolved: string,
 ): StackFileReference {
-  const target = path.relative(repoRoot, path.resolve(resolved));
+  const target = toPosixRelative(repoRoot, path.resolve(resolved));
   if (target.startsWith("..") || path.isAbsolute(target))
     throw new Error(
       `${source} reads ${expression}, which resolves outside the repository`,
@@ -126,7 +133,7 @@ export function fileReferences(input: {
   file: string;
   content: string;
 }): StackFileReference[] {
-  const source = path.relative(input.repoRoot, input.file);
+  const source = toPosixRelative(input.repoRoot, input.file);
   const moduleDirectory = path.dirname(input.file);
   const content = searchableConfiguration(input.content);
   const references: StackFileReference[] = [];
@@ -191,7 +198,7 @@ export async function stackFileReferences(input: {
     }),
   );
   for (const relative of files.sort()) {
-    if (relative.split("/").some((part) => SKIPPED_DIRECTORIES.has(part)))
+    if (relative.split(/[/\\]/u).some((part) => SKIPPED_DIRECTORIES.has(part)))
       continue;
     const file = path.join(input.stackDirectory, relative);
     references.push(
@@ -215,7 +222,7 @@ export async function verifyStackExternalFiles(input: {
   stackDirectory: string;
   declared: readonly string[];
 }): Promise<StackFileReference[]> {
-  const stack = path.relative(input.repoRoot, input.stackDirectory);
+  const stack = toPosixRelative(input.repoRoot, input.stackDirectory);
   await assertSynthesizedStack(stack, input.stackDirectory);
   const references = await stackFileReferences(input);
   const external = new Map<string, StackFileReference>();

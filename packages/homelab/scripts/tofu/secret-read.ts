@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
@@ -49,7 +50,7 @@ export function resolveItemTargetValue(
     : jsonCredential(value, target.vault_json_path);
 }
 
-const repositoryRoot = new URL("../../../../", import.meta.url).pathname;
+const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
 /** Capture both streams. Never attach raw stderr, parsed values, or causes to errors. */
 export async function capturedRead(

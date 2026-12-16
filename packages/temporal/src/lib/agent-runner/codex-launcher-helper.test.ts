@@ -108,102 +108,105 @@ describe("explicit helper selection", () => {
   });
 });
 
-describe("existing wrapper lifecycle and exact PATH preservation", () => {
-  test.each([false, true])(
-    "preserves every original PATH entry with helper selection=%s",
-    async (selected) => {
-      linuxRoot();
-      const directory = await mkdtemp(
-        path.join(os.tmpdir(), "codex-helper-path-"),
-      );
-      owned.push(directory);
-      const bin = path.join(directory, "bin");
-      await mkdir(bin);
-      await writeFile(
-        path.join(bin, "setpriv"),
-        '#!/bin/sh\nprintf "%s" "$PATH"\n',
-        { mode: 0o755 },
-      );
-      const originalPath = `${bin}:/usr/bin:/bin:/extra-tools:/sentinel'entry::relative-entry`;
-      mocks.materialize.mockImplementation(async (input: unknown) => {
-        const { wrapperDirectory } = z
-          .object({ wrapperDirectory: z.string() })
-          .parse(input);
-        await symlink(
-          "/synthetic-pinned-helper",
-          path.join(wrapperDirectory, "bwrap"),
+describe.skipIf(process.platform === "win32")(
+  "existing wrapper lifecycle and exact PATH preservation",
+  () => {
+    test.each([false, true])(
+      "preserves every original PATH entry with helper selection=%s",
+      async (selected) => {
+        linuxRoot();
+        const directory = await mkdtemp(
+          path.join(os.tmpdir(), "codex-helper-path-"),
         );
-      });
-      const launcher = await providerPathOverride({
-        env: { PATH: originalPath },
-        ...(selected ? { linuxSandboxHelper: "bundled-codex" } : {}),
-      });
-      if (
-        launcher.wrapperDirectory === undefined ||
-        launcher.pathOverride?.codexPathOverride === undefined
-      )
-        throw new Error("missing wrapper");
-      owned.push(launcher.wrapperDirectory);
-      const child = Bun.spawn(
-        [launcher.pathOverride.codexPathOverride, "app-server"],
-        {
-          env: { PATH: originalPath, HOME: directory },
-          stdout: "pipe",
-          stderr: "pipe",
-        },
-      );
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
-      expect(code).toBe(0);
-      expect(stderr).toBe("");
-      expect(stdout).toBe(
-        selected
-          ? `${launcher.wrapperDirectory}:${originalPath}`
-          : originalPath,
-      );
-      expect(mocks.materialize).toHaveBeenCalledTimes(selected ? 1 : 0);
-      if (selected)
+        owned.push(directory);
+        const bin = path.join(directory, "bin");
+        await mkdir(bin);
+        await writeFile(
+          path.join(bin, "setpriv"),
+          '#!/bin/sh\nprintf "%s" "$PATH"\n',
+          { mode: 0o755 },
+        );
+        const originalPath = `${bin}:/usr/bin:/bin:/extra-tools:/sentinel'entry::relative-entry`;
+        mocks.materialize.mockImplementation(async (input: unknown) => {
+          const { wrapperDirectory } = z
+            .object({ wrapperDirectory: z.string() })
+            .parse(input);
+          await symlink(
+            "/synthetic-pinned-helper",
+            path.join(wrapperDirectory, "bwrap"),
+          );
+        });
+        const launcher = await providerPathOverride({
+          env: { PATH: originalPath },
+          ...(selected ? { linuxSandboxHelper: "bundled-codex" } : {}),
+        });
+        if (
+          launcher.wrapperDirectory === undefined ||
+          launcher.pathOverride?.codexPathOverride === undefined
+        )
+          throw new Error("missing wrapper");
+        owned.push(launcher.wrapperDirectory);
+        const child = Bun.spawn(
+          [launcher.pathOverride.codexPathOverride, "app-server"],
+          {
+            env: { PATH: originalPath, HOME: directory },
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        );
+        const [stdout, stderr, code] = await Promise.all([
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+          child.exited,
+        ]);
+        expect(code).toBe(0);
+        expect(stderr).toBe("");
+        expect(stdout).toBe(
+          selected
+            ? `${launcher.wrapperDirectory}:${originalPath}`
+            : originalPath,
+        );
+        expect(mocks.materialize).toHaveBeenCalledTimes(selected ? 1 : 0);
+        if (selected)
+          expect(
+            await readFile(launcher.pathOverride.codexPathOverride, "utf8"),
+          ).toContain("'--reuid=1001' '--regid=1001' '--clear-groups' '--'");
+        vi.stubEnv("AGENT_PROVIDER_UID", undefined);
         expect(
-          await readFile(launcher.pathOverride.codexPathOverride, "utf8"),
-        ).toContain("'--reuid=1001' '--regid=1001' '--clear-groups' '--'");
-      vi.stubEnv("AGENT_PROVIDER_UID", undefined);
-      expect(
-        await cleanupCodexRun({
-          workdir: directory,
-          subscriptionAuthPath: undefined,
-          providerWrapperDirectory: launcher.wrapperDirectory,
-          parser: { finish: vi.fn() },
-          trace: { end: vi.fn() },
-          traceOutcome: "success",
-        }),
-      ).toBeUndefined();
-      await expect(lstat(launcher.wrapperDirectory)).rejects.toMatchObject({
-        code: "ENOENT",
-      });
-    },
-  );
+          await cleanupCodexRun({
+            workdir: directory,
+            subscriptionAuthPath: undefined,
+            providerWrapperDirectory: launcher.wrapperDirectory,
+            parser: { finish: vi.fn() },
+            trace: { end: vi.fn() },
+            traceOutcome: "success",
+          }),
+        ).toBeUndefined();
+        await expect(lstat(launcher.wrapperDirectory)).rejects.toMatchObject({
+          code: "ENOENT",
+        });
+      },
+    );
 
-  test("helper setup failure removes its partial alias and entire owned wrapper", async () => {
-    linuxRoot();
-    let wrapper = "";
-    mocks.materialize.mockImplementation(async (input: unknown) => {
-      wrapper = z
-        .object({ wrapperDirectory: z.string() })
-        .parse(input).wrapperDirectory;
-      await chmod(wrapper, 0o755);
-      await symlink("/synthetic-pinned-helper", path.join(wrapper, "bwrap"));
-      throw new Error("synthetic verification failure");
+    test("helper setup failure removes its partial alias and entire owned wrapper", async () => {
+      linuxRoot();
+      let wrapper = "";
+      mocks.materialize.mockImplementation(async (input: unknown) => {
+        wrapper = z
+          .object({ wrapperDirectory: z.string() })
+          .parse(input).wrapperDirectory;
+        await chmod(wrapper, 0o755);
+        await symlink("/synthetic-pinned-helper", path.join(wrapper, "bwrap"));
+        throw new Error("synthetic verification failure");
+      });
+      await expect(
+        providerPathOverride({
+          linuxSandboxHelper: "bundled-codex",
+          env: { PATH: "/usr/bin:/bin" },
+        }),
+      ).rejects.toThrow("synthetic verification failure");
+      expect(wrapper).not.toBe("");
+      await expect(lstat(wrapper)).rejects.toMatchObject({ code: "ENOENT" });
     });
-    await expect(
-      providerPathOverride({
-        linuxSandboxHelper: "bundled-codex",
-        env: { PATH: "/usr/bin:/bin" },
-      }),
-    ).rejects.toThrow("synthetic verification failure");
-    expect(wrapper).not.toBe("");
-    await expect(lstat(wrapper)).rejects.toMatchObject({ code: "ENOENT" });
-  });
-});
+  },
+);

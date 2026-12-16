@@ -211,16 +211,17 @@ async function checkPlayerGatedRecovery(failedBeforeSync: DeploymentDetail) {
 }
 
 describe("independent Argo recovery before step-sync", () => {
-  let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+  let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
   let delivery: Delivery;
   let failedBeforeSync: DeploymentDetail;
 
   beforeAll(async () => {
-    cluster = await createTestDatabase();
-    delivery = new Delivery(cluster.database);
+    const created = await createTestDatabase();
+    cluster = created;
+    delivery = new Delivery(created.database);
     const fixture = await seedDelivery(delivery);
     await publishCiRunner(delivery);
-    await selectArcadeModelRecipe(cluster.database, fixture.environment.id);
+    await selectArcadeModelRecipe(created.database, fixture.environment.id);
     const deployment = await delivery.createDeployment(
       {
         requestId: "unsynced-apply-safety/1",
@@ -258,7 +259,7 @@ describe("independent Argo recovery before step-sync", () => {
   }, 60_000);
 
   afterAll(async () => {
-    await cluster.close();
+    await cluster?.close();
   });
 
   test("refuses when writeBody left an unsynced candidate spec.source on the Application (AI-446)", async () => {

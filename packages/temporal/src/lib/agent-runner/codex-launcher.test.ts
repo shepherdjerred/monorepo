@@ -6,7 +6,9 @@ import { providerPathOverride } from "./codex-launcher.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
-test.each(["app-server", "schema-validation"])(
+test
+  .skipIf(process.platform === "win32")
+  .each(["app-server", "schema-validation"])(
   "keeps %s helper startup outside provider Bun configuration",
   async (kind) => {
     const directory = await mkdtemp(

@@ -25,7 +25,7 @@ export function useCatalogCluster() {
     state = { cluster, delivery: new Delivery(cluster.database) };
   }, 60_000);
   afterAll(async () => {
-    await current().cluster.close();
+    await state?.cluster.close();
   });
   beforeEach(async () => {
     await resetDeliveryTables(current().cluster.database);

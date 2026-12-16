@@ -5,7 +5,6 @@ import {
   requireEnv,
   run,
   runAllowExit,
-  tmpBase,
   type RunOptions,
 } from "@shepherdjerred/root-scripts/lib/run.ts";
 import {
@@ -14,6 +13,9 @@ import {
 } from "@shepherdjerred/root-scripts/lib/transient.ts";
 import { TransientError } from "@shepherdjerred/root-scripts/lib/transient-error.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   loadPlatformDesiredState,
@@ -40,21 +42,30 @@ import { runServiceAccountPlan } from "./tofu-service-account.ts";
 const STACKS_REL = "src/tofu";
 
 const AMBIENT_ENV_ALLOWLIST = [
+  "APPDATA",
   "CI",
+  "GOCACHE",
+  "GOMODCACHE",
+  "GOPATH",
   "HOME",
   "HTTPS_PROXY",
   "HTTP_PROXY",
   "LANG",
   "LC_ALL",
+  "LOCALAPPDATA",
   "NO_PROXY",
   "PATH",
   "SSL_CERT_DIR",
   "SSL_CERT_FILE",
+  "SYSTEMROOT",
+  "TEMP",
   "TF_IN_AUTOMATION",
   "TF_PLUGIN_CACHE_DIR",
+  "TMP",
   "TMPDIR",
   "TOFU_VALIDATION_PLUGIN_CACHE_DIR",
   "USER",
+  "USERPROFILE",
 ] as const;
 
 function homelabRoot(): string {
@@ -162,18 +173,11 @@ async function temporaryDirectory(
   prefix: string,
   env: Record<string, string>,
 ): Promise<string> {
-  const result = await run(
-    ["mktemp", "-d", `${tmpBase()}/${prefix}.XXXXXXXX`],
-    {
-      ...isolatedOptions(env),
-      capture: true,
-      echoCapturedStdout: false,
-    },
-  );
-  const directory = result.stdout.trim();
-  if (directory === "")
-    throw new Error(`mktemp returned no path for ${prefix}`);
-  return directory;
+  const baseTempDir =
+    env["TMPDIR"] !== undefined && env["TMPDIR"] !== ""
+      ? env["TMPDIR"]
+      : tmpdir();
+  return mkdtemp(path.join(baseTempDir, `${prefix}-`));
 }
 
 export async function validationEnvironment(
@@ -217,10 +221,7 @@ export async function validationEnvironment(
 }
 
 async function removeTemporaryDirectory(directory: string): Promise<void> {
-  await run(
-    ["rm", "-rf", "--", directory],
-    isolatedOptions(ambientEnvironment()),
-  );
+  await rm(directory, { recursive: true, force: true });
 }
 
 export function validationInitArguments(stack: TofuStack): string[] {
