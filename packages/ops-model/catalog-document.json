@@ -3162,7 +3162,7 @@
       "id": "minecraft/tsmc",
       "role": "durable",
       "approvalPolicy": "none",
-      "automatic": false,
+      "automatic": true,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
       "recipeRevisionId": "minecraft-tsmc/12",
       "configurationRevisionId": "minecraft-tsmc/19"
