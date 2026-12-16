@@ -35,7 +35,8 @@ let package = Package(
         .library(name: "TaskNotesWatchBridge", targets: ["TaskNotesWatchBridge"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts.git", from: "3.1.0")
+        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts.git", from: "3.1.0"),
+        .package(path: "../errors-swift"),
     ],
     targets: [
         .target(
@@ -45,7 +46,7 @@ let package = Package(
         ),
         .target(
             name: "TaskNotesKit",
-            dependencies: [],
+            dependencies: [.product(name: "ErrorsClient", package: "errors-swift")],
             resources: [
                 .copy("Presentation/FacetPresentationTokens.json"),
                 .copy("Presentation/FacetPresentationSchema.json"),

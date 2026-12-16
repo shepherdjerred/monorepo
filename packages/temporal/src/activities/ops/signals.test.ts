@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BugsinkIssue } from "@shepherdjerred/ops-clients/bugsink.ts";
+import type { ErrorsIssue } from "@shepherdjerred/ops-clients/errors.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { flagValueSchema } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
@@ -33,7 +33,7 @@ function sample(
   return { metric, value };
 }
 
-function issue(id: string, overrides: Partial<BugsinkIssue>): BugsinkIssue {
+function issue(id: string, overrides: Partial<ErrorsIssue>): ErrorsIssue {
   return {
     id,
     projectId: 1,

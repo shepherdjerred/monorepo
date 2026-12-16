@@ -35,6 +35,15 @@ export const AnalyticsSitesConfigSchema = z.object({
   assetHost: z.string().optional(),
   proxyHost: z.string().optional(),
   sites: z.array(AnalyticsSiteConfigEntrySchema),
+  excludedHosts: z
+    .array(
+      z.object({
+        hostname: z.string().min(1),
+        classification: z.string().min(1),
+        reason: z.string().min(1),
+      }),
+    )
+    .optional(),
 });
 export type AnalyticsSitesConfig = z.infer<typeof AnalyticsSitesConfigSchema>;
 
@@ -98,18 +107,6 @@ export const NativeCaptureRequestSchema = z.union([
   }),
 ]);
 export type NativeCaptureRequest = z.infer<typeof NativeCaptureRequestSchema>;
-
-/** Historical PostHog event used only by catch-up comparison. */
-export const PostHogWireEventSchema = z.object({
-  event: z.string().min(1).max(128),
-  distinct_id: z.string().min(1).max(256).optional(),
-  timestamp: z.union([z.string(), z.number()]).optional(),
-  uuid: z.string().max(128).optional(),
-  properties: EventPropertiesSchema.optional(),
-  $set: EventPropertiesSchema.optional(),
-  $set_once: EventPropertiesSchema.optional(),
-});
-export type PostHogWireEvent = z.infer<typeof PostHogWireEventSchema>;
 
 /** Pinterest Ads sync payload posted by Temporal. */
 export const PinterestEntityInputSchema = z.object({

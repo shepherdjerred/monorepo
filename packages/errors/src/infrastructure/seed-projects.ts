@@ -79,34 +79,10 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     publicKey: joinPublicKey("34fcb766ca0f4949", "9b001635c5cc5cb2"),
   },
   {
-    id: 4,
-    slug: "home-assistant-workflows",
-    name: "Home Assistant Workflows",
-    publicKey: joinPublicKey("c4fa494451574b98", "bf475744e38f0610"),
-  },
-  {
     id: 5,
     slug: "starlight",
     name: "Starlight",
     publicKey: joinPublicKey("fb2f07bfb3544bd2", "bd279a1ce5f1e247"),
-  },
-  {
-    id: 6,
-    slug: "clauderon",
-    name: "Clauderon",
-    publicKey: joinPublicKey("5c677804366f491d", "82c272e36edbbdce"),
-  },
-  {
-    id: 7,
-    slug: "birmel",
-    name: "Birmel",
-    publicKey: joinPublicKey("4fec575b459a4afe", "9b1230d29313a64c"),
-  },
-  {
-    id: 9,
-    slug: "sentinel",
-    name: "Sentinel",
-    publicKey: joinPublicKey("ad8122c27ca941c0", "bc03553b3d1d741f"),
   },
   {
     id: 10,
@@ -131,12 +107,6 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     slug: "streambot",
     name: "Streambot",
     publicKey: joinPublicKey("1b31570e20774ac4", "99e67c3673490591"),
-  },
-  {
-    id: 15,
-    slug: "trmnl-dashboard",
-    name: "TRMNL Dashboard",
-    publicKey: joinPublicKey("1bd138ebe13640f1", "ae8a4df3b86eca79"),
   },
   {
     id: 16,
@@ -269,5 +239,17 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     slug: "velero-plugin",
     name: "Velero plugin",
     publicKey: joinPublicKey("16d9bbdb84cc470c", "b4e7cb0de5cf0f93"),
+  },
+  {
+    id: 47,
+    slug: "storm-account",
+    name: "Storm Account",
+    publicKey: joinPublicKey("a7f3c1e8b4d24906", "8e5a2f9c71b40d63"),
+  },
+  {
+    id: 48,
+    slug: "test-engine",
+    name: "Test Engine",
+    publicKey: joinPublicKey("c2d8e4f1a9b74350", "91f6a3c8d5e27b49"),
   },
 ];

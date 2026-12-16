@@ -25,7 +25,8 @@ import {
 } from "@opentelemetry/sdk-trace-base";
 import type { Logger } from "#src/logger.ts";
 
-const DEFAULT_OTLP_ENDPOINT = "http://tempo.tempo.svc.cluster.local:4318";
+const DEFAULT_OTLP_ENDPOINT =
+  "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318";
 
 export type InitializeTracingOptions = {
   /** Resource `service.name` and default tracer name (overridable via TELEMETRY_SERVICE_NAME). */
@@ -87,8 +88,14 @@ export function initializeTracing(options: InitializeTracingOptions): void {
 
   diag.setLogger(buildDiagLogger(logger), DiagLogLevel.WARN);
 
-  const otlpEndpoint = Bun.env["OTLP_ENDPOINT"] ?? DEFAULT_OTLP_ENDPOINT;
-  const serviceName = Bun.env["TELEMETRY_SERVICE_NAME"] ?? options.serviceName;
+  const otlpEndpoint =
+    Bun.env["OTEL_EXPORTER_OTLP_ENDPOINT"] ??
+    Bun.env["OTLP_ENDPOINT"] ??
+    DEFAULT_OTLP_ENDPOINT;
+  const serviceName =
+    Bun.env["OTEL_SERVICE_NAME"] ??
+    Bun.env["TELEMETRY_SERVICE_NAME"] ??
+    options.serviceName;
   const serviceVersion = Bun.env["VERSION"] ?? "dev";
 
   // AsyncLocalStorage-backed context so the active span propagates across

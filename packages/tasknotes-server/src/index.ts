@@ -1,7 +1,8 @@
 import "./bugsink.ts";
 
+import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { createFacetApp } from "./app.ts";
-import { config } from "./config.ts";
+import { config, initTaskNotesBehavior } from "./config.ts";
 import { getDatabase } from "./infrastructure/database.ts";
 import {
   LlmRuntimeVoiceNoteAnalyzer,
@@ -67,14 +68,32 @@ async function tryRecoverPendingVoiceNotes(): Promise<void> {
   }
 }
 
+const tracing = initServerTracing({ serviceName: "tasknotes-server" });
+
 async function start(): Promise<void> {
+  const { behavior, shutdown } = await initTaskNotesBehavior();
+  const handleShutdown = async (): Promise<void> => {
+    await Promise.allSettled([shutdown(), tracing.shutdown()]);
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void handleShutdown());
+  process.on("SIGINT", () => void handleShutdown());
+  const voiceNotesEnabled = await behavior.value("voiceNotesEnabled");
   await updateGauges();
-  await tryRecoverPendingVoiceNotes();
-  setInterval(() => {
-    void updateGauges();
-    if (!voiceNotesRecovered) {
-      void tryRecoverPendingVoiceNotes();
+  if (voiceNotesEnabled) {
+    await tryRecoverPendingVoiceNotes();
+  }
+  // Process-local Prometheus gauge refresh (active task count & process uptime)
+  // plus one-shot startup crash-recovery retry for in-flight voice notes.
+  // Not a durable recurring business schedule (those live in packages/temporal).
+  const refreshLocalState = async (): Promise<void> => {
+    await updateGauges();
+    if (!voiceNotesRecovered && (await behavior.value("voiceNotesEnabled"))) {
+      await tryRecoverPendingVoiceNotes();
     }
+  };
+  setInterval(() => {
+    void refreshLocalState();
   }, 15_000);
   console.log(
     `TaskNotes server listening on ${config.host}:${String(config.port)}`,

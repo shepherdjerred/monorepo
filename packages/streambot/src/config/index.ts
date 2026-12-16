@@ -183,8 +183,10 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
       metricsPort: num(env["METRICS_PORT"]),
       telemetry: {
         enabled: strictBool("TELEMETRY_ENABLED", env["TELEMETRY_ENABLED"]),
-        serviceName: str(env["TELEMETRY_SERVICE_NAME"]),
-        otlpEndpoint: str(env["OTLP_ENDPOINT"]),
+        serviceName:
+          str(env["OTEL_SERVICE_NAME"]) ?? str(env["TELEMETRY_SERVICE_NAME"]),
+        otlpEndpoint:
+          str(env["OTEL_EXPORTER_OTLP_ENDPOINT"]) ?? str(env["OTLP_ENDPOINT"]),
         lokiOtlpEndpoint: str(env["LOKI_OTLP_ENDPOINT"]),
       },
     },

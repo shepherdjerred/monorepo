@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/browser";
 import type { ErrorEvent } from "@sentry/browser";
-import { bugsinkBrowserOptions } from "./index.ts";
+import { errorsBrowserOptions } from "./index.ts";
 
 function stripUrlParameters(value: string): string {
   const index = value.search(/[?#]/u);
@@ -53,7 +53,7 @@ export function initStaticBrowserErrors(options: {
   if (!options.production || !options.allowedHosts.includes(options.hostname))
     return;
   Sentry.init({
-    ...bugsinkBrowserOptions({
+    ...errorsBrowserOptions({
       dsn: options.dsn,
       environment: "production",
       release: options.release,

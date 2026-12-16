@@ -9,6 +9,7 @@ import {
   isGatewayConnected,
   isLive,
 } from "#src/discord/gateway-state.ts";
+import { runRecapDispatcherPass } from "#src/karma/recap.ts";
 
 const MigrationRowsSchema = z.array(z.object({ migration_name: z.string() }));
 
@@ -86,6 +87,17 @@ Bun.serve({
         status: 200,
         headers: { "content-type": registry.contentType },
       });
+    }
+
+    if (req.method === "POST" && url.pathname === "/internal/recaps/run") {
+      if (!client.isReady()) {
+        return Response.json(
+          { status: "not_ready", ran: false },
+          { status: 503 },
+        );
+      }
+      const ran = await runRecapDispatcherPass();
+      return Response.json({ status: "ok", ran });
     }
 
     return new Response("Not Found", { status: 404 });

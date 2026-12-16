@@ -1,9 +1,12 @@
 {
+  "agents": ["packages/agents"],
   "alert-dashboard": ["packages/alert-dashboard", "packages/incidents"],
+  "analytics": ["packages/analytics"],
   "arcade": ["packages/arcade"],
   "artifacts": ["packages/artifacts"],
   "delivery": ["packages/delivery"],
   "errors": ["packages/errors"],
+  "experiments": ["packages/experiments"],
   "feeds": ["packages/feeds"],
   "golink": ["packages/golink"],
   "justin": ["packages/justin-principal-engineer"],
@@ -18,7 +21,9 @@
     "packages/storm-stats"
   ],
   "streambot": ["packages/streambot"],
+  "tasknotes": ["packages/tasknotes-server"],
   "temporal": ["packages/temporal"],
+  "test-engine": ["packages/test-engine"],
   "the-storm": ["packages/the-storm"],
   "tracker": ["packages/tracker"],
   "woodpecker": ["packages/woodpecker-config-extension"]

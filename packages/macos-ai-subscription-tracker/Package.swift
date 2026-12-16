@@ -18,9 +18,13 @@ let package = Package(
     .executable(name: "QuotaBar", targets: ["QuotaBar"]),
     .executable(name: "brim-collector", targets: ["BrimCollectorCLI"]),
   ],
+  dependencies: [
+    .package(path: "../errors-swift")
+  ],
   targets: [
     .target(
       name: "QuotaBarCore",
+      dependencies: [.product(name: "ErrorsClient", package: "errors-swift")],
       path: "Sources/QuotaBarCore",
       swiftSettings: strictSwiftSettings,
     ),

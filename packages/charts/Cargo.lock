@@ -196,6 +196,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64",
+ "errors-rust",
  "flate2",
  "hex",
  "prometheus-client",
@@ -351,6 +352,13 @@ checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "errors-rust"
+version = "0.1.0"
+dependencies = [
+ "sentry",
 ]
 
 [[package]]

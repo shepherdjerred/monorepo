@@ -88,6 +88,15 @@
       ]
     }
   },
+  "analytics-daily-row-limit": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
   "artifacts-archive-grace-days": {
     "encoding": "number",
     "schema": {
@@ -218,6 +227,14 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "experiments-operator-logins": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "pattern": "^(?:[^,\\s]+)(?:,\\s*(?:[^,\\s]+))*$"
     }
   },
   "explore-guild-allowlist": {

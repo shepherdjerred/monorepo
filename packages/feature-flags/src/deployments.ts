@@ -21,8 +21,18 @@ export type FlagDeployment = {
 
 export const flagDeployments = [
   {
+    id: "agents/prod",
+    catalog: "agents",
+    stage: "prod",
+  },
+  {
     id: "alert-dashboard/prod",
     catalog: "alert-dashboard",
+    stage: "prod",
+  },
+  {
+    id: "analytics/prod",
+    catalog: "analytics",
     stage: "prod",
   },
   {
@@ -43,6 +53,11 @@ export const flagDeployments = [
   {
     id: "errors/prod",
     catalog: "errors",
+    stage: "prod",
+  },
+  {
+    id: "experiments/prod",
+    catalog: "experiments",
     stage: "prod",
   },
   {
@@ -96,6 +111,11 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
+    id: "storm/beta",
+    catalog: "storm",
+    stage: "beta",
+  },
+  {
     id: "storm/prod",
     catalog: "storm",
     stage: "prod",
@@ -106,8 +126,18 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
+    id: "tasknotes/prod",
+    catalog: "tasknotes",
+    stage: "prod",
+  },
+  {
     id: "temporal/prod",
     catalog: "temporal",
+    stage: "prod",
+  },
+  {
+    id: "test-engine/prod",
+    catalog: "test-engine",
     stage: "prod",
   },
   {

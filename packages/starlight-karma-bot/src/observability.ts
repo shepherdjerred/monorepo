@@ -6,11 +6,16 @@
  *  `src/index.ts` is imported, so initializing Bugsink there would have left
  *  those failures visible only in container logs. */
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  initServerTracing,
+  type ServerTracingHandle,
+} from "@shepherdjerred/bugsink-config/otel";
+import { errorsServerOptions } from "@shepherdjerred/bugsink-config/server";
 import configuration from "#src/configuration.ts";
 import { filterStarlightBugsinkEvent } from "#src/bugsink-filters.ts";
 
 let initialized = false;
+let tracingHandle: ServerTracingHandle | undefined;
 
 /** Idempotent: `scripts/start.ts` arms this first, and `src/index.ts` calls it
  *  again so running the entrypoint directly still gets monitoring. */
@@ -20,15 +25,24 @@ export function initObservability(): void {
   }
   initialized = true;
 
+  tracingHandle = initServerTracing({ serviceName: "starlight-karma-bot" });
+
   Sentry.init({
-    ...bugsinkServerOptions({
+    ...errorsServerOptions({
       dsn: configuration.bugsinkDsn,
       environment: configuration.environment,
       release: configuration.gitSha,
     }),
     beforeSend: filterStarlightBugsinkEvent,
   });
-  console.warn("[App] Bugsink initialized");
+  console.warn("[App] Error reporting initialized");
+
+  const shutdownTracingAndExit = async (): Promise<void> => {
+    await Promise.allSettled([tracingHandle?.shutdown(), Sentry.close(2000)]);
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void shutdownTracingAndExit());
+  process.on("SIGINT", () => void shutdownTracingAndExit());
 
   process.on("unhandledRejection", (reason: unknown) => {
     exitOnFatal("unhandledRejection", reason);

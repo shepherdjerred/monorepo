@@ -3,8 +3,20 @@ import { fileURLToPath } from "node:url";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import { z } from "astro/zod";
 import astroOpenGraphImages from "astro-opengraph-images";
 import { ogTemplate } from "./src/lib/og-template.ts";
+
+const analyticsRegistry = z
+  .object({ projectToken: z.string().min(1) })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../../config/analytics-sites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
 
 const luckiestGuyFont = readFileSync(
   fileURLToPath(
@@ -46,6 +58,17 @@ export default defineConfig({
       title: "Glitter Boys",
       favicon: "/favicon.svg",
       head: [
+        {
+          tag: "script",
+          attrs: {
+            defer: true,
+            src: "https://t.sjer.red/t.js",
+            "data-site": "glitter-boys",
+            "data-token": analyticsRegistry.projectToken,
+            "data-ingest": "https://t.sjer.red",
+            "data-allowed-hosts": "glitter-boys.com",
+          },
+        },
         {
           tag: "meta",
           attrs: { name: "theme-color", content: "#241046" },

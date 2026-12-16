@@ -75,6 +75,8 @@ describe("central Temporal Workflow boundary", () => {
         "FLAGS_DEPLOYMENT",
         "FLAGS_TRANSPORT",
         "FLAGS_URL",
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_SERVICE_NAME",
         "OTLP_ENDPOINT",
         "TELEMETRY_ENABLED",
         "TELEMETRY_SERVICE_NAME",

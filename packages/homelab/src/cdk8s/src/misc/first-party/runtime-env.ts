@@ -7,6 +7,7 @@ import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/im
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import {
+  ERRORS_INGEST_ENDPOINT,
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
 } from "./endpoint.ts";
@@ -46,22 +47,13 @@ export const FLAGS_MANAGEMENT_URL = FLAGS_MANAGEMENT_ENDPOINT.url;
 export type FlagDeploymentId = (typeof flagDeployments)[number]["id"];
 
 /**
- * A document a workload names that no Flags deployment declares, so Flags
- * does not serve it: Storm forum's beta stage reads `storm/beta`. Such a
- * workload's provider stays `PROVIDER_NOT_READY` and it runs on its code
- * defaults. Declaring the deployment in `@shepherdjerred/feature-flags`
- * removes the entry.
- */
-export type UndeclaredFlagDocument = "storm/beta";
-
-/**
  * Bootstrap for the first-party Flags client: `FEATURE_FLAGS_MODE=flags`
  * followed by the deployment document id, evaluation URL and snapshot
  * transport (`trpc`: the `evaluation.snapshot` procedure). These cannot come
  * from a flag.
  */
 export function flagsEnv(props: {
-  deployment: FlagDeploymentId | UndeclaredFlagDocument;
+  deployment: FlagDeploymentId;
 }): Record<string, EnvValue> {
   return {
     FEATURE_FLAGS_MODE: EnvValue.fromValue("flags"),
@@ -77,7 +69,7 @@ export function flagsEnv(props: {
  * forum).
  */
 export function flagsEnvVars(props: {
-  deployment: FlagDeploymentId | UndeclaredFlagDocument;
+  deployment: FlagDeploymentId;
 }): EnvVar[] {
   return Object.entries(flagsEnv(props)).map(([name, value]) => {
     const literal: unknown = value.value;
@@ -89,37 +81,83 @@ export function flagsEnvVars(props: {
 }
 
 /**
+ * Canonical OpenTelemetry OTLP/HTTP environment targeting the in-cluster
+ * Alloy gateway (`http://alloy-gateway.alloy-gateway.svc.cluster.local:4318`).
+ */
+export function otelEnv(serviceName: string): Record<string, EnvValue> {
+  return {
+    OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
+    OTEL_SERVICE_NAME: EnvValue.fromValue(serviceName),
+  };
+}
+
+/**
  * The trace exporter for the `TELEMETRY_*` dialect: tracing on, spans sent to
  * the in-cluster OTLP gateway.
  *
- * Without `serviceName` only `TELEMETRY_ENABLED` and `OTLP_ENDPOINT` are
- * returned, for a base environment several workloads extend with their own
- * name. `serviceNameFirst` reproduces the workloads that declare
- * `TELEMETRY_SERVICE_NAME` before `OTLP_ENDPOINT`; new workloads leave it
- * unset.
+ * Also emits canonical `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_SERVICE_NAME`
+ * when provided) so services converge onto standard OTel env variables while
+ * legacy `OTLP_ENDPOINT` / `TELEMETRY_SERVICE_NAME` readers keep working.
  */
 export function telemetryEnv(
   props: { serviceName?: string; serviceNameFirst?: boolean } = {},
 ): Record<string, EnvValue> {
   const enabled = { TELEMETRY_ENABLED: EnvValue.fromValue("true") };
-  const endpoint = { OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL) };
+  const endpoint = {
+    OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
+    OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
+  };
   if (props.serviceName === undefined) return { ...enabled, ...endpoint };
   const serviceName = {
     TELEMETRY_SERVICE_NAME: EnvValue.fromValue(props.serviceName),
+    OTEL_SERVICE_NAME: EnvValue.fromValue(props.serviceName),
   };
   return props.serviceNameFirst === true
     ? { ...enabled, ...serviceName, ...endpoint }
     : { ...enabled, ...endpoint, ...serviceName };
 }
 
+/** Construct an in-cluster first-party Errors DSN targeting `errors-ingest`. */
+export function inClusterErrorsDsn(
+  projectId: number,
+  publicKey: string,
+): string {
+  return `http://${publicKey}@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/${String(projectId)}`;
+}
+
 /**
- * Bugsink error reporting. The DSN is always the `BUGSINK_DSN` field of the
- * workload's own secret; a missing field fails the pod at start.
+ * Canonical first-party Errors DSN helper (`ERRORS_DSN`), preserving
+ * `BUGSINK_DSN` as a backward-compatible alias during rollout.
  *
- * Most workloads read their environment and release from elsewhere and need
- * only the DSN. `report` adds the explicit `BUGSINK_ENABLED`,
- * `BUGSINK_ENVIRONMENT` and `BUGSINK_RELEASE` variables for those that
- * configure them through the environment.
+ * Accepts either a canonical `{ projectId, publicKey }` pair (preferred for
+ * non-secret in-cluster DSNs) or a Kubernetes `ISecret` carrying `BUGSINK_DSN`.
+ */
+export function errorsEnv(
+  source: ISecret | { projectId: number; publicKey: string },
+  report?: { environment: string; release: string },
+): Record<string, EnvValue> {
+  const value =
+    "projectId" in source
+      ? EnvValue.fromValue(
+          inClusterErrorsDsn(source.projectId, source.publicKey),
+        )
+      : EnvValue.fromSecretValue({ secret: source, key: "BUGSINK_DSN" });
+  const dsn = {
+    ERRORS_DSN: value,
+    BUGSINK_DSN: value,
+  };
+  if (report === undefined) return dsn;
+  return {
+    BUGSINK_ENABLED: EnvValue.fromValue("true"),
+    ...dsn,
+    BUGSINK_ENVIRONMENT: EnvValue.fromValue(report.environment),
+    BUGSINK_RELEASE: EnvValue.fromValue(report.release),
+  };
+}
+
+/**
+ * Legacy alias for `errorsEnv` retaining exact `BUGSINK_DSN`-only output for
+ * existing callers until migrated.
  */
 export function bugsinkEnv(
   secret: ISecret,

@@ -24,6 +24,19 @@ const AnalyticsRegistrySchema = z
           .optional(),
       }),
     ),
+    excludedHosts: z
+      .array(
+        z.object({
+          hostname: z.string().min(1),
+          classification: z.enum([
+            "non-js-static",
+            "binary-archive",
+            "retired-redirect",
+          ]),
+          reason: z.string().min(1),
+        }),
+      )
+      .optional(),
   })
   .superRefine((registry, context) => {
     const hostnames = new Set<string>();

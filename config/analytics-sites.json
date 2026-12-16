@@ -78,6 +78,73 @@
       "key": "streambot",
       "hostname": "streambot.sjer.red",
       "captureFriction": false
+    },
+    {
+      "key": "glitter-boys",
+      "hostname": "glitter-boys.com",
+      "captureFriction": true
+    },
+    {
+      "key": "scout-design-system",
+      "hostname": "design.scout-for-lol.com",
+      "captureFriction": true
+    },
+    {
+      "key": "cross-compilers",
+      "hostname": "cross-compilers.sjer.red",
+      "captureFriction": true
+    },
+    {
+      "key": "arcade",
+      "hostname": "arcade.sjer.red",
+      "captureFriction": true
+    },
+    {
+      "key": "storm-account",
+      "hostname": "account.ts-mc.net",
+      "captureFriction": true
+    },
+    {
+      "key": "storm-stats",
+      "hostname": "stats.ts-mc.net",
+      "captureFriction": true
+    },
+    {
+      "key": "storm-livemap",
+      "hostname": "livemap.ts-mc.net",
+      "captureFriction": true
+    },
+    {
+      "key": "feeds",
+      "hostname": "feeds.sjer.red",
+      "captureFriction": false
+    },
+    {
+      "key": "glitter-boys-launcher",
+      "hostname": "launcher.glitter-boys.com",
+      "captureFriction": false
+    }
+  ],
+  "excludedHosts": [
+    {
+      "hostname": "statically-typed.com",
+      "classification": "non-js-static",
+      "reason": "Static HTML page with zero JavaScript by policy."
+    },
+    {
+      "hostname": "download.scout-for-lol.com",
+      "classification": "binary-archive",
+      "reason": "Binary desktop installer downloads and release feeds; no interactive web app."
+    },
+    {
+      "hostname": "public.sjer.red",
+      "classification": "binary-archive",
+      "reason": "Public static file archive; no HTML/JS application."
+    },
+    {
+      "hostname": "clauderon.com",
+      "classification": "retired-redirect",
+      "reason": "Retired domain redirect; no active web application."
     }
   ]
 }

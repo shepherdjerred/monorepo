@@ -4,9 +4,10 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import {
+  errorsEnv,
   flagsEnv,
+  otelEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
@@ -87,12 +88,11 @@ export function createTrackerDeployment(
           S3_REGION: EnvValue.fromValue("us-east-1"),
           ...seaweedfsS3.credentialsEnv(s3),
           ...flagsEnv({ deployment: "tracker/prod" }),
-          BUGSINK_DSN: EnvValue.fromValue(
-            `http://5ea9915ab9634c00974ab227acc47c7e@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/18`,
-          ),
-          OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(
-            OTLP_GATEWAY_BASE_URL,
-          ),
+          ...errorsEnv({
+            projectId: 18,
+            publicKey: "5ea9915ab9634c00974ab227acc47c7e",
+          }),
+          ...otelEnv("tracker"),
           AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
           AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
             secret: agentsAuth,

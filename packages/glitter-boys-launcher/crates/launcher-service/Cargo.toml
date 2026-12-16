@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+errors-rust = { path = "../../../errors-rust" }
 glitter-boys-core = { path = "../launcher-core" }
 serde.workspace = true
 serde_json.workspace = true

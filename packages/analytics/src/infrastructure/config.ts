@@ -1,7 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@shepherdjerred/config";
+import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
+import {
+  flagValueKind,
+  flagValueSchema,
+} from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { z } from "zod";
 import { normalizeIngestEndpoint } from "@shepherdjerred/analytics-client/shared";
 import {
@@ -36,11 +42,6 @@ export const BootstrapSchema = z.object({
   ANALYTICS_INGEST_TOKEN: optionalNonEmptyString,
   ANALYTICS_SITES_CONFIG_PATH: optionalNonEmptyString,
   ANALYTICS_TRACKER_BUNDLE_PATH: optionalNonEmptyString,
-  ANALYTICS_DAILY_ROW_LIMIT: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(250_000),
   PUBLIC_INGEST_ORIGIN: z
     .url()
     .default(DEFAULT_PUBLIC_INGEST_ORIGIN)
@@ -56,21 +57,56 @@ export const BootstrapSchema = z.object({
 });
 export type Bootstrap = z.infer<typeof BootstrapSchema>;
 
-export function analyticsBehaviorConfig() {
+export function analyticsBehaviorConfig(options?: {
+  readonly flagsEnabled?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}) {
+  const flagsEnabled = options?.flagsEnabled === true;
+  const env = options?.env ?? Bun.env;
   return defineConfig({
     definition: {
       ingestEnabled: {
         schema: z.boolean(),
-        sources: ["default"] as const,
+        sources: ["flag", "default"] as const,
         default: true,
+        names: { flag: "analytics-ingest-enabled" },
       },
       sqlExplorerEnabled: {
         schema: z.boolean(),
-        sources: ["default"] as const,
+        sources: ["flag", "default"] as const,
         default: true,
+        names: { flag: "analytics-sql-explorer-enabled" },
+      },
+      dailyRowLimit: {
+        schema: flagValueSchema("analytics-daily-row-limit"),
+        sources: ["flag", "env", "default"] as const,
+        default: 250_000,
+        names: {
+          flag: "analytics-daily-row-limit",
+          env: "ANALYTICS_DAILY_ROW_LIMIT",
+        },
       },
     },
-    sources: {},
+    sources: {
+      env: createEnvSource(env),
+      ...(flagsEnabled
+        ? {
+            flag: createFlagConfigSource({
+              targetingKey: "analytics",
+              kinds: {
+                ingestEnabled: "boolean",
+                sqlExplorerEnabled: "boolean",
+                dailyRowLimit: flagValueKind("analytics-daily-row-limit"),
+              },
+            }),
+          }
+        : {}),
+    },
+    hooks: {
+      onSourceError: () => {
+        console.warn("Could not resolve analytics config source");
+      },
+    },
   });
 }
 

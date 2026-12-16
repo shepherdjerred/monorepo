@@ -1,21 +1,15 @@
 package errorreporting
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
-	"regexp"
-	"strings"
 	"sync"
 	"time"
-)
 
-var projectIDPattern = regexp.MustCompile(`^[0-9]+$`)
+	errorsgo "github.com/shepherdjerred/monorepo/packages/errors-go"
+)
 
 var slots = make(chan struct{}, 8)
 var client = &http.Client{Timeout: 2 * time.Second}
@@ -28,7 +22,7 @@ var pending = struct {
 
 // Report emits fixed operation names only, and never affects the operation.
 func Report(operation string) {
-	if os.Getenv("BUGSINK_DSN") == "" {
+	if errorsgo.ResolveDSN() == "" {
 		return
 	}
 	pending.Lock()
@@ -85,7 +79,7 @@ func flush(timeout time.Duration) {
 
 // ReportPanic makes a bounded attempt before a rethrown panic ends the process.
 func ReportPanic(operation string) {
-	if os.Getenv("BUGSINK_DSN") == "" {
+	if errorsgo.ResolveDSN() == "" {
 		return
 	}
 	defer func() { _ = recover() }()
@@ -101,36 +95,7 @@ func RecoverPanic(operation string) {
 }
 
 func send(operation string) {
-	dsn, err := url.Parse(os.Getenv("BUGSINK_DSN"))
-	if err != nil || dsn == nil || (dsn.Scheme != "http" && dsn.Scheme != "https") || dsn.Host == "" || dsn.User == nil || dsn.User.Username() == "" {
-		return
-	}
-	if _, hasPassword := dsn.User.Password(); hasPassword || dsn.RawQuery != "" || dsn.Fragment != "" {
-		return
-	}
-	projectID := strings.TrimPrefix(dsn.Path, "/")
-	if !projectIDPattern.MatchString(projectID) {
-		return
-	}
-	key := dsn.User.Username()
-	dsn.User = nil
-	dsn.Path = "/api/" + projectID + "/envelope/"
-	dsn.RawPath = ""
-	event, err := json.Marshal(map[string]any{"message": "Velero plugin failure: " + operation, "level": "error", "platform": "go", "environment": "production"})
-	if err != nil {
-		return
-	}
-	payload := append([]byte("{}\n{\"type\":\"event\"}\n"), event...)
-	req, err := http.NewRequest(http.MethodPost, dsn.String(), bytes.NewReader(payload))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Content-Type", "application/x-sentry-envelope")
-	req.Header.Set("X-Sentry-Auth", "Sentry sentry_version=7, sentry_key="+key)
-	resp, err := client.Do(req)
-	if err == nil {
-		_ = resp.Body.Close()
-	}
+	_ = errorsgo.SendMessage(client, errorsgo.ResolveDSN(), "Velero plugin failure: "+operation, "production")
 }
 
 // Observe preserves the original returned error or panic, excluding cancellation.

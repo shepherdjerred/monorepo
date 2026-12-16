@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 axum = "0.8"
 base64 = "0.23"
+errors-rust = { path = "../errors-rust", features = ["sentry-sdk"] }
 flate2 = "1.1"
 hex = "0.4"
 prometheus-client = "0.26"

@@ -10,7 +10,6 @@ import {
   onePasswordSecret,
   vaultItemPath,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import {
   AGENTS_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
@@ -20,6 +19,7 @@ import {
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   flagsEnv,
+  otelEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
@@ -289,10 +289,7 @@ export function createAlertDashboardDeployment(
               secret,
               key: "MAIL_API_TOKEN",
             }),
-            OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(
-              OTLP_GATEWAY_BASE_URL,
-            ),
-            OTEL_SERVICE_NAME: EnvValue.fromValue("alert-dashboard"),
+            ...otelEnv("alert-dashboard"),
             TELEMETRY_ENABLED: EnvValue.fromValue("true"),
             ...experimentsEnv(chart),
             ...(agentsEnabled

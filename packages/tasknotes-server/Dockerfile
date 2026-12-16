@@ -78,7 +78,9 @@ COPY --parents \
   tsconfig.base.json \
   packages/tasknotes-server \
   packages/bugsink-config \
+  packages/config \
   packages/facet-protocol \
+  packages/feature-flags \
   packages/llm-runtime \
   packages/llm-models \
   packages/llm-observability \

@@ -8,6 +8,7 @@ import { match } from "ts-pattern";
 import {
   flagsEnv,
   bugsinkEnv,
+  otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
@@ -15,7 +16,10 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   flagsEgress,
+  nsPeer,
+  otlpEgress,
   prometheusIngressRule,
+  tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
 export type Stage = "prod" | "beta";
@@ -112,6 +116,7 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
             KARMA_ADMIN_USER_ID: EnvValue.fromValue("160509172704739328"),
             // Bootstrap for the flag client itself — it cannot come from a flag.
             ...flagsEnv({ deployment: `starlight-karma-bot/${stage}` }),
+            ...otelEnv(`starlight-karma-bot-${stage}`),
             DATA_DIR: EnvValue.fromValue("/data"),
             // Prisma-native database, backfilled once from the legacy TypeORM
             // `glitter.sqlite`, which stays on the volume untouched.
@@ -147,12 +152,31 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
       {
         name: "starlight-karma-bot-netpol",
         selects: "namespace",
-        // Only Prometheus reaches in, to scrape the health port.
-        ingress: [prometheusIngressRule([8000])],
+        // Prometheus scrapes /metrics and Temporal infra-worker triggers
+        // scheduled recaps on prod via POST /internal/recaps/run on port 8000.
+        ingress: [
+          prometheusIngressRule([8000]),
+          ...(stage === "prod"
+            ? [
+                {
+                  from: [
+                    {
+                      ...nsPeer("temporal"),
+                      podSelector: {
+                        matchLabels: { component: "infra-worker" },
+                      },
+                    },
+                  ],
+                  ports: [tcp(8000)],
+                },
+              ]
+            : []),
+        ],
         egress: [
           dnsEgressRule(),
           // First-party Flags evaluation (`FLAGS_URL`)
           flagsEgress(),
+          otlpEgress(),
           // Discord, and Bugsink through its public DSN host
           externalHttpsEgressRule(),
         ],

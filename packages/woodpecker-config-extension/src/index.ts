@@ -1,5 +1,6 @@
 import type { KeyObject } from "node:crypto";
 import * as Sentry from "@sentry/bun";
+import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
@@ -20,6 +21,16 @@ import { extendedVerifyConfig } from "#src/extended-config.ts";
 import { performanceConfig } from "#src/performance-config.ts";
 import { deliveryPublicationEnabled } from "#src/delivery-config.ts";
 import { requireGateImage } from "#src/gate-image.ts";
+
+const tracing = initServerTracing({
+  serviceName: "woodpecker-config-extension",
+});
+const shutdownTracingAndExit = async (): Promise<void> => {
+  await tracing.shutdown();
+  process.exit(0);
+};
+process.on("SIGTERM", () => void shutdownTracingAndExit());
+process.on("SIGINT", () => void shutdownTracingAndExit());
 
 Sentry.init(
   privateServerErrorOptions(

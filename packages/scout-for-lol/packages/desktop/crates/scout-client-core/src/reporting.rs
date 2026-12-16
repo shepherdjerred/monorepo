@@ -47,7 +47,7 @@ pub type ReportingGuard = ClientInitGuard;
 /// literal rather than a secret, matching `packages/tasks-for-obsidian/App.tsx`.
 /// An empty value leaves the reporter uninstalled, the same way the
 /// server-side initialisers treat an unset `BUGSINK_DSN`.
-const BUGSINK_DSN: &str = "https://b8bedd02e8cf416692a4b550ab76bfc1@bugsink.sjer.red/17";
+const BUGSINK_DSN: &str = "https://b8bedd02e8cf416692a4b550ab76bfc1@logging.sjer.red/17";
 
 /// How long shutdown waits for queued reports before giving up.
 ///
@@ -368,8 +368,10 @@ mod tests {
 
     #[test]
     fn the_dsn_is_the_public_bugsink_ingest_address() {
+        let parsed = errors_rust::ParsedDsn::parse(BUGSINK_DSN);
+        assert!(parsed.is_ok());
         assert!(BUGSINK_DSN.starts_with("https://"));
-        assert!(BUGSINK_DSN.contains("@bugsink.sjer.red/"));
+        assert!(BUGSINK_DSN.contains(&format!("@{}/", errors_rust::PUBLIC_INGEST_HOST)));
     }
 
     #[test]

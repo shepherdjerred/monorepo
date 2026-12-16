@@ -62,6 +62,8 @@ export function renderLaunchAgent(input: {
     <string>https://flags.tailnet-1a49.ts.net</string>
     <key>FLAGS_DEPLOYMENT</key>
     <string>justin/prod</string>
+    <key>FLAGS_TRANSPORT</key>
+    <string>trpc</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

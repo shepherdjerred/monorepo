@@ -21,6 +21,30 @@ import type {
  * from re-diverging into duplicate copies of the same boilerplate (jscpd's
  * ratchet flags exactly that).
  */
+export const DEFAULT_OTLP_GATEWAY_ENDPOINT =
+  "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318";
+
+export function resolveTracingEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  defaultServiceName: string,
+): {
+  readonly otlpEndpoint: string;
+  readonly serviceName: string;
+  readonly serviceVersion: string;
+} {
+  return {
+    otlpEndpoint:
+      env["OTEL_EXPORTER_OTLP_ENDPOINT"] ??
+      env["OTLP_ENDPOINT"] ??
+      DEFAULT_OTLP_GATEWAY_ENDPOINT,
+    serviceName:
+      env["OTEL_SERVICE_NAME"] ??
+      env["TELEMETRY_SERVICE_NAME"] ??
+      defaultServiceName,
+    serviceVersion: env["GIT_SHA"] ?? env["VERSION"] ?? "dev",
+  };
+}
+
 export type TracingRuntime = {
   readonly processor: SpanProcessor;
   readonly resource: Resource;

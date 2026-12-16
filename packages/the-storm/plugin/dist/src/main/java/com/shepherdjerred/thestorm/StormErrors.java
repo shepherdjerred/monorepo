@@ -7,6 +7,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -42,6 +43,16 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     } else {
       printUncaught(thread, error);
     }
+  }
+
+  static @Nullable String resolveDsn(Function<String, @Nullable String> lookup) {
+    for (var key : new String[] {"ERRORS_DSN", "THESTORM_ERRORS_DSN"}) {
+      var value = lookup.apply(key);
+      if (value != null && !value.isBlank()) {
+        return value.trim();
+      }
+    }
+    return null;
   }
 
   static @Nullable StormErrors start(@Nullable String dsn, String release) {

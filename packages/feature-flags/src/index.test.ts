@@ -356,6 +356,44 @@ describe("initialization", () => {
   });
 });
 
+const SCOUT_PROD_TRPC_SNAPSHOT = {
+  deployment: "scout/prod",
+  revision: 4,
+  flags: [
+    {
+      type: "boolean",
+      key: "ai_reports_enabled",
+      default: false,
+      rollouts: [],
+    },
+    {
+      type: "variant",
+      key: "scout-report-ai-model",
+      value: "gpt-6-luna",
+    },
+    {
+      type: "variant",
+      key: "llm-hourly-token-budget",
+      value: "0.5",
+    },
+  ],
+};
+
+function trpcSnapshotResponse(
+  url: string,
+  snapshot: Record<string, unknown>,
+): Response {
+  const inputRaw = new URL(url).searchParams.get("input") ?? "";
+  if (inputRaw.includes('"knownRevision":4')) {
+    return Response.json({
+      result: { data: { kind: "not-modified", revision: 4 } },
+    });
+  }
+  return Response.json({
+    result: { data: { kind: "snapshot", ...snapshot } },
+  });
+}
+
 describe("flags mode", () => {
   test("wires FlagsProvider from FEATURE_FLAGS_MODE=flags and supports evaluation and fresh checks", async () => {
     const requests: { url: string; headers: Headers }[] = [];
@@ -372,37 +410,8 @@ describe("flags mode", () => {
       if (!online) {
         return Promise.reject(new Error("offline"));
       }
-      if (headers.get("if-none-match") === '"4"') {
-        return Promise.resolve(
-          new Response(null, { status: 304, headers: { ETag: '"4"' } }),
-        );
-      }
       return Promise.resolve(
-        Response.json(
-          {
-            deployment: "scout/prod",
-            revision: 4,
-            flags: [
-              {
-                type: "boolean",
-                key: "ai_reports_enabled",
-                default: false,
-                rollouts: [],
-              },
-              {
-                type: "variant",
-                key: "scout-report-ai-model",
-                value: "gpt-6-luna",
-              },
-              {
-                type: "variant",
-                key: "llm-hourly-token-budget",
-                value: "0.5",
-              },
-            ],
-          },
-          { headers: { ETag: '"4"' } },
-        ),
+        trpcSnapshotResponse(url, SCOUT_PROD_TRPC_SNAPSHOT),
       );
     });
 
@@ -415,7 +424,7 @@ describe("flags mode", () => {
     });
 
     expect(requests[0]?.url).toBe(
-      "http://flags.invalid:8080/v1/deployments/scout/prod/snapshot",
+      "http://flags.invalid:8080/trpc/evaluation.snapshot?input=%7B%22deployment%22%3A%22scout%2Fprod%22%7D",
     );
     expect(requests[0]?.headers.get("authorization")).toBeNull();
 
@@ -522,16 +531,21 @@ describe("flags mode", () => {
       if (!online) return Promise.reject(new Error("connect ECONNREFUSED"));
       return Promise.resolve(
         Response.json({
-          deployment: "scout/prod",
-          revision: 1,
-          flags: [
-            {
-              type: "boolean",
-              key: "ai_reports_enabled",
-              default: true,
-              rollouts: [],
+          result: {
+            data: {
+              kind: "snapshot",
+              deployment: "scout/prod",
+              revision: 1,
+              flags: [
+                {
+                  type: "boolean",
+                  key: "ai_reports_enabled",
+                  default: true,
+                  rollouts: [],
+                },
+              ],
             },
-          ],
+          },
         }),
       );
     });

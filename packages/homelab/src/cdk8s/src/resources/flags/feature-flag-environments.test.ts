@@ -6,6 +6,11 @@ import {
   FLAGS_EVALUATION_URL,
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { createAgentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/agents.ts";
+import { createAnalyticsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/analytics.ts";
+import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
+import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/tasknotes.ts";
+import { createTestEngineChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/test-engine.ts";
 import { createArcadeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/games/arcade.ts";
 import { createMediaChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media.ts";
 import { createScoutChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
@@ -224,6 +229,11 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createFeedsChart(app),
       (app: App) => createErrorsChart(app),
       (app: App) => createArtifactsChart(app),
+      (app: App) => createAgentsChart(app),
+      (app: App) => createAnalyticsChart(app),
+      (app: App) => createExperimentsChart(app),
+      (app: App) => createTasknotesChart(app),
+      (app: App) => createTestEngineChart(app),
       (app: App) => createStormForumCharts(app),
       (app: App) =>
         createGolinkChart(app, {
@@ -285,8 +295,10 @@ describe("First-party Flags consumer deployments", () => {
     expect(minecraftEnv["FLAGS_URL"]).toBe(FLAGS_EVALUATION_URL);
     expect(minecraftEnv["FLAGS_DEPLOYMENT"]).toBe("minecraft/tsmc");
     selected.add(String(minecraftEnv["FLAGS_DEPLOYMENT"]));
-    // Host LaunchAgent workloads select their deployment outside cdk8s charts.
-    const nonChartDeployments = new Set(["justin/prod"]);
+    // Host LaunchAgent workloads (`justin/prod`) select their deployment outside
+    // cdk8s charts, and `storm/beta` is rendered only when a beta release is
+    // active in `storm-forum/releases.json`.
+    const nonChartDeployments = new Set(["justin/prod", "storm/beta"]);
     expect([...selected].sort()).toEqual(
       flagDeployments
         .map((deployment) => deployment.id)

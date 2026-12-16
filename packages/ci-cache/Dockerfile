@@ -73,7 +73,8 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
     SCCACHE_DIR=/var/cache/sccache
 
 FROM rust-toolchain AS rust-build
-WORKDIR /src
+WORKDIR /src/packages/ci-cache
+COPY packages/errors-rust /src/packages/errors-rust
 COPY packages/ci-cache/Cargo.toml packages/ci-cache/Cargo.lock ./
 COPY packages/ci-cache/src ./src
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
@@ -83,7 +84,7 @@ RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharin
     && sccache --show-stats
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
-COPY --from=rust-build /src/target/release/ci-cache /usr/local/bin/ci-cache
+COPY --from=rust-build /src/packages/ci-cache/target/release/ci-cache /usr/local/bin/ci-cache
 COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
 COPY --from=client-build /app/packages/ci-cache/dist/client /usr/share/ci-cache/client
 ARG VERSION=dev

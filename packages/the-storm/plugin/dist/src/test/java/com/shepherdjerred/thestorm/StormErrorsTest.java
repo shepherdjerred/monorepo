@@ -95,4 +95,22 @@ class StormErrorsTest {
     second.setStackTrace(new StackTraceElement[0]);
     assertThat(StormErrors.belongsToStorm(first)).isFalse();
   }
+
+  @Test
+  void resolvesCanonicalErrorsDsnBeforeLegacyEnvVar() {
+    assertThat(
+            StormErrors.resolveDsn(
+                key ->
+                    switch (key) {
+                      case "ERRORS_DSN" -> "http://new@errors-ingest/20";
+                      case "THESTORM_ERRORS_DSN" -> "http://old@errors-ingest/20";
+                      default -> null;
+                    }))
+        .isEqualTo("http://new@errors-ingest/20");
+    assertThat(
+            StormErrors.resolveDsn(
+                key -> "THESTORM_ERRORS_DSN".equals(key) ? "http://old@errors-ingest/20" : null))
+        .isEqualTo("http://old@errors-ingest/20");
+    assertThat(StormErrors.resolveDsn(key -> null)).isNull();
+  }
 }

@@ -1,9 +1,9 @@
 import {
-  bugsinkIssueUrl,
-  bugsinkProjectUrl,
-  type BugsinkIssue,
-  type BugsinkProject,
-} from "@shepherdjerred/ops-clients/bugsink.ts";
+  errorsIssueUrl,
+  errorsProjectUrl,
+  type ErrorsIssue,
+  type ErrorsProject,
+} from "@shepherdjerred/ops-clients/errors.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
 import { BUGSINK_URL, errorLogsLink } from "./ops-links.ts";
@@ -22,13 +22,13 @@ const NEW_ISSUE_HOURS = 24;
 const LISTED_WITHIN_DAYS = 7;
 
 export type BugsinkProjectIssues = {
-  project: BugsinkProject;
-  issues: readonly BugsinkIssue[];
+  project: ErrorsProject;
+  issues: readonly ErrorsIssue[];
 };
 
 function issueSignal(
-  project: BugsinkProject,
-  issue: BugsinkIssue,
+  project: ErrorsProject,
+  issue: ErrorsIssue,
   context: OpsContext,
 ): SignalInput {
   const service = context.services.byBugsinkProject(project.slug);
@@ -57,12 +57,12 @@ function issueSignal(
       {
         kind: "bugsink",
         label: "Errors issue",
-        url: bugsinkIssueUrl(BUGSINK_URL, issue.id),
+        url: errorsIssueUrl(BUGSINK_URL, issue.id),
       },
       {
         kind: "bugsink",
         label: `${project.name} issues`,
-        url: bugsinkProjectUrl(BUGSINK_URL, project.slug),
+        url: errorsProjectUrl(BUGSINK_URL, project.slug),
       },
       ...(namespace === undefined ? [] : [errorLogsLink(namespace)]),
     ],

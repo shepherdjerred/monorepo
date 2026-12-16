@@ -18,7 +18,7 @@ export type FeatureFlagMode = z.infer<typeof FeatureFlagModeSchema>;
 
 /**
  * How the Flags provider reads its snapshot (`FLAGS_TRANSPORT`). Unlike the
- * mode it has a default, `rest`: both transports read the same snapshot, so
+ * mode it has a default, `trpc`: both transports read the same snapshot, so
  * an unset value cannot leave a service quietly ignoring flags. There is no
  * fallback between them; a failure on one is never retried on the other.
  */

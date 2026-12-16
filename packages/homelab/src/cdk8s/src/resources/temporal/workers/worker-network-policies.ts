@@ -308,6 +308,10 @@ export function createTemporalWorkerNetworkPolicies(
           ports: [ERRORS_ADMIN_ENDPOINT.tcp()],
         },
         {
+          to: [nsPeer("starlight-karma-bot-prod")],
+          ports: [tcp(8000)],
+        },
+        {
           to: [
             {
               ...nsPeer("prometheus"),

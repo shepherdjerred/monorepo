@@ -5,10 +5,13 @@ import { z } from "zod";
 import {
   bugsinkEnv,
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
   flagsEnvVars,
   FLAGS_EVALUATION_URL,
   FLAGS_MANAGEMENT_URL,
+  inClusterErrorsDsn,
+  otelEnv,
   seaweedfsS3,
   telemetryEnv,
 } from "./runtime-env.ts";
@@ -99,14 +102,26 @@ describe("flagsEnvVars", () => {
   });
 });
 
+describe("otelEnv", () => {
+  test("declares canonical OTLP endpoint and service name", () => {
+    expect(render(() => otelEnv("storm-account"))).toEqual([
+      "OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
+      "OTEL_SERVICE_NAME=storm-account",
+    ]);
+  });
+});
+
 describe("telemetryEnv", () => {
   const endpoint =
     "OTLP_ENDPOINT=http://alloy-gateway.alloy-gateway.svc.cluster.local:4318";
+  const otelEndpoint =
+    "OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy-gateway.alloy-gateway.svc.cluster.local:4318";
 
-  test("without a service name it is only the switch and the endpoint", () => {
+  test("without a service name it emits the switch plus legacy and canonical endpoints", () => {
     expect(render(() => telemetryEnv())).toEqual([
       "TELEMETRY_ENABLED=true",
       endpoint,
+      otelEndpoint,
     ]);
   });
 
@@ -114,7 +129,9 @@ describe("telemetryEnv", () => {
     expect(render(() => telemetryEnv({ serviceName: "worker" }))).toEqual([
       "TELEMETRY_ENABLED=true",
       endpoint,
+      otelEndpoint,
       "TELEMETRY_SERVICE_NAME=worker",
+      "OTEL_SERVICE_NAME=worker",
     ]);
   });
 
@@ -126,7 +143,37 @@ describe("telemetryEnv", () => {
     ).toEqual([
       "TELEMETRY_ENABLED=true",
       "TELEMETRY_SERVICE_NAME=tracker",
+      "OTEL_SERVICE_NAME=tracker",
       endpoint,
+      otelEndpoint,
+    ]);
+  });
+});
+
+describe("errorsEnv", () => {
+  test("emits canonical ERRORS_DSN and backward-compatible BUGSINK_DSN for inline project config", () => {
+    const dsn = inClusterErrorsDsn(47, "a7f3c1e8b4d249068e5a2f9c71b40d63");
+    expect(dsn).toBe(
+      "http://a7f3c1e8b4d249068e5a2f9c71b40d63@errors-ingest.errors.svc.cluster.local:7371/47",
+    );
+    expect(
+      render(() =>
+        errorsEnv({
+          projectId: 47,
+          publicKey: "a7f3c1e8b4d249068e5a2f9c71b40d63",
+        }),
+      ),
+    ).toEqual([`ERRORS_DSN=${dsn}`, `BUGSINK_DSN=${dsn}`]);
+  });
+
+  test("emits canonical ERRORS_DSN and BUGSINK_DSN from secret", () => {
+    expect(
+      render((chart) =>
+        errorsEnv(Secret.fromSecretName(chart, "secret", "app-secrets")),
+      ),
+    ).toEqual([
+      "ERRORS_DSN<-app-secrets/BUGSINK_DSN",
+      "BUGSINK_DSN<-app-secrets/BUGSINK_DSN",
     ]);
   });
 });

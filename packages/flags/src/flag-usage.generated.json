@@ -1,6 +1,14 @@
 {
   "version": 1,
   "flags": {
+    "agents-brim-archive-enabled": [
+      {
+        "package": "@shepherdjerred/agents",
+        "file": "packages/agents/src/server/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "ai_reports_enabled": [
       {
         "package": "@scout-for-lol/backend",
@@ -190,6 +198,36 @@
         "package": "@shepherdjerred/incidents",
         "file": "packages/incidents/src/infrastructure/flags.ts",
         "kind": "constant",
+        "count": 1
+      }
+    ],
+    "analytics-daily-row-limit": [
+      {
+        "package": "@shepherdjerred/analytics",
+        "file": "packages/analytics/src/infrastructure/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/analytics",
+        "file": "packages/analytics/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "analytics-ingest-enabled": [
+      {
+        "package": "@shepherdjerred/analytics",
+        "file": "packages/analytics/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "analytics-sql-explorer-enabled": [
+      {
+        "package": "@shepherdjerred/analytics",
+        "file": "packages/analytics/src/infrastructure/config.ts",
+        "kind": "config-flag-name",
         "count": 1
       }
     ],
@@ -622,6 +660,20 @@
         "package": "@shepherdjerred/errors",
         "file": "packages/errors/src/infrastructure/config.ts",
         "kind": "call-argument",
+        "count": 1
+      }
+    ],
+    "experiments-operator-logins": [
+      {
+        "package": "@shepherdjerred/experiments",
+        "file": "packages/experiments/src/bootstrap.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/experiments",
+        "file": "packages/experiments/src/bootstrap.ts",
+        "kind": "config-flag-name",
         "count": 1
       }
     ],
@@ -1947,6 +1999,14 @@
         "count": 1
       }
     ],
+    "tasknotes-voice-notes-enabled": [
+      {
+        "package": "tasknotes-server",
+        "file": "packages/tasknotes-server/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "temporal-agent-chat-discord-claude-default-model": [
       {
         "package": "@shepherdjerred/temporal",
@@ -2138,6 +2198,14 @@
         "package": "@shepherdjerred/temporal",
         "file": "packages/temporal/src/config/report-remediation.ts",
         "kind": "constant",
+        "count": 1
+      }
+    ],
+    "test-engine-ingest-enabled": [
+      {
+        "package": "@shepherdjerred/test-engine",
+        "file": "packages/test-engine/src/config.ts",
+        "kind": "config-flag-name",
         "count": 1
       }
     ],

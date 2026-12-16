@@ -19,7 +19,6 @@ import { humanReasonFilter } from "#src/karma/reason-filters.ts";
 import { computeNextRecapAt } from "#src/karma/recap-schedule.ts";
 import { SingleFlight } from "#src/karma/single-flight.ts";
 
-const POLL_INTERVAL_MS = 60_000;
 const RECAP_TOP_N = 5;
 const HISTORICAL_ENTRY_LIMIT = 3;
 
@@ -161,10 +160,14 @@ export async function runDueRecaps(now: Date = new Date()): Promise<void> {
   }
 }
 
-let timer: ReturnType<typeof setInterval> | null = null;
 const recapPasses = new SingleFlight();
 
-async function runRecapDispatcherPass(): Promise<void> {
+/**
+ * Serialized recap pass invoked by Temporal Schedule `starlight-karma-recap`
+ * via `POST /internal/recaps/run`. Returns `true` if a pass ran, `false` if
+ * skipped due to an overlapping in-flight pass.
+ */
+export async function runRecapDispatcherPass(): Promise<boolean> {
   try {
     const started = await recapPasses.run(async () => {
       await runDueRecaps();
@@ -172,22 +175,12 @@ async function runRecapDispatcherPass(): Promise<void> {
     if (!started) {
       console.warn("[Recap] Skipped overlapping dispatcher pass");
     }
+    return started;
   } catch (error) {
     console.error("[Recap] Dispatcher pass failed:", error);
     Sentry.captureException(error, {
       tags: { source: "karma-recap-poll" },
     });
+    throw error;
   }
-}
-
-export function startRecapDispatcher(): void {
-  if (timer !== null) {
-    throw new Error("Recap dispatcher is already running");
-  }
-  timer = setInterval(() => {
-    void runRecapDispatcherPass();
-  }, POLL_INTERVAL_MS);
-  // Do not hold the process open solely for the dispatcher.
-  timer.unref();
-  console.warn("[Recap] Dispatcher started");
 }

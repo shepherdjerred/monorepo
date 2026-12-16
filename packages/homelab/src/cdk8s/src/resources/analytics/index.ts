@@ -15,9 +15,13 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import {
   ANALYTICS_ADMIN_ENDPOINT,
   ANALYTICS_INGEST_ENDPOINT,
-  ERRORS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   FirstPartyWebService,
   type FirstPartyInitContainer,
@@ -27,13 +31,13 @@ import {
   blackboxProbeIngressRule,
   cloudflareTunnelIngressRule,
   dnsEgressRule,
+  errorsEgress,
   flagsEgress,
   nsPeer,
   otlpEgress,
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -80,11 +84,13 @@ function buildAnalyticsServerContainer(
       secret: authSecret,
       key: "ANALYTICS_INTERNAL_TOKEN",
     }),
-    OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
+    ...otelEnv("analytics"),
+    ...flagsEnv({ deployment: "analytics/prod" }),
     ENVIRONMENT: EnvValue.fromValue("production"),
-    BUGSINK_DSN: EnvValue.fromValue(
-      `http://8c0c295663c742dea50ac3311b5a9517@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/27`,
-    ),
+    ...errorsEnv({
+      projectId: 27,
+      publicKey: "8c0c295663c742dea50ac3311b5a9517",
+    }),
     ...dbEnv,
   };
   return {
@@ -171,10 +177,7 @@ export function createAnalyticsDeployment(
           database.egress,
           flagsEgress(),
           otlpEgress(),
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
+          errorsEgress(),
         ],
       },
     ],

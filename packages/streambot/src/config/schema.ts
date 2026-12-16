@@ -347,7 +347,9 @@ export const ConfigSchema = z.strictObject({
           serviceName: z.string().min(1).default("streambot"),
           otlpEndpoint: z
             .url()
-            .default("http://tempo.tempo.svc.cluster.local:4318"),
+            .default(
+              "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
+            ),
           lokiOtlpEndpoint: z
             .url()
             .default("http://loki-gateway.loki/otlp/v1/logs"),
@@ -355,7 +357,8 @@ export const ConfigSchema = z.strictObject({
         .default({
           enabled: false,
           serviceName: "streambot",
-          otlpEndpoint: "http://tempo.tempo.svc.cluster.local:4318",
+          otlpEndpoint:
+            "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
           lokiOtlpEndpoint: "http://loki-gateway.loki/otlp/v1/logs",
         }),
     })
@@ -364,7 +367,8 @@ export const ConfigSchema = z.strictObject({
       telemetry: {
         enabled: false,
         serviceName: "streambot",
-        otlpEndpoint: "http://tempo.tempo.svc.cluster.local:4318",
+        otlpEndpoint:
+          "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
         lokiOtlpEndpoint: "http://loki-gateway.loki/otlp/v1/logs",
       },
     }),

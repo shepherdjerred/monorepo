@@ -1,8 +1,8 @@
 import {
-  bugsinkIssueUrl,
-  bugsinkProjectUrl,
-  type BugsinkClient,
-} from "@shepherdjerred/ops-clients/bugsink.ts";
+  errorsIssueUrl,
+  errorsProjectUrl,
+  type ErrorsClient,
+} from "@shepherdjerred/ops-clients/errors.ts";
 import type { BugsinkFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { bugsinkProjectDigestedEvents } from "#observability/metrics-ops.ts";
 import type { BugsinkProjectIssues } from "#activities/ops/bugsink.ts";
@@ -12,7 +12,7 @@ const ACTIVE_WINDOW_MS = 7 * 86_400_000;
 const TOP_ISSUES_GLOBAL_LIMIT = 20;
 
 export async function fetchBugsinkIssuesBounded(
-  bugsink: BugsinkClient,
+  bugsink: ErrorsClient,
 ): Promise<BugsinkProjectIssues[]> {
   const projects = await bugsink.projects();
   if (projects.length === 0) {
@@ -80,7 +80,7 @@ export function buildBugsinkFacet(input: {
         firstSeen: issue.firstSeen,
         lastSeen: issue.lastSeen,
         muted: issue.muted,
-        url: bugsinkIssueUrl(baseUrl, issue.id),
+        url: errorsIssueUrl(baseUrl, issue.id),
       });
     }
 
@@ -99,7 +99,7 @@ export function buildBugsinkFacet(input: {
       id: project.id,
       slug: project.slug,
       name: project.name,
-      url: bugsinkProjectUrl(baseUrl, project.slug),
+      url: errorsProjectUrl(baseUrl, project.slug),
       activeIssues7d,
       staleIssues,
       mutedIssues,

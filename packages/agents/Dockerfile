@@ -60,8 +60,10 @@ COPY --from=build --exclude=node_modules /app/packages/agents /app/packages/agen
 COPY --parents \
   tsconfig.base.json \
   packages/agent-identity \
+  packages/config \
   packages/console-server \
   packages/bugsink-config \
+  packages/feature-flags \
   packages/llm-models \
   packages/toolkit \
   ./

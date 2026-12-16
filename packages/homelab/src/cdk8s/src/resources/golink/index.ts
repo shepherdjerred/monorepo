@@ -12,9 +12,12 @@ import {
 } from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   FirstPartyWebService,
   type FirstPartyInitContainer,
@@ -172,10 +175,11 @@ function buildGolinkServerContainer(
       ENVIRONMENT: EnvValue.fromValue("production"),
       GOLINK_SEED_JSON: EnvValue.fromValue(CURATED_MANUAL_SEED_JSON),
       ...flagsEnv({ deployment: "golink/prod" }),
-      BUGSINK_DSN: EnvValue.fromValue(
-        `http://baf62c99f1654ba0a602031b354ca4d3@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/19`,
-      ),
-      OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
+      ...errorsEnv({
+        projectId: 19,
+        publicKey: "baf62c99f1654ba0a602031b354ca4d3",
+      }),
+      ...otelEnv("golink"),
     },
   };
 }

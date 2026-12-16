@@ -38,10 +38,10 @@ function parsePollInterval(rawPoll: string | undefined): number {
     : PollIntervalSchema.parse(rawPoll);
 }
 
-/** `FLAGS_TRANSPORT`: absent or empty is `rest`; anything else must be valid. */
+/** `FLAGS_TRANSPORT`: absent or empty is `trpc`; anything else must be valid. */
 function parseTransport(rawTransport: string | undefined): FlagsTransport {
   return rawTransport === undefined || rawTransport.length === 0
-    ? "rest"
+    ? "trpc"
     : FlagsTransportSchema.parse(rawTransport);
 }
 

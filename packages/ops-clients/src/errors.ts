@@ -34,7 +34,7 @@ const IssuePageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-export type BugsinkProject = {
+export type ErrorsProject = {
   id: number;
   name: string;
   slug: string;
@@ -42,7 +42,7 @@ export type BugsinkProject = {
   stored_event_count?: number | undefined;
 };
 
-export type BugsinkIssue = {
+export type ErrorsIssue = {
   id: string;
   projectId: number;
   firstSeen: string;
@@ -54,13 +54,13 @@ export type BugsinkIssue = {
   muted: boolean;
 };
 
-export type BugsinkProjectSummary = {
-  project: BugsinkProject;
+export type ErrorsProjectSummary = {
+  project: ErrorsProject;
   activeIssues7d: number;
   staleIssues: number;
   mutedIssues: number;
   digestedEventsTotal: number;
-  topIssues: BugsinkIssue[];
+  topIssues: ErrorsIssue[];
 };
 
 const MAX_PAGES = 100;
@@ -97,10 +97,9 @@ async function mapConcurrent<TInput, TOutput>(
 
 /**
  * Read-only client for the first-party `@shepherdjerred/errors` service
- * (`/api/v1/`), preserving the `Bugsink*` wire types for Hub facets and
- * Temporal replay determinism.
+ * (`/api/v1/`).
  */
-export class BugsinkClient {
+export class ErrorsClient {
   readonly #apiRoot: URL;
   readonly #fetch: Fetch;
 
@@ -109,11 +108,11 @@ export class BugsinkClient {
     this.#fetch = options.fetch ?? fetch;
   }
 
-  async projects(): Promise<BugsinkProject[]> {
+  async projects(): Promise<ErrorsProject[]> {
     const body = await fetchJson(
       this.#fetch,
       {
-        upstream: "bugsink",
+        upstream: "errors",
         url: new URL("projects", this.#apiRoot),
         init: { headers: { accept: "application/json" } },
       },
@@ -133,7 +132,7 @@ export class BugsinkClient {
   }
 
   /** Unresolved issues of one project, muted ones included and flagged. */
-  async unresolvedIssues(projectId: number): Promise<BugsinkIssue[]> {
+  async unresolvedIssues(projectId: number): Promise<ErrorsIssue[]> {
     const collected: z.infer<typeof IssueItemSchema>[] = [];
     const seenCursors = new Set<string>();
     let cursor: string | null = null;
@@ -146,7 +145,7 @@ export class BugsinkClient {
       if (cursor !== null) {
         if (seenCursors.has(cursor)) {
           throw new UpstreamError(
-            "bugsink",
+            "errors",
             `refusing repeated cursor on page ${String(page)}`,
           );
         }
@@ -157,7 +156,7 @@ export class BugsinkClient {
       const body = await fetchJson(
         this.#fetch,
         {
-          upstream: "bugsink",
+          upstream: "errors",
           url,
           init: { headers: { accept: "application/json" } },
         },
@@ -186,14 +185,14 @@ export class BugsinkClient {
       cursor = body.nextCursor;
     }
 
-    throw new UpstreamError("bugsink", `more than ${String(MAX_PAGES)} pages`);
+    throw new UpstreamError("errors", `more than ${String(MAX_PAGES)} pages`);
   }
 
   /**
    * Fetch all projects and their unresolved issues with bounded concurrency (4)
    * and compute 7d active, stale, muted, event totals, and top issues.
    */
-  async allProjectsSummary(now = new Date()): Promise<BugsinkProjectSummary[]> {
+  async allProjectsSummary(now = new Date()): Promise<ErrorsProjectSummary[]> {
     const projectList = await this.projects();
     const nowMs = now.getTime();
 
@@ -206,7 +205,7 @@ export class BugsinkClient {
         let staleIssues = 0;
         let mutedIssues = 0;
         let unresolvedEventsSum = 0;
-        const unmuted: BugsinkIssue[] = [];
+        const unmuted: ErrorsIssue[] = [];
 
         for (const issue of issues) {
           unresolvedEventsSum += issue.events;
@@ -246,12 +245,12 @@ export class BugsinkClient {
 }
 
 /** First-party Errors console link for one issue. */
-export function bugsinkIssueUrl(baseUrl: string, issueId: string): string {
+export function errorsIssueUrl(baseUrl: string, issueId: string): string {
   return new URL(`/issues/${encodeURIComponent(issueId)}`, baseUrl).toString();
 }
 
 /** First-party Errors console link for a project's issue list. */
-export function bugsinkProjectUrl(
+export function errorsProjectUrl(
   baseUrl: string,
   projectIdOrSlug: number | string,
 ): string {

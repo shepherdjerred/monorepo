@@ -18,7 +18,10 @@ COPY stream.go stream_test.go restore_reader.go restore_reader_test.go pkg/cloud
 COPY age_stream.go age_stream_test.go object_store.go object_store_test.go pkg/clouduploader/
 COPY transfer_result.go transfer_result_test.go pkg/zfs/plugin/
 COPY report_stream.go report_stream_test.go pkg/zfs/plugin/
+COPY --from=errors-go . /errors-go
 COPY error_reporting.go error_reporting_test.go pkg/errorreporting/
+RUN go mod edit -require=github.com/shepherdjerred/monorepo/packages/errors-go@v0.0.0 \
+  -replace=github.com/shepherdjerred/monorepo/packages/errors-go=/errors-go
 COPY report_object.go pkg/clouduploader/
 COPY report_snapshot.go report_snapshot_test.go velero-blockstore-openebs/
 RUN sed -i 's/return \&zfssnap.BlockStore{Log: logger}, nil/return \&reportedSnapshotter{\&zfssnap.BlockStore{Log: logger}}, nil/' velero-blockstore-openebs/main.go

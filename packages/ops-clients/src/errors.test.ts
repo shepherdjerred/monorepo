@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
-  BugsinkClient,
-  bugsinkIssueUrl,
-  bugsinkProjectUrl,
-} from "@shepherdjerred/ops-clients/bugsink.ts";
+  ErrorsClient,
+  errorsIssueUrl,
+  errorsProjectUrl,
+} from "@shepherdjerred/ops-clients/errors.ts";
 import { sequence } from "@shepherdjerred/ops-clients/test-support/fake-fetch.ts";
 
 const BASE = "https://errors.tailnet-1a49.ts.net";
@@ -31,7 +31,7 @@ function issue(
   };
 }
 
-describe("BugsinkClient", () => {
+describe("ErrorsClient", () => {
   test("follows cursor pages and keeps unresolved and muted issues", async () => {
     const { fetch, requests } = sequence(
       {
@@ -43,7 +43,7 @@ describe("BugsinkClient", () => {
         items: [issue("c", "MUTED")],
       },
     );
-    const client = new BugsinkClient({ baseUrl: BASE, fetch });
+    const client = new ErrorsClient({ baseUrl: BASE, fetch });
     const issues = await client.unresolvedIssues(3);
     expect(issues.map((entry) => [entry.id, entry.muted])).toEqual([
       ["a", false],
@@ -72,7 +72,7 @@ describe("BugsinkClient", () => {
           storedEventCount: 100,
         },
         { id: 2, name: "Hub", slug: "hub" },
-        { id: 3, name: "Birmel", slug: "birmel" },
+        { id: 3, name: "Errors", slug: "errors" },
         { id: 4, name: "Tracker", slug: "tracker" },
         { id: 5, name: "Golink", slug: "golink" },
         { id: 6, name: "Docs", slug: "docs" },
@@ -111,7 +111,7 @@ describe("BugsinkClient", () => {
       ],
     };
 
-    const client = new BugsinkClient({
+    const client = new ErrorsClient({
       baseUrl: BASE,
       fetch: async (input) => {
         const url = new URL(String(input));
@@ -166,17 +166,17 @@ describe("BugsinkClient", () => {
       items: [issue("a", "OPEN")],
     };
     const { fetch } = sequence(page, page, page);
-    const client = new BugsinkClient({ baseUrl: BASE, fetch });
+    const client = new ErrorsClient({ baseUrl: BASE, fetch });
     await expect(client.unresolvedIssues(3)).rejects.toThrow(
       /refusing repeated cursor/u,
     );
   });
 
   test("builds Errors console deep links", () => {
-    expect(bugsinkIssueUrl(BASE, "abc")).toBe(`${BASE}/issues/abc`);
-    expect(bugsinkProjectUrl(BASE, "scout-for-lol")).toBe(
+    expect(errorsIssueUrl(BASE, "abc")).toBe(`${BASE}/issues/abc`);
+    expect(errorsProjectUrl(BASE, "scout-for-lol")).toBe(
       `${BASE}/projects/scout-for-lol`,
     );
-    expect(bugsinkProjectUrl(BASE, 3)).toBe(`${BASE}/issues/3`);
+    expect(errorsProjectUrl(BASE, 3)).toBe(`${BASE}/issues/3`);
   });
 });

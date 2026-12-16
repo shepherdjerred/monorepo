@@ -4,8 +4,25 @@ import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
+  resolveErrorsDsn,
   runWithServerErrors,
 } from "@shepherdjerred/bugsink-config/server";
+
+test("resolveErrorsDsn prefers canonical ERRORS_DSN and falls back to BUGSINK_DSN", () => {
+  expect(
+    resolveErrorsDsn({
+      ERRORS_DSN: "http://new@errors/1",
+      BUGSINK_DSN: "http://old@errors/1",
+    }),
+  ).toBe("http://new@errors/1");
+  expect(
+    resolveErrorsDsn({
+      ERRORS_DSN: "",
+      BUGSINK_DSN: "http://old@errors/1",
+    }),
+  ).toBe("http://old@errors/1");
+  expect(resolveErrorsDsn({})).toBeUndefined();
+});
 
 test("startup and explicit failures are sent once with private context removed", async () => {
   const envelopes: string[] = [];

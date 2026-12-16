@@ -8,10 +8,7 @@ import {
 import type { OpsActivities } from "#activities/ops/ops-activities.ts";
 import type { OpsPublishSummary } from "#activities/ops/ops-publish.ts";
 import type { OpsSnapshotTransportOutcome } from "#activities/ops/facets/renovate-snapshot-transport.ts";
-import type {
-  SourceId,
-  SourceInputId,
-} from "@shepherdjerred/ops-model/snapshot.ts";
+import type { SourceId } from "@shepherdjerred/ops-model/snapshot.ts";
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
@@ -89,27 +86,15 @@ function failureReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export const OPS_ANALYTICS_PATCH = "ops-analytics-source";
 export const OPS_EXPERIMENTS_PATCH = "ops-experiments-collector";
 const OPS_RENOVATE_TRANSPORT_PATCH = "ops-renovate-packed-facet";
-
-function recordedCollectorFor(
-  source: SourceId,
-  collector: CollectorName,
-  collectAnalytics: boolean,
-): readonly [SourceInputId, CollectorName] {
-  if (source === "analytics" && !collectAnalytics) {
-    return ["posthog", "collectOpsPosthog"];
-  }
-  return [source, collector];
-}
 
 export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
   deprecatePatch("ops-isolated-activity-queue");
   deprecatePatch("ops-traces-collector");
   deprecatePatch("ops-temporal-schedules-collector");
   deprecatePatch("ops-tracker-source");
-  const collectAnalytics = patched(OPS_ANALYTICS_PATCH);
+  deprecatePatch("ops-analytics-source");
   const collectExperiments = patched(OPS_EXPERIMENTS_PATCH);
   const packRenovate = patched(OPS_RENOVATE_TRANSPORT_PATCH);
   const outcomes = await Promise.all(
@@ -120,19 +105,12 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
         source,
         collector,
       ]): Promise<OpsSnapshotTransportOutcome | null> => {
-        const [recordedSource, recordedCollector] = recordedCollectorFor(
-          source,
-          collector,
-          collectAnalytics,
-        );
         try {
           if (source === "renovate" && packRenovate) {
             return await collectors.collectOpsRenovatePacked();
           }
-          const result = await collectors[recordedCollector]();
-          return result === null
-            ? null
-            : { source: recordedSource, ok: true, result };
+          const result = await collectors[collector]();
+          return result === null ? null : { source, ok: true, result };
         } catch (error: unknown) {
           if (isCancellation(error)) {
             throw error;

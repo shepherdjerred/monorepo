@@ -1,7 +1,9 @@
 import { startStormStatsServer } from "./server/index.ts";
 import * as Sentry from "@sentry/bun";
+import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
 
+const tracing = initServerTracing({ serviceName: "storm-stats" });
 Sentry.init(
   privateServerErrorOptions(
     Bun.env["ENVIRONMENT"] ?? "production",
@@ -19,6 +21,7 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   console.warn(`storm-stats received ${signal}; shutting down`);
   await running.stop();
+  await tracing.shutdown();
   await Sentry.close(2000);
   process.exit(0);
 }

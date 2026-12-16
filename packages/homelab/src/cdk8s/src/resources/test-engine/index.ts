@@ -9,8 +9,16 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
   dnsEgressRule,
+  errorsEgress,
+  flagsEgress,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -91,6 +99,12 @@ export function createTestEngineDeployment(
               secret: ingestSecret,
               key: "TEST_ENGINE_INGEST_TOKEN",
             }),
+            ...errorsEnv({
+              projectId: 48,
+              publicKey: "c2d8e4f1a9b7435091f6a3c8d5e27b49",
+            }),
+            ...otelEnv("test-engine"),
+            ...flagsEnv({ deployment: "test-engine/prod" }),
           },
         },
       };
@@ -116,7 +130,13 @@ export function createTestEngineDeployment(
             ports: [tcp(TEST_ENGINE_PORT)],
           },
         ],
-        egress: [dnsEgressRule(), database.egress],
+        egress: [
+          dnsEgressRule(),
+          database.egress,
+          errorsEgress(),
+          flagsEgress(),
+          otlpEgress(),
+        ],
       },
     ],
   });

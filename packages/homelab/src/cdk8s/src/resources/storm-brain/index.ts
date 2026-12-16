@@ -5,12 +5,16 @@ import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
   nsPeer,
+  otlpEgress,
   tcp,
   flagsEgress,
   prometheusIngressRule,
@@ -66,6 +70,7 @@ export function createStormBrainDeployment(chart: Chart) {
             key: "OPENAI_API_KEY",
           }),
           ...flagsEnv({ deployment: "storm/prod" }),
+          ...otelEnv("storm-brain"),
         },
         securityContext: restrictedContainer(1000),
         resources: {
@@ -93,6 +98,7 @@ export function createStormBrainDeployment(chart: Chart) {
           dnsEgressRule(),
           // First-party Flags evaluation (flags.flags.svc.cluster.local:7361)
           flagsEgress(),
+          otlpEgress(),
           // External HTTPS (OpenAI API)
           externalHttpsEgressRule(),
         ],

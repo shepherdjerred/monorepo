@@ -1,4 +1,16 @@
 import path from "node:path";
+import { defineConfig } from "@shepherdjerred/config";
+import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
+import {
+  initFeatureFlags,
+  shutdownFeatureFlags,
+} from "@shepherdjerred/feature-flags";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
+import {
+  flagValueKind,
+  flagValueSchema,
+} from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { z } from "zod";
 import {
   createInternalExperimentServer,
@@ -6,6 +18,9 @@ import {
 } from "./app.ts";
 import { createOperatorVerifier } from "./operator-identity.ts";
 import { createPostgresExperimentStore } from "./postgres.ts";
+
+const emptyToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
 
 const port = z.coerce.number().int().min(1024).max(65_535);
 const config = z
@@ -17,16 +32,11 @@ const config = z
     EXPERIMENTS_MACHINE_TOKEN: z.string().min(1),
     EXPERIMENTS_HUB_TOKEN: z.string().min(1),
     EXPERIMENTS_PUBLIC_ORIGIN: z.url({ protocol: /^https?$/u }),
-    EXPERIMENTS_OPERATOR_LOGINS: z
-      .string()
-      .transform((logins) =>
-        logins
-          .split(",")
-          .map((login) => login.trim())
-          .filter(Boolean),
-      )
-      .pipe(z.array(z.string().max(200)).min(1)),
     EXPERIMENTS_INGRESS_IDENTITY_DIR: z.string().min(1),
+    FEATURE_FLAGS_MODE: z.preprocess(
+      emptyToUndefined,
+      FeatureFlagModeSchema.optional(),
+    ),
   })
   .refine(
     (env) => env.PORT !== env.INTERNAL_PORT,
@@ -38,6 +48,51 @@ const config = z
   )
   .parse(Bun.env);
 
+const flagsEnabled =
+  config.FEATURE_FLAGS_MODE !== undefined &&
+  config.FEATURE_FLAGS_MODE !== "disabled";
+if (flagsEnabled) {
+  await initFeatureFlags({ environment: Bun.env });
+}
+
+const behavior = defineConfig({
+  definition: {
+    operatorLogins: {
+      schema: flagValueSchema("experiments-operator-logins"),
+      sources: ["flag", "env", "default"] as const,
+      default: "shepherdjerred@gmail.com",
+      names: {
+        flag: "experiments-operator-logins",
+        env: "EXPERIMENTS_OPERATOR_LOGINS",
+      },
+    },
+  },
+  sources: {
+    env: createEnvSource(Bun.env),
+    ...(flagsEnabled
+      ? {
+          flag: createFlagConfigSource({
+            targetingKey: "experiments",
+            kinds: {
+              operatorLogins: flagValueKind("experiments-operator-logins"),
+            },
+          }),
+        }
+      : {}),
+  },
+  hooks: {
+    onSourceError: () => {
+      console.warn("Could not resolve experiments config source");
+    },
+  },
+});
+
+const rawOperatorLogins = await behavior.value("operatorLogins");
+const operatorLogins = rawOperatorLogins
+  .split(",")
+  .map((login) => login.trim())
+  .filter(Boolean);
+
 const store = createPostgresExperimentStore(config.DATABASE_URL);
 const human = createOperatorVerifier({
   ingressNamespace: "experiments",
@@ -46,7 +101,7 @@ const human = createOperatorVerifier({
   port: config.PORT,
   host: "experiments",
   identityDirectory: config.EXPERIMENTS_INGRESS_IDENTITY_DIR,
-  operatorLogins: config.EXPERIMENTS_OPERATOR_LOGINS,
+  operatorLogins,
   publicOrigin: config.EXPERIMENTS_PUBLIC_ORIGIN,
 });
 const internalServer = createInternalExperimentServer({
@@ -54,7 +109,7 @@ const internalServer = createInternalExperimentServer({
   hostname: config.HOST,
   port: config.INTERNAL_PORT,
   hubToken: config.EXPERIMENTS_HUB_TOKEN,
-  operatorLogins: config.EXPERIMENTS_OPERATOR_LOGINS,
+  operatorLogins,
 });
 const publicServer = createPublicExperimentServer({
   store,
@@ -67,6 +122,9 @@ const publicServer = createPublicExperimentServer({
   // one and closes the database.
   onShutdown: async () => {
     await internalServer.stop();
+    if (flagsEnabled) {
+      await shutdownFeatureFlags();
+    }
     await store.close();
   },
 });

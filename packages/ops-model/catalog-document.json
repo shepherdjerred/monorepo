@@ -341,7 +341,8 @@
       "ops": {
         "kind": "product",
         "namespaces": ["arcade"],
-        "argoApps": ["arcade"]
+        "argoApps": ["arcade"],
+        "analyticsSites": ["arcade"]
       },
       "legacy": {
         "deploy": [
@@ -387,7 +388,7 @@
         "namespaces": ["scout-beta", "scout-prod"],
         "argoApps": ["scout-beta", "scout-prod"],
         "bugsinkProjects": ["scout-for-lol", "sentinel"],
-        "analyticsSites": ["scout-prod", "scout-beta"],
+        "analyticsSites": ["scout-prod", "scout-beta", "scout-design-system"],
         "grafanaDashboards": ["scout-for-lol-durable"]
       },
       "legacy": {
@@ -772,7 +773,11 @@
           "name": "archive:glitter-boys",
           "producer": "first-party"
         }
-      ]
+      ],
+      "ops": {
+        "kind": "product",
+        "analyticsSites": ["glitter-boys"]
+      }
     },
     {
       "id": "cross-compilers",
@@ -785,7 +790,11 @@
           "name": "archive:cross-compilers",
           "producer": "first-party"
         }
-      ]
+      ],
+      "ops": {
+        "kind": "product",
+        "analyticsSites": ["cross-compilers"]
+      }
     },
     {
       "id": "minecraft",
@@ -830,7 +839,7 @@
         "kind": "product",
         "namespaces": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
         "argoApps": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
-        "analyticsSites": ["ts-mc", "ts-mc-docs"]
+        "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"]
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -960,7 +969,8 @@
         "kind": "product",
         "namespaces": ["glitter-boys-launcher"],
         "grafanaDashboards": ["glitter-boys-launcher"],
-        "argoApps": ["glitter-boys-launcher"]
+        "argoApps": ["glitter-boys-launcher"],
+        "analyticsSites": ["glitter-boys-launcher"]
       },
       "legacy": {
         "charts": ["glitter-boys-launcher"],
@@ -2598,7 +2608,8 @@
       "ops": {
         "kind": "product",
         "namespaces": ["storm-stats"],
-        "argoApps": ["storm-stats"]
+        "argoApps": ["storm-stats"],
+        "analyticsSites": ["storm-stats"]
       },
       "legacy": {
         "deploy": [
@@ -2630,7 +2641,8 @@
       "ops": {
         "kind": "product",
         "namespaces": ["feeds"],
-        "argoApps": ["feeds"]
+        "argoApps": ["feeds"],
+        "analyticsSites": ["feeds"]
       },
       "legacy": {
         "deploy": [
@@ -2926,7 +2938,8 @@
       "ops": {
         "kind": "product",
         "namespaces": ["storm-account"],
-        "argoApps": ["storm-account"]
+        "argoApps": ["storm-account"],
+        "analyticsSites": ["storm-account"]
       },
       "legacy": {
         "deploy": [

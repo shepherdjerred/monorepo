@@ -17,6 +17,7 @@ import {
   buildTracingInitializationFields,
   buildTracingResource,
   LoggingSpanExporter,
+  resolveTracingEnv,
   type TracingResourceOptions,
   type TracingRuntime,
 } from "@shepherdjerred/temporal-observability/tracing-resource";
@@ -24,7 +25,6 @@ import { createLogger } from "#src/logger.ts";
 
 const log = createLogger("observability.tracing");
 
-const DEFAULT_OTLP_ENDPOINT = "http://tempo.tempo.svc.cluster.local:4318";
 const DEFAULT_SERVICE_NAME = "scout-backend";
 
 let sdk: NodeSDK | undefined;
@@ -77,9 +77,10 @@ export function initializeTracing(
 
   diag.setLogger(diagLogger, DiagLogLevel.WARN);
 
-  const otlpEndpoint = Bun.env["OTLP_ENDPOINT"] ?? DEFAULT_OTLP_ENDPOINT;
-  const serviceName = Bun.env["TELEMETRY_SERVICE_NAME"] ?? DEFAULT_SERVICE_NAME;
-  const serviceVersion = Bun.env["GIT_SHA"] ?? Bun.env["VERSION"] ?? "dev";
+  const { otlpEndpoint, serviceName, serviceVersion } = resolveTracingEnv(
+    Bun.env,
+    DEFAULT_SERVICE_NAME,
+  );
   const resource = buildTracingResource(
     serviceName,
     serviceVersion,

@@ -224,28 +224,16 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     // DSN is bootstrap configuration. No arbitrary payloads or bearer tokens are accepted from clients.
-    let dsn = reqwest::Url::parse(&std::env::var("BUGSINK_DSN")?)?;
-    let project = dsn.path().trim_matches('/');
-    if dsn.scheme() != "https"
-        || project.is_empty()
-        || !project.bytes().all(|b| b.is_ascii_digit())
-        || dsn.username().is_empty()
-    {
-        return Err("Invalid Bugsink DSN".into());
+    let raw_dsn =
+        errors_rust::resolve_dsn_from_env().ok_or("Missing ERRORS_DSN (or BUGSINK_DSN)")?;
+    let parsed_dsn = errors_rust::ParsedDsn::parse(&raw_dsn)
+        .map_err(|err| format!("Invalid Errors DSN: {err}"))?;
+    if parsed_dsn.scheme != "https" {
+        return Err("Errors DSN must use https".into());
     }
-    let mut target = dsn.clone();
-    target.set_path(&format!("/api/{project}/store/"));
-    target
-        .set_username("")
-        .map_err(|_| "Invalid Bugsink host")?;
-    target
-        .set_password(None)
-        .map_err(|_| "Invalid Bugsink host")?;
-    let auth = format!(
-        "Sentry sentry_version=7,sentry_key={},sentry_client=glitter-boys/{}",
-        dsn.username(),
-        env!("CARGO_PKG_VERSION")
-    );
+    let target = reqwest::Url::parse(&parsed_dsn.store_url())?;
+    let auth =
+        parsed_dsn.sentry_auth_header(&format!("glitter-boys/{}", env!("CARGO_PKG_VERSION")));
     let metrics = Arc::new(Mutex::new(Metrics::default()));
     let private = metrics.clone();
     let server = Server::http("0.0.0.0:8080")?;

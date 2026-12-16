@@ -1,5 +1,5 @@
 import type { AlertmanagerClient } from "@shepherdjerred/ops-clients/alertmanager.ts";
-import type { BugsinkClient } from "@shepherdjerred/ops-clients/bugsink.ts";
+import type { ErrorsClient } from "@shepherdjerred/ops-clients/errors.ts";
 import type {
   BranchStatus,
   WoodpeckerClient,
@@ -277,7 +277,7 @@ export async function collectTracker(
 }
 
 export async function collectBugsink(
-  bugsink: BugsinkClient,
+  bugsink: ErrorsClient,
   context: OpsContext,
 ): Promise<OpsCollection> {
   const withIssues = await fetchBugsinkIssuesBounded(bugsink);

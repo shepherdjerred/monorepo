@@ -25,12 +25,12 @@ import {
   buildTracingInitializationFields,
   buildTracingResource,
   LoggingSpanExporter,
+  resolveTracingEnv,
   type TracingResourceOptions,
   type TracingRuntime,
 } from "@shepherdjerred/temporal-observability/tracing-resource";
 import { createStructuredLogger } from "./logging.ts";
 
-const DEFAULT_OTLP_ENDPOINT = "http://tempo.tempo.svc.cluster.local:4318";
 const DEFAULT_LOKI_OTLP_LOGS_ENDPOINT = "http://loki-gateway.loki/otlp/v1/logs";
 const DEFAULT_SERVICE_NAME = "temporal-worker";
 
@@ -73,9 +73,10 @@ export function initializeTracing(
 
   diag.setLogger(diagLogger, DiagLogLevel.WARN);
 
-  const otlpEndpoint = Bun.env["OTLP_ENDPOINT"] ?? DEFAULT_OTLP_ENDPOINT;
-  const serviceName = Bun.env["TELEMETRY_SERVICE_NAME"] ?? DEFAULT_SERVICE_NAME;
-  const serviceVersion = Bun.env["GIT_SHA"] ?? Bun.env["VERSION"] ?? "dev";
+  const { otlpEndpoint, serviceName, serviceVersion } = resolveTracingEnv(
+    Bun.env,
+    DEFAULT_SERVICE_NAME,
+  );
   const resource = buildTracingResource(
     serviceName,
     serviceVersion,

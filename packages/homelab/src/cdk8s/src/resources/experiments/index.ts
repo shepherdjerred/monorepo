@@ -3,16 +3,21 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import {
-  ERRORS_INGEST_ENDPOINT,
-  EXPERIMENTS_INTERNAL_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  errorsEnv,
+  flagsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
+  errorsEgress,
+  flagsEgress,
   kubernetesApiEgressRule,
   nsPeer,
+  otlpEgress,
   prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -117,14 +122,14 @@ export function createExperimentsDeployment(
               String(EXPERIMENTS_INTERNAL_ENDPOINT.port),
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://eecf81cb169b4d2b8bc000d1fa211a44@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/28`,
-            ),
+            ...errorsEnv({
+              projectId: 28,
+              publicKey: "eecf81cb169b4d2b8bc000d1fa211a44",
+            }),
+            ...otelEnv("experiments"),
+            ...flagsEnv({ deployment: "experiments/prod" }),
             EXPERIMENTS_PUBLIC_ORIGIN: EnvValue.fromValue(
               APP_HOSTS.experiments,
-            ),
-            EXPERIMENTS_OPERATOR_LOGINS: EnvValue.fromValue(
-              EXPERIMENTS_OPERATOR_LOGIN,
             ),
             EXPERIMENTS_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
               INGRESS.directory,
@@ -197,10 +202,9 @@ export function createExperimentsDeployment(
           dnsEgressRule(),
           database.egress,
           kubernetesApiEgressRule(),
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
+          errorsEgress(),
+          flagsEgress(),
+          otlpEgress(),
         ],
       },
     ],

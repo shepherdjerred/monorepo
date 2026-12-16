@@ -153,6 +153,9 @@ async function main(): Promise<void> {
     }
   }
   await refreshLibrary();
+  // Process-local in-memory media library rescan for Discord autocomplete
+  // (refreshes the in-process `library` array from mounted NFS directories;
+  // not a durable recurring business schedule).
   const refreshTimer = setInterval(() => {
     void refreshLibrary();
   }, LIBRARY_REFRESH_MS);

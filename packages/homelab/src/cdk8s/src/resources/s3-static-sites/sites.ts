@@ -70,11 +70,11 @@ const scoutDesktopCsp = [
  */
 const storybookCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self' https://logging.sjer.red",
+  "connect-src 'self' https://t.sjer.red https://logging.sjer.red",
   "frame-src 'self'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
@@ -101,14 +101,14 @@ const wikiCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** Same-origin homepage and Starlight docs, including Pagefind WASM search. */
+/** Same-origin homepage and Starlight docs, including Pagefind WASM search and first-party analytics. */
 const glitterBoysCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://logging.sjer.red",
+  "connect-src 'self' https://t.sjer.red https://logging.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -195,11 +195,13 @@ const cookCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** CSP for `cross-compilers.sjer.red`: self-contained Astro documentation site. */
+/** CSP for `cross-compilers.sjer.red`: self-contained Astro documentation site with first-party analytics. */
 const crossCompilersCsp = [
   "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
+  "connect-src 'self' https://t.sjer.red",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

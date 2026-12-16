@@ -4,6 +4,8 @@ import * as siteHealthAuditWorkflow from "#workflows/homelab/site-health-audit.t
 import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-monitor.ts";
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
+import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
+import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
 import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.ts";
 
 export const reaper = ciWorkspaceReaper.runCiWorkspaceReaperWorkflow;
@@ -12,5 +14,8 @@ export const siteHealthAudit = siteHealthAuditWorkflow.runSiteHealthAudit;
 export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
+export const hubRetentionPurge = hubRetentionWorkflow.runHubRetentionPurge;
+export const starlightKarmaRecap =
+  starlightKarmaRecapWorkflow.runStarlightKarmaRecap;
 export const trackerCleanup = trackerAttachments.runTrackerAttachmentCleanup;
 export const seaweedfs = seaweedfsLifecycle.runSeaweedfsLifecycleEnforcer;

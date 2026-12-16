@@ -90,6 +90,31 @@
       "key": "artifacts",
       "name": "Artifacts",
       "description": "First-party agent artifact review service runtime controls."
+    },
+    {
+      "key": "analytics",
+      "name": "Analytics",
+      "description": "First-party web and product analytics runtime controls."
+    },
+    {
+      "key": "experiments",
+      "name": "Experiments",
+      "description": "Hub experiment registry runtime controls."
+    },
+    {
+      "key": "tasknotes",
+      "name": "TaskNotes",
+      "description": "TaskNotes sync server runtime controls."
+    },
+    {
+      "key": "test-engine",
+      "name": "Test Engine",
+      "description": "First-party CI test and eval reporting runtime controls."
+    },
+    {
+      "key": "agents",
+      "name": "Agents",
+      "description": "First-party coding agent registry and Brim archive runtime controls."
     }
   ],
   "flags": [
@@ -3913,6 +3938,90 @@
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
+    },
+    {
+      "key": "analytics-ingest-enabled",
+      "owner": "analytics",
+      "namespace": "analytics",
+      "source": "code",
+      "purpose": "Gate public and internal analytics event ingestion.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "analytics-sql-explorer-enabled",
+      "owner": "analytics",
+      "namespace": "analytics",
+      "source": "code",
+      "purpose": "Gate sandboxed read-only SQL explorer queries in the Analytics console.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "analytics-daily-row-limit",
+      "owner": "analytics",
+      "namespace": "analytics",
+      "source": "code",
+      "purpose": "Maximum daily analytics event rows accepted by the ingest listener.",
+      "type": "variant",
+      "default": "250000",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "experiments-operator-logins",
+      "owner": "experiments",
+      "namespace": "experiments",
+      "source": "code",
+      "purpose": "Comma-separated Tailscale operator logins authorized to mutate Hub Experiments.",
+      "type": "variant",
+      "default": "shepherdjerred@gmail.com",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "tasknotes-voice-notes-enabled",
+      "owner": "tasknotes",
+      "namespace": "tasknotes",
+      "source": "code",
+      "purpose": "Gate background voice-note transcription and analysis recovery in TaskNotes server.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "test-engine-ingest-enabled",
+      "owner": "test-engine",
+      "namespace": "test-engine",
+      "source": "code",
+      "purpose": "Gate CI test run and eval ingestion endpoints in Test Engine.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "agents-brim-archive-enabled",
+      "owner": "agents",
+      "namespace": "agents",
+      "source": "code",
+      "purpose": "Gate Brim session archive sync and history indexing in Agents.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
     }
   ],
   "exemptions": [
@@ -4146,6 +4255,22 @@
           "key": "scout-riot-budget-mode",
           "type": "variant",
           "default": "enforce",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "storm-forum-registration-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "storm-forum-calendar-enabled",
+          "type": "boolean",
+          "default": true,
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
