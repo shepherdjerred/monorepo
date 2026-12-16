@@ -596,6 +596,10 @@ test("wires internal BFF URLs and egress rules for Tracker, Errors, and Delivery
   expect(env.get("TRACKER_INTERNAL_URL")).toBe(TRACKER_ENDPOINT.url);
   expect(env.get("ERRORS_INTERNAL_URL")).toBe(ERRORS_ADMIN_ENDPOINT.url);
   expect(env.get("DELIVERY_INTERNAL_URL")).toBe(DELIVERY_ENDPOINT.url);
+  expect(
+    server?.env?.find((entry) => entry.name === "DELIVERY_READ_TOKEN")
+      ?.valueFrom?.secretKeyRef,
+  ).toMatchObject({ key: "DELIVERY_READ_TOKEN" });
 
   resetProbeRegistry();
   const app = new App();

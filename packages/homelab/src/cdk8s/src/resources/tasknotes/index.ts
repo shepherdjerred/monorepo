@@ -24,6 +24,7 @@ import {
   tailscaleIngressRule,
   externalHttpsEgressRule,
   blackboxProbeIngressRule,
+  prometheusIngressRule,
   postgresEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
@@ -189,8 +190,9 @@ export function createTasknotesDeployment(chart: Chart) {
         selects: "app",
         ingress: [
           tailscaleIngressRule(),
-          // Allow blackbox-exporter's in-cluster health probe (http service port
-          // only — not every port on the pod)
+          // Allow Prometheus server metrics scrapes and blackbox-exporter
+          // health probes on the HTTP serving port only.
+          prometheusIngressRule([3000]),
           blackboxProbeIngressRule(3000),
         ],
       },

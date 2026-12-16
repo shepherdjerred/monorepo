@@ -17,6 +17,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import type { ClientModule } from "#client/platform/module.ts";
+import { dedupeAssigneeActors } from "./assignee-options.ts";
 import {
   PRIORITY_OPTIONS,
   trackerIssueHref,
@@ -363,7 +364,7 @@ export function TrackerHomeCard(): React.JSX.Element {
                   }}
                 >
                   <option value="">Unassigned</option>
-                  {actors.map((actor) => (
+                  {dedupeAssigneeActors(actors, issue.assignee).map((actor) => (
                     <option key={actor.key} value={actor.key}>
                       {actor.name}
                     </option>

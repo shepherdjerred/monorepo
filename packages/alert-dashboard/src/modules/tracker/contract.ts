@@ -73,7 +73,9 @@ export const TrackerActorSummarySchema = z.object({
   key: z.string(),
   name: z.string(),
   kind: z.enum(["human", "agent", "runner"]).optional(),
+  lastSeenAt: z.string().optional(),
 });
+export type TrackerActorSummary = z.infer<typeof TrackerActorSummarySchema>;
 
 export const TrackerProjectSchema = z.object({
   id: z.string(),

@@ -139,6 +139,8 @@ function createMockUpstreamFetch(): (
       });
     }
     if (url.includes("delivery.internal")) {
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer delivery-reader-token");
       return Response.json({
         items: [
           {
@@ -230,6 +232,7 @@ describe("Hub federated search & rail-status routes", () => {
         trackerInternalUrl: "http://tracker.internal:7351",
         errorsInternalUrl: "http://errors.internal:7370",
         deliveryInternalUrl: "http://delivery.internal:7360",
+        deliveryReadToken: "delivery-reader-token",
         agentsInternalUrl: "http://agents.internal:7371",
         experimentsInternalUrl: "http://experiments.internal:7372",
         experimentsHubToken: "exp-hub-token",
@@ -355,5 +358,76 @@ describe("Hub federated search & rail-status routes", () => {
       count: 1,
     });
     expect(body.consoles["errors"]).toMatchObject({ tone: "error", count: 1 });
+  });
+});
+
+describe("Hub federated search deadline and dispatch ordering", () => {
+  test("bounds slow /api/traces/search to the per-source deadline and aborts its signal", async () => {
+    const app = new Hono();
+    let tracesSignal: AbortSignal | undefined;
+    registerSearchRoutes(app, {
+      service: stubAlertService(),
+      ops: stubOpsService(),
+      upstreams: { sourceTimeoutMs: 50 },
+      internalRequest: (path, signal) => {
+        if (path.startsWith("/api/traces/search")) {
+          tracesSignal = signal;
+          return new Promise<Response>((resolve) => {
+            const slow = setTimeout(() => {
+              resolve(Response.json({ items: [] }));
+            }, 10_000);
+            signal.addEventListener(
+              "abort",
+              () => {
+                clearTimeout(slow);
+              },
+              { once: true },
+            );
+          });
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      },
+    });
+
+    const started = performance.now();
+    const response = await app.request("/api/v1/search?q=scout");
+    const elapsedMs = performance.now() - started;
+
+    expect(response.status).toBe(200);
+    expect(elapsedMs).toBeLessThan(1000);
+    expect(tracesSignal?.aborted).toBe(true);
+    const body = HubFederatedSearchResponseSchema.parse(await response.json());
+    expect(body.degradedSources).toContain("traces");
+  });
+
+  test("dispatches async upstreams before running local alert search in scope=all", async () => {
+    const app = new Hono();
+    const order: string[] = [];
+    const baseAlerts = stubAlertService();
+    registerSearchRoutes(app, {
+      service: {
+        summary: baseAlerts.summary,
+        listAlerts: (input) => {
+          order.push("alerts");
+          return baseAlerts.listAlerts(input);
+        },
+      },
+      ops: stubOpsService(),
+      internalRequest: () =>
+        Promise.resolve(new Response(null, { status: 404 })),
+      upstreams: {
+        deliveryInternalUrl: "http://delivery.internal:7360",
+        deliveryReadToken: "delivery-reader-token",
+        fetch: (input) => {
+          order.push(String(input).includes("delivery") ? "delivery" : "other");
+          return Promise.resolve(Response.json({ items: [] }));
+        },
+      },
+    });
+
+    const response = await app.request("/api/v1/search?q=scout");
+    expect(response.status).toBe(200);
+    expect(order.indexOf("delivery")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("alerts")).toBeGreaterThan(order.indexOf("delivery"));
   });
 });

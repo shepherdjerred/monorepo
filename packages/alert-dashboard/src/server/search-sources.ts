@@ -317,17 +317,27 @@ export async function searchInternalTraces(
     throw new Error(`HTTP ${String(response.status)}`);
   }
   const parsed = TracesSearchSchema.parse(await response.json());
-  return parsed.items.slice(0, PER_SOURCE_LIMIT).map((trace) => ({
-    id: `trace:${trace.traceId}`,
-    category: "Traces",
-    label: trace.rootTraceName ?? trace.traceId.slice(0, 12),
-    detail: [trace.rootServiceName, trace.status].filter(Boolean).join(" · "),
-    href: absoluteHref(
-      APP_HOSTS.hub,
-      `/traces/${encodeURIComponent(trace.traceId)}`,
-    ),
-    icon: "activity",
-  }));
+  return parsed.items.slice(0, PER_SOURCE_LIMIT).map((trace) => {
+    const label =
+      trace.rootSpanName ?? trace.rootTraceName ?? trace.traceId.slice(0, 12);
+    const serviceName = trace.service ?? trace.rootServiceName;
+    const statusLabel =
+      trace.status ??
+      (trace.errorCount !== undefined && trace.errorCount > 0
+        ? "error"
+        : undefined);
+    return {
+      id: `trace:${trace.traceId}`,
+      category: "Traces",
+      label,
+      ...optionalDetail(serviceName, statusLabel),
+      href: absoluteHref(
+        APP_HOSTS.hub,
+        `/traces/${encodeURIComponent(trace.traceId)}`,
+      ),
+      icon: "activity",
+    };
+  });
 }
 
 export async function searchAgentsSource(

@@ -305,6 +305,11 @@ spec:
               value: http://errors.errors.svc.cluster.local:7370
             - name: DELIVERY_INTERNAL_URL
               value: http://delivery.delivery.svc.cluster.local:7353
+            - name: DELIVERY_READ_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: DELIVERY_READ_TOKEN
+                  name: alert-dashboard-alert-dashboard-1p
             - name: LLM_ARCHIVE_S3_BUCKET
               value: llm-archive
             - name: LLM_ARCHIVE_S3_PREFIX
