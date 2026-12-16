@@ -255,10 +255,22 @@ export const ListAgentsInputSchema = z.strictObject({
 });
 export type ListAgentsInput = z.input<typeof ListAgentsInputSchema>;
 
+export const AgentLinkCountsSchema = z.object({
+  issues: z.number().int().nonnegative(),
+  incidents: z.number().int().nonnegative(),
+  prs: z.number().int().nonnegative(),
+  deliveries: z.number().int().nonnegative(),
+  artifacts: z.number().int().nonnegative(),
+  traces: z.number().int().nonnegative(),
+  plans: z.number().int().nonnegative(),
+});
+export type AgentLinkCounts = z.infer<typeof AgentLinkCountsSchema>;
+
 export const ListAgentsOutputSchema = z.object({
   items: z.array(AgentRecordSchema),
   nextCursor: z.string().nullable(),
   total: z.number().int().nonnegative(),
+  countsByKey: z.record(z.string(), AgentLinkCountsSchema).default({}),
 });
 export type ListAgentsOutput = z.infer<typeof ListAgentsOutputSchema>;
 
@@ -445,12 +457,10 @@ export const ListWorktreesInputSchema = z.strictObject({
   limit: z.number().int().min(1).max(200).default(100),
 });
 export type ListWorktreesInput = z.input<typeof ListWorktreesInputSchema>;
-
 export const ListWorktreesOutputSchema = z.object({
   items: z.array(AgentWorktreeSchema),
 });
 export type ListWorktreesOutput = z.infer<typeof ListWorktreesOutputSchema>;
-
 export const UpsertPlanInputSchema = z.strictObject({
   agentKey: AgentKeySchema,
   title: z.string().trim().min(1).max(500),
@@ -466,7 +476,6 @@ export const UpsertPlanInputSchema = z.strictObject({
   bytes: z.number().int().nonnegative(),
 });
 export type UpsertPlanInput = z.infer<typeof UpsertPlanInputSchema>;
-
 export const ListPlansInputSchema = z.strictObject({
   agentKey: AgentKeySchema.optional(),
   machineId: z.string().trim().min(1).max(200).optional(),
@@ -474,18 +483,15 @@ export const ListPlansInputSchema = z.strictObject({
   limit: z.number().int().min(1).max(200).default(100),
 });
 export type ListPlansInput = z.input<typeof ListPlansInputSchema>;
-
 export const ListPlansOutputSchema = z.object({
   items: z.array(AgentPlanSchema),
 });
 export type ListPlansOutput = z.infer<typeof ListPlansOutputSchema>;
-
 export const SweepStaleInputSchema = z.strictObject({
   staleAfterSeconds: z.number().int().min(10).max(86_400).default(300),
   now: z.iso.datetime({ offset: true }).optional(),
 });
 export type SweepStaleInput = z.input<typeof SweepStaleInputSchema>;
-
 export const SweepStaleOutputSchema = z.object({
   sweptCount: z.number().int().nonnegative(),
   sweptKeys: z.array(AgentKeySchema),

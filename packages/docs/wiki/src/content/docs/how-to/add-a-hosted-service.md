@@ -87,8 +87,17 @@ and clears `pendingPrivateImages`.
    docker build --target smoke -f packages/notes/Dockerfile .
    ```
 
-6. Merge. The main pipeline builds and publishes the image, and publishes the
-   chart with its inactive marker. No Application renders.
+6. Merge, then register the new service in Delivery's catalog so `main`'s
+   image build can query retainable images for it:
+
+   ```bash
+   toolkit deploy catalog reconcile --machine
+   ```
+
+   Once Delivery has the new service identity, the main pipeline builds and
+   publishes the image, and publishes the chart with its inactive marker. No
+   Application renders. (If the `images` step ran before you reconciled the
+   catalog, restart that workflow after reconciling.)
 
 :::note
 `bun run check-service-registration` prints a checklist of whatever a

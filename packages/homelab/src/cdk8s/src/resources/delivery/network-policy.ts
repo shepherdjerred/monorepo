@@ -67,6 +67,10 @@ export function createDeliveryNetworkPolicy(
               },
             },
             {
+              ...nsPeer("temporal"),
+              podSelector: { matchLabels: { component: "infra-worker" } },
+            },
+            {
               ...nsPeer("delivery-platform-jobs"),
               podSelector: { matchLabels: { app: "delivery-stage" } },
             },
