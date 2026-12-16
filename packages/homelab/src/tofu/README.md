@@ -452,9 +452,11 @@ hard limits enforce the cap.
 The pinned `ippontech/anthropic` provider manages workspaces, members, and
 imported API-key metadata. `anthropic/desired-state.json` records the monthly
 organization cap and the workspace caps for Hermes and developer desktop. The
-spend-limit API requires Claude Console early access. If the provider rejects
-account-level cap management, set the desired amounts in the Claude Console
-and verify them there before using a new workspace key.
+spend-limit API requires Claude Console early access. While
+`anthropic_manage_spend_limits` is false, set and verify the desired amounts
+in the Claude Console before using a new workspace key. Enable the setting
+only after Anthropic confirms API access for the organization. OpenTofu then
+adopts the caps for the same scopes and period, with destruction protection.
 
 The provider's API-key resource is import-only and never returns
 secret material, so invitations and rotated key creation remain documented

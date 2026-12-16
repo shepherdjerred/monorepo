@@ -18,6 +18,7 @@ export const anthropicDesiredState = z
   .strictObject({
     $schema: schemaReference,
     platform: z.literal("anthropic"),
+    anthropic_manage_spend_limits: z.boolean().optional(),
     anthropic_workspaces: resourceMap(
       z.strictObject({
         name: nonEmptyString,

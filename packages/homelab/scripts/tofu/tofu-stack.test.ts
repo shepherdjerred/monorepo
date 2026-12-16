@@ -39,6 +39,7 @@ import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
 import {
   collectOnePasswordTargets,
   loadPlatformDesiredState,
+  platformDesiredStateVariables,
   type PlatformStack,
 } from "#scripts/platform-desired-state.ts";
 
@@ -751,40 +752,49 @@ describe("platform credential handoffs", () => {
     ).rejects.toThrow();
   });
 
-  test("validates Anthropic organization and workspace spend limits", async () => {
-    const stackDir = await temporaryDirectory();
-    await Bun.write(
-      `${stackDir}/desired-state.json`,
-      JSON.stringify({
-        $schema: "../platform-desired-state.schema.json",
-        platform: "anthropic",
-        anthropic_workspaces: { hermes: { name: "hermes" } },
-        anthropic_api_keys: {},
-        anthropic_workspace_members: {},
-        anthropic_organization_spend_limits: {
-          monthly: { amount: "10000", period: "monthly" },
-        },
-        anthropic_workspace_spend_limits: {
-          "hermes-monthly": {
-            workspace_key: "hermes",
-            amount: "2500",
-            period: "monthly",
+  test.each([
+    {},
+    { anthropic_manage_spend_limits: false },
+    { anthropic_manage_spend_limits: true },
+  ])(
+    "preserves Anthropic cap amounts with API management setting %j",
+    (apiManagement) => {
+      const state = platformDesiredStateVariables(
+        {
+          $schema: "../platform-desired-state.schema.json",
+          platform: "anthropic",
+          ...apiManagement,
+          anthropic_workspaces: { hermes: { name: "hermes" } },
+          anthropic_api_keys: {},
+          anthropic_workspace_members: {},
+          anthropic_organization_spend_limits: {
+            monthly: { amount: "10000", period: "monthly" },
+          },
+          anthropic_workspace_spend_limits: {
+            "hermes-monthly": {
+              workspace_key: "hermes",
+              amount: "2500",
+              period: "monthly",
+            },
           },
         },
-      }),
-    );
-    const state = await loadPlatformDesiredState(stackDir, "anthropic");
-    expect(state["anthropic_organization_spend_limits"]).toEqual({
-      monthly: { amount: "10000", period: "monthly" },
-    });
-    expect(state["anthropic_workspace_spend_limits"]).toEqual({
-      "hermes-monthly": {
-        workspace_key: "hermes",
-        amount: "2500",
-        period: "monthly",
-      },
-    });
-  });
+        "anthropic",
+      );
+      expect(state["anthropic_manage_spend_limits"]).toBe(
+        apiManagement.anthropic_manage_spend_limits,
+      );
+      expect(state["anthropic_organization_spend_limits"]).toEqual({
+        monthly: { amount: "10000", period: "monthly" },
+      });
+      expect(state["anthropic_workspace_spend_limits"]).toEqual({
+        "hermes-monthly": {
+          workspace_key: "hermes",
+          amount: "2500",
+          period: "monthly",
+        },
+      });
+    },
+  );
 
   test.each(["ghost", "constructor"])(
     "rejects Anthropic workspace spend limit referencing unknown workspace key %s",

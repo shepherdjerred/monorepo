@@ -233,7 +233,9 @@ manifests.
 ### Rotate a local Anthropic API key
 
 1. Apply `anthropic/desired-state.json` through Delivery to create the dedicated
-   workspace. Verify its monthly cap in the Claude Console. Hermes and the
+   workspace. With `anthropic_manage_spend_limits` false, set the monthly
+   organization and workspace caps from desired state in the Claude Console.
+   Confirm the saved amounts there before issuing a key. Hermes and the
    developer desktop have separate workspaces.
 2. Create a key in the client's workspace in the Claude Console and put it in
    the client's 1Password item. The pinned provider imports key metadata and
