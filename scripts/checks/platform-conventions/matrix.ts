@@ -351,6 +351,10 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/storm-theme", workloadClass: "library" },
   { workspace: "packages/temporal-observability", workloadClass: "library" },
   {
+    workspace: "packages/terraform-provider-apple",
+    workloadClass: "library",
+  },
+  {
     workspace: "packages/terraform-provider-asuswrt",
     workloadClass: "library",
   },
