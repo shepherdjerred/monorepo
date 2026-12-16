@@ -163,23 +163,74 @@ export function windowsTurboShimPath(home: string): string {
   );
 }
 
-export type TurboShimFs = {
-  readonly mkdir: (dir: string) => Promise<void>;
+export type InstallReplaceFs = {
   readonly rm: (filePath: string) => Promise<void>;
+  readonly rename: (oldPath: string, newPath: string) => Promise<void>;
+};
+
+export type TurboShimFs = InstallReplaceFs & {
+  readonly mkdir: (dir: string) => Promise<void>;
   readonly link: (existingPath: string, newPath: string) => Promise<void>;
 };
 
-const defaultTurboShimFs: TurboShimFs = {
-  mkdir: async (dir) => {
-    await mkdir(dir, { recursive: true });
-  },
+const defaultInstallReplaceFs: InstallReplaceFs = {
   rm: async (filePath) => {
     await rm(filePath, { force: true });
+  },
+  rename: async (oldPath, newPath) => {
+    await rename(oldPath, newPath);
+  },
+};
+
+const defaultTurboShimFs: TurboShimFs = {
+  ...defaultInstallReplaceFs,
+  mkdir: async (dir) => {
+    await mkdir(dir, { recursive: true });
   },
   link: async (existingPath, newPath) => {
     await link(existingPath, newPath);
   },
 };
+
+/**
+ * Replace an installed executable or hardlink safely even when Windows holds
+ * an image lock on the existing `.exe` (NTFS permits renaming a running binary
+ * aside, whereas `rm` fails with `EFAULT`/`EBUSY`). Restores the renamed
+ * backup if placing the replacement fails.
+ */
+export async function replaceInstalledFile(
+  destination: string,
+  place: () => Promise<void>,
+  fsOps: InstallReplaceFs = defaultInstallReplaceFs,
+  pid: number = process.pid,
+): Promise<void> {
+  let backup: string | null = null;
+  try {
+    await fsOps.rm(destination);
+  } catch {
+    backup = `${destination}.${String(pid)}.old`;
+    await fsOps.rename(destination, backup);
+  }
+  try {
+    await place();
+  } catch (error: unknown) {
+    if (backup !== null) {
+      try {
+        await fsOps.rename(backup, destination);
+      } catch {
+        // Preserve the original placement error if restoring backup also fails.
+      }
+    }
+    throw error;
+  }
+  if (backup !== null) {
+    try {
+      await fsOps.rm(backup);
+    } catch {
+      // Running Windows processes keep the `.old` handle until exit.
+    }
+  }
+}
 
 /**
  * Create or refresh the hardlink from `sourceBinary` to `shimPath` so
@@ -190,13 +241,18 @@ export async function syncTurboShimHardlink(
   sourceBinary: string,
   shimPath: string,
   fsOps: TurboShimFs = defaultTurboShimFs,
+  pid: number = process.pid,
 ): Promise<void> {
   const dir = shimPath.includes("\\")
     ? path.win32.dirname(shimPath)
     : path.posix.dirname(shimPath);
   await fsOps.mkdir(dir);
-  await fsOps.rm(shimPath);
-  await fsOps.link(sourceBinary, shimPath);
+  await replaceInstalledFile(
+    shimPath,
+    () => fsOps.link(sourceBinary, shimPath),
+    fsOps,
+    pid,
+  );
 }
 
 /** codesign argv for an installed binary, e.g. identifier `red.sjer.toolkit`. */

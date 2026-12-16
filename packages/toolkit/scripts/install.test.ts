@@ -23,6 +23,7 @@ import {
   installBinary,
   installPaths,
   installPlatform,
+  replaceInstalledFile,
   syncTurboShimHardlink,
   windowsTurboShimPath,
 } from "./install-core.ts";
@@ -88,6 +89,9 @@ test("syncTurboShimHardlink creates and refreshes a hardlink for Windows and POS
       rm: async (filePath) => {
         ops.push(`rm:${filePath}`);
       },
+      rename: async (oldPath, newPath) => {
+        ops.push(`rename:${oldPath}->${newPath}`);
+      },
       link: async (src, dst) => {
         ops.push(`link:${src}->${dst}`);
       },
@@ -111,6 +115,57 @@ test("syncTurboShimHardlink creates and refreshes a hardlink for Windows and POS
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+});
+
+test("replaceInstalledFile renames aside locked Windows binaries and rolls back on failure", async () => {
+  const ops: string[] = [];
+  await replaceInstalledFile(
+    String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+    async () => {
+      ops.push("place");
+    },
+    {
+      rm: async (filePath) => {
+        ops.push(`rm:${filePath}`);
+        throw new Error("EFAULT");
+      },
+      rename: async (oldPath, newPath) => {
+        ops.push(`rename:${oldPath}->${newPath}`);
+      },
+    },
+    4242,
+  );
+  expect(ops).toEqual([
+    String.raw`rm:C:\Users\Test\.local\bin\toolkit.exe`,
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\bin\toolkit.exe.4242.old`,
+    "place",
+    String.raw`rm:C:\Users\Test\.local\bin\toolkit.exe.4242.old`,
+  ]);
+
+  const rollbackOps: string[] = [];
+  await expect(
+    replaceInstalledFile(
+      String.raw`C:\Users\Test\.local\bin\toolkit.exe`,
+      async () => {
+        rollbackOps.push("place-fail");
+        throw new Error("disk full");
+      },
+      {
+        rm: async () => {
+          throw new Error("EFAULT");
+        },
+        rename: async (oldPath, newPath) => {
+          rollbackOps.push(`rename:${oldPath}->${newPath}`);
+        },
+      },
+      99,
+    ),
+  ).rejects.toThrow("disk full");
+  expect(rollbackOps).toEqual([
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe->C:\Users\Test\.local\bin\toolkit.exe.99.old`,
+    "place-fail",
+    String.raw`rename:C:\Users\Test\.local\bin\toolkit.exe.99.old->C:\Users\Test\.local\bin\toolkit.exe`,
+  ]);
 });
 
 test("macOS builds toolkit and brim", () => {

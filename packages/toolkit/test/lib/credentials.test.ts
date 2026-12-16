@@ -381,19 +381,6 @@ describe("credential resolver backends", () => {
       kind: "op",
       ref: `${homelabVault}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
     });
-    const ciCacheItemId = "mzvcz4pqqbda75ufu7l5myd4ey";
-    const ciCacheFieldId = "honepyssg5wgm7wo7lpmwtr5my";
-    const ciCacheSignatureField = "TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED";
-    expect(CREDENTIAL_REGISTRY["TURBO_TOKEN"]?.source).toEqual({
-      kind: "op",
-      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheFieldId}`,
-    });
-    expect(
-      CREDENTIAL_REGISTRY["TURBO_REMOTE_CACHE_SIGNATURE_KEY"]?.source,
-    ).toEqual({
-      kind: "op",
-      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheSignatureField}`,
-    });
     expect(requiredCredentialsFor("gsc", "query", {})).toEqual([
       "GSC_SERVICE_ACCOUNT_JSON",
     ]);
@@ -414,6 +401,25 @@ describe("credential resolver backends", () => {
       requiredCredentialsFor("bing", "indexnow", {}, ["--key", "abc"]),
     ).toEqual([]);
     expect(requiredCredentialsFor("seo", "check", {})).toEqual([]);
+  });
+});
+
+describe("turbo remote cache credentials", () => {
+  test("registers ci-cache bearer token and trusted signature key", () => {
+    const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
+    const ciCacheItemId = "mzvcz4pqqbda75ufu7l5myd4ey";
+    const ciCacheFieldId = "honepyssg5wgm7wo7lpmwtr5my";
+    const ciCacheSignatureField = "TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED";
+    expect(CREDENTIAL_REGISTRY["TURBO_TOKEN"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheFieldId}`,
+    });
+    expect(
+      CREDENTIAL_REGISTRY["TURBO_REMOTE_CACHE_SIGNATURE_KEY"]?.source,
+    ).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/${ciCacheItemId}/${ciCacheSignatureField}`,
+    });
   });
 });
 
