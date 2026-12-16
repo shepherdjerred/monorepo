@@ -65,7 +65,7 @@ function registerAdminRestRoutes(
     c.json(await readAdminOverview(deps), 200),
   );
 
-  app.get("/api/admin/messages", (c) => {
+  app.get("/api/admin/messages", async (c) => {
     const parsedQuery = AdminMessagesQuerySchema.safeParse({
       status: normalizedQueryValue(c.req.query("status")),
       clientId: normalizedQueryValue(c.req.query("clientId")),
@@ -75,19 +75,19 @@ function registerAdminRestRoutes(
       offset: normalizedQueryValue(c.req.query("offset")),
     });
     return parsedQuery.success
-      ? c.json(deps.store.listMessages(listFilter(parsedQuery.data)), 200)
+      ? c.json(await deps.store.listMessages(listFilter(parsedQuery.data)), 200)
       : c.json({ error: "Invalid query parameters" }, 400);
   });
 
-  app.get("/api/admin/messages/:id", (c) => {
-    const detail = deps.store.getMessageDetail(c.req.param("id"));
+  app.get("/api/admin/messages/:id", async (c) => {
+    const detail = await deps.store.getMessageDetail(c.req.param("id"));
     return detail === null
       ? c.json({ error: "Message not found" }, 404)
       : c.json(detail, 200);
   });
 
-  app.post("/api/admin/messages/:id/retry", (c) => {
-    const outcome = retryAdminMessage(deps, c.req.param("id"));
+  app.post("/api/admin/messages/:id/retry", async (c) => {
+    const outcome = await retryAdminMessage(deps, c.req.param("id"));
     switch (outcome.kind) {
       case "ok": {
         return c.json(outcome.response, 200);
@@ -123,7 +123,7 @@ export function createAdminServer(deps: AdminAppDependencies): ConsoleServer {
     metrics: {
       registry: metrics.register,
       collect: async () => {
-        const byStatus = deps.store.statusCounts();
+        const byStatus = await deps.store.statusCounts();
         for (const status of MESSAGE_STATUSES) {
           metrics.outboxMessages.set({ status }, byStatus[status]);
         }
@@ -136,7 +136,7 @@ export function createAdminServer(deps: AdminAppDependencies): ConsoleServer {
     },
     health: {
       ready: {
-        database: () => Promise.resolve(deps.store.ping()),
+        database: async () => await deps.store.ping(),
         smtp: () => Promise.resolve(deps.isSmtpReady?.() ?? true),
       },
     },

@@ -5410,6 +5410,11 @@
     },
     {
       "dependent": "outbound-mail/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "outbound-mail/prod",
       "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },

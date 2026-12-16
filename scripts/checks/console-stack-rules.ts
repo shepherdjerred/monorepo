@@ -311,10 +311,6 @@ export type AllowlistEntry = {
   readonly reason: string;
 };
 
-const PRISMA = ["prisma", "@prisma/client", "@prisma/adapter-pg"];
-
-const DATABASE = "raw SQLite until the app's PostgreSQL and Prisma PR";
-
 function entries(
   app: string,
   kind: AllowlistEntry["kind"],
@@ -342,8 +338,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@prisma/adapter-pg"],
     "Prisma on SQLite until Hub's PostgreSQL move",
   ),
-  // Mail: raw SQLite.
-  ...entries("mail", "missing", PRISMA, DATABASE),
-  // Feeds, Flags, Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // Feeds, Flags, Mail, Artifacts, Go link, Charts, and CI cache are on the standard stack:
   // nothing left to allowlist for them.
 ];

@@ -8,18 +8,27 @@
     "./trpc-contract": "./src/shared/trpc-contract.ts",
     "./*": "./src/*"
   },
+  "imports": {
+    "#generated/*": "./generated/*"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite",
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
     "smoke": "bun src/smoke.ts",
     "start": "bun src/index.ts",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "oxlint-run . --max-warnings=0"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
@@ -31,6 +40,7 @@
     "lucide-react": "catalog:",
     "nodemailer": "^10.6.1",
     "postal-mime": "^4.2.1",
+    "prisma": "catalog:",
     "prom-client": "^15.1.3",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -40,6 +50,7 @@
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
     "@types/bun": "1.4.5",

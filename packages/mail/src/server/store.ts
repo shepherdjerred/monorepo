@@ -4,8 +4,6 @@ import type {
   AdminMessageSummary,
   AdminMessagesResponse,
   AdminOverviewResponse,
-  AttemptOutcome,
-  MessageProtocol,
   MessageReceiptResponse,
   MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
@@ -26,86 +24,45 @@ import {
   type ListMessagesFilter,
   type RelayOverviewMetadata,
 } from "./store-queries.ts";
+import {
+  MAIL_DEFAULT_PRUNE_LIMIT,
+  MAIL_DEFAULT_RETENTION_DAYS,
+  MAIL_MS_PER_DAY,
+  normalizeIdempotencyKey,
+  resolveAttemptTransition,
+  type ClaimedMessage,
+  type EnqueueMessageInput,
+  type EnqueueMessageResult,
+  type MailRepository,
+  type MailStoreOpenOptions,
+  type RecordAttemptInput,
+  type RetryMessageResult,
+} from "./store-types.ts";
 
-const MS_PER_DAY = 86_400_000;
-const DEFAULT_RETENTION_DAYS = 30;
-const DEFAULT_PRUNE_LIMIT = 100;
-
-export type MailStoreOpenOptions = {
-  readonly nowIso?: string;
-  readonly retentionDays?: number;
-};
-
-export type EnqueueMessageInput = {
-  readonly clientId: string;
-  readonly protocol: MessageProtocol;
-  readonly idempotencyKey?: string | null;
-  readonly rfcMessageId: string;
-  readonly mailFrom: string;
-  readonly recipients: readonly string[];
-  readonly fromHeader: string;
-  readonly toHeader: string;
-  readonly subject: string;
-  readonly tag?: string | null;
-  readonly plainBody?: string | null;
-  readonly htmlBody?: string | null;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly rawMime: Uint8Array;
-  readonly nowIso?: string;
-  readonly retentionDays?: number;
-};
-
-export type EnqueueMessageResult = {
-  readonly message: AdminMessageSummary;
-  readonly deduplicated: boolean;
-};
-
-export type ClaimedMessage = {
-  readonly id: string;
-  readonly clientId: string;
-  readonly protocol: MessageProtocol;
-  readonly rfcMessageId: string;
-  readonly mailFrom: string;
-  readonly recipients: string[];
-  readonly rawMime: Uint8Array;
-  readonly attemptCount: number;
-  readonly createdAt: string;
-};
-
-export type RecordAttemptInput = {
-  readonly messageId: string;
-  readonly startedAt: string;
-  readonly finishedAt: string;
-  readonly durationMs: number;
-  readonly outcome: AttemptOutcome;
-  readonly nextAttemptAt?: string;
-  readonly smtpCode?: number | null;
-  readonly smtpResponse?: string | null;
-  readonly error?: string | null;
-};
-
-export type RetryMessageResult =
-  | { readonly kind: "ok"; readonly message: AdminMessageDetail }
-  | { readonly kind: "not_found" }
-  | { readonly kind: "invalid_status"; readonly status: MessageStatus };
-
-export class MailStore {
+export class MailStore implements MailRepository {
   readonly #db: Database;
   readonly #livenessQuery: Statement<{ alive: number }, []>;
+  readonly #ownsDb: boolean;
   #closed = false;
 
   private constructor(
     db: Database,
     databasePath: string,
-    options?: MailStoreOpenOptions,
+    options?: MailStoreOpenOptions & { readonly readOnlySnapshot?: boolean },
   ) {
     this.#db = db;
-    initializeMailSchema(this.#db, databasePath);
+    this.#ownsDb = options?.readOnlySnapshot !== true;
+    if (options?.readOnlySnapshot !== true) {
+      initializeMailSchema(this.#db, databasePath);
+    }
     this.#livenessQuery = this.#db.query("SELECT 1 AS alive");
-    const nowIso = options?.nowIso ?? new Date().toISOString();
-    const retentionDays = options?.retentionDays ?? DEFAULT_RETENTION_DAYS;
-    this.recoverStrandedSending(nowIso);
-    this.pruneExpired(retentionDays, nowIso, DEFAULT_PRUNE_LIMIT);
+    if (options?.readOnlySnapshot !== true) {
+      const nowIso = options?.nowIso ?? new Date().toISOString();
+      const retentionDays =
+        options?.retentionDays ?? MAIL_DEFAULT_RETENTION_DAYS;
+      this.recoverStrandedSending(nowIso);
+      this.pruneExpired(retentionDays, nowIso, MAIL_DEFAULT_PRUNE_LIMIT);
+    }
   }
 
   static open(
@@ -119,11 +76,22 @@ export class MailStore {
     );
   }
 
+  /**
+   * Wraps an already-open SQLite snapshot handle without running DDL or
+   * startup mutations, so migration parity checks exercise the SQLite read
+   * paths directly over the pinned snapshot.
+   */
+  static fromSnapshotDatabase(db: Database): MailStore {
+    return new MailStore(db, ":memory:", { readOnlySnapshot: true });
+  }
+
   close(): void {
     if (!this.#closed) {
       this.#closed = true;
       this.#livenessQuery.finalize();
-      this.#db.close(false);
+      if (this.#ownsDb) {
+        this.#db.close(false);
+      }
     }
   }
 
@@ -154,13 +122,13 @@ export class MailStore {
   pruneExpired(
     retentionDays: number,
     nowIso = new Date().toISOString(),
-    limit = DEFAULT_PRUNE_LIMIT,
+    limit = MAIL_DEFAULT_PRUNE_LIMIT,
   ): number {
     if (retentionDays <= 0 || limit <= 0) {
       return 0;
     }
     const cutoffIso = new Date(
-      new Date(nowIso).getTime() - retentionDays * MS_PER_DAY,
+      new Date(nowIso).getTime() - retentionDays * MAIL_MS_PER_DAY,
     ).toISOString();
     const result = this.#db.run(
       `DELETE FROM messages
@@ -189,15 +157,10 @@ export class MailStore {
 
   enqueueMessage(input: EnqueueMessageInput): EnqueueMessageResult {
     const nowIso = input.nowIso ?? new Date().toISOString();
-    const retentionDays = input.retentionDays ?? DEFAULT_RETENTION_DAYS;
-    this.pruneExpired(retentionDays, nowIso, DEFAULT_PRUNE_LIMIT);
+    const retentionDays = input.retentionDays ?? MAIL_DEFAULT_RETENTION_DAYS;
+    this.pruneExpired(retentionDays, nowIso, MAIL_DEFAULT_PRUNE_LIMIT);
 
-    const normalizedKey =
-      input.idempotencyKey !== undefined &&
-      input.idempotencyKey !== null &&
-      input.idempotencyKey.length > 0
-        ? input.idempotencyKey
-        : null;
+    const normalizedKey = normalizeIdempotencyKey(input.idempotencyKey);
 
     const runTx = this.#db.transaction((): EnqueueMessageResult => {
       if (normalizedKey !== null) {
@@ -335,10 +298,14 @@ export class MailStore {
         );
       }
 
-      const attemptNumber = existing.attempt_count + 1;
-      const smtpCode = input.smtpCode ?? null;
-      const smtpResponse = input.smtpResponse ?? null;
-      const errorText = input.outcome === "sent" ? null : (input.error ?? null);
+      const transition = resolveAttemptTransition(
+        {
+          attemptCount: existing.attempt_count,
+          sentAt: existing.sent_at,
+          failedAt: existing.failed_at,
+        },
+        input,
+      );
 
       this.#db.run(
         `INSERT INTO delivery_attempts (
@@ -347,35 +314,16 @@ export class MailStore {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.messageId,
-          attemptNumber,
+          transition.attemptNumber,
           input.startedAt,
           input.finishedAt,
           input.durationMs,
           input.outcome,
-          smtpCode,
-          smtpResponse,
-          errorText,
+          transition.smtpCode,
+          transition.smtpResponse,
+          transition.errorText,
         ],
       );
-
-      const nextStatus: MessageStatus =
-        input.outcome === "sent"
-          ? "sent"
-          : input.outcome === "transient_error"
-            ? "retrying"
-            : "failed";
-      const nextAttemptAt =
-        input.outcome === "transient_error"
-          ? (input.nextAttemptAt ?? input.finishedAt)
-          : input.finishedAt;
-      const sentAt =
-        input.outcome === "sent" ? input.finishedAt : existing.sent_at;
-      const failedAt =
-        input.outcome === "permanent_error"
-          ? input.finishedAt
-          : input.outcome === "sent"
-            ? null
-            : existing.failed_at;
 
       this.#db.run(
         `UPDATE messages
@@ -384,15 +332,15 @@ export class MailStore {
              last_smtp_code = ?, last_smtp_response = ?, last_error = ?
          WHERE id = ?`,
         [
-          nextStatus,
-          attemptNumber,
-          nextAttemptAt,
+          transition.nextStatus,
+          transition.attemptNumber,
+          transition.nextAttemptAt,
           input.finishedAt,
-          sentAt,
-          failedAt,
-          smtpCode,
-          smtpResponse,
-          errorText,
+          transition.sentAt,
+          transition.failedAt,
+          transition.smtpCode,
+          transition.smtpResponse,
+          transition.errorText,
           input.messageId,
         ],
       );
