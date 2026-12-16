@@ -154,9 +154,12 @@ describe("streambot smoke script", () => {
       }),
     ).rejects.toThrow(/Docker production image build failed/);
 
-    const res = await defaultRunner(["echo", "smoke-runner-ok"], {
-      cwd: os.tmpdir(),
-    });
+    const res = await defaultRunner(
+      [process.execPath, "-e", 'console.log("smoke-runner-ok")'],
+      {
+        cwd: os.tmpdir(),
+      },
+    );
     expect(res.code).toBe(0);
     expect(res.stdout.trim()).toBe("smoke-runner-ok");
   });

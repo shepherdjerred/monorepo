@@ -988,17 +988,9 @@
       "clones": 2,
       "tokens": 180
     },
-    "packages/media/src/automation/plex-binding/bounds.integration.test.ts|packages/media/src/automation/plex-binding/catalog.integration.test.ts": {
-      "clones": 1,
-      "tokens": 118
-    },
-    "packages/media/src/automation/plex-binding/bounds.integration.test.ts|packages/media/src/automation/plex-binding/publication-canonical.integration.test.ts": {
-      "clones": 1,
-      "tokens": 104
-    },
     "packages/media/src/automation/plex-binding/catalog.integration.test.ts|packages/media/src/automation/plex-binding/publication-canonical.integration.test.ts": {
       "clones": 1,
-      "tokens": 83
+      "tokens": 118
     },
     "packages/media/src/automation/plex-binding/library-fixture/movie-paths.ts|packages/media/src/testing/library-movie.ts": {
       "clones": 1,

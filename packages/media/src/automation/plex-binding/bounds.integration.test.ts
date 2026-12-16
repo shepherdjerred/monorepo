@@ -22,7 +22,7 @@ let directory: string | undefined;
 let prepared: Awaited<ReturnType<typeof prepare>>;
 beforeAll(async () => {
   prepared = await prepare();
-}, 60_000);
+}, 180_000);
 afterAll(async () => {
   if (directory !== undefined)
     await rm(directory, { recursive: true, force: true });

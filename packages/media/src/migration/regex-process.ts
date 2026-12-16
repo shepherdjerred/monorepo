@@ -48,6 +48,16 @@ function execute(
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         PATH: searchPath,
+        ...(process.platform === "win32"
+          ? {
+              ...(process.env["SystemRoot"] === undefined
+                ? {}
+                : { SystemRoot: process.env["SystemRoot"] }),
+              ...(process.env["ComSpec"] === undefined
+                ? {}
+                : { ComSpec: process.env["ComSpec"] }),
+            }
+          : {}),
         DOTNET_NOLOGO: "1",
         LANG: "en_US.UTF-8",
       },

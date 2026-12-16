@@ -1,15 +1,16 @@
 import { afterAll, afterEach, describe, expect, test } from "vitest";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { resolveSubtitleForYtdlp } from "@shepherdjerred/streambot/sources/subtitle-io.ts";
 import { sweepSubtitleTempDir } from "@shepherdjerred/streambot/sources/subtitle-process.ts";
+import { createFakeCli } from "#fake-cli";
 
 /**
  * Offline end-to-end test of the yt-dlp subtitle path. {@link resolveSubtitleForYtdlp} spawns only
- * `yt-dlp` (no ffmpeg), so a single fake `#!/bin/sh` binary covers the whole download → pick → clean →
- * stage pipeline with zero network. The fake parses the real `-o <dir>/<stem>.%(ext)s` template and
+ * `yt-dlp` (no ffmpeg), so a single fake CLI covers the whole download → pick → clean → stage
+ * pipeline with zero network. The fake parses the real `-o <dir>/<stem>.%(ext)s` template and
  * drops a fixture at `<dir>/<stem>.en.srt`, exactly like yt-dlp; we then assert the staged file that
  * comes out the other end has had its YouTube rolling duplication collapsed (and that clean tracks pass
  * through untouched).
@@ -103,22 +104,24 @@ async function setup(
   fixture: string | null,
 ): Promise<ReturnType<typeof loadConfig>> {
   const bin = await tmpDir("ytclean-bin-");
-  let body = "exit 0";
+  let body = "process.exit(0);";
   if (fixture !== null) {
     const fixturePath = path.join(bin, "fixture.srt");
     await writeFile(fixturePath, fixture, "utf8");
     // Parse `-o <dir>/<stem>.%(ext)s`, strip the literal `.%(ext)s` suffix, and write `<stem>.en.srt`.
     body = [
-      'out=""',
-      'prev=""',
-      'for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done',
-      'dest="${out%.%(ext)s}.en.srt"',
-      `cp "${fixturePath}" "$dest"`,
+      'import { copyFileSync } from "node:fs";',
+      "const args = Bun.argv.slice(2);",
+      'const outIndex = args.indexOf("-o");',
+      "const out = outIndex >= 0 ? args[outIndex + 1] : undefined;",
+      'if (out === undefined) throw new Error("missing -o template");',
+      'const suffix = ".%(ext)s";',
+      "if (!out.endsWith(suffix)) throw new Error(`unexpected -o template: ${out}`);",
+      "const dest = `${out.slice(0, -suffix.length)}.en.srt`;",
+      `copyFileSync(${JSON.stringify(fixturePath)}, dest);`,
     ].join("\n");
   }
-  const ytdlp = path.join(bin, "yt-dlp");
-  await writeFile(ytdlp, `#!/bin/sh\n${body}\n`);
-  await chmod(ytdlp, 0o755);
+  const ytdlp = await createFakeCli(bin, "yt-dlp", body);
 
   return loadConfig({
     BOT_TOKEN: "bot",
@@ -279,17 +282,18 @@ async function setupWithArgvLog(
   await writeFile(fixturePath, fixture, "utf8");
   const argvLog = path.join(bin, "argv.log");
   const body = [
-    String.raw`printf "%s\n" "$@" >> ` + JSON.stringify(argvLog),
-    String.raw`printf "\n" >> ` + JSON.stringify(argvLog),
-    'out=""',
-    'prev=""',
-    'for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done',
-    'dest="${out%.%(ext)s}.en.srt"',
-    `cp "${fixturePath}" "$dest"`,
+    'import { appendFileSync, copyFileSync } from "node:fs";',
+    "const args = Bun.argv.slice(2);",
+    `appendFileSync(${JSON.stringify(argvLog)}, args.join("\\n") + "\\n\\n");`,
+    'const outIndex = args.indexOf("-o");',
+    "const out = outIndex >= 0 ? args[outIndex + 1] : undefined;",
+    'if (out === undefined) throw new Error("missing -o template");',
+    'const suffix = ".%(ext)s";',
+    "if (!out.endsWith(suffix)) throw new Error(`unexpected -o template: ${out}`);",
+    "const dest = `${out.slice(0, -suffix.length)}.en.srt`;",
+    `copyFileSync(${JSON.stringify(fixturePath)}, dest);`,
   ].join("\n");
-  const ytdlp = path.join(bin, "yt-dlp");
-  await writeFile(ytdlp, `#!/bin/sh\n${body}\n`);
-  await chmod(ytdlp, 0o755);
+  const ytdlp = await createFakeCli(bin, "yt-dlp", body);
 
   const config = loadConfig({
     BOT_TOKEN: "bot",

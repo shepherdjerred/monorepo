@@ -1,7 +1,8 @@
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { createFakeCli } from "#fake-cli";
 import type { z } from "zod";
 import {
   initFeatureFlags,
@@ -122,23 +123,19 @@ describe("playlist import service and yt-dlp metadata expansion", () => {
   test("expandPlaylistWithMetadata extracts title, keeps >100 items, and drops adult-blocked entries", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "streambot-import-ytdlp-"));
     tempDirs.push(dir);
-    const executable = path.join(dir, "ytdlp-fixture");
-    await Bun.write(
-      executable,
-      "#!" +
-        process.execPath +
-        "\n" +
-        [
-          String.raw`await Bun.write(Bun.stdout, 'NA\thttps://pornhub.com/view_video.php?viewkey=1\tBlocked URL\n');`,
-          String.raw`await Bun.write(Bun.stdout, 'Late Night Sessions\thttps://www.youtube.com/watch?v=00000000000\tnsfw mirror blocked title\n');`,
-          String.raw`await Bun.write(Bun.stdout, 'NA\thttps://www.youtube.com/watch?v=00000000001\tOpening Track\n');`,
-          "for (let i = 2; i <= 150; i += 1) {",
-          "  const id = String(i).padStart(11, '0');",
-          String.raw`  await Bun.write(Bun.stdout, 'Late Night Sessions\thttps://www.youtube.com/watch?v=' + id + '\tTrack ' + String(i) + '\n');`,
-          "}",
-        ].join("\n"),
+    const executable = await createFakeCli(
+      dir,
+      "ytdlp-fixture",
+      [
+        String.raw`await Bun.write(Bun.stdout, 'NA\thttps://pornhub.com/view_video.php?viewkey=1\tBlocked URL\n');`,
+        String.raw`await Bun.write(Bun.stdout, 'Late Night Sessions\thttps://www.youtube.com/watch?v=00000000000\tnsfw mirror blocked title\n');`,
+        String.raw`await Bun.write(Bun.stdout, 'NA\thttps://www.youtube.com/watch?v=00000000001\tOpening Track\n');`,
+        "for (let i = 2; i <= 150; i += 1) {",
+        "  const id = String(i).padStart(11, '0');",
+        String.raw`  await Bun.write(Bun.stdout, 'Late Night Sessions\thttps://www.youtube.com/watch?v=' + id + '\tTrack ' + String(i) + '\n');`,
+        "}",
+      ].join("\n"),
     );
-    await chmod(executable, 0o755);
     const config = loadConfig({
       BOT_TOKEN: "fixture",
       USER_TOKENS: "fixture",

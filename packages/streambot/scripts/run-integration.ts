@@ -56,8 +56,10 @@ export function deriveFfprobePath(ffmpegPath: string, env: EnvRecord): string {
   if (configured !== undefined && configured !== "") {
     return configured;
   }
-  const dir = path.dirname(ffmpegPath);
-  return dir === "." ? "ffprobe" : path.join(dir, "ffprobe");
+  const pathApi =
+    ffmpegPath.includes("/") && !ffmpegPath.includes("\\") ? path.posix : path;
+  const dir = pathApi.dirname(ffmpegPath);
+  return dir === "." ? "ffprobe" : pathApi.join(dir, "ffprobe");
 }
 
 export function buildLocalIntegrationCommand(

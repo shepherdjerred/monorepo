@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -7,11 +8,10 @@ const GENERATED_NATIVE_BIN = fileURLToPath(
 );
 const MEDIA_TOOL_PATH = [
   GENERATED_NATIVE_BIN,
-  "/usr/local/bin",
-  "/usr/bin",
-  "/bin",
-  "/opt/homebrew/bin",
-].join(":");
+  ...(process.platform === "win32"
+    ? (Bun.env["PATH"] ?? "").split(nodePath.delimiter).filter(Boolean)
+    : ["/usr/local/bin", "/usr/bin", "/bin", "/opt/homebrew/bin"]),
+].join(nodePath.delimiter);
 
 type MediaTool =
   | "ffprobe"
@@ -50,7 +50,19 @@ export const runMediaTool: RunMediaTool = async (tool, args, options) => {
     const child = spawn(tool, [...args], {
       detached: group,
       stdio: ["ignore", "pipe", "ignore"],
-      env: { PATH: MEDIA_TOOL_PATH },
+      env: {
+        PATH: MEDIA_TOOL_PATH,
+        ...(process.platform === "win32"
+          ? {
+              ...(Bun.env["SystemRoot"] === undefined
+                ? {}
+                : { SystemRoot: Bun.env["SystemRoot"] }),
+              ...(Bun.env["ComSpec"] === undefined
+                ? {}
+                : { ComSpec: Bun.env["ComSpec"] }),
+            }
+          : {}),
+      },
     });
     const chunks: Buffer[] = [];
     let length = 0;

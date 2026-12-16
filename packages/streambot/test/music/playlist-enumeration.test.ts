@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "vitest";
-import { mkdtemp, rm, chmod } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { expandPlaylist } from "@shepherdjerred/streambot/sources/ytdlp.ts";
 import { runSubprocess } from "@shepherdjerred/streambot/sources/subprocess.ts";
+import { createFakeCli } from "#fake-cli";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -13,21 +14,17 @@ afterEach(async () => {
 test("flat extraction drains 1500 entries in order, including duplicates and a final unterminated line", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "streambot-flat-playlist-"));
   dirs.push(dir);
-  const executable = path.join(dir, "extractor");
-  await Bun.write(
-    executable,
-    "#!" +
-      process.execPath +
-      "\n" +
-      [
-        "for (let i = 0; i < 1500; i += 1) {",
-        " const id = String(i === 123 ? 1 : i).padStart(11, '0');",
-        String.raw` const line = 'https://www.youtube.com/watch?v=' + id + '\tTrack ' + String(i) + (i === 1499 ? '' : '\n');`,
-        " await Bun.write(Bun.stdout, line);",
-        "}",
-      ].join("\n"),
+  const executable = await createFakeCli(
+    dir,
+    "extractor",
+    [
+      "for (let i = 0; i < 1500; i += 1) {",
+      " const id = String(i === 123 ? 1 : i).padStart(11, '0');",
+      String.raw` const line = 'https://www.youtube.com/watch?v=' + id + '\tTrack ' + String(i) + (i === 1499 ? '' : '\n');`,
+      " await Bun.write(Bun.stdout, line);",
+      "}",
+    ].join("\n"),
   );
-  await chmod(executable, 0o755);
   const config = loadConfig({
     BOT_TOKEN: "fixture",
     USER_TOKENS: "fixture",

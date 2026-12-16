@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
-import { describe, expect, test } from "vitest";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+import { createFakeCli } from "#fake-cli";
 import {
   HOMEBREW_ARM64_FFMPEG_FULL,
   HOMEBREW_INTEL_FFMPEG_FULL,
@@ -140,13 +143,36 @@ describe("run-integration script", () => {
     ).rejects.toThrow(/subtitles/);
   });
 
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    for (const dir of tempDirs.splice(0)) {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   test("probeFfmpegFilters handles missing, failing, and succeeding executables", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "streambot-probe-"));
+    tempDirs.push(dir);
+    const failing = await createFakeCli(dir, "ffmpeg-fail", "process.exit(1);");
+    const echoing = await createFakeCli(
+      dir,
+      "ffmpeg-echo",
+      "console.log(Bun.argv.slice(2).join(' '));",
+    );
+
     expect(
       await probeFfmpegFilters("/nonexistent/streambot-missing-ffmpeg"),
     ).toBeNull();
-    expect(await probeFfmpegFilters("false")).toBeNull();
-    const echoed = await probeFfmpegFilters("echo");
+    expect(await probeFfmpegFilters(failing)).toBeNull();
+    const echoed = await probeFfmpegFilters(echoing);
     expect(echoed).toContain("-filters");
-    expect(await defaultSpawnCommand(["true"], {}, os.tmpdir())).toBe(0);
+    expect(
+      await defaultSpawnCommand(
+        [process.execPath, "-e", "process.exit(0)"],
+        {},
+        os.tmpdir(),
+      ),
+    ).toBe(0);
   });
 });

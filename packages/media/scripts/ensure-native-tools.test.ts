@@ -1,8 +1,21 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { z } from "zod";
 import { verifyImageNativeToolsInputs } from "./ensure-native-tools.ts";
+import {
+  acquireAdvisoryLock,
+  dotnetRuntimeIdentifier,
+  resolveLinkedToolPaths,
+  resolveRegexOracleBinary,
+  resolveVenvPaths,
+} from "./native-tools-support.ts";
+
+const LockPayloadSchema = z.object({
+  pid: z.number().int().positive(),
+  createdAt: z.string(),
+});
 
 const evidencePaths = [
   "packages/media/scripts/regex-oracle/RegexOracle.csproj",
@@ -72,5 +85,140 @@ describe("image evidence for Media native test tools", () => {
     await expect(
       verifyImageNativeToolsInputs(checkoutRoot, imageRoot),
     ).rejects.toThrow(file);
+  });
+});
+
+describe("advisory lockfile", () => {
+  let lockDir: string;
+
+  beforeEach(async () => {
+    lockDir = await mkdtemp(path.join(tmpdir(), "media-native-lock-"));
+  });
+
+  afterEach(async () => {
+    await rm(lockDir, { recursive: true, force: true });
+  });
+
+  test("acquires lock with pid/createdAt metadata and removes lockfile on release", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    const release = await acquireAdvisoryLock(lockFile);
+    const payload = LockPayloadSchema.parse(
+      JSON.parse(await readFile(lockFile, "utf8")),
+    );
+    expect(payload.pid).toBe(process.pid);
+    expect(Number.isNaN(Date.parse(payload.createdAt))).toBe(false);
+
+    await release();
+    expect(await Bun.file(lockFile).exists()).toBe(false);
+  });
+
+  test("waits during contention and acquires once the holder releases", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    const releaseFirst = await acquireAdvisoryLock(lockFile);
+
+    let acquiredSecond = false;
+    const waitSecond = async () => {
+      const release = await acquireAdvisoryLock(lockFile, {
+        timeoutMs: 2000,
+        pollIntervalMs: 10,
+        isProcessAlive: () => true,
+      });
+      acquiredSecond = true;
+      return release;
+    };
+    const secondPromise = waitSecond();
+
+    await Bun.sleep(40);
+    expect(acquiredSecond).toBe(false);
+
+    await releaseFirst();
+    const releaseSecond = await secondPromise;
+    expect(acquiredSecond).toBe(true);
+    await releaseSecond();
+  });
+
+  test("times out when held by an active process", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    const release = await acquireAdvisoryLock(lockFile);
+    try {
+      await expect(
+        acquireAdvisoryLock(lockFile, {
+          timeoutMs: 40,
+          pollIntervalMs: 10,
+          isProcessAlive: () => true,
+        }),
+      ).rejects.toThrow(`Timed out waiting for native tools lock ${lockFile}`);
+    } finally {
+      await release();
+    }
+  });
+
+  test("evicts stale lockfile whose holder PID is dead (ESRCH)", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    // Write a lockfile owned by a non-existent PID so real process.kill(pid, 0) fails with ESRCH.
+    const deadPid = 2_000_000_001;
+    await Bun.write(
+      lockFile,
+      JSON.stringify({ pid: deadPid, createdAt: "2020-01-01T00:00:00.000Z" }),
+    );
+
+    const release = await acquireAdvisoryLock(lockFile, {
+      timeoutMs: 1000,
+      pollIntervalMs: 10,
+    });
+    try {
+      const payload = LockPayloadSchema.parse(
+        JSON.parse(await readFile(lockFile, "utf8")),
+      );
+      expect(payload.pid).toBe(process.pid);
+    } finally {
+      await release();
+    }
+  });
+});
+
+describe("cross-platform native tool path resolution", () => {
+  test("maps Windows, macOS, and Linux architectures to .NET RIDs", () => {
+    expect(dotnetRuntimeIdentifier("win32", "x64")).toBe("win-x64");
+    expect(dotnetRuntimeIdentifier("win32", "arm64")).toBe("win-arm64");
+    expect(dotnetRuntimeIdentifier("darwin", "arm64")).toBe("osx-arm64");
+    expect(dotnetRuntimeIdentifier("darwin", "x64")).toBe("osx-x64");
+    expect(dotnetRuntimeIdentifier("linux", "arm64")).toBe("linux-arm64");
+    expect(dotnetRuntimeIdentifier("linux", "x64")).toBe("linux-x64");
+    expect(() => dotnetRuntimeIdentifier("win32", "ia32")).toThrow(
+      "Unsupported platform/arch for Media native tools: win32/ia32",
+    );
+  });
+
+  test("resolves Windows .exe/.cmd paths and POSIX bin paths", () => {
+    const winPublish = String.raw`C:\cache\publish`;
+    expect(resolveRegexOracleBinary(winPublish, "win32")).toBe(
+      path.join(winPublish, "RegexOracle.exe"),
+    );
+    expect(resolveRegexOracleBinary("/cache/publish", "linux")).toBe(
+      path.join("/cache/publish", "RegexOracle"),
+    );
+
+    const winVenv = String.raw`C:\cache\venv`;
+    expect(resolveVenvPaths(winVenv, "win32")).toEqual({
+      venvPython: path.join(winVenv, "Scripts", "python.exe"),
+      ffsubsyncBin: path.join(winVenv, "Scripts", "ffsubsync.exe"),
+    });
+    expect(resolveVenvPaths("/cache/venv", "linux")).toEqual({
+      venvPython: path.join("/cache/venv", "bin", "python"),
+      ffsubsyncBin: path.join("/cache/venv", "bin", "ffsubsync"),
+    });
+
+    const winBin = String.raw`C:\repo\bin`;
+    expect(resolveLinkedToolPaths(winBin, "win32")).toEqual({
+      regexOracle: path.join(winBin, "RegexOracle.cmd"),
+      ffsubsync: path.join(winBin, "ffsubsync.cmd"),
+      mediaSubtitleAnalysis: path.join(winBin, "media-subtitle-analysis.cmd"),
+    });
+    expect(resolveLinkedToolPaths("/repo/bin", "linux")).toEqual({
+      regexOracle: path.join("/repo/bin", "RegexOracle"),
+      ffsubsync: path.join("/repo/bin", "ffsubsync"),
+      mediaSubtitleAnalysis: path.join("/repo/bin", "media-subtitle-analysis"),
+    });
   });
 });
