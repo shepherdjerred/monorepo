@@ -44,8 +44,9 @@ function childRegistration(
         parentKey,
       },
     },
-    // Summary rows are historical. Ending them records the edge without
-    // keeping every past child conversation heartbeating as live.
+    // Summary rows are historical. createOnly seeds a missing child as ended
+    // and leaves a live registration untouched.
+    createOnly: true,
     status: "ended",
     source: "brim-sync:plans",
     observedAt: nowIso,

@@ -246,10 +246,14 @@ export function resolveHeartbeatParentKey(input: {
   if (parentId === undefined || parentId.length === 0) return undefined;
   const parentTerminal = input.terminals.find((candidate) => {
     if (candidate.address === input.terminal.address) return false;
-    return (
+    if (candidate.address === parentId) return true;
+    const bareMatch =
       candidate.bare === parentId ||
-      candidate.address === parentId ||
-      bareTerminalId(candidate.address) === parentId
+      bareTerminalId(candidate.address) === parentId;
+    return (
+      bareMatch &&
+      candidate.machine !== null &&
+      candidate.machine === input.terminal.machine
     );
   });
   if (parentTerminal === undefined) return undefined;

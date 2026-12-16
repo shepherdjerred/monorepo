@@ -236,7 +236,7 @@ export class HerdrClient {
       terminals: parsed.terminals.map((t) => {
         const { app, state } = statusOf(t.status);
         const bare = bareOf(t.address);
-        const parent = parents.get(t.address) ?? parents.get(bare);
+        const parent = parents.get(t.address);
         return {
           address: t.address,
           bare,
@@ -260,7 +260,6 @@ export class HerdrClient {
         const parent = fact.parent?.trim();
         if (parent === undefined || parent.length === 0) continue;
         parents.set(fact.address, parent);
-        parents.set(bareOf(fact.address), parent);
       }
       return parents;
     } catch {

@@ -341,6 +341,7 @@ describe("antigravity conversation parents", () => {
             parentKey: "antigravity:root-conv",
           },
         },
+        createOnly: true,
         status: "ended",
         source: "brim-sync:plans",
         observedAt: "2026-12-15T00:00:00.000Z",

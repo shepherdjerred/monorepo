@@ -113,16 +113,16 @@ export const DaemonStateSchema = z.object({
 });
 export type DaemonState = z.infer<typeof DaemonStateSchema>;
 
-/** File key for a harness session. A Herdr terminal id wins so one pane keeps one record. */
+/**
+ * File key for an identity-hook session. It never uses the bare Herdr terminal
+ * id: the local usage hook already writes and deletes `<terminal>.json`.
+ */
 export function localSessionFileKey(
-  env: Readonly<Record<string, string | undefined>>,
+  _env: Readonly<Record<string, string | undefined>>,
   harness: string,
   sessionId: string,
 ): string {
-  const terminal = env["HC_TERMINAL_ID"]?.trim();
-  return terminal === undefined || terminal.length === 0
-    ? `${harness}-${sessionId}`
-    : terminal;
+  return `identity-${harness}-${sessionId}`;
 }
 
 export function sanitizeStateFileKey(raw: string): string {

@@ -206,10 +206,7 @@ function OwnershipLinks({
     <Section title="Links" count={links.length}>
       <ul className="hub-agents-list" role="list">
         {links.map((link) => (
-          <li
-            key={`${link.agentKey}:${link.kind}:${link.refId}`}
-            className="hub-agents-row"
-          >
+          <li key={link.id} className="hub-agents-row">
             <div className="hub-agents-row-head">
               <div className="hub-agents-identity">
                 <Chip>{link.kind}</Chip>

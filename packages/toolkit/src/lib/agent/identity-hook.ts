@@ -16,6 +16,7 @@ import {
 import {
   defaultAgentReporterPaths,
   localSessionFileKey,
+  readLocalSessionRecord,
   removeLocalSessionRecord,
   writeLocalSessionRecord,
   type LocalSessionRecord,
@@ -382,10 +383,18 @@ async function handleEndEvent(
   const ending = parseEndSession(harness, input, environment);
   if (context.writeState) {
     try {
-      await removeLocalSessionRecord(
-        context.sessionsDir,
-        localSessionFileKey(environment, harness, ending.sessionId),
+      const fileKey = localSessionFileKey(
+        environment,
+        harness,
+        ending.sessionId,
       );
+      const current = await readLocalSessionRecord(
+        context.sessionsDir,
+        fileKey,
+      );
+      if (current?.agentKey === ending.agentKey) {
+        await removeLocalSessionRecord(context.sessionsDir, fileKey);
+      }
     } catch {
       // Best-effort cleanup.
     }

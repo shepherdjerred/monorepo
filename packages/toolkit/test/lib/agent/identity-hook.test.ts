@@ -14,6 +14,7 @@ import { runLocalUsageHook } from "#lib/agent/usage-identity-hook.ts";
 import {
   defaultAgentReporterPaths,
   LocalSessionRecordSchema,
+  localSessionFileKey,
   readJsonDirectory,
   writeLocalSessionRecord,
 } from "#lib/agent/state.ts";
@@ -295,13 +296,21 @@ describe("Claude subagent identity", () => {
     gitInit(parentRepo);
     gitInit(childRepo);
     const sessionsDir = path.join(dir, "sessions");
-    await writeLocalSessionRecord(sessionsDir, "t42", {
-      agentKey: "claude-code:parent-sess",
-      harness: "claude-code",
-      sessionId: "parent-sess",
-      cwd: parentRepo,
-      hcTerminal: "t42",
-    });
+    await writeLocalSessionRecord(
+      sessionsDir,
+      localSessionFileKey(
+        { HC_TERMINAL_ID: "t42" },
+        "claude-code",
+        "parent-sess",
+      ),
+      {
+        agentKey: "claude-code:parent-sess",
+        harness: "claude-code",
+        sessionId: "parent-sess",
+        cwd: parentRepo,
+        hcTerminal: "t42",
+      },
+    );
     const { client, registered, ended, reported, removed } =
       recordingIdentityClient();
     const environment = {
@@ -408,13 +417,21 @@ describe("Claude subagent identity", () => {
     const repo = path.join(dir, "repo");
     gitInit(repo);
     const sessionsDir = path.join(dir, "sessions");
-    await writeLocalSessionRecord(sessionsDir, "t42", {
-      agentKey: "claude-code:parent-sess",
-      harness: "claude-code",
-      sessionId: "parent-sess",
-      cwd: repo,
-      hcTerminal: "t42",
-    });
+    await writeLocalSessionRecord(
+      sessionsDir,
+      localSessionFileKey(
+        { HC_TERMINAL_ID: "t42" },
+        "claude-code",
+        "parent-sess",
+      ),
+      {
+        agentKey: "claude-code:parent-sess",
+        harness: "claude-code",
+        sessionId: "parent-sess",
+        cwd: repo,
+        hcTerminal: "t42",
+      },
+    );
     const { client, registered, reported } = recordingIdentityClient();
 
     await runIdentityHook(
