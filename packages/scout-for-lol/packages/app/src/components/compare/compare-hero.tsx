@@ -63,7 +63,7 @@ export function CompareHero(props: { data: CompareData }) {
   const lead = compareLead(data);
   return (
     <HeroPanel aria-labelledby="compare-h" className="max-[720px]:[&>div]:pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 max-[720px]:flex-col-reverse max-[720px]:items-stretch">
+      <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 max-[720px]:flex-col-reverse max-[720px]:flex-nowrap max-[720px]:items-stretch">
         <div className="min-w-0 min-[721px]:flex-1 min-[721px]:basis-80">
           <h1
             id="compare-h"

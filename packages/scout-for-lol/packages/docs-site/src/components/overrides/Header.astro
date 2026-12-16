@@ -6,3 +6,31 @@ import { SharedDocsNavbar } from "#src/components/shared-docs-navbar.tsx";
 <SharedDocsNavbar client:load>
   <Search />
 </SharedDocsNavbar>
+
+{/*
+  From 50rem Starlight shows "Search" and a "Ctrl K" hint in the button but
+  labels it "Search" and hides that text from assistive technology, so the
+  accessible name omits text the user can see (WCAG 2.5.3). Wherever the text
+  is shown, let the button take its name from it; below 50rem the button is an
+  icon and keeps its label.
+*/}
+<script is:inline>
+  (() => {
+    const button = document.querySelector("button[data-open-modal]");
+    const text = button?.querySelector("span");
+    if (!button || !text) return;
+    const label = button.getAttribute("aria-label") ?? "Search";
+    const wide = matchMedia("(min-width: 50rem)");
+    const apply = () => {
+      if (wide.matches) {
+        button.removeAttribute("aria-label");
+        text.removeAttribute("aria-hidden");
+      } else {
+        button.setAttribute("aria-label", label);
+        text.setAttribute("aria-hidden", "true");
+      }
+    };
+    apply();
+    wide.addEventListener("change", apply);
+  })();
+</script>

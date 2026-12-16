@@ -1,8 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { evaluateBrowser } from "#src/page-checks.ts";
 
+// A Radix tablist is a roving-focus container: it carries tabindex="0" so the
+// group is one Tab stop, and hands focus to the active tab the moment it is
+// focused. The tabs inside are the controls, and they are audited.
 const baseFocusSelector =
-  ':is(a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [tabindex]):not([tabindex="-1"]):not(:disabled):not([aria-disabled="true"]):not(astro-dev-toolbar):not(.iPadShowKeyboard):not([aria-hidden="true"] *):not([inert] *)';
+  ':is(a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [tabindex]):not([tabindex="-1"]):not(:disabled):not([aria-disabled="true"]):not(astro-dev-toolbar):not(.iPadShowKeyboard):not([aria-hidden="true"] *):not([inert] *):not([role="tablist"])';
 
 export async function assertKeyboardFocus(
   page: Page,
@@ -23,7 +26,7 @@ export async function assertKeyboardFocus(
   await page.keyboard.press(tabKey);
   const result = await evaluateBrowser(page, async () => {
     const baseSelector =
-      ':is(a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [tabindex]):not([tabindex="-1"]):not(:disabled):not([aria-disabled="true"]):not(astro-dev-toolbar):not(.iPadShowKeyboard):not([aria-hidden="true"] *):not([inert] *)';
+      ':is(a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [tabindex]):not([tabindex="-1"]):not(:disabled):not([aria-disabled="true"]):not(astro-dev-toolbar):not(.iPadShowKeyboard):not([aria-hidden="true"] *):not([inert] *):not([role="tablist"])';
     const selector =
       window.innerWidth < 800
         ? `${baseSelector}:not(.sidebar-pane):not(.sidebar-pane *):not(.right-sidebar):not(.right-sidebar *)`
@@ -58,6 +61,19 @@ export async function assertKeyboardFocus(
         boxShadow: focusStyleDeclaration.boxShadow,
       };
       element.blur();
+      if (document.activeElement === element) {
+        // A touch-emulated date field ignores blur(); park focus on the root
+        // so the baseline below is read from a genuinely unfocused control.
+        const root = document.documentElement;
+        root.tabIndex = -1;
+        root.focus({ preventScroll: true });
+        root.removeAttribute("tabindex");
+      }
+      await new Promise<void>((resolve) => {
+        globalThis.requestAnimationFrame(() => {
+          resolve();
+        });
+      });
       const baselineStyle = getComputedStyle(focusElement);
       const hasIndicator =
         (focusStyle.outlineStyle !== "none" &&

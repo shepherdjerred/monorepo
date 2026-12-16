@@ -84,7 +84,7 @@ export function CompetitionBuilderEntrants(props: {
                 name={props.name}
                 type="checkbox"
                 value={playerId.toString()}
-                className="size-5"
+                className="size-6 shrink-0"
                 checked={checked}
                 disabled={atCap}
                 onBlur={props.onBlur}

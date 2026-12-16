@@ -1,3 +1,5 @@
+import type { FlagName } from "@scout-for-lol/backend/configuration/flags.ts";
+
 export type DevAuthMode = "dev-login" | "oauth";
 
 /**
@@ -8,14 +10,12 @@ export type DevAuthMode = "dev-login" | "oauth";
  * flag's own registered default in
  * `packages/backend/src/configuration/flags.ts` (`FLAG_REGISTRY`), so a local
  * static-mode run behaves like a production Flags outage rather than
- * inventing new local-only behavior. Consumer profiles, Explore analysis and
- * the Explore model picker are enabled to exercise the beta features this
- * script boots by default.
+ * inventing new local-only behavior. Consumer profiles, Explore analysis, the
+ * Explore model picker and the Scout Client are enabled to exercise the beta
+ * features this script boots by default. A flag added to `FlagName` without a
+ * value here fails typecheck, because the boot would otherwise 500 on it.
  */
-export const DEFAULT_STATIC_FLAG_OVERRIDES: Record<
-  string,
-  boolean | string | number
-> = {
+export const DEFAULT_STATIC_FLAG_OVERRIDES = {
   riot_account_linking_enabled: false,
   ai_reports_enabled: false,
   ai_reports_unlimited: false,
@@ -38,6 +38,16 @@ export const DEFAULT_STATIC_FLAG_OVERRIDES: Record<
   // had its own key.
   "scout-evidence-recovery-enabled": true,
   voice_assistant_enabled: false,
+  // The Scout Client is on in beta and local development (see its registry
+  // entry), and the Clash pages read stored client evidence through it.
+  scout_client_ingestion: true,
+  scout_client_result_recovery: true,
+  scout_desktop_explore_enabled: true,
+  scout_desktop_coach: true,
+  scout_coach_live_answers: true,
+  scout_desktop_voice: true,
+  // Riot policy: never on, anywhere.
+  scout_coach_proactive: false,
   // Variant flags: same defaults as the `DEFINITION` snapshot in
   // packages/backend/src/config/dynamic.ts, which already falls back to them
   // gracefully on a refresh failure — listing them here just stops the noisy
@@ -53,7 +63,18 @@ export const DEFAULT_STATIC_FLAG_OVERRIDES: Record<
   "scout-riot-budget-mode": "observe",
   "llm-hourly-token-budget": 2_000_000,
   "llm-daily-token-budget": 20_000_000,
-};
+} satisfies Record<FlagName, boolean> &
+  Record<string, boolean | string | number>;
+
+/**
+ * What the design audit adds to the local boot: Dares is hard-disabled in
+ * production and off by default, but the audit renders its two pages for the
+ * fixture guild, which the registry declares for the flag. Without it the
+ * workspace shows an unavailable state with no page heading.
+ */
+export const DESIGN_AUDIT_STATIC_FLAG_OVERRIDES = {
+  dares_enabled: true,
+} as const;
 
 export type DevWebOptions = {
   readonly backendPort: number;
@@ -146,7 +167,10 @@ export function buildDevEnvironment(
   const featureFlagsOverrides =
     baseEnvironment["FEATURE_FLAGS_STATIC_OVERRIDES"] ??
     (options.consumerPreview
-      ? JSON.stringify(DEFAULT_STATIC_FLAG_OVERRIDES)
+      ? JSON.stringify({
+          ...DEFAULT_STATIC_FLAG_OVERRIDES,
+          ...(isDesignAuditBoot ? DESIGN_AUDIT_STATIC_FLAG_OVERRIDES : {}),
+        })
       : "{}");
 
   return {

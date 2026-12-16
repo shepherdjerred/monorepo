@@ -20,6 +20,14 @@ import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
 
 const HOUR_MS = 3_600_000;
 
+/**
+ * When the friends' records were made. The Players list prints it as an
+ * absolute date and time, so it is a fixed instant: derived from the seed's
+ * clock, its digits (`12/3` against `12/10`) would change the column widths
+ * and wrap a name in a golden taken on another day.
+ */
+const FRIENDS_RECORDED_AT = new Date("2026-01-01T00:00:00.000Z");
+
 /** Oldest first, as the design shows them. */
 const RESULTS_OLDEST_FIRST = [
   "L",
@@ -111,8 +119,8 @@ async function seedFriendPlayers(input: SeedInput): Promise<Seeded> {
         serverId: input.guildId,
         alias: friend.alias,
         creatorDiscordId: input.discordId,
-        createdTime: input.now,
-        updatedTime: input.now,
+        createdTime: FRIENDS_RECORDED_AT,
+        updatedTime: FRIENDS_RECORDED_AT,
       },
     });
     players.set(friend.alias, player.id);
@@ -129,8 +137,8 @@ async function seedFriendPlayers(input: SeedInput): Promise<Seeded> {
         lastMatchTime: input.now,
         lastCheckedAt: input.now,
         creatorDiscordId: input.discordId,
-        createdTime: input.now,
-        updatedTime: input.now,
+        createdTime: FRIENDS_RECORDED_AT,
+        updatedTime: FRIENDS_RECORDED_AT,
       },
     });
     await input.prisma.currentRankSnapshot.upsert({

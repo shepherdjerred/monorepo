@@ -56,7 +56,10 @@ fits the cluster's 30-minute pod-readiness budget. It uses the same deterministi
 fixture and needs no external origins or Discord credentials. An explicitly
 external or Beta audit must
 provide either one base URL or all three surface URLs, plus dedicated read-only
-Discord credentials. Visual snapshots are updated only
+Discord credentials. `test:e2e:ci` pins one instant for the whole run
+(`SCOUT_DESIGN_AUDIT_NOW`): the seed dates its recent games from it and every
+page's clock is fixed to it, so "2 hours ago" and "6 minutes in" read the same
+however long the audit has been running. Visual snapshots are updated only
 through an explicit local Playwright update command after review; CI never
 updates them. The reviewed command is `bun --no-install --bun playwright test
 --update-snapshots` from this package directory.
