@@ -75,13 +75,6 @@ function healthProbeSmoke(packageDir: string, port: number): string {
   return backgroundProbeSmoke(packageDir, "src/index.ts", probe);
 }
 
-function healthSmoke(packageDir: string, port: number): SmokeCommand {
-  return {
-    command: healthProbeSmoke(packageDir, port),
-    env: { HOST: "127.0.0.1", PORT: String(port) },
-  };
-}
-
 const commands: Record<string, SmokeCommand> = {
   delivery: {
     command: [
@@ -411,7 +404,13 @@ const commands: Record<string, SmokeCommand> = {
     command: "cd /app/packages/arcade && bun packages/backend/src/smoke.ts",
     env: {},
   },
-  flags: healthSmoke("flags", 17_360),
+  flags: {
+    command: healthProbeSmoke("flags", 17_360),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17360",
+    },
+  },
   "storm-stats": {
     command: backgroundProbeSmoke(
       "storm-stats",
@@ -492,7 +491,13 @@ const commands: Record<string, SmokeCommand> = {
       ANALYTICS_INGEST_PORT: "17461",
     },
   },
-  "test-engine": healthSmoke("test-engine", 17_466),
+  "test-engine": {
+    command: healthProbeSmoke("test-engine", 17_466),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17466",
+    },
+  },
   agents: {
     command: spaProbeSmoke("agents", 17_465),
     env: {
@@ -518,8 +523,6 @@ const commands: Record<string, SmokeCommand> = {
     },
   },
 };
-
-export const imageSmokeTargets = Object.keys(commands);
 
 /** The command and environment the in-image runner executes for `target`. */
 export function imageSmokeCommand(target: string): SmokeCommand {
