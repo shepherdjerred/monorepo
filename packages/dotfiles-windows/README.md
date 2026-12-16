@@ -124,7 +124,7 @@ so automated install and upgrade never touch games, launchers, or anti-cheat.
 upgrades unless `--all` is passed.
 
 Run `update` from PowerShell, fish, or cmd (`~/.local/bin/update.cmd` and
-~/.local/bin/update` invoke
+`~/.local/bin/update` invoke
 [`../dotfiles/bin/executable_update_windows.ts`](../dotfiles/bin/executable_update_windows.ts)
 directly via `~/.local/bin/bun.exe`) to keep this PC up to date:
 
