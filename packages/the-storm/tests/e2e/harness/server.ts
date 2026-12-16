@@ -472,7 +472,7 @@ export async function startServer(
     const connection = await bootContainer(
       id,
       rconPassword,
-      started + options.bootTimeoutMs,
+      Date.now() + options.bootTimeoutMs,
     );
     if (options.exportRecordingsDir !== undefined) {
       const { stdout: owner } = await docker([

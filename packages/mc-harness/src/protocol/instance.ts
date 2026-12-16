@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -22,12 +23,12 @@ function canonicalizePath(target: string): string {
   if (cached !== undefined) {
     return cached;
   }
-  const result = Bun.spawnSync(["realpath", resolved], {
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  const canonical =
-    result.exitCode === 0 ? result.stdout.toString().trim() : resolved;
+  let canonical: string;
+  try {
+    canonical = realpathSync.native(resolved);
+  } catch {
+    canonical = resolved;
+  }
   const finalPath = canonical.length > 0 ? canonical : resolved;
   canonicalPathCache.set(resolved, finalPath);
   return finalPath;

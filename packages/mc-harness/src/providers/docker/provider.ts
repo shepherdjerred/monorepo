@@ -265,7 +265,7 @@ export class DockerSandboxProvider implements SandboxProvider {
         seedFiles,
       });
       progress("booting Paper");
-      const deadline = started + BOOT_TIMEOUT_MS;
+      const deadline = Date.now() + BOOT_TIMEOUT_MS;
       await startAndAwaitDone(containerId, deadline);
       const [game, rcon, bridge] = await Promise.all([
         publishedPort(containerId, GAME_PORT),

@@ -18,7 +18,9 @@ from paper import Console, Discontinuity, OwnerConsole, State, wait
 from policy import FEATURES, Policy, array, device, digest, integer, load_checkpoint, mapping
 from ppo import sample
 
-CONTRACT = mapping(json.loads(Path(__file__).with_name("evaluation.json").read_text()))
+CONTRACT = mapping(
+    json.loads(Path(__file__).with_name("evaluation.json").read_text(encoding="utf-8"))
+)
 if CONTRACT != {
     "version": 2,
     "mapSelection": "balanced-contiguous-pairs",

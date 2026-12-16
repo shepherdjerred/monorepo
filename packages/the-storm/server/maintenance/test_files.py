@@ -1,3 +1,5 @@
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,6 +11,7 @@ from maintenance import files
 
 
 class StoppedFilesTest(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "POSIX fcntl file locking is unavailable on Windows")
     def test_native_dimension_lock_prevents_offline_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory)
@@ -55,6 +58,13 @@ class StoppedFilesTest(unittest.TestCase):
                 files.stopped(root),
             ):
                 self.assertEqual(set(files.files(root)), {"world/level.dat"})
+
+    def test_save_writes_manifest_and_syncs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "manifest.json"
+            files.save(target, {"status": "ok"})
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"status": "ok"})
+            self.assertFalse((Path(directory) / "manifest.json.writing").exists())
 
 
 if __name__ == "__main__":

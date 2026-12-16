@@ -273,13 +273,35 @@ describe("reapManagedContainers", () => {
 });
 
 describe("paper profile", () => {
-  it("adds a void generator only for void worlds", () => {
+  it("sets explicit flat plains generator settings for flat, void for void, and clears them for real-map", () => {
     const flat = resolveProfile({ profile: "paper", world: "flat" }, secrets);
     const empty = resolveProfile({ profile: "paper", world: "void" }, secrets);
-    expect(flat.env["GENERATOR_SETTINGS"]).toBeUndefined();
+    const realMap = resolveProfile(
+      {
+        profile: "storm-dev",
+        world: "real-map",
+        mapSpawn: [0, 64, 0],
+      },
+      secrets,
+      { sha256: "a".repeat(64), files: 1, bytes: 1024 },
+    );
+    expect(flat.env["LEVEL_TYPE"]).toBe("minecraft:flat");
+    expect(JSON.parse(flat.env["GENERATOR_SETTINGS"] ?? "{}")).toEqual({
+      layers: [
+        { block: "minecraft:bedrock", height: 1 },
+        { block: "minecraft:dirt", height: 2 },
+        { block: "minecraft:grass_block", height: 1 },
+      ],
+      biome: "minecraft:plains",
+      features: false,
+      lakes: false,
+      structure_overrides: [],
+    });
     expect(JSON.parse(empty.env["GENERATOR_SETTINGS"] ?? "{}")).toMatchObject({
       biome: "minecraft:the_void",
     });
+    expect(realMap.env["LEVEL_TYPE"]).toBe("minecraft:normal");
+    expect(realMap.env).not.toHaveProperty("GENERATOR_SETTINGS");
     expect(flat.env).toMatchObject({
       ONLINE_MODE: "FALSE",
       ENABLE_RCON: "true",

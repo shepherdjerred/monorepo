@@ -36,6 +36,17 @@ export function basePaperEnv(jar: PaperJarSource): Record<string, string> {
     MEMORY: Bun.env["MC_SANDBOX_MEMORY"] ?? "2G",
     JVM_DD_OPTS: "paper.maxChatCommandInputSize=4096",
     LEVEL_TYPE: "minecraft:flat",
+    GENERATOR_SETTINGS: JSON.stringify({
+      layers: [
+        { block: "minecraft:bedrock", height: 1 },
+        { block: "minecraft:dirt", height: 2 },
+        { block: "minecraft:grass_block", height: 1 },
+      ],
+      biome: "minecraft:plains",
+      features: false,
+      lakes: false,
+      structure_overrides: [],
+    }),
     GENERATE_STRUCTURES: "false",
     SPAWN_PROTECTION: "0",
     DIFFICULTY: "peaceful",

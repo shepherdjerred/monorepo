@@ -12,4 +12,14 @@ export default recommended({
     ),
     "build/**/*",
   ],
+  overrides: [
+    {
+      files: ["src/protocol/instance.ts"],
+      rules: {
+        // Synchronous worktree canonicalization uses `realpathSync.native`
+        // (no synchronous `Bun` or `node:fs/promises` equivalent).
+        "no-restricted-imports": "off",
+      },
+    },
+  ],
 });

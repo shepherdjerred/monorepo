@@ -1,6 +1,5 @@
 """Stopped-file checks for world maintenance; no backup, restore or deployment operations."""
 
-import fcntl
 import hashlib
 import json
 import os
@@ -10,6 +9,11 @@ import stat
 from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from pathlib import Path, PurePosixPath
+
+if os.name != "nt":
+    import fcntl
+else:
+    fcntl = None  # type: ignore[assignment]
 
 WORKSPACE = ".storm-maintenance"
 DATABASE = "plugins/TheStorm/the-storm.db"
@@ -68,6 +72,8 @@ def files(root: Path) -> dict[str, str]:
 
 
 def sync_directory(path: Path) -> None:
+    if os.name == "nt":
+        return
     descriptor = os.open(path, os.O_RDONLY)
     try:
         os.fsync(descriptor)
@@ -77,11 +83,11 @@ def sync_directory(path: Path) -> None:
 
 def preserve_metadata(source: Path, destination: Path) -> None:
     original, copied = source.stat(), destination.stat()
-    if (original.st_uid, original.st_gid) != (copied.st_uid, copied.st_gid):
+    if os.name != "nt" and (original.st_uid, original.st_gid) != (copied.st_uid, copied.st_gid):
         os.chown(destination, original.st_uid, original.st_gid, follow_symlinks=False)
     shutil.copystat(source, destination, follow_symlinks=False)
     copied = destination.stat()
-    if (original.st_uid, original.st_gid, stat.S_IMODE(original.st_mode)) != (
+    if os.name != "nt" and (original.st_uid, original.st_gid, stat.S_IMODE(original.st_mode)) != (
         copied.st_uid, copied.st_gid, stat.S_IMODE(copied.st_mode)
     ):
         raise ValueError("Maintenance could not retain original file access metadata")
@@ -89,7 +95,10 @@ def preserve_metadata(source: Path, destination: Path) -> None:
 
 def save(path: Path, value: Mapping[str, object]) -> None:
     temporary = path.with_name(path.name + ".writing")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if os.name != "nt":
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(temporary, flags, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as output:
         json.dump(value, output, indent=2)
         output.write("\n")
@@ -114,8 +123,9 @@ def stopped(root: Path):
             if lock.is_symlink() or not lock.is_file():
                 raise ValueError("World lock is not a regular file")
             handle = stack.enter_context(lock.open("r+b"))
-            try:
-                fcntl.lockf(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as failure:
-                raise ValueError("Paper still holds a world save lock") from failure
+            if fcntl is not None:
+                try:
+                    fcntl.lockf(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError as failure:
+                    raise ValueError("Paper still holds a world save lock") from failure
         yield
