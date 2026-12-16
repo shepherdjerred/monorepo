@@ -27,7 +27,7 @@ import { collectTestCases } from "./timings/test-cases.ts";
 
 const COVERAGE_ROOT = path.join(".ci-reports", "coverage", "raw");
 const JUNIT_ROOT = path.join(".ci-reports", "junit");
-const INGEST_TIMEOUT_MS = 10_000;
+const INGEST_TIMEOUT_MS = 60_000;
 const MAX_COVERAGE_BYTES = 50 * 1024 * 1024;
 
 export type TestEngineUploadIdentity = {
