@@ -3,6 +3,10 @@ import type { FileContext } from "./types.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
 import { originalLanguageForMedia } from "#domain/quality-guide/language.ts";
+import {
+  cameraSource,
+  qualityDefinitions,
+} from "#domain/quality-guide/fallback-qualities.ts";
 import type { ResolvedProfile } from "#domain/resolved-contract.ts";
 import type { ResolvedEvidence } from "#domain/resolved-evidence.ts";
 import {
@@ -81,15 +85,18 @@ export function measureQuality(
   prepared: ResolvedEvidence,
   quality: string,
 ) {
-  const original = profile.qualityDefinitions.find(
+  const definitions = qualityDefinitions(profile);
+  const original = definitions.find(
     (item) => item.quality.id === prepared.release.qualityId,
   )?.quality;
   if (original === undefined) {
     prepared.protectedReasons.push("measured_quality_unknown");
     return;
   }
-  const resolution = /-(720|1080|2160|480)p$/u.exec(quality)?.[1];
-  const matched = profile.qualityDefinitions.filter(
+  const resolution = /-(720|1080|2160|480|576)p$/u.exec(quality)?.[1];
+  // An upscale cannot turn camera footage into an HD source.
+  if (resolution !== undefined && cameraSource(original)) return;
+  const matched = definitions.filter(
     (item) =>
       item.quality.resolution === Number(resolution) &&
       item.quality.source === original.source &&

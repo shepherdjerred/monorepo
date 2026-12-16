@@ -32,6 +32,11 @@ import { currentMovieReleaseV4 } from "./candidates.ts";
 import { requireMovieAcquisitionAuthorityV4 } from "./acquisition-authority.ts";
 import { movieManagementContext } from "./management-context.ts";
 import {
+  linkReplacement,
+  releaseStalledReservation,
+  replacesReservation,
+} from "#automation/transfer-recovery/reservation.ts";
+import {
   MovieAcquisitionIdentitySchema,
   type MovieBirthAuthoritySchema,
 } from "#shared/movie-editions/management/contracts.ts";
@@ -94,37 +99,8 @@ export async function tryReserveMovieCandidateV4(
   );
   if (!(await context.gates.acquisition())) return null;
   return serializable(context.db, async (tx) => {
-    const { target } = await lockMovieCommand(tx, input.scope);
-    await assertNoExternalLibrary(tx, [input.mediaId]);
-    await assertNoPublicationCompensationFence(tx, {
-      mediaIds: [input.mediaId],
-    });
-    if (!(await lockRuntimeAuthority(tx, epoch))) return null;
-    const operation = await assertMovieAcquisitionOperationV4(
-      tx,
-      input.operationId,
-      input.scope,
-      epoch,
-    );
-    if (["completed", "failed"].includes(operation.operation.status))
-      return null;
-    if (
-      operation.input.generation !== input.generation ||
-      target?.generation !== input.generation ||
-      target.automationEpoch !== epoch ||
-      !target.monitoring ||
-      !target.desiredPresence ||
-      target.intentionallyRemovedAt !== null
-    )
-      return null;
-    const removing = await tx.retentionDecision.count({
-      where: {
-        mediaId: input.mediaId,
-        edition: input.scope.edition,
-        state: { in: ["warning_pending", "grace_period", "quarantined"] },
-      },
-    });
-    if (removing > 0) return null;
+    const target = await lockEligibleMovieTarget(tx, input, epoch);
+    if (target === null) return null;
     const existing = await tx.acquisitionReservation.findUnique({
       where: {
         mediaId_edition: {
@@ -134,7 +110,10 @@ export async function tryReserveMovieCandidateV4(
       },
       include: { attempt: true },
     });
-    if (existing !== null)
+    if (
+      existing !== null &&
+      !(await replacesReservation(tx, existing.attemptId, input.operationId))
+    )
       return reuseMovieReservation(tx, {
         existing,
         input,
@@ -207,6 +186,17 @@ export async function tryReserveMovieCandidateV4(
       assessment: selected.assessment,
       access,
     });
+    if (
+      existing !== null &&
+      !(await releaseStalledReservation(tx, existing.attempt, {
+        operationId: input.operationId,
+        mediaIds: [input.mediaId],
+        epoch,
+        sourceEvidence: assessed.release.sourceEvidence,
+        now: context.now?.().getTime() ?? Date.now(),
+      }))
+    )
+      return movieCandidateIneligible;
     const attempt = await tx.acquisitionAttempt.create({
       data: {
         edition: input.scope.edition,
@@ -230,6 +220,7 @@ export async function tryReserveMovieCandidateV4(
         },
       },
     });
+    await linkReplacement(tx, existing, attempt.id);
     await tx.operation.update({
       where: { id: input.operationId },
       data: { status: "running" },
@@ -256,6 +247,41 @@ export async function tryReserveMovieCandidateV4(
     birth.freshness.assertActive();
     return attempt.id;
   });
+}
+
+async function lockEligibleMovieTarget(
+  tx: Prisma.TransactionClient,
+  input: MovieOperationV4,
+  epoch: number,
+) {
+  const { target } = await lockMovieCommand(tx, input.scope);
+  await assertNoExternalLibrary(tx, [input.mediaId]);
+  await assertNoPublicationCompensationFence(tx, { mediaIds: [input.mediaId] });
+  if (!(await lockRuntimeAuthority(tx, epoch))) return null;
+  const operation = await assertMovieAcquisitionOperationV4(
+    tx,
+    input.operationId,
+    input.scope,
+    epoch,
+  );
+  if (
+    ["completed", "failed"].includes(operation.operation.status) ||
+    operation.input.generation !== input.generation ||
+    target?.generation !== input.generation ||
+    target.automationEpoch !== epoch ||
+    !target.monitoring ||
+    !target.desiredPresence ||
+    target.intentionallyRemovedAt !== null
+  )
+    return null;
+  const removing = await tx.retentionDecision.count({
+    where: {
+      mediaId: input.mediaId,
+      edition: input.scope.edition,
+      state: { in: ["warning_pending", "grace_period", "quarantined"] },
+    },
+  });
+  return removing === 0 ? target : null;
 }
 
 async function reuseMovieReservation(

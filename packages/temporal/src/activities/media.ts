@@ -322,6 +322,8 @@ export const mediaNetworkWorkerActivities: NetworkActivities = {
     withNetwork((activities) => activities.finishMediaOperation(input)),
 };
 export const mediaFileWorkerActivities: FileActivities = {
+  measureLegacyPlaybackV1: (input) =>
+    withFiles((activities) => activities.measureLegacyPlaybackV1(input)),
   ...createAcquisitionFileWorkerActivities(getMediaFileRuntime),
   ...createSeriesPackNativeCompensationFileAdapterV1(getMediaFileRuntime),
   ...createMovieFileWorkerActivitiesV4(getMediaFileRuntime),

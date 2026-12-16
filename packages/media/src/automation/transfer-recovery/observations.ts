@@ -1,0 +1,167 @@
+import type {
+  AcquisitionAttempt,
+  Prisma,
+  Torrent,
+} from "#generated/prisma/client.ts";
+import type { MediaAutomationContext } from "#automation/context.ts";
+import {
+  activelyDownloading,
+  observeTransfer,
+  TransferHealthSchema,
+} from "#domain/transfer-health.ts";
+import type { TorrentObservation } from "#integrations/qbittorrent.ts";
+import { queueOperation } from "#automation/store.ts";
+import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
+import { z } from "zod";
+
+const searchInterval = 30 * 60_000;
+const failedState = (state: string) =>
+  state === "error" || state === "missingFiles";
+
+async function isolatedFailure(
+  context: MediaAutomationContext,
+  torrent: TorrentObservation,
+  signal?: AbortSignal,
+) {
+  if (
+    !failedState(torrent.state) ||
+    !hasApplicationSeedingPolicy(torrent) ||
+    !(await context.gates.acquisition()) ||
+    !(await context.qbittorrent.canDownload(signal))
+  )
+    return false;
+  const ownedCategory = await context.qbittorrent.list(signal);
+  const failures = ownedCategory.filter((item) => failedState(item.state));
+  return (
+    failures.length === 1 &&
+    failures[0]?.hash === torrent.hash &&
+    ownedCategory.some(
+      (item) =>
+        item.hash !== torrent.hash &&
+        ["downloading", "uploading", "stalledUP"].includes(item.state),
+    )
+  );
+}
+
+export async function sampleTransfer(
+  context: MediaAutomationContext,
+  torrent: TorrentObservation,
+  at: number,
+  signal?: AbortSignal,
+) {
+  const usable =
+    torrent.progress === 1 ||
+    !activelyDownloading(torrent.state) ||
+    (hasApplicationSeedingPolicy(torrent) &&
+      (await context.gates.acquisition()) &&
+      (await context.qbittorrent.canDownload(signal)));
+  return {
+    at,
+    state: usable ? torrent.state : "unavailable",
+    progress: torrent.progress,
+    size: torrent.size,
+    isolatedFailure: await isolatedFailure(context, torrent, signal),
+  };
+}
+
+// Called under the same serializable scope, runtime and ownership guards as
+// the observation itself. Recovery can issue a search, never a direct add.
+export async function recordTransferHealth(
+  tx: Prisma.TransactionClient,
+  attempt: AcquisitionAttempt,
+  torrent: Torrent,
+  sample: Awaited<ReturnType<typeof sampleTransfer>>,
+) {
+  if (
+    attempt.state !== "downloading" ||
+    attempt.filePlan !== null ||
+    torrent.id !== attempt.torrentId ||
+    !torrent.owned ||
+    torrent.ownershipEpoch !== attempt.recoveryEpoch
+  )
+    return true;
+  const where = { attemptId: attempt.id };
+  const prior = await tx.transferRecovery.findUnique({ where });
+  if (prior !== null && prior.infoHash !== torrent.infoHash)
+    throw new Error("Transfer identity changed within an attempt");
+  const previous =
+    prior === null ? null : TransferHealthSchema.parse(prior.health);
+  const health = observeTransfer(previous, sample);
+  if (health === previous)
+    return (
+      previous.phase === "completed" &&
+      sample.progress === 1 &&
+      sample.at >= previous.at
+    );
+  await tx.transferRecovery.upsert({
+    where,
+    create: { ...where, infoHash: torrent.infoHash, health },
+    update: { health, ...(health.replace ? {} : { nextSearchAt: null }) },
+  });
+  if (health.replace && (prior?.nextSearchAt?.getTime() ?? 0) <= health.at)
+    await seekReplacement(tx, attempt, health.at, prior?.searchOperationId);
+  return true;
+}
+
+async function seekReplacement(
+  tx: Prisma.TransactionClient,
+  attempt: AcquisitionAttempt,
+  at: number,
+  previous: string | null | undefined,
+) {
+  if (previous != null) {
+    const search = await tx.operation.findUniqueOrThrow({
+      where: { id: previous },
+      select: { status: true },
+    });
+    if (["running", "queued"].includes(search.status)) return;
+  }
+  // The original stays active if there are no acceptable alternatives. Never
+  // fan out a stalled pack into one speculative replacement per episode.
+  const overlap = await tx.transferRecovery.findFirst({
+    where: { successorId: attempt.id, retiredAt: null },
+  });
+  if (overlap !== null) return;
+  const coordinator = await tx.operation.findUniqueOrThrow({
+    where: { id: attempt.operationId },
+    select: { targetId: true },
+  });
+  const mediaId = coordinator.targetId;
+  if (mediaId === null || !attempt.mediaIds.includes(mediaId)) return;
+  const target = await tx.mediaIntent.findUniqueOrThrow({
+    where: { mediaId_edition: { mediaId, edition: attempt.edition } },
+  });
+  const generations = z.record(z.string(), z.int()).parse(attempt.generations);
+  if (
+    target.automationEpoch !== attempt.recoveryEpoch ||
+    target.generation !== generations[mediaId] ||
+    !target.desiredPresence ||
+    !target.monitoring ||
+    target.intentionallyRemovedAt !== null
+  )
+    return;
+  const movie = attempt.movieEditionAuthority !== null;
+  const searchOperationId = await queueOperation(tx, {
+    key: `transfer-recovery:${attempt.id}:${String(at)}`,
+    kind: movie ? "reconcile_movie_edition_v4" : "reconcile_media",
+    targetId: mediaId,
+    payload: {
+      mediaId,
+      generation: target.generation,
+      ...(movie
+        ? {
+            schemaVersion: 4,
+            scope: {
+              rootMediaId: target.editionRootId ?? mediaId,
+              edition: attempt.edition,
+              mediaId,
+            },
+          }
+        : {}),
+    },
+  });
+  await tx.transferRecovery.update({
+    where: { attemptId: attempt.id },
+    data: { searchOperationId, nextSearchAt: new Date(at + searchInterval) },
+  });
+}

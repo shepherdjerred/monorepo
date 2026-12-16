@@ -903,6 +903,7 @@ model MediaRuntimeState {
 }
 
 model AcquisitionAttempt {
+  transferRecovery TransferRecovery?
   publicationTransition MediaPublicationTransition?
   edition          String @default("default")
   id               String                   @id @default(uuid())
@@ -928,6 +929,19 @@ model AcquisitionAttempt {
   updatedAt        DateTime                 @updatedAt
   reservations     AcquisitionReservation[]
   @@unique([id, edition])
+}
+
+// Independent of Torrent.observation, which is hashed into publication proofs.
+model TransferRecovery {
+  attemptId String @id
+  attempt AcquisitionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  infoHash String
+  health Json
+  searchOperationId String? @unique
+  nextSearchAt DateTime?
+  successorId String? @unique
+  retiredAt DateTime?
+  updatedAt DateTime @updatedAt
 }
 
 model AcquisitionReservation {

@@ -1,4 +1,5 @@
 import { chooseUpgrade, evaluateRelease } from "#domain/quality.ts";
+import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
 import { acceptedFallbackReasons } from "#domain/release-evaluation.ts";
 import {
   PublicReleaseAttributesSchema,
@@ -65,7 +66,7 @@ export async function assertProfile(
 }
 
 export async function assertMeasuredUpgrade(
-  db: Pick<Transaction, "mediaIntent" | "assetCoverage">,
+  db: Pick<Transaction, "mediaIntent" | "assetCoverage" | "applicationEvent">,
   measured: ReleaseAttributes,
   mediaIds: readonly string[],
   publishedAssetId?: string,
@@ -95,7 +96,7 @@ export async function assertMeasuredUpgrade(
     for (const current of coverage) {
       if (current.assetId === publishedAssetId) continue;
       const previous = currentMeasuredQuality(
-        StoredReleaseSchema.parse(current.asset.properties),
+        StoredReleaseSchema.parse(await playbackProperties(db, current.asset)),
         current.asset.coverage.map((item) => item.media),
       );
       const decision = chooseUpgrade({

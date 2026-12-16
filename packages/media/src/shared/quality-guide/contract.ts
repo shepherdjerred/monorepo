@@ -8,6 +8,12 @@ export const QualityGuideVariantSchema = z.enum([
 ]);
 export type QualityGuideVariant = z.infer<typeof QualityGuideVariantSchema>;
 
+export const ProgressiveRankSchema = z.strictObject({
+  pictureRank: z.int().nonnegative(),
+  audioRank: z.int().min(0).max(2),
+});
+export type ProgressiveRank = z.infer<typeof ProgressiveRankSchema>;
+
 export const QUALITY_GUIDE_VARIANTS = {
   trash: { label: "TRaSH", sizeTargetMiBPerMinute: null },
   "standard-4k": { label: "Standard 4K", sizeTargetMiBPerMinute: 200 },

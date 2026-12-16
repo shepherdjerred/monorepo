@@ -31,9 +31,11 @@ import {
 } from "#automation/publication-proof/invocation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { stageEmbedded } from "./embedded.ts";
-import { captureEmbeddedStreamFacts } from "./subtitle-lifecycle/embedded-facts.ts";
-import { assertInspectedQualityV1 } from "./quality-guide/inspection.ts";
+import {
+  assertInspectedQualityV1,
+  rejectMeasuredContent,
+} from "./quality-guide/inspection.ts";
+import { stagePlaybackTracks } from "./quality-guide/replacement.ts";
 import {
   upgradeOverlapForStaging,
   stagedFilePlanResult,
@@ -98,7 +100,10 @@ export function probeAttributes(
   audioLanguages: string[];
   videoCompatibility: "compatible" | "incompatible" | "unknown";
 } {
-  const video = probe.streams.find((stream) => stream.codec_type === "video");
+  const video = probe.streams.find(
+    (stream) =>
+      stream.codec_type === "video" && stream.disposition?.attached_pic !== 1,
+  );
   if (video?.width === undefined || video.height === undefined)
     throw new FileGuardError("video_dimensions_missing");
   const width = video.width;
@@ -109,15 +114,24 @@ export function probeAttributes(
         ? "1080p"
         : width >= 1200
           ? "720p"
-          : "480p";
-  const source = sourceQuality.replace(/-(?:2160p|1080p|720p|480p)$/u, "");
+          : video.height === 576 && sourceQuality.endsWith("-576p")
+            ? "576p"
+            : "480p";
+  const source = sourceQuality.replace(/-(?:2160p|1080p|720p|576p|480p)$/u, "");
   const codecs: Record<string, string> = {
     h264: "H264",
     hevc: "HEVC",
     av1: "AV1",
   };
   const audioLanguages = probe.streams
-    .filter((stream) => stream.codec_type === "audio")
+    .filter(
+      (stream) =>
+        stream.codec_type === "audio" &&
+        stream.disposition?.comment !== 1 &&
+        !/\b(?:commentary|commentaries|isolated score|music and effects)\b/iu.test(
+          stream.tags?.title ?? "",
+        ),
+    )
     .flatMap((stream) => {
       const code = stream.tags?.language?.toLowerCase();
       if (code === undefined) return [];
@@ -365,14 +379,15 @@ export async function inspectEntry(input: {
     filename: nodePath.basename(file.name),
     ...seriesPackMeasurementV1(identity, evidence),
   });
+  const inspection = {
+    attemptId: attempt.id,
+    measured,
+    mediaIds,
+    attemptMediaIds: attempt.mediaIds,
+    movieAccess: input.movieAccess,
+  };
   const { profileVersions, qualityFallbackReasons, progressive } =
-    await assertInspectedQualityV1(context, {
-      attemptId: attempt.id,
-      measured,
-      mediaIds,
-      attemptMediaIds: attempt.mediaIds,
-      movieAccess: input.movieAccess,
-    });
+    await assertInspectedQualityV1(context, inspection);
   const checksum = await sha256File(source.absolute, async () => {
     await context.checkpoint("hashing");
   });
@@ -397,14 +412,20 @@ export async function inspectEntry(input: {
   });
   if (committed && input.seriesPackStagingV1 === true)
     throw new FileGuardError("series_pack_staging_ack_required");
-  const embeddedSubtitles = await stageEmbedded({
-    context,
-    kind,
-    source: source.absolute,
-    probe,
-    mediaIds,
-    assetId,
-  });
+  const { embedded: embeddedSubtitles, embeddedStreamFactsV2 } =
+    await stagePlaybackTracks({
+      context,
+      kind,
+      source: source.absolute,
+      probe,
+      mediaIds,
+      assetId,
+      checksum,
+      measured,
+      progressive,
+      replacing: previous !== null,
+      reject: (error) => rejectMeasuredContent(context, inspection, error),
+    });
   return {
     ...(evidence === undefined ? {} : { identityEvidence: evidence }),
     assetId,
@@ -433,12 +454,7 @@ export async function inspectEntry(input: {
         ? {}
         : { qualityFallback: true, qualityFallbackReasons }),
       embeddedRejectedStreams: embeddedSubtitles.rejectedStreams,
-      embeddedStreamFactsV2: captureEmbeddedStreamFacts({
-        assetId,
-        checksum,
-        probe,
-        subtitles: embeddedSubtitles.subtitles,
-      }),
+      embeddedStreamFactsV2,
     }),
     previousAssetId: previous?.id ?? null,
     previousChecksum: previous?.checksum ?? null,

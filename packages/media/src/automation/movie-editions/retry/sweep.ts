@@ -26,6 +26,7 @@ import {
   readClosedMovieRetryWorkflow,
 } from "./terminal.ts";
 import { readChoiceRejectedPreparedMovieRetry } from "./choice-revalidation.ts";
+import { prepareMovieCatalogRefresh } from "./catalog-refresh.ts";
 import {
   corroborateMissingMovieTransfer,
   retireMissingMovieTransfer,
@@ -148,6 +149,11 @@ export async function queueTerminalMovieRetryV4(
       selected,
       invocation,
     );
+    const prepared =
+      missing === null
+        ? await prepareMovieCatalogRefresh(context, source, budget)
+        : undefined;
+    execution.assertActive();
     const baseKey = `movie-retry-recover-v4:${source.attempt.id}:${source.operation.id}:${terminal.root.runId}:${terminal.child?.runId ?? "unstarted"}`;
     const choiceRejectedId = await readChoiceRejectedPreparedMovieRetry(
       context.db,
@@ -199,6 +205,7 @@ export async function queueTerminalMovieRetryV4(
         access,
         invocation,
         budget,
+        prepared,
         ...(current.attempt.state === "completed"
           ? { purpose: "completed_ack" as const }
           : {}),
@@ -248,6 +255,7 @@ export async function queueTerminalMovieRetryV4(
           scope: input.scope,
           snapshot: missing,
           budget,
+          access,
         }))
       )
         return;

@@ -407,7 +407,11 @@ export async function sweepMediaWorkflow(input: {
     });
     processed += result.processed;
     cursor = result.nextCursor;
-    if (cursor === null) return { processed };
+    if (cursor === null) {
+      if (input.kind === "due" && patched("media-measure-legacy-playback-v1"))
+        await measureLegacyPlayback();
+      return { processed };
+    }
   }
   return continueAsNew<typeof sweepMediaWorkflow>({
     kind: input.kind,
@@ -416,22 +420,27 @@ export async function sweepMediaWorkflow(input: {
   });
 }
 
-export async function expandMediaRequestWorkflow(input: {
-  operationId: string;
-  requestId: string;
-  requestVersion: number;
-  cursor: string | null;
-}): Promise<void> {
+// The Files worker owns probes and receipts. Each scan advances over protected
+// assets too. Subsequent scheduled runs exclude previously proven versions.
+async function measureLegacyPlayback(): Promise<void> {
+  let afterAssetId: string | null = null;
+  for (let count = 0; count < 32; count++) {
+    const result: { nextAssetId: string | null } =
+      await files.measureLegacyPlaybackV1({ afterAssetId });
+    if (result.nextAssetId === null) return;
+    afterAssetId = result.nextAssetId;
+  }
+}
+
+export async function expandMediaRequestWorkflow(
+  input: Parameters<MediaNetworkActivities["expandMediaRequest"]>[0],
+): Promise<void> {
   let cursor = input.cursor;
   for (let page = 0; page < 20; page++) {
     const result = await network.expandMediaRequest({ ...input, cursor });
     cursor = result.nextCursor;
     if (cursor === null) {
-      await network.finishMediaOperation({
-        operationId: input.operationId,
-        status: "completed",
-        reason: null,
-      });
+      await finish(input.operationId, { status: "completed" });
       return;
     }
   }

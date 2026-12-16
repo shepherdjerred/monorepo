@@ -109,7 +109,10 @@ async function acquireUpgrade(f: Fixture) {
   expect(await publication.promoteMovieFilesV4(input, execution)).toEqual({
     status: "published",
   });
-  expect(budget.take).toBe(3); // 98 actual rows; the same-transaction capture avoids 11 duplicate reads.
+  // Each transaction reuses its queried attempt for birth, current choice and
+  // historical sponsor, plus the birth choice for that sponsor. Both transactions
+  // still revalidate independently. The lookup limit includes one overflow row.
+  expect(budget.take).toBe(101 - 90);
   expect(
     await f.movie.publishMovieToPlexV4(input, testPlexBindingExecution()),
   ).toEqual({ status: "available", reason: null });

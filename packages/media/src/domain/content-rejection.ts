@@ -7,6 +7,12 @@ export function definitiveMeasuredRejection(
   // A verified physical size above the safety ceiling is decisive even if a
   // separate preference cannot be evaluated.
   if (reasons.includes("resolved_size_hard_ceiling_exceeded")) return true;
+  if (
+    audioLanguages.length > 0 &&
+    reasons.includes("resolved_original_audio_missing")
+  )
+    return true;
+  if (reasons.includes("resolved_incompatible_dynamic_range")) return true;
   const measured = new Set([
     "quality_rejected",
     "size_rejected",

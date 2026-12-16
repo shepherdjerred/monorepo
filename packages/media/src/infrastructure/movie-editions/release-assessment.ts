@@ -117,11 +117,13 @@ export function readMovieAssessment(row: AssessmentRow) {
 async function assertCurrent(
   tx: Prisma.TransactionClient,
   value: MovieReleaseAssessment,
+  budget?: PublicationAuthorityReadBudget,
 ) {
-  const current = await movieAssessmentContext(tx, value.scope);
+  const current = await movieAssessmentContext(tx, value.scope, budget);
   const release = await tx.releaseCandidate.findUniqueOrThrow({
     where: { id: value.releaseId },
   });
+  budget?.consume(1);
   if (
     candidateDigest(release) !== value.sourceHash ||
     current.canonicalHash !== value.canonicalHash ||
@@ -135,17 +137,8 @@ async function assertCurrent(
   return { current, release };
 }
 
-/** Caller locks canonical/target, then this provider row. Network preparation precedes this transaction. */
-export async function appendMovieAssessment(
-  tx: Prisma.TransactionClient,
-  input: MovieReleaseAssessment,
-) {
-  const value = MovieReleaseAssessmentSchema.parse(input);
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM "ReleaseCandidate" WHERE id = ${value.releaseId} FOR UPDATE`,
-  );
-  await assertCurrent(tx, value);
-  const lookup = {
+export function movieAssessmentLookup(value: MovieReleaseAssessment) {
+  return {
     releaseId: value.releaseId,
     mediaId: value.scope.mediaId,
     edition: value.scope.edition,
@@ -156,10 +149,25 @@ export async function appendMovieAssessment(
     profileHash: value.profile.hash,
     parserVersion: value.parserVersion,
   };
+}
+
+/** Caller locks canonical/target, then this provider row. Network preparation precedes this transaction. */
+export async function appendMovieAssessment(
+  tx: Prisma.TransactionClient,
+  input: MovieReleaseAssessment,
+  budget?: PublicationAuthorityReadBudget,
+) {
+  const value = MovieReleaseAssessmentSchema.parse(input);
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM "ReleaseCandidate" WHERE id = ${value.releaseId} FOR UPDATE`,
+  );
+  await assertCurrent(tx, value, budget);
+  const lookup = movieAssessmentLookup(value);
   // Reuse the first literal observation even when a request-only media version has advanced.
   const previous = await tx.movieReleaseAssessment.findUnique({
     where: { lookup },
   });
+  budget?.consume(1);
   if (previous !== null) return readMovieAssessment(previous);
   const raw = canonicalJson(z.json().parse(value));
   if (Buffer.byteLength(raw, "utf8") > 131_072)

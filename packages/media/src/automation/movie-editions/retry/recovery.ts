@@ -33,6 +33,7 @@ import {
   resumeMovieAttempt,
   captureMovieRetryRenewalFreshness,
 } from "./resume.ts";
+import { prepareMovieCatalogRefresh } from "./catalog-refresh.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "#automation/movie-editions/requester-access.ts";
 import {
@@ -150,6 +151,11 @@ export async function reconcileMovieRetryV4(
       assertRetryCapture(source, input.capture);
     }
     const torrent = await movieRetryTorrentV1(context, source);
+    const prepared = await prepareMovieCatalogRefresh(
+      context,
+      source,
+      invocation.budget,
+    );
     const access = requireMovieChoiceAccess(
       (await networkMovieAccess(context, [input.command.mediaId])) ?? {},
     );
@@ -187,6 +193,7 @@ export async function reconcileMovieRetryV4(
         access,
         invocation,
         budget: invocation.budget,
+        prepared,
       });
       const freshness = await captureMovieRetryRenewalFreshness(tx, context, {
         mediaId: input.command.mediaId,

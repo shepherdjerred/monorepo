@@ -1,11 +1,15 @@
 import { z } from "zod";
-import { hasPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import {
   allHouseholdInterestsReleased,
   type RequesterWatchContext,
 } from "./requester-watch.ts";
-import { eligibleRequester, isReadiness } from "./readiness.ts";
+import {
+  ItemSchema,
+  eligibleRequester,
+  isReadiness,
+  publishedItemCurrent,
+} from "./readiness.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { CredentialCipher } from "#application/security.ts";
@@ -14,11 +18,6 @@ import {
   OwnerHealthSchema,
   ownerHealthDescriptions,
 } from "#shared/notification-authority.ts";
-import { subtitleAccepted } from "#domain/subtitle-quality.ts";
-import {
-  currentSubtitleWork,
-  subtitleTargetsReady,
-} from "#automation/subtitles/authority.ts";
 import { messageBindingCurrent } from "./binding-current.ts";
 import { assertBoundMediaCohort } from "#automation/retention/binding.ts";
 import { assertRetentionPlexProjection } from "#infrastructure/plex-binding/retention.ts";
@@ -43,16 +42,6 @@ import { retentionWarningText } from "./copy.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { interventionCurrent } from "./intervention-policy.ts";
 
-export const ItemSchema = z.object({
-  mediaId: z.string(),
-  generation: z.number().int(),
-  assetId: z.string().optional(),
-  assetVersion: z.number().int().optional(),
-  assetChecksum: z.string().optional(),
-  subtitleId: z.string().optional(),
-  language: z.string().optional(),
-  decisionId: z.string().optional(),
-});
 export const BatchSchema = z.object({
   items: z.array(ItemSchema).max(1000),
   ownerOnly: z.boolean(),
@@ -220,22 +209,23 @@ async function eligibleTitles(
       item,
       delivery.recoveryEpoch,
     );
+    if (media === null) continue;
+    const subtitleLanguages = await eligibleRequester(tx, {
+      ownerOnly: batch.ownerOnly,
+      userId: delivery.userId,
+      mediaId: item.mediaId,
+      mediaKind: media.kind,
+      eventKind: delivery.event.kind,
+      item,
+      movieAccess: input.movieAccess,
+      captureFreshness: input.captureFreshness,
+    });
+    if (subtitleLanguages === null) continue;
     if (
-      media === null ||
-      !(await eligibleRequester(tx, {
-        ownerOnly: batch.ownerOnly,
-        userId: delivery.userId,
-        mediaId: item.mediaId,
-        mediaKind: media.kind,
-        eventKind: delivery.event.kind,
-        item,
-        movieAccess: input.movieAccess,
-        captureFreshness: input.captureFreshness,
-      })) ||
       !(await itemCurrent(
         tx,
         delivery.event.kind,
-        item,
+        { ...item, subtitleLanguages },
         delivery.recoveryEpoch,
       ))
     )
@@ -312,7 +302,7 @@ async function sharedMessage(
 async function itemCurrent(
   tx: Prisma.TransactionClient,
   kind: string,
-  item: z.infer<typeof ItemSchema>,
+  item: z.infer<typeof ItemSchema> & { subtitleLanguages?: readonly string[] },
   epoch: number,
 ): Promise<boolean> {
   if (["media_available", "media_upgraded", "subtitles_ready"].includes(kind)) {
@@ -325,62 +315,6 @@ async function itemCurrent(
     return (
       decision?.edition === "default" &&
       decision.state === (kind === "files_purged" ? "purged" : "quarantined")
-    );
-  }
-  return true;
-}
-
-async function publishedItemCurrent(
-  tx: Prisma.TransactionClient,
-  kind: string,
-  item: z.infer<typeof ItemSchema>,
-  epoch: number,
-): Promise<boolean> {
-  if (
-    await hasPendingSeriesPackPublicationV1(tx, {
-      mediaIds: [item.mediaId],
-    })
-  )
-    return false;
-  if (
-    item.assetId === undefined ||
-    item.assetVersion === undefined ||
-    item.assetChecksum === undefined
-  )
-    return false;
-  const coverage = await tx.assetCoverage.findUnique({
-    where: {
-      assetId_mediaId: { assetId: item.assetId, mediaId: item.mediaId },
-    },
-    include: { asset: true, media: true },
-  });
-  if (
-    coverage?.current !== true ||
-    coverage.edition !== "default" ||
-    coverage.asset.edition !== "default" ||
-    coverage.media.availability !== "available" ||
-    coverage.asset.state !== "published" ||
-    coverage.asset.ownershipEpoch !== epoch ||
-    coverage.asset.plexPublishedAt === null ||
-    coverage.asset.version !== item.assetVersion ||
-    coverage.asset.checksum !== item.assetChecksum
-  )
-    return false;
-  if (kind === "subtitles_ready") {
-    const work = await currentSubtitleWork(tx, coverage.asset.id, epoch);
-    if (!subtitleTargetsReady(work, epoch)) return false;
-    const subtitle = await tx.subtitleAsset.findUnique({
-      where: { id: item.subtitleId ?? "" },
-    });
-    return (
-      subtitle !== null &&
-      item.language !== undefined &&
-      subtitleAccepted({
-        subtitle,
-        asset: coverage.asset,
-        epoch,
-        target: { language: item.language },
-      })
     );
   }
   return true;

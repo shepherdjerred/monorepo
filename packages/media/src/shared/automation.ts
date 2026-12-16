@@ -234,6 +234,10 @@ export type MediaNetworkActivities = PlexBindingActivities & {
 };
 
 export type MediaFileActivities = {
+  measureLegacyPlaybackV1: (input: { afterAssetId: string | null }) => Promise<{
+    status: "measured" | "empty" | "protected";
+    nextAssetId: string | null;
+  }>;
   exposeMediaUpgradeV1: (
     input: MediaUpgradeBatchV1,
   ) => Promise<MediaUpgradeBatchResultV1<"exposed">>;

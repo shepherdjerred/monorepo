@@ -12,6 +12,9 @@ import { storeMovieCandidateV4 } from "./candidates.ts";
 import { reserveMovieCandidateV4 } from "./reservation.ts";
 import { submitMovieTorrentV4, validMovieAttemptV4 } from "./submission.ts";
 import { observeMovieAcquisitionV4 } from "./observation.ts";
+import { heldTransferHashes } from "#automation/transfer-recovery/reservation.ts";
+import { settleRedundantTransfer } from "#automation/transfer-recovery/settle.ts";
+import { randomBytes } from "node:crypto";
 import { reconcileUnconfirmedSubmission } from "#automation/acquisition-management/recovery.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { grantTestManagedStorage } from "#testing/managed-storage.ts";
@@ -25,6 +28,16 @@ import {
 const h = automationTestHarness();
 afterEach(() => vi.restoreAllMocks());
 
+function stopTransfer(body: unknown, previous: Record<string, unknown>[]) {
+  if (!(body instanceof URLSearchParams))
+    throw new TypeError("Missing stop body");
+  const hash = body.get("hashes");
+  const prior = previous.find((item) => item["hash"] === hash);
+  if (prior === undefined) throw new Error("Stopped the wrong transfer");
+  prior["state"] = "stoppedDL";
+  return new Response("");
+}
+
 function qbitWire() {
   const state: {
     adds: number;
@@ -33,6 +46,7 @@ function qbitWire() {
     visible: boolean;
     loseReply: boolean;
     torrent: Record<string, unknown> | null;
+    previous: Record<string, unknown>[];
     beforeInfo: (index: number) => Promise<void>;
     beforeAdd: () => Promise<void>;
   } = {
@@ -42,6 +56,7 @@ function qbitWire() {
     visible: true,
     loseReply: false,
     torrent: null,
+    previous: [],
     beforeInfo: (_index: number) => Promise.resolve(),
     beforeAdd: () => Promise.resolve(),
   };
@@ -51,12 +66,18 @@ function qbitWire() {
       return new Response("Ok.", {
         headers: { "Set-Cookie": "SID=fixture; HttpOnly" },
       });
+    if (url.pathname.endsWith("/transfer/info"))
+      return Response.json({ connection_status: "connected" });
     if (url.pathname.endsWith("/torrents/info")) {
       await state.beforeInfo(++state.lookups);
       return Response.json(
-        state.torrent === null || !state.visible ? [] : [state.torrent],
+        state.torrent === null || !state.visible
+          ? []
+          : [state.torrent, ...state.previous],
       );
     }
+    if (url.pathname.endsWith("/torrents/stop"))
+      return stopTransfer(init.body, state.previous);
     if (url.pathname.endsWith("/torrents/files"))
       return Response.json([
         {
@@ -84,6 +105,7 @@ function qbitWire() {
         shareLimitAction: "Stop",
       });
       await state.beforeAdd();
+      state.previous.push(...[state.torrent].filter((item) => item !== null));
       state.torrent = {
         hash,
         infohash_v1: hash,
@@ -818,6 +840,132 @@ test("the original writer lease expiry is rechecked immediately before qBit muta
     }),
   ).toEqual(lease);
 });
+
+test.each(["resumed", "replaced", "private"])(
+  "a stalled movie keeps sole authority until a valid replacement is selected (%s)",
+  async (outcome) => {
+    const f = await fixture();
+    let at = Date.now();
+    const context = { ...f.context, now: () => new Date(at) };
+    await submitMovieTorrentV4(context, f.input);
+    const original = f.wire.state.torrent;
+    if (original === null) throw new Error("Missing submitted transfer");
+    original["state"] = "stalledDL";
+    for (let minute = 0; minute <= 11; minute++) {
+      expect(await observeMovieAcquisitionV4(context, f.input)).toMatchObject({
+        status: "downloading",
+      });
+      at += 60_000;
+    }
+    const where = { attemptId: f.attempt.id };
+    const { searchOperationId } = await f.db.transferRecovery.findUniqueOrThrow(
+      { where },
+    );
+    if (searchOperationId === null)
+      throw new Error("Stall never triggered discovery");
+    const operation = await f.db.operation.findUniqueOrThrow({
+      where: { id: searchOperationId },
+    });
+    expect(operation).toMatchObject({
+      kind: "reconcile_movie_edition_v4",
+      payload: { scope: f.input.scope },
+    });
+    expect(
+      await f.db.operation.count({
+        where: {
+          idempotencyKey: { startsWith: `transfer-recovery:${f.attempt.id}:` },
+        },
+      }),
+    ).toBe(1);
+    expect(await f.db.acquisitionReservation.count({ where })).toBe(1);
+    expect(await heldTransferHashes(f.db, f.input.scope)).toContain(
+      f.source.infoHash,
+    );
+    const infoHash = randomBytes(20).toString("hex");
+    const candidate = await retainedMovieCandidate(context, {
+      ...f,
+      source: {
+        ...f.source,
+        infoHash,
+        download: { value: `magnet:?xt=urn:btih:${infoHash}` },
+      },
+    });
+    const selected = await storeMovieCandidateV4(
+      context,
+      f.input.scope,
+      candidate.source,
+    );
+    if (selected === null)
+      throw new Error("Replacement listing was unavailable");
+    if (outcome === "resumed") {
+      original["progress"] = 0.1;
+      await observeMovieAcquisitionV4(context, f.input);
+    }
+    const reservation = await f.db.acquisitionReservation.findFirstOrThrow({
+      where,
+    });
+    const successor = await reserveMovieCandidateV4(
+      context,
+      {
+        schemaVersion: 4,
+        operationId: searchOperationId,
+        scope: f.input.scope,
+        mediaId: f.media.id,
+        generation: reservation.generation,
+      },
+      selected,
+      0,
+    );
+    if (outcome === "resumed") {
+      expect(successor).toBeNull();
+      expect(await f.db.acquisitionReservation.count({ where })).toBe(1);
+      return;
+    }
+    expect(successor).not.toBeNull();
+    expect(
+      await f.db.transferRecovery.findUniqueOrThrow({ where }),
+    ).toMatchObject({ successorId: successor });
+    expect(await f.db.acquisitionReservation.count({ where })).toBe(0);
+    expect(await observeMovieAcquisitionV4(context, f.input)).toMatchObject({
+      status: "obsolete",
+    });
+    expect(f.wire.state.adds).toBe(1);
+    if (successor === null) throw new Error("Missing replacement");
+    if (outcome === "private")
+      await f.db.torrent.update({
+        where: { infoHash: f.source.infoHash },
+        data: {
+          seedingPolicy: { kind: "privatehd", verified: true, ratio: 1 },
+        },
+      });
+    const next = {
+      ...f.input,
+      operationId: searchOperationId,
+      attemptId: successor,
+    };
+    expect(await submitMovieTorrentV4(context, next)).toMatchObject({
+      status: "submitted",
+    });
+    await observeMovieAcquisitionV4(context, next);
+    await settleRedundantTransfer(context, 0);
+    expect(original["state"]).toBe("stalledDL");
+    if (f.wire.state.torrent === null) throw new Error("Missing successor");
+    f.wire.state.torrent["progress"] = 0.1;
+    at += 60_000;
+    await observeMovieAcquisitionV4(context, next);
+    await settleRedundantTransfer(context, 0);
+    await settleRedundantTransfer(context, 0);
+    expect(original["state"]).toBe(
+      outcome === "private" ? "stalledDL" : "stoppedDL",
+    );
+    expect(
+      f.wire.state.calls.filter((call) => call.endsWith("/stop")),
+    ).toHaveLength(outcome === "private" ? 0 : 1);
+    expect(f.wire.state.calls.some((call) => call.endsWith("/delete"))).toBe(
+      false,
+    );
+  },
+);
 
 test("observation validates original ownership and scope before recording complete torrent members", async () => {
   const f = await fixture();

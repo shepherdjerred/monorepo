@@ -86,12 +86,12 @@ function idOf(subject: TelevisionSubject): string {
 }
 
 describe("the sheet as it opens", () => {
-  it("a member's request is just for now, in English, for themselves", () => {
+  it("a member's request starts without extra subtitle requirements", () => {
     expect(initialValues(film, member)).toEqual({
       requesterUserId: member.id,
       version: "default",
       keeping: "temporary",
-      languages: ["en"],
+      languages: [],
       scope: "series",
       seasons: [],
       future: false,
@@ -102,6 +102,7 @@ describe("the sheet as it opens", () => {
 
   it("the owner has to say how long to keep the title", () => {
     const values = initialValues(film, owner);
+    expect(values.languages).toEqual([]);
     expect(values.keeping).toBe("");
     expect(validationMessage(film, values)).toBe("Choose how long to keep it.");
     expect(validationMessage(film, { ...values, keeping: "keep" })).toBeNull();
@@ -194,10 +195,9 @@ describe("a series, season or episode request", () => {
 
   it("asks for no subtitles when none are chosen, and for each once", () => {
     const values = initialValues(season, member);
-    expect(
-      televisionCommand({ ...values, languages: [] }, member, "part")
-        .subtitleLanguages,
-    ).toEqual([]);
+    expect(televisionCommand(values, member, "part").subtitleLanguages).toEqual(
+      [],
+    );
     expect(
       televisionCommand(
         { ...values, languages: ["en", "fr", "en"] },

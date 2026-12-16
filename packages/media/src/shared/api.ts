@@ -7,7 +7,10 @@ import {
 } from "./subtitle-policy.ts";
 import { OwnerHealthReasonSchema } from "./notification-authority.ts";
 import { ResolvedProfileSchema } from "#domain/resolved-contract.ts";
-import { ManagedGuideSchema } from "./quality-guide/contract.ts";
+import {
+  ManagedGuideSchema,
+  ProgressiveRankSchema,
+} from "./quality-guide/contract.ts";
 import { ResolvedEvidenceProtocolSchema } from "#domain/resolved-evidence.ts";
 import { ArtworkSchema } from "./artwork/contract.ts";
 import { MediaReferenceSchema } from "./household/media-reference.ts";
@@ -344,6 +347,7 @@ export const PublicReleaseEvaluationSchema = z.object({
   qualityRank: z.number().int(),
   score: z.number(),
   fallbackDistanceBytes: z.int().nonnegative().optional(),
+  progressive: ProgressiveRankSchema.optional(),
   reasons: z.array(
     z.union([
       z.string().regex(/^resolved_[a-z0-9_.:-]{1,150}$/u),

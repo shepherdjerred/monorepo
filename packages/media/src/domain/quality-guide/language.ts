@@ -51,6 +51,26 @@ export function originalAudioPresence(
   return tracks.includes(language) ? "present" : "missing";
 }
 
+/** A listing may be uncertain. Only measured dialogue and full, verified captions
+ * establish a playback path. A second usable track can satisfy the same request. */
+export function householdPlayback(input: {
+  originalLanguage: string | null;
+  audioLanguages: readonly string[] | null;
+  fullEnglishSubtitles: boolean;
+}): "original" | "dub" | "needs_subtitles" | "missing" | "unknown" {
+  const original = canonicalLanguage(input.originalLanguage ?? "");
+  const presence = originalAudioPresence(original, input.audioLanguages);
+  if (presence === "unknown") return "unknown";
+  if (
+    presence === "present" &&
+    (original === "en" || input.fullEnglishSubtitles)
+  )
+    return "original";
+  if (originalAudioPresence("en", input.audioLanguages) === "present")
+    return "dub";
+  return presence === "present" ? "needs_subtitles" : "missing";
+}
+
 export function originalLanguageForMedia(media: {
   originalLanguage: string | null;
   parent?: {

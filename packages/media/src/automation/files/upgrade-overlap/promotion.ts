@@ -1,4 +1,7 @@
 import path from "node:path";
+import { requireReplacementTracks } from "#automation/files/quality-guide/replacement.ts";
+import { storedMeasuredRelease } from "#automation/files/quality-guide/guard.ts";
+import { planEmbeddedStreamFacts } from "#automation/files/subtitle-lifecycle/embedded-facts.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import type { MediaUpgradeAttemptV1 } from "#shared/acquisition/upgrade-overlap.ts";
 import { safePath } from "#filesystem/operations-io.ts";
@@ -38,6 +41,14 @@ export async function requireUpgradeOverlapProof(
   },
 ) {
   if (!hasUpgradeOverlap(plan)) return;
+  for (const entry of plan) {
+    if (entry.previousAssetId === null) continue;
+    await requireReplacementTracks(tx, {
+      measured: storedMeasuredRelease(entry.properties),
+      edition: attempt.edition,
+      streams: planEmbeddedStreamFacts(entry)?.streams ?? [],
+    });
+  }
   const {
     input,
     context,

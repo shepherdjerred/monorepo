@@ -13,7 +13,10 @@ import {
   MovieEditionScopeSchema,
   type MovieEditionScope,
 } from "#shared/movie-editions/registry.ts";
-import { readMovieAssessment } from "#infrastructure/movie-editions/release-assessment.ts";
+import {
+  readMovieAssessment,
+  type movieAssessmentContext,
+} from "#infrastructure/movie-editions/release-assessment.ts";
 import {
   readMovieAttemptSponsorRowsV4,
   movieAttemptQueriedInTransactionV4,
@@ -21,14 +24,10 @@ import {
 } from "#infrastructure/movie-editions/attempt-sponsor.ts";
 import { assertSponsorAuthority } from "#infrastructure/acquisition-identity/sponsor.ts";
 import {
-  buildCanonicalIdentity,
-  canonicalSemantics,
   candidateDigest,
   identityHash,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { assertAutomaticIdentity } from "#infrastructure/acquisition-identity/automatic.ts";
-import { sourceIdentityProof } from "#infrastructure/acquisition-identity/evaluation.ts";
-import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
+import { assertRetainedMovieCatalog } from "./catalog-revalidation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { assertMovieChoiceV4 } from "./authority.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -143,12 +142,13 @@ export async function assertMovieAttemptIdentityV4(
   attempt: AcquisitionAttempt,
   scope: MovieEditionScope,
   authority: {
+    current: Awaited<ReturnType<typeof movieAssessmentContext>>;
     access: MovieChoiceAccess;
     invocation?: MovieManagementInvocation;
     queriedAttempt?: QueriedMovieAttemptV4;
   },
 ) {
-  const { access, invocation } = authority;
+  const { access, invocation, current } = authority;
   const { birthChoice, ...captured } = await readMovieAttemptIdentityRowsV4(
     tx,
     attempt,
@@ -193,59 +193,14 @@ export async function assertMovieAttemptIdentityV4(
       ...(invocation === undefined ? {} : { budget: invocation.budget }),
       ...historicalSponsorReads(authority.queriedAttempt, birthChoice),
     });
-  const current = await buildCanonicalIdentity(tx, [scope.mediaId]);
-  if (
-    identityHash(canonicalSemantics(current)) !==
-    identityHash(canonicalSemantics(identity.canonical))
-  )
-    throw new MediaError(
-      "identity_mapping_changed",
-      "Movie acquisition canonical mapping changed",
-      409,
-    );
-  const cut = await assertMovieCutV2(tx, {
-    scope,
-    releaseId: attempt.releaseId,
-    predecessorAssetIds: [],
-    phase: "candidate",
-    members: [],
-    ...(invocation === undefined ? {} : { budget: invocation.budget }),
-  });
-  if (identityHash(cut.candidate) !== identityHash(captured.assessment.cut))
-    throw new MediaError(
-      "movie_assessment_changed",
-      "Movie acquisition cut evidence changed",
-      409,
-    );
-  const root = await tx.mediaItem.findUniqueOrThrow({
-    where: { id: scope.mediaId },
-  });
-  const proof = sourceIdentityProof(root, captured.release);
-  if (
-    identity.proof.kind !== "automatic" ||
-    identityHash(proof) !==
-      identityHash({
-        basis: identity.proof.basis,
-        references: identity.proof.references,
-      })
-  )
-    throw new MediaError(
-      "identity_mapping_changed",
-      "Movie acquisition proof no longer matches its source",
-      409,
-    );
-  await assertAutomaticIdentity(
-    tx,
-    {
-      ...captured.release,
-      attributes: captured.assessment.attributes,
-      mediaIds: [scope.mediaId],
-    },
+  const catalogRefreshed = await assertRetainedMovieCatalog(tx, {
+    attempt,
+    recorded: captured,
     current,
-    captured.assessment.cut,
-  );
+    budget: invocation?.budget,
+  });
   freshness.assertActive();
-  return { ...captured, freshness };
+  return { ...captured, freshness, catalogRefreshed };
 }
 
 function historicalSponsorReads(

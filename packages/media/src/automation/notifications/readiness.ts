@@ -1,8 +1,107 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { z } from "zod";
+import { managedRequestPlayback } from "#infrastructure/quality-guide/request-playback.ts";
+import { originalLanguageForMedia } from "#domain/quality-guide/language.ts";
+import { hasPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
+import {
+  subtitleAccepted,
+  type SubtitleVideo,
+} from "#domain/subtitle-quality.ts";
+import {
+  currentSubtitleWork,
+  subtitleTargetsReady,
+} from "#automation/subtitles/authority.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
 import { requestFulfillment } from "#automation/editions/fulfillment.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
+
+export const ItemSchema = z.object({
+  mediaId: z.string(),
+  generation: z.number().int(),
+  assetId: z.string().optional(),
+  assetVersion: z.number().int().optional(),
+  assetChecksum: z.string().optional(),
+  subtitleId: z.string().optional(),
+  language: z.string().optional(),
+  decisionId: z.string().optional(),
+});
+
+export async function publishedItemCurrent(
+  tx: Prisma.TransactionClient,
+  kind: string,
+  item: z.infer<typeof ItemSchema> & { subtitleLanguages?: readonly string[] },
+  epoch: number,
+): Promise<boolean> {
+  if (
+    await hasPendingSeriesPackPublicationV1(tx, {
+      mediaIds: [item.mediaId],
+    })
+  )
+    return false;
+  if (
+    item.assetId === undefined ||
+    item.assetVersion === undefined ||
+    item.assetChecksum === undefined
+  )
+    return false;
+  const coverage = await tx.assetCoverage.findUnique({
+    where: {
+      assetId_mediaId: { assetId: item.assetId, mediaId: item.mediaId },
+    },
+    include: {
+      asset: { include: { subtitles: true } },
+      target: { select: { profile: { select: { rules: true } } } },
+      media: { include: { parent: { include: { parent: true } } } },
+    },
+  });
+  if (
+    coverage?.current !== true ||
+    coverage.edition !== "default" ||
+    coverage.asset.edition !== "default" ||
+    coverage.media.availability !== "available" ||
+    coverage.asset.state !== "published" ||
+    coverage.asset.ownershipEpoch !== epoch ||
+    coverage.asset.plexPublishedAt === null ||
+    coverage.asset.version !== item.assetVersion ||
+    coverage.asset.checksum !== item.assetChecksum
+  )
+    return false;
+  const playback = await managedRequestPlayback(tx, coverage.target.profile, {
+    asset: coverage.asset,
+    epoch,
+    subtitleLanguages: item.subtitleLanguages ?? [],
+    originalLanguage: originalLanguageForMedia(coverage.media),
+  });
+  if (playback?.ready === false) return false;
+  return (
+    kind !== "subtitles_ready" ||
+    subtitleCurrent(tx, item, epoch, coverage.asset)
+  );
+}
+
+async function subtitleCurrent(
+  tx: Prisma.TransactionClient,
+  item: z.infer<typeof ItemSchema>,
+  epoch: number,
+  asset: SubtitleVideo,
+) {
+  const work = await currentSubtitleWork(tx, asset.id, epoch);
+  if (!subtitleTargetsReady(work, epoch)) return false;
+  const subtitle = await tx.subtitleAsset.findUnique({
+    where: { id: item.subtitleId ?? "" },
+  });
+  return (
+    subtitle !== null &&
+    item.language !== undefined &&
+    subtitleAccepted({
+      subtitle,
+      asset,
+      epoch,
+      target: { language: item.language },
+    })
+  );
+}
 
 export function isReadiness(kind: string) {
   return ["media_available", "media_upgraded", "subtitles_ready"].includes(
@@ -27,7 +126,7 @@ export async function eligibleRequester(
     captureFreshness: ((guard: MovieChoiceFreshness) => void) | undefined;
   },
 ) {
-  if (input.ownerOnly && !isReadiness(input.eventKind)) return true;
+  if (input.ownerOnly && !isReadiness(input.eventKind)) return [];
   const claim = await tx.mediaRequest.findFirst({
     where: {
       userId: input.userId,
@@ -42,8 +141,8 @@ export async function eligibleRequester(
       input.eventKind !== "subtitles_ready" &&
       !claim.subtitleLanguages.includes(input.item.language))
   )
-    return false;
-  if (!isReadiness(input.eventKind)) return true;
+    return null;
+  if (!isReadiness(input.eventKind)) return claim.subtitleLanguages;
   const fulfillment = await requestFulfillment(tx, {
     kind: input.mediaKind,
     requestId: claim.id,
@@ -59,8 +158,8 @@ export async function eligibleRequester(
       ? {}
       : { captureFreshness: input.captureFreshness }),
   });
-  return (
-    fulfillment.status === "not_applicable" ||
+  return fulfillment.status === "not_applicable" ||
     fulfillment.status === "fulfilled"
-  );
+    ? claim.subtitleLanguages
+    : null;
 }

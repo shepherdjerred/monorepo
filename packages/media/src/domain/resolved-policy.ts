@@ -9,6 +9,7 @@ import {
   progressiveFallbackDistance,
   progressiveSizeCeiling,
   progressivePictureRank,
+  progressiveRanking,
   progressiveUpgrade,
   compareHistoricalHandoffPredecessor,
   compareLegacyMeasuredPredecessor,
@@ -50,6 +51,22 @@ function coverageReasons(
       ? ["incomplete_coverage"]
       : [];
 }
+function videoReasons(release: ReleaseAttributes, camera: boolean) {
+  if (release.videoCompatibility !== "compatible")
+    return [
+      release.videoCompatibility === "incompatible"
+        ? "incompatible_dynamic_range"
+        : "video_compatibility_unknown",
+    ];
+  if (
+    camera &&
+    (!/^(?:CAM|TELESYNC)-(?:480|576|720|1080|2160)p$/u.test(release.quality) ||
+      !["H264", "HEVC", "AV1"].includes(release.codec))
+  )
+    return ["camera_video_unverified"];
+  return [];
+}
+
 export function evaluateResolvedPolicy(
   release: ReleaseAttributes,
   profile: QualityProfile,
@@ -76,19 +93,16 @@ export function evaluateResolvedPolicy(
   const hardCeiling = progressive
     ? progressiveSizeCeiling(profile, fileCount)
     : null;
+  const ranking = progressive
+    ? progressiveRanking(profile, evidence.release)
+    : undefined;
   const reasons = [
     ...evidence.protectedReasons,
     ...coverageReasons(release, mediaIds),
     ...result.reasons,
-    ...(phase === "listing" ||
-    profile.resolved.householdPolicy === undefined ||
-    release.videoCompatibility === "compatible"
-      ? []
-      : [
-          release.videoCompatibility === "incompatible"
-            ? "incompatible_dynamic_range"
-            : "video_compatibility_unknown",
-        ]),
+    ...(phase === "measured" && profile.resolved.householdPolicy !== undefined
+      ? videoReasons(release, ranking?.pictureRank === 0)
+      : []),
     ...(hardCeiling !== null && release.sizeBytes > hardCeiling
       ? ["size_hard_ceiling_exceeded"]
       : []),
@@ -114,6 +128,7 @@ export function evaluateResolvedPolicy(
         : (progressivePictureRank(profile, evidence.release.qualityId) ??
           result.qualityRank),
     ...(distance === undefined ? {} : { fallbackDistanceBytes: distance }),
+    ...(ranking === undefined ? {} : { progressive: ranking }),
   };
 }
 export function chooseResolvedPolicy(input: {
@@ -195,6 +210,7 @@ export function chooseResolvedPolicy(input: {
       current === null ? [candidate] : [candidate, current],
     ),
     phase: input.phase,
+    progressive: isProgressiveQualityProfile(input.profile),
   });
   return { upgrade: decision.upgrade, reason: decision.reason, evaluation };
 }

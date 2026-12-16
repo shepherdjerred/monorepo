@@ -10,7 +10,8 @@ import { readMovieChoice } from "#infrastructure/movie-editions/authority.ts";
 import { readLibraryMovieManagement } from "#infrastructure/movie-editions/management/authority.ts";
 import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
 import { movieAssessmentContext } from "#infrastructure/movie-editions/release-assessment.ts";
-import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
+import type { MovieReleaseAssessment } from "#shared/movie-editions/release-assessment.ts";
+import { assertRetainedMovieCatalog } from "#infrastructure/movie-editions/lifecycle/catalog-revalidation.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { evaluateRelease } from "#domain/quality.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -34,6 +35,7 @@ export async function movieRetryAuthorityV4(
     invocation?: MovieManagementInvocation;
     budget: PublicationAuthorityReadBudget;
     purpose?: "completed_ack";
+    prepared?: MovieReleaseAssessment | undefined;
   },
 ) {
   const { source, scope, budget } = input;
@@ -56,28 +58,11 @@ export async function movieRetryAuthorityV4(
     target.automationEpoch !== source.attempt.recoveryEpoch ||
     !retryReservationMatches(reservation, source, input.purpose) ||
     identityHash(current.profile) !==
-      identityHash(source.recorded.assessment.profile) ||
-    current.canonicalHash !== source.recorded.assessment.canonicalHash
+      identityHash(source.recorded.assessment.profile)
   )
     throw new MediaError(
       "movie_retry_authority_changed",
       "Original movie acquisition choice, profile or scope changed",
-      409,
-    );
-  const cut = await assertMovieCutV2(tx, {
-    scope,
-    releaseId: source.attempt.releaseId,
-    predecessorAssetIds: [],
-    phase: "candidate",
-    members: [],
-    budget,
-  });
-  if (
-    identityHash(cut.candidate) !== identityHash(source.recorded.assessment.cut)
-  )
-    throw new MediaError(
-      "movie_retry_authority_changed",
-      "Original movie cut evidence changed",
       409,
     );
   const candidate = {
@@ -103,7 +88,16 @@ export async function movieRetryAuthorityV4(
       "Original movie release no longer satisfies its captured profile",
       409,
     );
-  return retryConsent(tx, input);
+  const freshness = await retryConsent(tx, input);
+  await assertRetainedMovieCatalog(tx, {
+    attempt: source.attempt,
+    recorded: source.recorded,
+    current,
+    budget,
+    prepared: input.prepared,
+  });
+  freshness.assertActive();
+  return freshness;
 }
 
 function retryReservationMatches(

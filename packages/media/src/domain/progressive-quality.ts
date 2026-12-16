@@ -4,6 +4,11 @@ import type { ResolvedRelease, SourceQuality } from "./resolved-contract.ts";
 import type { ResolvedEvidence } from "./resolved-evidence.ts";
 import type { ReleaseEvaluation } from "./release-evaluation.ts";
 import { bytesPerMinute } from "./resolved-quality.ts";
+import {
+  qualityDefinitions,
+  cameraSource,
+} from "./quality-guide/fallback-qualities.ts";
+import { householdPlayback } from "./quality-guide/language.ts";
 
 const MOVIE_MAX_BYTES = 100_000_000_000;
 const EPISODE_MAX_BYTES = 20_000_000_000;
@@ -20,7 +25,8 @@ const SOFT_REASONS = new Set([
 export function isProgressiveQualityProfile(
   profile: Pick<QualityProfile, "managedGuide">,
 ) {
-  return profile.managedGuide?.variant !== undefined;
+  // The first living-room snapshots predate selectable variants and use TRaSH.
+  return profile.managedGuide?.preset === "living-room-v1";
 }
 
 export function progressiveSizeCeiling(
@@ -36,17 +42,36 @@ export function progressivePictureRank(
   profile: QualityProfile,
   qualityId: number,
 ) {
-  const quality = profile.resolved?.qualityDefinitions.find(
+  if (profile.resolved === undefined) return null;
+  const quality = qualityDefinitions(profile.resolved).find(
     (item) => item.quality.id === qualityId,
   )?.quality;
   return quality === undefined ? null : pictureRank(quality);
 }
 
 function pictureRank(quality: SourceQuality) {
+  if (cameraSource(quality)) return 0;
   const remux = quality.modifier === "remux" || quality.source === "blurayRaw";
   return (
     quality.resolution * 10 + (remux ? 2 : quality.source === "bluray" ? 1 : 0)
   );
+}
+
+/** Keep guide-specific source ordering inside a resolution. A Standard 1080p
+ * profile caps the preferred resolution while still allowing a larger fallback. */
+export function progressiveRanking(
+  profile: QualityProfile,
+  release: ResolvedRelease,
+) {
+  const rank = progressivePictureRank(profile, release.qualityId);
+  if (rank === null) return;
+  const ceiling =
+    profile.managedGuide?.variant === "standard-1080p" ? 1080 : 2160;
+  const audio = householdPlayback({ ...release, fullEnglishSubtitles: true });
+  return {
+    pictureRank: Math.min(ceiling, Math.floor(rank / 10)),
+    audioRank: audio === "original" ? 2 : audio === "dub" ? 1 : 0,
+  };
 }
 
 const LEGACY_MEASURED_SOURCES: Readonly<Record<string, string>> = {
@@ -152,6 +177,8 @@ export function progressiveUpgrade(
     return "current_evidence_unknown";
   const picture = nextRank - currentRank;
   if (picture < 0) return "quality_downgrade";
+  const audio = audioChange(next.evaluation, current.evaluation);
+  if (audio !== null) return audio;
   const before = current.evaluation.fallbackDistanceBytes;
   const after = next.evaluation.fallbackDistanceBytes;
   if (
@@ -164,9 +191,23 @@ export function progressiveUpgrade(
     return picture > 0 || next.evaluation.score >= current.evaluation.score
       ? "fallback_upgrade"
       : "no_fallback_improvement";
-  return picture > 0 && after <= before
-    ? "fallback_upgrade"
-    : "no_fallback_improvement";
+  return picture > 0 ? "fallback_upgrade" : "no_fallback_improvement";
+}
+
+function audioChange(next: ReleaseEvaluation, current: ReleaseEvaluation) {
+  if (!current.accepted) return null;
+  const previousAudio = current.progressive?.audioRank;
+  const candidateAudio = next.progressive?.audioRank;
+  // Unknown titles can still be probed. A known dub cannot displace the
+  // preferred original, and a same-picture original can improve a dub.
+  if (previousAudio === 2 && candidateAudio === 1) return "audio_downgrade";
+  if (
+    previousAudio === 1 &&
+    candidateAudio === 2 &&
+    next.fallbackDistanceBytes === undefined
+  )
+    return "fallback_upgrade";
+  return null;
 }
 
 /** A fallback may relax only a known quality preference. */

@@ -126,6 +126,8 @@ export function managedSeriesWire(
       ),
   };
   const qbittorrent = createFixtureQbittorrentClient(async (url, init) => {
+    if (url.pathname.endsWith("/transfer/info"))
+      return Response.json({ connection_status: "connected" });
     if (url.pathname.endsWith("/torrents/info")) {
       await control.beforeInfo();
       return Response.json(

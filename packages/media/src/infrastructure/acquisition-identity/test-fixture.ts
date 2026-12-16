@@ -157,9 +157,13 @@ export async function identityFixture(
               headers: { "set-cookie": "SID=fixture" },
             }),
           );
-        if (url.pathname.endsWith("/info"))
+        if (url.pathname === "/api/v2/torrents/info")
           return Promise.resolve(
             Response.json(observed === null ? [] : [observed]),
+          );
+        if (url.pathname === "/api/v2/transfer/info")
+          return Promise.resolve(
+            Response.json({ connection_status: "connected" }),
           );
         if (
           !url.pathname.endsWith("/add") ||
