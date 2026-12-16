@@ -349,19 +349,51 @@ describe("flagValueSchema", () => {
 
   test.each([
     [
-      '{"receiptsReconciledAt":null,"credits":{"openai":{"balanceCents":-1,"verifiedAt":"2026-09-24T12:00:00Z"},"anthropic":null},"receipts":[]}',
+      JSON.stringify({
+        receiptsReconciledAt: null,
+        credits: {
+          openai: {
+            balanceCents: -1,
+            verifiedAt: "2026-09-24T12:00:00Z",
+          },
+          anthropic: null,
+        },
+        receipts: [],
+      }),
       "/credits/openai/balanceCents",
     ],
     [
-      '{"receiptsReconciledAt":null,"credits":{"openai":null,"anthropic":{"balanceCents":0,"outstandingBalanceCents":-19,"verifiedAt":"2026-09-24T12:00:00Z"}},"receipts":[]}',
+      JSON.stringify({
+        receiptsReconciledAt: null,
+        credits: {
+          openai: null,
+          anthropic: {
+            balanceCents: 0,
+            outstandingBalanceCents: -19,
+            verifiedAt: "2026-09-24T12:00:00Z",
+          },
+        },
+        receipts: [],
+      }),
       "/credits/anthropic/outstandingBalanceCents",
     ],
     [
-      '{"receiptsReconciledAt":null,"credits":{"openai":null,"anthropic":{"balanceCents":0,"outstandingBalanceCents":19.5,"verifiedAt":"2026-09-24T12:00:00Z"}},"receipts":[]}',
+      JSON.stringify({
+        receiptsReconciledAt: null,
+        credits: {
+          openai: null,
+          anthropic: {
+            balanceCents: 0,
+            outstandingBalanceCents: 19.5,
+            verifiedAt: "2026-09-24T12:00:00Z",
+          },
+        },
+        receipts: [],
+      }),
       "/credits/anthropic/outstandingBalanceCents",
     ],
   ] as const)(
-    "rejects invalid api credit ledger %s at %s",
+    "rejects invalid api credit ledger at %s",
     (raw, expectedPath) => {
       const result = validateVariantValue("temporal-api-credit-ledger", raw);
       expect(result.ok).toBe(false);
