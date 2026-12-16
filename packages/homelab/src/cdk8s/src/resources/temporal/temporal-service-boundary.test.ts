@@ -38,6 +38,7 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
       bingWebmasterSecret: secret,
       stormDiscordSecret: secret,
       ciGithubSecret: secret,
+      testEngineIngestSecret: secret,
       infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
       homelabAuditEnvironment: {},
       talosConfigVolume: volume("fixture-talos"),
@@ -380,6 +381,50 @@ describe("Temporal reports worker internal endpoints", () => {
           ports: [{ port: 7341, protocol: "TCP" }],
         },
       ]),
+    });
+  });
+
+  test("wires Test Engine ingest endpoint, secret, and egress policy on the scout worker", () => {
+    const synthesized = resources();
+    const { container } = findTemporalWorkerContainer(
+      synthesized,
+      "temporal-temporal-scout-worker",
+    );
+    expect(
+      container.env.find(
+        (variable) => variable.name === "TEST_ENGINE_INGEST_URL",
+      )?.value,
+    ).toBe("http://test-engine.test-engine.svc.cluster.local:7420");
+    const tokenEntry = container.env.find(
+      (variable) => variable.name === "TEST_ENGINE_INGEST_TOKEN",
+    );
+    expect(tokenEntry?.valueFrom?.secretKeyRef).toMatchObject({
+      name: "temporal-test-engine-ingest",
+      key: "TEST_ENGINE_INGEST_TOKEN",
+    });
+    expect(tokenEntry?.valueFrom?.secretKeyRef.optional).toBeUndefined();
+
+    const policy = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-worker-test-engine-netpol",
+    );
+    expect(policy.spec).toMatchObject({
+      podSelector: { matchLabels: { component: "scout-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "test-engine" },
+              },
+              podSelector: { matchLabels: { app: "test-engine" } },
+            },
+          ],
+          ports: [{ port: 7420, protocol: "TCP" }],
+        },
+      ],
     });
   });
 });

@@ -17,6 +17,7 @@ const args = parseArgs({
     device: { type: "string", default: "cpu" },
     diagnostic: { type: "boolean", default: false },
     matches: { type: "string" },
+    upload: { type: "boolean", default: false },
   },
   strict: true,
 });
@@ -269,6 +270,7 @@ await Bun.write(
   path.join(output, "evaluation-plan.json"),
   JSON.stringify(plan, null, 2) + "\n",
 );
+const evalStartedAt = Date.now();
 const results = [];
 for (const [index, actor] of actors.entries()) {
   await verifyInputs();
@@ -316,10 +318,75 @@ const report = {
   learnedControlEnabled: false,
   results,
 };
-await Bun.write(
-  path.join(output, "strength-report.json"),
-  JSON.stringify(report, null, 2) + "\n",
-);
+const strengthReportPath = path.join(output, "strength-report.json");
+await Bun.write(strengthReportPath, JSON.stringify(report, null, 2) + "\n");
+if (
+  args.values.upload ||
+  (Bun.env["TEST_ENGINE_INGEST_URL"]?.trim() ?? "") !== ""
+) {
+  const passedSeeds = results.filter((entry) => entry.passed).length;
+  const seedRate = results.length === 0 ? 0 : passedSeeds / results.length;
+  const repoRoot = path.resolve(import.meta.dir, "../../../..");
+  let evalStatus: "passed" | "degraded" | "failed" = "failed";
+  if (strengthPassed) {
+    evalStatus = "passed";
+  } else if (diagnostic && passedSeeds === results.length) {
+    evalStatus = "degraded";
+  }
+  const evalPayload = {
+    suite: "the-storm-bots-ppo",
+    workspace: "@shepherdjerred/the-storm",
+    cadence: "manual",
+    target: `${plan.mode}/${device}`,
+    status: evalStatus,
+    primaryMetricName: "seeds_passed_rate",
+    primaryMetricValue: seedRate,
+    primaryMetricUnit: "ratio",
+    primaryThreshold: 1,
+    durationMs: Math.max(0, Date.now() - evalStartedAt),
+    startedAt: new Date(evalStartedAt).toISOString(),
+    metrics: [
+      {
+        name: "seeds_passed_rate",
+        value: seedRate,
+        unit: "ratio",
+        threshold: 1,
+        comparator: "gte",
+        passed: strengthPassed,
+      },
+      {
+        name: "seeds_passed",
+        value: passedSeeds,
+        unit: "count",
+        passed: passedSeeds === results.length,
+      },
+    ],
+    cases: results.map((entry) => ({
+      caseName: `seed:${entry.seed.toString()}`,
+      status: entry.passed ? "passed" : "failed",
+      score: entry.passed ? 1 : 0,
+      durationMs: 0,
+    })),
+  };
+  await Bun.spawn(
+    [
+      process.execPath,
+      "--no-install",
+      path.join(repoRoot, "scripts", "ci", "test-engine", "upload.ts"),
+      "--eval",
+      "-",
+      "--raw-artifact",
+      strengthReportPath,
+      "--root",
+      repoRoot,
+    ],
+    {
+      stdin: new Blob([JSON.stringify(evalPayload)]),
+      stdout: "ignore",
+      stderr: "inherit",
+    },
+  ).exited.catch(() => null);
+}
 console.warn(
   JSON.stringify({ kind: "frozen-strength-result", output, ...report }),
 );

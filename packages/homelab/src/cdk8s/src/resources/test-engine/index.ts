@@ -3,6 +3,7 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { TEST_ENGINE_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
@@ -35,7 +36,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  */
 export const TEST_ENGINE_ACTIVE = true;
 
-const TEST_ENGINE_PORT = 7420;
+const TEST_ENGINE_PORT = TEST_ENGINE_ENDPOINT.port;
 const TEST_ENGINE_UID = 1000;
 
 export function createTestEngineDeployment(
@@ -128,7 +129,15 @@ export function createTestEngineDeployment(
           prometheusIngressRule([TEST_ENGINE_PORT]),
           blackboxProbeIngressRule(TEST_ENGINE_PORT),
           {
-            from: [nsPeer("tailscale")],
+            from: [
+              nsPeer("tailscale"),
+              {
+                ...nsPeer("temporal"),
+                podSelector: {
+                  matchLabels: { component: "scout-worker" },
+                },
+              },
+            ],
             ports: [tcp(TEST_ENGINE_PORT)],
           },
         ],

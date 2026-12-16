@@ -39,7 +39,7 @@ import type {
 } from "#evals/lib/types.ts";
 
 const USAGE =
-  "usage: bun packages/mc-harness/evals/run.ts --agent codex|claude [--model m] [--tasks e1,e3|all] [--parallel n] [--keep]\n";
+  "usage: bun packages/mc-harness/evals/run.ts --agent codex|claude [--model m] [--tasks e1,e3|all] [--parallel n] [--keep] [--upload]\n";
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -49,6 +49,7 @@ const { values } = parseArgs({
     tasks: { type: "string", default: "all" },
     parallel: { type: "string", default: "2" },
     keep: { type: "boolean", default: false },
+    upload: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -367,12 +368,79 @@ const report: RunReport = {
   tasks: await runAll(),
 };
 await exec(["git", "worktree", "prune"], { cwd: repoRoot });
-await Bun.write(
-  path.join(runDir, "report.json"),
-  JSON.stringify(report, null, 2),
-);
+const reportJsonPath = path.join(runDir, "report.json");
+await Bun.write(reportJsonPath, JSON.stringify(report, null, 2));
 const reportPath = path.join(runDir, "report.md");
 await Bun.write(reportPath, renderReport(report));
+if (values.upload || (Bun.env["TEST_ENGINE_INGEST_URL"]?.trim() ?? "") !== "") {
+  const passedCount = report.tasks.filter(
+    (task) => task.status === "passed",
+  ).length;
+  const totalCount = report.tasks.length;
+  const passRate = totalCount === 0 ? 0 : passedCount / totalCount;
+  const allPassed = passedCount === totalCount && totalCount > 0;
+  const evalPayload = {
+    suite: "mc-harness",
+    workspace: "@shepherdjerred/mc-harness",
+    cadence: "manual",
+    target: values.model === undefined ? agent : `${agent}/${values.model}`,
+    commitSha: head,
+    status: allPassed ? "passed" : "failed",
+    primaryMetricName: "task_pass_rate",
+    primaryMetricValue: passRate,
+    primaryMetricUnit: "ratio",
+    primaryThreshold: 1,
+    durationMs: Math.max(0, Date.now() - now.getTime()),
+    startedAt: report.startedAt,
+    metrics: [
+      {
+        name: "task_pass_rate",
+        value: passRate,
+        unit: "ratio",
+        threshold: 1,
+        comparator: "gte",
+        passed: allPassed,
+      },
+      {
+        name: "tasks_passed",
+        value: passedCount,
+        unit: "count",
+        passed: passedCount === totalCount,
+      },
+    ],
+    cases: report.tasks.map((task) => ({
+      caseName: task.id,
+      status: task.status === "passed" ? "passed" : "failed",
+      score:
+        task.checks.length > 0
+          ? task.checks.filter((check) => check.pass).length /
+            task.checks.length
+          : task.status === "passed"
+            ? 1
+            : 0,
+      durationMs: Math.max(0, Math.round(task.seconds * 1000)),
+      detail: task.title,
+    })),
+  };
+  await Bun.spawn(
+    [
+      process.execPath,
+      "--no-install",
+      path.join(repoRoot, "scripts", "ci", "test-engine", "upload.ts"),
+      "--eval",
+      "-",
+      "--raw-artifact",
+      reportJsonPath,
+      "--root",
+      repoRoot,
+    ],
+    {
+      stdin: new Blob([JSON.stringify(evalPayload)]),
+      stdout: "ignore",
+      stderr: "inherit",
+    },
+  ).exited.catch(() => null);
+}
 process.stdout.write(`${reportPath}\n`);
 process.exitCode = report.tasks.every((task) => task.status === "passed")
   ? 0

@@ -26,6 +26,7 @@ import {
   AGENTS_ENDPOINT,
   DELIVERY_ENDPOINT,
   FEEDS_ENDPOINT,
+  TEST_ENGINE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
@@ -79,6 +80,7 @@ export type TemporalOperationsWorkerProps = {
   bingWebmasterSecret: ISecret;
   stormDiscordSecret: ISecret;
   ciGithubSecret: ISecret;
+  testEngineIngestSecret: ISecret;
   infraServiceAccount: ServiceAccount;
   homelabAuditEnvironment: Record<string, EnvValue>;
   talosConfigVolume: Volume;
@@ -379,6 +381,11 @@ export function createTemporalOperationsWorkers(
         "scout-queue-windows",
         "scout-season-refresh",
       ]),
+      TEST_ENGINE_INGEST_URL: EnvValue.fromValue(TEST_ENGINE_ENDPOINT.url),
+      TEST_ENGINE_INGEST_TOKEN: EnvValue.fromSecretValue({
+        secret: props.testEngineIngestSecret,
+        key: "TEST_ENGINE_INGEST_TOKEN",
+      }),
     },
   });
 

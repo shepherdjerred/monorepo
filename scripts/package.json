@@ -48,6 +48,7 @@
     "./lib/ci/ci-handoff.ts": "./lib/ci/ci-handoff.ts",
     "./lib/ci/ci-environment.ts": "./lib/ci/ci-environment.ts",
     "./lib/ci/admission-budget.ts": "./lib/ci/admission-budget.ts",
+    "./lib/ci/test-engine-eval-upload.ts": "./lib/ci/test-engine-eval-upload.ts",
     "./lib/delivery/retry-fetch.ts": "./lib/delivery/retry-fetch.ts",
     "./lib/transient.ts": "./lib/transient.ts",
     "./lib/transient-error.ts": "./lib/transient-error.ts",

@@ -17,6 +17,7 @@ import {
   revertGeneratedAtOnlyLanePriorChanges,
   updateLanePriors,
 } from "./data-dragon/data-dragon-lane-priors.ts";
+import { reportLanePriorEvalToTestEngine } from "./data-dragon/lane-prior-eval-upload.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 import { installScoutWorkspace } from "./bot-clone.ts";
 import {
@@ -92,11 +93,23 @@ export const lanePriorActivities = {
         githubToken,
       });
       await installScoutWorkspace(repoDir);
+      const evalStart = Date.now();
       await updateLanePriors({
         repoDir,
         rawConfig: config.lanePriors,
         runCommand,
       });
+      const evalUpload = await reportLanePriorEvalToTestEngine({
+        repoDir,
+        durationMs: Date.now() - evalStart,
+      });
+      if (evalUpload !== undefined && !evalUpload.skipped) {
+        jsonLog("info", "Reported lane-prior eval to Test Engine", {
+          ingestPosted: evalUpload.ingestPosted,
+          s3Uploaded: evalUpload.s3Uploaded,
+          evalRunId: evalUpload.evalRunId,
+        });
+      }
       const reverted = await revertGeneratedAtOnlyLanePriorChanges(repoDir);
       if (reverted.length > 0) {
         jsonLog("info", "Reverted lane-prior timestamp churn", { reverted });
