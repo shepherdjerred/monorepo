@@ -47,6 +47,7 @@ describe("Hub's route tree", () => {
         "/investigate",
         "/cluster",
         "/services",
+        "/services/new",
         "/services/$id",
         "/services/new",
         "/monorepo",
