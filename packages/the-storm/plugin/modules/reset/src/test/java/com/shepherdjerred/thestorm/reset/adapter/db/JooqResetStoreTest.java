@@ -22,7 +22,6 @@ final class JooqResetStoreTest {
       await(store.begin(player, Instant.EPOCH));
       await(store.begin(player, Instant.EPOCH.plusSeconds(1)));
 
-      assertThat(await(store.isPending(player))).isTrue();
       assertThat(await(store.pending())).containsExactly(player);
     }
     try (var database = StormDatabase.open(directory.resolve("reset.db"))) {
@@ -31,7 +30,7 @@ final class JooqResetStoreTest {
       assertThat(await(store.pending())).containsExactly(player);
       await(store.finish(player));
       await(store.finish(player));
-      assertThat(await(store.isPending(player))).isFalse();
+      assertThat(await(store.pending())).isEmpty();
     }
   }
 

@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.reset.adapter.luckperms.LuckPermsReset;
 import com.shepherdjerred.thestorm.reset.adapter.paper.PaperResetOperations;
 import com.shepherdjerred.thestorm.reset.adapter.paper.ResetPaper;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
+import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
 import net.luckperms.api.LuckPermsProvider;
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,7 @@ public final class ResetModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
+    var config = context.loadConfig("reset.yml", ResetConfig.class);
     context.services().require(PlayerResetRegistry.class).stateless(id());
     context.database().migrate(id(), getClass().getClassLoader());
     var store = new JooqResetStore(context.database());
@@ -43,7 +45,7 @@ public final class ResetModule implements StormModule {
                 context.scheduler(),
                 context.time(),
                 message -> context.logger().info("{}", message)));
-    paper = ResetPaper.start(context, store, resets);
+    paper = ResetPaper.start(context, config, resets);
     context
         .scheduler()
         .runOnMainThread(() -> {
