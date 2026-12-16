@@ -32,7 +32,10 @@ final class ExplanationsTest {
             new ClaimProblem.AlreadyClaimed(Fixtures.TOWN_B),
             new ClaimProblem.NotAdjacent(),
             new ClaimProblem.TooCloseToTown(Fixtures.TOWN_B, 1),
-            new ClaimProblem.LimitReached(64),
+            new ClaimProblem.LimitReached(50, 100),
+            new ClaimProblem.LimitReached(500, 0),
+            new ClaimProblem.CampLimitReached(16, false, 50),
+            new ClaimProblem.CampLimitReached(16, true, 100),
             new ClaimProblem.NotClaimed(),
             new ClaimProblem.OwnedByOtherTown(Fixtures.TOWN_B));
 
@@ -45,9 +48,17 @@ final class ExplanationsTest {
             "Land in world_the_end cannot be claimed.",
             "Spawn is protected and cannot be claimed.",
             "This chunk already belongs to Bastion.",
-            "New claims must share an edge with your town's land; corners do not count.",
+            "Stand directly next to one of your claimed chunks (north, south, east, or west — not"
+                + " diagonal) to claim here. Run /claim show to see your borders.",
             "This chunk is within 1 chunk of Bastion.",
-            "Your town already holds 64 chunks, the most it may.",
+            "Your town is at its 50-chunk limit. Train the next Governor level in /perks to raise"
+                + " your limit to 100 chunks.",
+            "Your town already holds 500 chunks, the maximum allowed.",
+            "Your camp is at its 16-chunk limit. To claim up to 50 chunks: (1) train Governor I in"
+                + " /perks, then (2) run /camp charter <name> to turn your camp into a town.",
+            "Your camp is at its 16-chunk limit. You have Governor — run /camp charter <name>"
+                + " (pick any town name) to turn your camp into a town and raise your limit to 100"
+                + " chunks.",
             "Nobody has claimed this chunk.",
             "This chunk belongs to Bastion, not your town.");
     assertThat(

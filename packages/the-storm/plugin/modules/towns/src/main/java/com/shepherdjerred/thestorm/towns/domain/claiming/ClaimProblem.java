@@ -30,8 +30,14 @@ public sealed interface ClaimProblem {
   /** Another town's claim is within the buffer. */
   record TooCloseToTown(UUID townId, int buffer) implements ClaimProblem {}
 
-  /** The town holds as many chunks as it may. */
-  record LimitReached(int limit) implements ClaimProblem {}
+  /** The town holds as many chunks as it may; {@code nextLimit} is 0 when already at max. */
+  record LimitReached(int limit, int nextLimit) implements ClaimProblem {}
+
+  /**
+   * The camp holds as many chunks as a camp may; chartering raises the cap to {@code townLimit}.
+   */
+  record CampLimitReached(int limit, boolean ownerHasGovernor, int townLimit)
+      implements ClaimProblem {}
 
   /** Nobody holds the chunk. */
   record NotClaimed() implements ClaimProblem {}

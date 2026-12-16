@@ -86,9 +86,27 @@ public final class PerkItems {
     return trackIcon(standing, lore);
   }
 
-  /** The track view's header: the summary, level and primary marker. */
+  /** The track view's header: the summary, level, primary marker and how to train next. */
   ItemStack header(TrackStanding standing) {
-    return trackIcon(standing, about(standing));
+    var lore = about(standing);
+    lore.add(Component.empty());
+    if (standing.next().isEmpty()) {
+      lore.add(plain("Mastered", NamedTextColor.GOLD));
+    } else if (standing.buyable()) {
+      var quote = standing.next().get();
+      lore.addAll(
+          wrap(
+              "Click to train "
+                  + explanations.ranked(standing.track(), quote.level())
+                  + " (or click the emerald below).",
+              NamedTextColor.GREEN));
+    } else {
+      lore.addAll(
+          wrap(
+              explanations.explain(standing.problems().getFirst(), time.instant()),
+              NamedTextColor.RED));
+    }
+    return trackIcon(standing, lore);
   }
 
   private List<Component> about(TrackStanding standing) {

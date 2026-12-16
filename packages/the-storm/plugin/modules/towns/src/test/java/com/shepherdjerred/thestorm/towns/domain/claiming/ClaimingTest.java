@@ -229,7 +229,7 @@ final class ClaimingTest {
     }
 
     assertThat(problems(claimAs(OWNER, Fixtures.townA(), chunk(5, 0))))
-        .containsExactly(new ClaimProblem.LimitReached(5));
+        .containsExactly(new ClaimProblem.LimitReached(5, 6));
   }
 
   @Test
@@ -238,7 +238,7 @@ final class ClaimingTest {
     hold(claim(TOWN_A, 0, 0));
 
     assertThat(problems(limits.claim(new ClaimAttempt(OWNER, Fixtures.townA(), chunk(1, 0), map))))
-        .containsExactly(new ClaimProblem.LimitReached(1));
+        .containsExactly(new ClaimProblem.LimitReached(1, 0));
   }
 
   @Test
@@ -267,7 +267,11 @@ final class ClaimingTest {
       hold(claim(camp.id(), x, 0));
     }
     assertThat(problems(capped.claim(new ClaimAttempt(OWNER, camp, chunk(16, 0), map))))
-        .containsExactly(new ClaimProblem.LimitReached(16));
+        .containsExactly(new ClaimProblem.CampLimitReached(16, true, 80));
+
+    var untrained = camp.withGovernorLevel(0);
+    assertThat(problems(capped.claim(new ClaimAttempt(OWNER, untrained, chunk(16, 0), map))))
+        .containsExactly(new ClaimProblem.CampLimitReached(16, false, 24));
   }
 
   @Test
@@ -351,9 +355,9 @@ final class ClaimingTest {
         .hasSize(1);
   }
 
-  @ParameterizedTest(name = "Governor {0} holds {1}")
-  @CsvSource({"0, 5", "1, 6", "2, 7", "3, 9", "4, 11", "5, 15"})
-  void theLimitGrowsWithTheOwnersGovernorLevel(int level, int limit) {
+  @ParameterizedTest(name = "Governor {0} holds {1} (next {2})")
+  @CsvSource({"0, 5, 6", "1, 6, 7", "2, 7, 9", "3, 9, 11", "4, 11, 15", "5, 15, 0"})
+  void theLimitGrowsWithTheOwnersGovernorLevel(int level, int limit, int nextLimit) {
     var town = Fixtures.townA().withGovernorLevel(level);
     for (var x = 0; x < limit; x++) {
       hold(claim(TOWN_A, x, 0));
@@ -361,7 +365,7 @@ final class ClaimingTest {
 
     assertThat(POLICY.limits().maxClaims(town)).isEqualTo(limit);
     assertThat(problems(claimAs(OWNER, town, chunk(limit, 0))))
-        .containsExactly(new ClaimProblem.LimitReached(limit));
+        .containsExactly(new ClaimProblem.LimitReached(limit, nextLimit));
     claims.remove(chunk(limit - 1, 0));
     assertThat(claimAs(OWNER, town, chunk(limit - 1, 0)).isOk()).isTrue();
   }

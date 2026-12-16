@@ -190,7 +190,11 @@ final class PerksCommandsTest {
 
     var lines = awaitLine(alice, "Sovereign");
     assertThat(lines.getFirst()).startsWith("[Tracks]: Governor: Found and grow a town.");
-    assertThat(lines).contains(" - I Founder", "     Found a town, or charter a camp as one.");
+    assertThat(lines)
+        .contains(
+            " - I Founder",
+            "     Turn your camp into a town with /camp charter <name> (or /town create <name>).",
+            "     Raises your town claim limit from 16 to 50 chunks.");
   }
 
   @Test

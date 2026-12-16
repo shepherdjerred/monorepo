@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
 import com.shepherdjerred.thestorm.towns.domain.town.CampClock;
 import com.shepherdjerred.thestorm.towns.domain.town.CampPolicy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
@@ -38,6 +39,7 @@ final class CampCommands {
   private final TownCommands.Services runtime;
   private final GovernorLevels levels;
   private final CampPolicy policy;
+  private final ClaimAllowance allowance;
   private final InstantSource time;
   private final CampLife life;
 
@@ -49,6 +51,7 @@ final class CampCommands {
       TownCommands.Services runtime,
       GovernorLevels levels,
       CampPolicy policy,
+      ClaimAllowance allowance,
       InstantSource time,
       CampLife life) {}
 
@@ -60,6 +63,7 @@ final class CampCommands {
     this.runtime = parts.runtime();
     this.levels = parts.levels();
     this.policy = parts.policy();
+    this.allowance = parts.allowance();
     this.time = parts.time();
     this.life = parts.life();
   }
@@ -159,6 +163,7 @@ final class CampCommands {
           Notices.info("You are in the town " + town.name() + ". Camps are the first home."));
       return;
     }
+    var claims = state.claimCount(town.id());
     var days = Duration.between(time.instant(), CampClock.lapsesAt(town, policy)).toDays();
     player.sendMessage(
         Notices.info(
@@ -167,7 +172,7 @@ final class CampCommands {
                 + "/"
                 + policy.members()
                 + " members and "
-                + state.claimCount(town.id())
+                + claims
                 + "/"
                 + policy.chunks()
                 + " chunks. Active on "
@@ -180,7 +185,27 @@ final class CampCommands {
                 + CampText.next(town, policy)
                 + " Auto-claim is "
                 + (town.autoClaim() ? "on" : "off")
-                + ". /camp help explains it."));
+                + ". /camp help explains it."
+                + upgradeHint(player, town, claims)));
+  }
+
+  private String upgradeHint(Player player, Town camp, int claims) {
+    if (!camp.owner().equals(player.getUniqueId())) {
+      return "";
+    }
+    var governorLevel = levels.of(player);
+    if (governorLevel >= 1) {
+      return " Ready to upgrade: run /camp charter <name> to turn your camp into a town (raises"
+          + " your limit to "
+          + allowance.forLevel(governorLevel)
+          + " chunks and stops the inactivity clock).";
+    }
+    if (claims >= policy.chunks()) {
+      return " To claim more than "
+          + policy.chunks()
+          + " chunks: (1) train Governor I in /perks, then (2) run /camp charter <name>.";
+    }
+    return "";
   }
 
   private void create(Player player) {

@@ -110,16 +110,17 @@ tracks:
     levels:
       - title: Founder
         unlocks:
-          - Found a town, or charter a camp as one.
+          - Turn your camp into a town with /camp charter <name> (or /town create <name>).
+          - Raises your town claim limit from 16 to 50 chunks.
       - title: Mayor
         unlocks:
-          - More chunks your town can claim.
+          - Raises your town claim limit to 100 chunks (turn a camp into a town with /camp charter <name>).
       - title: Governor
         unlocks:
-          - More chunks your town can claim.
+          - Raises your town claim limit to 200 chunks.
       - title: Chancellor
         unlocks:
-          - More chunks your town can claim.
+          - Raises your town claim limit to 350 chunks.
       - title: Sovereign
         unlocks:
-          - The most chunks a town can claim.
+          - Raises your town claim limit to 500 chunks.

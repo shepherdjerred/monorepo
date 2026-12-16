@@ -273,6 +273,40 @@ final class PerkMenusTest {
   }
 
   @Test
+  void clickingTheTrackHeaderOpensConfirmationWhenAffordable() throws Exception {
+    var alice = join("Alice");
+    give(alice, 5_000);
+    openMechanic(alice);
+
+    var header = at(alice, PerkMenus.TRACK_HEADER);
+    assertThat(lore(header)).contains("Click to train Mechanic I (or click the emerald below).");
+
+    click(alice, PerkMenus.TRACK_HEADER);
+    var confirm = await(alice, PerkMenuHolder.Confirm.class);
+    assertThat(confirm.quote().track()).isEqualTo(Track.MECHANIC);
+    assertThat(confirm.quote().level()).isEqualTo(1);
+  }
+
+  @Test
+  void clickingTheTrackHeaderExplainsWhyWhenBlocked() throws Exception {
+    var alice = join("Alice");
+    openMechanic(alice);
+
+    var header = at(alice, PerkMenus.TRACK_HEADER);
+    assertThat(lore(header)).contains("You need 200 crystals and have 0 crystals.");
+
+    click(alice, PerkMenus.TRACK_HEADER);
+    var lines = new ArrayList<String>();
+    until(
+        () -> {
+          lines.addAll(heard(alice));
+          return lines.contains("[Tracks]: You need 200 crystals and have 0 crystals.");
+        },
+        "the header refusal");
+    assertThat(plugin.wallets.receipts()).isEmpty();
+  }
+
+  @Test
   void cancelReturnsToTheTrackWithoutBuying() throws Exception {
     var alice = join("Alice");
     give(alice, 5_000);

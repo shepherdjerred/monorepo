@@ -170,9 +170,11 @@ public final class PerkMenus {
 
   private void clickTrack(Player player, PerkMenuHolder.TrackView view, int slot) {
     var track = view.track();
-    var nextLevelSlot = TRACK_FIRST_LEVEL + useCases.cache().level(player.getUniqueId(), track);
+    var currentLevel = useCases.cache().level(player.getUniqueId(), track);
+    var nextLevelSlot = TRACK_FIRST_LEVEL + currentLevel;
     var nextLevelClicked = slot == nextLevelSlot && slot < TRACK_FIRST_LEVEL + Track.MAX_LEVEL;
-    if (slot == TRACK_BUY || nextLevelClicked) {
+    var headerTrainClicked = slot == TRACK_HEADER && currentLevel < Track.MAX_LEVEL;
+    if (slot == TRACK_BUY || nextLevelClicked || headerTrainClicked) {
       tick(player);
       quote(player, track);
     } else if (slot == TRACK_BACK) {

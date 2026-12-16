@@ -31,7 +31,9 @@ import com.shepherdjerred.thestorm.towns.domain.parcel.PlotRecovery;
 import com.shepherdjerred.thestorm.towns.domain.protection.DenialThrottle;
 import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
 import com.shepherdjerred.thestorm.towns.domain.world.Neighbourhood;
+import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
+import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.HashMap;
 import java.util.List;
@@ -94,6 +96,9 @@ public final class TownsPaper {
             config.claims(),
             ClaimLimits.holding(config.claims().limits(), config.camps().chunks()));
     var towns = new TownService(loaded.settling(), claiming, levels);
+    services
+        .require(TrackSignals.class)
+        .subscribePurchases(grant -> onTrackPurchased(server, towns, config, grant));
     var sharedLocks = sharedLocksNotice(server, state, loaded.locks());
     var members =
         new MembershipService(
@@ -366,6 +371,7 @@ public final class TownsPaper {
                           runtime,
                           levels,
                           config.camps(),
+                          config.claims().limits(),
                           context.time(),
                           campLife))
                   .register(context.commands(event.registrar()));
@@ -421,6 +427,34 @@ public final class TownsPaper {
       JoinShareNotice.text(locks.book().sharedWithTown(player), joined.isCamp())
           .ifPresent(text -> online.sendMessage(Notices.info(Notices.LOCKS, text)));
     };
+  }
+
+  private static void onTrackPurchased(
+      Server server, TownService towns, TownsConfig config, TrackSignals.Grant grant) {
+    if (grant.track() != Track.GOVERNOR) {
+      return;
+    }
+    var holding = towns.settling().state().townOf(grant.player());
+    if (holding.isEmpty() || !holding.get().owner().equals(grant.player())) {
+      return;
+    }
+    if (!holding.get().isCamp()) {
+      towns.recordGovernorLevel(grant.player(), grant.level());
+      return;
+    }
+    var online = server.getPlayer(grant.player());
+    if (online == null) {
+      return;
+    }
+    var townLimit = config.claims().limits().forLevel(grant.level());
+    online.sendMessage(
+        Notices.info(
+            "Your camp stays capped at "
+                + config.camps().chunks()
+                + " chunks until you turn it into a town. Run /camp charter <name> to keep your"
+                + " land and raise your limit to "
+                + townLimit
+                + " chunks."));
   }
 
   private static void reservePlacements(Plots plots, PackedShops packed) {
