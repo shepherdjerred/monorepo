@@ -1,3 +1,8 @@
+import { MailCallError } from "@shepherdjerred/mail/sender";
+import { DEFAULT_MAIL_SETTINGS } from "@shepherdjerred/mail/server/config.ts";
+import { createApiServer } from "@shepherdjerred/mail/server/http-api.ts";
+import { createMailMetrics } from "@shepherdjerred/mail/server/metrics.ts";
+import { MailStore } from "@shepherdjerred/mail/server/store.ts";
 import { describe, expect, it } from "vitest";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import { behaviorConfig, BootstrapSchema } from "#infrastructure/config.ts";
@@ -50,33 +55,37 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
       }),
     });
 
+    const store = MailStore.open(":memory:");
+    const metrics = createMailMetrics();
+    let queued = 0;
+    const mailServer = createApiServer({
+      store,
+      clients: {
+        errors: {
+          token: "mail-api-token",
+          allowedFromDomains: ["sjer.red"],
+        },
+      },
+      getSettings: async () => DEFAULT_MAIL_SETTINGS,
+      onMessageQueued: () => {
+        queued += 1;
+      },
+      metrics,
+    });
+
     let shouldFail = true;
-    const sentPayloads: string[] = [];
+    const seenUrls: URL[] = [];
     const mail = createMailOutboxClient({
       baseUrl: "http://mail.mail.svc.cluster.local:7371",
       token: "mail-api-token",
       from: "Errors <errors@sjer.red>",
       to: "alerts@sjer.red",
-      fetchFn: (_url, init) => {
+      fetchFn: async (url, init) => {
+        seenUrls.push(new URL(url));
         if (shouldFail) {
-          return Promise.resolve(
-            new Response("temporary outage", { status: 502 }),
-          );
+          return new Response("temporary outage", { status: 502 });
         }
-        if (typeof init?.body === "string") {
-          sentPayloads.push(init.body);
-        }
-        return Promise.resolve(
-          Response.json(
-            {
-              id: "msg-1",
-              rfcMessageId: "<msg-1@sjer.red>",
-              status: "queued",
-              deduplicated: false,
-            },
-            { status: 200 },
-          ),
-        );
+        return mailServer.app.request(url, init);
       },
     });
 
@@ -100,7 +109,7 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
     });
     expect(tooEarly.claimed).toBe(0);
 
-    // After 35s backoff, retry succeeds
+    // After 35s backoff, retry succeeds via tRPC
     shouldFail = false;
     const retryResult = await dispatchPendingOutbox({
       repo,
@@ -110,8 +119,69 @@ describe("Outbound mail outbox and Tracker tRPC client", () => {
       now: new Date(t0.getTime() + 35_000),
     });
     expect(retryResult).toEqual({ claimed: 1, sent: 1, failed: 0 });
-    expect(sentPayloads[0]).toContain(
-      "[Errors] New issue in Scout for LoL: Error",
+    expect(seenUrls.map((url) => url.pathname)).toEqual([
+      "/trpc/messages.send",
+      "/trpc/messages.send",
+    ]);
+
+    const stored = store.listMessages({ limit: 10 }).items;
+    expect(stored).toHaveLength(1);
+    const detail = store.getMessageDetail(stored[0]?.id ?? "");
+    expect(detail).toMatchObject({
+      clientId: "errors",
+      fromHeader: "Errors <errors@sjer.red>",
+      recipients: ["alerts@sjer.red"],
+      subject: "[Errors] New issue in Scout for LoL: Error",
+      tag: "errors-new-issue",
+    });
+    expect(queued).toBe(1);
+
+    const renderedMetrics = await metrics.register.metrics();
+    expect(renderedMetrics).toContain(
+      'mail_api_requests_total{surface="trpc",operation="send",client_id="errors",service="mail"} 1',
+    );
+    expect(renderedMetrics).not.toContain('surface="rest"');
+
+    // Replaying the same messageId deduplicates and refusals surface MailCallError
+    const email = {
+      subject: "[Errors] Dedup check",
+      htmlBody: "<p>dedup</p>",
+      plainBody: "dedup",
+      messageId: "<errors-dedup-1@sjer.red>",
+      tag: "errors-new-issue",
+    };
+    await mail.send(email);
+    await mail.send(email);
+    expect(queued).toBe(2);
+
+    const unauthorizedMail = createMailOutboxClient({
+      baseUrl: "http://mail.mail.svc.cluster.local:7371",
+      token: "wrong-token",
+      from: "Errors <errors@sjer.red>",
+      to: "alerts@sjer.red",
+      fetchFn: async (url, init) => mailServer.app.request(url, init),
+    });
+    await expect(unauthorizedMail.send(email)).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof MailCallError &&
+        error.kind === "unauthorized" &&
+        error.status === 401,
+    );
+
+    const forbiddenMail = createMailOutboxClient({
+      baseUrl: "http://mail.mail.svc.cluster.local:7371",
+      token: "mail-api-token",
+      from: "Errors <errors@evil.example>",
+      to: "alerts@sjer.red",
+      fetchFn: async (url, init) => mailServer.app.request(url, init),
+    });
+    await expect(
+      forbiddenMail.send({ ...email, messageId: "<errors-forbid-1@sjer.red>" }),
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof MailCallError &&
+        error.kind === "forbidden" &&
+        error.status === 403,
     );
   });
 

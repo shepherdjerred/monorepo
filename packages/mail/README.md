@@ -54,14 +54,14 @@ surfaces. Each authenticated call increments
 Serve both, move callers, then delete. Every REST route stays until its
 request count has stayed at zero across a full release of every caller.
 
-| Route                                | First-party callers left                                                                                                                                                                |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /v1/messages`                  | Hub (`alert-dashboard`), Errors and Temporal. Media sends through the client. The alert-mail callers move in a follow-up, once a live Media send through tRPC is verified by the metric |
-| `GET /v1/messages/:id`               | None once Media is on this version (Media read receipts through it)                                                                                                                     |
-| `GET /api/admin/overview`            | None; the console reads `overview`                                                                                                                                                      |
-| `GET /api/admin/messages`            | None; the console reads `messages.list`. The plan's live email checks read stored messages by hand                                                                                      |
-| `GET /api/admin/messages/:id`        | None; the console reads `messages.get`. The plan's live email checks read stored messages by hand                                                                                       |
-| `POST /api/admin/messages/:id/retry` | None; the console calls `messages.retry`                                                                                                                                                |
+| Route                                | First-party callers left                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/messages`                  | None once Hub (`alert-dashboard`), Errors and Temporal are on this version (Media, Hub, Errors and Temporal all send through `@shepherdjerred/mail/sender`) |
+| `GET /v1/messages/:id`               | None once Media is on this version (Media read receipts through it)                                                                                         |
+| `GET /api/admin/overview`            | None; the console reads `overview`                                                                                                                          |
+| `GET /api/admin/messages`            | None; the console reads `messages.list`. The plan's live email checks read stored messages by hand                                                          |
+| `GET /api/admin/messages/:id`        | None; the console reads `messages.get`. The plan's live email checks read stored messages by hand                                                           |
+| `POST /api/admin/messages/:id/retry` | None; the console calls `messages.retry`                                                                                                                    |
 
 The deletion gate is `mail_api_requests_total{surface="rest",client_id="…"}`
 per caller, and `mail_http_request_duration_seconds_count{route="…"}` /

@@ -84,6 +84,7 @@
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-observability": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
+    "@shepherdjerred/mail": "workspace:*",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/s3-signed-request": "workspace:*",
