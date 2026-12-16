@@ -2,10 +2,17 @@ import type { RiotMatchId } from "@scout-for-lol/data";
 import { createLogger } from "#src/logger.ts";
 import {
   crawlBudgetRefusalsTotal,
+  crawlCommittedRawBytes,
+  crawlDailyBudget,
+  crawlEligibleFrontier,
   crawlFrontierSize,
   crawlMatchesCrawledTotal,
+  crawlMatchesToday,
+  crawlOldestEligibleAge,
+  crawlTickDuration,
   crawlTickMatchAllowance as crawlTickMatchAllowanceGauge,
   crawlTicksTotal,
+  crawlTickStopsTotal,
 } from "#src/metrics/crawl.ts";
 import {
   CRAWL_MAX_DEPTH,
@@ -43,12 +50,25 @@ export type CrawlTickStatus =
 
 export type CrawlTickResult = {
   status: CrawlTickStatus;
+  stopReason: CrawlTickStopReason;
+  matchAllowance: number;
   seededObservations: number;
   admittedPlayers: number;
   playersVisited: number;
   matchesStored: number;
   segmentsWritten: number;
 };
+
+type CrawlTickStopReason =
+  | "disabled"
+  | "daily-budget"
+  | "allowance-reached"
+  | "frontier-empty"
+  | "budget-deferred"
+  | "deadline"
+  | "rate-limited"
+  | "upstream-error"
+  | "no-progress";
 
 export type CrawlDeps = {
   store: CrawlStore;
@@ -70,15 +90,49 @@ export type CrawlDeps = {
   heartbeat?: (() => void) | undefined;
 };
 
-export function idleTickResult(status: CrawlTickStatus): CrawlTickResult {
-  return {
-    status,
-    seededObservations: 0,
-    admittedPlayers: 0,
-    playersVisited: 0,
-    matchesStored: 0,
-    segmentsWritten: 0,
-  };
+function observeTick(
+  result: CrawlTickResult,
+  durationMs: number,
+): CrawlTickResult {
+  crawlTicksTotal.inc({ status: result.status });
+  crawlTickStopsTotal.inc({ reason: result.stopReason });
+  crawlTickDuration.observe({ reason: result.stopReason }, durationMs / 1000);
+  crawlTickMatchAllowanceGauge.set(result.matchAllowance);
+  return result;
+}
+
+export function idleTickResult(
+  status: "disabled" | "budget-exhausted",
+  durationMs: number,
+): CrawlTickResult {
+  return observeTick(
+    {
+      status,
+      stopReason: status === "disabled" ? "disabled" : "daily-budget",
+      matchAllowance: 0,
+      seededObservations: 0,
+      admittedPlayers: 0,
+      playersVisited: 0,
+      matchesStored: 0,
+      segmentsWritten: 0,
+    },
+    durationMs,
+  );
+}
+
+function stopReason(
+  state: TickState,
+  reachedAllowance: boolean,
+  frontierEmpty: boolean,
+  endedAt: Date,
+): CrawlTickStopReason {
+  if (state.rateLimited) return "rate-limited";
+  if (state.upstreamError) return "upstream-error";
+  if (reachedAllowance) return "allowance-reached";
+  if (frontierEmpty) return "frontier-empty";
+  if (endedAt.getTime() >= state.deadline) return "deadline";
+  if (state.headroomExhausted) return "budget-deferred";
+  return "no-progress";
 }
 
 /**
@@ -93,15 +147,21 @@ export function idleTickResult(status: CrawlTickStatus): CrawlTickResult {
 export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
   const start = deps.now();
   if (!deps.enabled()) {
-    crawlTicksTotal.inc({ status: "disabled" });
-    return idleTickResult("disabled");
+    return idleTickResult("disabled", 0);
   }
-  const crawledToday = await deps.store.matchesCrawledSince(utcDayStart(start));
-  const remaining = deps.dailyMatchBudget() - crawledToday;
+  const dayStart = utcDayStart(start);
+  const crawledToday = await deps.store.matchesCrawledSince(dayStart);
+  const budget = deps.dailyMatchBudget();
+  crawlDailyBudget.set(budget);
+  crawlMatchesToday.set(crawledToday);
+  const remaining = budget - crawledToday;
   if (remaining <= 0) {
     crawlBudgetRefusalsTotal.inc({ reason: "daily-match-budget" });
-    crawlTicksTotal.inc({ status: "budget-exhausted" });
-    return idleTickResult("budget-exhausted");
+    await recordStorageMetrics(deps, start);
+    return idleTickResult(
+      "budget-exhausted",
+      deps.now().getTime() - start.getTime(),
+    );
   }
   const allowance = crawlTickMatchAllowance(remaining, start);
   crawlTickMatchAllowanceGauge.set(allowance);
@@ -118,12 +178,16 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
   };
   const seenMatchIds = new Set<RiotMatchId>();
   const totals = { visits: 0, stored: 0, segments: 0 };
+  let frontierEmpty = false;
   while (totals.stored < allowance && !shouldStop(deps, state)) {
     const players = await deps.store.claimEligible(
       start,
       CRAWL_PLAYERS_PER_BATCH,
     );
-    if (players.length === 0) break;
+    if (players.length === 0) {
+      frontierEmpty = true;
+      break;
+    }
     const collected = await collectBatch(deps, state, {
       now: start,
       players,
@@ -143,22 +207,35 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
     if (collected.visits.length === 0) break;
     erasureMark = await deps.store.erasureMark();
   }
-  await recordFrontierMetrics(deps);
+  const endedAt = deps.now();
+  await recordStorageMetrics(deps, endedAt);
+  if (totals.stored > 0) {
+    crawlMatchesToday.set(await deps.store.matchesCrawledSince(dayStart));
+  }
 
   const status: CrawlTickStatus = state.rateLimited
     ? "rate-limited"
     : state.upstreamError
       ? "upstream-error"
       : "completed";
-  crawlTicksTotal.inc({ status });
-  return {
-    status,
-    seededObservations: seed.observations,
-    admittedPlayers: seed.admitted,
-    playersVisited: totals.visits,
-    matchesStored: totals.stored,
-    segmentsWritten: totals.segments,
-  };
+  return observeTick(
+    {
+      status,
+      stopReason: stopReason(
+        state,
+        totals.stored >= allowance,
+        frontierEmpty,
+        endedAt,
+      ),
+      matchAllowance: allowance,
+      seededObservations: seed.observations,
+      admittedPlayers: seed.admitted,
+      playersVisited: totals.visits,
+      matchesStored: totals.stored,
+      segmentsWritten: totals.segments,
+    },
+    deps.now().getTime() - start.getTime(),
+  );
 }
 
 /** Write one segment per route, then commit everything atomically; returns segments written. */
@@ -223,9 +300,22 @@ function recordMatchMetrics(stored: readonly StoredMatch[]): void {
   }
 }
 
-async function recordFrontierMetrics(deps: CrawlDeps): Promise<void> {
-  const sizes = await deps.store.frontierSizeByDepth();
+async function recordStorageMetrics(deps: CrawlDeps, now: Date): Promise<void> {
+  const [frontier, committedBytes] = await Promise.all([
+    deps.store.frontierStatsByDepth(now),
+    deps.store.committedSegmentBytes(),
+  ]);
+  crawlCommittedRawBytes.set(committedBytes);
+  const stats = new Map(frontier.map((row) => [row.depth, row]));
   for (let depth = 0; depth <= CRAWL_MAX_DEPTH; depth += 1) {
-    crawlFrontierSize.set({ depth: depth.toString() }, sizes[depth] ?? 0);
+    const labels = { depth: depth.toString() };
+    const row = stats.get(depth);
+    const oldest = row?.oldestEligibleAt;
+    crawlFrontierSize.set(labels, row?.total ?? 0);
+    crawlEligibleFrontier.set(labels, row?.eligible ?? 0);
+    crawlOldestEligibleAge.set(
+      labels,
+      oldest == null ? 0 : (now.getTime() - oldest.getTime()) / 1000,
+    );
   }
 }

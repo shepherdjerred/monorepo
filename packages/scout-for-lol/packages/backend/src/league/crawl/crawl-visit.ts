@@ -14,7 +14,7 @@ import {
   RiotTransportError,
 } from "#src/league/api/client/errors.ts";
 import { parseRateLimitType } from "#src/league/api/client/rate-limit-headers.ts";
-import { crawlRiot429Total } from "#src/metrics/crawl.ts";
+import { crawlAdmissionWait, crawlRiot429Total } from "#src/metrics/crawl.ts";
 import {
   CRAWL_MATCH_IDS_PER_QUEUE,
   CRAWL_MATCHES_PER_COMMIT,
@@ -145,11 +145,15 @@ async function admitted<T>(
     } catch (error) {
       if (!(error instanceof RiotBudgetRefusedError)) throw error;
       const resumeAt = deps.now().getTime() + error.waitMs;
-      if (
+      const stop =
         error.waitMs > CRAWL_MAX_ADMISSION_WAIT_MS ||
         resumeAt >= state.deadline ||
-        shouldStop(deps, state)
-      ) {
+        shouldStop(deps, state);
+      crawlAdmissionWait.observe(
+        { decision: stop ? "stop" : "retry" },
+        error.waitMs / 1000,
+      );
+      if (stop) {
         throw error;
       }
       await deps.sleep(error.waitMs);

@@ -1,4 +1,4 @@
-import { Counter, Gauge } from "prom-client";
+import { Counter, Gauge, Histogram } from "prom-client";
 import { registry } from "#src/metrics/registry.ts";
 
 /**
@@ -62,5 +62,60 @@ export const crawlTicksTotal = new Counter({
   name: "scout_crawl_ticks_total",
   help: "Participant-crawl ticks by outcome",
   labelNames: ["status"] as const,
+  registers: [registry],
+});
+
+export const crawlTickStopsTotal = new Counter({
+  name: "scout_crawl_tick_stops_total",
+  help: "Participant-crawl ticks by the reason they stopped",
+  labelNames: ["reason"] as const,
+  registers: [registry],
+});
+
+export const crawlTickDuration = new Histogram({
+  name: "scout_crawl_tick_duration_seconds",
+  help: "Duration of a participant-crawl tick",
+  labelNames: ["reason"] as const,
+  buckets: [0.01, 1, 5, 15, 30, 60, 120, 240, 300],
+  registers: [registry],
+});
+
+export const crawlAdmissionWait = new Histogram({
+  name: "scout_crawl_admission_wait_seconds",
+  help: "Requested wait when Scout defers a crawl call, including retries",
+  labelNames: ["decision"] as const,
+  buckets: [0.01, 0.1, 1, 5, 10, 15, 30, 60, 300, 600],
+  registers: [registry],
+});
+
+export const crawlMatchesToday = new Gauge({
+  name: "scout_crawl_matches_today",
+  help: "Durable matches stored since the start of the tick's UTC day",
+  registers: [registry],
+});
+
+export const crawlDailyBudget = new Gauge({
+  name: "scout_crawl_daily_match_budget",
+  help: "Configured maximum stored crawl matches per UTC day",
+  registers: [registry],
+});
+
+export const crawlCommittedRawBytes = new Gauge({
+  name: "scout_crawl_committed_raw_bytes",
+  help: "Compressed bytes of crawl segments in the durable segment ledger",
+  registers: [registry],
+});
+
+export const crawlEligibleFrontier = new Gauge({
+  name: "scout_crawl_frontier_eligible",
+  help: "Frontier rows whose next eligible time has passed, by depth",
+  labelNames: ["depth"] as const,
+  registers: [registry],
+});
+
+export const crawlOldestEligibleAge = new Gauge({
+  name: "scout_crawl_frontier_oldest_eligible_age_seconds",
+  help: "Age of the oldest eligible frontier row, or zero when empty",
+  labelNames: ["depth"] as const,
   registers: [registry],
 });

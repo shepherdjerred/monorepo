@@ -7,7 +7,6 @@ import { prisma } from "#src/database/index.ts";
 import { riotBudgetLedger } from "#src/league/api/riot-budget-ledger.ts";
 import {
   crawlBudgetRefusalsTotal,
-  crawlTicksTotal,
   crawlUtilisationTargetRatio,
 } from "#src/metrics/crawl.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
@@ -51,8 +50,7 @@ export async function runParticipantCrawlActivity(
   heartbeat: () => void,
 ): Promise<CrawlTickResult> {
   if (!crawlEnabledHere()) {
-    crawlTicksTotal.inc({ status: "disabled" });
-    return idleTickResult("disabled");
+    return idleTickResult("disabled", 0);
   }
   const bucket = configuration.s3BucketName;
   if (bucket === undefined) {
