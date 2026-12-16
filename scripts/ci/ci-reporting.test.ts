@@ -494,6 +494,7 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/network-policy/check-namespace.test.ts",
   "scripts/network-policy/open-namespace.test.ts",
   "scripts/network-policy/restart-plan.test.ts",
+  "scripts/check-docker-images.test.ts",
 ] as const;
 
 describe("CI reporting manifest", () => {
