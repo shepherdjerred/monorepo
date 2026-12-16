@@ -25,6 +25,7 @@ import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.RankedPlayer;
 import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.SeenPlayer;
+import com.shepherdjerred.thestorm.economy.domain.EconomyCopy;
 import com.shepherdjerred.thestorm.economy.domain.Explanations;
 import com.shepherdjerred.thestorm.economy.domain.MoneyFormat;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -181,13 +182,7 @@ final class EconomyCommands {
       context
           .getSource()
           .getSender()
-          .sendMessage(
-              Replies.error(
-                  "There is no currency called "
-                      + typed
-                      + ". Use one of: "
-                      + currencyKeys()
-                      + "."));
+          .sendMessage(Replies.error(EconomyCopy.errorUnknownCurrency(typed, currencyKeys())));
       return Command.SINGLE_SUCCESS;
     }
     return action.applyAsInt(currency.orElseThrow());
@@ -222,7 +217,7 @@ final class EconomyCommands {
 
   private int ownBalance(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Name a player: /balance <player>"));
+      sender.sendMessage(Replies.error(EconomyCopy.balanceConsoleUsage()));
       return Command.SINGLE_SUCCESS;
     }
     paper
@@ -231,7 +226,7 @@ final class EconomyCommands {
             wallets.balances(new AccountId.Player(player.getUniqueId())),
             sender,
             balances -> {
-              sender.sendMessage(Replies.info("Balance: " + listed(balances)));
+              sender.sendMessage(Replies.info(EconomyCopy.balanceSelf(listed(balances))));
               paper
                   .analytics()
                   .interaction(player.getUniqueId(), ProductAnalytics.Action.BALANCE_VIEWED);
@@ -251,7 +246,7 @@ final class EconomyCommands {
                     sender,
                     balances -> {
                       sender.sendMessage(
-                          Replies.info(target.name() + " has " + listed(balances) + "."));
+                          Replies.info(EconomyCopy.balanceOther(target.name(), listed(balances))));
                       if (sender instanceof Player player)
                         paper
                             .analytics()
@@ -270,7 +265,7 @@ final class EconomyCommands {
 
   private int pay(CommandSender sender, String name, Money amount) {
     if (!(sender instanceof Player payer)) {
-      sender.sendMessage(Replies.error("Only players can pay; use /eco give instead."));
+      sender.sendMessage(Replies.error(EconomyCopy.payPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var payerName = payer.getName();
@@ -284,10 +279,9 @@ final class EconomyCommands {
                 wallets.transfer(payerAccount, target.account(), amount, "pay"),
                 receipt -> {
                   var words = format.words(receipt.amount());
-                  sender.sendMessage(
-                      Replies.success("You paid " + target.name() + " " + words + "."));
+                  sender.sendMessage(Replies.success(EconomyCopy.paySent(target.name(), words)));
                   if (!paper.ignores().ignores(target.uuid(), payer.getUniqueId())) {
-                    tell(target, Replies.success(payerName + " paid you " + words + "."));
+                    tell(target, Replies.success(EconomyCopy.payReceived(payerName, words)));
                   }
                   paper
                       .analytics()
@@ -307,10 +301,10 @@ final class EconomyCommands {
             sender,
             ranked -> {
               if (ranked.isEmpty()) {
-                sender.sendMessage(Replies.info("Nobody holds any " + names.plural() + " yet."));
+                sender.sendMessage(Replies.info(EconomyCopy.baltopEmpty(names.plural())));
                 return;
               }
-              sender.sendMessage(Replies.info("Most " + names.plural() + ":"));
+              sender.sendMessage(Replies.info(EconomyCopy.baltopHeader(names.plural())));
               for (var index = 0; index < ranked.size(); index++) {
                 sender.sendMessage(Replies.info(standingLine(index + 1, ranked.get(index))));
               }
@@ -319,7 +313,8 @@ final class EconomyCommands {
   }
 
   private String standingLine(int rank, RankedPlayer player) {
-    return "#" + rank + " " + player.name().orElseThrow() + " " + format.symbol(player.balance());
+    return EconomyCopy.baltopLine(
+        rank, player.name().orElseThrow(), format.symbol(player.balance()));
   }
 
   private void give(CommandSender admin, SeenPlayer target, Money amount) {
@@ -329,8 +324,8 @@ final class EconomyCommands {
             new AccountId.Server(), target.account(), amount, adminReason("give", admin)),
         receipt -> {
           var words = format.words(receipt.amount());
-          admin.sendMessage(Replies.success("Gave " + target.name() + " " + words + "."));
-          tell(target, Replies.success("An admin gave you " + words + "."));
+          admin.sendMessage(Replies.success(EconomyCopy.adminGave(target.name(), words)));
+          tell(target, Replies.success(EconomyCopy.adminGaveTarget(words)));
         });
   }
 
@@ -341,8 +336,8 @@ final class EconomyCommands {
             target.account(), new AccountId.Server(), amount, adminReason("take", admin)),
         receipt -> {
           var words = format.words(receipt.amount());
-          admin.sendMessage(Replies.success("Took " + words + " from " + target.name() + "."));
-          tell(target, Replies.info("An admin took " + words + " from you."));
+          admin.sendMessage(Replies.success(EconomyCopy.adminTook(words, target.name())));
+          tell(target, Replies.info(EconomyCopy.adminTookTarget(words)));
         });
   }
 
@@ -356,13 +351,12 @@ final class EconomyCommands {
             receipt -> {
               var words = format.words(amount);
               if (receipt.isEmpty()) {
-                admin.sendMessage(Replies.info(target.name() + " already has " + words + "."));
+                admin.sendMessage(
+                    Replies.info(EconomyCopy.adminSetUnchanged(target.name(), words)));
                 return;
               }
-              admin.sendMessage(Replies.success("Set " + target.name() + " to " + words + "."));
-              tell(
-                  target,
-                  Replies.info("An admin set your " + plural + " balance to " + words + "."));
+              admin.sendMessage(Replies.success(EconomyCopy.adminSet(target.name(), words)));
+              tell(target, Replies.info(EconomyCopy.adminSetTarget(plural, words)));
             });
   }
 
@@ -382,8 +376,7 @@ final class EconomyCommands {
                 found.ifPresentOrElse(
                     known -> action.accept(new SeenPlayer(known.uuid(), known.lastName())),
                     () ->
-                        sender.sendMessage(
-                            Replies.error("Nobody named " + name + " has played on The Storm."))));
+                        sender.sendMessage(Replies.error(EconomyCopy.errorPlayerNotFound(name)))));
   }
 
   /** Sends {@code message} to {@code player} if they are online now. */

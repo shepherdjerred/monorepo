@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs.domain.trainer;
 
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen.Button;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen.Choice;
@@ -49,17 +50,16 @@ public final class TrainerScreens {
     if (!note.isBlank()) {
       body.add(note);
     }
-    body.add(
-        standing.trackName() + ": level " + standing.level() + " of " + standing.maxLevel() + ".");
+    body.add(NpcsCopy.trainerStanding(standing.trackName(), standing.level(), standing.maxLevel()));
     var buttons = new ArrayList<Button>();
     switch (quote) {
       case Quote.Quoted(var offer, var costText) -> {
-        body.add("Level " + offer.level() + " costs " + costText + ".");
-        buttons.add(new Button("Buy level " + offer.level(), new Choice.Buy(offer)));
+        body.add(NpcsCopy.trainerCost(offer.level(), costText));
+        buttons.add(new Button(NpcsCopy.trainerBuyButton(offer.level()), new Choice.Buy(offer)));
       }
       case Quote.Refused(var reasons) -> body.addAll(reasons);
     }
-    buttons.add(new Button("Close", new Choice.Close()));
+    buttons.add(new Button(NpcsCopy.trainerClose(), new Choice.Close()));
     return new Screen(title, String.join("\n", body), buttons);
   }
 
@@ -67,9 +67,9 @@ public final class TrainerScreens {
   public static Screen confirm(String title, String trackName, Offer offer, String costText) {
     return new Screen(
         title,
-        "Buy " + trackName + " level " + offer.level() + " for " + costText + "?",
+        NpcsCopy.trainerConfirmBody(trackName, offer.level(), costText),
         List.of(
-            new Button("Confirm", new Choice.Confirm(offer)),
-            new Button("Back", new Choice.OpenTrainer())));
+            new Button(NpcsCopy.trainerConfirmButton(), new Choice.Confirm(offer)),
+            new Button(NpcsCopy.trainerBackButton(), new Choice.OpenTrainer())));
   }
 }

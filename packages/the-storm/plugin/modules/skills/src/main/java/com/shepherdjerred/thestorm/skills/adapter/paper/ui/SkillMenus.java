@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import com.shepherdjerred.thestorm.skills.domain.SkillTier;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -114,7 +115,7 @@ public final class SkillMenus {
             .plugin()
             .getServer()
             .createInventory(
-                holder, PREFS_SIZE, Component.text("Skills • Preferences", HouseStyle.BRAND));
+                holder, PREFS_SIZE, Component.text(SkillsCopy.menuPrefsTitle(), HouseStyle.BRAND));
     holder.bind(inv);
 
     inv.setItem(PREFS_BACK_SLOT, MenuItems.backButton());
@@ -125,41 +126,41 @@ public final class SkillMenus {
                 ? Material.CHEST
                 : Material.BOOK,
             Component.text(
-                "Default /skills View: " + prefs.defaultView().name(), NamedTextColor.GOLD),
-            List.of(MenuItems.line("Click to toggle between GUI and CHAT", NamedTextColor.GRAY))));
+                SkillsCopy.menuPrefsDefaultView(prefs.defaultView().name()), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuPrefsDefaultViewLore(), NamedTextColor.GRAY))));
     inv.setItem(
         PREFS_ACTION_BAR_SLOT,
         toggleItem(
-            "Action Bar XP",
+            SkillsCopy.menuPrefsActionBarLabel(),
             prefs.actionBarXp(),
-            "Show live XP ticks and progress bar above your hotbar"));
+            SkillsCopy.menuPrefsActionBarLore()));
     inv.setItem(
         PREFS_BOSS_BAR_SLOT,
         toggleItem(
-            "Ability BossBar", prefs.bossBarEnabled(), "Show active ability countdown BossBar"));
+            SkillsCopy.menuPrefsBossBarLabel(),
+            prefs.bossBarEnabled(),
+            SkillsCopy.menuPrefsBossBarLore()));
     inv.setItem(
         PREFS_SOUNDS_SLOT,
         toggleItem(
-            "Skill Sounds",
+            SkillsCopy.menuPrefsSoundsLabel(),
             prefs.soundsEnabled(),
-            "Play chimes on level-ups, abilities, and milestones"));
+            SkillsCopy.menuPrefsSoundsLore()));
     inv.setItem(
         PREFS_CHAT_SLOT,
         toggleItem(
-            "Skill Chat",
+            SkillsCopy.menuPrefsChatLabel(),
             prefs.chatNotifications(),
-            "Post milestone level-ups (every 10 levels and unlocks) in chat"));
+            SkillsCopy.menuPrefsChatLore()));
     inv.setItem(PREFS_SKILLS_ENABLED_SLOT, skillsSwitchItem(prefs.skillsEnabled()));
     inv.setItem(
         PREFS_TRIGGER_SLOT,
         MenuItems.of(
             Material.BLAZE_ROD,
             Component.text(
-                "Ability Trigger: " + prefs.abilityTrigger().name(), NamedTextColor.AQUA),
-            List.of(
-                MenuItems.line(
-                    "Click to cycle RIGHT_CLICK / SNEAK_RIGHT_CLICK / DISABLED",
-                    NamedTextColor.GRAY))));
+                SkillsCopy.menuPrefsTriggerTitle(prefs.abilityTrigger().name()),
+                NamedTextColor.AQUA),
+            List.of(MenuItems.line(SkillsCopy.menuPrefsTriggerLore(), NamedTextColor.GRAY))));
     player.openInventory(inv);
   }
 
@@ -198,7 +199,8 @@ public final class SkillMenus {
             .createInventory(
                 holder,
                 OVERVIEW_SIZE,
-                Component.text("Skills • Power " + progress.powerLevel(), HouseStyle.BRAND));
+                Component.text(
+                    SkillsCopy.menuOverviewTitle(progress.powerLevel()), HouseStyle.BRAND));
     holder.bind(inv);
 
     for (int row = 0; row < categories.length; row++) {
@@ -219,35 +221,33 @@ public final class SkillMenus {
         45,
         MenuItems.of(
             Material.NETHER_STAR,
-            Component.text("Power Level: " + progress.powerLevel(), NamedTextColor.GOLD),
-            List.of(MenuItems.line("Sum of all 20 permanent skill levels", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuPowerTitle(progress.powerLevel()), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuPowerLore(), NamedTextColor.GRAY))));
     inv.setItem(
         OVERVIEW_LEADERBOARD_SLOT,
         MenuItems.of(
             Material.GOLD_INGOT,
-            Component.text("Leaderboards", NamedTextColor.GOLD),
-            List.of(MenuItems.line("View Power, Skill, and Town rankings", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuLeaderboardsTitle(), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuLeaderboardsLore(), NamedTextColor.GRAY))));
     inv.setItem(
         OVERVIEW_GIFTS_SLOT,
         MenuItems.of(
             unclaimedGifts > 0 ? Material.ENDER_CHEST : Material.CHEST,
-            Component.text("Milestone Gifts (" + unclaimedGifts + ")", NamedTextColor.GOLD),
-            List.of(MenuItems.line("Click to claim milestone gift chests", NamedTextColor.GRAY)),
+            Component.text(SkillsCopy.menuGiftsTitle(unclaimedGifts), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuGiftsLore(), NamedTextColor.GRAY)),
             unclaimedGifts > 0));
     inv.setItem(
         OVERVIEW_TOWN_SLOT,
         MenuItems.of(
             Material.BELL,
-            Component.text("Town Rank", NamedTextColor.AQUA),
-            List.of(MenuItems.line("View Town Power Level rankings", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuTownRankTitle(), NamedTextColor.AQUA),
+            List.of(MenuItems.line(SkillsCopy.menuTownRankLore(), NamedTextColor.GRAY))));
     inv.setItem(
         OVERVIEW_PREFS_SLOT,
         MenuItems.of(
             Material.COMPARATOR,
-            Component.text("Preferences", NamedTextColor.AQUA),
-            List.of(
-                MenuItems.line(
-                    "Configure HUD, sounds, chat, and ability triggers", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuPreferencesTitle(), NamedTextColor.AQUA),
+            List.of(MenuItems.line(SkillsCopy.menuPreferencesLore(), NamedTextColor.GRAY))));
   }
 
   private void handleOverviewClick(Player player, SkillMenuHolder.Overview holder, int rawSlot) {
@@ -301,7 +301,7 @@ public final class SkillMenus {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not save preferences."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuPrefsSaveFailed()));
                     return;
                   }
                   openPreferences(player);
@@ -345,7 +345,7 @@ public final class SkillMenus {
     return MenuItems.of(
         SkillSay.categoryIcon(category),
         Component.text(category.displayName(), SkillSay.categoryColor(category)),
-        List.of(MenuItems.line("Category Power: " + sum, NamedTextColor.GRAY)));
+        List.of(MenuItems.line(SkillsCopy.menuCategoryPower(sum), NamedTextColor.GRAY)));
   }
 
   private static ItemStack skillCard(Skill skill, SkillProgress progress) {
@@ -354,13 +354,14 @@ public final class SkillMenus {
     var tier = SkillTier.forLevel(level);
     var color = SkillSay.categoryColor(skill.category());
     var lore = new ArrayList<Component>();
-    lore.add(MenuItems.line("Tier: " + tier.displayName(), SkillSay.tierColor(tier)));
+    lore.add(MenuItems.line(SkillsCopy.menuCardTier(tier.displayName()), SkillSay.tierColor(tier)));
     lore.add(
-        MenuItems.line("Level: " + level + " / " + Experience.MAX_LEVEL, NamedTextColor.WHITE));
+        MenuItems.line(
+            SkillsCopy.menuCardLevel(level, Experience.MAX_LEVEL), NamedTextColor.WHITE));
     lore.add(
         SkillSay.progressBarComponent(
             Experience.progressFraction(xp), SkillSay.DEFAULT_BAR_WIDTH, color));
-    lore.add(MenuItems.line("Click to inspect perks & loadout", NamedTextColor.YELLOW));
+    lore.add(MenuItems.line(SkillsCopy.menuCardClick(), NamedTextColor.YELLOW));
     return MenuItems.of(
         SkillSay.skillIcon(skill),
         Component.text(skill.displayName(), color),
@@ -369,31 +370,30 @@ public final class SkillMenus {
   }
 
   private static ItemStack skillsSwitchItem(boolean enabled) {
+    var state = enabled ? SkillsCopy.menuPrefsStateOn() : SkillsCopy.menuPrefsStateOff();
     return MenuItems.of(
         enabled ? Material.NETHER_STAR : Material.BARRIER,
         Component.text(
-            "Skills: " + (enabled ? "ON" : "OFF"),
+            SkillsCopy.menuPrefsSkillsTitle(state),
             enabled ? NamedTextColor.GREEN : NamedTextColor.RED),
         List.of(
             MenuItems.line(
-                enabled
-                    ? "Abilities, passives, and skill messages are on"
-                    : "Abilities, passives, and skill messages are off",
+                enabled ? SkillsCopy.menuPrefsSkillsOnLore() : SkillsCopy.menuPrefsSkillsOffLore(),
                 NamedTextColor.GRAY),
-            MenuItems.line("You keep earning XP and levels either way", NamedTextColor.GRAY),
-            MenuItems.line(
-                "Click to toggle, or use /skills enable|disable", NamedTextColor.YELLOW)));
+            MenuItems.line(SkillsCopy.menuPrefsSkillsXpLore(), NamedTextColor.GRAY),
+            MenuItems.line(SkillsCopy.menuPrefsSkillsToggleLore(), NamedTextColor.YELLOW)));
   }
 
   private static ItemStack toggleItem(String label, boolean enabled, String description) {
+    var state = enabled ? SkillsCopy.menuPrefsStateOn() : SkillsCopy.menuPrefsStateOff();
     return MenuItems.of(
         enabled ? Material.LIME_DYE : Material.GRAY_DYE,
         Component.text(
-            label + ": " + (enabled ? "ON" : "OFF"),
+            SkillsCopy.menuPrefsToggleTitle(label, state),
             enabled ? NamedTextColor.GREEN : NamedTextColor.RED),
         List.of(
             MenuItems.line(description, NamedTextColor.GRAY),
-            MenuItems.line("Click to toggle", NamedTextColor.YELLOW)));
+            MenuItems.line(SkillsCopy.menuPrefsToggleLore(), NamedTextColor.YELLOW)));
   }
 
   private static Map<SkillCategory, List<Skill>> groupSkillsByCategory() {

@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -378,7 +379,7 @@ public final class SkillRuntime implements Listener {
       if (preferences(id).skillsEnabled()
           && LevelUpAnnouncements.worthAnnouncing(skill, priorLevel, newLevel)) {
         notifyChat(
-            player, SkillSay.success(skill.displayName() + " reached level " + newLevel + "!"));
+            player, SkillSay.success(SkillsCopy.gameplayLevelUp(skill.displayName(), newLevel)));
         fx.onLevelUp(player, newLevel);
       }
       hooks.levelUps().accept(new SkillLevelUp(id, skill, priorLevel, newLevel));

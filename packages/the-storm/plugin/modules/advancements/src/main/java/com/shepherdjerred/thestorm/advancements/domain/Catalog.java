@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.advancements.domain;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -14,9 +13,8 @@ public final class Catalog {
 
   public static final String NAMESPACE = "thestorm";
 
-  // Assigned before ALL. Class init calls build(), and build() reads these numerals and titles.
+  // Assigned before ALL. Class init calls build(), and build() reads these numerals.
   private static final String[] ROMAN = {"I", "II", "III", "IV", "V"};
-  private static final Map<String, String[]> SKILL_TITLES = skillTitlesMap();
 
   private static final List<AdvancementDef> ALL = List.copyOf(validate(build()));
 
@@ -28,57 +26,70 @@ public final class Catalog {
 
   private static List<AdvancementDef> build() {
     var out = new ArrayList<AdvancementDef>();
+    survivalRoot(out);
+    survivalAdditions(out);
+    tracks(out);
+    skills(out);
+    spells(out);
+    arenaAndSearch(out);
+    gameAdditions(out);
+    return out;
+  }
+
+  private static void survivalRoot(List<AdvancementDef> out) {
     root(
         out,
         "a_survival",
-        new Copy("The Storm", "Homes, quests, towns, and storm gear.", "minecraft:lightning_rod"),
+        new Copy(
+            AdvancementsCopy.survivalRootTitle(),
+            AdvancementsCopy.survivalRootDescription(),
+            "minecraft:lightning_rod"),
         "minecraft:block/deepslate");
     child(
         out,
         "a_survival/home",
         "a_survival",
-        new Copy("Spawn set", "Save a home.", "minecraft:red_bed"));
+        new Copy(
+            AdvancementsCopy.survivalHomeTitle(),
+            AdvancementsCopy.survivalHomeDescription(),
+            "minecraft:red_bed"));
     child(
         out,
         "a_survival/lock",
         "a_survival",
-        new Copy("You shall not pass", "Lock a container you own.", "minecraft:iron_door"));
+        new Copy(
+            AdvancementsCopy.survivalLockTitle(),
+            AdvancementsCopy.survivalLockDescription(),
+            "minecraft:iron_door"));
     chain(
         out,
         "a_survival",
         "a_survival/quest",
         new Lines(
-            new String[] {"1", "10", "25", "50", "100"},
-            new String[] {
-              "May the odds", "Journal 3", "Winter is coming", "Allons-y", "The Odyssey"
-            },
-            new String[] {
-              "Finish a story, side, or track quest.",
-              "Finish ten story, side, or track quests.",
-              "Finish twenty-five story, side, or track quests.",
-              "Finish fifty story, side, or track quests.",
-              "Finish one hundred story, side, or track quests."
-            },
-            new String[] {
-              "minecraft:writable_book",
-              "minecraft:book",
-              "minecraft:enchanted_book",
-              "minecraft:knowledge_book",
-              "minecraft:written_book"
-            }));
+            List.of("1", "10", "25", "50", "100"),
+            AdvancementsCopy.survivalQuestTitles(),
+            AdvancementsCopy.survivalQuestDescriptions(),
+            List.of(
+                "minecraft:writable_book",
+                "minecraft:book",
+                "minecraft:enchanted_book",
+                "minecraft:knowledge_book",
+                "minecraft:written_book")));
     child(
         out,
         "a_survival/quest/5",
         "a_survival/quest/1",
         new Copy(
-            "A growing journal", "Finish five story, side, or track quests.", "minecraft:book"));
+            AdvancementsCopy.survivalQuestFiveTitle(),
+            AdvancementsCopy.survivalQuestFiveDescription(),
+            "minecraft:book"));
     child(
         out,
         "a_survival/quest/20",
         "a_survival/quest/10",
         new Copy(
-            "A seasoned traveller",
-            "Finish twenty story, side, or track quests.",
+            AdvancementsCopy.survivalQuestTwentyTitle(),
+            AdvancementsCopy.survivalQuestTwentyDescription(),
             "minecraft:map"));
     for (var milestone : QuestMilestones.definitions()) {
       child(
@@ -92,144 +103,289 @@ public final class Catalog {
         "a_survival",
         "a_survival/town",
         new Lines(
-            new String[] {"settled", "1", "25", "50", "100", "200"},
-            new String[] {
-              "A faction is born",
-              "Land claimed",
-              "Power is rising",
-              "A second outpost",
-              "Wilderness Bound",
-              "Beaconator"
-            },
-            new String[] {
-              "Found or join a town.",
-              "Claim a chunk.",
-              "Claim 25 chunks.",
-              "Claim 50 chunks.",
-              "Claim 100 chunks.",
-              "Claim 200 chunks."
-            },
-            new String[] {
-              "minecraft:oak_door",
-              "minecraft:grass_block",
-              "minecraft:bricks",
-              "minecraft:bell",
-              "minecraft:lodestone",
-              "minecraft:beacon"
-            }));
+            List.of("settled", "1", "25", "50", "100", "200"),
+            AdvancementsCopy.survivalTownTitles(),
+            AdvancementsCopy.survivalTownDescriptions(),
+            List.of(
+                "minecraft:oak_door",
+                "minecraft:grass_block",
+                "minecraft:bricks",
+                "minecraft:bell",
+                "minecraft:lodestone",
+                "minecraft:beacon")));
     chain(
         out,
         "a_survival",
         "a_survival/shard",
         new Lines(
-            new String[] {"1", "2", "3", "4", "5"},
-            new String[] {
-              "Getting an Upgrade", "Acquire Hardware", "Enchanter", "The Beginning.", "Overpowered"
-            },
-            new String[] {
-              "Carry Storm I gear.",
-              "Carry Storm II gear.",
-              "Carry Storm III gear.",
-              "Carry Storm IV gear.",
-              "Carry Storm V gear."
-            },
-            new String[] {
-              "minecraft:amethyst_shard",
-              "minecraft:prismarine_shard",
-              "minecraft:echo_shard",
-              "minecraft:nether_star",
-              "minecraft:heart_of_the_sea"
-            }));
+            List.of("1", "2", "3", "4", "5"),
+            AdvancementsCopy.survivalShardTitles(),
+            AdvancementsCopy.survivalShardDescriptions(),
+            List.of(
+                "minecraft:amethyst_shard",
+                "minecraft:prismarine_shard",
+                "minecraft:echo_shard",
+                "minecraft:nether_star",
+                "minecraft:heart_of_the_sea")));
     child(
         out,
         "a_survival/shard_weapon",
         "a_survival",
-        new Copy("Storm blade", "Upgrade a weapon with Storm Shards.", "minecraft:diamond_sword"));
+        new Copy(
+            AdvancementsCopy.survivalShardWeaponTitle(),
+            AdvancementsCopy.survivalShardWeaponDescription(),
+            "minecraft:diamond_sword"));
     child(
         out,
         "a_survival/shard_armor",
         "a_survival",
         new Copy(
-            "Storm armor", "Upgrade armor with Storm Shards.", "minecraft:diamond_chestplate"));
+            AdvancementsCopy.survivalShardArmorTitle(),
+            AdvancementsCopy.survivalShardArmorDescription(),
+            "minecraft:diamond_chestplate"));
     child(
         out,
         "a_survival/stormforged",
         "a_survival",
         new Copy(
-            "Stormforged",
-            "Upgrade both a weapon and armor with Storm Shards.",
+            AdvancementsCopy.survivalStormforgedTitle(),
+            AdvancementsCopy.survivalStormforgedDescription(),
             "minecraft:nether_star"));
-    survivalAdditions(out);
+  }
 
+  private static void tracks(List<AdvancementDef> out) {
     root(
         out,
         "b_tracks",
-        new Copy("Tracks", "The four progression tracks.", "minecraft:experience_bottle"),
+        new Copy(
+            AdvancementsCopy.tracksRootTitle(),
+            AdvancementsCopy.tracksRootDescription(),
+            "minecraft:experience_bottle"),
         "minecraft:block/bookshelf");
-    track(out, "shopkeeper", "Shopkeeper", "minecraft:emerald");
-    track(out, "mechanic", "Mechanic", "minecraft:redstone");
-    track(out, "spellcaster", "Spellcaster", "minecraft:blaze_powder");
-    track(out, "governor", "Governor", "minecraft:golden_helmet");
+    track(
+        out,
+        new Series(
+            "shopkeeper",
+            AdvancementsCopy.tracksShopkeeperName(),
+            AdvancementsCopy.tracksShopkeeperTitles(),
+            "minecraft:emerald"));
+    track(
+        out,
+        new Series(
+            "mechanic",
+            AdvancementsCopy.tracksMechanicName(),
+            AdvancementsCopy.tracksMechanicTitles(),
+            "minecraft:redstone"));
+    track(
+        out,
+        new Series(
+            "spellcaster",
+            AdvancementsCopy.tracksSpellcasterName(),
+            AdvancementsCopy.tracksSpellcasterTitles(),
+            "minecraft:blaze_powder"));
+    track(
+        out,
+        new Series(
+            "governor",
+            AdvancementsCopy.tracksGovernorName(),
+            AdvancementsCopy.tracksGovernorTitles(),
+            "minecraft:golden_helmet"));
+  }
 
+  private static void skills(List<AdvancementDef> out) {
     root(
         out,
         "c_skills",
-        new Copy("Skills", "The twenty skills.", "minecraft:iron_pickaxe"),
+        new Copy(
+            AdvancementsCopy.skillsRootTitle(),
+            AdvancementsCopy.skillsRootDescription(),
+            "minecraft:iron_pickaxe"),
         "minecraft:block/stone");
-    skill(out, "mining", "Mining", "minecraft:iron_pickaxe");
-    skill(out, "woodcutting", "Woodcutting", "minecraft:iron_axe");
-    skill(out, "excavation", "Excavation", "minecraft:iron_shovel");
-    skill(out, "herbalism", "Herbalism", "minecraft:wheat");
-    skill(out, "fishing", "Fishing", "minecraft:fishing_rod");
-    skill(out, "swords", "Swords", "minecraft:iron_sword");
-    skill(out, "axes", "Axes", "minecraft:diamond_axe");
-    skill(out, "archery", "Archery", "minecraft:bow");
-    skill(out, "unarmed", "Unarmed", "minecraft:leather");
-    skill(out, "acrobatics", "Acrobatics", "minecraft:feather");
-    skill(out, "repair", "Repair", "minecraft:anvil");
-    skill(out, "taming", "Taming", "minecraft:bone");
-    skill(out, "alchemy", "Alchemy", "minecraft:brewing_stand");
-    skill(out, "smelting", "Smelting", "minecraft:blast_furnace");
-    skill(out, "salvage", "Salvage", "minecraft:gold_block");
-    skill(out, "cooking", "Cooking", "minecraft:campfire");
-    skill(out, "arcana", "Arcana", "minecraft:enchanting_table");
-    skill(out, "exploration", "Exploration", "minecraft:compass");
-    skill(out, "seafaring", "Seafaring", "minecraft:trident");
-    skill(out, "trading", "Trading", "minecraft:emerald");
+    skill(
+        out,
+        new Series(
+            "mining",
+            AdvancementsCopy.skillsMiningName(),
+            AdvancementsCopy.skillsMiningTitles(),
+            "minecraft:iron_pickaxe"));
+    skill(
+        out,
+        new Series(
+            "woodcutting",
+            AdvancementsCopy.skillsWoodcuttingName(),
+            AdvancementsCopy.skillsWoodcuttingTitles(),
+            "minecraft:iron_axe"));
+    skill(
+        out,
+        new Series(
+            "excavation",
+            AdvancementsCopy.skillsExcavationName(),
+            AdvancementsCopy.skillsExcavationTitles(),
+            "minecraft:iron_shovel"));
+    skill(
+        out,
+        new Series(
+            "herbalism",
+            AdvancementsCopy.skillsHerbalismName(),
+            AdvancementsCopy.skillsHerbalismTitles(),
+            "minecraft:wheat"));
+    skill(
+        out,
+        new Series(
+            "fishing",
+            AdvancementsCopy.skillsFishingName(),
+            AdvancementsCopy.skillsFishingTitles(),
+            "minecraft:fishing_rod"));
+    skill(
+        out,
+        new Series(
+            "swords",
+            AdvancementsCopy.skillsSwordsName(),
+            AdvancementsCopy.skillsSwordsTitles(),
+            "minecraft:iron_sword"));
+    skill(
+        out,
+        new Series(
+            "axes",
+            AdvancementsCopy.skillsAxesName(),
+            AdvancementsCopy.skillsAxesTitles(),
+            "minecraft:diamond_axe"));
+    skill(
+        out,
+        new Series(
+            "archery",
+            AdvancementsCopy.skillsArcheryName(),
+            AdvancementsCopy.skillsArcheryTitles(),
+            "minecraft:bow"));
+    skill(
+        out,
+        new Series(
+            "unarmed",
+            AdvancementsCopy.skillsUnarmedName(),
+            AdvancementsCopy.skillsUnarmedTitles(),
+            "minecraft:leather"));
+    skill(
+        out,
+        new Series(
+            "acrobatics",
+            AdvancementsCopy.skillsAcrobaticsName(),
+            AdvancementsCopy.skillsAcrobaticsTitles(),
+            "minecraft:feather"));
+    skill(
+        out,
+        new Series(
+            "repair",
+            AdvancementsCopy.skillsRepairName(),
+            AdvancementsCopy.skillsRepairTitles(),
+            "minecraft:anvil"));
+    skill(
+        out,
+        new Series(
+            "taming",
+            AdvancementsCopy.skillsTamingName(),
+            AdvancementsCopy.skillsTamingTitles(),
+            "minecraft:bone"));
+    skill(
+        out,
+        new Series(
+            "alchemy",
+            AdvancementsCopy.skillsAlchemyName(),
+            AdvancementsCopy.skillsAlchemyTitles(),
+            "minecraft:brewing_stand"));
+    skill(
+        out,
+        new Series(
+            "smelting",
+            AdvancementsCopy.skillsSmeltingName(),
+            AdvancementsCopy.skillsSmeltingTitles(),
+            "minecraft:blast_furnace"));
+    skill(
+        out,
+        new Series(
+            "salvage",
+            AdvancementsCopy.skillsSalvageName(),
+            AdvancementsCopy.skillsSalvageTitles(),
+            "minecraft:gold_block"));
+    skill(
+        out,
+        new Series(
+            "cooking",
+            AdvancementsCopy.skillsCookingName(),
+            AdvancementsCopy.skillsCookingTitles(),
+            "minecraft:campfire"));
+    skill(
+        out,
+        new Series(
+            "arcana",
+            AdvancementsCopy.skillsArcanaName(),
+            AdvancementsCopy.skillsArcanaTitles(),
+            "minecraft:enchanting_table"));
+    skill(
+        out,
+        new Series(
+            "exploration",
+            AdvancementsCopy.skillsExplorationName(),
+            AdvancementsCopy.skillsExplorationTitles(),
+            "minecraft:compass"));
+    skill(
+        out,
+        new Series(
+            "seafaring",
+            AdvancementsCopy.skillsSeafaringName(),
+            AdvancementsCopy.skillsSeafaringTitles(),
+            "minecraft:trident"));
+    skill(
+        out,
+        new Series(
+            "trading",
+            AdvancementsCopy.skillsTradingName(),
+            AdvancementsCopy.skillsTradingTitles(),
+            "minecraft:emerald"));
     for (var count : new int[] {5, 10, 20}) {
       child(
           out,
           "c_skills/breadth/50_" + count,
           "c_skills",
           new Copy(
-              "Broad horizons: " + count,
-              "Reach level 50 in " + count + " skills.",
+              AdvancementsCopy.skillsBreadthFiftyTitle(count),
+              AdvancementsCopy.skillsBreadthFiftyDescription(count),
               "minecraft:experience_bottle"));
     }
     child(
         out,
         "c_skills/breadth/250_5",
         "c_skills",
-        new Copy("Many talents", "Reach level 250 in five skills.", "minecraft:experience_bottle"));
+        new Copy(
+            AdvancementsCopy.skillsBreadthTwoFiftyTitle(),
+            AdvancementsCopy.skillsBreadthTwoFiftyDescription(),
+            "minecraft:experience_bottle"));
+  }
 
+  private static void spells(List<AdvancementDef> out) {
     root(
         out,
         "d_spells",
-        new Copy("Spells", "Spells you have cast.", "minecraft:blaze_rod"),
+        new Copy(
+            AdvancementsCopy.spellsRootTitle(),
+            AdvancementsCopy.spellsRootDescription(),
+            "minecraft:blaze_rod"),
         "minecraft:block/amethyst_block");
     child(
         out,
         "d_spells/first",
         "d_spells",
-        new Copy("I choose you", "Cast a spell.", "minecraft:blaze_rod"));
+        new Copy(
+            AdvancementsCopy.spellsFirstTitle(),
+            AdvancementsCopy.spellsFirstDescription(),
+            "minecraft:blaze_rod"));
     for (var count : new int[] {5, 20, 50}) {
       child(
           out,
           "d_spells/variety/" + count,
           "d_spells",
           new Copy(
-              "Spell repertoire: " + count,
-              "Cast " + count + " distinct spells.",
+              AdvancementsCopy.spellsVarietyTitle(count),
+              AdvancementsCopy.spellsVarietyDescription(count),
               "minecraft:enchanted_book"));
     }
     for (var count : new int[] {5, 20}) {
@@ -238,358 +394,1149 @@ public final class Catalog {
           "d_spells/foci/" + count,
           "d_spells",
           new Copy(
-              "Spellbinder: " + count,
-              "Bind " + count + " distinct spell focuses.",
+              AdvancementsCopy.spellsFociTitle(count),
+              AdvancementsCopy.spellsFociDescription(count),
               "minecraft:blaze_rod"));
     }
-    spell(out, "mark", new Copy("A Pokemon Center", "Cast Mark.", "minecraft:compass"));
-    spell(out, "recall", new Copy("Teleport", "Cast Recall.", "minecraft:ender_pearl"));
-    spell(out, "haste", new Copy("Agility", "Cast Haste.", "minecraft:sugar"));
-    spell(out, "firenova", new Copy("Lava Plume", "Cast Fire Nova.", "minecraft:fire_charge"));
-    spell(out, "cripple", new Copy("String Shot", "Cast Cripple.", "minecraft:spider_eye"));
+    spellsCoreAndBatch2(out);
+    spellsBatch3And4(out);
+    spellsBatch5And1(out);
+  }
+
+  private static void spellsCoreAndBatch2(List<AdvancementDef> out) {
+    spell(
+        out,
+        "mark",
+        new Copy(
+            AdvancementsCopy.spellsMarkTitle(),
+            AdvancementsCopy.spellsMarkDescription(),
+            "minecraft:compass"));
+    spell(
+        out,
+        "recall",
+        new Copy(
+            AdvancementsCopy.spellsRecallTitle(),
+            AdvancementsCopy.spellsRecallDescription(),
+            "minecraft:ender_pearl"));
+    spell(
+        out,
+        "haste",
+        new Copy(
+            AdvancementsCopy.spellsHasteTitle(),
+            AdvancementsCopy.spellsHasteDescription(),
+            "minecraft:sugar"));
+    spell(
+        out,
+        "firenova",
+        new Copy(
+            AdvancementsCopy.spellsFirenovaTitle(),
+            AdvancementsCopy.spellsFirenovaDescription(),
+            "minecraft:fire_charge"));
+    spell(
+        out,
+        "cripple",
+        new Copy(
+            AdvancementsCopy.spellsCrippleTitle(),
+            AdvancementsCopy.spellsCrippleDescription(),
+            "minecraft:spider_eye"));
     spell(
         out,
         "confusion",
-        new Copy("Confuse Ray", "Cast Confusion.", "minecraft:fermented_spider_eye"));
-    spell(out, "roar", new Copy("Roar", "Cast Roar.", "minecraft:goat_horn"));
-    spell(out, "silence", new Copy("Disable", "Cast Silence.", "minecraft:sculk"));
-    spell(out, "dowse", new Copy("Rain Dance", "Cast Dowse.", "minecraft:bucket"));
-    spell(out, "cleanse", new Copy("Heal Bell", "Cast Cleanse.", "minecraft:milk_bucket"));
-    spell(out, "phase", new Copy("Phantom Force", "Cast Phase.", "minecraft:chorus_fruit"));
-    spell(out, "wall", new Copy("Reflect", "Cast Wall.", "minecraft:cobblestone"));
-    spell(out, "geyser", new Copy("Water Spout", "Cast Geyser.", "minecraft:prismarine_crystals"));
-    spell(out, "stealth", new Copy("Double Team", "Cast Stealth.", "minecraft:phantom_membrane"));
-    spell(out, "farm", new Copy("Grassy Terrain", "Cast Farm.", "minecraft:wheat"));
-    spell(out, "forcepush", new Copy("Whirlwind", "Cast Force Push.", "minecraft:piston"));
-    spell(out, "disarm", new Copy("Knock Off", "Cast Disarm.", "minecraft:shears"));
-    spell(out, "shadowstep", new Copy("Shadow Sneak", "Cast Shadow Step.", "minecraft:ender_eye"));
-    spell(out, "divine", new Copy("Dowsing Machine", "Cast Divine.", "minecraft:glowstone_dust"));
-    spell(out, "leap", new Copy("Bounce", "Cast Leap.", "minecraft:rabbit_foot"));
-    spell(out, "dawn", new Copy("Morning Sun", "Cast Dawn.", "minecraft:clock"));
-    spell(out, "dusk", new Copy("Moonlight", "Cast Dusk.", "minecraft:candle"));
-    spell(out, "freeze", new Copy("Ice Beam", "Cast Freeze.", "minecraft:ice"));
-    spell(out, "drainlife", new Copy("Giga Drain", "Cast Drain Life.", "minecraft:ghast_tear"));
-    spell(out, "blink", new Copy("Extreme Speed", "Cast Blink.", "minecraft:amethyst_shard"));
-    spell(out, "carpet", new Copy("Magnet Rise", "Cast Carpet.", "minecraft:moss_carpet"));
-    spell(out, "entomb", new Copy("Sand Tomb", "Cast Entomb.", "minecraft:dirt"));
-    spell(out, "purge", new Copy("Luster Purge", "Cast Purge.", "minecraft:glass_bottle"));
-    spell(out, "stormcall", new Copy("Thunder", "Cast Storm Call.", "minecraft:lightning_rod"));
-    spell(out, "ward", new Copy("Protect", "Cast Ward.", "minecraft:shield"));
-    spell(out, "thunderclap", new Copy("Boomburst", "Cast Thunderclap.", "minecraft:breeze_rod"));
+        new Copy(
+            AdvancementsCopy.spellsConfusionTitle(),
+            AdvancementsCopy.spellsConfusionDescription(),
+            "minecraft:fermented_spider_eye"));
+    spell(
+        out,
+        "roar",
+        new Copy(
+            AdvancementsCopy.spellsRoarTitle(),
+            AdvancementsCopy.spellsRoarDescription(),
+            "minecraft:goat_horn"));
+    spell(
+        out,
+        "silence",
+        new Copy(
+            AdvancementsCopy.spellsSilenceTitle(),
+            AdvancementsCopy.spellsSilenceDescription(),
+            "minecraft:sculk"));
+    spell(
+        out,
+        "dowse",
+        new Copy(
+            AdvancementsCopy.spellsDowseTitle(),
+            AdvancementsCopy.spellsDowseDescription(),
+            "minecraft:bucket"));
+    spell(
+        out,
+        "cleanse",
+        new Copy(
+            AdvancementsCopy.spellsCleanseTitle(),
+            AdvancementsCopy.spellsCleanseDescription(),
+            "minecraft:milk_bucket"));
+    spell(
+        out,
+        "phase",
+        new Copy(
+            AdvancementsCopy.spellsPhaseTitle(),
+            AdvancementsCopy.spellsPhaseDescription(),
+            "minecraft:chorus_fruit"));
+    spell(
+        out,
+        "wall",
+        new Copy(
+            AdvancementsCopy.spellsWallTitle(),
+            AdvancementsCopy.spellsWallDescription(),
+            "minecraft:cobblestone"));
+    spell(
+        out,
+        "geyser",
+        new Copy(
+            AdvancementsCopy.spellsGeyserTitle(),
+            AdvancementsCopy.spellsGeyserDescription(),
+            "minecraft:prismarine_crystals"));
+    spell(
+        out,
+        "stealth",
+        new Copy(
+            AdvancementsCopy.spellsStealthTitle(),
+            AdvancementsCopy.spellsStealthDescription(),
+            "minecraft:phantom_membrane"));
+    spell(
+        out,
+        "farm",
+        new Copy(
+            AdvancementsCopy.spellsFarmTitle(),
+            AdvancementsCopy.spellsFarmDescription(),
+            "minecraft:wheat"));
+    spell(
+        out,
+        "forcepush",
+        new Copy(
+            AdvancementsCopy.spellsForcepushTitle(),
+            AdvancementsCopy.spellsForcepushDescription(),
+            "minecraft:piston"));
+    spell(
+        out,
+        "disarm",
+        new Copy(
+            AdvancementsCopy.spellsDisarmTitle(),
+            AdvancementsCopy.spellsDisarmDescription(),
+            "minecraft:shears"));
+    spell(
+        out,
+        "shadowstep",
+        new Copy(
+            AdvancementsCopy.spellsShadowstepTitle(),
+            AdvancementsCopy.spellsShadowstepDescription(),
+            "minecraft:ender_eye"));
+    spell(
+        out,
+        "divine",
+        new Copy(
+            AdvancementsCopy.spellsDivineTitle(),
+            AdvancementsCopy.spellsDivineDescription(),
+            "minecraft:glowstone_dust"));
+    spell(
+        out,
+        "leap",
+        new Copy(
+            AdvancementsCopy.spellsLeapTitle(),
+            AdvancementsCopy.spellsLeapDescription(),
+            "minecraft:rabbit_foot"));
+    spell(
+        out,
+        "dawn",
+        new Copy(
+            AdvancementsCopy.spellsDawnTitle(),
+            AdvancementsCopy.spellsDawnDescription(),
+            "minecraft:clock"));
+    spell(
+        out,
+        "dusk",
+        new Copy(
+            AdvancementsCopy.spellsDuskTitle(),
+            AdvancementsCopy.spellsDuskDescription(),
+            "minecraft:candle"));
+    spell(
+        out,
+        "freeze",
+        new Copy(
+            AdvancementsCopy.spellsFreezeTitle(),
+            AdvancementsCopy.spellsFreezeDescription(),
+            "minecraft:ice"));
+    spell(
+        out,
+        "drainlife",
+        new Copy(
+            AdvancementsCopy.spellsDrainlifeTitle(),
+            AdvancementsCopy.spellsDrainlifeDescription(),
+            "minecraft:ghast_tear"));
+    spell(
+        out,
+        "blink",
+        new Copy(
+            AdvancementsCopy.spellsBlinkTitle(),
+            AdvancementsCopy.spellsBlinkDescription(),
+            "minecraft:amethyst_shard"));
+    spell(
+        out,
+        "carpet",
+        new Copy(
+            AdvancementsCopy.spellsCarpetTitle(),
+            AdvancementsCopy.spellsCarpetDescription(),
+            "minecraft:moss_carpet"));
+    spell(
+        out,
+        "entomb",
+        new Copy(
+            AdvancementsCopy.spellsEntombTitle(),
+            AdvancementsCopy.spellsEntombDescription(),
+            "minecraft:dirt"));
+    spell(
+        out,
+        "purge",
+        new Copy(
+            AdvancementsCopy.spellsPurgeTitle(),
+            AdvancementsCopy.spellsPurgeDescription(),
+            "minecraft:glass_bottle"));
+    spell(
+        out,
+        "stormcall",
+        new Copy(
+            AdvancementsCopy.spellsStormcallTitle(),
+            AdvancementsCopy.spellsStormcallDescription(),
+            "minecraft:lightning_rod"));
+    spell(
+        out,
+        "ward",
+        new Copy(
+            AdvancementsCopy.spellsWardTitle(),
+            AdvancementsCopy.spellsWardDescription(),
+            "minecraft:shield"));
+    spell(
+        out,
+        "thunderclap",
+        new Copy(
+            AdvancementsCopy.spellsThunderclapTitle(),
+            AdvancementsCopy.spellsThunderclapDescription(),
+            "minecraft:breeze_rod"));
     spell(
         out,
         "chainlightning",
-        new Copy("Thunderbolt", "Cast Chain Lightning.", "minecraft:iron_chain"));
+        new Copy(
+            AdvancementsCopy.spellsChainlightningTitle(),
+            AdvancementsCopy.spellsChainlightningDescription(),
+            "minecraft:iron_chain"));
     // Spells batch 2
-    spell(out, "glimmer", new Copy("Flash", "Cast Glimmer.", "minecraft:glow_ink_sac"));
-    spell(out, "snare", new Copy("Spider Web", "Cast Snare.", "minecraft:cobweb"));
-    spell(out, "pebble", new Copy("Rock Throw", "Cast Pebble.", "minecraft:flint"));
-    spell(out, "bubble", new Copy("Bubble", "Cast Air Bubble.", "minecraft:nautilus_shell"));
-    spell(out, "lullaby", new Copy("Sing", "Cast Lullaby.", "minecraft:note_block"));
-    spell(out, "enderpocket", new Copy("Stockpile", "Cast Ender Pocket.", "minecraft:ender_chest"));
-    spell(out, "ember", new Copy("Ember", "Cast Ember.", "minecraft:fire_charge"));
-    spell(out, "frostbolt", new Copy("Ice Shard", "Cast Frostbolt.", "minecraft:blue_ice"));
-    spell(out, "swap", new Copy("Ally Switch", "Cast Swap.", "minecraft:ender_eye"));
-    spell(out, "quake", new Copy("Magnitude", "Cast Quake.", "minecraft:mace"));
-    spell(out, "pillar", new Copy("Stone Edge", "Cast Pillar.", "minecraft:pointed_dripstone"));
-    spell(out, "charm", new Copy("Attract", "Cast Charm.", "minecraft:poppy"));
-    spell(out, "fear", new Copy("Scary Face", "Cast Fear.", "minecraft:skeleton_skull"));
-    spell(out, "rally", new Copy("Howl", "Cast Rally.", "minecraft:bell"));
-    spell(out, "transfuse", new Copy("Heal Pulse", "Cast Transfusion.", "minecraft:red_dye"));
-    spell(out, "harvest", new Copy("Harvest", "Cast Harvest.", "minecraft:golden_hoe"));
-    spell(out, "dome", new Copy("Safeguard", "Cast Dome.", "minecraft:glass"));
-    spell(out, "stairway", new Copy("Rock Climb", "Cast Stairway.", "minecraft:stone_stairs"));
-    spell(out, "echo", new Copy("Echoed Voice", "Cast Echo.", "minecraft:calibrated_sculk_sensor"));
-    spell(out, "levitate", new Copy("Telekinesis", "Cast Levitate.", "minecraft:feather"));
-    // Spells batch 3
-    spell(out, "thornskin", new Copy("Spiky Shield", "Cast Thornskin.", "minecraft:cactus"));
-    spell(out, "frostwalk", new Copy("Icy Wind", "Cast Frostwalk.", "minecraft:packed_ice"));
-    spell(out, "hex", new Copy("Hex", "Cast Hex.", "minecraft:wither_rose"));
-    spell(out, "mist", new Copy("Mist", "Cast Mist.", "minecraft:light_gray_dye"));
-    spell(out, "spores", new Copy("Spore", "Cast Spores.", "minecraft:brown_mushroom"));
-    spell(out, "pixie", new Copy("Minimize", "Cast Pixie.", "minecraft:glow_berries"));
-    spell(out, "skyhook", new Copy("Sky Drop", "Cast Skyhook.", "minecraft:fishing_rod"));
-    spell(out, "wallcrawl", new Copy("Spider Web", "Cast Wallcrawl.", "minecraft:cobweb"));
-    spell(out, "surge", new Copy("Surf", "Cast Surge.", "minecraft:trident"));
     spell(
-        out, "staticfield", new Copy("Discharge", "Cast Static Field.", "minecraft:copper_ingot"));
-    spell(out, "hailstorm", new Copy("Hail", "Cast Hailstorm.", "minecraft:snowball"));
-    spell(out, "whirlpool", new Copy("Whirlpool", "Cast Whirlpool.", "minecraft:nautilus_shell"));
-    spell(out, "cyclone", new Copy("Hurricane", "Cast Cyclone.", "minecraft:wind_charge"));
-    spell(out, "thunderstep", new Copy("Volt Switch", "Cast Thunderstep.", "minecraft:echo_shard"));
-    spell(out, "flamewreath", new Copy("Fire Spin", "Cast Flame Wreath.", "minecraft:fire_charge"));
-    spell(out, "cauterize", new Copy("Burn Up", "Cast Cauterize.", "minecraft:flint_and_steel"));
-    spell(out, "emberwalk", new Copy("Magma Storm", "Cast Emberwalk.", "minecraft:magma_cream"));
-    spell(out, "gravitywell", new Copy("Gravity", "Cast Gravity Well.", "minecraft:heavy_core"));
-    spell(out, "displace", new Copy("Ally Switch", "Cast Displace.", "minecraft:ender_pearl"));
-    spell(out, "bulwark", new Copy("Wide Guard", "Cast Bulwark.", "minecraft:cobblestone_wall"));
+        out,
+        "glimmer",
+        new Copy(
+            AdvancementsCopy.spellsGlimmerTitle(),
+            AdvancementsCopy.spellsGlimmerDescription(),
+            "minecraft:glow_ink_sac"));
+    spell(
+        out,
+        "snare",
+        new Copy(
+            AdvancementsCopy.spellsSnareTitle(),
+            AdvancementsCopy.spellsSnareDescription(),
+            "minecraft:cobweb"));
+    spell(
+        out,
+        "pebble",
+        new Copy(
+            AdvancementsCopy.spellsPebbleTitle(),
+            AdvancementsCopy.spellsPebbleDescription(),
+            "minecraft:flint"));
+    spell(
+        out,
+        "bubble",
+        new Copy(
+            AdvancementsCopy.spellsBubbleTitle(),
+            AdvancementsCopy.spellsBubbleDescription(),
+            "minecraft:nautilus_shell"));
+    spell(
+        out,
+        "lullaby",
+        new Copy(
+            AdvancementsCopy.spellsLullabyTitle(),
+            AdvancementsCopy.spellsLullabyDescription(),
+            "minecraft:note_block"));
+    spell(
+        out,
+        "enderpocket",
+        new Copy(
+            AdvancementsCopy.spellsEnderpocketTitle(),
+            AdvancementsCopy.spellsEnderpocketDescription(),
+            "minecraft:ender_chest"));
+    spell(
+        out,
+        "ember",
+        new Copy(
+            AdvancementsCopy.spellsEmberTitle(),
+            AdvancementsCopy.spellsEmberDescription(),
+            "minecraft:fire_charge"));
+    spell(
+        out,
+        "frostbolt",
+        new Copy(
+            AdvancementsCopy.spellsFrostboltTitle(),
+            AdvancementsCopy.spellsFrostboltDescription(),
+            "minecraft:blue_ice"));
+    spell(
+        out,
+        "swap",
+        new Copy(
+            AdvancementsCopy.spellsSwapTitle(),
+            AdvancementsCopy.spellsSwapDescription(),
+            "minecraft:ender_eye"));
+    spell(
+        out,
+        "quake",
+        new Copy(
+            AdvancementsCopy.spellsQuakeTitle(),
+            AdvancementsCopy.spellsQuakeDescription(),
+            "minecraft:mace"));
+    spell(
+        out,
+        "pillar",
+        new Copy(
+            AdvancementsCopy.spellsPillarTitle(),
+            AdvancementsCopy.spellsPillarDescription(),
+            "minecraft:pointed_dripstone"));
+    spell(
+        out,
+        "charm",
+        new Copy(
+            AdvancementsCopy.spellsCharmTitle(),
+            AdvancementsCopy.spellsCharmDescription(),
+            "minecraft:poppy"));
+    spell(
+        out,
+        "fear",
+        new Copy(
+            AdvancementsCopy.spellsFearTitle(),
+            AdvancementsCopy.spellsFearDescription(),
+            "minecraft:skeleton_skull"));
+    spell(
+        out,
+        "rally",
+        new Copy(
+            AdvancementsCopy.spellsRallyTitle(),
+            AdvancementsCopy.spellsRallyDescription(),
+            "minecraft:bell"));
+    spell(
+        out,
+        "transfuse",
+        new Copy(
+            AdvancementsCopy.spellsTransfuseTitle(),
+            AdvancementsCopy.spellsTransfuseDescription(),
+            "minecraft:red_dye"));
+    spell(
+        out,
+        "harvest",
+        new Copy(
+            AdvancementsCopy.spellsHarvestTitle(),
+            AdvancementsCopy.spellsHarvestDescription(),
+            "minecraft:golden_hoe"));
+    spell(
+        out,
+        "dome",
+        new Copy(
+            AdvancementsCopy.spellsDomeTitle(),
+            AdvancementsCopy.spellsDomeDescription(),
+            "minecraft:glass"));
+    spell(
+        out,
+        "stairway",
+        new Copy(
+            AdvancementsCopy.spellsStairwayTitle(),
+            AdvancementsCopy.spellsStairwayDescription(),
+            "minecraft:stone_stairs"));
+    spell(
+        out,
+        "echo",
+        new Copy(
+            AdvancementsCopy.spellsEchoTitle(),
+            AdvancementsCopy.spellsEchoDescription(),
+            "minecraft:calibrated_sculk_sensor"));
+    spell(
+        out,
+        "levitate",
+        new Copy(
+            AdvancementsCopy.spellsLevitateTitle(),
+            AdvancementsCopy.spellsLevitateDescription(),
+            "minecraft:feather"));
+  }
+
+  private static void spellsBatch3And4(List<AdvancementDef> out) {
+    // Spells batch 3
+    spell(
+        out,
+        "thornskin",
+        new Copy(
+            AdvancementsCopy.spellsThornskinTitle(),
+            AdvancementsCopy.spellsThornskinDescription(),
+            "minecraft:cactus"));
+    spell(
+        out,
+        "frostwalk",
+        new Copy(
+            AdvancementsCopy.spellsFrostwalkTitle(),
+            AdvancementsCopy.spellsFrostwalkDescription(),
+            "minecraft:packed_ice"));
+    spell(
+        out,
+        "hex",
+        new Copy(
+            AdvancementsCopy.spellsHexTitle(),
+            AdvancementsCopy.spellsHexDescription(),
+            "minecraft:wither_rose"));
+    spell(
+        out,
+        "mist",
+        new Copy(
+            AdvancementsCopy.spellsMistTitle(),
+            AdvancementsCopy.spellsMistDescription(),
+            "minecraft:light_gray_dye"));
+    spell(
+        out,
+        "spores",
+        new Copy(
+            AdvancementsCopy.spellsSporesTitle(),
+            AdvancementsCopy.spellsSporesDescription(),
+            "minecraft:brown_mushroom"));
+    spell(
+        out,
+        "pixie",
+        new Copy(
+            AdvancementsCopy.spellsPixieTitle(),
+            AdvancementsCopy.spellsPixieDescription(),
+            "minecraft:glow_berries"));
+    spell(
+        out,
+        "skyhook",
+        new Copy(
+            AdvancementsCopy.spellsSkyhookTitle(),
+            AdvancementsCopy.spellsSkyhookDescription(),
+            "minecraft:fishing_rod"));
+    spell(
+        out,
+        "wallcrawl",
+        new Copy(
+            AdvancementsCopy.spellsWallcrawlTitle(),
+            AdvancementsCopy.spellsWallcrawlDescription(),
+            "minecraft:cobweb"));
+    spell(
+        out,
+        "surge",
+        new Copy(
+            AdvancementsCopy.spellsSurgeTitle(),
+            AdvancementsCopy.spellsSurgeDescription(),
+            "minecraft:trident"));
+    spell(
+        out,
+        "staticfield",
+        new Copy(
+            AdvancementsCopy.spellsStaticfieldTitle(),
+            AdvancementsCopy.spellsStaticfieldDescription(),
+            "minecraft:copper_ingot"));
+    spell(
+        out,
+        "hailstorm",
+        new Copy(
+            AdvancementsCopy.spellsHailstormTitle(),
+            AdvancementsCopy.spellsHailstormDescription(),
+            "minecraft:snowball"));
+    spell(
+        out,
+        "whirlpool",
+        new Copy(
+            AdvancementsCopy.spellsWhirlpoolTitle(),
+            AdvancementsCopy.spellsWhirlpoolDescription(),
+            "minecraft:nautilus_shell"));
+    spell(
+        out,
+        "cyclone",
+        new Copy(
+            AdvancementsCopy.spellsCycloneTitle(),
+            AdvancementsCopy.spellsCycloneDescription(),
+            "minecraft:wind_charge"));
+    spell(
+        out,
+        "thunderstep",
+        new Copy(
+            AdvancementsCopy.spellsThunderstepTitle(),
+            AdvancementsCopy.spellsThunderstepDescription(),
+            "minecraft:echo_shard"));
+    spell(
+        out,
+        "flamewreath",
+        new Copy(
+            AdvancementsCopy.spellsFlamewreathTitle(),
+            AdvancementsCopy.spellsFlamewreathDescription(),
+            "minecraft:fire_charge"));
+    spell(
+        out,
+        "cauterize",
+        new Copy(
+            AdvancementsCopy.spellsCauterizeTitle(),
+            AdvancementsCopy.spellsCauterizeDescription(),
+            "minecraft:flint_and_steel"));
+    spell(
+        out,
+        "emberwalk",
+        new Copy(
+            AdvancementsCopy.spellsEmberwalkTitle(),
+            AdvancementsCopy.spellsEmberwalkDescription(),
+            "minecraft:magma_cream"));
+    spell(
+        out,
+        "gravitywell",
+        new Copy(
+            AdvancementsCopy.spellsGravitywellTitle(),
+            AdvancementsCopy.spellsGravitywellDescription(),
+            "minecraft:heavy_core"));
+    spell(
+        out,
+        "displace",
+        new Copy(
+            AdvancementsCopy.spellsDisplaceTitle(),
+            AdvancementsCopy.spellsDisplaceDescription(),
+            "minecraft:ender_pearl"));
+    spell(
+        out,
+        "bulwark",
+        new Copy(
+            AdvancementsCopy.spellsBulwarkTitle(),
+            AdvancementsCopy.spellsBulwarkDescription(),
+            "minecraft:cobblestone_wall"));
     // Spells batch 4
-    spell(out, "mirrorimage", new Copy("Substitute", "Cast Mirror Image.", "minecraft:glass_pane"));
-    spell(out, "barkskin", new Copy("Ingrain", "Cast Barkskin.", "minecraft:oak_log"));
+    spell(
+        out,
+        "mirrorimage",
+        new Copy(
+            AdvancementsCopy.spellsMirrorimageTitle(),
+            AdvancementsCopy.spellsMirrorimageDescription(),
+            "minecraft:glass_pane"));
+    spell(
+        out,
+        "barkskin",
+        new Copy(
+            AdvancementsCopy.spellsBarkskinTitle(),
+            AdvancementsCopy.spellsBarkskinDescription(),
+            "minecraft:oak_log"));
     spell(
         out,
         "lifebloom",
-        new Copy("Floral Healing", "Cast Lifebloom.", "minecraft:flowering_azalea"));
-    spell(out, "sentinel", new Copy("Lock-On", "Cast Sentinel.", "minecraft:amethyst_cluster"));
-    spell(out, "swarm", new Copy("Attack Order", "Cast Swarm.", "minecraft:honeycomb"));
-    spell(out, "banish", new Copy("Circle Throw", "Cast Banish.", "minecraft:ender_eye"));
-    spell(out, "overcharge", new Copy("Charge", "Cast Overcharge.", "minecraft:lightning_rod"));
-    spell(out, "repel", new Copy("Detect", "Cast Repel.", "minecraft:shield"));
-    spell(out, "shatter", new Copy("Sheer Cold", "Cast Shatter.", "minecraft:ice"));
+        new Copy(
+            AdvancementsCopy.spellsLifebloomTitle(),
+            AdvancementsCopy.spellsLifebloomDescription(),
+            "minecraft:flowering_azalea"));
+    spell(
+        out,
+        "sentinel",
+        new Copy(
+            AdvancementsCopy.spellsSentinelTitle(),
+            AdvancementsCopy.spellsSentinelDescription(),
+            "minecraft:amethyst_cluster"));
+    spell(
+        out,
+        "swarm",
+        new Copy(
+            AdvancementsCopy.spellsSwarmTitle(),
+            AdvancementsCopy.spellsSwarmDescription(),
+            "minecraft:honeycomb"));
+    spell(
+        out,
+        "banish",
+        new Copy(
+            AdvancementsCopy.spellsBanishTitle(),
+            AdvancementsCopy.spellsBanishDescription(),
+            "minecraft:ender_eye"));
+    spell(
+        out,
+        "overcharge",
+        new Copy(
+            AdvancementsCopy.spellsOverchargeTitle(),
+            AdvancementsCopy.spellsOverchargeDescription(),
+            "minecraft:lightning_rod"));
+    spell(
+        out,
+        "repel",
+        new Copy(
+            AdvancementsCopy.spellsRepelTitle(),
+            AdvancementsCopy.spellsRepelDescription(),
+            "minecraft:shield"));
+    spell(
+        out,
+        "shatter",
+        new Copy(
+            AdvancementsCopy.spellsShatterTitle(),
+            AdvancementsCopy.spellsShatterDescription(),
+            "minecraft:ice"));
     spell(
         out,
         "astral",
-        new Copy("Astral Barrage", "Cast Astral Projection.", "minecraft:phantom_membrane"));
-    spell(out, "rift", new Copy("Hyperspace Hole", "Cast Rift.", "minecraft:end_portal_frame"));
-    spell(out, "glacier", new Copy("Glaciate", "Cast Glacier.", "minecraft:blue_ice"));
-    spell(out, "sanctuary", new Copy("Misty Terrain", "Cast Sanctuary.", "minecraft:beacon"));
+        new Copy(
+            AdvancementsCopy.spellsAstralTitle(),
+            AdvancementsCopy.spellsAstralDescription(),
+            "minecraft:phantom_membrane"));
     spell(
-        out, "stormshield", new Copy("Shell Trap", "Cast Storm Shield.", "minecraft:copper_bulb"));
-    spell(out, "whirlwind", new Copy("Rapid Spin", "Cast Whirlwind.", "minecraft:iron_sword"));
-    spell(out, "vortex", new Copy("Twister", "Cast Vortex.", "minecraft:breeze_spawn_egg"));
-    spell(out, "soullink", new Copy("Pain Split", "Cast Soul Link.", "minecraft:soul_lantern"));
-    spell(out, "plague", new Copy("Toxic", "Cast Plague.", "minecraft:rotten_flesh"));
-    spell(out, "earthguard", new Copy("Iron Defense", "Cast Earthguard.", "minecraft:iron_block"));
-    spell(out, "skyfall", new Copy("Fly", "Cast Skyfall.", "minecraft:elytra"));
+        out,
+        "rift",
+        new Copy(
+            AdvancementsCopy.spellsRiftTitle(),
+            AdvancementsCopy.spellsRiftDescription(),
+            "minecraft:end_portal_frame"));
+    spell(
+        out,
+        "glacier",
+        new Copy(
+            AdvancementsCopy.spellsGlacierTitle(),
+            AdvancementsCopy.spellsGlacierDescription(),
+            "minecraft:blue_ice"));
+    spell(
+        out,
+        "sanctuary",
+        new Copy(
+            AdvancementsCopy.spellsSanctuaryTitle(),
+            AdvancementsCopy.spellsSanctuaryDescription(),
+            "minecraft:beacon"));
+    spell(
+        out,
+        "stormshield",
+        new Copy(
+            AdvancementsCopy.spellsStormshieldTitle(),
+            AdvancementsCopy.spellsStormshieldDescription(),
+            "minecraft:copper_bulb"));
+    spell(
+        out,
+        "whirlwind",
+        new Copy(
+            AdvancementsCopy.spellsWhirlwindTitle(),
+            AdvancementsCopy.spellsWhirlwindDescription(),
+            "minecraft:iron_sword"));
+    spell(
+        out,
+        "vortex",
+        new Copy(
+            AdvancementsCopy.spellsVortexTitle(),
+            AdvancementsCopy.spellsVortexDescription(),
+            "minecraft:breeze_spawn_egg"));
+    spell(
+        out,
+        "soullink",
+        new Copy(
+            AdvancementsCopy.spellsSoullinkTitle(),
+            AdvancementsCopy.spellsSoullinkDescription(),
+            "minecraft:soul_lantern"));
+    spell(
+        out,
+        "plague",
+        new Copy(
+            AdvancementsCopy.spellsPlagueTitle(),
+            AdvancementsCopy.spellsPlagueDescription(),
+            "minecraft:rotten_flesh"));
+    spell(
+        out,
+        "earthguard",
+        new Copy(
+            AdvancementsCopy.spellsEarthguardTitle(),
+            AdvancementsCopy.spellsEarthguardDescription(),
+            "minecraft:iron_block"));
+    spell(
+        out,
+        "skyfall",
+        new Copy(
+            AdvancementsCopy.spellsSkyfallTitle(),
+            AdvancementsCopy.spellsSkyfallDescription(),
+            "minecraft:elytra"));
+  }
+
+  private static void spellsBatch5And1(List<AdvancementDef> out) {
     // Spells batch 5
-    spell(out, "tether", new Copy("Mean Look", "Cast Tether.", "minecraft:iron_chain"));
-    spell(out, "stasis", new Copy("Imprison", "Cast Stasis.", "minecraft:clock"));
-    spell(out, "phoenix", new Copy("Endure", "Cast Phoenix.", "minecraft:ghast_tear"));
-    spell(out, "meteor", new Copy("Meteor Beam", "Cast Meteor.", "minecraft:magma_block"));
+    spell(
+        out,
+        "tether",
+        new Copy(
+            AdvancementsCopy.spellsTetherTitle(),
+            AdvancementsCopy.spellsTetherDescription(),
+            "minecraft:iron_chain"));
+    spell(
+        out,
+        "stasis",
+        new Copy(
+            AdvancementsCopy.spellsStasisTitle(),
+            AdvancementsCopy.spellsStasisDescription(),
+            "minecraft:clock"));
+    spell(
+        out,
+        "phoenix",
+        new Copy(
+            AdvancementsCopy.spellsPhoenixTitle(),
+            AdvancementsCopy.spellsPhoenixDescription(),
+            "minecraft:ghast_tear"));
+    spell(
+        out,
+        "meteor",
+        new Copy(
+            AdvancementsCopy.spellsMeteorTitle(),
+            AdvancementsCopy.spellsMeteorDescription(),
+            "minecraft:magma_block"));
     spell(
         out,
         "seismic",
-        new Copy("Earthquake", "Cast Seismic Wave.", "minecraft:cracked_stone_bricks"));
-    spell(out, "tempest", new Copy("Wildbolt Storm", "Cast Tempest.", "minecraft:breeze_rod"));
+        new Copy(
+            AdvancementsCopy.spellsSeismicTitle(),
+            AdvancementsCopy.spellsSeismicDescription(),
+            "minecraft:cracked_stone_bricks"));
+    spell(
+        out,
+        "tempest",
+        new Copy(
+            AdvancementsCopy.spellsTempestTitle(),
+            AdvancementsCopy.spellsTempestDescription(),
+            "minecraft:breeze_rod"));
     spell(
         out,
         "eyeofstorm",
-        new Copy("Bleakwind Storm", "Cast Eye of the Storm.", "minecraft:heart_of_the_sea"));
+        new Copy(
+            AdvancementsCopy.spellsEyeofstormTitle(),
+            AdvancementsCopy.spellsEyeofstormDescription(),
+            "minecraft:heart_of_the_sea"));
     spell(
         out,
         "singularity",
-        new Copy("Black Hole Eclipse", "Cast Singularity.", "minecraft:ender_eye"));
-    spell(out, "starfall", new Copy("Draco Meteor", "Cast Starfall.", "minecraft:nether_star"));
-    spell(out, "colossus", new Copy("Growth", "Cast Colossus.", "minecraft:anvil"));
-    spell(out, "maelstrom", new Copy("Hydro Vortex", "Cast Maelstrom.", "minecraft:conduit"));
+        new Copy(
+            AdvancementsCopy.spellsSingularityTitle(),
+            AdvancementsCopy.spellsSingularityDescription(),
+            "minecraft:ender_eye"));
     spell(
-        out, "timestop", new Copy("Roar of Time", "Cast Time Stop.", "minecraft:recovery_compass"));
-    spell(out, "aegis", new Copy("King's Shield", "Cast Aegis.", "minecraft:shield"));
-    spell(out, "inferno", new Copy("Inferno", "Cast Inferno.", "minecraft:blaze_rod"));
+        out,
+        "starfall",
+        new Copy(
+            AdvancementsCopy.spellsStarfallTitle(),
+            AdvancementsCopy.spellsStarfallDescription(),
+            "minecraft:nether_star"));
     spell(
-        out, "avalanche", new Copy("Avalanche", "Cast Avalanche.", "minecraft:powder_snow_bucket"));
-    spell(out, "yggdrasil", new Copy("Ingrain", "Cast Yggdrasil.", "minecraft:oak_sapling"));
-    spell(out, "wyrmfire", new Copy("Dragon Breath", "Cast Wyrmfire.", "minecraft:dragon_breath"));
-    spell(out, "exodus", new Copy("Fly", "Cast Exodus.", "minecraft:end_portal_frame"));
+        out,
+        "colossus",
+        new Copy(
+            AdvancementsCopy.spellsColossusTitle(),
+            AdvancementsCopy.spellsColossusDescription(),
+            "minecraft:anvil"));
+    spell(
+        out,
+        "maelstrom",
+        new Copy(
+            AdvancementsCopy.spellsMaelstromTitle(),
+            AdvancementsCopy.spellsMaelstromDescription(),
+            "minecraft:conduit"));
+    spell(
+        out,
+        "timestop",
+        new Copy(
+            AdvancementsCopy.spellsTimestopTitle(),
+            AdvancementsCopy.spellsTimestopDescription(),
+            "minecraft:recovery_compass"));
+    spell(
+        out,
+        "aegis",
+        new Copy(
+            AdvancementsCopy.spellsAegisTitle(),
+            AdvancementsCopy.spellsAegisDescription(),
+            "minecraft:shield"));
+    spell(
+        out,
+        "inferno",
+        new Copy(
+            AdvancementsCopy.spellsInfernoTitle(),
+            AdvancementsCopy.spellsInfernoDescription(),
+            "minecraft:blaze_rod"));
+    spell(
+        out,
+        "avalanche",
+        new Copy(
+            AdvancementsCopy.spellsAvalancheTitle(),
+            AdvancementsCopy.spellsAvalancheDescription(),
+            "minecraft:powder_snow_bucket"));
+    spell(
+        out,
+        "yggdrasil",
+        new Copy(
+            AdvancementsCopy.spellsYggdrasilTitle(),
+            AdvancementsCopy.spellsYggdrasilDescription(),
+            "minecraft:oak_sapling"));
+    spell(
+        out,
+        "wyrmfire",
+        new Copy(
+            AdvancementsCopy.spellsWyrmfireTitle(),
+            AdvancementsCopy.spellsWyrmfireDescription(),
+            "minecraft:dragon_breath"));
+    spell(
+        out,
+        "exodus",
+        new Copy(
+            AdvancementsCopy.spellsExodusTitle(),
+            AdvancementsCopy.spellsExodusDescription(),
+            "minecraft:end_portal_frame"));
     spell(
         out,
         "deathmark",
-        new Copy("Perish Song", "Cast Death Mark.", "minecraft:wither_skeleton_skull"));
-    spell(out, "stormlord", new Copy("Bolt Strike", "Cast Stormlord.", "minecraft:mace"));
-    // Spells batch 1
-    spell(out, "spark", new Copy("Spark", "Cast Spark.", "minecraft:redstone"));
-    spell(out, "featherfall", new Copy("Featherfall", "Cast Featherfall.", "minecraft:feather"));
-    spell(out, "gills", new Copy("Gills", "Cast Gills.", "minecraft:dried_kelp"));
-    spell(out, "owleyes", new Copy("Owl Eyes", "Cast Owl Eyes.", "minecraft:glow_berries"));
-    spell(out, "kindle", new Copy("Kindle", "Cast Kindle.", "minecraft:coal"));
-    spell(out, "mend", new Copy("Mend", "Cast Mend.", "minecraft:bone_meal"));
-    spell(out, "gust", new Copy("Gust", "Cast Gust.", "minecraft:feather"));
+        new Copy(
+            AdvancementsCopy.spellsDeathmarkTitle(),
+            AdvancementsCopy.spellsDeathmarkDescription(),
+            "minecraft:wither_skeleton_skull"));
     spell(
-        out, "magnet", new Copy("Lodestone Pull", "Cast Lodestone Pull.", "minecraft:iron_nugget"));
-    spell(out, "pathfinder", new Copy("Pathfinder", "Cast Pathfinder.", "minecraft:lapis_lazuli"));
-    spell(out, "lastrites", new Copy("Last Rites", "Cast Last Rites.", "minecraft:bone"));
-    spell(out, "sounding", new Copy("Sounding", "Cast Sounding.", "minecraft:stone"));
-    spell(out, "barometer", new Copy("Barometer", "Cast Barometer.", "minecraft:copper_ingot"));
-    spell(out, "tremor", new Copy("Tremorsense", "Cast Tremorsense.", "minecraft:flint"));
-    spell(out, "chill", new Copy("Chill", "Cast Chill.", "minecraft:snowball"));
-    spell(out, "stoneskin", new Copy("Stoneskin", "Cast Stoneskin.", "minecraft:stone"));
-    spell(out, "scaffold", new Copy("Scaffold", "Cast Scaffold.", "minecraft:stick"));
-    spell(out, "bridge", new Copy("Bridge", "Cast Bridge.", "minecraft:oak_planks"));
+        out,
+        "stormlord",
+        new Copy(
+            AdvancementsCopy.spellsStormlordTitle(),
+            AdvancementsCopy.spellsStormlordDescription(),
+            "minecraft:mace"));
+    // Spells batch 1
+    spell(
+        out,
+        "spark",
+        new Copy(
+            AdvancementsCopy.spellsSparkTitle(),
+            AdvancementsCopy.spellsSparkDescription(),
+            "minecraft:redstone"));
+    spell(
+        out,
+        "featherfall",
+        new Copy(
+            AdvancementsCopy.spellsFeatherfallTitle(),
+            AdvancementsCopy.spellsFeatherfallDescription(),
+            "minecraft:feather"));
+    spell(
+        out,
+        "gills",
+        new Copy(
+            AdvancementsCopy.spellsGillsTitle(),
+            AdvancementsCopy.spellsGillsDescription(),
+            "minecraft:dried_kelp"));
+    spell(
+        out,
+        "owleyes",
+        new Copy(
+            AdvancementsCopy.spellsOwleyesTitle(),
+            AdvancementsCopy.spellsOwleyesDescription(),
+            "minecraft:glow_berries"));
+    spell(
+        out,
+        "kindle",
+        new Copy(
+            AdvancementsCopy.spellsKindleTitle(),
+            AdvancementsCopy.spellsKindleDescription(),
+            "minecraft:coal"));
+    spell(
+        out,
+        "mend",
+        new Copy(
+            AdvancementsCopy.spellsMendTitle(),
+            AdvancementsCopy.spellsMendDescription(),
+            "minecraft:bone_meal"));
+    spell(
+        out,
+        "gust",
+        new Copy(
+            AdvancementsCopy.spellsGustTitle(),
+            AdvancementsCopy.spellsGustDescription(),
+            "minecraft:feather"));
+    spell(
+        out,
+        "magnet",
+        new Copy(
+            AdvancementsCopy.spellsMagnetTitle(),
+            AdvancementsCopy.spellsMagnetDescription(),
+            "minecraft:iron_nugget"));
+    spell(
+        out,
+        "pathfinder",
+        new Copy(
+            AdvancementsCopy.spellsPathfinderTitle(),
+            AdvancementsCopy.spellsPathfinderDescription(),
+            "minecraft:lapis_lazuli"));
+    spell(
+        out,
+        "lastrites",
+        new Copy(
+            AdvancementsCopy.spellsLastritesTitle(),
+            AdvancementsCopy.spellsLastritesDescription(),
+            "minecraft:bone"));
+    spell(
+        out,
+        "sounding",
+        new Copy(
+            AdvancementsCopy.spellsSoundingTitle(),
+            AdvancementsCopy.spellsSoundingDescription(),
+            "minecraft:stone"));
+    spell(
+        out,
+        "barometer",
+        new Copy(
+            AdvancementsCopy.spellsBarometerTitle(),
+            AdvancementsCopy.spellsBarometerDescription(),
+            "minecraft:copper_ingot"));
+    spell(
+        out,
+        "tremor",
+        new Copy(
+            AdvancementsCopy.spellsTremorTitle(),
+            AdvancementsCopy.spellsTremorDescription(),
+            "minecraft:flint"));
+    spell(
+        out,
+        "chill",
+        new Copy(
+            AdvancementsCopy.spellsChillTitle(),
+            AdvancementsCopy.spellsChillDescription(),
+            "minecraft:snowball"));
+    spell(
+        out,
+        "stoneskin",
+        new Copy(
+            AdvancementsCopy.spellsStoneskinTitle(),
+            AdvancementsCopy.spellsStoneskinDescription(),
+            "minecraft:stone"));
+    spell(
+        out,
+        "scaffold",
+        new Copy(
+            AdvancementsCopy.spellsScaffoldTitle(),
+            AdvancementsCopy.spellsScaffoldDescription(),
+            "minecraft:stick"));
+    spell(
+        out,
+        "bridge",
+        new Copy(
+            AdvancementsCopy.spellsBridgeTitle(),
+            AdvancementsCopy.spellsBridgeDescription(),
+            "minecraft:oak_planks"));
     spell(
         out,
         "workbench",
-        new Copy("Pocket Workbench", "Cast Pocket Workbench.", "minecraft:crafting_table"));
-    spell(out, "whistle", new Copy("Whistle", "Cast Whistle.", "minecraft:bone"));
-    spell(out, "dash", new Copy("Dash", "Cast Dash.", "minecraft:feather"));
+        new Copy(
+            AdvancementsCopy.spellsWorkbenchTitle(),
+            AdvancementsCopy.spellsWorkbenchDescription(),
+            "minecraft:crafting_table"));
+    spell(
+        out,
+        "whistle",
+        new Copy(
+            AdvancementsCopy.spellsWhistleTitle(),
+            AdvancementsCopy.spellsWhistleDescription(),
+            "minecraft:bone"));
+    spell(
+        out,
+        "dash",
+        new Copy(
+            AdvancementsCopy.spellsDashTitle(),
+            AdvancementsCopy.spellsDashDescription(),
+            "minecraft:feather"));
+  }
 
+  private static void arenaAndSearch(List<AdvancementDef> out) {
     root(
         out,
         "e_arena",
-        new Copy("Mob Arena", "Waves you have survived.", "minecraft:iron_sword"),
+        new Copy(
+            AdvancementsCopy.arenaRootTitle(),
+            AdvancementsCopy.arenaRootDescription(),
+            "minecraft:iron_sword"),
         "minecraft:block/polished_blackstone");
     chain(
         out,
         "e_arena",
         "e_arena/wave",
         new Lines(
-            new String[] {"1", "10", "25", "40", "60"},
-            new String[] {
-              "The power is on", "Quick Revive", "Juggernog", "Pack-a-Punch", "The Thundergun"
-            },
-            new String[] {
-              "Clear a wave.",
-              "Clear wave ten.",
-              "Clear wave twenty-five.",
-              "Clear wave forty.",
-              "Clear wave sixty."
-            },
-            new String[] {
-              "minecraft:iron_sword",
-              "minecraft:diamond_sword",
-              "minecraft:shield",
-              "minecraft:netherite_sword",
-              "minecraft:nether_star"
-            }));
+            List.of("1", "10", "25", "40", "60"),
+            AdvancementsCopy.arenaWaveTitles(),
+            AdvancementsCopy.arenaWaveDescriptions(),
+            List.of(
+                "minecraft:iron_sword",
+                "minecraft:diamond_sword",
+                "minecraft:shield",
+                "minecraft:netherite_sword",
+                "minecraft:nether_star")));
     child(
         out,
         "e_arena/clear",
         "e_arena",
         new Copy(
-            "No more room in hell", "Clear an arena's final wave.", "minecraft:totem_of_undying"));
+            AdvancementsCopy.arenaClearTitle(),
+            AdvancementsCopy.arenaClearDescription(),
+            "minecraft:totem_of_undying"));
 
     root(
         out,
         "f_search",
-        new Copy("Search and Destroy", "Red Warfare, over a career.", "minecraft:tnt"),
+        new Copy(
+            AdvancementsCopy.searchRootTitle(),
+            AdvancementsCopy.searchRootDescription(),
+            "minecraft:tnt"),
         "minecraft:block/red_concrete");
     chain(
         out,
         "f_search",
         "f_search/matches",
         new Lines(
-            new String[] {"1", "25", "100"},
-            new String[] {"Bravo Six, going dark", "Check your corners", "All ghillied up"},
-            new String[] {
-              "Play a Search and Destroy match.", "Play 25 matches.", "Play 100 matches."
-            },
-            new String[] {
-              "minecraft:iron_sword", "minecraft:compass", "minecraft:netherite_chestplate"
-            }));
+            List.of("1", "25", "100"),
+            AdvancementsCopy.searchMatchesTitles(),
+            AdvancementsCopy.searchMatchesDescriptions(),
+            List.of(
+                "minecraft:iron_sword", "minecraft:compass", "minecraft:netherite_chestplate")));
     chain(
         out,
         "f_search/matches/1",
         "f_search/wins",
         new Lines(
-            new String[] {"1", "10", "25", "50"},
-            new String[] {"Target down", "UAV online", "Airstrike inbound", "Helicopter inbound"},
-            new String[] {
-              "Win a round.", "Win ten rounds.", "Win twenty-five rounds.", "Win fifty rounds."
-            },
-            new String[] {
-              "minecraft:gold_ingot",
-              "minecraft:emerald",
-              "minecraft:diamond",
-              "minecraft:nether_star"
-            }));
+            List.of("1", "10", "25", "50"),
+            AdvancementsCopy.searchWinsTitles(),
+            AdvancementsCopy.searchWinsDescriptions(),
+            List.of(
+                "minecraft:gold_ingot",
+                "minecraft:emerald",
+                "minecraft:diamond",
+                "minecraft:nether_star")));
     chain(
         out,
         "f_search",
         "f_search/kills",
         new Lines(
-            new String[] {"1", "25", "100", "250"},
-            new String[] {"First blood", "Tango down", "Headshot", "The numbers, Mason"},
-            new String[] {
-              "Get a kill.",
-              "Get twenty-five kills.",
-              "Get a hundred kills.",
-              "Get two hundred fifty kills."
-            },
-            new String[] {
-              "minecraft:arrow",
-              "minecraft:iron_axe",
-              "minecraft:diamond_sword",
-              "minecraft:netherite_sword"
-            }));
+            List.of("1", "25", "100", "250"),
+            AdvancementsCopy.searchKillsTitles(),
+            AdvancementsCopy.searchKillsDescriptions(),
+            List.of(
+                "minecraft:arrow",
+                "minecraft:iron_axe",
+                "minecraft:diamond_sword",
+                "minecraft:netherite_sword")));
     chain(
         out,
         "f_search",
         "f_search/assists",
         new Lines(
-            new String[] {"10", "50"},
-            new String[] {"On your six", "Price has you"},
-            new String[] {"Get ten assists.", "Get fifty assists."},
-            new String[] {"minecraft:lead", "minecraft:name_tag"}));
+            List.of("10", "50"),
+            AdvancementsCopy.searchAssistsTitles(),
+            AdvancementsCopy.searchAssistsDescriptions(),
+            List.of("minecraft:lead", "minecraft:name_tag")));
     chain(
         out,
         "f_search",
         "f_search/winstreak",
         new Lines(
-            new String[] {"3", "5"},
-            new String[] {"Stay frosty", "Not one step back"},
-            new String[] {"Win three rounds in a row.", "Win five rounds in a row."},
-            new String[] {"minecraft:firework_rocket", "minecraft:firework_star"}));
+            List.of("3", "5"),
+            AdvancementsCopy.searchWinstreakTitles(),
+            AdvancementsCopy.searchWinstreakDescriptions(),
+            List.of("minecraft:firework_rocket", "minecraft:firework_star")));
     child(
         out,
         "f_search/killstreak",
         "f_search",
-        new Copy("Care package inbound", "Earn a killstreak reward.", "minecraft:tnt"));
+        new Copy(
+            AdvancementsCopy.searchKillstreakTitle(),
+            AdvancementsCopy.searchKillstreakDescription(),
+            "minecraft:tnt"));
     child(
         out,
         "e_arena/wave/5",
         "e_arena",
-        new Copy("First checkpoint", "Clear wave five.", "minecraft:shield"));
+        new Copy(
+            AdvancementsCopy.arenaWaveFiveTitle(),
+            AdvancementsCopy.arenaWaveFiveDescription(),
+            "minecraft:shield"));
     child(
         out,
         "e_arena/wave/50",
         "e_arena",
-        new Copy("Half a hundred", "Clear wave fifty.", "minecraft:diamond_sword"));
+        new Copy(
+            AdvancementsCopy.arenaWaveFiftyTitle(),
+            AdvancementsCopy.arenaWaveFiftyDescription(),
+            "minecraft:diamond_sword"));
     child(
         out,
         "f_search/matches/10",
         "f_search",
-        new Copy("Getting established", "Play ten matches.", "minecraft:compass"));
+        new Copy(
+            AdvancementsCopy.searchMatchesTenTitle(),
+            AdvancementsCopy.searchMatchesTenDescription(),
+            "minecraft:compass"));
     child(
         out,
         "f_search/matches/50",
         "f_search",
-        new Copy("Battle tested", "Play fifty matches.", "minecraft:iron_chestplate"));
+        new Copy(
+            AdvancementsCopy.searchMatchesFiftyTitle(),
+            AdvancementsCopy.searchMatchesFiftyDescription(),
+            "minecraft:iron_chestplate"));
     child(
         out,
         "f_search/assists/5",
         "f_search",
-        new Copy("Team player", "Get five assists.", "minecraft:lead"));
+        new Copy(
+            AdvancementsCopy.searchAssistsFiveTitle(),
+            AdvancementsCopy.searchAssistsFiveDescription(),
+            "minecraft:lead"));
     child(
         out,
         "f_search/assists/25",
         "f_search",
-        new Copy("Covering fire", "Get twenty-five assists.", "minecraft:bow"));
-    gameAdditions(out);
-    return out;
+        new Copy(
+            AdvancementsCopy.searchAssistsTwentyFiveTitle(),
+            AdvancementsCopy.searchAssistsTwentyFiveDescription(),
+            "minecraft:bow"));
   }
 
   private static void survivalAdditions(List<AdvancementDef> out) {
     for (var world : List.of("world", "frontier", "map2", "skylands")) {
       var name =
           switch (world) {
-            case "world" -> "Spawn";
-            case "map2" -> "Main Map 2";
-            case "frontier" -> "Frontier";
-            case "skylands" -> "Skylands";
+            case "world" -> AdvancementsCopy.survivalWorldNamesWorld();
+            case "map2" -> AdvancementsCopy.survivalWorldNamesMap2();
+            case "frontier" -> AdvancementsCopy.survivalWorldNamesFrontier();
+            case "skylands" -> AdvancementsCopy.survivalWorldNamesSkylands();
             default -> throw new IllegalStateException(world);
           };
       child(
           out,
           "a_survival/worlds/" + world,
           "a_survival",
-          new Copy("Visit " + name, "Visit " + name + ".", "minecraft:map"));
+          new Copy(
+              AdvancementsCopy.survivalWorldTitle(name),
+              AdvancementsCopy.survivalWorldDescription(name),
+              "minecraft:map"));
     }
     child(
         out,
         "a_survival/worlds/all",
         "a_survival",
-        new Copy("Explorer", "Visit all four survival worlds.", "minecraft:filled_map"));
+        new Copy(
+            AdvancementsCopy.survivalWorldsAllTitle(),
+            AdvancementsCopy.survivalWorldsAllDescription(),
+            "minecraft:filled_map"));
     child(
         out,
         "a_survival/creative_plot",
         "a_survival",
-        new Copy("Room to create", "Claim a creative plot.", "minecraft:grass_block"));
+        new Copy(
+            AdvancementsCopy.survivalCreativePlotTitle(),
+            AdvancementsCopy.survivalCreativePlotDescription(),
+            "minecraft:grass_block"));
     for (var count : new int[] {1, 3, 5}) {
       child(
           out,
           "a_survival/gates/" + count,
           "a_survival",
           new Copy(
-              "Gate builder: " + count, "Build " + count + " Stargates.", "minecraft:obsidian"));
+              AdvancementsCopy.survivalGatesTitle(count),
+              AdvancementsCopy.survivalGatesDescription(count),
+              "minecraft:obsidian"));
     }
     for (var count : new int[] {1, 10, 50}) {
       child(
@@ -597,8 +1544,8 @@ public final class Catalog {
           "a_survival/gate_trips/" + count,
           "a_survival",
           new Copy(
-              "Stargate journeys: " + count,
-              "Complete " + count + " Stargate journeys.",
+              AdvancementsCopy.survivalGateTripsTitle(count),
+              AdvancementsCopy.survivalGateTripsDescription(count),
               "minecraft:ender_eye"));
     }
 
@@ -606,7 +1553,10 @@ public final class Catalog {
         out,
         "a_survival/shop/open",
         "a_survival",
-        new Copy("Open for business", "Create a player shop.", "minecraft:chest"));
+        new Copy(
+            AdvancementsCopy.survivalShopOpenTitle(),
+            AdvancementsCopy.survivalShopOpenDescription(),
+            "minecraft:chest"));
     shopAdditions(out);
   }
 
@@ -624,8 +1574,8 @@ public final class Catalog {
             "a_survival/shop/" + kind + "/" + count,
             "a_survival",
             new Copy(
-                "Market " + kind + " " + count,
-                "Reach " + count + " in player shop " + kind + ".",
+                AdvancementsCopy.survivalShopKindTitle(kind, count),
+                AdvancementsCopy.survivalShopKindDescription(count, kind),
                 "minecraft:emerald"));
       }
     }
@@ -633,27 +1583,42 @@ public final class Catalog {
         out,
         "a_survival/shop/barter",
         "a_survival",
-        new Copy("Barterer", "Buy and sell at player shops.", "minecraft:gold_ingot"));
+        new Copy(
+            AdvancementsCopy.survivalShopBarterTitle(),
+            AdvancementsCopy.survivalShopBarterDescription(),
+            "minecraft:gold_ingot"));
     child(
         out,
         "a_survival/shop/merchants/10",
         "a_survival",
-        new Copy("Market Regular", "Trade with ten different merchants.", "minecraft:emerald"));
+        new Copy(
+            AdvancementsCopy.survivalShopMerchantsTitle(),
+            AdvancementsCopy.survivalShopMerchantsDescription(),
+            "minecraft:emerald"));
     child(
         out,
         "a_survival/community/camp",
         "a_survival",
-        new Copy("Settler", "Found a camp.", "minecraft:campfire"));
+        new Copy(
+            AdvancementsCopy.survivalCommunityCampTitle(),
+            AdvancementsCopy.survivalCommunityCampDescription(),
+            "minecraft:campfire"));
     child(
         out,
         "a_survival/community/charter",
         "a_survival",
-        new Copy("Founder", "Charter a camp into a town.", "minecraft:bell"));
+        new Copy(
+            AdvancementsCopy.survivalCommunityCharterTitle(),
+            AdvancementsCopy.survivalCommunityCharterDescription(),
+            "minecraft:bell"));
     child(
         out,
         "a_survival/community/steward",
         "a_survival",
-        new Copy("Steward", "Invite a player who joins your town.", "minecraft:lead"));
+        new Copy(
+            AdvancementsCopy.survivalCommunityStewardTitle(),
+            AdvancementsCopy.survivalCommunityStewardDescription(),
+            "minecraft:lead"));
     mechanicAdditions(out);
   }
 
@@ -673,28 +1638,31 @@ public final class Catalog {
             "sort_container",
             "bank_deposit",
             "organizer")) {
-      var name =
+      var description =
           switch (action) {
-            case "cooking_pot" -> "Cook with a cooking pot.";
-            case "hidden_switch" -> "Use a hidden switch.";
-            case "lift" -> "Ride a lift.";
-            case "bridge" -> "Operate a bridge.";
-            case "door" -> "Operate a moving door.";
-            case "gate" -> "Operate a moving gate.";
-            case "sign_copy" -> "Copy a sign.";
-            case "painting" -> "Change a painting.";
-            case "moving" -> "Use a lift, bridge, moving door and gate.";
-            case "decorator" -> "Copy a sign and change a painting.";
-            case "sort_container" -> "Sort a container manually.";
-            case "bank_deposit" -> "Deposit items from a bank to its shelves.";
-            case "organizer" -> "Sort a container and deposit items to shelves.";
+            case "cooking_pot" -> AdvancementsCopy.survivalMechanicsCookingPot();
+            case "hidden_switch" -> AdvancementsCopy.survivalMechanicsHiddenSwitch();
+            case "lift" -> AdvancementsCopy.survivalMechanicsLift();
+            case "bridge" -> AdvancementsCopy.survivalMechanicsBridge();
+            case "door" -> AdvancementsCopy.survivalMechanicsDoor();
+            case "gate" -> AdvancementsCopy.survivalMechanicsGate();
+            case "sign_copy" -> AdvancementsCopy.survivalMechanicsSignCopy();
+            case "painting" -> AdvancementsCopy.survivalMechanicsPainting();
+            case "moving" -> AdvancementsCopy.survivalMechanicsMoving();
+            case "decorator" -> AdvancementsCopy.survivalMechanicsDecorator();
+            case "sort_container" -> AdvancementsCopy.survivalMechanicsSortContainer();
+            case "bank_deposit" -> AdvancementsCopy.survivalMechanicsBankDeposit();
+            case "organizer" -> AdvancementsCopy.survivalMechanicsOrganizer();
             default -> throw new IllegalStateException(action);
           };
       child(
           out,
           "a_survival/mechanics/" + action,
           "a_survival",
-          new Copy("Mechanic: " + action.replace('_', ' '), name, "minecraft:redstone"));
+          new Copy(
+              AdvancementsCopy.survivalMechanicsTitle(action.replace('_', ' ')),
+              description,
+              "minecraft:redstone"));
     }
   }
 
@@ -706,8 +1674,8 @@ public final class Catalog {
             "f_search/" + kind + "/" + count,
             "f_search",
             new Copy(
-                "Objective " + kind + " " + count,
-                "Earn " + count + " bomb " + kind + ".",
+                AdvancementsCopy.searchObjectiveTitle(kind, count),
+                AdvancementsCopy.searchObjectiveDescription(count, kind),
                 "minecraft:tnt"));
       }
     }
@@ -715,19 +1683,25 @@ public final class Catalog {
         out,
         "f_search/maps",
         "f_search",
-        new Copy("Cartographer", "Play five different maps.", "minecraft:map"));
+        new Copy(
+            AdvancementsCopy.searchMapsTitle(),
+            AdvancementsCopy.searchMapsDescription(),
+            "minecraft:map"));
     child(
         out,
         "f_search/kits",
         "f_search",
-        new Copy("Tactician", "Win with three different kits.", "minecraft:chest"));
+        new Copy(
+            AdvancementsCopy.searchKitsTitle(),
+            AdvancementsCopy.searchKitsDescription(),
+            "minecraft:chest"));
     child(
         out,
         "e_arena/classes",
         "e_arena",
         new Copy(
-            "Versatile",
-            "Clear wave thirty with three different classes.",
+            AdvancementsCopy.arenaClassesTitle(),
+            AdvancementsCopy.arenaClassesDescription(),
             "minecraft:armor_stand"));
     for (var boss :
         List.of(
@@ -741,193 +1715,98 @@ public final class Catalog {
             "warden")) {
       var name =
           switch (boss) {
-            case "parched_king" -> "Parched King";
-            case "gale_sovereign" -> "Gale Sovereign";
-            case "hexmaster" -> "Hexmaster";
-            case "heartwood" -> "Heartwood";
-            case "warlord_gorrak" -> "Warlord Gorrak";
-            case "ravager" -> "Ravager";
-            case "colossus" -> "Colossus";
-            case "warden" -> "Warden";
+            case "parched_king" -> AdvancementsCopy.arenaBossesParchedKing();
+            case "gale_sovereign" -> AdvancementsCopy.arenaBossesGaleSovereign();
+            case "hexmaster" -> AdvancementsCopy.arenaBossesHexmaster();
+            case "heartwood" -> AdvancementsCopy.arenaBossesHeartwood();
+            case "warlord_gorrak" -> AdvancementsCopy.arenaBossesWarlordGorrak();
+            case "ravager" -> AdvancementsCopy.arenaBossesRavager();
+            case "colossus" -> AdvancementsCopy.arenaBossesColossus();
+            case "warden" -> AdvancementsCopy.arenaBossesWarden();
             default -> throw new IllegalStateException(boss);
           };
       child(
           out,
           "e_arena/boss/" + boss,
           "e_arena",
-          new Copy(name, "Defeat " + name + " in the Colosseum.", "minecraft:netherite_sword"));
+          new Copy(name, AdvancementsCopy.arenaBossDescription(name), "minecraft:netherite_sword"));
     }
     child(
         out,
         "a_survival/monsters/kills_10",
         "a_survival",
         new Copy(
-            "Monster Hunter",
-            "Defeat 10 levelled monsters in fair combat.",
+            AdvancementsCopy.survivalMonstersKillsTenTitle(),
+            AdvancementsCopy.survivalMonstersKillsTenDescription(),
             "minecraft:iron_sword"));
     child(
         out,
         "a_survival/monsters/kills_100",
         "a_survival/monsters/kills_10",
         new Copy(
-            "Stormbane",
-            "Defeat 100 levelled monsters in fair combat.",
+            AdvancementsCopy.survivalMonstersKillsHundredTitle(),
+            AdvancementsCopy.survivalMonstersKillsHundredDescription(),
             "minecraft:diamond_sword"));
     child(
         out,
         "a_survival/monsters/level_10",
         "a_survival",
-        new Copy("A Worthy Foe", "Defeat a level 10 monster in fair combat.", "minecraft:shield"));
+        new Copy(
+            AdvancementsCopy.survivalMonstersLevelTenTitle(),
+            AdvancementsCopy.survivalMonstersLevelTenDescription(),
+            "minecraft:shield"));
     child(
         out,
         "a_survival/monsters/level_25",
         "a_survival/monsters/level_10",
         new Copy(
-            "Danger Rising", "Defeat a level 25 monster in fair combat.", "minecraft:diamond"));
+            AdvancementsCopy.survivalMonstersLevelTwentyFiveTitle(),
+            AdvancementsCopy.survivalMonstersLevelTwentyFiveDescription(),
+            "minecraft:diamond"));
     child(
         out,
         "a_survival/monsters/level_50",
         "a_survival/monsters/level_25",
         new Copy(
-            "Eye of the Storm",
-            "Defeat a level 50 monster in fair combat.",
+            AdvancementsCopy.survivalMonstersLevelFiftyTitle(),
+            AdvancementsCopy.survivalMonstersLevelFiftyDescription(),
             "minecraft:nether_star"));
   }
 
-  private static void track(List<AdvancementDef> out, String id, String name, String icon) {
-    var flavor = trackTitles(id);
-    var suffixes = new String[5];
-    var titles = new String[5];
-    var descriptions = new String[5];
-    var icons = new String[5];
+  private static void track(List<AdvancementDef> out, Series series) {
+    var suffixes = new ArrayList<String>(5);
+    var descriptions = new ArrayList<String>(5);
+    var icons = new ArrayList<String>(5);
     for (var level = 1; level <= 5; level++) {
-      suffixes[level - 1] = Integer.toString(level);
-      titles[level - 1] = flavor[level - 1];
-      descriptions[level - 1] = "Reach " + name + " " + ROMAN[level - 1] + ".";
-      icons[level - 1] = icon;
+      suffixes.add(Integer.toString(level));
+      descriptions.add(AdvancementsCopy.tracksDescription(series.name(), ROMAN[level - 1]));
+      icons.add(series.icon());
     }
-    chain(out, "b_tracks", "b_tracks/" + id, new Lines(suffixes, titles, descriptions, icons));
+    chain(
+        out,
+        "b_tracks",
+        "b_tracks/" + series.id(),
+        new Lines(suffixes, series.titles(), descriptions, icons));
   }
 
-  private static String[] trackTitles(String id) {
-    return switch (id) {
-      case "shopkeeper" ->
-          new String[] {
-            "Dunder Mifflin",
-            "Sell me this pen",
-            "Take my money",
-            "World's best boss",
-            "I declare bankruptcy"
-          };
-      case "mechanic" ->
-          new String[] {
-            "A line of dust", "The repeater", "Sticky piston", "A BUD switch", "Observer block"
-          };
-      case "spellcaster" ->
-          new String[] {
-            "Trust no one",
-            "The cipher wheel",
-            "Not what he seems",
-            "A deal with Bill",
-            "Weirdmageddon"
-          };
-      case "governor" ->
-          new String[] {
-            "You're finally awake",
-            "A stolen sweetroll",
-            "Speak to the jarl",
-            "Dragonsreach",
-            "The Cloud District"
-          };
-      default -> throw new IllegalStateException("track titles: " + id);
-    };
-  }
-
-  private static void skill(List<AdvancementDef> out, String id, String name, String icon) {
+  private static void skill(List<AdvancementDef> out, Series series) {
     var levels = new int[] {100, 250, 500, 1000};
-    var flavor = skillTitles(id);
-    var suffixes = new String[levels.length];
-    var titles = new String[levels.length];
-    var descriptions = new String[levels.length];
-    var icons = new String[levels.length];
-    for (var i = 0; i < levels.length; i++) {
-      suffixes[i] = Integer.toString(levels[i]);
-      titles[i] = flavor[i];
-      descriptions[i] = "Reach " + name + " level " + levels[i] + ".";
-      icons[i] = icon;
+    var suffixes = new ArrayList<String>(levels.length);
+    var descriptions = new ArrayList<String>(levels.length);
+    var icons = new ArrayList<String>(levels.length);
+    for (var level : levels) {
+      suffixes.add(Integer.toString(level));
+      descriptions.add(AdvancementsCopy.skillsDescription(series.name(), level));
+      icons.add(series.icon());
     }
-    chain(out, "c_skills", "c_skills/" + id, new Lines(suffixes, titles, descriptions, icons));
+    chain(
+        out,
+        "c_skills",
+        "c_skills/" + series.id(),
+        new Lines(suffixes, series.titles(), descriptions, icons));
   }
 
-  private static String[] skillTitles(String id) {
-    var titles = SKILL_TITLES.get(id);
-    if (titles == null) {
-      throw new IllegalStateException("skill titles: " + id);
-    }
-    return titles;
-  }
-
-  private static Map<String, String[]> skillTitlesMap() {
-    return Map.ofEntries(
-        Map.entry(
-            "mining", new String[] {"Time to Mine!", "Branch mining", "DIAMONDS!", "Ice Caves"}),
-        Map.entry(
-            "woodcutting",
-            new String[] {"Getting Wood", "Punching trees", "Dark oak", "Treecapitator"}),
-        Map.entry(
-            "excavation",
-            new String[] {"Straight down", "This is fine", "A mineshaft", "Chaos Cubed"}),
-        Map.entry(
-            "herbalism",
-            new String[] {
-              "Blue mountain flower", "Wheat and a toe", "The White Phial", "Jarrin root"
-            }),
-        Map.entry("fishing", new String[] {"Old Rod", "Good Rod", "Super Rod", "Gyarados"}),
-        Map.entry(
-            "swords",
-            new String[] {"Iron dagger", "The Skyforge", "Dawnbreaker", "Mehrunes' Razor"}),
-        Map.entry("axes", new String[] {"A woodcutter's axe", "Orcish", "Wuuthrad", "Daedric"}),
-        Map.entry(
-            "archery",
-            new String[] {"Arrow in the knee", "The sneak archer", "Bound bow", "Auriel's Bow"}),
-        Map.entry(
-            "unarmed",
-            new String[] {
-              "Gloves of the Pugilist", "Fists of Steel", "A Khajiit's claws", "Had enough?"
-            }),
-        Map.entry(
-            "acrobatics",
-            new String[] {"A two-block jump", "Water bucket", "MLG clutch", "The Dropper"}),
-        Map.entry("repair", new String[] {"The anvil", "Prior work", "Too Expensive", "Mending"}),
-        Map.entry(
-            "taming", new String[] {"Good boy", "Sit, stay", "Leader of the Pack", "Shadowmere"}),
-        Map.entry(
-            "alchemy",
-            new String[] {
-              "Local Brewery", "Awkward potion", "A Furious Cocktail", "Philosopher's Stone"
-            }),
-        Map.entry(
-            "smelting",
-            new String[] {"Hot Topic", "Iron and coal", "Blast furnace", "Heart of the Forge"}),
-        Map.entry(
-            "salvage",
-            new String[] {"Spare parts", "One man's trash", "Melt it down", "Nothing wasted"}),
-        Map.entry("cooking", new String[] {"Porkchop", "Campfire stories", "The Lie", "Yes, Chef"}),
-        Map.entry(
-            "arcana",
-            new String[] {
-              "Lapis lazuli", "Bookshelf ring", "Level thirty", "The Arcane University"
-            }),
-        Map.entry(
-            "exploration",
-            new String[] {"Off the map", "Adventuring Time", "World's edge", "Far Lands"}),
-        Map.entry(
-            "seafaring",
-            new String[] {"Oak boat", "Dolphin's Grace", "Riptide", "Heart of the Sea"}),
-        Map.entry(
-            "trading",
-            new String[] {"Hrmm", "What a Deal!", "Hero of the Village", "Khajiit has wares"}));
-  }
+  private record Series(String id, String name, List<String> titles, String icon) {}
 
   private static void spell(List<AdvancementDef> out, String id, Copy copy) {
     child(out, "d_spells/" + id, "d_spells", copy);
@@ -936,13 +1815,13 @@ public final class Catalog {
   private static void chain(
       List<AdvancementDef> out, String parent, String directory, Lines lines) {
     var previous = parent;
-    for (var i = 0; i < lines.suffixes().length; i++) {
-      var path = directory + "/" + lines.suffixes()[i];
+    for (var i = 0; i < lines.suffixes().size(); i++) {
+      var path = directory + "/" + lines.suffixes().get(i);
       child(
           out,
           path,
           previous,
-          new Copy(lines.titles()[i], lines.descriptions()[i], lines.icons()[i]));
+          new Copy(lines.titles().get(i), lines.descriptions().get(i), lines.icons().get(i)));
       previous = path;
     }
   }
@@ -1001,36 +1880,9 @@ public final class Catalog {
     }
   }
 
-  /** Parallel text for one chain. The arrays are the same length, in chain order. */
-  private static final class Lines {
-    private final String[] suffixes;
-    private final String[] titles;
-    private final String[] descriptions;
-    private final String[] icons;
-
-    private Lines(String[] suffixes, String[] titles, String[] descriptions, String[] icons) {
-      this.suffixes = suffixes;
-      this.titles = titles;
-      this.descriptions = descriptions;
-      this.icons = icons;
-    }
-
-    private String[] suffixes() {
-      return suffixes;
-    }
-
-    private String[] titles() {
-      return titles;
-    }
-
-    private String[] descriptions() {
-      return descriptions;
-    }
-
-    private String[] icons() {
-      return icons;
-    }
-  }
+  /** Parallel text for one chain. The lists are the same length, in chain order. */
+  private record Lines(
+      List<String> suffixes, List<String> titles, List<String> descriptions, List<String> icons) {}
 
   /** The literal title, description, and vanilla item icon of one advancement. */
   private record Copy(String title, String description, String icon) {}

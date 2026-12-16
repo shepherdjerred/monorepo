@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.players.NpcDamageGuard;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.combat.NpcLedger;
 import com.shepherdjerred.thestorm.npcs.domain.combat.WarningDeck;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
@@ -126,12 +127,12 @@ final class NpcCombat {
       if (!defend) {
         var suffix =
             response == NpcLedger.Response.FINAL_WARNING
-                ? " Final warning: one more hit and the guards will attack."
-                : " Warning 1 of 2.";
+                ? NpcsCopy.combatWarningFinal()
+                : NpcsCopy.combatWarningFirst();
         player.sendMessage(HouseStyle.error(npc.name(), Component.text(warnings.next() + suffix)));
       } else {
         player.sendMessage(
-            HouseStyle.error(npc.name(), Component.text("The Watch will defend us!")));
+            HouseStyle.error(npc.name(), Component.text(NpcsCopy.combatDefendWatch())));
       }
     }
     if (!eligible(attacker)) {

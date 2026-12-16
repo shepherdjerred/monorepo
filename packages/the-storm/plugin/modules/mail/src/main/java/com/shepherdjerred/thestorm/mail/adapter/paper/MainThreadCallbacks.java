@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mail.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
@@ -34,7 +35,7 @@ final class MainThreadCallbacks {
                     .logger()
                     .error("Letter operation failed for {}", actor.getUniqueId(), failure);
                 if (actor.isOnline())
-                  actor.sendMessage(Component.text("Could not complete that letter request."));
+                  actor.sendMessage(Component.text(MailCopy.letterRequestFailed()));
                 return;
               }
               success.accept(value);

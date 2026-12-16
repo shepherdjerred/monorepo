@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.skills.domain.RepairRules;
 import com.shepherdjerred.thestorm.skills.domain.SalvageRules;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerks;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -86,7 +87,7 @@ final class CraftUtilityListener implements Listener {
             .hud()
             .showAbilityCue(
                 player,
-                Component.text("Graceful Roll softened your fall", NamedTextColor.AQUA),
+                Component.text(SkillsCopy.gameplayGracefulRoll(), NamedTextColor.AQUA),
                 Duration.ofSeconds(2));
         runtime.fx().onGracefulRoll(player);
       }
@@ -188,9 +189,7 @@ final class CraftUtilityListener implements Listener {
         && !SalvageRules.canRepairStormItem(runtime.level(id, Skill.REPAIR))) {
       player.sendMessage(
           Component.text(
-              "Storm-tier repair requires Repair level "
-                  + SalvageRules.STORM_REPAIR_MIN_LEVEL
-                  + "."));
+              SkillsCopy.gameplayStormRepairLocked(SalvageRules.STORM_REPAIR_MIN_LEVEL)));
       event.setCancelled(true);
       return;
     }
@@ -213,7 +212,7 @@ final class CraftUtilityListener implements Listener {
     consumeOneOffHand(player, supplies);
     event.setCancelled(true);
     runtime.award(player, Skill.REPAIR, repaired, SkillRuntime.XpContext.of(Skill.REPAIR, "anvil"));
-    player.sendMessage(Component.text("Repaired " + repaired + " durability."));
+    player.sendMessage(Component.text(SkillsCopy.gameplayRepaired(repaired)));
   }
 
   private void handleGoldBlockSalvage(PlayerInteractEvent event) {
@@ -228,9 +227,7 @@ final class CraftUtilityListener implements Listener {
         && !SalvageRules.canSalvageStormItem(runtime.level(id, Skill.SALVAGE))) {
       player.sendMessage(
           Component.text(
-              "Storm-tier salvage requires Salvage level "
-                  + SalvageRules.STORM_SALVAGE_MIN_LEVEL
-                  + "."));
+              SkillsCopy.gameplayStormSalvageLocked(SalvageRules.STORM_SALVAGE_MIN_LEVEL)));
       event.setCancelled(true);
       return;
     }
@@ -260,11 +257,8 @@ final class CraftUtilityListener implements Listener {
     runtime.award(player, Skill.SALVAGE, xp, SkillRuntime.XpContext.of(Skill.SALVAGE, "salvage"));
     player.sendMessage(
         Component.text(
-            "Salvaged "
-                + recovered
-                + " "
-                + spec.ingredient().name().toLowerCase(Locale.ROOT)
-                + "."));
+            SkillsCopy.gameplaySalvaged(
+                recovered, spec.ingredient().name().toLowerCase(Locale.ROOT))));
   }
 
   private void extractArcaneSalvageBook(

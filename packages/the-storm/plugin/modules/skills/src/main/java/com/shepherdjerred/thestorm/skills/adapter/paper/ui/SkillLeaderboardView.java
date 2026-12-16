@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.skills.adapter.integrations.TownSkillRankings
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.RankedSkillPlayer;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +48,7 @@ final class SkillLeaderboardView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not load leaderboard."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuLeaderboardLoadFailed()));
                     return;
                   }
                   renderPlayers(player, SkillMenuHolder.LeaderboardMode.OVERALL, null, entries);
@@ -66,7 +67,7 @@ final class SkillLeaderboardView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not load skill leaderboard."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuLeaderboardSkillLoadFailed()));
                     return;
                   }
                   renderPlayers(player, SkillMenuHolder.LeaderboardMode.SKILL, skill, entries);
@@ -90,7 +91,7 @@ final class SkillLeaderboardView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not load town rankings."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuLeaderboardTownsLoadFailed()));
                     return;
                   }
                   renderTowns(player, entries);
@@ -130,15 +131,19 @@ final class SkillLeaderboardView {
     var selectorSlots = skillSelectorSlots();
     var holder = new SkillMenuHolder.Leaderboard(mode, skill, selectorSlots);
     String titleText =
-        skill == null ? "Skills • Power Leaderboard" : "Skills • " + skill.displayName() + " Top";
+        skill == null
+            ? SkillsCopy.menuLeaderboardPowerTitle()
+            : SkillsCopy.menuLeaderboardSkillTitle(skill.displayName());
     var inv = createBase(holder, titleText, mode, skill);
     if (entries.isEmpty()) {
       inv.setItem(
           13,
           MenuItems.of(
               Material.PAPER,
-              Component.text("No rankings yet", NamedTextColor.GRAY),
-              List.of(MenuItems.line("Train skills to claim a spot!", NamedTextColor.DARK_GRAY))));
+              Component.text(SkillsCopy.menuLeaderboardEmpty(), NamedTextColor.GRAY),
+              List.of(
+                  MenuItems.line(
+                      SkillsCopy.menuLeaderboardEmptyLore(), NamedTextColor.DARK_GRAY))));
     } else {
       for (int i = 0; i < Math.min(entries.size(), MAX_ENTRIES); i++) {
         inv.setItem(ENTRY_START + i, playerEntryItem(i + 1, entries.get(i), skill));
@@ -152,15 +157,20 @@ final class SkillLeaderboardView {
     var holder =
         new SkillMenuHolder.Leaderboard(SkillMenuHolder.LeaderboardMode.TOWNS, null, selectorSlots);
     var inv =
-        createBase(holder, "Skills • Town Rankings", SkillMenuHolder.LeaderboardMode.TOWNS, null);
+        createBase(
+            holder,
+            SkillsCopy.menuLeaderboardTownsTitle(),
+            SkillMenuHolder.LeaderboardMode.TOWNS,
+            null);
     if (towns.isEmpty()) {
       inv.setItem(
           13,
           MenuItems.of(
               Material.PAPER,
-              Component.text("No town rankings available", NamedTextColor.GRAY),
+              Component.text(SkillsCopy.menuLeaderboardTownsEmpty(), NamedTextColor.GRAY),
               List.of(
-                  MenuItems.line("Join or found a town to compete!", NamedTextColor.DARK_GRAY))));
+                  MenuItems.line(
+                      SkillsCopy.menuLeaderboardTownsEmptyLore(), NamedTextColor.DARK_GRAY))));
     } else {
       for (int i = 0; i < Math.min(towns.size(), MAX_ENTRIES); i++) {
         inv.setItem(ENTRY_START + i, townEntryItem(i + 1, towns.get(i)));
@@ -186,15 +196,16 @@ final class SkillLeaderboardView {
         OVERALL_TAB,
         MenuItems.of(
             Material.NETHER_STAR,
-            Component.text("Overall Power", NamedTextColor.GOLD),
-            List.of(MenuItems.line("Top players by total Power Level", NamedTextColor.GRAY)),
+            Component.text(SkillsCopy.menuLeaderboardOverallTab(), NamedTextColor.GOLD),
+            List.of(
+                MenuItems.line(SkillsCopy.menuLeaderboardOverallTabLore(), NamedTextColor.GRAY)),
             mode == SkillMenuHolder.LeaderboardMode.OVERALL));
     inv.setItem(
         TOWNS_TAB,
         MenuItems.of(
             Material.BELL,
-            Component.text("Town Rankings", NamedTextColor.AQUA),
-            List.of(MenuItems.line("Top towns by combined Power Level", NamedTextColor.GRAY)),
+            Component.text(SkillsCopy.menuLeaderboardTownsTab(), NamedTextColor.AQUA),
+            List.of(MenuItems.line(SkillsCopy.menuLeaderboardTownsTabLore(), NamedTextColor.GRAY)),
             mode == SkillMenuHolder.LeaderboardMode.TOWNS));
     for (var entry : holder.skillSelectorSlots().entrySet()) {
       var skill = entry.getValue();
@@ -206,7 +217,8 @@ final class SkillLeaderboardView {
               Component.text(skill.displayName(), SkillSay.categoryColor(skill.category())),
               List.of(
                   MenuItems.line(
-                      "Click to view " + skill.displayName() + " top 10", NamedTextColor.GRAY)),
+                      SkillsCopy.menuLeaderboardSkillTabLore(skill.displayName()),
+                      NamedTextColor.GRAY)),
               active));
     }
     return inv;
@@ -218,12 +230,12 @@ final class SkillLeaderboardView {
         rank == 1 ? Material.GOLD_BLOCK : (rank == 2 ? Material.IRON_BLOCK : Material.PLAYER_HEAD);
     String metric =
         skill == null
-            ? "Power Level: " + entry.powerLevel()
-            : skill.displayName() + " Level: " + entry.powerLevel();
+            ? SkillsCopy.menuLeaderboardEntryPower(entry.powerLevel())
+            : SkillsCopy.menuLeaderboardEntrySkill(skill.displayName(), entry.powerLevel());
     return MenuItems.of(
         material,
         Component.text(
-            "#" + rank + " " + entry.name(),
+            SkillsCopy.menuLeaderboardEntryTitle(rank, entry.name()),
             rank <= 3 ? NamedTextColor.GOLD : NamedTextColor.WHITE),
         List.of(MenuItems.line(metric, NamedTextColor.AQUA)));
   }
@@ -232,7 +244,9 @@ final class SkillLeaderboardView {
     var material =
         rank == 1 ? Material.GOLD_BLOCK : (rank == 2 ? Material.IRON_BLOCK : Material.WHITE_BANNER);
     var lore = new ArrayList<Component>();
-    lore.add(MenuItems.line("Total Power: " + town.totalPowerLevel(), NamedTextColor.GOLD));
+    lore.add(
+        MenuItems.line(
+            SkillsCopy.menuLeaderboardTownPower(town.totalPowerLevel()), NamedTextColor.GOLD));
     lore.add(
         MenuItems.line(
             String.format(
@@ -243,11 +257,14 @@ final class SkillLeaderboardView {
             NamedTextColor.GRAY));
     town.topSkill()
         .ifPresent(top ->
-            lore.add(MenuItems.line("Top Skill: " + top.displayName(), NamedTextColor.AQUA)));
+            lore.add(
+                MenuItems.line(
+                    SkillsCopy.menuLeaderboardTownTopSkill(top.displayName()),
+                    NamedTextColor.AQUA)));
     return MenuItems.of(
         material,
         Component.text(
-            "#" + rank + " " + town.townName(),
+            SkillsCopy.menuLeaderboardEntryTitle(rank, town.townName()),
             rank <= 3 ? NamedTextColor.GOLD : NamedTextColor.WHITE),
         lore);
   }

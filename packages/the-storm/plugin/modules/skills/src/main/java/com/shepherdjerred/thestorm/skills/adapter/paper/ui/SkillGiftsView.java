@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.MilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.domain.MilestoneCatalog;
 import com.shepherdjerred.thestorm.skills.domain.MilestoneClaim;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import com.shepherdjerred.thestorm.skills.domain.TreasureTable;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -83,7 +84,7 @@ final class SkillGiftsView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not load milestone gifts."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsLoadFailed()));
                     return;
                   }
                   render(
@@ -127,7 +128,9 @@ final class SkillGiftsView {
             .plugin()
             .getServer()
             .createInventory(
-                holder, SIZE, Component.text("Skills • Milestone Gifts", NamedTextColor.GOLD));
+                holder,
+                SIZE,
+                Component.text(SkillsCopy.menuGiftsTitleScreen(), NamedTextColor.GOLD));
     holder.bind(inv);
 
     inv.setItem(BACK_SLOT, MenuItems.backButton());
@@ -135,20 +138,17 @@ final class SkillGiftsView {
         SUMMARY_SLOT,
         MenuItems.of(
             Material.ENDER_CHEST,
-            Component.text("Unclaimed Gifts: " + giftSlots.size(), NamedTextColor.GOLD),
-            List.of(
-                MenuItems.line("Click a gift chest to claim its rewards", NamedTextColor.GRAY))));
+            Component.text(
+                SkillsCopy.menuGiftsUnclaimedTitle(giftSlots.size()), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuGiftsUnclaimedLore(), NamedTextColor.GRAY))));
 
     if (giftSlots.isEmpty()) {
       inv.setItem(
           22,
           MenuItems.of(
               Material.CHEST,
-              Component.text("No unclaimed gifts", NamedTextColor.GRAY),
-              List.of(
-                  MenuItems.line(
-                      "Reach skill tier or power milestones to earn gift chests!",
-                      NamedTextColor.DARK_GRAY))));
+              Component.text(SkillsCopy.menuGiftsNoneTitle(), NamedTextColor.GRAY),
+              List.of(MenuItems.line(SkillsCopy.menuGiftsNoneLore(), NamedTextColor.DARK_GRAY))));
     } else {
       giftSlots.forEach((position, reward) -> inv.setItem(position, giftItem(reward)));
     }
@@ -157,15 +157,20 @@ final class SkillGiftsView {
 
   private ItemStack giftItem(MilestoneCatalog.MilestoneReward reward) {
     var lore = new ArrayList<Component>();
-    lore.add(MenuItems.line("Tier: " + reward.tier().name(), NamedTextColor.YELLOW));
+    lore.add(
+        MenuItems.line(SkillsCopy.menuGiftsItemTier(reward.tier().name()), NamedTextColor.YELLOW));
     if (reward.crystals() > 0) {
       lore.add(
-          MenuItems.line("Crystals: " + formatCrystals(reward.crystals()), NamedTextColor.AQUA));
+          MenuItems.line(
+              SkillsCopy.menuGiftsItemCrystals(formatCrystals(reward.crystals())),
+              NamedTextColor.AQUA));
     }
     for (var item : reward.items()) {
-      lore.add(MenuItems.line("• " + item.amount() + "x " + item.itemKey(), NamedTextColor.GREEN));
+      lore.add(
+          MenuItems.line(
+              SkillsCopy.menuGiftsItemLine(item.amount(), item.itemKey()), NamedTextColor.GREEN));
     }
-    lore.add(MenuItems.line("Click to claim!", NamedTextColor.GOLD));
+    lore.add(MenuItems.line(SkillsCopy.menuGiftsItemClick(), NamedTextColor.GOLD));
     var material =
         reward.tier() == MilestoneCatalog.CelebrationTier.GRANDMASTER
             ? Material.ENDER_CHEST
@@ -179,7 +184,7 @@ final class SkillGiftsView {
       return;
     }
     if (!reward.items().isEmpty() && !canReceiveItems(player)) {
-      player.sendMessage(SkillSay.error("Return to the survival world to collect this gift."));
+      player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsSurvivalOnly()));
       return;
     }
     var requiredSlots = reward.items().size();
@@ -202,11 +207,11 @@ final class SkillGiftsView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not claim milestone gift."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsClaimFailed()));
                     return;
                   }
                   if (claimed.isEmpty()) {
-                    player.sendMessage(SkillSay.error("This milestone gift was already claimed."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsAlreadyClaimed()));
                     open(player);
                     return;
                   }
@@ -246,14 +251,17 @@ final class SkillGiftsView {
       Player player, MilestoneCatalog.MilestoneReward reward, MilestoneClaim claim) {
     if (!reward.items().isEmpty()) {
       if (!canReceiveItems(player)) {
-        player.sendMessage(SkillSay.error("Return to the survival world to collect this gift."));
+        player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsSurvivalOnly()));
         return;
       }
       if (!unclaimed(player).test(claim) || !deliverItems(player, reward, claim)) return;
     }
     fx.onGiftClaimed(player);
-    var cash = reward.crystals() == 0 ? "" : " (" + formatCrystals(reward.crystals()) + ")";
-    player.sendMessage(SkillSay.success("Claimed " + reward.title() + " gift" + cash + "!"));
+    var cash =
+        reward.crystals() == 0
+            ? ""
+            : SkillsCopy.menuGiftsClaimedCash(formatCrystals(reward.crystals()));
+    player.sendMessage(SkillSay.success(SkillsCopy.menuGiftsClaimed(reward.title(), cash)));
     open(player);
   }
 
@@ -269,12 +277,7 @@ final class SkillGiftsView {
   private static void needsSpace(
       Player player, MilestoneCatalog.MilestoneReward reward, int requiredSlots) {
     player.sendMessage(
-        SkillSay.error(
-            "You need at least "
-                + requiredSlots
-                + " empty inventory slots to claim "
-                + reward.title()
-                + "."));
+        SkillSay.error(SkillsCopy.menuGiftsNeedSpace(requiredSlots, reward.title())));
   }
 
   private boolean deliverItems(
@@ -301,7 +304,7 @@ final class SkillGiftsView {
           .context()
           .logger()
           .error("Could not deliver skill gift {}", claim.milestoneKey(), failure);
-      player.sendMessage(SkillSay.error("Could not deliver milestone gift. Try again."));
+      player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsDeliverFailed()));
       return false;
     }
     return true;

@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
 import com.shepherdjerred.thestorm.skills.domain.SkillTier;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -17,7 +18,7 @@ import org.bukkit.Material;
 /** HouseStyle chat formatting, Unicode progress bars, category/tier colors, and skill icons. */
 public final class SkillSay {
 
-  public static final String LABEL = "Skills";
+  public static final String LABEL = SkillsCopy.label();
   public static final int DEFAULT_BAR_WIDTH = 10;
 
   private static final TextColor GATHERING_COLOR = TextColor.color(0x55FF55);
@@ -129,33 +130,38 @@ public final class SkillSay {
 
   public static Component openMenuButton() {
     return button(
-        "Open Menu", "/skills menu", "Open the interactive Skills menu", HouseStyle.BRAND);
+        SkillsCopy.sayOpenMenuLabel(),
+        "/skills menu",
+        SkillsCopy.sayOpenMenuHover(),
+        HouseStyle.BRAND);
   }
 
   public static Component claimGiftButton() {
     return button(
-        "Claim Gift", "/skills gifts", "Open your Milestone Gift Chests", NamedTextColor.GOLD);
+        SkillsCopy.sayClaimGiftLabel(),
+        "/skills gifts",
+        SkillsCopy.sayClaimGiftHover(),
+        NamedTextColor.GOLD);
   }
 
   public static Component settingsButton() {
     return button(
-        "Settings",
+        SkillsCopy.saySettingsLabel(),
         "/skills settings",
-        "Configure HUD, sounds, chat, and ability triggers",
+        SkillsCopy.saySettingsHover(),
         NamedTextColor.AQUA);
   }
 
   /** One-time hint shown with a player's first skill chat notification. */
   public static Component quietHint() {
     return info(
-        Component.text("Too noisy? ", NamedTextColor.GRAY)
+        Component.text(SkillsCopy.sayQuietHintPrefix(), NamedTextColor.GRAY)
             .append(
                 Component.text("/skills settings", NamedTextColor.AQUA)
                     .clickEvent(ClickEvent.runCommand("/skills settings"))
                     .hoverEvent(
                         HoverEvent.showText(
-                            Component.text(
-                                "Mute skill chat or switch skills off", NamedTextColor.GRAY)))));
+                            Component.text(SkillsCopy.sayQuietHintHover(), NamedTextColor.GRAY)))));
   }
 
   /**
@@ -163,7 +169,7 @@ public final class SkillSay {
    */
   public static Component compactOverviewLine(SkillProgress progress, int unclaimedGifts) {
     var body =
-        Component.text("Power level: ", NamedTextColor.GRAY)
+        Component.text(SkillsCopy.sayOverviewPowerPrefix(), NamedTextColor.GRAY)
             .append(Component.text(progress.powerLevel(), NamedTextColor.GOLD))
             .append(Component.text("  "))
             .append(openMenuButton())
@@ -174,9 +180,9 @@ public final class SkillSay {
           body.append(Component.text(" "))
               .append(
                   button(
-                      "Gifts (" + unclaimedGifts + ")",
+                      SkillsCopy.sayOverviewGiftsLabel(unclaimedGifts),
                       "/skills gifts",
-                      "Claim your unclaimed milestone gift chests",
+                      SkillsCopy.sayOverviewGiftsHover(),
                       NamedTextColor.GOLD));
     }
     return info(body);

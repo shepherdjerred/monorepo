@@ -5,14 +5,14 @@ import java.util.Optional;
 
 /** The chat channels. Their order is the order {@code /channels} lists them in. */
 public enum ChannelKey {
-  GLOBAL("global", "Global", "G"),
-  WAR("war", "War", "W"),
-  STAFF("staff", "Staff", "S"),
-  TOWN("town", "Town", "T"),
+  GLOBAL("global", ChatCopy.channelNameGlobal(), ChatCopy.channelTagGlobal()),
+  WAR("war", ChatCopy.channelNameWar(), ChatCopy.channelTagWar()),
+  STAFF("staff", ChatCopy.channelNameStaff(), ChatCopy.channelTagStaff()),
+  TOWN("town", ChatCopy.channelNameTown(), ChatCopy.channelTagTown()),
   /** A match team: only the speaker's teammates hear it. */
-  TEAM("team", "Team", "Tm"),
+  TEAM("team", ChatCopy.channelNameTeam(), ChatCopy.channelTagTeam()),
   /** The dead and spectators of a match: the living never hear it. */
-  DEAD("dead", "Dead", "D");
+  DEAD("dead", ChatCopy.channelNameDead(), ChatCopy.channelTagDead());
 
   private final String id;
   private final String displayName;

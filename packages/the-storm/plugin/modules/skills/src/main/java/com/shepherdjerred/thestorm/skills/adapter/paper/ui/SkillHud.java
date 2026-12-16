@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Function;
@@ -40,9 +41,9 @@ public final class SkillHud {
     var color = SkillSay.categoryColor(skill.category());
     var bar = SkillSay.progressBarComponent(fraction, SkillSay.DEFAULT_BAR_WIDTH, color);
     var message =
-        Component.text("+" + awardedXp + " " + skill.displayName() + " XP", color)
+        Component.text(SkillsCopy.hudXpTick(awardedXp, skill.displayName()), color)
             .append(Component.text(" • ", NamedTextColor.DARK_GRAY))
-            .append(Component.text("Lv " + level + " ", NamedTextColor.WHITE))
+            .append(Component.text(SkillsCopy.hudLevelPrefix(level), NamedTextColor.WHITE))
             .append(bar);
     actionBars.show(player, Source.SKILL_XP, message);
   }

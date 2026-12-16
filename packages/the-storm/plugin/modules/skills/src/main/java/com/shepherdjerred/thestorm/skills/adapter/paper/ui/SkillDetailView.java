@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
 import com.shepherdjerred.thestorm.skills.domain.SkillTier;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -114,12 +115,13 @@ final class SkillDetailView {
     int level = runtime.level(player.getUniqueId(), skill);
     if (level < ability.unlockLevel()) {
       player.sendMessage(
-          SkillSay.error(ability.name() + " unlocks at level " + ability.unlockLevel() + "."));
+          SkillSay.error(SkillsCopy.commandUnlocksAt(ability.name(), ability.unlockLevel())));
       return;
     }
     var current = runtime.loadout(player.getUniqueId(), skill);
     var updated = new SkillLoadout(ability.id(), current.specTier1(), current.specTier2());
-    saveLoadoutAndRefresh(player, skill, updated, "Equipped active ability: " + ability.name());
+    saveLoadoutAndRefresh(
+        player, skill, updated, SkillsCopy.menuDetailEquippedAbility(ability.name()));
   }
 
   private void equipSpec(Player player, Skill skill, PerkKind kind, String perkId) {
@@ -130,7 +132,7 @@ final class SkillDetailView {
     int level = runtime.level(player.getUniqueId(), skill);
     if (level < perk.unlockLevel()) {
       player.sendMessage(
-          SkillSay.error(perk.name() + " unlocks at level " + perk.unlockLevel() + "."));
+          SkillSay.error(SkillsCopy.commandUnlocksAt(perk.name(), perk.unlockLevel())));
       return;
     }
     var current = runtime.loadout(player.getUniqueId(), skill);
@@ -138,7 +140,7 @@ final class SkillDetailView {
         kind == PerkKind.SPECIALIZATION_1
             ? new SkillLoadout(current.equippedActive(), perk.id(), current.specTier2())
             : new SkillLoadout(current.equippedActive(), current.specTier1(), perk.id());
-    saveLoadoutAndRefresh(player, skill, updated, "Equipped specialization: " + perk.name());
+    saveLoadoutAndRefresh(player, skill, updated, SkillsCopy.menuDetailEquippedSpec(perk.name()));
   }
 
   private void saveLoadoutAndRefresh(
@@ -153,7 +155,7 @@ final class SkillDetailView {
                     return;
                   }
                   if (failure != null) {
-                    player.sendMessage(SkillSay.error("Could not save skill loadout."));
+                    player.sendMessage(SkillSay.error(SkillsCopy.menuDetailLoadoutSaveFailed()));
                     return;
                   }
                   player.sendMessage(SkillSay.success(confirmation));
@@ -167,9 +169,10 @@ final class SkillDetailView {
     long xp = runtime.progress(player.getUniqueId()).experience().getOrDefault(skill, 0L);
     var lore = new ArrayList<Component>();
     lore.add(MenuItems.line(skill.summary(), NamedTextColor.GRAY));
-    lore.add(MenuItems.line("Tier: " + tier.displayName(), SkillSay.tierColor(tier)));
+    lore.add(MenuItems.line(SkillsCopy.menuCardTier(tier.displayName()), SkillSay.tierColor(tier)));
     lore.add(
-        MenuItems.line("Level: " + level + " / " + Experience.MAX_LEVEL, NamedTextColor.WHITE));
+        MenuItems.line(
+            SkillsCopy.menuCardLevel(level, Experience.MAX_LEVEL), NamedTextColor.WHITE));
     if (level < Experience.MAX_LEVEL) {
       lore.add(
           SkillSay.progressBarComponent(
@@ -178,16 +181,17 @@ final class SkillDetailView {
               SkillSay.categoryColor(skill.category())));
       lore.add(
           MenuItems.line(
-              Experience.xpIntoLevel(xp) + " / " + Experience.xpForNextLevel(xp) + " XP to next",
+              SkillsCopy.menuDetailXpToNext(
+                  Experience.xpIntoLevel(xp), Experience.xpForNextLevel(xp)),
               NamedTextColor.GRAY));
     } else {
-      lore.add(MenuItems.line("Maximum level reached!", NamedTextColor.GOLD));
+      lore.add(MenuItems.line(SkillsCopy.menuDetailMaxLevel(), NamedTextColor.GOLD));
     }
     appendMultiplierLines(player, skill, lore);
     return MenuItems.of(
         SkillSay.skillIcon(skill),
         Component.text(
-            skill.displayName() + " (" + skill.titleNoun() + ")",
+            SkillsCopy.menuDetailHeaderTitle(skill.displayName(), skill.titleNoun()),
             SkillSay.categoryColor(skill.category())),
         lore);
   }
@@ -223,8 +227,8 @@ final class SkillDetailView {
         9,
         MenuItems.of(
             Material.BLAZE_POWDER,
-            Component.text("Active Abilities", NamedTextColor.GOLD),
-            List.of(MenuItems.line("Click an unlocked ability to equip", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuDetailAbilitiesTitle(), NamedTextColor.GOLD),
+            List.of(MenuItems.line(SkillsCopy.menuDetailAbilitiesLore(), NamedTextColor.GRAY))));
     var effective =
         AbilityRules.effectiveActive(skill, level, loadout).map(ActiveAbility::id).orElse(null);
     var abilities = AbilityRules.forSkill(skill);
@@ -243,19 +247,17 @@ final class SkillDetailView {
         equipped ? NamedTextColor.GOLD : (unlocked ? NamedTextColor.GREEN : NamedTextColor.GRAY);
     var status =
         equipped
-            ? MenuItems.line("Equipped", NamedTextColor.GOLD)
+            ? MenuItems.line(SkillsCopy.menuDetailEquipped(), NamedTextColor.GOLD)
             : (unlocked
-                ? MenuItems.line("Click to equip", NamedTextColor.GREEN)
-                : MenuItems.line("Unlocks at Lv " + ability.unlockLevel(), NamedTextColor.RED));
+                ? MenuItems.line(SkillsCopy.menuDetailClickEquip(), NamedTextColor.GREEN)
+                : MenuItems.line(
+                    SkillsCopy.menuDetailUnlocksAtLv(ability.unlockLevel()), NamedTextColor.RED));
     var lore =
         List.of(
             MenuItems.line(ability.description(), NamedTextColor.GRAY),
             MenuItems.line(
-                "Duration: "
-                    + AbilityRules.durationSeconds(level)
-                    + "s • Cooldown: "
-                    + AbilityRules.cooldownSeconds(level)
-                    + "s",
+                SkillsCopy.menuDetailAbilityTiming(
+                    AbilityRules.durationSeconds(level), AbilityRules.cooldownSeconds(level)),
                 NamedTextColor.AQUA),
             status);
     return MenuItems.of(material, Component.text(ability.name(), color), lore, equipped);
@@ -266,8 +268,8 @@ final class SkillDetailView {
         18,
         MenuItems.of(
             Material.BOOK,
-            Component.text("Constant Passives", NamedTextColor.GREEN),
-            List.of(MenuItems.line("Always active once unlocked", NamedTextColor.GRAY))));
+            Component.text(SkillsCopy.menuDetailPassivesTitle(), NamedTextColor.GREEN),
+            List.of(MenuItems.line(SkillsCopy.menuDetailPassivesLore(), NamedTextColor.GRAY))));
     var passives = SkillPerkCatalog.constantFor(skill);
     for (int i = 0; i < passives.size(); i++) {
       var perk = passives.get(i);
@@ -279,10 +281,13 @@ final class SkillDetailView {
       if (unlocked) {
         lore.add(
             MenuItems.line(
-                "Current bonus: " + SkillPerkCatalog.formattedBonus(perk.id(), level),
+                SkillsCopy.menuDetailPassiveBonus(
+                    SkillPerkCatalog.formattedBonus(perk.id(), level)),
                 NamedTextColor.GREEN));
       } else {
-        lore.add(MenuItems.line("Unlocks at Lv " + perk.unlockLevel(), NamedTextColor.RED));
+        lore.add(
+            MenuItems.line(
+                SkillsCopy.menuDetailUnlocksAtLv(perk.unlockLevel()), NamedTextColor.RED));
       }
       inv.setItem(
           PASSIVE_ROW_START + i, MenuItems.of(material, Component.text(perk.name(), color), lore));
@@ -301,9 +306,9 @@ final class SkillDetailView {
         MenuItems.of(
             isTier1 ? Material.ENCHANTED_BOOK : Material.AMETHYST_CLUSTER,
             Component.text(
-                isTier1 ? "Specialization I (Lv 150)" : "Specialization II (Lv 500)",
+                isTier1 ? SkillsCopy.menuDetailSpec1Title() : SkillsCopy.menuDetailSpec2Title(),
                 NamedTextColor.LIGHT_PURPLE),
-            List.of(MenuItems.line("Choose one specialization", NamedTextColor.GRAY))));
+            List.of(MenuItems.line(SkillsCopy.menuDetailSpecLore(), NamedTextColor.GRAY))));
     for (int i = 0; i < specs.size(); i++) {
       var perk = specs.get(i);
       inv.setItem(startSlot + i, specItem(perk, level, perk.id().equals(selectedId)));
@@ -320,15 +325,17 @@ final class SkillDetailView {
             : (unlocked ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GRAY);
     var status =
         equipped
-            ? MenuItems.line("Equipped", NamedTextColor.GOLD)
+            ? MenuItems.line(SkillsCopy.menuDetailEquipped(), NamedTextColor.GOLD)
             : (unlocked
-                ? MenuItems.line("Click to equip", NamedTextColor.GREEN)
-                : MenuItems.line("Unlocks at Lv " + perk.unlockLevel(), NamedTextColor.RED));
+                ? MenuItems.line(SkillsCopy.menuDetailClickEquip(), NamedTextColor.GREEN)
+                : MenuItems.line(
+                    SkillsCopy.menuDetailUnlocksAtLv(perk.unlockLevel()), NamedTextColor.RED));
     var lore =
         List.of(
             MenuItems.line(perk.description(), NamedTextColor.GRAY),
             MenuItems.line(
-                "Bonus: " + SkillPerkCatalog.formattedBonus(perk.id(), level), NamedTextColor.AQUA),
+                SkillsCopy.menuDetailSpecBonus(SkillPerkCatalog.formattedBonus(perk.id(), level)),
+                NamedTextColor.AQUA),
             status);
     return MenuItems.of(material, Component.text(perk.name(), color), lore, equipped);
   }

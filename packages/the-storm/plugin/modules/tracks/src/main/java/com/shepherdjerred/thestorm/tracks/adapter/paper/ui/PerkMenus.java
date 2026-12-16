@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.tracks.app.Quote;
 import com.shepherdjerred.thestorm.tracks.app.Standings;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.TrackProgress;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
@@ -112,7 +113,11 @@ public final class PerkMenus {
       slots.put(overviewSlot(track), track);
     }
     var holder = new PerkMenuHolder.Overview(slots);
-    var inventory = create(holder, OVERVIEW_SIZE, Component.text("Tracks", HouseStyle.BRAND));
+    var inventory =
+        create(
+            holder,
+            OVERVIEW_SIZE,
+            Component.text(TracksCopy.menuOverviewTitle(), HouseStyle.BRAND));
     for (var entry : slots.entrySet()) {
       inventory.setItem(entry.getKey(), items.card(standings.of(entry.getValue())));
     }
@@ -129,7 +134,8 @@ public final class PerkMenus {
         create(
             holder,
             TRACK_SIZE,
-            Component.text("Tracks • ", HouseStyle.BRAND).append(items.name(track)));
+            Component.text(TracksCopy.menuTrackTitlePrefix(), HouseStyle.BRAND)
+                .append(items.name(track)));
     inventory.setItem(TRACK_BACK, items.back());
     inventory.setItem(TRACK_HEADER, items.header(standing));
     for (var level = 1; level <= Track.MAX_LEVEL; level++) {
@@ -150,7 +156,8 @@ public final class PerkMenus {
             holder,
             CONFIRM_SIZE,
             Component.text(
-                "Train " + items.explanations().ranked(quote.track(), quote.level()) + "?",
+                TracksCopy.menuConfirmTitle(
+                    items.explanations().ranked(quote.track(), quote.level())),
                 HouseStyle.BRAND));
     inventory.setItem(CONFIRM_OFFER, items.offer(quote, becomesPrimary));
     inventory.setItem(CONFIRM, items.confirm());
@@ -235,11 +242,11 @@ public final class PerkMenus {
       case Result.Ok<Purchase, List<PurchaseProblem>>(var purchase) -> {
         var explanations = items.explanations();
         player.sendMessage(
-            Replies.success("You trained " + explanations.offer(purchase.quote()) + "."));
+            Replies.success(TracksCopy.commandBought(explanations.offer(purchase.quote()))));
         if (purchase.primary()) {
           player.sendMessage(
               Replies.info(
-                  explanations.name(purchase.quote().track()) + " is now your primary track."));
+                  TracksCopy.commandPrimarySet(explanations.name(purchase.quote().track()))));
         }
         player.playSound(player, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
       }

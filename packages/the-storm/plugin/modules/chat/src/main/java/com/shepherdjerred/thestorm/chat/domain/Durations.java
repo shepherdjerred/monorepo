@@ -20,13 +20,13 @@ public final class Durations {
   public static Result<Duration, String> parse(String input) {
     var text = input.strip().toLowerCase(Locale.ROOT);
     if (!FORMAT.matcher(text).matches()) {
-      return Result.err("'" + input + "' is not a duration; use e.g. 30m, 2h or 1d12h");
+      return Result.err(ChatCopy.durationInvalid(input));
     }
     var total = Duration.ZERO;
     var matcher = PART.matcher(text);
     while (matcher.find()) {
       if (matcher.group(1).length() > MAX_PART_DIGITS) {
-        return Result.err("'" + input + "' is too long");
+        return Result.err(ChatCopy.durationTooLong(input));
       }
       var amount = Long.parseLong(matcher.group(1));
       total =
@@ -40,7 +40,7 @@ public final class Durations {
               });
     }
     if (total.isZero()) {
-      return Result.err("a duration must be longer than zero");
+      return Result.err(ChatCopy.durationNotPositive());
     }
     return Result.ok(total);
   }
