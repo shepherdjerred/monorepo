@@ -118,7 +118,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     description: "Riot Games API key for Scout",
     source: {
       kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${SCOUT_BETA_ITEM_ID}/ssqmtsrph3hrlc5v6p77mhoiy4`,
+      ref: `${HOMELAB_VAULT_REF}/${SCOUT_BETA_ITEM}/RIOT_API_KEY`,
     },
   },
   FLAGS_MACHINE_TOKEN: {

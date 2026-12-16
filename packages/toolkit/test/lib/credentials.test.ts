@@ -358,7 +358,7 @@ describe("credential resolver backends", () => {
       description: "Riot Games API key for Scout",
       source: {
         kind: "op",
-        ref: "op://v64ocnykdqju4ui6j6pua56xw4/rtu44pohnp5ixdp2njuv5f6t2e/ssqmtsrph3hrlc5v6p77mhoiy4",
+        ref: "op://v64ocnykdqju4ui6j6pua56xw4/Scout for LoL Beta/RIOT_API_KEY",
       },
     });
   });
