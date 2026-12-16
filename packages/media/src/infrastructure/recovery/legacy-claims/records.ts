@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { MigrationRecordSchema, SourceKindSchema } from "#shared/migration.ts";
+import { RecoveryClaimProjectionSchema } from "#shared/recovery-claims.ts";
 import { catalogIdentity } from "#migration/catalog-targets.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { recordKey } from "#migration/capture/capture-validation.ts";
@@ -54,4 +55,34 @@ export function parseStoredClaim(
   )
     throw claimConflict("Stored claim evidence changed");
   return record;
+}
+
+export function parseRecoveryClaimProjection(input: {
+  stored: Prisma.MigrationRecordGetPayload<{ include: { capture: true } }>;
+  requesterSourceId: string;
+  binding: { id: string; revision: number; userId: string };
+  latestBindingRevision: number;
+  mediaIds: string[];
+  outsideMediaIds: string[];
+  sourceScope: string;
+  seasons: number[];
+}) {
+  const { stored, binding } = input;
+  return RecoveryClaimProjectionSchema.parse({
+    captureId: stored.captureId,
+    captureHash: stored.capture.manifestHash,
+    sourceKind: stored.capture.sourceKind,
+    sourceInstanceId: stored.capture.sourceInstanceId,
+    provenanceKey: stored.provenanceKey,
+    recordDigest: stored.observationHash,
+    requesterSourceId: input.requesterSourceId,
+    bindingId: binding.id,
+    bindingRevision: binding.revision,
+    latestBindingRevision: input.latestBindingRevision,
+    userId: binding.userId,
+    mediaIds: input.mediaIds,
+    outsideMediaIds: input.outsideMediaIds,
+    sourceScope: input.sourceScope,
+    seasons: input.seasons,
+  });
 }

@@ -3,10 +3,9 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { MoviePublicationAssetV2 } from "#shared/movie-editions/publication-v2.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { assertPublicationSnapshotSuccessor } from "#infrastructure/publication-proof/authority.ts";
-import { compensationSubtitleLineage } from "#infrastructure/native-compensation/subtitle-lineage.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { finalizeMoviePublicationReference } from "./publication/reference-lineage.ts";
 import { loadMovieLibraryParentV2 } from "./library-records.ts";
 
 /** The asset marker routes a bounded lookup; only the real immutable receipt grants ownership. */
@@ -36,19 +35,13 @@ export async function findMovieLibraryReferenceV2(
     identityHash(nativeJson(input.scope))
   )
     throw new Error("Initial movie parent belongs to another edition");
-  assertPublicationSnapshotSuccessor(
-    { ...parent.asset, subtitles: input.asset.subtitles },
-    input.asset,
-  );
-  const lineage = await compensationSubtitleLineage(
+  return finalizeMoviePublicationReference(
     tx,
-    { baseline: parent.asset, current: input.asset, libraryKind: "movies" },
+    {
+      baseline: parent.asset,
+      current: input.asset,
+      reference: parent.reference,
+    },
     budget,
   );
-  return {
-    ...parent.reference,
-    ...(lineage.lineage === undefined
-      ? {}
-      : { subtitleLineage: lineage.lineage }),
-  };
 }

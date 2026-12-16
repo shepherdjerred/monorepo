@@ -15,9 +15,6 @@ import {
   assessMovieCutV2,
 } from "#infrastructure/movie-editions/cut-v2.ts";
 import { cutCanonical } from "#infrastructure/editions/cut-context.ts";
-import { canonicalReferences } from "#infrastructure/acquisition-identity/references.ts";
-import { referenceConflict } from "#infrastructure/acquisition-identity/evaluation.ts";
-import { matchMovieReleaseV4 } from "#domain/editions/release-v4.ts";
 import { evaluateRelease, chooseUpgrade } from "#domain/quality.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
@@ -28,6 +25,7 @@ import {
 import type { MovieReleaseAssessmentRef } from "#shared/movie-editions/release-assessment.ts";
 import {
   assessRetainedMovieRelease,
+  matchMovieCandidateAttributes,
   ObservedMovieSourceChanged,
 } from "./release-assessment.ts";
 import { movieCurrentQuality } from "./current-quality.ts";
@@ -106,37 +104,17 @@ async function retainSource(
   if (existing !== null) return existing.id;
   const target = await movieAssessmentContext(context.db, input);
   const id = crypto.randomUUID();
-  const catalog = canonicalReferences(target.media);
   const cut = providerMovieCutV2(
     id,
     source,
     await cutCanonical(context.db, [input.mediaId]),
   );
-  const attributes = matchMovieReleaseV4(
-    {
-      id,
-      providerId: source.providerId,
-      title: source.title,
-      sizeBytes: source.sizeBytes,
-      media: {
-        id: target.media.id,
-        kind: "movie",
-        title: target.media.title,
-        year: target.media.year,
-        aliases: catalog.aliases,
-        externalIds: Object.fromEntries(
-          catalog.references.map((ref) => [ref.namespace, ref.value]),
-        ),
-      },
-      knownEpisodes: [],
-      externalIds: Object.fromEntries(
-        (source.references ?? []).map((ref) => [ref.namespace, ref.value]),
-      ),
-    },
+  const attributes = matchMovieCandidateAttributes({
+    id,
+    media: target.media,
+    source,
     cut,
-  ).attributes;
-  if (referenceConflict(target.media, source.references ?? []))
-    attributes.identityConfidence = "mismatch";
+  });
   if (
     matchedOnly &&
     (attributes.identityConfidence !== "exact" ||

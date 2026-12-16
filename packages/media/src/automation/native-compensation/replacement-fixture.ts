@@ -3,8 +3,8 @@ import type { Database } from "#infrastructure/database.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import type { nativeStorageFixture } from "#automation/native-recovery/test-fixture.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
-import { PrismaSubtitleReplacements } from "#infrastructure/subtitle-replacement/service.ts";
 import { createSubtitleReplacementActivities } from "#automation/subtitle-replacement/activities.ts";
+import { prepareFixtureSubtitleReplacement } from "#automation/subtitle-replacement/test-fixture.ts";
 
 /** Actual upload, read-only preparation and explicit no-effect abandonment after native ownership. */
 export async function abandonNativeReplacement(
@@ -42,23 +42,12 @@ export async function abandonNativeReplacement(
     },
   );
   const candidateId = z.uuid().parse(uploaded.subtitleId);
-  const candidate = await db.subtitleAsset.findUniqueOrThrow({
-    where: { id: candidateId },
-  });
-  const service = new PrismaSubtitleReplacements(db, () =>
-    Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
-  );
-  const command = await service.prepare(
-    setup.prior.actor,
-    crypto.randomUUID(),
-    {
-      oldSubtitleId: old.id,
-      candidateSubtitleId: candidate.id,
-      expectedOldVersion: old.version,
-      expectedCandidateVersion: candidate.version,
-    },
-  );
-  const replacementId = z.uuid().parse(command.subtitleReplacementId);
+  const { service, command, replacementId } =
+    await prepareFixtureSubtitleReplacement(db, {
+      owner: setup.prior.actor,
+      old,
+      candidateSubtitleId: candidateId,
+    });
   const activities = createSubtitleReplacementActivities(setup.file.context);
   const prepared = await activities.prepareSubtitleReplacement({
     replacementId,

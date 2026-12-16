@@ -6,13 +6,7 @@ import {
 import { MovieEditionHashSchema, MovieEditionScopeSchema } from "./registry.ts";
 import { MovieSubtitleInstallV4Schema } from "./subtitles-v4.ts";
 
-/** New event body; older default-only notification payloads remain literal. */
-export const MoviePublicationNoticeV4Schema = z.strictObject({
-  schemaVersion: z.literal(4),
-  kind: z.literal("movie_publication"),
-  eventKind: z.enum(["media_available", "media_upgraded"]),
-  source: MovieAttemptOperationV4Schema,
-  publicationHash: MovieEditionHashSchema,
+export const MovieNoticeSubjectFieldsV4 = {
   generation: z.int().nonnegative(),
   recoveryEpoch: z.int().nonnegative(),
   request: z.strictObject({
@@ -25,6 +19,16 @@ export const MoviePublicationNoticeV4Schema = z.strictObject({
     version: z.int().nonnegative(),
     checksum: MovieEditionHashSchema,
   }),
+};
+
+/** New event body; older default-only notification payloads remain literal. */
+export const MoviePublicationNoticeV4Schema = z.strictObject({
+  schemaVersion: z.literal(4),
+  kind: z.literal("movie_publication"),
+  eventKind: z.enum(["media_available", "media_upgraded"]),
+  source: MovieAttemptOperationV4Schema,
+  publicationHash: MovieEditionHashSchema,
+  ...MovieNoticeSubjectFieldsV4,
 });
 export type MoviePublicationNoticeV4 = z.infer<
   typeof MoviePublicationNoticeV4Schema

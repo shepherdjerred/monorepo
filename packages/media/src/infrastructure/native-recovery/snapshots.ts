@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { historicalDefaultRow } from "./legacy-snapshot.ts";
+import { QualityRulesSchema } from "#shared/api.ts";
+import { defaultIntent } from "#shared/editions/scope.ts";
+import {
+  historicalDefaultIntent,
+  historicalDefaultRow,
+} from "./legacy-snapshot.ts";
 import {
   historicalRequest,
   historicalRequestSelect,
@@ -145,19 +150,138 @@ export async function nativeHousehold(
   );
 }
 
-export async function nativeLifecycle(
+export async function loadNativeMediaItems(
+  tx: Prisma.TransactionClient,
+  ids: string[],
+) {
+  return tx.mediaItem.findMany({
+    where: { id: { in: ids } },
+    include: {
+      intents: { where: { edition: "default" }, include: { profile: true } },
+      parent: { include: { parent: true } },
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+type LoadedNativeMediaItem = Awaited<
+  ReturnType<typeof loadNativeMediaItems>
+>[number];
+
+export function serializeNativeMediaItem(row: LoadedNativeMediaItem) {
+  const intent = defaultIntent(row.intents);
+  const parent = row.parent;
+  return {
+    id: row.id,
+    title: row.title,
+    kind: row.kind,
+    version: row.version,
+    tmdbId: row.tmdbId,
+    externalIds: row.externalIds,
+    seasonNumber: row.seasonNumber,
+    episodeNumber: row.episodeNumber,
+    parent:
+      parent === null
+        ? null
+        : {
+            id: parent.id,
+            version: parent.version,
+            tmdbId: parent.tmdbId,
+            externalIds: parent.externalIds,
+            parent:
+              parent.parent === null
+                ? null
+                : {
+                    id: parent.parent.id,
+                    version: parent.parent.version,
+                    tmdbId: parent.parent.tmdbId,
+                    externalIds: parent.parent.externalIds,
+                  },
+          },
+    intent:
+      intent === null
+        ? null
+        : nativeJson({
+            ...historicalDefaultIntent(intent),
+            profile: undefined,
+          }),
+    profile:
+      intent?.profile == null
+        ? null
+        : {
+            id: intent.profile.id,
+            version: intent.profile.version,
+            rules: QualityRulesSchema.parse(intent.profile.rules),
+          },
+  };
+}
+
+export async function loadScopedLibraryAssets(
+  tx: Prisma.TransactionClient,
+  options: {
+    assetIds: string[];
+    expectedState: string;
+    recoveryEpoch: number;
+    invalidMessage: string;
+  },
+) {
+  const assets = await tx.libraryAsset.findMany({
+    where: { id: { in: options.assetIds } },
+    include: {
+      coverage: { where: { current: true }, orderBy: { mediaId: "asc" } },
+    },
+    orderBy: { id: "asc" },
+  });
+  if (
+    assets.length !== options.assetIds.length ||
+    assets.some(
+      (asset) =>
+        !asset.owned ||
+        asset.state !== options.expectedState ||
+        asset.checksum === null ||
+        asset.ownershipEpoch < 0 ||
+        asset.ownershipEpoch >= options.recoveryEpoch ||
+        asset.coverage.length === 0,
+    )
+  )
+    throw new Error(options.invalidMessage);
+  return assets;
+}
+
+export function snapshotNativeFileBase<TSubtitles>(
+  asset: {
+    id: string;
+    version: number;
+    path: string;
+    checksum: string | null;
+    sizeBytes: bigint;
+    ownershipEpoch: number;
+    properties: Prisma.JsonValue;
+    coverage: readonly { mediaId: string }[];
+  },
+  libraryKind: "movies" | "tv",
+  subtitles: TSubtitles,
+) {
+  return {
+    assetId: asset.id,
+    assetVersion: asset.version,
+    canonicalPath: asset.path,
+    libraryKind,
+    checksum: asset.checksum,
+    sizeBytes: asset.sizeBytes.toString(),
+    ownershipEpoch: asset.ownershipEpoch,
+    properties: asset.properties,
+    mediaIds: asset.coverage.map((row) => row.mediaId),
+    subtitles,
+  };
+}
+
+export async function loadNativeLifecycleRows(
   tx: Prisma.TransactionClient,
   ids: string[],
   assetIds: string[],
-  settled: {
-    decisionIds?: readonly string[];
-    attemptIds?: readonly string[];
-  } = {},
+  options: { reservationTake?: number } = {},
 ) {
-  const {
-    decisionIds: settledDecisionIds = [],
-    attemptIds: settledAttemptIds = [],
-  } = settled;
   const attempts = await tx.acquisitionAttempt.findMany({
     where: { edition: "default", mediaIds: { hasSome: ids } },
     orderBy: { id: "asc" },
@@ -166,6 +290,9 @@ export async function nativeLifecycle(
   const reservations = await tx.acquisitionReservation.findMany({
     where: { edition: "default", mediaId: { in: ids } },
     orderBy: { mediaId: "asc" },
+    ...(options.reservationTake === undefined
+      ? {}
+      : { take: options.reservationTake }),
   });
   const retention = await tx.retentionDecision.findMany({
     where: { edition: "default", mediaId: { in: ids } },
@@ -182,6 +309,37 @@ export async function nativeLifecycle(
     orderBy: { id: "asc" },
     take: 101,
   });
+  return { attempts, reservations, retention, cleanup };
+}
+
+export function serializeNativeLifecycleRows(
+  rows: Awaited<ReturnType<typeof loadNativeLifecycleRows>>,
+) {
+  return NativeLifecycleSchema.parse(
+    nativeJson({
+      attempts: rows.attempts.map((attempt) => nativeAttempt(attempt)),
+      reservations: rows.reservations.map((row) => historicalDefaultRow(row)),
+      retention: rows.retention.map((row) => historicalDefaultRow(row)),
+      cleanup: rows.cleanup,
+    }),
+  );
+}
+
+export async function nativeLifecycle(
+  tx: Prisma.TransactionClient,
+  ids: string[],
+  assetIds: string[],
+  settled: {
+    decisionIds?: readonly string[];
+    attemptIds?: readonly string[];
+  } = {},
+) {
+  const {
+    decisionIds: settledDecisionIds = [],
+    attemptIds: settledAttemptIds = [],
+  } = settled;
+  const rows = await loadNativeLifecycleRows(tx, ids, assetIds);
+  const { attempts, reservations, retention } = rows;
   if (
     reservations.length > 0 ||
     attempts.some(
@@ -201,12 +359,5 @@ export async function nativeLifecycle(
     throw new Error(
       "Native recovery lifecycle requires separate reconciliation",
     );
-  return NativeLifecycleSchema.parse(
-    nativeJson({
-      attempts: attempts.map((attempt) => nativeAttempt(attempt)),
-      reservations: reservations.map((row) => historicalDefaultRow(row)),
-      retention: retention.map((row) => historicalDefaultRow(row)),
-      cleanup,
-    }),
-  );
+  return serializeNativeLifecycleRows(rows);
 }

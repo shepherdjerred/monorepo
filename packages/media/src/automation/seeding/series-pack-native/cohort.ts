@@ -5,10 +5,9 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { readSeriesPackNativePublicationV1 } from "#infrastructure/native-compensation/series-pack/publication/record.ts";
 import { SeriesPackNativeSeedCommandV1Schema } from "#shared/native-recovery/series-pack/source.ts";
-import { CapturedSeriesPackV1Schema } from "#shared/acquisition/series-pack-v1.ts";
 import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
-import { loadSeriesPackInterpretationV1 } from "#infrastructure/acquisition-identity/series-pack/parent.ts";
+import { loadSeriesPackInterpretedProfileV1 } from "#automation/seeding/series-pack-cohort.ts";
 import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
 import { assertNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
 import { assertLegacyClaimsResolved } from "#infrastructure/recovery/legacy-claims/protection.ts";
@@ -208,20 +207,11 @@ export async function nativeSeriesPackSourceCohortV1(
     serverMachineId !== identity.management.serverMachineId
   )
     return null;
-  const interpreted = await loadSeriesPackInterpretationV1(
+  const { interpreted, profile } = await loadSeriesPackInterpretedProfileV1(
     tx,
-    CapturedSeriesPackV1Schema.parse(identity.source.seriesPackV1),
+    identity.source.seriesPackV1,
     budget,
   );
-  const profile = await tx.qualityProfileVersion.findUniqueOrThrow({
-    where: {
-      profileId_version: {
-        profileId: interpreted.value.profile.id,
-        version: interpreted.value.profile.version,
-      },
-    },
-  });
-  budget.consume(1);
   if (
     identityHash(profile.rules) !== interpreted.value.profile.hash ||
     owner.releaseId !== interpreted.source.id ||

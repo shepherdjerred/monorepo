@@ -20,6 +20,7 @@ import {
 } from "./locks.ts";
 import { replacementDetail } from "./view.ts";
 import { assertReplacementCoordinatorTerminal } from "./terminal.ts";
+import { createPreparedSubtitleReplacement } from "./queue.ts";
 import { replacementSnapshot } from "#shared/movie-editions/subtitle-replacement-v2.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -147,38 +148,18 @@ export class PrismaSubtitleReplacements extends MediaCommandBase {
             409,
           );
         const id = crypto.randomUUID();
-        const row = await tx.subtitleReplacement.create({
-          data: {
-            id,
-            ownerId: actor.id,
-            assetId: old.assetId,
-            oldSubtitleId: old.id,
-            candidateSubtitleId: input.candidateSubtitleId,
-            recoveryEpoch: runtime.epoch,
-            runtimeVersion: snapshot.runtimeVersion,
-            snapshot: z.record(z.string(), z.json()).parse(snapshot),
-            snapshotHash: snapshotHash(z.json().parse(snapshot)),
-            importOperationId: `subtitle-replace-${id}`,
-            rollbackOperationId: `subtitle-revert-${id}`,
-          },
-        });
-        const operationId = await queueOperation(tx, {
-          key: `subtitle-replacement-prepare:${id}`,
-          kind: "prepare_subtitle_replacement",
-          targetId: id,
-          userId: actor.id,
+        return createPreparedSubtitleReplacement(tx, {
+          id,
+          ownerId: actor.id,
+          assetId: old.assetId,
+          oldSubtitleId: old.id,
+          candidateSubtitleId: input.candidateSubtitleId,
+          recoveryEpoch: runtime.epoch,
+          runtimeVersion: snapshot.runtimeVersion,
+          snapshot: z.record(z.string(), z.json()).parse(snapshot),
+          snapshotHash: snapshotHash(z.json().parse(snapshot)),
           payload: { replacementId: id },
         });
-        await tx.subtitleReplacement.update({
-          where: { id },
-          data: { coordinatorOperationId: operationId },
-        });
-        return {
-          subtitleReplacementId: id,
-          operationId,
-          status: "queued",
-          version: row.version,
-        };
       },
     );
   }
@@ -195,17 +176,7 @@ export class PrismaSubtitleReplacements extends MediaCommandBase {
       key,
       { kind: "apply_subtitle_replacement", input: { id, ...input } },
       async (tx) => {
-        const initial = await tx.subtitleReplacement.findUniqueOrThrow({
-          where: { id },
-        });
-        const scope = replacementSnapshot(initial.snapshot);
-        await lockSubtitleReplacementScope(tx, {
-          assetId: initial.assetId,
-          mediaIds: scope.asset.coverage.map((item) => item.mediaId),
-          replacementId: id,
-          ...(scope.schemaVersion === 2 ? { movieScope: scope.scope } : {}),
-        });
-        await assertReplacementOwner(tx, actor.id);
+        const scope = await lockReplacementCommand(tx, id, actor.id);
         const row = await tx.subtitleReplacement.findUniqueOrThrow({
           where: { id },
           include: { review: true },
@@ -248,32 +219,19 @@ export class PrismaSubtitleReplacements extends MediaCommandBase {
           where: { id },
           data: { state: "applying", version: { increment: 1 } },
         });
-        const queuedAt = new Date();
-        const operationId = await queueOperation(tx, {
+        return queueReplacementCoordinator(tx, {
+          id,
+          actorId: actor.id,
+          nextVersion: row.version + 1,
+          scope,
           key: `subtitle-replacement-apply:${id}:${input.observationHash}`,
           kind: "apply_subtitle_replacement",
-          targetId: id,
-          userId: actor.id,
-          ...(scope.schemaVersion === 2
-            ? { createdAt: queuedAt, availableAt: queuedAt }
-            : {}),
           payload: {
             replacementId: id,
             observationHash: input.observationHash,
             actorId: actor.id,
-            ...(scope.schemaVersion === 2 ? { movieScope: scope.scope } : {}),
           },
         });
-        await tx.subtitleReplacement.update({
-          where: { id },
-          data: { coordinatorOperationId: operationId },
-        });
-        return {
-          subtitleReplacementId: id,
-          operationId,
-          status: "queued",
-          version: row.version + 1,
-        };
       },
     );
   }
@@ -305,17 +263,7 @@ export class PrismaSubtitleReplacements extends MediaCommandBase {
       id,
     );
     return this.command(actor, key, command, async (tx) => {
-      const initial = await tx.subtitleReplacement.findUniqueOrThrow({
-        where: { id },
-      });
-      const scope = replacementSnapshot(initial.snapshot);
-      await lockSubtitleReplacementScope(tx, {
-        assetId: initial.assetId,
-        mediaIds: scope.asset.coverage.map((item) => item.mediaId),
-        replacementId: id,
-        ...(scope.schemaVersion === 2 ? { movieScope: scope.scope } : {}),
-      });
-      await assertReplacementOwner(tx, actor.id);
+      const scope = await lockReplacementCommand(tx, id, actor.id);
       const row = await tx.subtitleReplacement.findUniqueOrThrow({
         where: { id },
       });
@@ -333,32 +281,78 @@ export class PrismaSubtitleReplacements extends MediaCommandBase {
         where: { id },
         data: { state: "reconciling", version: { increment: 1 } },
       });
-      const queuedAt = new Date();
-      const operationId = await queueOperation(tx, {
+      return queueReplacementCoordinator(tx, {
+        id,
+        actorId: actor.id,
+        nextVersion: row.version + 1,
+        scope,
         key: `subtitle-replacement-reconcile:${id}:${String(row.version)}`,
         kind: "reconcile_subtitle_replacement",
-        targetId: id,
-        userId: actor.id,
-        ...(scope.schemaVersion === 2
-          ? { createdAt: queuedAt, availableAt: queuedAt }
-          : {}),
         payload: {
           replacementId: id,
           actorId: actor.id,
           coordinators: proof.executions,
-          ...(scope.schemaVersion === 2 ? { movieScope: scope.scope } : {}),
         },
       });
-      await tx.subtitleReplacement.update({
-        where: { id },
-        data: { coordinatorOperationId: operationId },
-      });
-      return {
-        subtitleReplacementId: id,
-        operationId,
-        status: "queued",
-        version: row.version + 1,
-      };
     });
   }
+}
+
+async function lockReplacementCommand(
+  tx: Prisma.TransactionClient,
+  id: string,
+  actorId: string,
+) {
+  const initial = await tx.subtitleReplacement.findUniqueOrThrow({
+    where: { id },
+  });
+  const scope = replacementSnapshot(initial.snapshot);
+  await lockSubtitleReplacementScope(tx, {
+    assetId: initial.assetId,
+    mediaIds: scope.asset.coverage.map((item) => item.mediaId),
+    replacementId: id,
+    ...(scope.schemaVersion === 2 ? { movieScope: scope.scope } : {}),
+  });
+  await assertReplacementOwner(tx, actorId);
+  return scope;
+}
+
+async function queueReplacementCoordinator(
+  tx: Prisma.TransactionClient,
+  input: {
+    id: string;
+    actorId: string;
+    nextVersion: number;
+    scope: ReturnType<typeof replacementSnapshot>;
+    key: string;
+    kind: "apply_subtitle_replacement" | "reconcile_subtitle_replacement";
+    payload: Prisma.InputJsonObject;
+  },
+) {
+  const queuedAt = new Date();
+  const operationId = await queueOperation(tx, {
+    key: input.key,
+    kind: input.kind,
+    targetId: input.id,
+    userId: input.actorId,
+    ...(input.scope.schemaVersion === 2
+      ? { createdAt: queuedAt, availableAt: queuedAt }
+      : {}),
+    payload: {
+      ...input.payload,
+      ...(input.scope.schemaVersion === 2
+        ? { movieScope: input.scope.scope }
+        : {}),
+    },
+  });
+  await tx.subtitleReplacement.update({
+    where: { id: input.id },
+    data: { coordinatorOperationId: operationId },
+  });
+  return {
+    subtitleReplacementId: input.id,
+    operationId,
+    status: "queued" as const,
+    version: input.nextVersion,
+  };
 }

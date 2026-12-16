@@ -10,7 +10,10 @@ import type {
   MoviePublicationReferenceV2,
 } from "#shared/movie-editions/publication-v2.ts";
 import { readMovieSubtitleCompletionV4 } from "#infrastructure/movie-editions/subtitle-receipt.ts";
-import { readMovieRestorePublicationParentV1 } from "#infrastructure/movie-editions/publication/restore-records.ts";
+import {
+  findMovieRestoreReceiptOperationsV1,
+  readMovieRestorePublicationParentV1,
+} from "#infrastructure/movie-editions/publication/restore-records.ts";
 import { loadMovieLibraryParentV2 } from "#infrastructure/movie-editions/library-records.ts";
 import { readMovieReplacementReceiptV2 } from "./records.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -149,34 +152,15 @@ async function restoredParent(
   input: { scope: MovieEditionScope; asset: CurrentVideo },
   budget: PublicationAuthorityReadBudget,
 ): Promise<Parent> {
-  const rows = await tx.operation.findMany({
-    where: {
-      kind: "restore_movie_edition_v4",
-      AND: [
-        {
-          result: {
-            path: ["movieRestoreReceiptV1", "receipt", "scope"],
-            equals: input.scope,
-          },
-        },
-        {
-          result: {
-            path: ["movieRestoreReceiptV1", "receipt", "after", "id"],
-            equals: input.asset.id,
-          },
-        },
-        {
-          result: {
-            path: ["movieRestoreReceiptV1", "receipt", "after", "version"],
-            equals: input.asset.version,
-          },
-        },
-      ],
+  const rows = await findMovieRestoreReceiptOperationsV1(
+    tx,
+    {
+      scope: input.scope,
+      assetId: input.asset.id,
+      assetVersion: input.asset.version,
     },
-    orderBy: { id: "asc" },
-    take: budget.take,
-  });
-  budget.consume(rows.length);
+    budget,
+  );
   if (rows.length === 0) {
     const rollback = await findMovieRollbackPublicationParentV1(
       tx,

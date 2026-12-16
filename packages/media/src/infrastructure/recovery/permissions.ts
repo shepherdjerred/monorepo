@@ -1,4 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import type { Database } from "#infrastructure/database.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { authorizeRequester } from "#infrastructure/requester-authorization.ts";
 import {
@@ -84,5 +85,60 @@ export async function assertRecoveryRespondent(
     actorVersion: currentActor.version,
     subjectUserId,
     mappingVersion: mapping.version,
+  };
+}
+
+export async function refreshStaleManagedIdentities(
+  db: Database,
+  actor: MediaActor,
+  refreshManaged:
+    | ((actor: MediaActor, userId: string) => Promise<void>)
+    | undefined,
+  overflowError: () => Error,
+) {
+  if (refreshManaged === undefined) return;
+  const rows = await db.plexIdentityMapping.findMany({
+    where: {
+      kind: "managed",
+      OR: [
+        { verifiedAt: null },
+        { verifiedAt: { lt: new Date(Date.now() - 300_000) } },
+        { verifiedAt: { gt: new Date() } },
+      ],
+    },
+    select: { userId: true },
+    orderBy: { userId: "asc" },
+    take: 101,
+  });
+  if (rows.length > 100) throw overflowError();
+  for (const row of rows) await refreshManaged(actor, row.userId);
+}
+
+export async function recordRecoveryReviewResponse(
+  tx: Prisma.TransactionClient,
+  input: {
+    reviewId: string;
+    reviewVersion: number;
+    subjectUserId: string;
+    actorId: string;
+    response: Prisma.InputJsonObject;
+  },
+) {
+  await tx.recoveryResponse.create({
+    data: {
+      reviewId: input.reviewId,
+      userId: input.subjectUserId,
+      actorId: input.actorId,
+      response: input.response,
+    },
+  });
+  await tx.recoveryReview.update({
+    where: { id: input.reviewId },
+    data: { version: { increment: 1 } },
+  });
+  return {
+    recoveryReviewId: input.reviewId,
+    status: "completed" as const,
+    version: input.reviewVersion + 1,
   };
 }

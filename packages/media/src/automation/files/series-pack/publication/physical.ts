@@ -1,16 +1,10 @@
-import { z } from "zod";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
 import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
-import {
-  preparePublicationStores,
-  publicationRecording,
-  withPublicationPaths,
-} from "#automation/publication-proof/recording.ts";
+import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import {
@@ -21,20 +15,23 @@ import {
   SeriesPackPublicationInputV1Schema,
   SeriesPackPublicationCommandV1Schema,
   SeriesPackPublicationPhysicalPayloadV1Schema,
-  SeriesPackPublicationPhysicalResultV1Schema,
   type SeriesPackPublicationInputV1,
   type SeriesPackPublicationBatchResultV1,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
 import {
   seriesPackPublicationContextV1,
   seriesPackPublicationEntriesV1,
+  prepareSeriesPackBatchRecordingV1,
 } from "./context.ts";
 import {
   authorizeSeriesPackPublicationV1,
   assertSeriesPackPublicationEntryV1,
 } from "./current.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
+import {
+  buildSeriesPackBatchPayloadV1,
+  createSeriesPackBatchOperationV1,
+} from "./seal-data.ts";
 import {
   assertUpgradeAliasStillPlayable,
   requireUpgradeOverlapProof,
@@ -127,16 +124,17 @@ export async function publishSeriesPackMembersV1(
     invocation.plan,
     parent.reference,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "physical", {
-    identity: invocation.attempt.identityEvidence,
-    batches: parent.reference.intent.seriesPackPublication.preparations.length,
-    batchIndex: input.batchIndex,
-  });
-  const stores = await preparePublicationStores(context, {
-    transitionId: parent.reference.transitionId,
-    plan: invocation.plan,
-  });
-  const recording = publicationRecording(context, parent.reference, stores);
+  const { stores, recording } = await prepareSeriesPackBatchRecordingV1(
+    context,
+    {
+      reference: parent.reference,
+      plan: invocation.plan,
+      budget,
+      phase: "physical",
+      identity: invocation.attempt.identityEvidence,
+      batchIndex: input.batchIndex,
+    },
+  );
   const saved = await context.db.$transaction(
     async (tx) => {
       const authority = await authorizeSeriesPackPublicationV1(
@@ -242,39 +240,19 @@ export async function publishSeriesPackMembersV1(
                 )
                 .map(([, journal]) => journal),
             });
-          const payload = SeriesPackPublicationPhysicalPayloadV1Schema.parse({
-            schemaVersion: 1,
-            command,
-            commandHash: identityHash(command),
-            raw: canonicalJson(z.json().parse(command)),
-          });
-          const completion = {
-            schemaVersion: 1,
-            commandHash: payload.commandHash,
+          const payload = SeriesPackPublicationPhysicalPayloadV1Schema.parse(
+            buildSeriesPackBatchPayloadV1(command),
+          );
+          const row = await createSeriesPackBatchOperationV1(tx, {
+            kind: command.kind,
+            attemptId: input.attemptId,
+            idempotencyKey: seriesPackPhysicalKeyV1(
+              input.attemptId,
+              input.batchIndex,
+            ),
+            payload,
             effects: recording.state.refs,
             entries,
-            completedAt: new Date().toISOString(),
-          };
-          const completionResult =
-            SeriesPackPublicationPhysicalResultV1Schema.parse({
-              schemaVersion: 1,
-              completion,
-              completionHash: identityHash(completion),
-              raw: canonicalJson(z.json().parse(completion)),
-            });
-          const row = await tx.operation.create({
-            data: {
-              kind: command.kind,
-              targetId: input.attemptId,
-              userId: null,
-              status: "completed",
-              idempotencyKey: seriesPackPhysicalKeyV1(
-                input.attemptId,
-                input.batchIndex,
-              ),
-              payload: z.record(z.string(), z.json()).parse(payload),
-              result: z.record(z.string(), z.json()).parse(completionResult),
-            },
           });
           authority.deadline.assertActive();
           await context.checkpoint(

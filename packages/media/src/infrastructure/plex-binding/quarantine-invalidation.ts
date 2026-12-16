@@ -70,16 +70,7 @@ export async function retireQuarantinedPlexBindings(
   const serverMachineId = servers[0];
   if (serverMachineId === undefined || servers.length !== 1)
     throw new PlexBindingProtection("wrong_server");
-  for (const group of receipt.groups) {
-    const current = await readPlexPhysicalGroup(tx, group.assetId);
-    freshness.assertActive();
-    if (
-      current.asset.state !== "quarantined" ||
-      identityHash(current.group) !==
-        identityHash({ ...group, assetVersion: group.assetVersion + 1 })
-    )
-      throw new PlexBindingProtection("ownership_changed");
-  }
+  await assertQuarantinedPlexGroups(tx, receipt.groups, freshness);
   await assertQuarantineClaims(tx, receipt, {
     members,
     serverMachineId,
@@ -114,6 +105,23 @@ export async function retireQuarantinedPlexBindings(
   await tx.watchState.deleteMany({ where: { OR: scopes } });
   freshness.assertActive();
   // RetentionPlexProjection and quarantined decisions are immutable recovery/watch parents, not stale warnings.
+}
+
+export async function assertQuarantinedPlexGroups(
+  tx: Prisma.TransactionClient,
+  groups: CommittedQuarantinePlexReceipt["groups"],
+  freshness: PlexBindingFreshness,
+) {
+  for (const group of groups) {
+    const current = await readPlexPhysicalGroup(tx, group.assetId);
+    freshness.assertActive();
+    if (
+      current.asset.state !== "quarantined" ||
+      identityHash(current.group) !==
+        identityHash({ ...group, assetVersion: group.assetVersion + 1 })
+    )
+      throw new PlexBindingProtection("ownership_changed");
+  }
 }
 
 type Member = {

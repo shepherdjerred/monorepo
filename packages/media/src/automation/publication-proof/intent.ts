@@ -62,7 +62,6 @@ export async function captureEntry(
   entry: FilePlanEntry,
   snapshots?: LockedPublicationSnapshots,
 ) {
-  const roots = context.roots[entry.libraryKind];
   const predecessor =
     entry.previousAssetId === null
       ? null
@@ -78,27 +77,10 @@ export async function captureEntry(
             context.libraryManagement?.budget,
             snapshots,
           );
-  const participants = await observePublicationParticipants(context, entry);
-  assertInitialParticipants(entry, participants);
-  for (const id of [
-    `recover-${entry.assetId}`,
-    ...entry.previousSidecars.map((sidecar) => sidecar.operationId),
-  ]) {
-    if (
-      await exists(await safePath(roots.control, `journal/${id}.json`, false))
-    )
-      throw new FileGuardError("publication_effect_without_intent");
-  }
-  const journal = await durablePublicationJournal(roots, {
-    version: 1,
-    operationId: entry.operationId,
-    kind: "import",
-    source: path.join(roots.downloads, entry.downloadPath),
-    target: path.join(roots.library, entry.libraryPath),
-    sha256: entry.checksum,
-    previousSha256: entry.previousChecksum,
-    phase: "staged",
-  });
+  const { participants, journal } = await captureInitialPublicationJournal(
+    context,
+    entry,
+  );
   const originalGrant =
     predecessor === null
       ? null
@@ -140,6 +122,35 @@ export async function captureEntry(
     journals: [journal],
     ...(subtitleEvidence === undefined ? {} : { subtitleEvidence }),
   };
+}
+
+export async function captureInitialPublicationJournal(
+  context: PublicationContext,
+  entry: FilePlanEntry,
+) {
+  const roots = context.roots[entry.libraryKind];
+  const participants = await observePublicationParticipants(context, entry);
+  assertInitialParticipants(entry, participants);
+  for (const id of [
+    `recover-${entry.assetId}`,
+    ...entry.previousSidecars.map((sidecar) => sidecar.operationId),
+  ]) {
+    if (
+      await exists(await safePath(roots.control, `journal/${id}.json`, false))
+    )
+      throw new FileGuardError("publication_effect_without_intent");
+  }
+  const journal = await durablePublicationJournal(roots, {
+    version: 1,
+    operationId: entry.operationId,
+    kind: "import",
+    source: path.join(roots.downloads, entry.downloadPath),
+    target: path.join(roots.library, entry.libraryPath),
+    sha256: entry.checksum,
+    previousSha256: entry.previousChecksum,
+    phase: "staged",
+  });
+  return { participants, journal };
 }
 
 function requireContent(context: PublicationContext) {

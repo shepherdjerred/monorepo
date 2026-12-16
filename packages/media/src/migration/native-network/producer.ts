@@ -25,9 +25,47 @@ export type NativeRecoveryObserverContext = Pick<
   | "expectedServerMachineId"
 >;
 
-/** Consumes only stored reviewed scope; external APIs are GET-only and writes are immutable observations. */
-export function createNativeRecoveryObserver(
-  context: NativeRecoveryObserverContext,
+type NetworkTransaction = Parameters<
+  Parameters<NativeRecoveryObserverContext["db"]["$transaction"]>[0]
+>[0];
+
+type NetworkScopeBase = {
+  storageRoots: Parameters<typeof assertNativeStorageRoots>[1];
+  torrents: Parameters<typeof observeNativeTorrents>[0]["torrents"];
+};
+
+export function createNativeNetworkObserver<
+  Context extends NativeRecoveryObserverContext,
+  Scope extends NetworkScopeBase,
+  Plex,
+>(
+  context: Context,
+  options: {
+    parseScope: (raw: unknown) => Scope;
+    assertSnapshot: (
+      db: Context["db"] | NetworkTransaction,
+      planId: string,
+      scope: Scope,
+      budget: PublicationAuthorityReadBudget,
+    ) => Promise<{ plan: { state: string } }>;
+    lockScope: (tx: NetworkTransaction, scope: Scope) => Promise<unknown>;
+    observePlex: (
+      context: Context,
+      scope: Scope,
+      signal: AbortSignal,
+    ) => Promise<Plex>;
+    parseEvidence: (input: {
+      planId: string;
+      recoveryEpoch: number;
+      capturedAt: string;
+      expiresAt: string;
+      quiescence: ReturnType<typeof QuiescenceEvidenceSchema.parse>;
+      mounts: ReturnType<typeof CanonicalMountEvidenceSchema.parse>;
+      plex: Plex;
+      torrents: Awaited<ReturnType<typeof observeNativeTorrents>>;
+    }) => unknown;
+    inapplicableMessage: string;
+  },
 ) {
   return async (
     planId: string,
@@ -38,8 +76,8 @@ export function createNativeRecoveryObserver(
     const plan = await context.db.nativeRecoveryPlan.findUniqueOrThrow({
       where: { id: planId },
     });
-    const scope = NativePublishedScopeSchema.parse(plan.scope);
-    await assertNativeSnapshot(context.db, planId, scope, budget);
+    const scope = options.parseScope(plan.scope);
+    await options.assertSnapshot(context.db, planId, scope, budget);
     const roots = await assertNativeStorageRoots(
       context.db,
       scope.storageRoots,
@@ -54,11 +92,7 @@ export function createNativeRecoveryObserver(
     );
     assertCanonicalIdentity(mounts, roots);
     const [plex, torrents] = await Promise.all([
-      observePlex(
-        context,
-        { media: scope.media, scope: { files: scope.files } },
-        signal,
-      ),
+      options.observePlex(context, scope, signal),
       observeNativeTorrents({
         torrents: scope.torrents,
         qbittorrent: context.qbittorrent,
@@ -73,8 +107,7 @@ export function createNativeRecoveryObserver(
         capturedAt.getTime() + 90_000,
       ),
     );
-    const evidence = NativeRecoveryNetworkEvidenceSchema.parse({
-      schemaVersion: 1,
+    const evidence = options.parseEvidence({
       planId,
       recoveryEpoch: plan.recoveryEpoch,
       capturedAt: capturedAt.toISOString(),
@@ -87,16 +120,16 @@ export function createNativeRecoveryObserver(
     const serialized = z.record(z.string(), z.json()).parse(evidence);
     const evidenceHash = snapshotHash(serialized);
     return context.db.$transaction(async (tx) => {
-      await lockNativeScope(tx, scope);
+      await options.lockScope(tx, scope);
       await tx.$queryRaw`SELECT id FROM "NativeRecoveryPlan" WHERE id = ${planId} FOR SHARE`;
-      const current = await assertNativeSnapshot(tx, planId, scope, budget);
+      const current = await options.assertSnapshot(tx, planId, scope, budget);
       if (
         !["preparing", "awaiting_review", "applying"].includes(
           current.plan.state,
         ) ||
         expiresAt.getTime() <= Date.now()
       )
-        throw new Error("Native recovery observation is no longer applicable");
+        throw new Error(options.inapplicableMessage);
       assertWritersQuiescent(quiescence);
       assertCanonicalIdentity(
         mounts,
@@ -119,4 +152,27 @@ export function createNativeRecoveryObserver(
       };
     });
   };
+}
+
+/** Consumes only stored reviewed scope; external APIs are GET-only and writes are immutable observations. */
+export function createNativeRecoveryObserver(
+  context: NativeRecoveryObserverContext,
+) {
+  return createNativeNetworkObserver(context, {
+    parseScope: (raw) => NativePublishedScopeSchema.parse(raw),
+    assertSnapshot: assertNativeSnapshot,
+    lockScope: lockNativeScope,
+    observePlex: (ctx, scope, signal) =>
+      observePlex(
+        ctx,
+        { media: scope.media, scope: { files: scope.files } },
+        signal,
+      ),
+    parseEvidence: (input) =>
+      NativeRecoveryNetworkEvidenceSchema.parse({
+        schemaVersion: 1,
+        ...input,
+      }),
+    inapplicableMessage: "Native recovery observation is no longer applicable",
+  });
 }

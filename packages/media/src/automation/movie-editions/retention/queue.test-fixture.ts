@@ -6,6 +6,7 @@ import { finalizeMovieAcquisitionV4 } from "#automation/movie-editions/finalizat
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import type { PlexItem } from "#integrations/plex.ts";
+import { fixturePlexBaseResponse } from "#automation/plex-events/test-support.ts";
 
 export async function publishedWatchQueueFixture(
   h: ReturnType<typeof automationTestHarness>,
@@ -41,21 +42,8 @@ export async function publishedWatchQueueFixture(
     expect(new Headers(init.headers).get("X-Plex-Token")).toBe(
       "synthetic-requester",
     );
-    if (url.pathname === "/identity")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: { machineIdentifier: "fixture-server" },
-        }),
-      );
-    if (url.pathname === "/library/sections")
-      return Promise.resolve(
-        Response.json({
-          MediaContainer: {
-            size: 1,
-            Directory: [{ key: "1", type: "movie", title: "Movies" }],
-          },
-        }),
-      );
+    const baseResponse = fixturePlexBaseResponse(url.pathname);
+    if (baseResponse !== null) return Promise.resolve(baseResponse);
     const item = items.get(url.pathname.slice("/library/metadata/".length));
     if (item === undefined || !url.pathname.startsWith("/library/metadata/"))
       throw new Error("Watch escaped actual fixture bindings");

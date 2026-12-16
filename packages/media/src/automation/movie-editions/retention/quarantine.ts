@@ -37,10 +37,7 @@ import {
   requireFreshRetentionStart,
   awaitRetentionFreshness,
 } from "#automation/files/retention-freshness.ts";
-import {
-  publicationInvocation,
-  requirePublicationExecution,
-} from "#automation/publication-proof/invocation.ts";
+import { publicationInvocation } from "#automation/publication-proof/invocation.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { fileMovieAccess } from "#automation/editions/access.ts";
@@ -50,7 +47,10 @@ import {
   recordMovieQuarantineCommit,
 } from "#infrastructure/movie-editions/retention/quarantine-commit.ts";
 import { retireMovieQuarantineBinding } from "#infrastructure/movie-editions/retention/quarantine-invalidation.ts";
-import { captureMovieQuarantineAuthorization } from "./quarantine-authorization.ts";
+import {
+  captureMovieQuarantineAuthorization,
+  parseMovieRetentionInvocationV4,
+} from "./quarantine-authorization.ts";
 import { captureOwnerMovieQuarantineAuthorizationV1 } from "./owner-quarantine.ts";
 
 /** Scoped Files entrypoint; request/receipt history is independent of the ordinary default engine. */
@@ -58,13 +58,8 @@ export async function quarantineMovieFilesV4(
   base: FileContext,
   raw: MovieDecisionOperationV4,
 ): Promise<void> {
-  const execution = requirePublicationExecution(base.publicationExecution?.());
-  const input = MovieDecisionOperationV4Schema.parse(raw);
-  const management = base.movieManagement;
-  if (management === undefined)
-    throw new FileGuardError("movie_management_context_missing");
-  management.execution.assertActive();
-  const movie = { scope: input.scope, budget: management.budget };
+  const { execution, input, management, movie } =
+    parseMovieRetentionInvocationV4(base, raw);
   if (await completedMovieQuarantine(base.db, input, movie)) return;
   const policyTime = z.date().parse(base.now?.() ?? new Date());
   // Policy time may simulate elapsed grace; every authority and physical receipt uses the real clock.

@@ -31,6 +31,7 @@ import { assertNativeEvidenceFresh } from "#infrastructure/native-recovery/evide
 import { appendNativeSubtitlePolicies } from "#automation/native-subtitles/policies.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { unconfirmedRecoveryHoldWrite } from "#infrastructure/recovery/hold-write.ts";
+import { recordAppliedNativeRecoveryPlan } from "#automation/native-recovery/plan.ts";
 import { assertArchiveActive, type ArchiveFileContext } from "./execution.ts";
 import type { PreparedNativeArchive } from "./files.ts";
 import { withArchiveLocks } from "./physical.ts";
@@ -262,24 +263,14 @@ export async function applyPreparedNativeArchive(
           });
           assertArchiveActive(context.execution);
         }
-        await tx.nativeRecoveryPlan.update({
-          where: { id: plan.id },
-          data: { state: "applied", version: { increment: 1 } },
+        await recordAppliedNativeRecoveryPlan(tx, {
+          planId: plan.id,
+          receiptId: receipt.id,
+          recoveryEpoch: runtime.recoveryEpoch,
+          actorId,
+          eventKind: "native_archive_recovered",
+          media: prepared.scope.media,
         });
-        for (const media of prepared.scope.media)
-          await tx.applicationEvent.create({
-            data: {
-              actorId,
-              mediaId: media.id,
-              kind: "native_archive_recovered",
-              payload: {
-                planId: plan.id,
-                receiptId: receipt.id,
-                recoveryEpoch: runtime.recoveryEpoch,
-                physicalOwnershipOnly: true,
-              },
-            },
-          });
         assertArchiveActive(context.execution);
         assertNativeEvidenceFresh(network);
         prepared.plex.freshness.assertActive();

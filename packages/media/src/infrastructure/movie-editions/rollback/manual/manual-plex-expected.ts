@@ -1,12 +1,9 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
-import { Prisma } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { MovieRollbackOperationV1 } from "#shared/movie-editions/rollback/operation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
 import { MovieRollbackPlexExpectedV1Schema } from "#shared/movie-editions/rollback/plex.ts";
-import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { assertNoMediaSubtitleReplacement } from "#automation/files/guards.ts";
-import { assertMovieLegacyClaimsResolvedV3 } from "#infrastructure/recovery/legacy-claims/movie/protection.ts";
 import { snapshotMoviePublicationAssetV2 } from "#infrastructure/movie-editions/publication/snapshot.ts";
 import { readPlexPointer } from "#infrastructure/plex-binding/records.ts";
 import { readPlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
@@ -17,9 +14,13 @@ import {
   bindPlexTransactionDeadline,
 } from "#infrastructure/plex-binding/freshness.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { movieRebindPlexExpectedFields } from "#infrastructure/movie-editions/plex/commit.ts";
 import { readMovieRollbackPhysicalV1 } from "#infrastructure/movie-editions/rollback/records.ts";
 import { readRequestedMovieRollbackCommandV1 } from "./manual-command-records.ts";
-import { captureRequestedMovieRollbackOwnerV1 } from "./manual-context.ts";
+import {
+  captureRequestedMovieRollbackOwnerV1,
+  lockRequestedMovieRollbackAssets,
+} from "./manual-context.ts";
 import {
   captureMovieRollbackPlexHandoffExecutionV1,
   movieRollbackExecutionFreshnessV1,
@@ -71,33 +72,16 @@ export async function captureRequestedMovieRollbackPlexExpectedV1(
     phase: "plex",
     queriedOwner: { tx, access, owner: authority.owner },
   });
-  const ids = [parent.asset.id, parent.receipt.successor.id].sort();
-  await tx.$queryRaw(
-    Prisma.sql`SELECT a.id FROM "LibraryAsset" a WHERE a.id IN (${Prisma.join(ids)}) ORDER BY a.id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT c."assetId" FROM "AssetCoverage" c WHERE c."assetId" IN (${Prisma.join(ids)}) ORDER BY c."assetId",c."mediaId",c.edition FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT s.id FROM "SubtitleAsset" s WHERE s."assetId" IN (${Prisma.join(ids)}) ORDER BY s.id FOR UPDATE`,
-  );
-  await assertPublicationUnfenced(tx, [command.source.scope.mediaId], ids);
-  await assertNoMediaSubtitleReplacement(tx, [command.source.scope.mediaId]);
-  await assertMovieLegacyClaimsResolvedV3(
+  await lockRequestedMovieRollbackAssets(
     tx,
-    { scope: command.source.scope, epoch: command.expected.recoveryEpoch },
+    {
+      assetIds: [parent.asset.id, parent.receipt.successor.id],
+      scope: command.source.scope,
+      recoveryEpoch: command.expected.recoveryEpoch,
+    },
     invocation.budget,
+    () => new PlexBindingProtection("ownership_changed"),
   );
-  if (
-    await tx.recoveryHold.count({
-      where: {
-        mediaId: command.source.scope.mediaId,
-        edition: command.source.scope.edition,
-        releasedAt: null,
-      },
-    })
-  )
-    throw new PlexBindingProtection("ownership_changed");
   const asset = await snapshotMoviePublicationAssetV2(
     tx,
     command.source.scope,
@@ -161,42 +145,17 @@ export async function captureRequestedMovieRollbackPlexExpectedV1(
     schemaVersion: 4,
     originalItem: parent.intent.originalItem,
     recoveryEpoch: command.expected.recoveryEpoch,
-    access: [
-      {
-        serverMachineId: access.serverMachineId,
-        sectionId: access.movieSectionId,
-        sectionType: "movie",
-      },
-    ],
-    targets: [
-      {
-        scope,
-        editionRootId: command.source.scope.rootMediaId,
-        mediaVersion: authority.media.version,
-        intentVersion: authority.target.version,
-        generation: authority.target.generation,
-        automationEpoch: authority.target.automationEpoch,
-        definition,
-        canonicalIdentityHash: canonical.canonicalIdentityHash,
-        numberingHash: canonical.numberingHash,
-      },
-    ],
-    previous: [pointer.expected],
-    oldGroups: [],
-    newGroups: [
-      {
-        assetId: asset.id,
-        assetVersion: asset.version,
-        checksum: asset.checksum,
-        sizeBytes: asset.sizeBytes,
-        canonicalPath: asset.path,
-        ownershipEpoch: asset.ownershipEpoch,
-        canonicalRootId: command.source.scope.rootMediaId,
-        edition: command.source.scope.edition,
-        coverage: [scope],
-        coverageHash: identityHash([scope]),
-      },
-    ],
+    ...movieRebindPlexExpectedFields({
+      scope: command.source.scope,
+      access,
+      mediaVersion: authority.media.version,
+      target: authority.target,
+      definition,
+      canonical,
+      previousPointer: pointer.expected,
+      asset,
+      ownershipEpoch: asset.ownershipEpoch,
+    }),
     parents: [
       {
         kind: "movie_rollback_publication_v1",

@@ -94,3 +94,34 @@ export function archiveOriginalJournals(
     a.operationId.localeCompare(b.operationId),
   );
 }
+
+export function archiveContentLockTargets(
+  context: NativeFileContext,
+  kind: "movies" | "tv",
+  selected: readonly string[],
+) {
+  const roots = context.files.roots[kind];
+  return selected.map((name) => {
+    const control = name.startsWith(`/data/${kind}/.media-control/`);
+    return {
+      root: control ? ("control" as const) : ("library" as const),
+      path: path.relative(
+        control ? roots.control : roots.library,
+        nativeLocalPath(context, name),
+      ),
+    };
+  });
+}
+
+export function archiveJournalOperationIds(
+  roots: NativeFileContext["files"]["roots"]["movies"],
+  journals: readonly FileOperationManifest[],
+) {
+  return journals
+    .filter(
+      (journal) =>
+        journal.target.startsWith(roots.library + path.sep) ||
+        journal.target.startsWith(roots.control + path.sep),
+    )
+    .map((journal) => journal.operationId);
+}

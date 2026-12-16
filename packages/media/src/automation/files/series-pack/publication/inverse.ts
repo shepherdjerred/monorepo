@@ -1,9 +1,7 @@
-import { z } from "zod";
 import type { FileContext } from "#automation/files/types.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { canonicalJson } from "#migration/profile-import.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 import {
   readSeriesPackInverseV1,
@@ -13,24 +11,23 @@ import {
   SeriesPackPublicationInputV1Schema,
   SeriesPackPublicationInverseCommandV1Schema,
   SeriesPackPublicationInversePayloadV1Schema,
-  SeriesPackPublicationPhysicalResultV1Schema,
   type SeriesPackPublicationInputV1,
 } from "#shared/acquisition/series-pack-publication-v1.ts";
-import {
-  preparePublicationStores,
-  publicationRecording,
-  withPublicationPaths,
-} from "#automation/publication-proof/recording.ts";
+import { withPublicationPaths } from "#automation/publication-proof/recording.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { executePublicationInverse } from "#automation/publication-proof/inverse.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
 import {
   seriesPackPublicationContextV1,
   seriesPackPublicationEntriesV1,
+  prepareSeriesPackBatchRecordingV1,
 } from "./context.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { authorizeSeriesPackInverseV1 } from "./inverse-current.ts";
-import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
+import {
+  buildSeriesPackBatchPayloadV1,
+  createSeriesPackBatchOperationV1,
+} from "./seal-data.ts";
 
 /** Real causal inverse, bounded to four members; no renewed acquisition consent is invented. */
 export async function compensateSeriesPackMembersV1(
@@ -94,18 +91,18 @@ export async function compensateSeriesPackMembersV1(
     invocation.plan,
     parent.reference,
   );
-  reserveSeriesPackPublicationSqlV1(budget, "inverse", {
-    identity: invocation.attempt.identityEvidence,
-    batches: parent.reference.intent.seriesPackPublication.preparations.length,
-    batchIndex: input.batchIndex,
-  });
-  const stores = await preparePublicationStores(context, {
-    transitionId: parent.reference.transitionId,
-    plan: invocation.plan,
-  });
-  const recording = publicationRecording(context, parent.reference, stores, {
-    inverse: { continuationId: null },
-  });
+  const { stores, recording } = await prepareSeriesPackBatchRecordingV1(
+    context,
+    {
+      reference: parent.reference,
+      plan: invocation.plan,
+      budget,
+      phase: "inverse",
+      identity: invocation.attempt.identityEvidence,
+      batchIndex: input.batchIndex,
+      inverse: { continuationId: null },
+    },
+  );
   const receipt = await context.db.$transaction(
     async (tx) => {
       const deadline = await authorizeSeriesPackInverseV1(
@@ -181,38 +178,19 @@ export async function compensateSeriesPackMembersV1(
                 )
                 .map(([, journal]) => journal),
             });
-          const payload = SeriesPackPublicationInversePayloadV1Schema.parse({
-            schemaVersion: 1,
-            command,
-            commandHash: identityHash(command),
-            raw: canonicalJson(z.json().parse(command)),
-          });
-          const completion = {
-            schemaVersion: 1,
-            commandHash: payload.commandHash,
+          const payload = SeriesPackPublicationInversePayloadV1Schema.parse(
+            buildSeriesPackBatchPayloadV1(command),
+          );
+          const row = await createSeriesPackBatchOperationV1(tx, {
+            kind: command.kind,
+            attemptId: input.attemptId,
+            idempotencyKey: seriesPackInverseKeyV1(
+              input.attemptId,
+              input.batchIndex,
+            ),
+            payload,
             effects: recording.state.refs,
             entries,
-            completedAt: new Date().toISOString(),
-          };
-          const settled = SeriesPackPublicationPhysicalResultV1Schema.parse({
-            schemaVersion: 1,
-            completion,
-            completionHash: identityHash(completion),
-            raw: canonicalJson(z.json().parse(completion)),
-          });
-          const row = await tx.operation.create({
-            data: {
-              kind: command.kind,
-              targetId: input.attemptId,
-              userId: null,
-              status: "completed",
-              idempotencyKey: seriesPackInverseKeyV1(
-                input.attemptId,
-                input.batchIndex,
-              ),
-              payload: z.record(z.string(), z.json()).parse(payload),
-              result: z.record(z.string(), z.json()).parse(settled),
-            },
           });
           deadline.assertActive();
           await context.checkpoint(

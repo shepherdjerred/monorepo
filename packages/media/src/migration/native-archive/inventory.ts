@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { PlexClient, PlexItem } from "#integrations/plex.ts";
 import { MediaError } from "#application/errors.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
@@ -123,4 +124,61 @@ export async function archiveInventoryPass(
     results.push({ ...section, ...result });
   }
   return results;
+}
+
+const PlexRatingKeyExternalIdsSchema = z.object({
+  plexRatingKey: z.string(),
+});
+
+export async function assertClearPlexPlayback(input: {
+  plex: Pick<PlexClient, "activeSessions">;
+  media: readonly { externalIds: unknown }[];
+  ratingKeys: Iterable<string>;
+  paths: ReadonlySet<string>;
+  signal: AbortSignal;
+  onBlocked: () => never;
+}) {
+  const keys = new Set(input.ratingKeys);
+  for (const media of input.media) {
+    const parsed = PlexRatingKeyExternalIdsSchema.safeParse(media.externalIds);
+    if (parsed.success) keys.add(parsed.data.plexRatingKey);
+  }
+  const sessions = await input.plex.activeSessions(input.signal);
+  if (
+    sessions.some(
+      (item) =>
+        keys.has(item.ratingKey) ||
+        hasArchivePart(item, input.paths) ||
+        item.Media === undefined ||
+        item.Media.length === 0 ||
+        item.Media.some((media) => media.Part.length === 0),
+    )
+  )
+    input.onBlocked();
+  input.signal.throwIfAborted();
+  return {
+    state: "clear" as const,
+    checkedAt: new Date().toISOString(),
+    scopeHash: snapshotHash({
+      paths: [...input.paths].sort(),
+      keys: [...keys].sort(),
+    }),
+  };
+}
+
+export async function fetchPlexItemDetails(
+  plex: Pick<PlexClient, "metadata">,
+  matches: readonly PlexItem[],
+  signal: AbortSignal,
+) {
+  const details: { metadata: PlexItem; series: PlexItem | undefined }[] = [];
+  for (const item of matches) {
+    const metadata = await plex.metadata(item.ratingKey, signal);
+    const series =
+      metadata.grandparentRatingKey === undefined
+        ? undefined
+        : await plex.metadata(metadata.grandparentRatingKey, signal);
+    details.push({ metadata, series });
+  }
+  return details;
 }

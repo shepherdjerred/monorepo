@@ -5,8 +5,7 @@ import type { MoviePublicationAssetV2 } from "#shared/movie-editions/publication
 import { MovieRollbackInvocationV1Schema } from "#shared/movie-editions/rollback/operation.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { assertPublicationSnapshotSuccessor } from "#infrastructure/publication-proof/authority.ts";
-import { compensationSubtitleLineage } from "#infrastructure/native-compensation/subtitle-lineage.ts";
+import { finalizeMoviePublicationReference } from "#infrastructure/movie-editions/publication/reference-lineage.ts";
 import { readMovieRollbackPhysicalV1 } from "./records.ts";
 
 /** Match one exact scoped version; unrelated editions are never materialized. */
@@ -75,19 +74,13 @@ export async function findMovieRollbackReferenceV1(
     throw new Error(
       "Movie rollback publication changed its exact version or original timestamps",
     );
-  assertPublicationSnapshotSuccessor(
-    { ...parent.asset, subtitles: input.asset.subtitles },
-    input.asset,
-  );
-  const lineage = await compensationSubtitleLineage(
+  return finalizeMoviePublicationReference(
     tx,
-    { baseline: parent.asset, current: input.asset, libraryKind: "movies" },
+    {
+      baseline: parent.asset,
+      current: input.asset,
+      reference: parent.reference,
+    },
     budget,
   );
-  return {
-    ...parent.reference,
-    ...(lineage.lineage === undefined
-      ? {}
-      : { subtitleLineage: lineage.lineage }),
-  };
 }

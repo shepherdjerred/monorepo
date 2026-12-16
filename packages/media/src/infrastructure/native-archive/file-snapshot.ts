@@ -7,6 +7,7 @@ import {
   snapshotArchiveSubtitles,
   assertArchiveSubtitleBindings,
 } from "#automation/native-archive/subtitles.ts";
+import { snapshotNativeFileBase } from "#infrastructure/native-recovery/snapshots.ts";
 import { resolveArchiveAuthority } from "./authority.ts";
 import type { archiveClosure } from "./closure.ts";
 export async function snapshotArchiveFile(
@@ -47,16 +48,11 @@ export async function snapshotArchiveFile(
       "Archive current coverage or verified publication missing",
     );
   const file = NativeArchiveFileSchema.parse({
-    assetId: asset.id,
-    assetVersion: asset.version,
-    canonicalPath: asset.path,
-    libraryKind,
-    checksum: asset.checksum,
-    sizeBytes: asset.sizeBytes.toString(),
-    ownershipEpoch: asset.ownershipEpoch,
-    properties: asset.properties,
-    mediaIds: asset.coverage.map((row) => row.mediaId),
-    subtitles: await snapshotArchiveSubtitles(tx, asset.id),
+    ...snapshotNativeFileBase(
+      asset,
+      libraryKind,
+      await snapshotArchiveSubtitles(tx, asset.id),
+    ),
     role: isCurrent
       ? "current_playback"
       : cleanups.some(

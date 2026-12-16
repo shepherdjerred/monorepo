@@ -8,7 +8,10 @@ import {
   PhysicalPathStateSchema,
   PublicationHashSchema as Hash,
 } from "#shared/publication-proof/effects.ts";
-import { ClosedCoordinatorObservationSchema } from "#shared/publication-proof/references.ts";
+import {
+  ClosedCoordinatorObservationSchema,
+  ClosedWorkflowObservationFields,
+} from "#shared/publication-proof/references.ts";
 import { PlexAccessSchema } from "#shared/plex-binding/contract.ts";
 import { SeriesPackNativeCompensationScopeV3Schema } from "./scope.ts";
 
@@ -27,18 +30,8 @@ export const SeriesPackNativeFileEvidenceV3Schema = z.strictObject({
 /** The original acquisition coordinator must really be closed even on first recovery. */
 export const SeriesPackNativeAcquisitionClosedV1Schema = z
   .strictObject({
-    operationId: z.uuid(),
+    ...ClosedWorkflowObservationFields,
     attemptId: z.uuid(),
-    workflowId: z.string().min(1),
-    runId: z.string().min(1),
-    status: z.enum([
-      "COMPLETED",
-      "FAILED",
-      "CANCELLED",
-      "TERMINATED",
-      "TIMED_OUT",
-    ]),
-    observedAt: z.iso.datetime(),
   })
   .refine(
     (proof) => proof.workflowId === `media-acquire-${proof.attemptId}`,

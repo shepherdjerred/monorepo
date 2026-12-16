@@ -9,7 +9,8 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import {
   archiveInventoryPass,
   archivePlexProtection,
-  hasArchivePart,
+  assertClearPlexPlayback,
+  fetchPlexItemDetails,
   videoSections,
 } from "./inventory.ts";
 
@@ -150,12 +151,16 @@ export async function observeArchivePlex(
   )
     archivePlexProtection("native_archive_plex_sections_changed");
   assertCoverage(scope, currentPlayback);
-  const playback = await assertPlayback({
-    context,
-    scope,
-    currentPlayback,
-    protectedPaths,
+  const playback = await assertClearPlexPlayback({
+    plex: context.plex,
+    media: scope.media,
+    ratingKeys: currentPlayback.flatMap((file) =>
+      file.items.map((item) => item.ratingKey),
+    ),
+    paths: protectedPaths,
     signal,
+    onBlocked: () =>
+      archivePlexProtection("native_archive_playback_active_or_unknown"),
   });
   return { currentPlayback, archiveAbsence, inventory, playback };
 }
@@ -179,55 +184,6 @@ function assertCoverage(
     archivePlexProtection("native_archive_current_coverage_changed");
 }
 
-async function assertPlayback({
-  context,
-  scope,
-  currentPlayback,
-  protectedPaths,
-  signal,
-}: {
-  context: Context;
-  scope: NativeArchiveScope;
-  currentPlayback: NativeArchiveNetworkEvidence["plex"]["currentPlayback"];
-  protectedPaths: ReadonlySet<string>;
-  signal: AbortSignal;
-}): Promise<NativeArchiveNetworkEvidence["plex"]["playback"]> {
-  const keys = new Set(
-    currentPlayback.flatMap((file) => file.items.map((item) => item.ratingKey)),
-  );
-  for (const media of scope.media) {
-    const ids = media.externalIds;
-    if (
-      ids !== null &&
-      typeof ids === "object" &&
-      !Array.isArray(ids) &&
-      typeof ids["plexRatingKey"] === "string"
-    )
-      keys.add(ids["plexRatingKey"]);
-  }
-  const sessions = await context.plex.activeSessions(signal);
-  if (
-    sessions.some(
-      (item) =>
-        keys.has(item.ratingKey) ||
-        hasArchivePart(item, protectedPaths) ||
-        item.Media === undefined ||
-        item.Media.length === 0 ||
-        item.Media.some((media) => media.Part.length === 0),
-    )
-  )
-    archivePlexProtection("native_archive_playback_active_or_unknown");
-  signal.throwIfAborted();
-  return {
-    state: "clear",
-    checkedAt: new Date().toISOString(),
-    scopeHash: snapshotHash({
-      paths: [...protectedPaths].sort(),
-      keys: [...keys].sort(),
-    }),
-  };
-}
-
 async function matchCurrent(input: {
   context: Context;
   scope: NativeArchiveScope;
@@ -246,15 +202,7 @@ async function matchCurrent(input: {
   );
   if (matches.length !== file.mediaIds.length)
     archivePlexProtection("native_archive_plex_coverage_ambiguous");
-  const details: { metadata: PlexItem; series: PlexItem | undefined }[] = [];
-  for (const item of matches) {
-    const metadata = await context.plex.metadata(item.ratingKey, signal);
-    const series =
-      metadata.grandparentRatingKey === undefined
-        ? undefined
-        : await context.plex.metadata(metadata.grandparentRatingKey, signal);
-    details.push({ metadata, series });
-  }
+  const details = await fetchPlexItemDetails(context.plex, matches, signal);
   const items = file.mediaIds.map((mediaId) => {
     const media = scope.media.find((row) => row.id === mediaId);
     if (media === undefined)

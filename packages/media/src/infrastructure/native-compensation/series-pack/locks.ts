@@ -2,10 +2,11 @@ import { Prisma } from "#generated/prisma/client.ts";
 import type { SeriesPackPublicationIntentRefV3 } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { lockDefaultMedia } from "#infrastructure/handoff/default-edition.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
-import { lockNativeSubtitleRows } from "#automation/native-subtitles/snapshot.ts";
 import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { lockLegacyClaimKnowledge } from "#infrastructure/recovery/legacy-claims/knowledge-fence.ts";
 import { NativeCompensationProtection } from "#infrastructure/native-compensation/protection.ts";
+import { lockPublicationAssetRows } from "#infrastructure/publication-proof/locks.ts";
+import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 
 /** Locator grants no authority; every queried immutable parent is resolved after these locks. */
 export async function lockSeriesPackNativeScopeV1(
@@ -50,16 +51,7 @@ export async function lockSeriesPackNativeScopeV1(
       Prisma.sql`SELECT "userId" FROM "PlexIdentityMapping" WHERE "userId" IN (${Prisma.join(users.map((row) => row.id))}) ORDER BY "userId" FOR SHARE`,
     );
   await lockLegacyClaimKnowledge(tx);
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM "UpgradeCleanup" WHERE "assetId" IN (${Prisma.join(assets)}) OR "successorAssetId" IN (${Prisma.join(assets)}) ORDER BY id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM "LibraryAsset" WHERE id IN (${Prisma.join(assets)}) ORDER BY id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT "assetId","mediaId" FROM "AssetCoverage" WHERE "assetId" IN (${Prisma.join(assets)}) ORDER BY "assetId","mediaId" FOR UPDATE`,
-  );
-  await lockNativeSubtitleRows(tx, assets);
+  await lockPublicationAssetRows(tx, assets);
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM "AcquisitionAttempt" WHERE "mediaIds" && ARRAY[${Prisma.join(ids)}]::text[] ORDER BY id FOR UPDATE`,
   );
@@ -79,4 +71,34 @@ export async function lockSeriesPackNativeScopeV1(
   await tx.$queryRaw(
     Prisma.sql`SELECT "mediaId",edition FROM "PlexBindingCurrent" WHERE "mediaId" IN (${Prisma.join(ids)}) ORDER BY "mediaId",edition FOR UPDATE`,
   );
+}
+
+export async function assertSeriesPackNativeUnrelatedFenceFreeV1(
+  tx: Prisma.TransactionClient,
+  input: {
+    continuationId: string;
+    mediaIds: string[];
+    assetIds: string[];
+    attemptId: string;
+  },
+) {
+  const overlaps = await tx.nativePublicationCompensationContinuation.count({
+    where: {
+      id: { not: input.continuationId },
+      fenceRelease: { equals: Prisma.DbNull },
+      OR: [
+        { mediaIds: { hasSome: input.mediaIds } },
+        { assetIds: { hasSome: input.assetIds } },
+      ],
+    },
+  });
+  if (overlaps !== 0)
+    throw new NativeCompensationProtection(
+      "compensation_unrelated_fence_active",
+    );
+  await assertNoPendingSeriesPackPublicationV1(tx, {
+    mediaIds: input.mediaIds,
+    assetIds: input.assetIds,
+    seriesPackPublicationAttemptId: input.attemptId,
+  });
 }

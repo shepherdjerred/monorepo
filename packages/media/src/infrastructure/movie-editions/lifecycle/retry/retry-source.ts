@@ -40,6 +40,61 @@ export function movieRetryBirthHash(attempt: AcquisitionAttempt) {
   });
 }
 
+export async function readMovieRetryCoordinatorSource(
+  tx: Prisma.TransactionClient,
+  input: {
+    attempt: AcquisitionAttempt;
+    scope: MovieEditionScope;
+    messages: {
+      missingCoordinator: string;
+      scopeMismatch: string;
+      profileMismatch: string;
+    };
+  },
+  budget: PublicationAuthorityReadBudget,
+) {
+  const { attempt, scope, messages } = input;
+  if (attempt.coordinatorOperationId === null)
+    throw new Error(messages.missingCoordinator);
+  const operation = await tx.operation.findUniqueOrThrow({
+    where: { id: attempt.coordinatorOperationId },
+  });
+  budget.consume(1);
+  const raw = z
+    .object({
+      ...MovieOperationV4Schema.shape,
+      kind: z.enum(["reconcile_movie_edition_v4", "acquire_movie_edition_v4"]),
+      recoveryEpoch: z.int().nonnegative(),
+    })
+    .parse(operation.payload);
+  const generation = z
+    .record(z.string(), z.int().nonnegative())
+    .parse(attempt.generations)[scope.mediaId];
+  if (
+    raw.operationId !== operation.id ||
+    operation.kind !== raw.kind ||
+    operation.targetId !== scope.mediaId ||
+    raw.recoveryEpoch !== attempt.recoveryEpoch ||
+    raw.generation !== generation ||
+    identityHash(raw.scope) !== identityHash(scope)
+  )
+    throw new Error(messages.scopeMismatch);
+  const recorded = await readMovieAttemptIdentityV4(tx, attempt, scope, budget);
+  const profile = RetryProfile.parse(attempt.failure);
+  if (
+    recorded.assessment.profile.id !== profile.profileId ||
+    recorded.assessment.profile.version !== profile.profileVersion
+  )
+    throw new Error(messages.profileMismatch);
+  return {
+    operation,
+    recorded,
+    generation,
+    profile: { id: profile.profileId, version: profile.profileVersion },
+    birthHash: movieRetryBirthHash(attempt),
+  };
+}
+
 /** No plan or receipt is reinterpreted as a fresh attempt. Prepared/publication recovery is a later explicit protocol. */
 export async function readMovieRetrySourceV4(
   tx: Prisma.TransactionClient,
@@ -64,53 +119,26 @@ export async function readMovieRetrySourceV4(
       "This acquisition state cannot renew its coordinator",
       409,
     );
-  if (attempt.coordinatorOperationId === null)
-    throw new Error("V4 movie acquisition omitted its current coordinator");
-  const operation = await tx.operation.findUniqueOrThrow({
-    where: { id: attempt.coordinatorOperationId },
-  });
-  budget.consume(1);
-  const raw = z
-    .object({
-      ...MovieOperationV4Schema.shape,
-      kind: z.enum(["reconcile_movie_edition_v4", "acquire_movie_edition_v4"]),
-      recoveryEpoch: z.int().nonnegative(),
-    })
-    .parse(operation.payload);
-  const generation = z
-    .record(z.string(), z.int().nonnegative())
-    .parse(attempt.generations)[input.scope.mediaId];
-  if (
-    raw.operationId !== operation.id ||
-    operation.kind !== raw.kind ||
-    operation.targetId !== input.scope.mediaId ||
-    raw.recoveryEpoch !== attempt.recoveryEpoch ||
-    raw.generation !== generation ||
-    identityHash(raw.scope) !== identityHash(input.scope)
-  )
-    throw new Error(
-      "Movie retry source coordinator differs from its literal attempt scope",
-    );
-  const recorded = await readMovieAttemptIdentityV4(
+  const coordinator = await readMovieRetryCoordinatorSource(
     tx,
-    attempt,
-    input.scope,
+    {
+      attempt,
+      scope: input.scope,
+      messages: {
+        missingCoordinator:
+          "V4 movie acquisition omitted its current coordinator",
+        scopeMismatch:
+          "Movie retry source coordinator differs from its literal attempt scope",
+        profileMismatch:
+          "Movie retry source lost its original assessment profile",
+      },
+    },
     budget,
   );
-  const profile = RetryProfile.parse(attempt.failure);
-  if (
-    recorded.assessment.profile.id !== profile.profileId ||
-    recorded.assessment.profile.version !== profile.profileVersion
-  )
-    throw new Error("Movie retry source lost its original assessment profile");
   return {
     attempt,
-    operation,
     state: state.data,
-    recorded,
-    generation,
-    profile: { id: profile.profileId, version: profile.profileVersion },
-    birthHash: movieRetryBirthHash(attempt),
+    ...coordinator,
   };
 }
 

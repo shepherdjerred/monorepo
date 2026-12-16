@@ -11,12 +11,7 @@ import type {
 } from "#shared/plex-binding/expected.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
-import { assertLegacyClaimsResolved } from "#infrastructure/recovery/legacy-claims/protection.ts";
 import { assertNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
-import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
-import { publicationPhysicalSnapshot } from "#infrastructure/publication-proof/projection.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import {
@@ -24,14 +19,14 @@ import {
   lockedCompensationAncestors,
   readCompensationLockDescriptor,
 } from "#infrastructure/native-compensation/records.ts";
-import {
-  lockNativeCompensationScope,
-  assertCompensationOwner,
-  assertCompensationPublicationRuntime,
-} from "#infrastructure/native-compensation/guards.ts";
+import { lockNativeCompensationScope } from "#infrastructure/native-compensation/guards.ts";
 import { assertValidatedCompensationFenceOwner } from "#infrastructure/native-compensation/fence.ts";
 import { NativeCompensationProtection } from "#infrastructure/native-compensation/protection.ts";
 import { publicationFreshness } from "#infrastructure/native-compensation/publication-freshness.ts";
+import {
+  assertCompensationPublicationCurrentRows,
+  assertCompensationLockScopeMatches,
+} from "./current.ts";
 
 type Chain = Awaited<ReturnType<typeof compensationAncestors>>;
 type CompensationRecord = Chain[number];
@@ -204,16 +199,14 @@ export function assertCompensationPublicationLockScope(
   budget: PublicationAuthorityReadBudget,
 ) {
   assertCompensationPublicationPhase(tx, phase, budget);
-  if (
-    scope.expected.parents.length !== 1 ||
-    snapshotHash(nativeJson(scope.expected.parents[0])) !==
-      snapshotHash(nativeJson(phase.parent)) ||
-    snapshotHash(scope.mediaIds) !== snapshotHash(phase.mediaIds) ||
-    scope.assetIds.some((id) => !phase.assetIds.includes(id)) ||
-    scope.userIds.some((id) => !phase.userIds.includes(id)) ||
-    !phase.userIds.includes(phase.record.row.receipt.actorId)
-  )
-    throw new NativeCompensationProtection("compensation_publication_changed");
+  assertCompensationLockScopeMatches(scope, {
+    parent: phase.parent,
+    mediaIds: phase.mediaIds,
+    assetIds: phase.assetIds,
+    userIds: phase.userIds,
+    actorId: phase.record.row.receipt.actorId,
+    hash: (value) => snapshotHash(nativeJson(value)),
+  });
 }
 
 /** Re-read mutable knowledge/deadlines; immutable receipts stay queried exactly once in this TX. */
@@ -264,97 +257,15 @@ async function assertPublicationCurrentRows(
 ) {
   const { row, descriptor, completion } = record;
   timing.originalFreshness.assertActive();
-  await assertCompensationOwner(tx, row.receipt.actorId);
-  await assertCompensationPublicationRuntime(tx, row.recoveryEpoch, budget);
-  const lease = await tx.legacyWriterLease.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  const intents = await tx.mediaIntent.findMany({
-    where: { edition: "default", mediaId: { in: row.mediaIds } },
-    orderBy: { mediaId: "asc" },
-  });
-  const claims = await tx.mediaRequest.findMany({
-    where: { ...effectiveRequestWhere, mediaId: { in: row.mediaIds } },
-    select: { mediaId: true },
-  });
-  if (
-    intents.length !== row.mediaIds.length ||
-    intents.some(
-      (intent) =>
-        intent.automationEpoch !== row.recoveryEpoch ||
-        !intent.desiredPresence ||
-        !intent.monitoring ||
-        intent.intentionallyRemovedAt !== null,
-    ) ||
-    row.mediaIds.some((id) => !claims.some((claim) => claim.mediaId === id))
-  )
-    throw new NativeCompensationProtection(
-      "compensation_all_leaves_need_current_positive_intent",
-    );
-  if (
-    await tx.recoveryHold.count({
-      where: {
-        edition: "default",
-        mediaId: { in: row.mediaIds },
-        releasedAt: null,
+  const { lease, intents, roots, assets } =
+    await assertCompensationPublicationCurrentRows(
+      tx,
+      {
+        row,
+        storageRoots: descriptor.scope.storageRoots,
+        predecessorBindings: completion.predecessorBindings,
       },
-    })
-  )
-    throw new NativeCompensationProtection(
-      "compensation_household_reconciliation_required",
-    );
-  await assertLegacyClaimsResolved(tx, row.mediaIds);
-  const roots = await tx.mediaStorageAuthority.findMany({
-    where: {
-      rootPath: {
-        in: descriptor.scope.storageRoots.map((item) => item.rootPath),
-      },
-    },
-  });
-  const now = Date.now();
-  if (
-    roots.length !== descriptor.scope.storageRoots.length ||
-    roots.some(
-      (root) =>
-        root.revokedAt !== null ||
-        root.recoveryEpoch !== row.recoveryEpoch ||
-        root.observedAt.getTime() > now ||
-        root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000,
-    )
-  )
-    throw new NativeCompensationProtection(
-      "compensation_publication_storage_changed",
-    );
-  for (const binding of completion.predecessorBindings) {
-    if (
-      snapshotHash(
-        nativeJson(
-          publicationPhysicalSnapshot(
-            await snapshotPublicationAsset(tx, binding.after.id),
-          ),
-        ),
-      ) !== snapshotHash(nativeJson(publicationPhysicalSnapshot(binding.after)))
-    )
-      throw new NativeCompensationProtection(
-        "compensation_publication_binding_changed",
-      );
-  }
-  const assets = completion.predecessorBindings.map(({ after }) => ({
-    assetId: after.id,
-    assetVersion: after.version,
-    checksum: after.checksum,
-    mediaIds: after.coverage.map((item) => item.mediaId),
-  }));
-  if (
-    !(await recordsAuthorized(tx, {
-      epoch: row.recoveryEpoch,
-      mediaIds: row.mediaIds,
-      assetIds: assets.map((item) => item.assetId),
-    }))
-  )
-    throw new NativeCompensationProtection(
-      "compensation_publication_record_authority_changed",
+      budget,
     );
   const native = publicationFreshness(
     timing.observed,

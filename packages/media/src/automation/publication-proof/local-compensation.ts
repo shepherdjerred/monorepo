@@ -3,6 +3,7 @@ import { FileGuardError } from "#automation/files/types.ts";
 import {
   assertRuntime,
   assertNoMediaSubtitleReplacement,
+  assertPredecessorCoverageAuthorized,
 } from "#automation/files/guards.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { lockPublicationRows } from "#infrastructure/publication-proof/locks.ts";
@@ -11,7 +12,6 @@ import {
   commitPublicationOutcome,
 } from "#infrastructure/publication-proof/store.ts";
 import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { assertPublicationUnfenced } from "./fence.ts";
@@ -207,23 +207,7 @@ async function assertUncommitted(
 ) {
   if (await tx.libraryAsset.count({ where: { id: entry.assetId } }))
     throw new FileGuardError("publication_compensation_committed");
-  if (
-    !(await recordsAuthorized(tx, {
-      epoch,
-      mediaIds: entry.mediaIds,
-      assetIds: entry.previousAssetId === null ? [] : [entry.previousAssetId],
-    }))
-  )
-    throw new FileGuardError("record_ownership_unconfirmed");
-  const coverage = await tx.assetCoverage.findMany({
-    where: {
-      mediaId: { in: entry.mediaIds },
-      edition: "default",
-      current: true,
-    },
-  });
-  if (coverage.some((row) => row.assetId !== entry.previousAssetId))
-    throw new FileGuardError("recovery_asset_changed");
+  await assertPredecessorCoverageAuthorized(tx, entry, epoch);
   if (entry.previousAssetId !== null) {
     const asset = await tx.libraryAsset.findUniqueOrThrow({
       where: { id: entry.previousAssetId },

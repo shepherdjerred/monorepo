@@ -22,6 +22,35 @@ import { fixtureAcquisitionScope } from "./fixtures/acquisition.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { fixtureStorageAuthority } from "./fixtures/storage.ts";
 
+export async function stageAndPromoteFixtureAttempt(
+  context: FileContext,
+  db: Database,
+  acquired: {
+    attempt: { id: string };
+    input: { attemptId: string; operationId: string };
+  },
+  options?: { deleteReservations?: boolean; label?: string },
+) {
+  const label = options?.label ?? "Fixture";
+  const activities = createMediaFileActivities(context);
+  const staged = await activities.inspectAndStageMedia(acquired.input);
+  if (staged.status !== "staged")
+    throw new Error(`${label} staging failed: ${JSON.stringify(staged)}`);
+  const promoted = await activities.promoteMediaFiles(acquired.input);
+  if (promoted.status !== "published")
+    throw new Error(`${label} publication failed: ${JSON.stringify(promoted)}`);
+  if (options?.deleteReservations === true)
+    await db.acquisitionReservation.deleteMany({
+      where: { attemptId: acquired.attempt.id },
+    });
+  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
+    where: { id: acquired.attempt.id },
+  });
+  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
+  if (entry === undefined) throw new Error(`${label} plan missing`);
+  return { activities, attempt, entry };
+}
+
 async function chooseFixtureMovie(
   db: Database,
   media: { id: string; kind: string },
@@ -310,23 +339,12 @@ export async function fileFixture(
 
   async function published() {
     const acquired = await acquisition();
-    const activities = createMediaFileActivities(context);
-    const staged = await activities.inspectAndStageMedia(acquired.input);
-    if (staged.status !== "staged")
-      throw new Error(`Fixture staging failed: ${JSON.stringify(staged)}`);
-    const promoted = await activities.promoteMediaFiles(acquired.input);
-    if (promoted.status !== "published")
-      throw new Error(
-        `Fixture publication failed: ${JSON.stringify(promoted)}`,
-      );
-    await db.acquisitionReservation.deleteMany({
-      where: { attemptId: acquired.attempt.id },
-    });
-    const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: acquired.attempt.id },
-    });
-    const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-    if (entry === undefined) throw new Error("Missing fixture plan");
+    const { entry } = await stageAndPromoteFixtureAttempt(
+      context,
+      db,
+      acquired,
+      { deleteReservations: true, label: "Fixture" },
+    );
     return { ...acquired, entry };
   }
 

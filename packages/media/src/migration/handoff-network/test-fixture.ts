@@ -7,6 +7,8 @@ import {
   MountEvidenceSchema,
 } from "#shared/legacy-observer.ts";
 import { LEGACY_OBSERVER_CONFIG } from "#integrations/legacy-observer/config.ts";
+import { TorrentPolicySchema } from "#integrations/qbittorrent-policy.ts";
+import protocol from "#integrations/fixtures/qbittorrent-5.2.4.json" with { type: "json" };
 import { snapshotHash } from "#migration/profile-import.ts";
 import type { HandoffNetworkContext } from "./context.ts";
 
@@ -329,6 +331,29 @@ export async function networkFixture(
   }
   return { context, plan, actor, media, review, quiescence };
 }
+export function syntheticTorrentObservation(upload: {
+  hash: string;
+  infohash_v1: string;
+  infohash_v2: string;
+}) {
+  return {
+    ...TorrentPolicySchema.parse(protocol.explicitMinutes),
+    hash: upload.hash,
+    infohash_v1: upload.infohash_v1,
+    infohash_v2: upload.infohash_v2,
+    name: "Synthetic",
+    state: "uploading",
+    category: "radarr",
+    tags: "film",
+    progress: 1,
+    ratio: { kind: "finite" as const, value: 1 },
+    seeding_time: 10,
+    size: 1,
+    save_path: "/downloads",
+    content_path: "/downloads/file",
+  };
+}
+
 function json(value: unknown) {
   return z.record(z.string(), z.json()).parse(value);
 }

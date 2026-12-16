@@ -233,36 +233,13 @@ export async function loadNativeCompensationPlexPhase(
     record.row,
     phase.authority.networkScope,
   );
-  const pointer = z
-    .object({ nativePlexProof: NativePlexProofRefSchema })
-    .parse(phase.operation.result).nativePlexProof;
-  if (
-    input.expectedRef !== undefined &&
-    identityHash(pointer) !== identityHash(input.expectedRef)
-  )
-    throw new PlexBindingProtection("scope_changed");
-  const proof = await loadNativeCompensationPlexBatch(tx, pointer, parent, {
-    freshness: input.freshness,
-    budget,
-    phase,
-  });
-  if (
-    input.expectedRef !== undefined &&
-    input.freshness.expiresAtMs > proof.expiresAtMs
-  )
-    throw new PlexBindingProtection("verification_expired");
-  const deadline = {
-    expiresAtMs: Math.min(input.freshness.expiresAtMs, proof.expiresAtMs),
-    assertActive: () => {
-      input.freshness.assertActive();
-      if (Date.now() >= proof.expiresAtMs)
-        throw new PlexBindingProtection("verification_expired");
-    },
-  };
-  await bindPlexTransactionDeadline(tx, deadline);
-  deadline.assertActive();
-  phase.plex = { ref: proof.ref, expiresAtMs: deadline.expiresAtMs };
-  return { phase, proof };
+  return finalizeNativeExecutionPlexPhase(tx, phase, input, (pointer) =>
+    loadNativeCompensationPlexBatch(tx, pointer, parent, {
+      freshness: input.freshness,
+      budget,
+      phase,
+    }),
+  );
 }
 
 /** Fresh archive phase with its original exact operation proof; never switches A to B. */
@@ -281,6 +258,27 @@ export async function loadNativeArchivePlexPhase(
     authority.row,
     authority.networkScope,
   );
+  return finalizeNativeExecutionPlexPhase(tx, phase, input, (pointer) =>
+    loadNativeArchivePlexBatch(tx, pointer, parent, {
+      freshness: input.freshness,
+      budget,
+      phase,
+    }),
+  );
+}
+
+async function finalizeNativeExecutionPlexPhase<
+  TPhase extends {
+    operation: { result: unknown };
+    plex: { ref: NativePlexProofRef; expiresAtMs: number } | null;
+  },
+  TProof extends { ref: NativePlexProofRef; expiresAtMs: number },
+>(
+  tx: Prisma.TransactionClient,
+  phase: TPhase,
+  input: { freshness: PlexBindingFreshness; expectedRef?: NativePlexProofRef },
+  loadBatch: (pointer: NativePlexProofRef) => Promise<TProof>,
+) {
   const pointer = z
     .object({ nativePlexProof: NativePlexProofRefSchema })
     .parse(phase.operation.result).nativePlexProof;
@@ -289,11 +287,7 @@ export async function loadNativeArchivePlexPhase(
     identityHash(pointer) !== identityHash(input.expectedRef)
   )
     throw new PlexBindingProtection("scope_changed");
-  const proof = await loadNativeArchivePlexBatch(tx, pointer, parent, {
-    freshness: input.freshness,
-    budget,
-    phase,
-  });
+  const proof = await loadBatch(pointer);
   if (
     input.expectedRef !== undefined &&
     input.freshness.expiresAtMs > proof.expiresAtMs

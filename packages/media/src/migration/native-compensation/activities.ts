@@ -62,18 +62,10 @@ export function createNativeCompensationNetworkActivities(
         return { status: "ready", reason: null };
       } catch (error) {
         assertCompensationActive(execution);
-        const reason = protectionReason(error);
+        const reason = compensationProtectionReason(error);
         if (reason === null) throw error;
         await compensationAwait(execution, () =>
-          context.db.nativePublicationCompensationContinuation.updateMany({
-            where: {
-              id: input.continuationId,
-              coordinatorOperationId: input.operationId,
-              recoveryEpoch: input.recoveryEpoch,
-              state: { in: ["pending", "compensating", "protected"] },
-            },
-            data: { state: "protected", version: { increment: 1 } },
-          }),
+          markNativeCompensationContinuationProtected(context.db, input),
         );
         return { status: "protected", reason };
       }
@@ -86,7 +78,26 @@ export function createNativeCompensationNetworkActivities(
   };
 }
 
-function protectionReason(error: unknown) {
+export function markNativeCompensationContinuationProtected(
+  db: NativeCompensationObserverContext["db"],
+  input: {
+    continuationId: string;
+    operationId: string;
+    recoveryEpoch: number;
+  },
+) {
+  return db.nativePublicationCompensationContinuation.updateMany({
+    where: {
+      id: input.continuationId,
+      coordinatorOperationId: input.operationId,
+      recoveryEpoch: input.recoveryEpoch,
+      state: { in: ["pending", "compensating", "protected"] },
+    },
+    data: { state: "protected", version: { increment: 1 } },
+  });
+}
+
+export function compensationProtectionReason(error: unknown) {
   if (error instanceof NativeCompensationProtection) return error.reason;
   if (error instanceof PendingLegacyClaimsError)
     return "legacy_claim_reconciliation_required";

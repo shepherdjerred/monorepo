@@ -1,5 +1,5 @@
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";
-import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
+import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { networkMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
@@ -9,6 +9,24 @@ import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { MediaError } from "#application/errors.ts";
+
+export async function lockActiveMovieAttemptV4(
+  tx: Prisma.TransactionClient,
+  attempt: AcquisitionAttempt,
+  scope: MovieEditionScope,
+) {
+  await lockMovieCommand(tx, scope);
+  await assertNoPublicationCompensationFence(tx, {
+    mediaIds: [scope.mediaId],
+  });
+  if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return null;
+  const current = await tx.acquisitionAttempt.findUniqueOrThrow({
+    where: { id: attempt.id },
+  });
+  if (current.coordinatorOperationId !== attempt.coordinatorOperationId)
+    return null;
+  return current;
+}
 
 /** A qBit mutation is never enclosed in an automatically retried transaction. */
 export async function authorizedMovieSubmissionV4(
@@ -24,20 +42,8 @@ export async function authorizedMovieSubmissionV4(
   );
   return context.db.$transaction(
     async (tx) => {
-      await lockMovieCommand(tx, scope);
-      await assertNoPublicationCompensationFence(tx, {
-        mediaIds: [scope.mediaId],
-      });
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
-        return false;
-      const current = await tx.acquisitionAttempt.findUniqueOrThrow({
-        where: { id: attempt.id },
-      });
-      if (
-        current.state !== "submitting" ||
-        current.coordinatorOperationId !== attempt.coordinatorOperationId
-      )
-        return false;
+      const current = await lockActiveMovieAttemptV4(tx, attempt, scope);
+      if (current?.state !== "submitting") return false;
       const authorized = await movieAttemptEffectAuthorityV4(
         tx,
         current,

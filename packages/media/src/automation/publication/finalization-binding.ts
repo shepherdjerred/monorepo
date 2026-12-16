@@ -1,6 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { bindingAccess } from "#automation/plex-binding/access.ts";
 import { captureExistingPlexBindingExpected } from "#infrastructure/plex-binding/cold.ts";
 import {
   preparePlexBindingLockScope,
@@ -9,6 +8,7 @@ import {
 import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
+import { resolveBindingMediaAccess } from "./binding.ts";
 
 /** Finalization consumes existing complete associations; it cannot mint a network proof. */
 export async function prepareFinalizationBinding(
@@ -21,20 +21,7 @@ export async function prepareFinalizationBinding(
     expiresAtMs: execution.expiresAtMs,
     guards: [execution],
   });
-  const media = await context.db.mediaItem.findMany({
-    where: { id: { in: [...mediaIds] } },
-    select: { kind: true },
-  });
-  if (
-    media.length !== mediaIds.length ||
-    media.some((row) => row.kind !== "movie" && row.kind !== "episode")
-  )
-    throw new PlexBindingProtection("scope_changed");
-  const access = await bindingAccess(
-    context,
-    media.map((row) => (row.kind === "movie" ? "movie" : "show")),
-  );
-  freshness.assertActive();
+  const access = await resolveBindingMediaAccess(context, mediaIds, freshness);
   const scope = await context.db.$transaction(async (tx) => {
     const coverage = await tx.assetCoverage.findMany({
       where: {

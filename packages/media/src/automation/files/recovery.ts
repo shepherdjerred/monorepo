@@ -1,9 +1,12 @@
 import nodePath from "node:path";
 import { z } from "zod";
 import { fileOperations } from "./file-operations.ts";
-import { assertRuntime, assertNoMediaSubtitleReplacement } from "./guards.ts";
+import {
+  assertRuntime,
+  assertNoMediaSubtitleReplacement,
+  assertPredecessorCoverageAuthorized,
+} from "./guards.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
 import {
   FileGuardError,
   type FileContext,
@@ -41,24 +44,7 @@ export async function recoverObsoletePublication(input: {
       ]);
       await assertRuntime(tx, epoch);
       await assertNoMediaSubtitleReplacement(tx, entry.mediaIds);
-      if (
-        !(await recordsAuthorized(tx, {
-          epoch,
-          mediaIds: entry.mediaIds,
-          assetIds:
-            entry.previousAssetId === null ? [] : [entry.previousAssetId],
-        }))
-      )
-        throw new FileGuardError("record_ownership_unconfirmed");
-      const coverage = await tx.assetCoverage.findMany({
-        where: {
-          mediaId: { in: entry.mediaIds },
-          edition: "default",
-          current: true,
-        },
-      });
-      if (coverage.some((item) => item.assetId !== entry.previousAssetId))
-        throw new FileGuardError("recovery_asset_changed");
+      await assertPredecessorCoverageAuthorized(tx, entry, epoch);
     };
     await authorize();
     const operations = fileOperations(context, roots, authorize);

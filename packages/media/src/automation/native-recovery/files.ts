@@ -69,26 +69,39 @@ export function nativeLocalPath(
   throw new Error("Native proof path escapes approved canonical roots");
 }
 
-export async function prepareNativeFiles(
+export async function loadNativeFilesPlanProof(
   context: NativeFileContext,
   input: { planId: string; operationId: string },
-): Promise<PreparedNativeFiles> {
+  stateError: string,
+) {
   const budget = new PublicationAuthorityReadBudget();
   const execution = requirePublicationExecution(
     context.files.publicationExecution?.(),
   );
-  const { planId } = input;
   const plan = await context.files.db.nativeRecoveryPlan.findUniqueOrThrow({
-    where: { id: planId },
+    where: { id: input.planId },
   });
   budget.consume(1);
   if (!["preparing", "applying"].includes(plan.state))
-    throw new Error("Native proof requires a live owner command");
-  const scope = NativePublishedScopeSchema.parse(plan.scope);
+    throw new Error(stateError);
   const plex = await captureNativeReviewProof(context.files, input, plan.plan, {
     execution,
     budget,
   });
+  return { budget, execution, plan, plex };
+}
+
+export async function prepareNativeFiles(
+  context: NativeFileContext,
+  input: { planId: string; operationId: string },
+): Promise<PreparedNativeFiles> {
+  const { planId } = input;
+  const { plan, plex } = await loadNativeFilesPlanProof(
+    context,
+    input,
+    "Native proof requires a live owner command",
+  );
+  const scope = NativePublishedScopeSchema.parse(plan.scope);
   const network = NativeRecoveryNetworkEvidenceSchema.parse(plex.network);
   if (
     network.planId !== planId ||

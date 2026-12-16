@@ -37,6 +37,65 @@ function protectedManagement(): never {
   );
 }
 
+export async function findMovieLibraryHandoffReceipts(
+  tx: Prisma.TransactionClient,
+  input: {
+    scope: Pick<MovieEditionScope, "mediaId" | "edition">;
+    epoch: number;
+  },
+) {
+  return tx.mediaHandoffReceipt.findMany({
+    where: {
+      recoveryEpoch: input.epoch,
+      selection: {
+        path: ["scope", "targets"],
+        array_contains: [
+          { mediaId: input.scope.mediaId, edition: input.scope.edition },
+        ],
+      },
+    },
+    orderBy: { id: "asc" },
+    take: 2,
+    select: { id: true },
+  });
+}
+
+export function matchesMovieLibrarySelection(
+  selection: LibraryHandoffReceipt["selection"],
+  input: {
+    scope: Pick<MovieEditionScope, "mediaId" | "edition">;
+    movieSectionId: string;
+  },
+) {
+  const network = z
+    .object({
+      plex: z.array(
+        z.object({
+          mediaId: z.string(),
+          edition: z.string(),
+          sectionId: z.string(),
+        }),
+      ),
+    })
+    .parse(selection.networkEvidence);
+  const sections = network.plex.filter(
+    (item) =>
+      item.mediaId === input.scope.mediaId &&
+      item.edition === input.scope.edition,
+  );
+  return (
+    sections.length === 1 &&
+    sections[0]?.sectionId === input.movieSectionId &&
+    selection.scope.files.some(
+      (file) =>
+        file.libraryKind === "movies" &&
+        file.edition === input.scope.edition &&
+        file.mediaIds.length === 1 &&
+        file.mediaIds[0] === input.scope.mediaId,
+    )
+  );
+}
+
 /** Caller holds canonical/target/claim/runtime locks. Every receipt read uses the caller's one allowance. */
 export async function readLibraryMovieManagement(
   tx: Prisma.TransactionClient,
@@ -46,20 +105,7 @@ export async function readLibraryMovieManagement(
   invocation.execution.assertActive();
   const candidates =
     input.expected === undefined
-      ? await tx.mediaHandoffReceipt.findMany({
-          where: {
-            recoveryEpoch: input.epoch,
-            selection: {
-              path: ["scope", "targets"],
-              array_contains: [
-                { mediaId: input.scope.mediaId, edition: input.scope.edition },
-              ],
-            },
-          },
-          orderBy: { id: "asc" },
-          take: 2,
-          select: { id: true },
-        })
+      ? await findMovieLibraryHandoffReceipts(tx, input)
       : [{ id: input.expected.receiptId }];
   if (input.expected === undefined)
     invocation.budget.consume(candidates.length);
@@ -147,22 +193,6 @@ function managementPolicy(
     (media) => media.mediaId === input.scope.mediaId,
   );
   const policy = selected[0];
-  const network = z
-    .object({
-      plex: z.array(
-        z.object({
-          mediaId: z.string(),
-          edition: z.string(),
-          sectionId: z.string(),
-        }),
-      ),
-    })
-    .parse(selection.networkEvidence);
-  const sections = network.plex.filter(
-    (item) =>
-      item.mediaId === input.scope.mediaId &&
-      item.edition === input.scope.edition,
-  );
   if (
     policy?.profileId == null ||
     selected.length !== 1 ||
@@ -173,15 +203,10 @@ function managementPolicy(
     target.intentionallyRemovedAt !== null ||
     target.automationEpoch !== input.epoch ||
     target.editionRootId !== input.scope.rootMediaId ||
-    sections.length !== 1 ||
-    sections[0]?.sectionId !== input.access.movieSectionId ||
-    !selection.scope.files.some(
-      (file) =>
-        file.libraryKind === "movies" &&
-        file.edition === input.scope.edition &&
-        file.mediaIds.length === 1 &&
-        file.mediaIds[0] === input.scope.mediaId,
-    )
+    !matchesMovieLibrarySelection(selection, {
+      scope: input.scope,
+      movieSectionId: input.access.movieSectionId,
+    })
   )
     protectedManagement();
   return { ...policy, profileId: policy.profileId };

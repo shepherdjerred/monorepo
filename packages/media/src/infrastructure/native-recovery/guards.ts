@@ -25,6 +25,37 @@ export async function assertNativeExclusion(tx: Prisma.TransactionClient) {
   }
 }
 
+export async function lockNativeScopeHead(
+  tx: Prisma.TransactionClient,
+  ids: readonly string[],
+  assetIds: readonly string[],
+): Promise<void> {
+  await lockDefaultMedia(tx, [...ids]);
+  await assertNoPublicationCompensationFence(tx, {
+    mediaIds: [...ids],
+    assetIds: [...assetIds],
+  });
+  await lockEffectiveRequests(tx, [...ids]);
+  await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR UPDATE`;
+}
+
+export async function lockNativeScopeTail(
+  tx: Prisma.TransactionClient,
+  media: readonly { profile: unknown }[],
+): Promise<void> {
+  await lockSubtitlePolicies(tx);
+  const profileIds = media.flatMap((row) =>
+    row.profile === null
+      ? []
+      : [z.object({ id: z.uuid() }).parse(row.profile).id],
+  );
+  if (profileIds.length > 0)
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM "QualityProfile" WHERE id IN (${Prisma.join(profileIds)}) ORDER BY id FOR SHARE`,
+    );
+  await tx.$queryRaw`SELECT "rootPath" FROM "MediaStorageAuthority" ORDER BY "rootPath" FOR UPDATE`;
+}
+
 export async function lockNativeScope(
   tx: Prisma.TransactionClient,
   scope: Pick<NativePublishedScope, "media"> & {
@@ -33,13 +64,11 @@ export async function lockNativeScope(
   },
 ) {
   const ids = scope.media.map((row) => row.id);
-  await lockDefaultMedia(tx, ids);
-  await assertNoPublicationCompensationFence(tx, {
-    mediaIds: ids,
-    assetIds: scope.files.map((row) => row.assetId),
-  });
-  await lockEffectiveRequests(tx, ids);
-  await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR UPDATE`;
+  await lockNativeScopeHead(
+    tx,
+    ids,
+    scope.files.map((row) => row.assetId),
+  );
   const assets = [
     ...new Set([
       ...scope.files.map((row) => row.assetId),
@@ -66,17 +95,7 @@ export async function lockNativeScope(
       Prisma.sql`SELECT id FROM "AcquisitionAttempt" WHERE "mediaIds" && ARRAY[${Prisma.join(ids)}]::text[] ORDER BY id FOR SHARE`,
     );
   }
-  await lockSubtitlePolicies(tx);
-  const profileIds = scope.media.flatMap((row) =>
-    row.profile === null
-      ? []
-      : [z.object({ id: z.uuid() }).parse(row.profile).id],
-  );
-  if (profileIds.length > 0)
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM "QualityProfile" WHERE id IN (${Prisma.join(profileIds)}) ORDER BY id FOR SHARE`,
-    );
-  await tx.$queryRaw`SELECT "rootPath" FROM "MediaStorageAuthority" ORDER BY "rootPath" FOR UPDATE`;
+  await lockNativeScopeTail(tx, scope.media);
 }
 
 export async function assertNativeSnapshot(

@@ -11,19 +11,18 @@ import { assertNativeRestore } from "#infrastructure/native-recovery/scope.ts";
 import {
   nativeHousehold,
   nativeAttempt,
-  nativeJson,
+  loadNativeMediaItems,
+  serializeNativeMediaItem,
+  loadScopedLibraryAssets,
 } from "#infrastructure/native-recovery/snapshots.ts";
+import { snapshotNativeTorrents } from "#infrastructure/native-recovery/torrent-snapshots.ts";
 import { resolveNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
 import type { ApprovedStorageRoot } from "#shared/canonical-storage.ts";
 import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
 import { snapshotNativeSubtitlePolicies } from "#automation/native-subtitles/policies.ts";
 import { snapshotQuarantinedSubtitles } from "#automation/native-quarantine/subtitles.ts";
 import { RemovalPlanSchema } from "#automation/files/types.ts";
-import { QualityRulesSchema } from "#shared/api.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
-import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
-import { normalizeTorrentObservation } from "#migration/capture/torrent-capture.ts";
-import { torrentIdentity } from "#migration/handoff-network/torrents.ts";
 import { assertQuarantineGroupAuthority } from "./prior-authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
@@ -38,28 +37,13 @@ export async function buildNativeQuarantineScope(
   if (assetIds.length !== input.assetIds.length)
     throw new Error("Duplicate native quarantine selection");
   await assertNoSubtitleReplacement(tx, assetIds);
-  const assets = await tx.libraryAsset.findMany({
-    where: { id: { in: assetIds } },
-    include: {
-      coverage: { where: { current: true }, orderBy: { mediaId: "asc" } },
-    },
-    orderBy: { id: "asc" },
-  });
-  if (
-    assets.length !== assetIds.length ||
-    assets.some(
-      (asset) =>
-        !asset.owned ||
-        asset.state !== "quarantined" ||
-        asset.checksum === null ||
-        asset.ownershipEpoch < 0 ||
-        asset.ownershipEpoch >= input.recoveryEpoch ||
-        asset.coverage.length === 0,
-    )
-  )
-    throw new Error(
+  const assets = await loadScopedLibraryAssets(tx, {
+    assetIds,
+    expectedState: "quarantined",
+    recoveryEpoch: input.recoveryEpoch,
+    invalidMessage:
       "Select complete owned quarantined files from the restored epoch",
-    );
+  });
   for (const asset of assets) await assertDefaultPhysicalAsset(tx, asset.id);
   const ids = [
     ...new Set(
@@ -78,14 +62,7 @@ export async function buildNativeQuarantineScope(
     })
   )
     throw new Error("Select every file in the physical quarantine group");
-  const media = await tx.mediaItem.findMany({
-    where: { id: { in: ids } },
-    include: {
-      intents: { where: { edition: "default" }, include: { profile: true } },
-      parent: { include: { parent: true } },
-    },
-    orderBy: { id: "asc" },
-  });
+  const media = await loadNativeMediaItems(tx, ids);
   if (
     media.length !== ids.length ||
     media.some(
@@ -162,52 +139,7 @@ export async function buildNativeQuarantineScope(
     request: { ...input, assetIds },
     groups,
     files,
-    media: media.map(({ intents, parent, ...item }) => {
-      const intent = defaultIntent(intents);
-      return {
-        id: item.id,
-        title: item.title,
-        kind: item.kind,
-        version: item.version,
-        tmdbId: item.tmdbId,
-        externalIds: item.externalIds,
-        seasonNumber: item.seasonNumber,
-        episodeNumber: item.episodeNumber,
-        parent:
-          parent === null
-            ? null
-            : {
-                id: parent.id,
-                version: parent.version,
-                tmdbId: parent.tmdbId,
-                externalIds: parent.externalIds,
-                parent:
-                  parent.parent === null
-                    ? null
-                    : {
-                        id: parent.parent.id,
-                        version: parent.parent.version,
-                        tmdbId: parent.parent.tmdbId,
-                        externalIds: parent.parent.externalIds,
-                      },
-              },
-        intent:
-          intent === null
-            ? null
-            : nativeJson({
-                ...historicalDefaultIntent(intent),
-                profile: undefined,
-              }),
-        profile:
-          intent?.profile == null
-            ? null
-            : {
-                id: intent.profile.id,
-                version: intent.profile.version,
-                rules: QualityRulesSchema.parse(intent.profile.rules),
-              },
-      };
-    }),
+    media: media.map((item) => serializeNativeMediaItem(item)),
     storageRoots: await resolveNativeStorageRoots(
       tx,
       budget,
@@ -216,7 +148,10 @@ export async function buildNativeQuarantineScope(
     subtitlePolicies: await snapshotNativeSubtitlePolicies(tx, ids),
     household: await nativeHousehold(tx, ids, ancestry),
     lifecycle: await quarantineLifecycle(tx, ids, assetIds),
-    torrents: await quarantineTorrents(tx, assetIds),
+    torrents: await snapshotNativeTorrents(tx, assetIds, {
+      take: 26,
+      invalidMessage: "Invalid quarantine torrent evidence",
+    }),
   });
 }
 
@@ -325,36 +260,3 @@ async function quarantineLifecycle(
     );
   return { attempts: attempts.map((attempt) => nativeAttempt(attempt)) };
 }
-
-async function quarantineTorrents(
-  tx: Prisma.TransactionClient,
-  assetIds: string[],
-) {
-  const rows = await tx.torrent.findMany({
-    where: { assets: { some: { id: { in: assetIds } } } },
-    include: { attempts: { orderBy: { id: "asc" }, take: 101 } },
-    orderBy: { id: "asc" },
-    take: 26,
-  });
-  return rows.map((row) => {
-    const stored = z
-      .object({ torrent: StoredTorrentObservationSchema })
-      .parse(row.observation);
-    const normalized = normalizeTorrentObservation(stored.torrent);
-    if (normalized.kind !== "torrent")
-      throw new Error("Invalid quarantine torrent evidence");
-    return {
-      id: row.id,
-      infoHash: row.infoHash,
-      qbittorrentId: row.qbittorrentId,
-      state: row.state,
-      owned: row.owned,
-      ownershipEpoch: row.ownershipEpoch,
-      seedingPolicy: row.seedingPolicy,
-      observation: { identity: torrentIdentity(normalized) },
-      attempts: row.attempts.map((attempt) => nativeAttempt(attempt)),
-    };
-  });
-}
-import { defaultIntent } from "#shared/editions/scope.ts";
-import { historicalDefaultIntent } from "#infrastructure/native-recovery/legacy-snapshot.ts";

@@ -1,10 +1,7 @@
 import type { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
-import {
-  RecoveryClaimProjectionSchema,
-  type RecoveryClaimProjection,
-} from "#shared/recovery-claims.ts";
+import type { RecoveryClaimProjection } from "#shared/recovery-claims.ts";
 import { MigrationRecordSchema } from "#shared/migration.ts";
 import type { BundleReportSchema } from "#shared/migration-handoff.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -15,6 +12,7 @@ import {
   durableBindingIdentity,
 } from "#infrastructure/recovery/legacy-claims/bindings.ts";
 import {
+  parseRecoveryClaimProjection,
   parseStoredClaim,
   relevantRecordWhere,
 } from "#infrastructure/recovery/legacy-claims/records.ts";
@@ -173,18 +171,11 @@ async function projectMovieClaim(
   budget.consume(1);
   return {
     kind: "claim" as const,
-    claim: RecoveryClaimProjectionSchema.parse({
-      captureId: stored.captureId,
-      captureHash: stored.capture.manifestHash,
-      sourceKind: stored.capture.sourceKind,
-      sourceInstanceId: stored.capture.sourceInstanceId,
-      provenanceKey: stored.provenanceKey,
-      recordDigest: stored.observationHash,
+    claim: parseRecoveryClaimProjection({
+      stored,
       requesterSourceId: record.requesterSourceId,
-      bindingId: binding.id,
-      bindingRevision: binding.revision,
+      binding,
       latestBindingRevision: latest.revision,
-      userId: binding.userId,
       mediaIds: [media.id],
       outsideMediaIds: [],
       sourceScope: "movie",

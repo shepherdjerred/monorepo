@@ -6,6 +6,7 @@ import {
 } from "#shared/feeds/contract.ts";
 import { parseSeriesSeasonSetV1 } from "#domain/acquisition-identity/series-season-set.ts";
 import { readFeedSourceV1 } from "#automation/feeds/source.ts";
+import { findMonitoredFeedTargets } from "#automation/feeds/matching.ts";
 import {
   advanceSeriesPackFeedV1,
   seriesPackFeedCommandV1,
@@ -56,30 +57,15 @@ export async function matchSeriesPackFeedSourceV1(
     !(await context.gates.acquisition())
   )
     return { status: "paused" as const, processed: 0, nextCursor: cursor };
-  const targets = await context.db.mediaIntent.findMany({
-    where: {
-      edition: "default",
-      desiredPresence: true,
-      monitoring: true,
-      intentionallyRemovedAt: null,
-      automationEpoch: runtime.epoch,
-      media: {
-        kind: "episode",
-        seasonNumber: { in: syntax.range.seasons },
-        OR: [{ airDate: null }, { airDate: { lte: new Date() } }],
-      },
-      ...(cursor === null
-        ? {}
-        : {
-            OR: [
-              { mediaId: { gt: cursor.mediaId } },
-              { mediaId: cursor.mediaId, edition: { gt: cursor.edition } },
-            ],
-          }),
+  const targets = await findMonitoredFeedTargets(context.db, {
+    runtimeEpoch: runtime.epoch,
+    cursor,
+    edition: "default",
+    mediaWhere: {
+      kind: "episode",
+      seasonNumber: { in: syntax.range.seasons },
     },
-    orderBy: [{ mediaId: "asc" }, { edition: "asc" }],
     take: 2,
-    include: { media: { include: { parent: { include: { parent: true } } } } },
   });
   const target = targets[0];
   if (target === undefined) {

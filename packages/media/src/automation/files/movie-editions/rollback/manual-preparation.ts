@@ -1,14 +1,8 @@
 import { Prisma } from "#generated/prisma/client.ts";
 import { FileGuardError, type FileContext } from "#automation/files/types.ts";
 import { MediaError } from "#application/errors.ts";
-import {
-  MovieRollbackOperationV1Schema,
-  type MovieRollbackOperationV1,
-} from "#shared/movie-editions/rollback/operation.ts";
-import {
-  publicationInvocation,
-  requirePublicationExecution,
-} from "#automation/publication-proof/invocation.ts";
+import type { MovieRollbackOperationV1 } from "#shared/movie-editions/rollback/operation.ts";
+import { publicationInvocation } from "#automation/publication-proof/invocation.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
 import { fileMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
@@ -26,6 +20,7 @@ import {
   movieRollbackCaptionReferencesV1,
   captureMovieRollbackCaptionManifestV1,
 } from "./caption-manifest.ts";
+import { parseRequestedMovieRollbackInvocationV1 } from "./shared.ts";
 
 /** Owner admission is durable before the first inverse syscall. Reversible
  * pre-hashing is bounded by this same Activity's original SDK/read capability. */
@@ -33,20 +28,11 @@ export async function prepareRequestedMovieRollbackV1(
   base: FileContext,
   raw: MovieRollbackOperationV1,
 ): Promise<{ status: "prepared" | "blocked"; reason: string | null }> {
-  const execution = requirePublicationExecution(base.publicationExecution?.());
-  const input = MovieRollbackOperationV1Schema.parse(raw);
-  const initial = publicationInvocation(base, execution);
-  const invocation = initial.movieManagement;
-  if (invocation === undefined)
-    throw new FileGuardError("movie_management_context_missing");
-  const command = await readRequestedMovieRollbackCommandV1(
-    base.db,
-    input,
-    invocation.budget,
-  );
+  const { execution, input, initial, invocation, command, request } =
+    await parseRequestedMovieRollbackInvocationV1(base, raw);
   const historical = await readMovieRollbackIntentV1(
     base.db,
-    { mode: "manual_verified", command: input, source: command.source },
+    request,
     invocation.budget,
   );
   execution.assertActive();

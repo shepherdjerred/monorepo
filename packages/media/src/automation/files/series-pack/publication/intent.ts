@@ -18,8 +18,10 @@ import {
 } from "#automation/publication-proof/recording.ts";
 import { assertInitialParticipants } from "#automation/publication-proof/intent.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
-import { FileOperations } from "#filesystem/operations.ts";
-import { seriesPackPublicationContextV1 } from "./context.ts";
+import {
+  seriesPackPublicationContextV1,
+  createSeriesPackReadOnlyFilesV1,
+} from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
@@ -102,15 +104,7 @@ export async function sealSeriesPackPublicationIntentV1(
         { ...invocation, context },
         invocation.plan,
       );
-      const files = new FileOperations(context.roots.tv, {
-        ...(context.contentProof === undefined
-          ? {}
-          : { contentProof: context.contentProof }),
-        authorize: () => Promise.resolve(),
-        ...(context.verifyPlexExclusion === undefined
-          ? {}
-          : { verifyPlexExclusion: context.verifyPlexExclusion }),
-      });
+      const files = createSeriesPackReadOnlyFilesV1(context);
       await withPublicationPaths(
         context,
         invocation.plan,

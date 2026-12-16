@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
 import type { nativeStorageFixture } from "#automation/native-recovery/test-fixture.ts";
 import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
-import { PrismaRecovery } from "#infrastructure/recovery/service.ts";
+import { reconcileCompensationHousehold } from "./fixtures/household.ts";
 import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
 import { nativeReviewPlexFixture } from "#automation/native-recovery/fixtures/plex.ts";
@@ -67,49 +67,12 @@ export async function grantNativePredecessor(db: Database, setup: Setup) {
 
 async function releaseHousehold(db: Database, setup: Setup) {
   const { file, prior } = setup;
-  const users = await db.mediaUser.findMany();
-  for (const user of users) {
-    const relevant = user.id === prior.actor.id || user.id === file.user.id;
-    const mapping = {
-      serverMachineId: "server",
-      kind: "account",
-      homeUserId: null,
-      serverAccountId: user.plexAccountId,
-      permittedSectionIds: relevant ? ["1"] : ["2"],
-      permittedMediaKinds: relevant ? ["movie"] : ["series"],
-      plexRestricted: false,
-      verifiedAt: new Date(),
-    };
-    await db.plexIdentityMapping.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, ...mapping },
-      update: { ...mapping, version: { increment: 1 } },
-    });
-  }
-  const service = new PrismaRecovery(db, "server");
-  const prepared = await service.prepare(prior.actor, crypto.randomUUID(), {
+  await reconcileCompensationHousehold(db, {
+    owner: prior.actor,
+    requester: file.user,
     mediaIds: [file.media.id],
-  });
-  const id = z.uuid().parse(prepared.recoveryReviewId);
-  const initial = await service.detail(prior.actor, id);
-  if (initial.scope.blockers.length > 0)
-    throw new Error(
-      `Native fixture household blocked: ${JSON.stringify(initial.scope.blockers)}`,
-    );
-  for (const actor of [prior.actor, file.user])
-    await service.respond(actor, crypto.randomUUID(), id, {
-      scopeHash: initial.scopeHash,
-      declarations: [{ mediaId: file.media.id, intent: "request" }],
-      acknowledgePending: true,
-    });
-  const final = await service.detail(prior.actor, id);
-  await service.release(prior.actor, crypto.randomUUID(), id, {
-    expectedVersion: final.version,
-    scopeHash: final.scopeHash,
-    responseHash: z.string().parse(final.responseHash),
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
+    kind: "movie",
+    serverMachineId: "server",
   });
   file.context.serverMachineId = "server";
 }

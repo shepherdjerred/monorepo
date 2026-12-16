@@ -13,9 +13,12 @@ import { assertNativeOwner } from "#infrastructure/native-recovery/owner.ts";
 import { assertLegacyClaimsResolved } from "#infrastructure/recovery/legacy-claims/protection.ts";
 import { assertNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
-import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { NativeCompensationProtection } from "#infrastructure/native-compensation/protection.ts";
-import { lockSeriesPackNativeScopeV1 } from "#infrastructure/native-compensation/series-pack/locks.ts";
+import { assertCompensationLockScopeMatches } from "#infrastructure/native-compensation/publication/current.ts";
+import {
+  lockSeriesPackNativeScopeV1,
+  assertSeriesPackNativeUnrelatedFenceFreeV1,
+} from "#infrastructure/native-compensation/series-pack/locks.ts";
 import { readSeriesPackNativeCoreRecordV1 } from "#infrastructure/native-compensation/series-pack/records.ts";
 import {
   assertSeriesPackNativePublicationCurrentV1,
@@ -105,25 +108,11 @@ export async function loadSeriesPackNativePublicationPhaseV1(
     identity.command.generations,
     current.generations,
   );
-  const overlaps = await tx.nativePublicationCompensationContinuation.count({
-    where: {
-      id: { not: record.row.id },
-      fenceRelease: { equals: Prisma.DbNull },
-      OR: [
-        { mediaIds: { hasSome: record.row.mediaIds } },
-        { assetIds: { hasSome: record.row.assetIds } },
-      ],
-    },
-  });
-  if (overlaps !== 0)
-    throw new NativeCompensationProtection(
-      "compensation_unrelated_fence_active",
-    );
-  await assertNoPendingSeriesPackPublicationV1(tx, {
+  await assertSeriesPackNativeUnrelatedFenceFreeV1(tx, {
+    continuationId: record.row.id,
     mediaIds: record.row.mediaIds,
     assetIds: record.row.assetIds,
-    seriesPackPublicationAttemptId:
-      record.publication.reference.intent.attemptId,
+    attemptId: record.publication.reference.intent.attemptId,
   });
   const authority = {
     continuationId: record.row.id,
@@ -224,15 +213,14 @@ export function assertSeriesPackNativePublicationLockScopeV1(
   budget: PublicationAuthorityReadBudget,
 ) {
   assertSeriesPackNativePublicationPhaseV1(tx, phase, budget);
-  if (
-    scope.expected.parents.length !== 1 ||
-    identityHash(scope.expected.parents[0]) !== identityHash(phase.parent) ||
-    identityHash(scope.mediaIds) !== identityHash(phase.mediaIds) ||
-    scope.assetIds.some((id) => !phase.assetIds.includes(id)) ||
-    scope.userIds.some((id) => !phase.userIds.includes(id)) ||
-    !phase.userIds.includes(phase.record.row.receipt.actorId)
-  )
-    throw new NativeCompensationProtection("compensation_publication_changed");
+  assertCompensationLockScopeMatches(scope, {
+    parent: phase.parent,
+    mediaIds: phase.mediaIds,
+    assetIds: phase.assetIds,
+    userIds: phase.userIds,
+    actorId: phase.record.row.receipt.actorId,
+    hash: identityHash,
+  });
 }
 
 export async function assertSeriesPackNativePublicationPhaseCurrentV1(

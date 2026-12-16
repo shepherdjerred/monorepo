@@ -2,12 +2,13 @@ import path from "node:path";
 import { rm, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
-import { fileFixture } from "#automation/files/test-support.ts";
+import {
+  fileFixture,
+  stageAndPromoteFixtureAttempt,
+} from "#automation/files/test-support.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
 import type { NativeArchiveObserverContext } from "#migration/native-archive/evidence.ts";
 import type { PlexItem } from "#integrations/plex.ts";
 
@@ -106,23 +107,13 @@ export async function sharedTvFileFixture(
     }
     async function published() {
       const acquired = await acquisition();
-      const activities = createMediaFileActivities(f.context);
-      const staged = await activities.inspectAndStageMedia(acquired.input);
-      if (staged.status !== "staged")
-        throw new Error(`Shared TV staging failed: ${JSON.stringify(staged)}`);
-      const promoted = await activities.promoteMediaFiles(acquired.input);
-      if (promoted.status !== "published")
-        throw new Error(
-          `Shared TV promotion failed: ${JSON.stringify(promoted)}`,
-        );
-      await db.acquisitionReservation.deleteMany({
-        where: { attemptId: acquired.attempt.id },
-      });
-      const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-        where: { id: acquired.attempt.id },
-      });
-      const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-      if (entry?.mediaIds.length !== 2)
+      const { entry } = await stageAndPromoteFixtureAttempt(
+        f.context,
+        db,
+        acquired,
+        { deleteReservations: true, label: "Shared TV" },
+      );
+      if (entry.mediaIds.length !== 2)
         throw new Error("Actual shared TV publication is incomplete");
       return { ...acquired, entry };
     }

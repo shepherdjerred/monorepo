@@ -5,7 +5,8 @@ import { exactPlexIdentity } from "#migration/handoff-network/plex.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import {
   archiveInventoryPass,
-  hasArchivePart,
+  assertClearPlexPlayback,
+  fetchPlexItemDetails,
   videoSections,
 } from "#migration/native-archive/inventory.ts";
 import type {
@@ -20,6 +21,11 @@ type Context = Pick<
   "plex" | "expectedServerMachineId" | "permittedSections"
 >;
 type PlexEvidence = NativeCompensationNetworkEvidence["plex"];
+type CompensationPlexEntry = NativeCompensationScope["entries"][number];
+type CompensationPlexScope = Pick<
+  NativeCompensationScope,
+  "storageRoots" | "requiredAbsences" | "files" | "media"
+>;
 
 function protect(reason: string): never {
   throw new MediaError(
@@ -30,18 +36,22 @@ function protect(reason: string): never {
 }
 
 function canonicalPath(
-  scope: NativeCompensationScope,
-  entry: NativeCompensationScope["entries"][number],
+  scope: CompensationPlexScope,
+  entry: CompensationPlexEntry,
+  requireCanonicalRootPath: boolean,
 ) {
   const relative = PublicationPathSchema.parse({
     root: "library",
     path: entry.entry.libraryPath,
   });
   const root = `/data/${entry.entry.libraryKind}`;
-  const path = `${root}/${relative.path}`;
+  const path = requireCanonicalRootPath
+    ? `${root}/${relative.path}`
+    : entry.predecessor?.path;
   if (
+    path === undefined ||
     !scope.storageRoots.some((item) => item.rootPath === root) ||
-    entry.predecessor?.path !== path ||
+    (requireCanonicalRootPath && entry.predecessor?.path !== path) ||
     !entry.participants.some(
       (item) =>
         item.assetId === entry.predecessor?.id &&
@@ -57,11 +67,28 @@ function canonicalPath(
 }
 
 /** C or D may occupy a canonical path; inventory proves identity, never which bytes are present. */
-export async function observeCompensationPlex(
+export function observeCompensationPlex(
   context: Context,
   scope: NativeCompensationScope,
   signal: AbortSignal,
 ): Promise<PlexEvidence> {
+  return observeCompensationPlexForEntries({
+    context,
+    scope,
+    entries: scope.entries,
+    requireCanonicalRootPath: true,
+    signal,
+  });
+}
+
+export async function observeCompensationPlexForEntries(input: {
+  context: Context;
+  scope: CompensationPlexScope;
+  entries: readonly CompensationPlexEntry[];
+  requireCanonicalRootPath: boolean;
+  signal: AbortSignal;
+}): Promise<PlexEvidence> {
+  const { context, scope, entries, requireCanonicalRootPath, signal } = input;
   const server = await context.plex.machineIdentifier(signal);
   if (server !== context.expectedServerMachineId)
     protect("compensation_plex_server_changed");
@@ -79,7 +106,7 @@ export async function observeCompensationPlex(
   const canonicalPaths: PlexEvidence["canonicalPaths"] = [];
   for (const { file, entry } of canonicalCompensationEntries(
     scope.files,
-    scope.entries,
+    entries,
   )) {
     const predecessor = entry.predecessor;
     if (predecessor === null) protect("compensation_predecessor_missing");
@@ -92,7 +119,7 @@ export async function observeCompensationPlex(
       (item) => item.sectionId === sectionId && item.kind === kind,
     );
     if (section === undefined) protect("compensation_plex_library_changed");
-    const path = canonicalPath(scope, entry);
+    const path = canonicalPath(scope, entry, requireCanonicalRootPath);
     if (file.canonicalPath !== path)
       protect("compensation_canonical_scope_changed");
     canonicalPaths.push({
@@ -104,6 +131,7 @@ export async function observeCompensationPlex(
         context,
         scope,
         entry,
+        path,
         inventory: section.items,
         server,
         sectionId,
@@ -127,18 +155,24 @@ export async function observeCompensationPlex(
     snapshotHash(sections)
   )
     protect("compensation_plex_sections_changed");
-  const playback = await assertPlayback({
-    context,
-    scope,
-    canonicalPaths,
-    absence,
+  const playback = await assertClearPlexPlayback({
+    plex: context.plex,
+    media: scope.media,
+    ratingKeys: canonicalPaths.flatMap((item) =>
+      item.items.map((part) => part.ratingKey),
+    ),
+    paths: new Set([
+      ...absence,
+      ...canonicalPaths.map((item) => item.canonicalPath),
+    ]),
     signal,
+    onBlocked: () => protect("compensation_playback_active_or_unknown"),
   });
   return { canonicalPaths, retainedAbsence, inventory, playback };
 }
 
 function retainedInventory(
-  scope: NativeCompensationScope,
+  scope: CompensationPlexScope,
   first: Awaited<ReturnType<typeof archiveInventoryPass>>,
   second: Awaited<ReturnType<typeof archiveInventoryPass>>,
 ) {
@@ -173,77 +207,25 @@ function retainedInventory(
   return { inventory, retainedAbsence };
 }
 
-async function assertPlayback({
-  context,
-  scope,
-  canonicalPaths,
-  absence,
-  signal,
-}: {
-  context: Context;
-  scope: NativeCompensationScope;
-  canonicalPaths: PlexEvidence["canonicalPaths"];
-  absence: ReadonlySet<string>;
-  signal: AbortSignal;
-}): Promise<PlexEvidence["playback"]> {
-  const paths = new Set([
-    ...absence,
-    ...canonicalPaths.map((item) => item.canonicalPath),
-  ]);
-  const keys = new Set(
-    canonicalPaths.flatMap((item) => item.items.map((part) => part.ratingKey)),
-  );
-  for (const media of scope.media) {
-    const ids = media.externalIds;
-    if (
-      ids !== null &&
-      typeof ids === "object" &&
-      !Array.isArray(ids) &&
-      typeof ids["plexRatingKey"] === "string"
-    )
-      keys.add(ids["plexRatingKey"]);
-  }
-  const sessions = await context.plex.activeSessions(signal);
-  if (
-    sessions.some(
-      (item) =>
-        keys.has(item.ratingKey) ||
-        hasArchivePart(item, paths) ||
-        item.Media === undefined ||
-        item.Media.length === 0 ||
-        item.Media.some((media) => media.Part.length === 0),
-    )
-  )
-    protect("compensation_playback_active_or_unknown");
-  signal.throwIfAborted();
-  return {
-    state: "clear",
-    checkedAt: new Date().toISOString(),
-    scopeHash: snapshotHash({
-      paths: [...paths].sort(),
-      keys: [...keys].sort(),
-    }),
-  };
-}
-
 async function canonicalItems({
   context,
   scope,
   entry,
+  path,
   inventory,
   server,
   sectionId,
   signal,
 }: {
   context: Context;
-  scope: NativeCompensationScope;
-  entry: NativeCompensationScope["entries"][number];
+  scope: CompensationPlexScope;
+  entry: CompensationPlexEntry;
+  path: string;
   inventory: PlexItem[];
   server: string;
   sectionId: string;
   signal: AbortSignal;
 }) {
-  const path = canonicalPath(scope, entry);
   const matches = inventory.filter(
     (item) =>
       item.Media?.some((media) =>
@@ -253,15 +235,7 @@ async function canonicalItems({
   if (matches.length === 0) return [];
   if (matches.length !== entry.entry.mediaIds.length)
     protect("compensation_plex_coverage_ambiguous");
-  const details: { metadata: PlexItem; series: PlexItem | undefined }[] = [];
-  for (const item of matches) {
-    const metadata = await context.plex.metadata(item.ratingKey, signal);
-    const series =
-      metadata.grandparentRatingKey === undefined
-        ? undefined
-        : await context.plex.metadata(metadata.grandparentRatingKey, signal);
-    details.push({ metadata, series });
-  }
+  const details = await fetchPlexItemDetails(context.plex, matches, signal);
   const result = entry.entry.mediaIds.map((mediaId) => {
     const media = scope.media.find((item) => item.id === mediaId);
     if (media === undefined)

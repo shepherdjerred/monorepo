@@ -7,10 +7,40 @@ import { fileFixture } from "#automation/files/test-support.ts";
 import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { subtitleDestination } from "#domain/subtitle-path.ts";
+import type { Database } from "#infrastructure/database.ts";
+import type { MediaActor } from "#application/auth.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaSubtitleReplacements } from "#infrastructure/subtitle-replacement/service.ts";
 import { createSubtitleReplacementActivities } from "./activities.ts";
 import { replacementPaths } from "./files.ts";
+
+export async function prepareFixtureSubtitleReplacement(
+  db: Database,
+  input: {
+    owner: MediaActor;
+    old: { id: string; version: number };
+    candidateSubtitleId: string;
+  },
+) {
+  const candidate = await db.subtitleAsset.findUniqueOrThrow({
+    where: { id: input.candidateSubtitleId },
+  });
+  const service = new PrismaSubtitleReplacements(db, () =>
+    Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
+  );
+  const command = await service.prepare(input.owner, crypto.randomUUID(), {
+    oldSubtitleId: input.old.id,
+    candidateSubtitleId: candidate.id,
+    expectedOldVersion: input.old.version,
+    expectedCandidateVersion: candidate.version,
+  });
+  return {
+    candidate,
+    service,
+    command,
+    replacementId: z.uuid().parse(command.subtitleReplacementId),
+  };
+}
 
 export function replacementHarness() {
   const harness = automationTestHarness();
@@ -96,19 +126,16 @@ export function replacementHarness() {
       },
     });
     const candidateId = z.uuid().parse(uploaded.subtitleId);
-    const candidate = await db.subtitleAsset.findUniqueOrThrow({
-      where: { id: candidateId },
-    });
-    const service = new PrismaSubtitleReplacements(db, () =>
-      Promise.resolve({ runId: crypto.randomUUID(), status: "COMPLETED" }),
-    );
-    const prepared = await service.prepare(owner, crypto.randomUUID(), {
-      oldSubtitleId: old.id,
+    const {
+      candidate,
+      service,
+      command: prepared,
+      replacementId,
+    } = await prepareFixtureSubtitleReplacement(db, {
+      owner,
+      old,
       candidateSubtitleId: candidateId,
-      expectedOldVersion: old.version,
-      expectedCandidateVersion: candidate.version,
     });
-    const replacementId = z.uuid().parse(prepared.subtitleReplacementId);
     const activities = () => createSubtitleReplacementActivities(f.context);
     const prepareInput = {
       replacementId,

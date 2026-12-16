@@ -4,7 +4,10 @@ import { SeriesPackResolvedEvidenceV1Schema } from "#domain/resolved-evidence.ts
 import type { ParsedScene } from "#domain/resolved-parser.ts";
 import { parseResolvedSeriesPackSceneV1 } from "#domain/acquisition-identity/series-pack-scene.ts";
 import type { SeriesSeasonSetV1 } from "#shared/acquisition/series-pack-v1.ts";
-import type { EvidenceInput } from "./runtime-evidence.ts";
+import {
+  buildResolvedRelease,
+  type EvidenceInput,
+} from "./runtime-evidence.ts";
 
 export function prepareSeriesPackResolvedEvidenceV1(
   profile: ResolvedProfile,
@@ -35,20 +38,7 @@ export function seriesPackResolvedEvidenceV1(
     source: profile.source,
     sourceVersion: profile.sourceVersion,
     parserVersion: "scene-series-pack-v1",
-    release: {
-      id: input.id,
-      qualityId: parsed.qualityId,
-      identityConfirmed: input.identityConfirmed,
-      releaseTitle: parsed.releaseTitle,
-      releaseGroup: parsed.releaseGroup,
-      revision: parsed.revision,
-      filename: input.filename ?? "",
-      sizeBytes: input.sizeBytes,
-      runtimeMinutes: input.runtimeMinutes,
-      originalLanguage: input.originalLanguage,
-      audioLanguages: input.audioLanguages,
-      specialEpisode: input.specialEpisode,
-    },
+    release: buildResolvedRelease(input, parsed),
     protectedReasons: parsed.reasons,
     regex: { engine: "dotnet-ignorecase", culture: "en-US", observations: [] },
   });

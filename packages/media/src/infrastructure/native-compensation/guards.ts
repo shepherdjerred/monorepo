@@ -13,10 +13,12 @@ import { lockDefaultMedia } from "#infrastructure/handoff/default-edition.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { hasPendingLegacyClaims } from "#infrastructure/recovery/legacy-claims/protection.ts";
-import { lockNativeSubtitleRows } from "#automation/native-subtitles/snapshot.ts";
-import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
-import { assertNativeExclusion } from "#infrastructure/native-recovery/guards.ts";
+import {
+  assertNativeExclusion,
+  lockNativeScopeTail,
+} from "#infrastructure/native-recovery/guards.ts";
 import { assertNativeOwner } from "#infrastructure/native-recovery/owner.ts";
+import { lockPublicationAssetRows } from "#infrastructure/publication-proof/locks.ts";
 import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
 import {
   nativeJson,
@@ -58,16 +60,7 @@ export async function lockNativeCompensationScope(
   await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id='singleton' FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM "LegacyWriterLease" WHERE id='singleton' FOR UPDATE`;
   await hasPendingLegacyClaims(tx, ids);
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM "UpgradeCleanup" WHERE "assetId" IN (${Prisma.join(assets)}) OR "successorAssetId" IN (${Prisma.join(assets)}) ORDER BY id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT id FROM "LibraryAsset" WHERE id IN (${Prisma.join(assets)}) ORDER BY id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT "assetId","mediaId" FROM "AssetCoverage" WHERE "assetId" IN (${Prisma.join(assets)}) ORDER BY "assetId","mediaId" FOR UPDATE`,
-  );
-  await lockNativeSubtitleRows(tx, assets);
+  await lockPublicationAssetRows(tx, assets);
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM "AcquisitionAttempt" WHERE "mediaIds" && ARRAY[${Prisma.join(ids)}]::text[] ORDER BY id FOR UPDATE`,
   );
@@ -75,17 +68,7 @@ export async function lockNativeCompensationScope(
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM "NativePublicationCompensationContinuation" WHERE "mediaIds" && ARRAY[${Prisma.join(ids)}]::text[] OR "assetIds" && ARRAY[${Prisma.join(assets)}]::text[] ORDER BY id FOR UPDATE`,
   );
-  await lockSubtitlePolicies(tx);
-  const profiles = scope.media.flatMap((row) =>
-    row.profile === null
-      ? []
-      : [z.object({ id: z.uuid() }).parse(row.profile).id],
-  );
-  if (profiles.length > 0)
-    await tx.$queryRaw(
-      Prisma.sql`SELECT id FROM "QualityProfile" WHERE id IN (${Prisma.join(profiles)}) ORDER BY id FOR SHARE`,
-    );
-  await tx.$queryRaw`SELECT "rootPath" FROM "MediaStorageAuthority" ORDER BY "rootPath" FOR UPDATE`;
+  await lockNativeScopeTail(tx, scope.media);
 }
 
 export async function assertNativeCompensationSnapshot(
@@ -199,6 +182,38 @@ export type CompensationExecutionPhase = {
   closed: boolean;
 };
 
+export async function assertCompensationCoordinatorOperation(
+  tx: Prisma.TransactionClient,
+  options: {
+    input: NativeCompensationActivityInput;
+    row: { id: string; recoveryEpoch: number; receipt: { actorId: string } };
+    budget: PublicationAuthorityReadBudget;
+    errorCode: string;
+  },
+) {
+  const { input, row, budget, errorCode } = options;
+  const operation = await tx.operation.findUniqueOrThrow({
+    where: { id: input.operationId },
+  });
+  budget.consume(1);
+  const payload = z
+    .strictObject({
+      ...NativeCompensationActivityInputSchema.shape,
+      kind: z.literal("compensate_native_publication"),
+    })
+    .parse(operation.payload);
+  const { kind: _kind, ...activity } = payload;
+  if (
+    operation.kind !== "compensate_native_publication" ||
+    operation.targetId !== row.id ||
+    operation.userId !== row.receipt.actorId ||
+    snapshotHash(activity) !== snapshotHash(input) ||
+    input.recoveryEpoch !== row.recoveryEpoch
+  )
+    throw new NativeCompensationProtection(errorCode);
+  return operation;
+}
+
 /** One full locked current authority and immutable closure, never reusable across transactions. */
 export async function assertNativeCompensationPhase(
   tx: Prisma.TransactionClient,
@@ -235,24 +250,12 @@ export async function assertNativeCompensationPhase(
   )
     throw new NativeCompensationProtection("compensation_coordinator_changed");
   await tx.$queryRaw`SELECT id FROM "Operation" WHERE id=${input.operationId} FOR UPDATE`;
-  const operation = await tx.operation.findUniqueOrThrow({
-    where: { id: input.operationId },
+  const operation = await assertCompensationCoordinatorOperation(tx, {
+    input,
+    row,
+    budget,
+    errorCode: "compensation_operation_changed",
   });
-  budget.consume(1);
-  const payload = z
-    .strictObject({
-      ...NativeCompensationActivityInputSchema.shape,
-      kind: z.literal("compensate_native_publication"),
-    })
-    .parse(operation.payload);
-  const { kind: _kind, ...activity } = payload;
-  if (
-    operation.kind !== "compensate_native_publication" ||
-    operation.targetId !== row.id ||
-    operation.userId !== row.receipt.actorId ||
-    snapshotHash(activity) !== snapshotHash(input)
-  )
-    throw new NativeCompensationProtection("compensation_operation_changed");
   const authority: CompensationExecutionAuthority = {
     continuationId: row.id,
     receiptId: row.receiptId,

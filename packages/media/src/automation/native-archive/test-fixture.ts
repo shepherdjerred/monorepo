@@ -2,16 +2,17 @@ import { createHash } from "node:crypto";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { rm, writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { expect, vi } from "vitest";
+import { vi } from "vitest";
 import type { Database } from "#infrastructure/database.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import { nativeStorageFixture } from "#automation/native-recovery/test-fixture.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { nativeReviewPlexFixture } from "#automation/native-recovery/fixtures/plex.ts";
 import { NativeStoredScopeSchema } from "#shared/native-recovery/lifecycle.ts";
-import type { fileFixture } from "#automation/files/test-support.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import {
+  stageAndPromoteFixtureAttempt,
+  type fileFixture,
+} from "#automation/files/test-support.ts";
 import { recordVerifiedPublication } from "#automation/reconciliation/upgrade-cleanup.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
@@ -49,18 +50,12 @@ async function upgrade(
         },
       },
     });
-  const activities = createMediaFileActivities(file.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
-  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: acquired.attempt.id },
-  });
-  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-  if (entry === undefined) throw new Error("Actual upgraded plan missing");
+  const { attempt, entry } = await stageAndPromoteFixtureAttempt(
+    file.context,
+    db,
+    acquired,
+    { label: "Actual upgraded" },
+  );
   await db.$transaction(async (tx) => {
     // Exercise the actual immutable deadline producer at a controlled historical time.
     // No existing cleanup row, publication timestamp or manifest is rewritten.

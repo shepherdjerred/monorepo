@@ -25,6 +25,28 @@ type Parent = NonNullable<
   Awaited<ReturnType<typeof loadSeriesPackPublicationRecordV1>>
 >;
 
+export async function loadSeriesPackInterpretedProfileV1(
+  tx: Prisma.TransactionClient,
+  rawSeriesPackV1: unknown,
+  budget: PublicationAuthorityReadBudget,
+) {
+  const interpreted = await loadSeriesPackInterpretationV1(
+    tx,
+    CapturedSeriesPackV1Schema.parse(rawSeriesPackV1),
+    budget,
+  );
+  const profile = await tx.qualityProfileVersion.findUniqueOrThrow({
+    where: {
+      profileId_version: {
+        profileId: interpreted.value.profile.id,
+        version: interpreted.value.profile.version,
+      },
+    },
+  });
+  budget.consume(1);
+  return { interpreted, profile };
+}
+
 function completeServingPlan(
   settlement: NonNullable<
     Awaited<ReturnType<typeof seriesPackSourceSettlementV1>>
@@ -192,20 +214,11 @@ export async function seriesPackSettledSourceCohortV1(
     entries: parent.reference.intent.entries,
   });
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"media-plex-binding:" + identity.management.serverMachineId},0))::text`;
-  const interpreted = await loadSeriesPackInterpretationV1(
+  const { interpreted, profile } = await loadSeriesPackInterpretedProfileV1(
     tx,
-    CapturedSeriesPackV1Schema.parse(identity.source.seriesPackV1),
+    identity.source.seriesPackV1,
     budget,
   );
-  const profile = await tx.qualityProfileVersion.findUniqueOrThrow({
-    where: {
-      profileId_version: {
-        profileId: interpreted.value.profile.id,
-        version: interpreted.value.profile.version,
-      },
-    },
-  });
-  budget.consume(1);
   if (
     !historicalSourceMatches({
       parent,

@@ -8,7 +8,10 @@ import {
 import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
+import {
+  assertExecutionDiscoveryPhaseMatch,
+  assertDiscoveryExecutionReadback,
+} from "#infrastructure/native-recovery/execution-discovery.ts";
 import {
   assertCompensationPhaseTransaction,
   type CompensationExecutionPhase,
@@ -30,30 +33,14 @@ export function assertCompensationDiscovery(
   },
 ): void {
   assertCompensationPhaseTransaction(tx, phase);
-  const { execution, budget } = input;
-  plexBindingFreshness({
-    observed: execution.observed,
-    expiresAtMs: Math.min(execution.expiresAtMs, discovery.expiresAtMs),
-    guards: [execution],
-  }).assertActive();
-  if (
-    phase.budget !== budget ||
-    identityHash(discovery.observed) !== identityHash(execution.observed) ||
-    discovery.expiresAtMs >
-      Math.min(execution.expiresAtMs, execution.observed.wall + 60_000) ||
-    identityHash(phase.activity) !== identityHash(discovery.activity) ||
-    phase.operation.userId !== discovery.actorId ||
-    identityHash(phase.operation.payload) !== discovery.commandHash ||
-    phase.plex === null ||
-    identityHash(phase.plex.ref) !== identityHash(discovery.ref) ||
-    phase.plex.expiresAtMs > discovery.expiresAtMs ||
-    identityHash(
-      phase.chain.map(({ row }) => compensationMeasurementEntry(row)),
-    ) !== identityHash(discovery.chain)
-  )
-    throw new Error(
-      "Compensation measurement changed before its full authority phase",
-    );
+  assertExecutionDiscoveryPhaseMatch(phase, discovery, {
+    ...input,
+    extraMismatch:
+      identityHash(
+        phase.chain.map(({ row }) => compensationMeasurementEntry(row)),
+      ) !== identityHash(discovery.chain),
+    message: "Compensation measurement changed before its full authority phase",
+  });
 }
 
 /** Own CAS plus its existing actual readback; never advances from a guessed version. */
@@ -94,25 +81,16 @@ export async function persistCompensationDiscoveryExecution(
   const after = compensationMeasurementEntry(
     assertCompensationPhaseTransaction(tx, phase).row,
   );
-  if (
-    identityHash(discovery) !== originalHash ||
-    identityHash(before.descriptor) !== identityHash(after.descriptor) ||
-    after.locator.executionHash !== identityHash(execution) ||
-    identityHash(after.locator) !==
-      identityHash(
-        before.execution === null
-          ? {
-              ...before.locator,
-              executionHash: identityHash(execution),
-              version: before.locator.version + 1,
-              state: "compensating",
-            }
-          : before.locator,
-      )
-  )
-    throw new Error(
+  assertDiscoveryExecutionReadback({
+    discovery,
+    originalHash,
+    before,
+    after,
+    execution,
+    firstWritePatch: { state: "compensating" },
+    message:
       "Compensation measurement advance lacks its exact own-write readback",
-    );
+  });
   const advanced = {
     ...discovery,
     chain: [after, ...discovery.chain.slice(1)],

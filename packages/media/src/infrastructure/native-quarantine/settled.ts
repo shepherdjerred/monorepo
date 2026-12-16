@@ -18,6 +18,7 @@ import { FinishedQuarantinePlexV3Schema } from "#shared/plex-binding/native-vers
 import { validateNativePlexReceipt } from "#infrastructure/plex-binding/native/native-version.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { settledInstalledSubtitle } from "./installed-subtitles.ts";
+import { findBoundedQuarantineContinuations } from "./prior-authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 const digest = (value: unknown) => snapshotHash(z.json().parse(value));
@@ -43,20 +44,17 @@ export async function settledNativeQuarantines(
   if (decisions.length > 100)
     throw new Error("Native settled quarantine history exceeds bound");
   if (decisions.length === 0) return [];
-  const rows = await tx.nativeQuarantineContinuation.findMany({
-    where: {
+  const rows = await findBoundedQuarantineContinuations(
+    tx,
+    {
       state: "restored",
       OR: mediaIds.map((id) => ({
         descriptor: { path: ["group", "mediaIds"], array_contains: [id] },
       })),
     },
-    include: { receipt: { include: { plan: true } } },
-    orderBy: { id: "asc" },
-    take: Math.floor((budget.take - 1) / 2) + 1,
-  });
-  budget.consume(rows.length * 2);
-  if (rows.length > 100)
-    throw new Error("Native settled continuation lookup exceeds bound");
+    budget,
+    "Native settled continuation lookup exceeds bound",
+  );
   const settled: z.infer<typeof SettledNativeQuarantineSchema>[] = [];
   for (const row of rows) {
     await validateNativePlexReceipt(tx, row.receipt, budget);

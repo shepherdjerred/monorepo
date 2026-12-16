@@ -5,7 +5,10 @@ import {
   CanonicalMountEvidenceSchema,
 } from "./canonical-storage.ts";
 import { QuiescenceEvidenceSchema } from "./legacy-observer.ts";
-import { HandoffFileEvidenceSchema } from "./handoff.ts";
+import {
+  FileEvidenceEnvelopeFields,
+  FileEvidenceItemBaseFields,
+} from "./handoff.ts";
 import {
   NativeSubtitleSnapshotSchema,
   NativeSubtitleEvidenceSchema,
@@ -112,19 +115,11 @@ export const NativeRecoveryNetworkEvidenceSchema = z.strictObject({
     .max(25),
 });
 export const NativeRecoveryFileEvidenceSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  planId: z.uuid(),
-  recoveryEpoch: z.int().nonnegative(),
-  workerPodUid: z.string().min(1),
-  capturedAt: z.iso.datetime(),
+  ...FileEvidenceEnvelopeFields,
   files: z
     .array(
       z.strictObject({
-        assetId: z.uuid(),
-        canonicalPath: z.string().min(1),
-        checksum: Hash,
-        sizeBytes: z.string().regex(/^\d+$/u),
-        identity: HandoffFileEvidenceSchema.shape.files.element.shape.identity,
+        ...FileEvidenceItemBaseFields,
         properties: z.json(),
         journalDigest: Hash,
         subtitles: z.array(NativeSubtitleEvidenceSchema).max(100),

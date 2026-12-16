@@ -10,6 +10,7 @@ import {
   HandoffSubtitleSchema,
   HandoffSubtitleEvidenceSchema,
 } from "./subtitle-handoff.ts";
+import { createFileIdentitySchema } from "./native-subtitles.ts";
 import {
   SubtitlePolicyResolutionSchema,
   HandoffSubtitlePolicySchema,
@@ -141,35 +142,26 @@ export const HandoffNetworkEvidenceSchema = z.strictObject({
     )
     .max(100),
 });
-export const HandoffFileEvidenceSchema = z.strictObject({
+export const FileEvidenceEnvelopeFields = {
   schemaVersion: z.literal(1),
   planId: z.uuid(),
   recoveryEpoch: z.int().nonnegative(),
   workerPodUid: z.string().min(1),
   capturedAt: z.iso.datetime(),
+};
+export const FileEvidenceItemBaseFields = {
+  assetId: z.uuid(),
+  canonicalPath: z.string().min(1),
+  checksum: EvidenceHashSchema,
+  sizeBytes: z.string().regex(/^\d+$/u),
+  identity: createFileIdentitySchema(256),
+};
+export const HandoffFileEvidenceSchema = z.strictObject({
+  ...FileEvidenceEnvelopeFields,
   files: z
     .array(
       z.strictObject({
-        assetId: z.uuid(),
-        canonicalPath: z.string().min(1),
-        checksum: EvidenceHashSchema,
-        sizeBytes: z.string().regex(/^\d+$/u),
-        identity: z.strictObject({
-          device: z.string().regex(/^\d+$/u),
-          inode: z.string().regex(/^\d+$/u),
-          mtimeNs: z.string().regex(/^-?\d+$/u),
-          ctimeNs: z.string().regex(/^-?\d+$/u),
-          ancestors: z
-            .array(
-              z.strictObject({
-                path: z.string().min(1).max(4096),
-                device: z.string().regex(/^\d+$/u),
-                inode: z.string().regex(/^\d+$/u),
-              }),
-            )
-            .min(1)
-            .max(256),
-        }),
+        ...FileEvidenceItemBaseFields,
         properties: PublicReleaseAttributesSchema.extend({
           id: z.string(),
           providerId: z.string(),

@@ -21,7 +21,10 @@ import { readCurrentPlexBindings, readPlexPhysicalGroup } from "./read.ts";
 import { parsePlexRecord, readPlexPointers } from "./records.ts";
 import { bindPlexTransactionDeadline } from "./freshness.ts";
 import { PlexBindingProtection } from "./errors.ts";
-import { retireQuarantinedPlexBindings } from "./quarantine-invalidation.ts";
+import {
+  assertQuarantinedPlexGroups,
+  retireQuarantinedPlexBindings,
+} from "./quarantine-invalidation.ts";
 
 export type PlexQuarantineCommitExpected = {
   commandHash: string;
@@ -191,16 +194,7 @@ export async function recordCommittedPlexQuarantine(
     committedAt: new Date(committedAt).toISOString(),
   });
   assertQuarantineOperation(operation, receipt);
-  for (const group of receipt.groups) {
-    const current = await readPlexPhysicalGroup(tx, group.assetId);
-    freshness.assertActive();
-    if (
-      current.asset.state !== "quarantined" ||
-      identityHash(current.group) !==
-        identityHash({ ...group, assetVersion: group.assetVersion + 1 })
-    )
-      throw new PlexBindingProtection("ownership_changed");
-  }
+  await assertQuarantinedPlexGroups(tx, receipt.groups, freshness);
   await bindPlexTransactionDeadline(tx, freshness);
   const written =
     await tx.$executeRaw`UPDATE "Operation" SET result=COALESCE(result,'{}'::jsonb) || jsonb_build_object('quarantinePlexReceipt',${JSON.stringify(receipt)}::jsonb)

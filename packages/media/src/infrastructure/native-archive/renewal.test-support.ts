@@ -6,8 +6,32 @@ import {
   observeArchiveCleanup,
 } from "#automation/native-archive/fixtures/observe.ts";
 import { CleanupNativeArchiveInputSchema } from "#shared/native-recovery/archive.ts";
+import type { MediaActor } from "#application/auth.ts";
+import type { PrismaNativeArchive } from "./service.ts";
 import type { archivePublicationTransitionFixture } from "./publication-transition.test-support.ts";
 import { queueNativeArchiveCleanup } from "./continuation.ts";
+
+export async function approveNativeArchivePlan(
+  service: PrismaNativeArchive,
+  actor: MediaActor,
+  plan: {
+    id: string;
+    version: number;
+    planHash: string | null;
+    recoveryEpoch: number;
+    runtimeVersion: number;
+  },
+) {
+  return service.apply(actor, crypto.randomUUID(), plan.id, {
+    expectedVersion: plan.version,
+    planHash: z.string().parse(plan.planHash),
+    recoveryEpoch: plan.recoveryEpoch,
+    runtimeVersion: plan.runtimeVersion,
+    acknowledgePhysicalOwnershipOnly: true,
+    acknowledgeRecoveryHolds: true,
+    acknowledgeSubtitlePolicies: true,
+  });
+}
 
 export type ArchiveTransitionFixture = Awaited<
   ReturnType<typeof archivePublicationTransitionFixture>
@@ -49,19 +73,10 @@ export async function approveArchiveRenewal(
   const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
     where: { id: prepared.input.planId },
   });
-  const approval = await f.service.apply(
+  const approval = await approveNativeArchivePlan(
+    f.service,
     f.prior.actor,
-    crypto.randomUUID(),
-    plan.id,
-    {
-      expectedVersion: plan.version,
-      planHash: z.string().parse(plan.planHash),
-      recoveryEpoch: plan.recoveryEpoch,
-      runtimeVersion: plan.runtimeVersion,
-      acknowledgePhysicalOwnershipOnly: true,
-      acknowledgeRecoveryHolds: true,
-      acknowledgeSubtitlePolicies: true,
-    },
+    plan,
   );
   const input = {
     planId: plan.id,

@@ -4,10 +4,13 @@ import {
   runtimeAuthority,
   recordsAuthorized,
 } from "#infrastructure/handoff/authority.ts";
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
 import { assertNativeExclusion } from "#infrastructure/native-recovery/guards.ts";
 import { NativeCompensationProtection } from "#infrastructure/native-compensation/protection.ts";
+import {
+  assertCompensationPositiveIntentAndNoHolds,
+  assertCompensationStorageRootsFresh,
+} from "#infrastructure/native-compensation/publication/current.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
@@ -42,40 +45,11 @@ export async function assertSeriesPackNativePublicationCurrentV1(
     );
   await assertNativeExclusion(tx);
   await assertNoSubtitleReplacement(tx, row.assetIds);
-  const intents = await tx.mediaIntent.findMany({
-    where: { edition: "default", mediaId: { in: row.mediaIds } },
-    orderBy: { mediaId: "asc" },
-  });
-  const claims = await tx.mediaRequest.findMany({
-    where: { ...effectiveRequestWhere, mediaId: { in: row.mediaIds } },
-    select: { mediaId: true },
-  });
-  if (
-    intents.length !== row.mediaIds.length ||
-    intents.some(
-      (item) =>
-        item.automationEpoch !== row.recoveryEpoch ||
-        !item.desiredPresence ||
-        !item.monitoring ||
-        item.intentionallyRemovedAt !== null,
-    ) ||
-    row.mediaIds.some((id) => !claims.some((claim) => claim.mediaId === id))
-  )
-    throw new NativeCompensationProtection(
-      "compensation_all_leaves_need_current_positive_intent",
-    );
-  if (
-    await tx.recoveryHold.count({
-      where: {
-        edition: "default",
-        mediaId: { in: row.mediaIds },
-        releasedAt: null,
-      },
-    })
-  )
-    throw new NativeCompensationProtection(
-      "compensation_household_reconciliation_required",
-    );
+  const intents = await assertCompensationPositiveIntentAndNoHolds(
+    tx,
+    row.mediaIds,
+    row.recoveryEpoch,
+  );
   await tx.$queryRaw`SELECT media_series_pack_native_current_bindings_v1(${z.json().parse(completion)}::jsonb)::text`;
   const assets = completion.predecessorBindings.map(({ after }) => after.id);
   if (
@@ -88,32 +62,16 @@ export async function assertSeriesPackNativePublicationCurrentV1(
     throw new NativeCompensationProtection(
       "compensation_publication_record_authority_changed",
     );
-  const roots = await tx.mediaStorageAuthority.findMany({
-    where: {
-      rootPath: {
-        in: descriptor.scope.storageRoots.map((root) => root.rootPath),
-      },
-    },
-  });
-  const now = Date.now();
-  if (
-    roots.length !== descriptor.scope.storageRoots.length ||
-    roots.some(
-      (root) =>
-        root.revokedAt !== null ||
-        root.recoveryEpoch !== row.recoveryEpoch ||
-        root.observedAt.getTime() > now ||
-        root.expiresAt.getTime() <= now ||
-        root.expiresAt.getTime() - root.observedAt.getTime() > 120_000,
-    ) ||
-    lease.revokedAt !== null ||
-    lease.recoveryEpoch !== row.recoveryEpoch ||
-    lease.observedAt.getTime() > now ||
-    lease.expiresAt.getTime() <= now
-  )
-    throw new NativeCompensationProtection(
-      "compensation_publication_storage_changed",
-    );
+  const roots = await assertCompensationStorageRootsFresh(
+    tx,
+    descriptor.scope.storageRoots,
+    row.recoveryEpoch,
+    (now) =>
+      lease.revokedAt !== null ||
+      lease.recoveryEpoch !== row.recoveryEpoch ||
+      lease.observedAt.getTime() > now ||
+      lease.expiresAt.getTime() <= now,
+  );
   const freshness = plexBindingFreshness({
     observed: timing.observed,
     expiresAtMs: Math.min(

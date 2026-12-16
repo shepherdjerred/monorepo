@@ -54,19 +54,10 @@ export async function commitVerifiedPlexBindings(
     compensationPhase,
   });
   assertVerifiedCoverage(expected, observation);
-  const rows = observation.associations.map((association) => ({
-    id: crypto.randomUUID(),
-    mediaId: association.scope.mediaId,
-    edition: association.scope.edition,
-    assetId: association.group.assetId,
-    serverMachineId: association.access.serverMachineId,
-    associationHash: identityHash(association),
-    evidence: z.record(z.string(), z.json()).parse(association),
-  }));
-  await tx.plexAssociationEvidence.createMany({
-    data: rows,
-    skipDuplicates: true,
-  });
+  const rows = await insertPlexAssociationEvidence(
+    tx,
+    observation.associations,
+  );
   freshness.assertActive();
   const stored = await tx.plexAssociationEvidence.findMany({
     where: {
@@ -190,6 +181,30 @@ function assertVerifiedCoverage(
     )
       throw new Error("Plex verification differs from captured authority");
   }
+}
+
+export async function insertPlexAssociationEvidence(
+  tx: Prisma.TransactionClient,
+  associations: readonly {
+    scope: { mediaId: string; edition: string };
+    group: { assetId: string };
+    access: { serverMachineId: string };
+  }[],
+) {
+  const rows = associations.map((association) => ({
+    id: crypto.randomUUID(),
+    mediaId: association.scope.mediaId,
+    edition: association.scope.edition,
+    assetId: association.group.assetId,
+    serverMachineId: association.access.serverMachineId,
+    associationHash: identityHash(association),
+    evidence: z.record(z.string(), z.json()).parse(association),
+  }));
+  await tx.plexAssociationEvidence.createMany({
+    data: rows,
+    skipDuplicates: true,
+  });
+  return rows;
 }
 
 export async function writePlexBindingPointers(

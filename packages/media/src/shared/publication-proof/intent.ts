@@ -31,6 +31,21 @@ export const PublicationSubtitleHistorySchema =
     videoChecksum: Hash.nullable(),
     videoVersion: z.int().nonnegative().nullable(),
   });
+export const PublicationAssetLifecycleFields = {
+  supersededByAssetId: z.uuid().nullable(),
+  plexPublishedAt: z.iso.datetime().nullable(),
+  rollbackExpiresAt: z.iso.datetime().nullable(),
+  coverage: z
+    .array(
+      z.strictObject({
+        mediaId: z.uuid(),
+        edition: z.literal("default"),
+        current: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(100),
+};
 export const PublicationAssetSnapshotSchema = z
   .strictObject({
     id: z.uuid(),
@@ -45,19 +60,7 @@ export const PublicationAssetSnapshotSchema = z
     checksum: Hash,
     sizeBytes: z.string().regex(/^\d+$/u),
     properties: z.json(),
-    supersededByAssetId: z.uuid().nullable(),
-    plexPublishedAt: z.iso.datetime().nullable(),
-    rollbackExpiresAt: z.iso.datetime().nullable(),
-    coverage: z
-      .array(
-        z.strictObject({
-          mediaId: z.uuid(),
-          edition: z.literal("default"),
-          current: z.boolean(),
-        }),
-      )
-      .min(1)
-      .max(100),
+    ...PublicationAssetLifecycleFields,
     subtitles: z.array(PublicationSubtitleSnapshotSchema),
     subtitleHistory: z.array(PublicationSubtitleHistorySchema),
   })
@@ -96,6 +99,30 @@ export const PublicationEntryIntentSchema = z.strictObject({
   journals: z.array(PublicationJournalSchema),
   subtitleEvidence: PublicationSubtitleEvidenceSchema.optional(),
 });
+export function hasCompleteDisjointPublicationCoverage(intent: {
+  mediaIds: readonly string[];
+  entries: readonly { entry: { mediaIds: readonly string[] } }[];
+}) {
+  const ids = intent.entries.flatMap(({ entry }) => entry.mediaIds);
+  return (
+    new Set(ids).size === ids.length &&
+    new Set(intent.mediaIds).size === intent.mediaIds.length &&
+    ids.length === intent.mediaIds.length &&
+    ids.every((id) => intent.mediaIds.includes(id))
+  );
+}
+
+export function hasUniquePublicationEntries(intent: {
+  entries: readonly { entry: { operationId: string; assetId: string } }[];
+}) {
+  return (
+    new Set(intent.entries.map(({ entry }) => entry.operationId)).size ===
+      intent.entries.length &&
+    new Set(intent.entries.map(({ entry }) => entry.assetId)).size ===
+      intent.entries.length
+  );
+}
+
 export const PublicationIntentSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -109,23 +136,12 @@ export const PublicationIntentSchema = z
     entries: z.array(PublicationEntryIntentSchema).min(1).max(100),
   })
   .superRefine((intent, ctx) => {
-    const ids = intent.entries.flatMap(({ entry }) => entry.mediaIds);
-    if (
-      new Set(ids).size !== ids.length ||
-      new Set(intent.mediaIds).size !== intent.mediaIds.length ||
-      ids.length !== intent.mediaIds.length ||
-      ids.some((id) => !intent.mediaIds.includes(id))
-    )
+    if (!hasCompleteDisjointPublicationCoverage(intent))
       ctx.addIssue({
         code: "custom",
         message: "Publication requires complete disjoint attempt coverage",
       });
-    if (
-      new Set(intent.entries.map(({ entry }) => entry.operationId)).size !==
-        intent.entries.length ||
-      new Set(intent.entries.map(({ entry }) => entry.assetId)).size !==
-        intent.entries.length
-    )
+    if (!hasUniquePublicationEntries(intent))
       ctx.addIssue({
         code: "custom",
         message: "Publication entries require unique operation and asset IDs",

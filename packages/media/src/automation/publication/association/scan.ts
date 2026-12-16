@@ -1,5 +1,6 @@
-import type { PlexItem } from "#integrations/plex.ts";
+import type { PlexClient, PlexItem } from "#integrations/plex.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
+import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import {
   associationHash,
   compare,
@@ -8,8 +9,38 @@ import {
   projectMovieEditionItem,
 } from "./projection.ts";
 import { plexRead } from "./io.ts";
-import type { AssociationContext, VideoSection } from "./types.ts";
-import type { ServingScope } from "./scope.ts";
+import type {
+  AssociationContext,
+  AssociationExecution,
+  ServingVerificationInput,
+  VideoSection,
+} from "./types.ts";
+import { servingScope, type ServingScope } from "./scope.ts";
+
+export async function beginServingVerification(
+  context: { plex: PlexClient },
+  input: ServingVerificationInput,
+  execution: AssociationExecution,
+  allowMovieV2 = false,
+) {
+  const scope = servingScope(input, allowMovieV2);
+  const freshness = plexBindingFreshness({
+    observed: input.observed,
+    expiresAtMs: input.expiresAtMs,
+    guards: [
+      execution,
+      {
+        assertActive: () => {
+          execution.signal.throwIfAborted();
+        },
+      },
+      ...input.guards,
+    ],
+  });
+  const current = { ...context, execution, freshness };
+  const sections = await readSections(current, scope);
+  return { scope, freshness, current, sections };
+}
 
 export async function readSections(
   context: AssociationContext,

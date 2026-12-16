@@ -87,19 +87,11 @@ export function createNativeArchiveNetworkActivities(
         return { status: "ready" };
       } catch (error) {
         assertArchiveActive(execution);
-        const reason = protectionReason(error);
+        const reason = archiveProtectionReason(error);
         if (reason === null) throw error;
         await archiveAwait(
           execution,
-          context.db.nativeArchiveCleanupContinuation.updateMany({
-            where: {
-              id: input.continuationId,
-              coordinatorOperationId: input.operationId,
-              recoveryEpoch: input.recoveryEpoch,
-              state: { in: ["pending", "cleaning", "protected"] },
-            },
-            data: { state: "protected", version: { increment: 1 } },
-          }),
+          markNativeArchiveContinuationProtected(context.db, input),
         );
         return { status: "protected", reason };
       }
@@ -107,7 +99,26 @@ export function createNativeArchiveNetworkActivities(
   };
 }
 
-function protectionReason(error: unknown) {
+export function markNativeArchiveContinuationProtected(
+  db: NativeArchiveObserverContext["db"],
+  input: {
+    continuationId: string;
+    operationId: string;
+    recoveryEpoch: number;
+  },
+) {
+  return db.nativeArchiveCleanupContinuation.updateMany({
+    where: {
+      id: input.continuationId,
+      coordinatorOperationId: input.operationId,
+      recoveryEpoch: input.recoveryEpoch,
+      state: { in: ["pending", "cleaning", "protected"] },
+    },
+    data: { state: "protected", version: { increment: 1 } },
+  });
+}
+
+export function archiveProtectionReason(error: unknown) {
   if (error instanceof NativeArchiveProtection) return error.reason;
   if (error instanceof PendingLegacyClaimsError)
     return "archive_legacy_claims_unresolved";

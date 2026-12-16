@@ -220,6 +220,33 @@ async function retainHouseholdHold(
     });
 }
 
+export async function updateAdoptedMediaItemPlex(
+  tx: Prisma.TransactionClient,
+  mediaId: string,
+  plex: { ratingKey: string; sectionId: string } | undefined,
+) {
+  const item = await tx.mediaItem.findUniqueOrThrow({
+    where: { id: mediaId },
+  });
+  const externalIds = z.record(z.string(), z.json()).parse(item.externalIds);
+  await tx.mediaItem.update({
+    where: { id: mediaId },
+    data: {
+      version: { increment: 1 },
+      ...(plex === undefined
+        ? {}
+        : {
+            availability: "available",
+            externalIds: {
+              ...externalIds,
+              plexRatingKey: plex.ratingKey,
+              plexSectionId: plex.sectionId,
+            },
+          }),
+    },
+  });
+}
+
 async function updateCanonicalMedia(
   tx: Prisma.TransactionClient,
   input: Parameters<typeof adoptLibraryTargets>[1],
@@ -229,26 +256,7 @@ async function updateCanonicalMedia(
     const first = network.plex.find(
       (item) => item.mediaId === selected.mediaId && item.edition === "default",
     );
-    const item = await tx.mediaItem.findUniqueOrThrow({
-      where: { id: selected.mediaId },
-    });
-    const externalIds = z.record(z.string(), z.json()).parse(item.externalIds);
-    await tx.mediaItem.update({
-      where: { id: selected.mediaId },
-      data: {
-        version: { increment: 1 },
-        ...(first === undefined
-          ? {}
-          : {
-              availability: "available",
-              externalIds: {
-                ...externalIds,
-                plexRatingKey: first.ratingKey,
-                plexSectionId: first.sectionId,
-              },
-            }),
-      },
-    });
+    await updateAdoptedMediaItemPlex(tx, selected.mediaId, first);
     if (first !== undefined)
       await mirrorDefaultAvailability(tx, [selected.mediaId], "available");
   }

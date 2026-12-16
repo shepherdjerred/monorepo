@@ -16,7 +16,10 @@ import type {
 } from "#shared/plex-binding/activities.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { replacePlexClaims } from "#infrastructure/plex-binding/claims.ts";
-import { writePlexBindingPointers } from "#infrastructure/plex-binding/commit.ts";
+import {
+  insertPlexAssociationEvidence,
+  writePlexBindingPointers,
+} from "#infrastructure/plex-binding/commit.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -81,18 +84,7 @@ export async function commitLibraryPlexBinding(
     input.observation,
     freshness.expiresAtMs,
   );
-  const rows = associations.map((association) => ({
-    id: crypto.randomUUID(),
-    ...association.scope,
-    assetId: association.group.assetId,
-    serverMachineId: association.access.serverMachineId,
-    associationHash: identityHash(association),
-    evidence: z.record(z.string(), z.json()).parse(association),
-  }));
-  await tx.plexAssociationEvidence.createMany({
-    data: rows,
-    skipDuplicates: true,
-  });
+  const rows = await insertPlexAssociationEvidence(tx, associations);
   const stored = await tx.plexAssociationEvidence.findMany({
     where: {
       OR: rows.map(({ mediaId, edition, associationHash }) => ({

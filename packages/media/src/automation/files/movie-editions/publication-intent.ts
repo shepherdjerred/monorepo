@@ -1,9 +1,7 @@
-import path from "node:path";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
-import { assertInitialParticipants } from "#automation/publication-proof/intent.ts";
-import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
+import { captureInitialPublicationJournal } from "#automation/publication-proof/intent.ts";
 import { publicationSubtitleEvidence } from "#automation/publication-proof/subtitle-lineage.ts";
 import { snapshotMoviePublicationAssetV2 } from "#infrastructure/movie-editions/publication/snapshot.ts";
 import { findMoviePublicationReferenceV2 } from "#infrastructure/movie-editions/publication/store.ts";
@@ -15,8 +13,6 @@ import {
   nativeJson,
 } from "#infrastructure/native-recovery/snapshots.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
-import { durablePublicationJournal } from "#filesystem/publication-proof/journal.ts";
-import { safePath, exists } from "#filesystem/operations-io.ts";
 import { holdCapturedMovieRollbackPredecessorV1 } from "#infrastructure/movie-editions/publication/held-rollback-predecessor.ts";
 
 const hash = (value: unknown) => snapshotHash(nativeJson(value));
@@ -59,27 +55,10 @@ export async function captureMoviePublicationV2(
         );
   if (predecessor !== null && originalGrant === null)
     throw new FileGuardError("movie_publication_predecessor_unproven");
-  const participants = await observePublicationParticipants(context, entry);
-  assertInitialParticipants(entry, participants);
-  const roots = context.roots.movies;
-  for (const id of [
-    `recover-${entry.assetId}`,
-    ...entry.previousSidecars.map((item) => item.operationId),
-  ])
-    if (
-      await exists(await safePath(roots.control, `journal/${id}.json`, false))
-    )
-      throw new FileGuardError("publication_effect_without_intent");
-  const journal = await durablePublicationJournal(roots, {
-    version: 1,
-    operationId: entry.operationId,
-    kind: "import",
-    source: path.join(roots.downloads, entry.downloadPath),
-    target: path.join(roots.library, entry.libraryPath),
-    sha256: entry.checksum,
-    previousSha256: entry.previousChecksum,
-    phase: "staged",
-  });
+  const { participants, journal } = await captureInitialPublicationJournal(
+    context,
+    entry,
+  );
   const prepared =
     predecessor === null
       ? undefined

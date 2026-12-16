@@ -11,6 +11,66 @@ import { readMovieCaptionNoticeSource } from "./source.ts";
 import { queueMovieNoticesV4 } from "./queue.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 
+type MovieCaptionWork = Awaited<ReturnType<typeof currentMovieSubtitleWorkV4>>;
+type MovieCaptionNoticeDraft = Parameters<
+  typeof queueMovieNoticesV4
+>[1]["draft"];
+type MovieCaptionProof = {
+  publicationHash: string;
+  group: { assetId: string; assetVersion: number; checksum: string };
+};
+
+export async function queueBoundMovieCaptionNoticeV4(
+  tx: Prisma.TransactionClient,
+  input: {
+    scope: MovieEditionScope;
+    assetId: string;
+    epoch: number;
+    access: MovieChoiceAccess;
+    work: MovieCaptionWork;
+    loadProof: (
+      binding: Extract<
+        Awaited<ReturnType<typeof readCurrentPlexBinding>>,
+        { status: "current" }
+      >,
+    ) => Promise<{
+      proof: MovieCaptionProof;
+      draft: Extract<
+        MovieCaptionNoticeDraft,
+        { kind: "movie_subtitles" | "movie_subtitle_replacement" }
+      >;
+    }>;
+    mismatchMessage: string;
+  },
+  budget: PublicationAuthorityReadBudget,
+) {
+  budget.consume(2);
+  const binding = await readCurrentPlexBinding(tx, {
+    scope: { mediaId: input.scope.mediaId, edition: input.scope.edition },
+    assetId: input.assetId,
+    access: {
+      serverMachineId: input.access.serverMachineId,
+      sectionId: input.access.movieSectionId,
+      sectionType: "movie",
+    },
+  });
+  if (binding.status !== "current")
+    return { queued: 0, guards: [input.work.freshness] };
+  const { proof, draft } = await input.loadProof(binding);
+  if (identityHash(binding.association.group) !== identityHash(proof.group))
+    throw new Error(input.mismatchMessage);
+  const notices = await queueMovieNoticesV4(
+    tx,
+    { access: input.access, draft },
+    budget,
+  );
+  input.work.freshness.assertActive();
+  return {
+    queued: notices.queued,
+    guards: [...notices.guards, input.work.freshness],
+  };
+}
+
 /** Called at caption installation and serving publication, in the same exact-scope transaction. */
 export async function queueReadyMovieCaptionNoticesV4(
   tx: Prisma.TransactionClient,
@@ -53,18 +113,6 @@ export async function queueReadyMovieCaptionNoticesV4(
     return true;
   });
   if (selected === undefined) return { queued: 0, guards: [work.freshness] };
-  budget.consume(2);
-  const binding = await readCurrentPlexBinding(tx, {
-    scope: { mediaId: input.scope.mediaId, edition: input.scope.edition },
-    assetId: input.assetId,
-    access: {
-      serverMachineId: input.access.serverMachineId,
-      sectionId: input.access.movieSectionId,
-      sectionType: "movie",
-    },
-  });
-  if (binding.status !== "current")
-    return { queued: 0, guards: [work.freshness] };
   const parsed = evidence.parse(selected.matchingEvidence);
   const source = {
     schemaVersion: 4 as const,
@@ -73,33 +121,33 @@ export async function queueReadyMovieCaptionNoticesV4(
     subtitleId: selected.id,
     operationId: parsed.movieInstallationV4.operationId,
   };
-  const proof = await readMovieCaptionNoticeSource(tx, source, budget);
-  if (identityHash(binding.association.group) !== identityHash(proof.group))
-    throw new Error("Movie caption notice lost its original physical owner");
-  const notices = await queueMovieNoticesV4(
+  return await queueBoundMovieCaptionNoticeV4(
     tx,
     {
-      access: input.access,
-      draft: {
-        schemaVersion: 4,
-        kind: "movie_subtitles",
-        eventKind: "subtitles_ready",
-        source,
-        captionHash: proof.publicationHash,
-        targetAuthority: work.authority,
-        recoveryEpoch: input.epoch,
-        asset: {
-          id: proof.group.assetId,
-          version: proof.group.assetVersion,
-          checksum: proof.group.checksum,
-        },
+      ...input,
+      work,
+      mismatchMessage: "Movie caption notice lost its original physical owner",
+      loadProof: async () => {
+        const proof = await readMovieCaptionNoticeSource(tx, source, budget);
+        return {
+          proof,
+          draft: {
+            schemaVersion: 4,
+            kind: "movie_subtitles",
+            eventKind: "subtitles_ready",
+            source,
+            captionHash: proof.publicationHash,
+            targetAuthority: work.authority,
+            recoveryEpoch: input.epoch,
+            asset: {
+              id: proof.group.assetId,
+              version: proof.group.assetVersion,
+              checksum: proof.group.checksum,
+            },
+          },
+        };
       },
     },
     budget,
   );
-  work.freshness.assertActive();
-  return {
-    queued: notices.queued,
-    guards: [...notices.guards, work.freshness],
-  };
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MovieEditionScopeSchema, MovieEditionHashSchema } from "./registry.ts";
+import { MovieNoticeSubjectFieldsV4 } from "./notifications-v4.ts";
 
 export const MovieRemovalCompletionV4Schema = z.strictObject({
   schemaVersion: z.literal(4),
@@ -20,18 +21,7 @@ export const MovieRemovalNoticeV4Schema = z
     eventKind: z.enum(["files_quarantined", "files_purged"]),
     source: MovieRemovalCompletionV4Schema,
     sourceHash: MovieEditionHashSchema,
-    generation: z.int().nonnegative(),
-    recoveryEpoch: z.int().nonnegative(),
-    request: z.strictObject({
-      id: z.uuid(),
-      choiceId: z.uuid(),
-      choiceRevision: z.int().positive(),
-    }),
-    asset: z.strictObject({
-      id: z.uuid(),
-      version: z.int().nonnegative(),
-      checksum: MovieEditionHashSchema,
-    }),
+    ...MovieNoticeSubjectFieldsV4,
   })
   .refine(
     (value) =>

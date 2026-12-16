@@ -36,6 +36,8 @@ import { recoveryAuthority } from "./authority.ts";
 import {
   assertRecoveryRespondent,
   currentRecoveryOwner as currentOwner,
+  recordRecoveryReviewResponse,
+  refreshStaleManagedIdentities,
 } from "./permissions.ts";
 import { claimAccounting } from "./legacy-claims/accounting.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
@@ -193,26 +195,15 @@ export class PrismaRecovery extends MediaCommandBase {
     const invocation = seriesPackNativeCommandInvocationV1();
     const input = PrepareRecoverySchema.parse(raw);
     await currentOwner(this.db, actor);
-    if (this.refreshManaged !== undefined) {
-      const stale = await this.db.plexIdentityMapping.findMany({
-        where: {
-          kind: "managed",
-          OR: [
-            { verifiedAt: null },
-            { verifiedAt: { lt: new Date(Date.now() - 300_000) } },
-            { verifiedAt: { gt: new Date() } },
-          ],
-        },
-        select: { userId: true },
-        take: 101,
-      });
-      if (stale.length > 100)
-        throw recoveryConflict(
+    await refreshStaleManagedIdentities(
+      this.db,
+      actor,
+      this.refreshManaged,
+      () =>
+        recoveryConflict(
           "Household access refresh exceeds the bounded review size",
-        );
-      for (const subject of stale)
-        await this.refreshManaged(actor, subject.userId);
-    }
+        ),
+    );
     return this.command(
       actor,
       key,
@@ -310,33 +301,23 @@ export class PrismaRecovery extends MediaCommandBase {
           throw recoveryConflict(
             "Your immutable response already exists; prepare a new review to change it",
           );
-        await db.recoveryResponse.create({
-          data: {
-            reviewId: id,
-            userId: subjectUserId,
-            actorId: actor.id,
-            response: z.record(z.string(), z.json()).parse(
-              isRecoveryScopeV2(scope)
-                ? {
-                    ...input,
-                    schemaVersion: 2,
-                    subjectUserId,
-                    claimAcknowledgements: expectedClaims,
-                    authority,
-                  }
-                : input,
-            ),
-          },
+        return recordRecoveryReviewResponse(db, {
+          reviewId: id,
+          reviewVersion: review.version,
+          subjectUserId,
+          actorId: actor.id,
+          response: z.record(z.string(), z.json()).parse(
+            isRecoveryScopeV2(scope)
+              ? {
+                  ...input,
+                  schemaVersion: 2,
+                  subjectUserId,
+                  claimAcknowledgements: expectedClaims,
+                  authority,
+                }
+              : input,
+          ),
         });
-        await db.recoveryReview.update({
-          where: { id },
-          data: { version: { increment: 1 } },
-        });
-        return {
-          recoveryReviewId: id,
-          status: "completed",
-          version: review.version + 1,
-        };
       },
     );
   }

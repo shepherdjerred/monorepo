@@ -1,10 +1,7 @@
-import { Prisma } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import type { MovieRollbackIntentV1 } from "#shared/movie-editions/rollback/physical.ts";
-import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
-import { assertNoMediaSubtitleReplacement } from "#automation/files/guards.ts";
-import { assertMovieLegacyClaimsResolvedV3 } from "#infrastructure/recovery/legacy-claims/movie/protection.ts";
 import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
 import {
   plexBindingFreshness,
@@ -12,7 +9,10 @@ import {
 } from "#infrastructure/plex-binding/freshness.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { captureRequestedMovieRollbackOwnerV1 } from "./manual-context.ts";
+import {
+  captureRequestedMovieRollbackOwnerV1,
+  lockRequestedMovieRollbackAssets,
+} from "./manual-context.ts";
 import type { readRequestedMovieRollbackCommandV1 } from "./manual-command-records.ts";
 import { readRequestedMovieRollbackPlaybackV1 } from "#infrastructure/movie-editions/rollback/playback-records.ts";
 import { assertMovieRollbackPendingWorkV1 } from "#infrastructure/movie-editions/rollback/pending.ts";
@@ -42,36 +42,19 @@ export async function captureRequestedMovieRollbackFilesAuthorityV1(
     expected: command.expected,
     phase: intent === undefined ? "admission" : "physical",
   });
-  const ids = [
-    command.expected.predecessor.id,
-    command.expected.successor.id,
-  ].sort();
-  await tx.$queryRaw(
-    Prisma.sql`SELECT a.id FROM "LibraryAsset" a WHERE a.id IN (${Prisma.join(ids)}) ORDER BY a.id FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT c."assetId" FROM "AssetCoverage" c WHERE c."assetId" IN (${Prisma.join(ids)}) ORDER BY c."assetId",c."mediaId",c.edition FOR UPDATE`,
-  );
-  await tx.$queryRaw(
-    Prisma.sql`SELECT s.id FROM "SubtitleAsset" s WHERE s."assetId" IN (${Prisma.join(ids)}) ORDER BY s.id FOR UPDATE`,
-  );
-  await assertPublicationUnfenced(tx, [command.source.scope.mediaId], ids);
-  await assertNoMediaSubtitleReplacement(tx, [command.source.scope.mediaId]);
-  await assertMovieLegacyClaimsResolvedV3(
+  const ids = await lockRequestedMovieRollbackAssets(
     tx,
-    { scope: command.source.scope, epoch: command.expected.recoveryEpoch },
+    {
+      assetIds: [
+        command.expected.predecessor.id,
+        command.expected.successor.id,
+      ],
+      scope: command.source.scope,
+      recoveryEpoch: command.expected.recoveryEpoch,
+    },
     invocation.budget,
+    () => new FileGuardError("movie_rollback_dependencies_active"),
   );
-  if (
-    await tx.recoveryHold.count({
-      where: {
-        mediaId: command.source.scope.mediaId,
-        edition: command.source.scope.edition,
-        releasedAt: null,
-      },
-    })
-  )
-    throw new FileGuardError("movie_rollback_dependencies_active");
   await assertMovieRollbackPendingWorkV1(
     tx,
     {

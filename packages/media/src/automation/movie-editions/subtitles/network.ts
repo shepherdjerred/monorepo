@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import {
@@ -59,6 +60,41 @@ const obsolete = (): Result => ({
   reason: "subtitle_target_changed",
 });
 
+async function lockMovieSubtitleWork(
+  tx: Prisma.TransactionClient,
+  context: MediaAutomationContext,
+  options: {
+    input: MovieSubtitleOperationV4;
+    access: ReturnType<typeof requireMovieChoiceAccess>;
+    budget: PublicationAuthorityReadBudget;
+    requireAcquisitionGate?: boolean;
+  },
+) {
+  const { input, access, budget } = options;
+  await lockMovieCommand(tx, input.scope);
+  await assertNoPublicationCompensationFence(tx, {
+    mediaIds: [input.scope.mediaId],
+  });
+  if (
+    !(await lockRuntimeAuthority(tx, input.recoveryEpoch)) ||
+    (options.requireAcquisitionGate === true &&
+      !(await context.gates.acquisition()))
+  )
+    return null;
+  await lockSubtitlePolicies(tx);
+  await assertMovieSubtitleOperationV4(tx, input);
+  return await currentMovieSubtitleWorkV4(
+    tx,
+    {
+      scope: input.scope,
+      assetId: input.assetId,
+      epoch: input.recoveryEpoch,
+      access,
+    },
+    budget,
+  );
+}
+
 async function authorizedWork(
   context: MediaAutomationContext,
   input: MovieSubtitleOperationV4,
@@ -68,24 +104,13 @@ async function authorizedWork(
     (await networkMovieAccess(context, [input.scope.mediaId])) ?? {},
   );
   return context.db.$transaction(async (tx) => {
-    await lockMovieCommand(tx, input.scope);
-    await assertNoPublicationCompensationFence(tx, {
-      mediaIds: [input.scope.mediaId],
-    });
-    if (!(await lockRuntimeAuthority(tx, input.recoveryEpoch))) return null;
-    await lockSubtitlePolicies(tx);
-    await assertMovieSubtitleOperationV4(tx, input);
-    const work = await currentMovieSubtitleWorkV4(
-      tx,
-      {
-        scope: input.scope,
-        assetId: input.assetId,
-        epoch: input.recoveryEpoch,
-        access,
-      },
+    const work = await lockMovieSubtitleWork(tx, context, {
+      input,
+      access,
       budget,
-    );
+    });
     if (
+      work === null ||
       !subtitleCandidateWorkCurrentV1(
         work,
         movieSubtitleTargetV4(input),
@@ -131,27 +156,13 @@ async function persist(
     (await networkMovieAccess(context, [input.scope.mediaId])) ?? {},
   );
   return context.db.$transaction(async (tx) => {
-    await lockMovieCommand(tx, input.scope);
-    await assertNoPublicationCompensationFence(tx, {
-      mediaIds: [input.scope.mediaId],
-    });
-    if (
-      !(await lockRuntimeAuthority(tx, input.recoveryEpoch)) ||
-      !(await context.gates.acquisition())
-    )
-      return obsolete();
-    await lockSubtitlePolicies(tx);
-    await assertMovieSubtitleOperationV4(tx, input);
-    const work = await currentMovieSubtitleWorkV4(
-      tx,
-      {
-        scope: input.scope,
-        assetId: input.assetId,
-        epoch: input.recoveryEpoch,
-        access,
-      },
+    const work = await lockMovieSubtitleWork(tx, context, {
+      input,
+      access,
       budget,
-    );
+      requireAcquisitionGate: true,
+    });
+    if (work === null) return obsolete();
     originalFreshness.assertActive();
     if (
       !subtitleCandidateWorkCurrentV1(

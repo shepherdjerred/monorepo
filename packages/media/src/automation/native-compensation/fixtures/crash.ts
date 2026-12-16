@@ -1,39 +1,33 @@
 import path from "node:path";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { z } from "zod";
 import { createDatabase } from "#infrastructure/database.ts";
 import { requireStorageAuthority } from "#infrastructure/handoff/storage.ts";
-import { requirePlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
-import { textDigest } from "#automation/plex-exclusion/evidence.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
 import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { createNativeCompensationFileActivities } from "#automation/native-compensation/activities.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import type { MediaFileRoots } from "#filesystem/operations-types.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
+import {
+  CrashFixtureBaseShape,
+  CrashFixtureRootSchema,
+  readCrashFixtureConfig,
+  verifyCrashFixtureExclusion,
+  type CrashFixtureRoot,
+} from "#automation/native-archive/fixtures/crash-config.ts";
 
-const Root = z.strictObject({
-  library: z.string(),
-  control: z.string(),
-  downloads: z.string(),
-  controlPolicy: z.literal("plex-excluded"),
-});
-const config = z
-  .strictObject({
-    databaseUrl: z
-      .url()
-      .refine((value) => new URL(value).hostname === "127.0.0.1"),
-    roots: z.strictObject({ movies: Root, tv: Root }),
-    workerPodUid: z.string(),
-    phase: z.string(),
+const config = await readCrashFixtureConfig(
+  z.strictObject({
+    ...CrashFixtureBaseShape,
     input: z.union([
       NativeCompensationActivityInputSchema,
       z.strictObject({ attemptId: z.uuid(), operationId: z.uuid() }),
     ]),
     serverMachineId: z.string().optional(),
     movieSectionId: z.string().min(1).optional(),
-  })
-  .parse(JSON.parse(await readFile(z.string().parse(process.argv[2]), "utf8")));
+  }),
+);
 const db = createDatabase(config.databaseUrl);
 const unacknowledgedAttempt =
   config.phase === "sidecar-syscall-before-ack" && "attemptId" in config.input
@@ -57,7 +51,7 @@ const canonicalRoots = {
     downloads: "/downloads",
   },
 };
-const canonical = (root: z.infer<typeof Root>) =>
+const canonical = (root: CrashFixtureRoot) =>
   root.library === config.roots.movies.library
     ? canonicalRoots.movies
     : canonicalRoots.tv;
@@ -115,23 +109,16 @@ const files = {
   verifyStorageAuthority: (root: MediaFileRoots) =>
     requireStorageAuthority(
       db,
-      canonical(Root.parse(root)).library,
+      canonical(CrashFixtureRootSchema.parse(root)).library,
       config.workerPodUid,
     ),
   verifyPlexExclusion: async (root: MediaFileRoots) => {
-    const proof = await requirePlexExclusionDatabaseProof(
+    await verifyCrashFixtureExclusion(
       db,
-      canonical(Root.parse(root)),
+      root,
+      canonical(CrashFixtureRootSchema.parse(root)),
+      "Crash fixture exclusion marker changed",
     );
-    if (
-      textDigest(
-        await readFile(path.join(root.library, ".plexignore"), "utf8"),
-      ) !== proof.rootMarkerSha256 ||
-      textDigest(
-        await readFile(path.join(root.control, ".plexignore"), "utf8"),
-      ) !== proof.controlMarkerSha256
-    )
-      throw new Error("Crash fixture exclusion marker changed");
     if (unacknowledgedEntry !== undefined) {
       const sidecar = unacknowledgedEntry.previousSidecars[0];
       if (sidecar === undefined)

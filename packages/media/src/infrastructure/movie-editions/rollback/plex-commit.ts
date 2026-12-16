@@ -15,8 +15,11 @@ import { PlexBindingSnapshotSchema } from "#shared/plex-binding/contract.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
-import { replacePlexClaims } from "#infrastructure/plex-binding/claims.ts";
-import { writePlexBindingPointers } from "#infrastructure/plex-binding/commit.ts";
+import {
+  applyMoviePlexRebind,
+  markMovieScopeAvailable,
+  persistMoviePlexAssociationEvidence,
+} from "#infrastructure/movie-editions/plex/commit.ts";
 import { captureMovieRollbackPlexExpectedV1 } from "./plex-expected.ts";
 import { assertMovieRollbackPlexV1 } from "./validation.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
@@ -67,7 +70,6 @@ export async function commitMovieRollbackPlexV1(
   )
     throw new PlexBindingProtection("scope_changed");
   const association = observation.associations[0];
-  const hash = identityHash(association);
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"media-plex-binding:" + input.access.serverMachineId},0))::text`;
   await bindPlexTransactionDeadline(tx, freshness);
   if (captured.mode === "automatic_failed_plex") {
@@ -83,38 +85,15 @@ export async function commitMovieRollbackPlexV1(
     );
   }
   if (current.handoff !== null) input.invocation.budget.consume(4);
-  await tx.plexAssociationEvidence.createMany({
-    data: [
-      {
-        id: crypto.randomUUID(),
-        mediaId: input.source.scope.mediaId,
-        edition: input.source.scope.edition,
-        assetId: current.asset.id,
-        serverMachineId: input.access.serverMachineId,
-        associationHash: hash,
-        evidence: z.record(z.string(), z.json()).parse(association),
-      },
-    ],
-    skipDuplicates: true,
-  });
-  const evidence = await tx.plexAssociationEvidence.findUniqueOrThrow({
-    where: {
-      mediaId_edition_associationHash: {
-        mediaId: input.source.scope.mediaId,
-        edition: input.source.scope.edition,
-        associationHash: hash,
-      },
-    },
-  });
-  input.invocation.budget.consume(1);
-  if (
-    identityHash(evidence.evidence) !== hash ||
-    evidence.assetId !== current.asset.id ||
-    evidence.serverMachineId !== input.access.serverMachineId
-  )
-    throw new Error(
+  const { evidence, hash } = await persistMoviePlexAssociationEvidence(tx, {
+    scope: input.source.scope,
+    assetId: current.asset.id,
+    serverMachineId: input.access.serverMachineId,
+    association,
+    budget: input.invocation.budget,
+    mismatchMessage:
       "Movie rollback serving association changed its actual inserted evidence",
-    );
+  });
   const binding = PlexBindingSnapshotSchema.parse({
     scope: association.scope,
     evidenceId: evidence.id,
@@ -148,40 +127,18 @@ export async function commitMovieRollbackPlexV1(
     intent: current.parent.intent,
     physical: current.parent.receipt,
   });
-  await replacePlexClaims(
-    tx,
-    {
-      serverMachineId: input.access.serverMachineId,
-      oldGroups: [],
-      members: [
-        { association, evidenceId: evidence.id, associationHash: hash },
-      ],
-    },
+  await applyMoviePlexRebind(tx, {
+    serverMachineId: input.access.serverMachineId,
+    oldGroups: [],
+    expected: current.expected,
+    association,
+    evidenceId: evidence.id,
+    hash,
+    binding,
+    verification: observation.verification,
     freshness,
-  );
-  await writePlexBindingPointers(
-    tx,
-    {
-      expected: current.expected,
-      bindings: [binding],
-      startedAt: observation.verification.startedAt,
-      completedAt: observation.verification.completedAt,
-    },
-    freshness,
-  );
-  await tx.mediaIntent.update({
-    where: { mediaId_edition: association.scope },
-    data: { availability: "available" },
   });
-  await tx.mediaItem.update({
-    where: { id: input.source.scope.mediaId },
-    data: {
-      version: { increment: 1 },
-      ...(input.source.scope.edition === "default"
-        ? { availability: "available" as const }
-        : {}),
-    },
-  });
+  await markMovieScopeAvailable(tx, association.scope);
   await tx.acquisitionReservation.deleteMany({
     where: {
       ...association.scope,

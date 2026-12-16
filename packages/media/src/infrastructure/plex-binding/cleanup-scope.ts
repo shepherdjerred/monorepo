@@ -7,7 +7,6 @@ import {
   type UpgradeCleanupPlan,
 } from "#shared/native-recovery/archive-plan.ts";
 import { deriveUpgradeCleanupPlan } from "#automation/files/upgrade-cleanup-plan.ts";
-import { videoSubtitleWhere } from "#automation/files/subtitle-lifecycle/ownership.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import {
   lockCanonicalMedia,
@@ -40,6 +39,10 @@ import type { CleanupReadInvocation } from "./cleanup/invocation.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { movieCleanupRecordsAuthorized } from "#infrastructure/movie-editions/cleanup/authority.ts";
 import { cleanupAuthorityDeadline } from "./cleanup/deadline.ts";
+import {
+  loadUpgradeCleanupAssets,
+  upgradeCleanupExpectedHeader,
+} from "./cleanup/expected-fields.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 /** Exact existing purged-row ACK, not a new immutable purge receipt. No fresh access lookup. */
@@ -90,16 +93,7 @@ export async function captureUpgradeCleanupExpected(
     invocation.budget,
   );
   if (movie !== null) return movie;
-  const asset = await tx.libraryAsset.findUniqueOrThrow({
-    where: { id: cleanup.assetId },
-    include: {
-      coverage: { include: { media: true }, orderBy: { mediaId: "asc" } },
-      subtitles: { where: videoSubtitleWhere, orderBy: { id: "asc" } },
-    },
-  });
-  const successor = await tx.libraryAsset.findUniqueOrThrow({
-    where: { id: cleanup.successorAssetId },
-  });
+  const { asset, successor } = await loadUpgradeCleanupAssets(tx, cleanup);
   const kind = asset.coverage[0]?.media.kind;
   if (kind !== "movie" && kind !== "episode")
     throw new PlexBindingProtection("scope_changed");
@@ -126,7 +120,6 @@ export async function captureUpgradeCleanupExpected(
       cleanup.expiresAt.getTime()
   )
     throw new PlexBindingProtection("ownership_changed");
-  const descriptorHash = identityHash(plan);
   const attempts = await tx.acquisitionAttempt.findMany({
     where: {
       state: "completed",
@@ -157,24 +150,14 @@ export async function captureUpgradeCleanupExpected(
   ].sort();
   return UpgradeCleanupPlexExpectedSchema.parse({
     schemaVersion: 1,
-    ...input,
-    commandHash: identityHash(operation.payload),
-    recoveryEpoch: cleanup.recoveryEpoch,
-    cleanup: {
-      version: cleanup.version,
+    ...upgradeCleanupExpectedHeader({
+      operation,
+      cleanup,
       assetId: asset.id,
       successorAssetId: successor.id,
-      expiresAt: cleanup.expiresAt.toISOString(),
-      manifestHash:
-        cleanup.manifest === null ? null : identityHash(cleanup.manifest),
-    },
-    publication: {
-      attemptId: attempt.id,
-      operationId: attempt.operationId,
-      filePlanHash: identityHash(attempt.filePlan),
-    },
-    plan,
-    descriptorHash,
+      attempt,
+      plan,
+    }),
     mediaIds: union.mediaIds,
     assetIds: [
       ...new Set([

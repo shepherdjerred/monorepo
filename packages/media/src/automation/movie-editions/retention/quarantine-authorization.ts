@@ -1,7 +1,16 @@
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { evaluateRetention } from "#domain/retention.ts";
-import { FileGuardError, type RemovalEntry } from "#automation/files/types.ts";
+import {
+  FileGuardError,
+  type FileContext,
+  type RemovalEntry,
+} from "#automation/files/types.ts";
+import {
+  MovieDecisionOperationV4Schema,
+  type MovieDecisionOperationV4,
+} from "#shared/movie-editions/lifecycle/automation-v4.ts";
+import { requirePublicationExecution } from "#automation/publication-proof/invocation.ts";
 import type { MovieRemovalScope } from "#automation/files/movie-editions/removal-scope.ts";
 import type { RetentionPlexAuthority } from "#automation/files/plex-binding/retention.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
@@ -23,6 +32,20 @@ import {
 } from "./quarantine-scope.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { removalNoticeAcceptance } from "#infrastructure/request-interest/notice-proof.ts";
+
+export function parseMovieRetentionInvocationV4(
+  base: FileContext,
+  raw: MovieDecisionOperationV4,
+) {
+  const execution = requirePublicationExecution(base.publicationExecution?.());
+  const input = MovieDecisionOperationV4Schema.parse(raw);
+  const management = base.movieManagement;
+  if (management === undefined)
+    throw new FileGuardError("movie_management_context_missing");
+  management.execution.assertActive();
+  const movie = { scope: input.scope, budget: management.budget };
+  return { execution, input, management, movie };
+}
 
 /**
  * This capability never leaves the final transaction. Canonical/target/request,

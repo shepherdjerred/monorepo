@@ -135,7 +135,7 @@ export async function readMovieQuarantinedPlexWatchAuthority(
   )
     throw new PlexBindingProtection("ownership_changed");
   await assertMovieQuarantineRetired(tx, receipt, budget);
-  await assertMovieQuarantineIdentity(tx, association, input.access);
+  await assertQuarantineAssociationIdentity(tx, association, input.access);
   const quarantine = QuarantinePlexRefV2Schema.parse({
     schemaVersion: 2,
     scope: receipt.scope,
@@ -282,9 +282,17 @@ async function assertMovieQuarantineRetired(
     throw new PlexBindingProtection("compensation_fence_active");
 }
 
-async function assertMovieQuarantineIdentity(
+export async function assertQuarantineAssociationIdentity(
   tx: Prisma.TransactionClient,
-  association: z.infer<typeof PlexMovieAssociationV2Schema>,
+  association: Pick<
+    PlexAssociation,
+    | "access"
+    | "scope"
+    | "editionRootId"
+    | "canonicalIdentityHash"
+    | "numberingHash"
+    | "definition"
+  >,
   access: PlexAccess,
 ) {
   if (association.access.serverMachineId !== access.serverMachineId)

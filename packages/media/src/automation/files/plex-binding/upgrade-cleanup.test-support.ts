@@ -13,8 +13,7 @@ import { observeMediaUpgradeCleanup } from "#automation/plex-binding/cleanup.ts"
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { elapsedPublicationClient } from "./elapsed-publication.test-support.ts";
 import { storedWorkerPath } from "#automation/files/paths/locations.ts";
-import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import { stageAndPromoteFixtureAttempt } from "#automation/files/test-support.ts";
 
 export async function upgradeCleanupFixture(
   db: Database,
@@ -77,18 +76,11 @@ export async function upgradeCleanupFixture(
     };
   };
   const acquired = await f.acquisition("Verified upgraded video contents");
-  const activities = createMediaFileActivities(f.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
-  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: acquired.attempt.id },
-  });
-  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-  if (entry === undefined) throw new Error("Plan missing");
+  const { activities, attempt, entry } = await stageAndPromoteFixtureAttempt(
+    f.context,
+    db,
+    acquired,
+  );
   expect(
     await db.upgradeCleanup.count({
       where: { assetId: original.entry.assetId },

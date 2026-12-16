@@ -8,6 +8,7 @@ import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { librarySourceAssociation } from "./library-association.ts";
 import {
   protectLibraryManagement,
+  readLibraryOwnerActor,
   type LibraryManagementInvocation,
 } from "./library-policy.ts";
 import type { LibrarySeriesManagementV2Schema } from "#shared/acquisition/library-management.ts";
@@ -75,12 +76,11 @@ export async function readLibrarySeriesPolicy(
     target.automationEpoch !== input.epoch
   )
     protectLibraryManagement();
-  await tx.$queryRaw`SELECT id FROM "MediaUser" WHERE id=${approval.receipt.actorId} FOR SHARE`;
-  const actor = await tx.mediaUser.findUniqueOrThrow({
-    where: { id: approval.receipt.actorId },
-  });
-  invocation.budget.consume(1);
-  if (actor.role !== "owner" || actor.restricted) protectLibraryManagement();
+  const actor = await readLibraryOwnerActor(
+    tx,
+    approval.receipt.actorId,
+    invocation.budget,
+  );
   const profile = await readLibraryAuthorityProfile(
     tx,
     {

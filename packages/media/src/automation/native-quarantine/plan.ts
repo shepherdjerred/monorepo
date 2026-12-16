@@ -5,7 +5,7 @@ import {
 } from "#shared/native-recovery/quarantine.ts";
 import { finishNativePlexPlan } from "#infrastructure/plex-binding/native/native-version.ts";
 import { assertNativeFilesProof } from "#automation/native-recovery/plex-proof.ts";
-import { snapshotHash } from "#migration/profile-import.ts";
+import { recordNativeFilesObservationAndPlan } from "#automation/native-recovery/plan.ts";
 import {
   lockNativeQuarantineScope,
   assertNativeQuarantineSnapshot,
@@ -93,25 +93,10 @@ export async function finishQuarantinePreparation(
           plex.freshness,
           plex.budget,
         );
-        await tx.nativeRecoveryObservation.create({
-          data: {
-            planId: plan.id,
-            kind: "files",
-            evidenceHash: snapshotHash(prepared.evidence),
-            evidence: prepared.evidence,
-            observedAt: new Date(prepared.evidence.capturedAt),
-            expiresAt: new Date(Date.now() + 12 * 3_600_000),
-          },
-        });
-        await tx.nativeRecoveryPlan.update({
-          where: { id: plan.id },
-          data: {
-            state: "awaiting_review",
-            plan: z.record(z.string(), z.json()).parse(finished),
-            planHash: snapshotHash(z.json().parse(finished)),
-            expiresAt: new Date(Date.now() + 12 * 3_600_000),
-            version: { increment: 1 },
-          },
+        await recordNativeFilesObservationAndPlan(tx, {
+          planId: plan.id,
+          evidence: prepared.evidence,
+          finished,
         });
         assertNativeEvidenceFresh(network);
         plex.freshness.assertActive();

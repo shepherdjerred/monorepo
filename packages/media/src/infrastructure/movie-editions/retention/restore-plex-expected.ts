@@ -24,6 +24,7 @@ import {
   bindPlexTransactionDeadline,
 } from "#infrastructure/plex-binding/freshness.ts";
 import { captureMovieRestorePlexDemand } from "./restore-plex-demand.ts";
+import { movieRebindPlexExpectedFields } from "#infrastructure/movie-editions/plex/commit.ts";
 import {
   readMovieRestoreOriginalItem,
   assertMovieRestoreOriginalAccess,
@@ -137,42 +138,17 @@ export async function captureMovieRestorePlexExpectedV1(
     schemaVersion: 3,
     originalItem: originalItem.item,
     recoveryEpoch: epoch,
-    access: [
-      {
-        serverMachineId: access.serverMachineId,
-        sectionId: access.movieSectionId,
-        sectionType: "movie",
-      },
-    ],
-    targets: [
-      {
-        scope,
-        editionRootId: command.scope.rootMediaId,
-        mediaVersion: media.version,
-        intentVersion: target.version,
-        generation: target.generation,
-        automationEpoch: target.automationEpoch,
-        definition,
-        canonicalIdentityHash: canonical.canonicalIdentityHash,
-        numberingHash: canonical.numberingHash,
-      },
-    ],
-    previous: [pointer.expected],
-    oldGroups: [],
-    newGroups: [
-      {
-        assetId: asset.id,
-        assetVersion: asset.version,
-        checksum: asset.checksum,
-        sizeBytes: asset.sizeBytes,
-        canonicalPath: asset.path,
-        ownershipEpoch: epoch,
-        canonicalRootId: command.scope.rootMediaId,
-        edition: command.scope.edition,
-        coverage: [scope],
-        coverageHash: identityHash([scope]),
-      },
-    ],
+    ...movieRebindPlexExpectedFields({
+      scope: command.scope,
+      access,
+      mediaVersion: media.version,
+      target,
+      definition,
+      canonical,
+      previousPointer: pointer.expected,
+      asset,
+      ownershipEpoch: epoch,
+    }),
     parents: [
       {
         kind: "movie_restore_publication_v1",

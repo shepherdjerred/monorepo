@@ -4,11 +4,10 @@ import {
 } from "#shared/movie-editions/plex-v2.ts";
 import type { PlexVerificationProtected } from "#shared/plex-binding/observations.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
-import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { associationHash } from "#automation/publication/association/projection.ts";
 import { assertAssociationActive } from "#automation/publication/association/io.ts";
-import { servingScope } from "#automation/publication/association/scope.ts";
 import {
+  beginServingVerification,
   readSections,
   scanInventory,
 } from "#automation/publication/association/scan.ts";
@@ -42,22 +41,8 @@ export async function verifyMoviePlexV2(
   execution: AssociationExecution,
 ): Promise<VerifiedMovieServingPlexV2 | PlexVerificationProtected> {
   try {
-    const scope = servingScope(input, true);
-    const freshness = plexBindingFreshness({
-      observed: input.observed,
-      expiresAtMs: input.expiresAtMs,
-      guards: [
-        execution,
-        {
-          assertActive: () => {
-            execution.signal.throwIfAborted();
-          },
-        },
-        ...input.guards,
-      ],
-    });
-    const current = { ...context, execution, freshness };
-    const sections = await readSections(current, scope);
+    const { scope, freshness, current, sections } =
+      await beginServingVerification(context, input, execution, true);
     const first = await scanInventory(current, sections, true);
     const firstSelected = await selectMovieAssociationV2(
       current,

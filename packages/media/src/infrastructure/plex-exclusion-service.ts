@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import {
@@ -137,14 +138,7 @@ export class PrismaPlexExclusionAdministration extends MediaCommandBase {
       key,
       { kind: "plex_exclusion_execute", input: { id, ...input } },
       async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-        await tx.$queryRaw`SELECT id FROM "PlexExclusionRun" WHERE id = ${id} FOR UPDATE`;
-        const run = await tx.plexExclusionRun.findUniqueOrThrow({
-          where: { id },
-        });
-        const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
+        const { run, runtime } = await lockExclusionRunAndRuntime(tx, id);
         if (
           run.ownerId !== actor.id ||
           run.state !== "prepared" ||
@@ -232,14 +226,7 @@ export class PrismaPlexExclusionAdministration extends MediaCommandBase {
       key,
       { kind: "plex_exclusion_recover", input: { id, ...input } },
       async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
-        await tx.$queryRaw`SELECT id FROM "PlexExclusionRun" WHERE id = ${id} FOR UPDATE`;
-        const run = await tx.plexExclusionRun.findUniqueOrThrow({
-          where: { id },
-        });
-        const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-        });
+        const { run, runtime } = await lockExclusionRunAndRuntime(tx, id);
         const latest = await tx.operation.findFirst({
           where: {
             targetId: id,
@@ -303,4 +290,19 @@ export class PrismaPlexExclusionAdministration extends MediaCommandBase {
       },
     );
   }
+}
+
+async function lockExclusionRunAndRuntime(
+  tx: Prisma.TransactionClient,
+  id: string,
+) {
+  await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
+  await tx.$queryRaw`SELECT id FROM "PlexExclusionRun" WHERE id = ${id} FOR UPDATE`;
+  const run = await tx.plexExclusionRun.findUniqueOrThrow({
+    where: { id },
+  });
+  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
+    where: { id: "singleton" },
+  });
+  return { run, runtime };
 }

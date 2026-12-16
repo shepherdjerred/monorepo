@@ -38,6 +38,10 @@ import type { MovieHistoryAdministration } from "#application/movie-history-port
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import type { MovieHistoryDiscoveryV3Schema } from "#shared/movie-editions/history-review-views-v3.ts";
 import { discoverMovieHistoryV3, movieHistoryContextV3 } from "./discovery.ts";
+import {
+  recordRecoveryReviewResponse,
+  refreshStaleManagedIdentities,
+} from "#infrastructure/recovery/permissions.ts";
 
 type Guard = { expiresAtMs: number; assertActive: () => void };
 type Invocation = {
@@ -235,23 +239,13 @@ export class PrismaMovieHistoryReviews
           responses: [response],
         });
         await bindMovieHistoryDeadlineV3(tx, invocation);
-        await tx.recoveryResponse.create({
-          data: {
-            reviewId: id,
-            userId: input.subjectUserId,
-            actorId: actor.id,
-            response: z.record(z.string(), z.json()).parse(response),
-          },
+        return recordRecoveryReviewResponse(tx, {
+          reviewId: id,
+          reviewVersion: review.version,
+          subjectUserId: input.subjectUserId,
+          actorId: actor.id,
+          response: z.record(z.string(), z.json()).parse(response),
         });
-        await tx.recoveryReview.update({
-          where: { id },
-          data: { version: { increment: 1 } },
-        });
-        return {
-          recoveryReviewId: id,
-          status: "completed",
-          version: review.version + 1,
-        };
       },
     );
   }
@@ -345,25 +339,14 @@ export class PrismaMovieHistoryReviews
   }
 
   private async refreshManaged(actor: MediaActor) {
-    if (this.options.refreshManaged === undefined) return;
-    const rows = await this.db.plexIdentityMapping.findMany({
-      where: {
-        kind: "managed",
-        OR: [
-          { verifiedAt: null },
-          { verifiedAt: { lt: new Date(Date.now() - 300_000) } },
-          { verifiedAt: { gt: new Date() } },
-        ],
-      },
-      select: { userId: true },
-      orderBy: { userId: "asc" },
-      take: 101,
-    });
-    if (rows.length > 100)
-      throw movieHistoryConflict(
-        "Managed identity refresh exceeds its native household bound",
-      );
-    for (const row of rows)
-      await this.options.refreshManaged(actor, row.userId);
+    await refreshStaleManagedIdentities(
+      this.db,
+      actor,
+      this.options.refreshManaged,
+      () =>
+        movieHistoryConflict(
+          "Managed identity refresh exceeds its native household bound",
+        ),
+    );
   }
 }
