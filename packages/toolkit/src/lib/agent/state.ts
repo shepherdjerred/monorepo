@@ -62,6 +62,7 @@ export const LocalSessionRecordSchema = z.looseObject({
   hcTerminal: z.string().optional(),
   hcAddress: z.string().optional(),
   herdrCoreId: z.string().optional(),
+  parentKey: z.string().optional(),
   plan: z.string().optional(),
   startedAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -111,6 +112,18 @@ export const DaemonStateSchema = z.object({
   liveTerminals: z.array(DaemonTerminalSnapshotSchema),
 });
 export type DaemonState = z.infer<typeof DaemonStateSchema>;
+
+/** File key for a harness session. A Herdr terminal id wins so one pane keeps one record. */
+export function localSessionFileKey(
+  env: Readonly<Record<string, string | undefined>>,
+  harness: string,
+  sessionId: string,
+): string {
+  const terminal = env["HC_TERMINAL_ID"]?.trim();
+  return terminal === undefined || terminal.length === 0
+    ? `${harness}-${sessionId}`
+    : terminal;
+}
 
 export function sanitizeStateFileKey(raw: string): string {
   const safe = raw.replaceAll(/[^\w.-]+/gu, "_").replaceAll(/^\.+|\.+$/gu, "");

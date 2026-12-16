@@ -289,6 +289,8 @@ apply restores automatic selection.
 
 The Mac identity hooks in `agent-policy/codex-hooks.toml` bind the current
 Herdr terminal and process to the Codex thread and transcript for Toolkit.
+`SubagentStart` registers a spawned thread when its rollout records
+`parent_thread_id`.
 Review them in `/hooks` on a new machine. The hook keeps its historical
 filename and state directory so existing trust records and usage reporting
 continue to work. It never sends input or restarts a session.

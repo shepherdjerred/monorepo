@@ -338,3 +338,174 @@ test("retires a registered agent only when its terminal is confirmed as a bare s
   const next = await runAgentDaemonOnce(deps);
   expect(next.batchResult).toBeNull();
 });
+
+describe("heartbeat parentKey", () => {
+  test("keeps a recorded parentKey when terminal.parent names another agent", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-parent-"));
+    tempDirs.push(home);
+    const paths = defaultAgentReporterPaths(home);
+    await writeLocalSessionRecord(paths.sessionsDir, "t9", {
+      agentKey: "claude-code:child",
+      harness: "claude-code",
+      sessionId: "child",
+      hcTerminal: "t9",
+      hcAddress: "karpathy/t9",
+      herdrCoreId: "karpathy",
+      parentKey: "claude-code:recorded",
+    });
+    await writeLocalSessionRecord(paths.sessionsDir, "t1", {
+      agentKey: "claude-code:other",
+      harness: "claude-code",
+      sessionId: "other",
+      hcTerminal: "t1",
+      hcAddress: "karpathy/t1",
+      herdrCoreId: "karpathy",
+    });
+    const entries = await parentHeartbeat(home);
+    const child = entries.find(
+      (entry) => entry.agent.key === "claude-code:child",
+    );
+    expect(child?.agent.metadata).toMatchObject({
+      parentKey: "claude-code:recorded",
+    });
+  });
+
+  test("uses terminal.parent when the session has no parentKey", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "agent-daemon-derived-"));
+    tempDirs.push(home);
+    const paths = defaultAgentReporterPaths(home);
+    await writeLocalSessionRecord(paths.sessionsDir, "t1", {
+      agentKey: "claude-code:root",
+      harness: "claude-code",
+      sessionId: "root",
+      hcTerminal: "t1",
+      hcAddress: "karpathy/t1",
+      herdrCoreId: "karpathy",
+    });
+    await writeLocalSessionRecord(paths.sessionsDir, "t9", {
+      agentKey: "claude-code:child",
+      harness: "claude-code",
+      sessionId: "child",
+      hcTerminal: "t9",
+      hcAddress: "karpathy/t9",
+      herdrCoreId: "karpathy",
+    });
+    const entries = await parentHeartbeat(home);
+    expect(
+      entries.find((entry) => entry.agent.key === "claude-code:child")?.agent
+        .metadata,
+    ).toMatchObject({ parentKey: "claude-code:root" });
+    expect(
+      entries.find((entry) => entry.agent.key === "claude-code:root")?.agent
+        ?.metadata?.parentKey,
+    ).toBeUndefined();
+  });
+});
+
+async function parentHeartbeat(home: string) {
+  const batches: HeartbeatBatchInput[] = [];
+  await runAgentDaemonOnce({
+    paths: defaultAgentReporterPaths(home),
+    hostname: "karpathy.local",
+    machineId: "karpathy",
+    platform: "darwin",
+    now: () => new Date("2026-12-15T00:00:00.000Z"),
+    gitProbe: null,
+    herdr: {
+      list: async () => ({
+        machines: ["karpathy"],
+        terminals: [
+          listedTerminal("karpathy/t1", "claude"),
+          { ...listedTerminal("karpathy/t9", "claude"), parent: "t1" },
+        ],
+      }),
+      bareShells: async () => new Set<string>(),
+      terminalEnded: async () => false,
+      locations: async () => new Map(),
+    },
+    client: {
+      heartbeatBatch: async (input: HeartbeatBatchInput) => {
+        batches.push(input);
+        return {
+          processed: input.entries.length,
+          endedKeys: [],
+          snapshotsRecorded: input.entries.length,
+        };
+      },
+    },
+  });
+  return batches[0]?.entries ?? [];
+}
+
+function listedTerminal(address: string, app: string): HerdrTerminal {
+  const bare = address.slice(address.lastIndexOf("/") + 1);
+  return {
+    address,
+    bare,
+    machine: address.slice(0, address.indexOf("/")),
+    app,
+    state: "working",
+    cwd: "/repo",
+    where: null,
+  };
+}
+
+test("hc ls terminals gain parent from terminal.list", async () => {
+  const client = new HerdrClient(async (args) => {
+    if (args[1] === "ls") {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          machines: [{ name: "macbook", state: "connected" }],
+          terminals: [
+            {
+              address: "macbook/t1",
+              agent: "claude",
+              cwd: "/repo",
+              state: "working",
+            },
+            {
+              address: "macbook/t9",
+              agent: "claude",
+              cwd: "/child",
+              state: "working",
+            },
+          ],
+        }),
+        stderr: "",
+      };
+    }
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({
+        id: 1,
+        result: {
+          terminals: [
+            {
+              address: "macbook/t1",
+              argv: ["claude"],
+              created_ms: 1,
+              state: "live",
+              parent: null,
+            },
+            {
+              address: "macbook/t9",
+              argv: ["claude"],
+              created_ms: 2,
+              state: "live",
+              parent: "t1",
+            },
+          ],
+        },
+      }),
+      stderr: "",
+    };
+  });
+  const listed = await client.list();
+  expect(listed.terminals.find((item) => item.bare === "t9")?.parent).toBe(
+    "t1",
+  );
+  expect(
+    listed.terminals.find((item) => item.bare === "t1")?.parent,
+  ).toBeUndefined();
+});

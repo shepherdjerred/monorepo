@@ -170,6 +170,8 @@ export type AntigravitySummary = {
   readonly title: string | null;
   readonly workspace: string | null;
   readonly isSubagent: boolean;
+  /** Set when `conversation_summaries.parent_conversation_id` is non-empty. */
+  readonly parentConversationId?: string | undefined;
 };
 
 const ColumnInfoSchema = z.object({ name: z.string() });
@@ -248,6 +250,7 @@ function populateSummariesFromRows(
       title: row.title === null || row.title.length === 0 ? null : row.title,
       workspace,
       isSubagent,
+      ...(parentId.length > 0 ? { parentConversationId: parentId } : {}),
     });
   }
   for (const [parentId, fallbackWorkspace] of childWorkspaces) {

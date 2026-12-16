@@ -207,6 +207,7 @@ function sessionMetadataFields(
     sessionFile: session.sessionFile,
     launchId: session.launchId,
     plan: session.plan,
+    parentKey: session.parentKey,
   });
 }
 
@@ -223,6 +224,41 @@ function locationMetadataFields(
   });
 }
 
+function bareTerminalId(address: string): string {
+  return address.slice(address.lastIndexOf("/") + 1);
+}
+
+/**
+ * Parent agent key for one heartbeat. A recorded session parent wins. Otherwise
+ * a Herdr child terminal takes the agent matched to `terminal.parent`. An
+ * unknown parent is omitted so a later heartbeat cannot clear a stored key
+ * with null.
+ */
+export function resolveHeartbeatParentKey(input: {
+  readonly session: LocalSessionRecord | undefined;
+  readonly terminal: HerdrTerminal;
+  readonly terminals: readonly HerdrTerminal[];
+  readonly sessions: readonly LocalSessionRecord[];
+}): string | undefined {
+  const recorded = input.session?.parentKey?.trim();
+  if (recorded !== undefined && recorded.length > 0) return recorded;
+  const parentId = input.terminal.parent?.trim();
+  if (parentId === undefined || parentId.length === 0) return undefined;
+  const parentTerminal = input.terminals.find((candidate) => {
+    if (candidate.address === input.terminal.address) return false;
+    return (
+      candidate.bare === parentId ||
+      candidate.address === parentId ||
+      bareTerminalId(candidate.address) === parentId
+    );
+  });
+  if (parentTerminal === undefined) return undefined;
+  const parentSession = matchSessionForTerminal(parentTerminal, input.sessions);
+  const key = parentSession?.agentKey;
+  if (key === undefined || key === input.session?.agentKey) return undefined;
+  return key;
+}
+
 function buildEntryMetadata(input: {
   readonly harness: string;
   readonly coreId: string;
@@ -233,6 +269,7 @@ function buildEntryMetadata(input: {
   readonly host: string;
   readonly machineId: string;
   readonly platform: string;
+  readonly parentKey: string | undefined;
 }) {
   const { harness, coreId, terminal, location, session, worktree } = input;
   const gitFields = compactStrings({
@@ -252,6 +289,8 @@ function buildEntryMetadata(input: {
     ...sessionMetadataFields(session),
     ...locationMetadataFields(location),
     ...gitFields,
+    // Unknown parents stay absent. Null would overwrite a stored parentKey.
+    ...compactStrings({ parentKey: input.parentKey }),
   };
 }
 
@@ -264,6 +303,8 @@ export function buildHeartbeatEntry(input: {
   readonly machineId: string;
   readonly platform: string;
   readonly observedAt: string;
+  readonly terminals?: readonly HerdrTerminal[] | undefined;
+  readonly sessions?: readonly LocalSessionRecord[] | undefined;
 }): HeartbeatEntry | null {
   const { terminal, session, worktree, observedAt } = input;
   const inferredHarness = session?.harness ?? harnessFromApp(terminal.app);
@@ -272,7 +313,18 @@ export function buildHeartbeatEntry(input: {
   const coreId = session?.herdrCoreId ?? terminal.machine ?? input.machineId;
   const harness = inferredHarness ?? "unknown";
   const key = session?.agentKey ?? `${harness}:${coreId}-${terminal.bare}`;
-  const metadata = buildEntryMetadata({ ...input, harness, coreId });
+  const parentKey = resolveHeartbeatParentKey({
+    session,
+    terminal,
+    terminals: input.terminals ?? [],
+    sessions: input.sessions ?? [],
+  });
+  const metadata = buildEntryMetadata({
+    ...input,
+    harness,
+    coreId,
+    parentKey,
+  });
 
   return {
     agent: { key, kind: "agent", name: harness, metadata },

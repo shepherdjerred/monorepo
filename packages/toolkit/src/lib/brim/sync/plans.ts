@@ -15,6 +15,7 @@ import {
 import { sha256Hex, type Sealer } from "./crypto.ts";
 import { writePrivateFile } from "./manifest.ts";
 import type { ObjectStore } from "./object-store.ts";
+import { registerAntigravityChildren } from "./plan-children.ts";
 
 export const PLAN_BLOB_PREFIX = "plans/v1/";
 
@@ -367,6 +368,15 @@ export async function syncPlanFiles(
   let uploadedBytes = 0;
   let dirty = false;
   const errors: { sourcePath: string; message: string }[] = [];
+  if (options.agentsClient !== undefined && options.agentsClient !== null) {
+    errors.push(
+      ...(await registerAntigravityChildren(
+        options.home,
+        options.agentsClient,
+        nowIso,
+      )),
+    );
+  }
 
   for (const plan of discovered) {
     try {

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { Database } from "bun:sqlite";
 import { generateHybridIdentity, identityToRecipient } from "age-encryption";
 import { afterEach, describe, expect, test } from "vitest";
 import { AgentsRegistryError } from "@shepherdjerred/agent-identity/client";
@@ -274,5 +275,76 @@ describe("brim plan-file encryption & registration", () => {
     expect(extractPlanTitle("plain text\nno heading", "/tmp/my-notes.md")).toBe(
       "my-notes",
     );
+  });
+});
+
+describe("antigravity conversation parents", () => {
+  test("registers an Antigravity child from parent_conversation_id without counting a plan upload", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "brim-plans-agy-"));
+    tempDirs.push(home);
+    const dbPath = path.join(
+      home,
+      ".gemini",
+      "antigravity-cli",
+      "conversation_summaries.db",
+    );
+    await mkdir(path.dirname(dbPath), { recursive: true });
+    const db = new Database(dbPath);
+    db.run(
+      "CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text NOT NULL DEFAULT '', workspace_uris text NOT NULL, parent_conversation_id text NOT NULL DEFAULT '', nesting_depth integer NOT NULL DEFAULT 0)",
+    );
+    const insert = db.prepare(
+      "INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?)",
+    );
+    insert.run("root-conv", "Root", "", "", 0);
+    insert.run("child-conv", "Child session", "", "root-conv", 1);
+    insert.run("self-conv", "Self", "", "self-conv", 1);
+    db.close();
+
+    const identity = await generateHybridIdentity();
+    const seal = createSealer(await identityToRecipient(identity));
+    const registered: RegisterAgentExpandedInput[] = [];
+    const report = await syncPlanFiles({
+      home,
+      machineId: "macbook",
+      store: createMemoryObjectStore(),
+      seal,
+      statePath: path.join(home, "plans-state.json"),
+      environment: {},
+      now: () => new Date("2026-12-15T00:00:00.000Z"),
+      agentsClient: {
+        async register(input: RegisterAgentExpandedInput) {
+          registered.push(input);
+          return makeMockRegisterOutput(input, { status: "ended" });
+        },
+        upsertPlan: () => {
+          throw new Error("no plan files to upsert");
+        },
+      },
+    });
+
+    expect(report).toMatchObject({
+      scanned: 0,
+      uploaded: 0,
+      registered: 0,
+      errors: [],
+    });
+    expect(registered).toEqual([
+      {
+        agent: {
+          key: "antigravity:child-conv",
+          kind: "agent",
+          name: "Child session",
+          metadata: {
+            harness: "antigravity",
+            sessionId: "child-conv",
+            parentKey: "antigravity:root-conv",
+          },
+        },
+        status: "ended",
+        source: "brim-sync:plans",
+        observedAt: "2026-12-15T00:00:00.000Z",
+      },
+    ]);
   });
 });

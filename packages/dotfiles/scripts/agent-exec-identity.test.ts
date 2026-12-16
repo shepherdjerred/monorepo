@@ -482,26 +482,22 @@ describe.skipIf(process.platform === "win32")(
   },
 );
 
+const commandHooks = z.array(
+  z.object({
+    hooks: z.array(z.object({ command: z.string(), timeout: z.number() })),
+  }),
+);
+
 test("harness hook configs wire Toolkit and Herdr session identity", async () => {
   const dotfilesRoot = path.resolve(import.meta.dir, "..");
 
   const claudeSettings = z
     .object({
       hooks: z.object({
-        SessionStart: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
-        SessionEnd: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
+        SessionStart: commandHooks,
+        SessionEnd: commandHooks,
+        SubagentStart: commandHooks,
+        SubagentStop: commandHooks,
       }),
     })
     .parse(
@@ -515,6 +511,15 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
   expect(claudeSettings.hooks.SessionEnd[0]?.hooks[0]?.command).toContain(
     "toolkit agent identity-hook claude-code",
   );
+  expect(claudeSettings.hooks.SessionStart[0]?.hooks[0]?.timeout).toBe(3);
+  expect(claudeSettings.hooks.SubagentStart[0]?.hooks[0]?.command).toContain(
+    "toolkit agent identity-hook claude-code",
+  );
+  expect(claudeSettings.hooks.SubagentStart[0]?.hooks[0]?.timeout).toBe(3);
+  expect(claudeSettings.hooks.SubagentStop[0]?.hooks[0]?.command).toContain(
+    "toolkit agent identity-hook claude-code",
+  );
+  expect(claudeSettings.hooks.SubagentStop[0]?.hooks[0]?.timeout).toBe(3);
 
   const cursorHooks = z
     .object({
@@ -546,20 +551,10 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
   const codexConfig = z
     .object({
       hooks: z.object({
-        SessionStart: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
-        UserPromptSubmit: z.array(
-          z.object({
-            hooks: z.array(
-              z.object({ command: z.string(), timeout: z.number() }),
-            ),
-          }),
-        ),
+        SessionStart: commandHooks,
+        UserPromptSubmit: commandHooks,
+        SubagentStart: commandHooks,
+        SubagentStop: commandHooks,
       }),
     })
     .parse(
@@ -584,6 +579,12 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
       h.command.includes("codex_theme_restart_identity.ts"),
     ),
   ).toBe(true);
+  for (const event of ["SubagentStart", "SubagentStop"] as const) {
+    expect(codexConfig.hooks[event][0]?.hooks[0]?.command).toContain(
+      "toolkit agent identity-hook codex",
+    );
+    expect(codexConfig.hooks[event][0]?.hooks[0]?.timeout).toBe(3);
+  }
 });
 
 async function waitForFile(file: string): Promise<string | null> {

@@ -15,3 +15,15 @@ timeout = 3
 type = "command"
 command = 'bun "$HOME/bin/codex_theme_restart_identity.ts"'
 timeout = 3
+
+[[hooks.SubagentStart]]
+[[hooks.SubagentStart.hooks]]
+type = "command"
+command = 'toolkit agent identity-hook codex'
+timeout = 3
+
+[[hooks.SubagentStop]]
+[[hooks.SubagentStop.hooks]]
+type = "command"
+command = 'toolkit agent identity-hook codex'
+timeout = 3

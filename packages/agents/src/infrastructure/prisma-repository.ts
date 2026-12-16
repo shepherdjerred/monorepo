@@ -320,6 +320,7 @@ export function createPrismaAgentsRepository(
             branch: input.branch,
             headSha: input.headSha,
             dirty: input.dirty,
+            createdByAgent: input.createdByAgent,
             removed: input.removed,
           },
           observedAt,
