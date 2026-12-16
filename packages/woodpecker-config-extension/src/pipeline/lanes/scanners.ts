@@ -133,13 +133,16 @@ function semgrepCommands(): string[] {
     // a partial clone and Git rewrites every local object, the whole 0.65 GiB
     // checkout, into a new pack on every run. Unfiltered, the fetch negotiates
     // against the golden's objects and writes only what is newer.
-    'git fetch --no-tags --depth=100 origin "$(git rev-parse HEAD)" main:refs/remotes/origin/main',
+    // The ref update is forced: when the golden is more than the depth
+    // behind main, the shallow fetch is truncated before the golden's
+    // origin/main, so Git cannot prove a fast-forward and rejects it.
+    'git fetch --no-tags --depth=100 origin "$(git rev-parse HEAD)" +main:refs/remotes/origin/main',
     "if ! base=$(git merge-base origin/main HEAD); then",
     '  if [ "$(git rev-parse --is-shallow-repository)" != "true" ]; then',
     '    echo "semgrep could not resolve the PR merge-base" >&2',
     "    exit 2",
     "  fi",
-    '  git fetch --no-tags --unshallow origin "$(git rev-parse HEAD)" main:refs/remotes/origin/main',
+    '  git fetch --no-tags --unshallow origin "$(git rev-parse HEAD)" +main:refs/remotes/origin/main',
     '  base=$(git merge-base origin/main HEAD) || { echo "semgrep could not resolve the PR merge-base" >&2; exit 2; }',
     "fi",
     "set +e",

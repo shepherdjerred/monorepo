@@ -8,7 +8,8 @@ import { TEST_IMAGES } from "#test-identity";
 
 const roots: string[] = [];
 afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true });
+  for (const root of roots.splice(0))
+    await rm(root, { recursive: true, force: true });
 });
 
 const env = {
@@ -54,6 +55,51 @@ async function directoryBytes(directory: string): Promise<number> {
     }
   }
   return total;
+}
+
+/** A golden clone of `golden`, checked out at the depth-one PR `head`. */
+function goldenWorkspace(options: {
+  readonly root: string;
+  readonly origin: string;
+  readonly golden: string;
+  readonly head: string;
+  readonly namedRef: boolean;
+}): string {
+  const { root, origin, golden, head, namedRef } = options;
+  const workspace = path.join(root, "workspace");
+  const url = pathToFileURL(origin).href;
+  mustGit(["init", "--quiet", workspace], root);
+  mustGit(["remote", "add", "origin", url], workspace);
+  mustGit(
+    ["fetch", "--no-tags", "--no-filter", "origin", `+${golden}:`],
+    workspace,
+  );
+  mustGit(["reset", "--hard", "--quiet", golden], workspace);
+  // The real golden names its history ref (checkout/golden.ts).
+  if (namedRef)
+    mustGit(["update-ref", "refs/remotes/origin/main", golden], workspace);
+  mustGit(
+    ["fetch", "--no-tags", "--depth=1", "--no-filter", "origin", `+${head}:`],
+    workspace,
+  );
+  mustGit(["reset", "--hard", "--quiet", head], workspace);
+  return workspace;
+}
+
+/** Run the semgrep history script in `workspace`; return its merge base. */
+function runHistory(workspace: string): string {
+  const child = Bun.spawnSync(
+    ["bash", "-euo", "pipefail", "-c", historyScript()],
+    {
+      cwd: workspace,
+      env: { ...env, HOME: workspace },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  if (child.exitCode !== 0)
+    throw new Error(new TextDecoder().decode(child.stderr));
+  return new TextDecoder().decode(child.stdout).trim().split("\n").at(-1) ?? "";
 }
 
 /** The semgrep step's history fetches and merge-base, up to the scan itself. */
@@ -106,34 +152,16 @@ test("semgrep's history fetch leaves a golden-clone workspace a complete reposit
   // The golden clone: the golden commit's history, then the checkout's
   // depth-one fetch of the pull request head leaves it behind a shallow
   // boundary but in the object store.
-  const workspace = path.join(root, "workspace");
-  const url = pathToFileURL(origin).href;
-  mustGit(["init", "--quiet", workspace], root);
-  mustGit(["remote", "add", "origin", url], workspace);
-  mustGit(
-    ["fetch", "--no-tags", "--no-filter", "origin", `+${golden}:`],
-    workspace,
-  );
-  mustGit(["reset", "--hard", "--quiet", golden], workspace);
-  mustGit(
-    ["fetch", "--no-tags", "--depth=1", "--no-filter", "origin", `+${head}:`],
-    workspace,
-  );
-  mustGit(["reset", "--hard", "--quiet", head], workspace);
+  const workspace = goldenWorkspace({
+    root,
+    origin,
+    golden,
+    head,
+    namedRef: false,
+  });
   const before = await directoryBytes(path.join(workspace, ".git", "objects"));
 
-  const child = Bun.spawnSync(
-    ["bash", "-euo", "pipefail", "-c", historyScript()],
-    {
-      cwd: workspace,
-      env: { ...env, HOME: workspace },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  if (child.exitCode !== 0)
-    throw new Error(new TextDecoder().decode(child.stderr));
-  const base = new TextDecoder().decode(child.stdout).trim().split("\n").at(-1);
+  const base = runHistory(workspace);
   // The merge base is the golden commit, found the same way as before.
   expect(base).toBe(golden);
 
@@ -151,4 +179,36 @@ test("semgrep's history fetch leaves a golden-clone workspace a complete reposit
     (await directoryBytes(path.join(workspace, ".git", "objects"))) - before;
   expect(grown).toBeLessThan(before / 2);
   mustGit(["fsck", "--connectivity-only", "--no-dangling"], workspace);
+}, 60_000);
+
+test("semgrep's history fetch succeeds when the golden is more than the fetch depth behind main", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "scanner-fetch-stale-"));
+  roots.push(root);
+  const origin = path.join(root, "origin");
+  mustGit(["init", "--quiet", "--initial-branch=main", origin], root);
+  mustGit(["config", "uploadpack.allowAnySHA1InWant", "true"], origin);
+  const commit = async (name: string) => {
+    await writeFile(path.join(origin, `${name}.txt`), name);
+    mustGit(["add", "-A"], origin);
+    mustGit(["commit", "--quiet", "-m", name], origin);
+    return mustGit(["rev-parse", "HEAD"], origin);
+  };
+  const golden = await commit("golden");
+  mustGit(["checkout", "--quiet", "-b", "feature"], origin);
+  const head = await commit("feature");
+  mustGit(["checkout", "--quiet", "main"], origin);
+  // 105 commits puts the golden beyond the step's --depth=100 fetch, so the
+  // fetched main history no longer contains the golden's origin/main ref.
+  for (let index = 0; index < 105; index++)
+    await commit(`main-${index.toString()}`);
+
+  const workspace = goldenWorkspace({
+    root,
+    origin,
+    golden,
+    head,
+    namedRef: true,
+  });
+
+  expect(runHistory(workspace)).toBe(golden);
 }, 60_000);
