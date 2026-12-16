@@ -102,7 +102,13 @@ describe("participant crawl activity in production configuration", () => {
     // A zero daily budget ends the tick right after the gate, so the run
     // reaches the store without a Riot call.
     const matchesCrawledSince = vi.fn(() => Promise.resolve(0));
-    mocks.createPrismaCrawlStore.mockReturnValue({ matchesCrawledSince });
+    const frontierStatsByDepth = vi.fn(() => Promise.resolve([]));
+    const committedSegmentBytes = vi.fn(() => Promise.resolve(0));
+    mocks.createPrismaCrawlStore.mockReturnValue({
+      matchesCrawledSince,
+      frontierStatsByDepth,
+      committedSegmentBytes,
+    });
     await initializeDynamicConfig({
       environment: DISABLED,
       seed: SEED,
@@ -117,7 +123,10 @@ describe("participant crawl activity in production configuration", () => {
     const result = await runParticipantCrawlActivity(heartbeat);
 
     expect(result.status).toBe("budget-exhausted");
+    expect(result.stopReason).toBe("daily-budget");
     expect(mocks.createPrismaCrawlStore).toHaveBeenCalledTimes(1);
     expect(matchesCrawledSince).toHaveBeenCalledTimes(1);
+    expect(frontierStatsByDepth).toHaveBeenCalledTimes(1);
+    expect(committedSegmentBytes).toHaveBeenCalledTimes(1);
   });
 });
