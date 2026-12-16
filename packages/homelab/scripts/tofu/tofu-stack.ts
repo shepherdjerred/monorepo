@@ -366,7 +366,7 @@ async function runPlanAction(options: {
   env: Record<string, string>;
   expectNoChanges: boolean;
 }): Promise<void> {
-  const dataRoot = await temporaryDirectory("tofu-plan", options.env);
+  const dataRoot = await temporaryDirectory("tofu-plan", ambientEnvironment());
   options.env["TF_DATA_DIR"] = dataRoot;
   let localProviderRoot: string | null = null;
   try {

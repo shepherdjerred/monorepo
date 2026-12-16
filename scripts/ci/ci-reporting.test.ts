@@ -473,6 +473,8 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/tofu/asuswrt-provider.test.ts",
   "scripts/tofu/tofu-external-files.test.ts",
   "scripts/tofu/delivery-stack.test.ts",
+  "scripts/tofu/anthropic-federation-auth.test.ts",
+  "scripts/tofu/anthropic-spend-limit-probe.test.ts",
   "scripts/helm/helm-delivery-publication.test.ts",
   "scripts/ci/bootstrap-selection.test.ts",
   "scripts/ci/bootstrap-maintenance.test.ts",
