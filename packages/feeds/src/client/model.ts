@@ -24,58 +24,14 @@ export type FeedsRoute = {
 
 export type Route = EntriesRoute | FeedsRoute;
 
-const POSITIVE_INT = /^[1-9]\d*$/u;
+const FeedIdSegmentSchema = z
+  .string()
+  .regex(/^[1-9]\d*$/u)
+  .transform(Number)
+  .refine((value) => Number.isSafeInteger(value));
 
-const SINGLE_SEGMENT_ROUTES: Readonly<Record<string, Route>> = {
-  all: { kind: "entries", view: "all" },
-  starred: { kind: "entries", view: "starred" },
-  "auto-read": { kind: "entries", view: "auto-read" },
-  feeds: { kind: "feeds" },
-};
-
-function safeDecode(segment: string): string | undefined {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return undefined;
-  }
-}
-
-function parseCategoryRoute(
-  rawLabel: string,
-  search: string,
-): EntriesRoute | undefined {
-  const category = safeDecode(rawLabel);
-  if (category === undefined || category.length === 0) return undefined;
-  const viewParam = new URLSearchParams(search).get("view");
-  const view: EntryView = viewParam === "all" ? "all" : "unread";
-  return { kind: "entries", view, category };
-}
-
-function parseFeedRoute(rawId: string): EntriesRoute | undefined {
-  if (!POSITIVE_INT.test(rawId)) return undefined;
-  const feedId = Number(rawId);
-  return Number.isSafeInteger(feedId)
-    ? { kind: "entries", view: "all", feedId }
-    : undefined;
-}
-
-export function parseRoute(pathname: string, search = ""): Route | undefined {
-  const parts = pathname.split("/").filter((part) => part.length > 0);
-  if (parts.length === 0) {
-    return { kind: "entries", view: "unread" };
-  }
-  if (parts.length === 1) {
-    const first = parts[0];
-    return first === undefined ? undefined : SINGLE_SEGMENT_ROUTES[first];
-  }
-  if (parts.length === 2) {
-    const [prefix, rawParam] = parts;
-    if (rawParam === undefined) return undefined;
-    if (prefix === "category") return parseCategoryRoute(rawParam, search);
-    if (prefix === "feed") return parseFeedRoute(rawParam);
-  }
-  return undefined;
+export function parseFeedIdParam(rawId: string): number | undefined {
+  return FeedIdSegmentSchema.safeParse(rawId).data;
 }
 
 export function routePath(route: Route): string {
@@ -94,23 +50,6 @@ export function routePath(route: Route): string {
     case "auto-read":
       return "/auto-read";
   }
-}
-
-export function parseSearch(search: string): string {
-  return new URLSearchParams(search).get("q") ?? "";
-}
-
-export function searchSuffix(query: string, currentSearch = ""): string {
-  const params = new URLSearchParams();
-  if (new URLSearchParams(currentSearch).get("view") === "all") {
-    params.set("view", "all");
-  }
-  const needle = query.trim();
-  if (needle.length > 0) {
-    params.set("q", needle);
-  }
-  const encoded = params.toString();
-  return encoded.length === 0 ? "" : `?${encoded}`;
 }
 
 export function routeHref(route: Route, query = ""): string {

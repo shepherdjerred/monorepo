@@ -10,8 +10,10 @@ export type FeedsSurface = "console" | "reader";
 
 export type FeedsRouteLabel =
   | "healthz"
+  | "readyz"
   | "metrics"
   | "internal_refresh"
+  | "trpc"
   | "greader_login"
   | "greader_token"
   | "greader_tags"
@@ -67,6 +69,7 @@ const EXACT_GREADER_ROUTES: Readonly<Record<string, FeedsRouteLabel>> = {
 };
 
 const EXACT_CONSOLE_ROUTES: Readonly<Record<string, FeedsRouteLabel>> = {
+  "/readyz": "readyz",
   "/metrics": "metrics",
   "/internal/refresh": "internal_refresh",
   "/api/v1/summary": "v1_summary",
@@ -81,6 +84,18 @@ function classifyGreaderRoute(path: string): FeedsRouteLabel | undefined {
     : undefined;
 }
 
+function matchesSegmentPrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+function classifyConsolePrefix(path: string): FeedsRouteLabel | undefined {
+  if (matchesSegmentPrefix(path, "/trpc")) return "trpc";
+  if (matchesSegmentPrefix(path, "/api/v1/entries")) return "v1_entries";
+  if (matchesSegmentPrefix(path, "/api/v1/feeds")) return "v1_feeds";
+  if (matchesSegmentPrefix(path, "/assets")) return "assets";
+  return undefined;
+}
+
 export function classifyFeedsRoute(
   surface: FeedsSurface,
   method: string,
@@ -92,23 +107,15 @@ export function classifyFeedsRoute(
   if (greader !== undefined) return greader;
   if (surface === "reader") return "other";
 
-  const exact = EXACT_CONSOLE_ROUTES[path];
-  if (exact !== undefined) return exact;
-  if (path === "/api/v1/entries" || path.startsWith("/api/v1/entries/")) {
-    return "v1_entries";
-  }
-  if (path === "/api/v1/feeds" || path.startsWith("/api/v1/feeds/")) {
-    return "v1_feeds";
-  }
-  if (path === "/assets" || path.startsWith("/assets/")) return "assets";
+  const matched = EXACT_CONSOLE_ROUTES[path] ?? classifyConsolePrefix(path);
+  if (matched !== undefined) return matched;
 
   const upperMethod = method.toUpperCase();
   const isReadMethod = upperMethod === "GET" || upperMethod === "HEAD";
   const isApiOrInternal =
-    path === "/api" ||
-    path.startsWith("/api/") ||
-    path === "/internal" ||
-    path.startsWith("/internal/");
+    matchesSegmentPrefix(path, "/api") ||
+    matchesSegmentPrefix(path, "/internal") ||
+    matchesSegmentPrefix(path, "/trpc");
   return hasClient && isReadMethod && !isApiOrInternal ? "client" : "other";
 }
 

@@ -10,6 +10,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/healthz": "http://127.0.0.1:7430",
+      "/readyz": "http://127.0.0.1:7430",
+      "/trpc": "http://127.0.0.1:7430",
       "/api": "http://127.0.0.1:7430",
     },
   },

@@ -1,3 +1,5 @@
+import { createTRPCClient, httpLink } from "@trpc/client";
+import type { AppRouter } from "@shepherdjerred/feeds/trpc-contract";
 import { z } from "zod";
 
 const NonNegativeCountSchema = z.number().int().nonnegative();
@@ -29,6 +31,8 @@ export type TriggerFeedsRefreshDeps = {
   readonly fetchImpl?: FeedsHttpFetcher | undefined;
 };
 
+const REFRESH_TIMEOUT_MS = 180_000;
+
 export async function triggerFeedsRefreshWithDeps(
   deps: TriggerFeedsRefreshDeps = {},
 ): Promise<FeedsRefreshSummary> {
@@ -43,24 +47,33 @@ export async function triggerFeedsRefreshWithDeps(
     throw new Error("FEEDS_MACHINE_TOKEN is required for triggerFeedsRefresh");
   }
 
-  const response = await fetchImpl(`${baseUrl}/internal/refresh`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${machineToken}`,
-      accept: "application/json",
-    },
-    signal: AbortSignal.timeout(180_000),
+  const client = createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${baseUrl}/trpc`,
+        headers: {
+          authorization: `Bearer ${machineToken}`,
+        },
+        fetch: async (target: string | URL | Request, init) => {
+          const response = await fetchImpl(target, {
+            ...init,
+            signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+          });
+          return {
+            status: response.status,
+            ok: response.ok,
+            headers: response.headers,
+            json: (): Promise<unknown> => response.json(),
+            text: () => response.text(),
+            body: null,
+          };
+        },
+      }),
+    ],
   });
 
-  if (!response.ok) {
-    const rawBody = await response.text();
-    const body = rawBody.slice(0, 200);
-    throw new Error(
-      `feeds /internal/refresh returned HTTP ${String(response.status)}: ${body}`,
-    );
-  }
-
-  return FeedsRefreshSummarySchema.parse(await response.json());
+  const summary = await client.internal.refresh.mutate();
+  return FeedsRefreshSummarySchema.parse(summary);
 }
 
 export const feedsActivities: FeedsMaintenanceActivities = {
