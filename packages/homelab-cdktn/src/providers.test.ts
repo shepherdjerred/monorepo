@@ -5,6 +5,7 @@ import {
   lockedProviders,
   requirePin,
 } from "homelab/scripts/tofu/provider-versions.ts";
+import { STACK_MANIFEST } from "homelab/scripts/tofu/tofu-stack-manifest.ts";
 import { SYNTHESIZED_STACKS } from "#src/app.ts";
 import { pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { bindingSpecification } from "#scripts/generate-bindings.ts";
@@ -26,10 +27,10 @@ describe("provider pins", () => {
     const locks = await Array.fromAsync(
       new Bun.Glob("*/.terraform.lock.hcl").scan({ cwd: TOFU_ROOT, dot: true }),
     );
-    // asuswrt's lock holds only the local platform's hash of a provider built
-    // from this repository, so it is not committed.
+    // Stacks backed by a repository-owned local provider hold only the local
+    // platform's hash in their lock file, so they do not commit one.
     for (const stack of SYNTHESIZED_STACKS) {
-      if (stack === "asuswrt") continue;
+      if (STACK_MANIFEST[stack].localProvider !== undefined) continue;
       expect(locks).toContain(`${stack}/.terraform.lock.hcl`);
     }
     for (const lock of locks) {

@@ -108,7 +108,8 @@
       "source": "shepherdjerred/asuswrt",
       "version": "0.1.0",
       "bindings": true,
-      "local": true
+      "local": true,
+      "localPackage": "packages/terraform-provider-asuswrt"
     },
     {
       "registryUrl": "https://registry.opentofu.org",

@@ -29,7 +29,7 @@ import {
 import { assertApplicationSecretAction } from "./application-secrets.ts";
 import { adoptApplicationSecrets } from "./adopt-application-secrets.ts";
 import { assertSynthesizedStack } from "./tofu-external-files.ts";
-import { prepareAsuswrtProvider } from "./asuswrt-provider.ts";
+import { prepareLocalProviders } from "./local-providers.ts";
 import {
   assertStackExecutionContext,
   runDockerTokenStack,
@@ -250,8 +250,10 @@ async function validateStack(
   }
   let localProviderRoot: string | null = null;
   try {
-    if (definition.localProvider === "asuswrt") {
-      localProviderRoot = await prepareAsuswrtProvider(env);
+    if (definition.localProvider !== undefined) {
+      localProviderRoot = await prepareLocalProviders(env, {
+        sources: [definition.localProvider],
+      });
     }
     const options = isolatedOptions(env, root);
     await run(validationInitArguments(stack), options);
@@ -365,7 +367,13 @@ async function runPlanAction(options: {
 }): Promise<void> {
   const dataRoot = await temporaryDirectory("tofu-plan", options.env);
   options.env["TF_DATA_DIR"] = dataRoot;
+  let localProviderRoot: string | null = null;
   try {
+    if (options.definition.localProvider !== undefined) {
+      localProviderRoot = await prepareLocalProviders(options.env, {
+        sources: [options.definition.localProvider],
+      });
+    }
     const runOpts = isolatedOptions(options.env, options.root);
     await run(
       ["tofu", `-chdir=${STACKS_REL}/${options.stack}`, "init", "-input=false"],
@@ -388,6 +396,9 @@ async function runPlanAction(options: {
       options.expectNoChanges,
     );
   } finally {
+    if (localProviderRoot !== null) {
+      await removeTemporaryDirectory(localProviderRoot);
+    }
     await removeTemporaryDirectory(dataRoot);
   }
 }
@@ -454,22 +465,34 @@ async function main(): Promise<void> {
       expectNoChanges: flags.expectNoChanges,
     });
   }
-  const options = isolatedOptions(env, root);
-  await run(
-    ["tofu", `-chdir=${STACKS_REL}/${stack}`, "init", "-input=false"],
-    options,
-  );
-  await run(
-    [
-      "tofu",
-      `-chdir=${STACKS_REL}/${stack}`,
-      "apply",
-      "-auto-approve",
-      "-input=false",
-    ],
-    options,
-  );
-  console.log(`--- applied: ${stack}`);
+  let localProviderRoot: string | null = null;
+  try {
+    if (definition.localProvider !== undefined) {
+      localProviderRoot = await prepareLocalProviders(env, {
+        sources: [definition.localProvider],
+      });
+    }
+    const options = isolatedOptions(env, root);
+    await run(
+      ["tofu", `-chdir=${STACKS_REL}/${stack}`, "init", "-input=false"],
+      options,
+    );
+    await run(
+      [
+        "tofu",
+        `-chdir=${STACKS_REL}/${stack}`,
+        "apply",
+        "-auto-approve",
+        "-input=false",
+      ],
+      options,
+    );
+    console.log(`--- applied: ${stack}`);
+  } finally {
+    if (localProviderRoot !== null) {
+      await removeTemporaryDirectory(localProviderRoot);
+    }
+  }
 }
 
 if (import.meta.main) await runMain(main);

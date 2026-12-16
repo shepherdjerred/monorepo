@@ -1,0 +1,145 @@
+import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, test } from "vitest";
+import {
+  localProviderBinaryName,
+  localProviderPin,
+  localProviderPins,
+  localProvidersInstallationConfig,
+  pinnedGoVersion,
+  prepareLocalProviders,
+} from "./local-providers.ts";
+
+async function writeExecutable(
+  filePath: string,
+  body: string,
+  windowsBody: string,
+): Promise<void> {
+  const target = process.platform === "win32" ? `${filePath}.cmd` : filePath;
+  await Bun.write(target, process.platform === "win32" ? windowsBody : body);
+  await chmod(target, 0o755);
+}
+
+describe("local OpenTofu providers", () => {
+  test("lists all pinned local providers and computes canonical binary names", async () => {
+    const pins = await localProviderPins();
+    expect(pins.length).toBeGreaterThan(0);
+    const asuswrt = await localProviderPin("shepherdjerred/asuswrt");
+    expect(asuswrt.localPackage).toBe("packages/terraform-provider-asuswrt");
+    expect(localProviderBinaryName(asuswrt)).toBe(
+      `terraform-provider-asuswrt_v${asuswrt.version}`,
+    );
+    await expect(
+      localProviderPin("shepherdjerred/nonexistent"),
+    ).rejects.toThrow("does not pin local provider shepherdjerred/nonexistent");
+  });
+
+  test("renders one sorted filesystem_mirror config covering multiple local providers", () => {
+    const config = localProvidersInstallationConfig("/tmp/mirror", [
+      "registry.opentofu.org/shepherdjerred/asuswrt",
+      "registry.opentofu.org/shepherdjerred/apple",
+      "registry.opentofu.org/shepherdjerred/apple",
+    ]);
+    expect(config).toContain(
+      'include = ["registry.opentofu.org/shepherdjerred/apple", "registry.opentofu.org/shepherdjerred/asuswrt"]',
+    );
+    expect(config).toContain(
+      'exclude = ["registry.opentofu.org/shepherdjerred/apple", "registry.opentofu.org/shepherdjerred/asuswrt"]',
+    );
+  });
+
+  test("stages multiple local providers into one shared filesystem mirror", async () => {
+    const fixture = await mkdtemp(path.join(tmpdir(), "local-providers-test-"));
+    let temporaryRoot: string | undefined;
+    try {
+      const binDir = path.join(fixture, "bin");
+      const alphaPkg = path.join(fixture, "packages/terraform-provider-alpha");
+      const betaPkg = path.join(fixture, "packages/terraform-provider-beta");
+      await mkdir(binDir, { recursive: true });
+      await mkdir(alphaPkg, { recursive: true });
+      await mkdir(betaPkg, { recursive: true });
+      const expectedGo = await pinnedGoVersion();
+      await Bun.write(
+        path.join(fixture, ".mise.toml"),
+        `[tools]\ngo = "${expectedGo.replace(/^go/u, "")}"\n`,
+      );
+      const pinsFile = path.join(fixture, "provider-versions.json");
+      await Bun.write(
+        pinsFile,
+        JSON.stringify({
+          providers: [
+            {
+              registryUrl: "https://registry.opentofu.org",
+              source: "shepherdjerred/alpha",
+              version: "0.2.0",
+              bindings: true,
+              local: true,
+              localPackage: "packages/terraform-provider-alpha",
+            },
+            {
+              registryUrl: "https://registry.opentofu.org",
+              source: "shepherdjerred/beta",
+              version: "0.3.0",
+              bindings: true,
+              local: true,
+              localPackage: "packages/terraform-provider-beta",
+            },
+          ],
+        }),
+      );
+      await writeExecutable(
+        path.join(binDir, "mise"),
+        "#!/bin/sh\nexit 1\n",
+        "@exit /b 1\r\n",
+      );
+      await writeExecutable(
+        path.join(binDir, "go"),
+        [
+          "#!/bin/sh",
+          `if [ "$1" = "env" ] && [ "$2" = "GOVERSION" ]; then echo "${expectedGo}"; exit 0; fi`,
+          'if [ "$1" = "env" ] && [ "$2" = "GOOS" ]; then echo darwin; exit 0; fi',
+          'if [ "$1" = "env" ] && [ "$2" = "GOARCH" ]; then echo arm64; exit 0; fi',
+          'if [ "$1" = "build" ]; then',
+          '  while [ "$#" -gt 0 ]; do',
+          '    if [ "$1" = "-o" ]; then shift; printf "mock-provider" > "$1"; chmod 755 "$1"; exit 0; fi',
+          "    shift",
+          "  done",
+          "fi",
+          "exit 1",
+          "",
+        ].join("\n"),
+        "@exit /b 1\r\n",
+      );
+
+      const env: Record<string, string> = {
+        PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+        TMPDIR: fixture,
+      };
+      temporaryRoot = await prepareLocalProviders(env, {
+        pinsFile,
+        repoRoot: fixture,
+      });
+
+      expect(env["TF_CLI_CONFIG_FILE"]).toBe(`${temporaryRoot}/tofu.tfrc`);
+      const tfrc = await Bun.file(`${temporaryRoot}/tofu.tfrc`).text();
+      expect(tfrc).toContain("registry.opentofu.org/shepherdjerred/alpha");
+      expect(tfrc).toContain("registry.opentofu.org/shepherdjerred/beta");
+      expect(
+        await Bun.file(
+          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/alpha/0.2.0/darwin_arm64/terraform-provider-alpha_v0.2.0`,
+        ).exists(),
+      ).toBe(true);
+      expect(
+        await Bun.file(
+          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/beta/0.3.0/darwin_arm64/terraform-provider-beta_v0.3.0`,
+        ).exists(),
+      ).toBe(true);
+    } finally {
+      if (temporaryRoot !== undefined) {
+        await rm(temporaryRoot, { recursive: true, force: true });
+      }
+      await rm(fixture, { recursive: true, force: true });
+    }
+  }, 30_000);
+});

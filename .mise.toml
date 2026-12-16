@@ -26,6 +26,9 @@ rust = "1.100.1"
 # shared object store so verify stops rebuilding ~4 GB of target/ per run.
 sccache = "0.21.0"
 "aqua:yonaskolb/XcodeGen" = { version = "2.49.0", os = ["macos"] }
+# App Store Connect, Developer Portal, CloudKit, and Xcode Cloud CLI backing
+# packages/terraform-provider-apple (official .p8 API + interactive 2FA web sessions).
+"github:rorkai/App-Store-Connect-CLI" = { version = "7.18.3", rename_exe = "asc" }
 "cargo:cargo-packager" = "0.11.8"
 # renovate: datasource=dotnet-version depName=dotnet-sdk
 dotnet = "10.0.405"

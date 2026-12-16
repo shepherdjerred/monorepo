@@ -468,6 +468,7 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/argocd/argocd-release-result.test.ts",
   "scripts/argocd/argocd-verified-receipt.test.ts",
   "scripts/tofu/tofu-stack.test.ts",
+  "scripts/tofu/local-providers.test.ts",
   "scripts/tofu/asuswrt-provider.test.ts",
   "scripts/tofu/tofu-external-files.test.ts",
   "scripts/tofu/delivery-stack.test.ts",

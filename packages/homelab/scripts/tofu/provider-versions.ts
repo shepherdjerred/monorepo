@@ -15,22 +15,29 @@ export const PROVIDER_VERSIONS_PATH = path.resolve(
   "../../src/tofu/provider-versions.json",
 );
 
-const ProviderPinSchema = z.strictObject({
-  /** Registry the provider is published to; its host is the address prefix. */
-  registryUrl: z.url(),
-  /** `<namespace>/<type>` in that registry. */
-  source: z.string().regex(/^[\w-]+\/[\w-]+$/u),
-  version: z.string().regex(/^\d+\.\d+\.\d+$/u),
-  /** Generate TypeScript bindings; set when the first stack using it is ported. */
-  bindings: z.boolean().optional(),
-  /**
-   * Directory name of the generated bindings when two providers share a type
-   * (`openai/openai` and `jianyuan/openai`).
-   */
-  bindingsName: z.string().optional(),
-  /** Built from this repository and served from a filesystem mirror. */
-  local: z.boolean().optional(),
-});
+const ProviderPinSchema = z
+  .strictObject({
+    /** Registry the provider is published to; its host is the address prefix. */
+    registryUrl: z.url(),
+    /** `<namespace>/<type>` in that registry. */
+    source: z.string().regex(/^[\w-]+\/[\w-]+$/u),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/u),
+    /** Generate TypeScript bindings; set when the first stack using it is ported. */
+    bindings: z.boolean().optional(),
+    /**
+     * Directory name of the generated bindings when two providers share a type
+     * (`openai/openai` and `jianyuan/openai`).
+     */
+    bindingsName: z.string().optional(),
+    /** Built from this repository and served from a filesystem mirror. */
+    local: z.boolean().optional(),
+    /** Repository-relative Go module directory for a `"local": true` provider. */
+    localPackage: z.string().min(1).optional(),
+  })
+  .refine(
+    (pin) => pin.local !== true || pin.localPackage !== undefined,
+    "every local provider pin must declare localPackage",
+  );
 
 export type ProviderPin = z.infer<typeof ProviderPinSchema>;
 
