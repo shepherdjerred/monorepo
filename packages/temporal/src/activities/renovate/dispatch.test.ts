@@ -69,6 +69,7 @@ function candidate(
     blockers: [],
     bake: {
       state: "ready",
+      latestReleaseAt: "2026-10-26T19:00:00.000Z",
       eligibleAt: new Date(NOW).toISOString(),
       reason: "Released more than 30 days ago.",
     },
@@ -703,6 +704,26 @@ describe("Isolated Renovate dispatch", () => {
 });
 
 describe("Renovate recovery conflicts", () => {
+  test("holds fresh legacy rankings for both new bundles and pushed branch recovery", async () => {
+    const bake: RankedRenovateUpdate["bake"] = {
+      state: "ready",
+      eligibleAt: new Date(NOW).toISOString(),
+      reason: "Legacy group containing an undated digest.",
+    };
+    const planned = candidate("planned", { bake });
+    const { deps, recover, setPublications, setRemote } = fixture([
+      planned,
+      candidate("new", { bake }),
+    ]);
+    setPublications([plannedPublication(planned)]);
+    setRemote(HEAD);
+    const execute = executor();
+    await expect(
+      dispatchRenovateBundle({}, { ...deps, execute }),
+    ).resolves.toEqual({ outcome: "idle" });
+    expect(recover).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
   test("does not recover an old planned manual-only publication", async () => {
     const original = candidate("xenforo");
     const update = candidate("xenforo", {

@@ -19,6 +19,7 @@ export function choicePrompt(
 ): string {
   return [
     "Prepare one dependency upgrade bundle in this disposable checkout. Read repository guidance before editing.",
+    "Verify that every newly introduced release, including transitive lockfile changes and rebuilt image digests, was published at least 30 full days ago. Leave out changes with missing dates or newer artifacts. Security exceptions require manual review outside this bundle.",
     "The first ranked candidate must be included or explicitly reported oversized if the implementation/verification effort now exceeds M. Consider later candidates in order and include compatible updates that can share verification. Avoid pairing unrelated risky migrations merely to save a pull request.",
     "Apply every exact pin and mirror listed for each included candidate. Follow required upstream migrations and repository recipes, regenerate the affected lockfiles and generated artifacts, and keep changes reviewable. Only edit dependency files and related source/test/docs in their affected projects. Never amend a validation gate, weaken settings, edit workflow definitions, or modify Git metadata.",
     "Use a real package-manager command to regenerate locks. For Bun use `bun install --lockfile-only --ignore-scripts` from the root. When validating report-renderer changes, use the report package's visual contract. Defer any migration that requires proof beyond the checkout's tools instead of approximating it.",

@@ -52,6 +52,35 @@ verification; for an uncached individual check, use `bun run <check>-root` direc
 execution without the generated fingerprint fails. Do not set or reuse
 `CI_ROOT_CHECK_INPUTS_SHA256` manually.
 
+## Software updates
+
+Wait **30 full days after publication** before adopting any upstream software release.
+This gives maintainers and users time to detect compromised releases.
+Apply the same rule to manual changes and automation, including new dependencies,
+transitive upgrades, tools, plugins, actions, charts, images and Git revisions.
+
+Check the upstream publication time of each exact version or artifact in the
+diff. A rebuilt image has its own publication date even if the tag stayed the
+same. For a group, use the newest member's date or split out the older updates.
+If the date is missing, hold the update until you can verify it from an
+authoritative source. Record that evidence in the PR for manual updates.
+Ship first-party changes as soon as they pass normal verification. Check any
+new upstream software they introduce separately. For example, The Storm's own
+plugin can ship immediately. The `the-storm/paper` dashboard entry tracks
+PaperMC's server, so use the publication time of the exact Paper build.
+
+[Bun](bunfig.toml) applies the limit to new resolutions and preserves existing
+lockfile entries. [Renovate](renovate.json) requires release timestamps.
+When a feed omits them, verify the artifact manually before updating it.
+
+The only exception is an **exceptionally critical security fix** where waiting
+poses a greater risk than adopting the new release. Document the advisory,
+our exposure, why the fix cannot wait, and the exact artifacts in the PR.
+Limit the exception to that fix and keep normal review and verification.
+Do not create a standing exemption for a package or an entire class of updates.
+
+### Temporary overrides
+
 Root dependency overrides include temporary security fixes for upstream exact
 pins: Prisma 7's `deepmerge-ts` (CVE-2026-40345) and `mysql2`
 (GHSA-3f6p-5ww8-9rcr), and Mermaid's Chevrotain dependency on `lodash-es`

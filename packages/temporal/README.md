@@ -2311,7 +2311,11 @@ Updates needing manually coordinated assets, checksums, or companion changes
 remain visible as reminders and are excluded from automated bundles. This
 includes XenForo, Storm plugins, the migration regex oracle, Glitter Boys,
 and the explicitly identified toolchain and renderer dependencies.
-Needed, aged updates estimated at XS, S, or M qualify. Repository-root
+Needed updates estimated at XS, S, or M must meet the
+[software update policy](../../README.md#software-updates). Each member needs
+an exact release timestamp. Older snapshots without this evidence remain
+readable but cannot authorize publication. Security exceptions require
+manual review outside the automated queue. Repository-root
 `package.json` targets stay visible for manual upgrades because they select
 monorepo-wide checks. The repo worker checks admission, and the isolated Codex
 worker groups compatible candidates and prepares the upgrade. A credentialless

@@ -383,7 +383,6 @@ test("groups Talos, Kubernetes, and installer updates into one PR", async () => 
       "siderolabs/installer-torvalds",
       "siderolabs/kubelet",
     ],
-    minimumReleaseAge: "0 days",
   });
 });
 
@@ -1180,30 +1179,26 @@ test("names the companion a reviewer must refresh on a half upgrade", async () =
   ).toContain("FONT_PATCHER_SHA256");
 });
 
-test("releases timestamp-less datasources and Docker digest refreshes from the release-age gate", async () => {
+test("requires 30 days and a timestamp for every software update", async () => {
+  const bun = z
+    .object({
+      install: z.object({
+        minimumReleaseAge: z.number(),
+        minimumReleaseAgeExcludes: z.array(z.string()).default([]),
+      }),
+    })
+    .parse(Bun.TOML.parse(await Bun.file(`${root}/bunfig.toml`).text()));
+  expect(bun.install.minimumReleaseAge).toBe(30 * 24 * 60 * 60);
+  expect(bun.install.minimumReleaseAgeExcludes).toEqual([]);
   const config = await loadRenovateConfig();
-  const rule = config.packageRules.find(
-    (candidate) =>
-      candidate.matchDatasources?.includes("git-refs") === true &&
-      candidate.minimumReleaseAge !== undefined,
-  );
-
-  expect(rule?.matchDatasources).toEqual(["deb", "git-refs"]);
-  expect(rule?.minimumReleaseAge).toBe("0 days");
-  expect(rule?.matchPackageNames).toBeUndefined();
-
-  const dockerDigestRule = config.packageRules.find(
-    (candidate) =>
-      candidate.matchDatasources?.includes("docker") === true &&
-      candidate.matchUpdateTypes?.includes("digest") === true,
-  );
-  expect(dockerDigestRule).toEqual({
-    description:
-      "Docker digest-only updates refresh the digest of an already-pinned tag and often carry no registry release timestamp. Under the strict 30-day release-age gate they stay pending forever, so digest updates skip the gate while tag bumps still wait.",
-    matchDatasources: ["docker"],
-    matchUpdateTypes: ["digest"],
-    minimumReleaseAge: "0 days",
-  });
+  expect(config.minimumReleaseAge).toBe("30 days");
+  expect(config.minimumReleaseAgeBehaviour).toBe("timestamp-required");
+  expect(config.internalChecksFilter).toBe("strict");
+  for (const rule of config.packageRules) {
+    expect(rule.minimumReleaseAge).toBeUndefined();
+    expect(rule.minimumReleaseAgeBehaviour).toBeUndefined();
+    expect(rule.internalChecksFilter).toBeUndefined();
+  }
 });
 
 test("does not look up Storm artifacts that Maven Central cannot resolve", async () => {

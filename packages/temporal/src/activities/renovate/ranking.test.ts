@@ -18,11 +18,8 @@ import {
 const now = new Date("2026-11-26T12:00:00Z");
 const policy = {
   minimumReleaseAge: "30 days",
+  minimumReleaseAgeBehaviour: "timestamp-required",
   internalChecksFilter: "strict",
-  packageRules: [
-    { matchDatasources: ["git-refs"], minimumReleaseAge: "0 days" },
-    { matchPackageNames: ["talos"], minimumReleaseAge: "0 days" },
-  ],
 };
 
 function dependency(name: string, fields: Record<string, unknown> = {}) {
@@ -125,7 +122,6 @@ describe("Renovate lookup ranking", () => {
         config: {
           ...policy,
           packageRules: [
-            ...policy.packageRules,
             {
               matchPackageNames: ["acme/tool"],
               matchDatasources: ["docker"],
@@ -211,7 +207,7 @@ describe("Renovate lookup ranking", () => {
     expect(rank([...inventory.targets].reverse())).toEqual(candidates);
   });
 
-  test("applies the release-age buffer, exact package and datasource overrides, and missing timestamps", () => {
+  test("applies the buffer and holds undated package and datasource targets", () => {
     const inventory = lookup([
       dependency("young", {
         updates: [
@@ -246,8 +242,8 @@ describe("Renovate lookup ranking", () => {
       ]),
     ).toEqual([
       ["young", "waiting", "2026-11-26T12:01:00.000Z"],
-      ["talos", "ready", null],
-      ["custom-ref", "ready", null],
+      ["talos", "unknown", null],
+      ["custom-ref", "unknown", null],
       ["undated", "unknown", null],
     ]);
   });
@@ -311,6 +307,37 @@ describe("Renovate lookup ranking", () => {
   });
 });
 
+test.each([
+  [undefined, "unknown", null],
+  ["2026-10-27T11:31:00Z", "waiting", "2026-11-26T12:01:00.000Z"],
+  ["2026-10-27T11:30:00Z", "ready", "2026-11-26T12:00:00.000Z"],
+] as const)(
+  "a digest released at %s makes its group %s",
+  (releaseTimestamp, state, eligibleAt) => {
+    const [group] = rank(
+      lookup([
+        dependency("library", { updates: [update("group")] }),
+        dependency("other", {
+          datasource: "docker",
+          updates: [
+            update("group", {
+              updateType: "digest",
+              newDigest: "sha256:" + "b".repeat(64),
+              releaseTimestamp,
+            }),
+          ],
+        }),
+      ]).targets,
+    );
+    expect(group?.bake).toMatchObject({ state, eligibleAt });
+    if (releaseTimestamp !== undefined) {
+      expect(group?.bake.latestReleaseAt).toBe(
+        new Date(releaseTimestamp).toISOString(),
+      );
+    }
+  },
+);
+
 test("keeps populated release evidence but marks a mixed range incomplete", () => {
   const [target] = lookup([
     dependency("library", { updates: [update("library")] }),
@@ -361,7 +388,6 @@ describe("Renovate group evidence", () => {
         config: {
           ...policy,
           packageRules: [
-            ...policy.packageRules,
             { groupName: "React", matchPackageNames: ["react", "react-dom"] },
           ],
         },
@@ -493,7 +519,6 @@ describe("Renovate group evidence", () => {
         config: {
           ...policy,
           packageRules: [
-            ...policy.packageRules,
             {
               matchPackageNames: ["held"],
               enabled: false,

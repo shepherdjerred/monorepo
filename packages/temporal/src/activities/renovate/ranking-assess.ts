@@ -149,22 +149,32 @@ function combinedBake(
 ): RankedRenovateUpdate["bake"] {
   const unknown = entries.find((entry) => entry.bake.state === "unknown");
   if (unknown !== undefined) return unknown.bake;
-  const latest =
-    entries
-      .flatMap(({ bake }) =>
-        bake.eligibleAt === null ? [] : [bake.eligibleAt],
-      )
-      .sort()
-      .at(-1) ?? null;
+  let eligibleAt: string | null = null;
+  let latestReleaseAt: string | undefined;
+  for (const { bake } of entries) {
+    if (bake.eligibleAt === null || bake.latestReleaseAt === undefined) {
+      return {
+        state: "unknown",
+        eligibleAt: null,
+        reason: "An exact release timestamp is missing from the group.",
+      };
+    }
+    if (eligibleAt === null || bake.eligibleAt > eligibleAt)
+      eligibleAt = bake.eligibleAt;
+    if (latestReleaseAt === undefined || bake.latestReleaseAt > latestReleaseAt)
+      latestReleaseAt = bake.latestReleaseAt;
+  }
   return entries.some((entry) => entry.bake.state === "waiting")
     ? {
         state: "waiting",
-        eligibleAt: latest,
+        eligibleAt,
+        latestReleaseAt,
         reason: "At least one member is still within its release-age wait.",
       }
     : {
         state: "ready",
-        eligibleAt: latest,
+        eligibleAt,
+        latestReleaseAt,
         reason: "All members passed the applicable release-age rules.",
       };
 }

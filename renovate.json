@@ -467,7 +467,7 @@
       "defaultRegistryUrlTemplate": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id)}]}"
+        "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id), \"releaseTimestamp\": time}]}"
       ]
     },
     "storm-coreprotect": {
@@ -503,21 +503,6 @@
       ]
     },
     {
-      "description": "These custom release feeds lack timestamps, so strict release-age filtering otherwise prevents dashboard updates indefinitely.",
-      "matchDatasources": [
-        "custom.xenforo",
-        "custom.storm-citizens",
-        "custom.storm-coreprotect",
-        "custom.storm-floodgate",
-        "custom.storm-floodgate-lines",
-        "custom.storm-geyser",
-        "custom.storm-geyser-lines",
-        "custom.storm-paper",
-        "custom.storm-paper-lines"
-      ],
-      "minimumReleaseAge": "0 days"
-    },
-    {
       "matchFileNames": [
         "packages/media/scripts/regex-oracle/RegexOracle.csproj"
       ],
@@ -528,7 +513,6 @@
     },
     {
       "matchPackageNames": ["unmined/unmined-cli"],
-      "minimumReleaseAge": "0 days",
       "prBodyNotes": [
         "Release announcements can be platform-specific. Confirm the macOS ARM64 CLI exists, then refresh its archive URL and SHA-256 and verify the renderer before use."
       ]
@@ -579,7 +563,7 @@
       "matchFileNames": ["packages/streambot/Dockerfile"]
     },
     {
-      "description": "Critical infrastructure - no delay, no automerge",
+      "description": "Allow eligible infrastructure updates at any time with manual review",
       "matchPackageNames": [
         "siderolabs/talos",
         "ghcr.io/siderolabs/installer",
@@ -589,7 +573,6 @@
         "siderolabs/kubelet"
       ],
       "automerge": false,
-      "minimumReleaseAge": "0 days",
       "schedule": ["at any time"]
     },
     {
@@ -602,8 +585,7 @@
         "siderolabs/installer-liskov",
         "siderolabs/installer-torvalds",
         "siderolabs/kubelet"
-      ],
-      "minimumReleaseAge": "0 days"
+      ]
     },
     {
       "description": "Talos factory images are not digest-compatible with the base ghcr.io/siderolabs/installer image digest.",
@@ -611,20 +593,18 @@
       "pinDigests": false
     },
     {
-      "description": "First-party prod promotions: merging the Renovate PR IS the prod deploy (tags minted by CI as complete release pairs) - no delay, never automerge",
+      "description": "Require manual review because merging the promotion deploys the release pair to production",
       "matchPackageNames": [
         "shepherdjerred/scout-for-lol/prod",
         "shepherdjerred/starlight-karma-bot/prod"
       ],
       "automerge": false,
-      "minimumReleaseAge": "0 days",
       "schedule": ["at any time"]
     },
     {
-      "description": "Minecraft - no delay, no automerge",
+      "description": "Allow eligible Minecraft updates at any time with manual review",
       "matchPackageNames": ["itzg/minecraft-server", "minecraft", "mc-router"],
       "automerge": false,
-      "minimumReleaseAge": "0 days",
       "schedule": ["at any time"]
     },
     {
@@ -1001,17 +981,6 @@
       "matchDepNames": ["apple-libtapi", "cctools-port"]
     },
     {
-      "description": "The deb and git-refs datasources carry no release timestamps. Under the strict 30-day release-age gate an update without a timestamp stays pending forever, so these skip the gate.",
-      "matchDatasources": ["deb", "git-refs"],
-      "minimumReleaseAge": "0 days"
-    },
-    {
-      "description": "Docker digest-only updates refresh the digest of an already-pinned tag and often carry no registry release timestamp. Under the strict 30-day release-age gate they stay pending forever, so digest updates skip the gate while tag bumps still wait.",
-      "matchDatasources": ["docker"],
-      "matchUpdateTypes": ["digest"],
-      "minimumReleaseAge": "0 days"
-    },
-    {
       "description": "GrimAC resolves from a Modrinth Ivy repository (packages/the-storm/plugin/settings.gradle.kts), not Maven Central; the Maven lookup can only fail or be rate limited. The custom.modrinth manager tracks it from the Storm server manifest instead, and the GrimAC prBodyNotes name these Gradle pins.",
       "matchManagers": ["gradle"],
       "matchDatasources": ["maven"],
@@ -1097,6 +1066,7 @@
     }
   ],
   "minimumReleaseAge": "30 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
   "schedule": ["after 3am on Sunday"],
   "prHourlyLimit": 5,

@@ -15,6 +15,9 @@ export const RegexManagerSchema = z.object({
 });
 
 export const RenovateConfigSchema = z.object({
+  minimumReleaseAge: z.string(),
+  minimumReleaseAgeBehaviour: z.string(),
+  internalChecksFilter: z.string(),
   dependencyDashboardApproval: z.boolean(),
   automerge: z.boolean(),
   automergeStrategy: z.string().optional(),
@@ -45,6 +48,8 @@ export const RenovateConfigSchema = z.object({
       groupName: z.string().optional(),
       enabled: z.boolean().optional(),
       minimumReleaseAge: z.string().nullable().optional(),
+      minimumReleaseAgeBehaviour: z.string().optional(),
+      internalChecksFilter: z.string().optional(),
       prBodyNotes: z.array(z.string()).optional(),
     }),
   ),

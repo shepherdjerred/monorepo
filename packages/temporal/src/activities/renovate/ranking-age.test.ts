@@ -46,54 +46,121 @@ describe("Renovate release-age policy", () => {
     });
   });
 
-  test("applies the Docker digest exception only to matching updates", () => {
-    const docker = {
-      config: repoConfig,
-      lookupName: "library/nginx",
-      datasource: "docker",
-      now,
-    };
-    expect(
-      bakeForUpdate({ ...docker, update: { updateType: "digest" } }),
-    ).toMatchObject({ state: "ready", eligibleAt: null });
-    expect(
+  test.each([
+    "digest",
+    "pinDigest",
+    "replacement",
+    "pin",
+    "rollback",
+    "lockFileMaintenance",
+    "lockfileUpdate",
+    "bump",
+    "patch",
+  ])("requires an exact date and the full age for %s", (updateType) => {
+    const check = (releaseTimestamp?: string) =>
       bakeForUpdate({
-        ...docker,
-        update: { updateType: "digest", pendingChecks: true },
-      }),
-    ).toMatchObject({ state: "unknown" });
-    expect(
-      bakeForUpdate({
-        ...docker,
-        update: {
-          updateType: "patch",
-          releaseTimestamp: "2026-11-01T00:00:00Z",
-        },
-      }),
-    ).toMatchObject({
+        config: repoConfig,
+        lookupName: "library/nginx",
+        datasource: "docker",
+        now,
+        update: { updateType, releaseTimestamp },
+      });
+    expect(check()).toMatchObject({ state: "unknown", eligibleAt: null });
+    expect(check("2026-11-01T00:00:00Z")).toMatchObject({
       state: "waiting",
       eligibleAt: "2026-12-01T00:30:00.000Z",
     });
   });
 
   test.each([
+    "not-a-date",
+    "2026-02-30T00:00:00Z",
+    "2026-10-01",
+    "2026-10-01T00:00:00",
+    "0",
+  ])("rejects an ambiguous or invalid release date %s", (releaseTimestamp) => {
+    expect(
+      bakeForUpdate({
+        config: repoConfig,
+        lookupName: "chalk",
+        datasource: "npm",
+        update: { releaseTimestamp },
+        now,
+      }),
+    ).toMatchObject({ state: "unknown", eligibleAt: null });
+  });
+
+  test.each([
+    { minimumReleaseAge: "0 days" },
+    { minimumReleaseAge: "29 days" },
+    { minimumReleaseAge: null },
+    { minimumReleaseAgeBehaviour: "timestamp-optional" },
+    { internalChecksFilter: "flexible" },
+    { packageRules: [{ internalChecksFilter: "none" }] },
+    {
+      packageRules: [
+        { matchPackageNames: ["talos"], minimumReleaseAge: "0 days" },
+      ],
+    },
+    {
+      packageRules: [
+        { matchDatasources: ["git-refs"], minimumReleaseAge: "0 days" },
+      ],
+    },
+    { docker: { minimumReleaseAge: "0 days" } },
+  ])("holds weaker or scoped policy %j even for older targets", (override) => {
+    expect(
+      bakeForUpdate({
+        config: { ...repoConfig, ...override },
+        lookupName: "talos",
+        datasource: "git-refs",
+        update: { releaseTimestamp: "2026-09-12T00:00:00Z" },
+        now,
+      }),
+    ).toMatchObject({ state: "unknown", eligibleAt: null });
+  });
+
+  test.each([false, true])(
+    "preserves a stricter policy with pending checks set to %s",
+    (pendingChecks) => {
+      const result = bakeForUpdate({
+        config: {
+          ...repoConfig,
+          minimumReleaseAge: "6 weeks",
+          minimumReleaseAgeBuffer: "2 hours",
+        },
+        lookupName: "library/nginx",
+        datasource: "docker",
+        update: {
+          updateType: "digest",
+          releaseTimestamp: "2026-10-01T01:00:00+01:00",
+          pendingChecks,
+        },
+        now,
+      });
+      expect(result).toMatchObject({
+        state: pendingChecks ? "unknown" : "ready",
+        latestReleaseAt: "2026-10-01T00:00:00.000Z",
+        eligibleAt: "2026-11-12T02:00:00.000Z",
+      });
+    },
+  );
+
+  test.each([
     ["xenforo", "custom.xenforo"],
     ["the-storm/CoreProtect", "custom.storm-coreprotect"],
     ["unmined/unmined-cli", "custom.unmined"],
-  ])(
-    "allows timestamp-free manual feed %s without changing other policies",
-    (lookupName, datasource) => {
-      expect(
-        bakeForUpdate({
-          config: repoConfig,
-          lookupName,
-          datasource,
-          update: { updateType: "patch" },
-          now,
-        }),
-      ).toMatchObject({ state: "ready", eligibleAt: null });
-    },
-  );
+  ])("holds undated manual feed %s", (lookupName, datasource) => {
+    expect(
+      bakeForUpdate({
+        config: repoConfig,
+        lookupName,
+        datasource,
+        update: { updateType: "patch" },
+        now,
+      }),
+    ).toMatchObject({ state: "unknown", eligibleAt: null });
+  });
 
   test("still holds proposals when an age rule has an unsupported selector", () => {
     expect(

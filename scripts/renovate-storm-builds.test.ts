@@ -1,6 +1,26 @@
+import jsonata from "jsonata";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { loadRenovateConfig, root } from "./checks/deps/renovate-config.ts";
+
+test("Paper release age uses the exact stable build's publication time", async () => {
+  const { customDatasources } = z
+    .object({
+      customDatasources: z.object({
+        "storm-paper": z.object({ transformTemplates: z.tuple([z.string()]) }),
+      }),
+    })
+    .parse(await Bun.file(`${root}/renovate.json`).json());
+  const [transform] = customDatasources["storm-paper"].transformTemplates;
+  const time = "2026-12-12T21:58:22Z";
+  const result: unknown = await jsonata(transform).evaluate([
+    { id: 278, channel: "ALPHA", time: "2026-12-13T00:00:00Z" },
+    { id: 277, channel: "STABLE", time },
+  ]);
+  expect(result).toEqual({
+    releases: [{ version: "26.3-277", releaseTimestamp: time }],
+  });
+});
 
 test("Renovate extracts the production Paper, Geyser and Floodgate build pins", async () => {
   const config = await loadRenovateConfig();
