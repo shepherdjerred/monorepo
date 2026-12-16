@@ -36,57 +36,15 @@ export const WORKLOADS_WITHOUT_EGRESS_POLICY: ReadonlySet<string> = new Set([
 
 /**
  * Argo Application namespaces whose pods come from an upstream chart and that
- * this repository gives no Ingress NetworkPolicy. Policies for upstream Helm
- * namespaces are deliberately deferred; they stay listed until that work lands.
+ * this repository gives no Ingress NetworkPolicy. Only the Wave 5 critical
+ * edge/GitOps namespaces remain here for isolated single-namespace rollouts.
  */
 export const UPSTREAM_NAMESPACES_WITHOUT_INGRESS_POLICY: ReadonlySet<string> =
-  new Set([
-    "1password",
-    "alloy",
-    "alloy-gateway",
-    "argocd",
-    "cert-manager",
-    "cloudflare-operator-system",
-    "cloudflare-tunnel",
-    "intel-device-plugin-operator",
-    "kueue-system",
-    "loki",
-    "mc-router",
-    "mc-sandbox",
-    "node-feature-discovery",
-    "openebs",
-    "postgres-operator",
-    "promtail",
-    "pyroscope",
-    "tailscale",
-    "tempo",
-    "velero",
-  ]);
+  new Set(["argocd", "cloudflare-operator-system", "tailscale"]);
 
 /** As above, for Egress. */
 export const UPSTREAM_NAMESPACES_WITHOUT_EGRESS_POLICY: ReadonlySet<string> =
-  new Set([
-    "1password",
-    "alloy",
-    "alloy-gateway",
-    "argocd",
-    "cert-manager",
-    "cloudflare-operator-system",
-    "cloudflare-tunnel",
-    "intel-device-plugin-operator",
-    "kueue-system",
-    "loki",
-    "mc-router",
-    "mc-sandbox",
-    "node-feature-discovery",
-    "openebs",
-    "postgres-operator",
-    "promtail",
-    "pyroscope",
-    "tailscale",
-    "tempo",
-    "velero",
-  ]);
+  new Set(["argocd", "cloudflare-operator-system", "tailscale"]);
 
 /**
  * Long-running containers that declare a port but have neither a readiness nor

@@ -8,9 +8,12 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   AGENTS_ENDPOINT,
+  DELIVERY_ENDPOINT,
+  ERRORS_ADMIN_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
   MAIL_API_ENDPOINT,
+  TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
@@ -261,6 +264,9 @@ export function createAlertDashboardDeployment(
             TEMPO_URL: EnvValue.fromValue(
               "http://tempo.tempo.svc.cluster.local:3200",
             ),
+            TRACKER_INTERNAL_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
+            ERRORS_INTERNAL_URL: EnvValue.fromValue(ERRORS_ADMIN_ENDPOINT.url),
+            DELIVERY_INTERNAL_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
             ...seaweedfsS3.bucketEnv(
               "LLM_ARCHIVE_S3_BUCKET",
               "alert-dashboard",
@@ -375,6 +381,18 @@ export function createAlertDashboardDeployment(
           {
             to: [ERRORS_INGEST_ENDPOINT.peer()],
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+          {
+            to: [ERRORS_ADMIN_ENDPOINT.peer()],
+            ports: [ERRORS_ADMIN_ENDPOINT.tcp()],
+          },
+          {
+            to: [TRACKER_ENDPOINT.peer()],
+            ports: [TRACKER_ENDPOINT.tcp()],
+          },
+          {
+            to: [DELIVERY_ENDPOINT.peer()],
+            ports: [DELIVERY_ENDPOINT.tcp()],
           },
           {
             to: [MAIL_API_ENDPOINT.peer()],

@@ -417,3 +417,152 @@ export function prometheusIngressRule(ports: readonly number[]) {
     ports: ports.map((port) => tcp(port)),
   };
 }
+
+/**
+ * The control-plane node (`torvalds`) addresses that host-network processes
+ * such as `kube-apiserver` use when calling pod-network webhooks and
+ * aggregated APIServices: the local pod bridge (`10.244.0.1`), the flannel
+ * VTEP (`10.244.0.0`), the node's Tailscale InternalIP, and its LAN address.
+ */
+const CONTROL_PLANE_HOST_CIDRS = [
+  "10.244.0.1/32",
+  "10.244.0.0/32",
+  `${PROD_NODE_INTERNAL_IP}/32`,
+  `${PROD_NODE_LAN_IP}/32`,
+] as const;
+
+/**
+ * All cluster nodes' host-network source addresses (`torvalds` and `liskov`),
+ * for host-network daemons (such as OpenEBS ZFS node agents streaming ZFS
+ * snapshots to Velero) that connect into pod-network services.
+ */
+const CLUSTER_NODE_HOST_CIDRS = [
+  ...CONTROL_PLANE_HOST_CIDRS,
+  "10.244.1.1/32",
+  "10.244.1.0/32",
+  `${CI_NODE_INTERNAL_IP}/32`,
+] as const;
+
+/**
+ * Ingress from the control-plane host network (`kube-apiserver` calling
+ * admission webhooks and aggregated APIServices on pod ports).
+ */
+export function controlPlaneIngressRule(ports: readonly number[]) {
+  return {
+    from: CONTROL_PLANE_HOST_CIDRS.map((cidr) => ({ ipBlock: { cidr } })),
+    ports: ports.map((port) => tcp(port)),
+  };
+}
+
+/**
+ * Ingress from host-network daemons running on any cluster node (`torvalds`
+ * or `liskov`) on explicitly named pod ports.
+ */
+export function clusterNodesIngressRule(ports: readonly number[]) {
+  return {
+    from: CLUSTER_NODE_HOST_CIDRS.map((cidr) => ({ ipBlock: { cidr } })),
+    ports: ports.map((port) => tcp(port)),
+  };
+}
+
+/**
+ * Egress rules for Prometheus scraping host-network node targets (`torvalds`
+ * and `liskov`): node-exporter (9100), kubelet/cAdvisor (10250),
+ * kube-network-policies (9080), plus torvalds-only etcd (2381) and Home
+ * Assistant (8123).
+ */
+export function prometheusHostScrapeEgressRules() {
+  return [
+    {
+      to: [
+        { ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } },
+        { ipBlock: { cidr: `${PROD_NODE_LAN_IP}/32` } },
+        { ipBlock: { cidr: `${CI_NODE_INTERNAL_IP}/32` } },
+      ],
+      ports: [tcp(9100), tcp(10_250), tcp(9080)],
+    },
+    {
+      to: [
+        { ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } },
+        { ipBlock: { cidr: `${PROD_NODE_LAN_IP}/32` } },
+      ],
+      ports: [tcp(2381), tcp(8123)],
+    },
+  ];
+}
+
+/** The Pyroscope all-in-one StatefulSet pods in `pyroscope`. */
+export function pyroscopePeer() {
+  return {
+    ...nsPeer("pyroscope"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "pyroscope",
+        "app.kubernetes.io/instance": "pyroscope",
+        "app.kubernetes.io/component": "all",
+      },
+    },
+  };
+}
+
+/** The Tempo StatefulSet pods in `tempo`. */
+export function tempoPeer() {
+  return {
+    ...nsPeer("tempo"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "tempo",
+        "app.kubernetes.io/instance": "tempo",
+      },
+    },
+  };
+}
+
+/** The Loki single-binary pods in `loki`. */
+export function lokiSingleBinaryPeer() {
+  return {
+    ...nsPeer("loki"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "loki",
+        "app.kubernetes.io/component": "single-binary",
+      },
+    },
+  };
+}
+
+/** The prometheus-adapter pods in `prometheus`. */
+export function prometheusAdapterPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "prometheus-adapter",
+        "app.kubernetes.io/instance": "prometheus-adapter",
+      },
+    },
+  };
+}
+
+/** The grafana-image-renderer pods in `prometheus`. */
+export function grafanaImageRendererPeer() {
+  return {
+    ...nsPeer("prometheus"),
+    podSelector: {
+      matchLabels: {
+        "app.kubernetes.io/name": "grafana-image-renderer",
+        "app.kubernetes.io/instance": "prometheus",
+      },
+    },
+  };
+}
+
+/** The SeaweedFS pods for one upstream component (`master`, `volume`, `filer`, `s3`). */
+export function seaweedfsComponentLabels(
+  component: "master" | "volume" | "filer" | "s3",
+) {
+  return {
+    "app.kubernetes.io/name": "seaweedfs",
+    "app.kubernetes.io/component": component,
+  };
+}

@@ -5,6 +5,7 @@ import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { createAlertmanagerMailSmtpCa } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
 import { createMonitoringApiAuth } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
+import { createPrometheusNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-network-policies.ts";
 
 function createPrometheusIngresses(chart: Chart): void {
   createIngress(chart, "alertmanager-ingress", {
@@ -73,6 +74,7 @@ export function createPrometheusResources(chart: Chart): {
     PROMETHEUS_VAULT_ITEM_ID,
     { name: "prometheus-secrets", namespace: "prometheus" },
   );
+  createPrometheusNetworkPolicies(chart);
   return {
     alertDashboardSecrets,
     alertmanagerMailSmtp,

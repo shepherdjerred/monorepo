@@ -189,6 +189,11 @@ test("admits only tailnet, monitoring and the infra worker to the unauthenticate
             matchLabels: { "kubernetes.io/metadata.name": "errors" },
           },
         },
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "alert-dashboard" },
+          },
+        },
       ],
       ports: [{ port: 7351 }],
     },

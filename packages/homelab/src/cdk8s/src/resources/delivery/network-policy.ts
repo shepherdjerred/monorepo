@@ -58,6 +58,7 @@ export function createDeliveryNetworkPolicy(
         },
         {
           from: [
+            nsPeer("alert-dashboard"),
             {
               ...nsPeer("temporal"),
               podSelector: { matchLabels: { component: "delivery-worker" } },

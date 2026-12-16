@@ -1,11 +1,19 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { Namespace } from "cdk8s-plus-31";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  nsPeer,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 // NodePort for mc-router to accept all Minecraft connections
 const MC_ROUTER_NODE_PORT = 30_000;
+const MINECRAFT_PORT = 25_565;
 
 export function createMcRouterNamespace(chart: Chart): void {
   new Namespace(chart, "mc-router-namespace", {
@@ -15,8 +23,47 @@ export function createMcRouterNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * mc-router accepts public Minecraft traffic on NodePort 30000 -> 25565
+ * (`externalTrafficPolicy: Local` preserves client IPs), watches Services and
+ * auto-scales StatefulSets via the Kubernetes API, and proxies players to
+ * `minecraft-tsmc:25565`.
+ */
+export function createMcRouterNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "mc-router-netpol", {
+    metadata: {
+      name: "mc-router-netpol",
+      namespace: "mc-router",
+    },
+    spec: {
+      podSelector: {
+        matchLabels: {
+          "app.kubernetes.io/name": "mc-router",
+          "app.kubernetes.io/instance": "mc-router",
+        },
+      },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        {
+          from: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
+          ports: [tcp(MINECRAFT_PORT)],
+        },
+      ],
+      egress: [
+        dnsEgressRule(),
+        kubernetesApiEgressRule(),
+        {
+          to: [nsPeer("minecraft-tsmc")],
+          ports: [tcp(MINECRAFT_PORT)],
+        },
+      ],
+    },
+  });
+}
+
 export function createMcRouterApp(chart: Chart) {
   createMcRouterNamespace(chart);
+  createMcRouterNetworkPolicy(chart);
 
   const mcRouterValues: HelmValuesForChart<"mc-router"> = {
     image: { tag: versions["itzg/mc-router"], pullPolicy: "IfNotPresent" },

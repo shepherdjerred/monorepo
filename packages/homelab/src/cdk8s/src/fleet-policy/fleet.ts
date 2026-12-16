@@ -139,11 +139,37 @@ const ServiceSpecSchema = z.object({
   }),
 });
 
+const ApplicationSourceSchema = z.looseObject({
+  repoURL: z.string().optional(),
+});
+
 const ApplicationSpecSchema = z.object({
   spec: z.looseObject({
     destination: z.looseObject({ namespace: z.string() }),
+    source: ApplicationSourceSchema.optional(),
+    sources: z.array(ApplicationSourceSchema).optional(),
   }),
 });
+
+/** Repository chart registries owned by this monorepo (not upstream charts). */
+const INTERNAL_APPLICATION_REPOS = [
+  "charts.tailnet-1a49.ts.net",
+  "registry-1.docker.io/shepherdjerred",
+] as const;
+
+function hasUpstreamSource(
+  spec: z.infer<typeof ApplicationSpecSchema>["spec"],
+): boolean {
+  const sources = [
+    ...(spec.source === undefined ? [] : [spec.source]),
+    ...(spec.sources ?? []),
+  ];
+  return sources.some(
+    ({ repoURL }) =>
+      repoURL !== undefined &&
+      !INTERNAL_APPLICATION_REPOS.some((repo) => repoURL.includes(repo)),
+  );
+}
 
 /** Kinds whose pods run until stopped. Jobs run to completion. */
 const LONG_RUNNING_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet"]);
@@ -222,6 +248,13 @@ export type Fleet = {
   }[];
   /** Destination namespace of every Argo Application. */
   applicationNamespaces: ReadonlySet<string>;
+  /**
+   * Destination namespace of every Argo Application whose source is an upstream
+   * (non-repository) Helm chart or Kustomize tree, including namespaces that
+   * also carry synthesized first-party workloads (such as `prometheus` and
+   * `seaweedfs`).
+   */
+  upstreamApplicationNamespaces: ReadonlySet<string>;
   /** Every in-cluster blackbox probe the charts registered while rendering. */
   backendProbes: readonly BackendProbeDescriptor[];
 };
@@ -359,6 +392,10 @@ export function fleetOf(
     .filter((object) => object.kind === "Service")
     .map((object) => toService(object));
 
+  const applications = objects
+    .filter((object) => object.kind === "Application")
+    .map((object) => ApplicationSpecSchema.parse(object).spec);
+
   return {
     objects,
     workloads: objects
@@ -370,12 +407,12 @@ export function fleetOf(
       selector === undefined ? [] : [{ namespace, selector }],
     ),
     applicationNamespaces: new Set(
-      objects
-        .filter((object) => object.kind === "Application")
-        .map(
-          (object) =>
-            ApplicationSpecSchema.parse(object).spec.destination.namespace,
-        ),
+      applications.map((spec) => spec.destination.namespace),
+    ),
+    upstreamApplicationNamespaces: new Set(
+      applications
+        .filter((spec) => hasUpstreamSource(spec))
+        .map((spec) => spec.destination.namespace),
     ),
     backendProbes,
   };

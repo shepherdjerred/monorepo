@@ -21,9 +21,13 @@ import {
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createSeaweedfsBackup } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/storage/seaweedfs-backup.ts";
 import {
+  blackboxProbeIngressRule,
+  dnsEgressRule,
   nsPeer,
-  tailscaleIngressRule,
   prometheusIngressRule,
+  seaweedfsComponentLabels,
+  tailscaleIngressRule,
+  tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
@@ -163,6 +167,10 @@ export function createSeaweedfsResources(chart: Chart): void {
     },
   });
 
+  const seaweedfsClusterPeer = {
+    podSelector: { matchLabels: { "app.kubernetes.io/name": "seaweedfs" } },
+  };
+
   new KubeNetworkPolicy(chart, "seaweedfs-filer-netpol", {
     metadata: {
       name: "seaweedfs-filer-netpol",
@@ -170,24 +178,62 @@ export function createSeaweedfsResources(chart: Chart): void {
     },
     spec: {
       podSelector: {
-        matchLabels: {
-          "app.kubernetes.io/component": "filer",
-          "app.kubernetes.io/name": "seaweedfs",
-        },
+        matchLabels: seaweedfsComponentLabels("filer"),
       },
-      policyTypes: ["Ingress"],
+      policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          // SeaweedFS master, volume, S3, and Filer pods retain their existing
-          // internal protocol access, including raw HTTP and gRPC.
+          // SeaweedFS master, volume, S3, backup, and Filer pods retain their
+          // existing internal protocol access, including raw HTTP and gRPC.
           from: [nsPeer("seaweedfs")],
         },
         // Tailscale can reach only the authenticated UI gateway.
         tailscaleIngressRule([FILER_GATEWAY_PORT]),
-        // Prometheus retains metrics access and probes the public health
-        // path on the same authenticated gateway used by Tailscale.
+        // Blackbox probes the public health path on the authenticated gateway.
+        blackboxProbeIngressRule(FILER_GATEWAY_PORT),
+        // Prometheus scrapes filer metrics on 9327 and probes the gateway.
         prometheusIngressRule([9327, FILER_GATEWAY_PORT]),
       ],
+      egress: [dnsEgressRule(), { to: [seaweedfsClusterPeer] }],
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "seaweedfs-master-netpol", {
+    metadata: { name: "seaweedfs-master-netpol", namespace: "seaweedfs" },
+    spec: {
+      podSelector: { matchLabels: seaweedfsComponentLabels("master") },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        { from: [seaweedfsClusterPeer] },
+        prometheusIngressRule([9327]),
+      ],
+      egress: [dnsEgressRule(), { to: [seaweedfsClusterPeer] }],
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "seaweedfs-volume-netpol", {
+    metadata: { name: "seaweedfs-volume-netpol", namespace: "seaweedfs" },
+    spec: {
+      podSelector: { matchLabels: seaweedfsComponentLabels("volume") },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [{ from: [nsPeer("seaweedfs")] }, prometheusIngressRule([9327])],
+      egress: [dnsEgressRule(), { to: [seaweedfsClusterPeer] }],
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "seaweedfs-s3-netpol", {
+    metadata: { name: "seaweedfs-s3-netpol", namespace: "seaweedfs" },
+    spec: {
+      podSelector: { matchLabels: seaweedfsComponentLabels("s3") },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        { from: [seaweedfsClusterPeer] },
+        // In-cluster S3 consumers (whose own Egress policies authorize S3),
+        // Tailscale ingress proxy, and blackbox probe on 8333.
+        { from: [{ namespaceSelector: {} }], ports: [tcp(8333)] },
+        prometheusIngressRule([9327]),
+      ],
+      egress: [dnsEgressRule(), { to: [seaweedfsClusterPeer] }],
     },
   });
 

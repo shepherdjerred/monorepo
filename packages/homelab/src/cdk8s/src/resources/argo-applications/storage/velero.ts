@@ -3,6 +3,7 @@ import versions, {
 } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Schedule } from "@shepherdjerred/homelab/cdk8s/generated/imports/velero.io.ts";
 import { Namespace } from "cdk8s-plus-31";
@@ -10,6 +11,15 @@ import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { VELERO_SCHEDULES } from "@shepherdjerred/homelab/cdk8s/src/resources/velero/velero-schedules.ts";
 import { backupMonitoringAnnotations } from "@shepherdjerred/ops-model/backup-policy.ts";
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  clusterNodesIngressRule,
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  prometheusIngressRule,
+  publicAddressPeer,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 /**
@@ -103,6 +113,30 @@ export function createVeleroResources(chart: Chart): OnePasswordItem {
     VELERO_BACKUP_ENCRYPTION_ITEM_ID,
     { name: VELERO_BACKUP_ENCRYPTION_SECRET, namespace: "velero" },
   );
+  // Velero serves Prometheus metrics on 8085 and accepts ZFS backup/restore
+  // streams from the host-network `openebs-zfs-localpv-node` DaemonSet on
+  // 9011. Outbound it reaches the Kubernetes API, Backblaze B2 over public
+  // HTTPS (443), and Errors ingest (7371) for plugin fault reporting.
+  new KubeNetworkPolicy(chart, "velero-netpol", {
+    metadata: {
+      name: "velero-netpol",
+      namespace: "velero",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [prometheusIngressRule([8085]), clusterNodesIngressRule([9011])],
+      egress: [
+        dnsEgressRule(),
+        kubernetesApiEgressRule(),
+        { to: [publicAddressPeer()], ports: [tcp(443)] },
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+        },
+      ],
+    },
+  });
   return cloudCredentials;
 }
 

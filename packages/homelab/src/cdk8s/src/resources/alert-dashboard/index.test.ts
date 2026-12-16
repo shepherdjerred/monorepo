@@ -8,7 +8,12 @@ import {
   buildPostgresUrlExpr,
   singleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  DELIVERY_ENDPOINT,
+  ERRORS_ADMIN_ENDPOINT,
+  EXPERIMENTS_INTERNAL_ENDPOINT,
+  TRACKER_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
 
 const SecurityContextSchema = z
@@ -578,5 +583,59 @@ test("migrates and connects Security to its own PostgreSQL without colliding wit
     "DB_PASSWORD",
   ]) {
     expect(migrateEnvNames.has(forbidden)).toBe(false);
+  }
+});
+
+test("wires internal BFF URLs and egress rules for Tracker, Errors, and Delivery", () => {
+  const server = synthesizeDeployment().spec.template.spec.containers.find(
+    (container) => container.name === "alert-dashboard",
+  );
+  const env = new Map(
+    (server?.env ?? []).map((entry) => [entry.name, entry.value]),
+  );
+  expect(env.get("TRACKER_INTERNAL_URL")).toBe(TRACKER_ENDPOINT.url);
+  expect(env.get("ERRORS_INTERNAL_URL")).toBe(ERRORS_ADMIN_ENDPOINT.url);
+  expect(env.get("DELIVERY_INTERNAL_URL")).toBe(DELIVERY_ENDPOINT.url);
+
+  resetProbeRegistry();
+  const app = new App();
+  createAlertDashboardChart(app);
+  const manifests = z.array(z.unknown()).parse(app.charts.at(0)?.toJson());
+  const netpol = z
+    .object({
+      spec: z.object({
+        egress: z.array(
+          z.object({
+            to: z.array(z.unknown()).optional(),
+            ports: z.array(z.unknown()).optional(),
+          }),
+        ),
+      }),
+    })
+    .parse(
+      manifests.find((manifest) => {
+        const parsed = z
+          .object({
+            kind: z.string(),
+            metadata: z.object({ name: z.string() }),
+          })
+          .safeParse(manifest);
+        return (
+          parsed.success &&
+          parsed.data.kind === "NetworkPolicy" &&
+          parsed.data.metadata.name === "alert-dashboard-app-netpol"
+        );
+      }),
+    );
+
+  for (const endpoint of [
+    TRACKER_ENDPOINT,
+    ERRORS_ADMIN_ENDPOINT,
+    DELIVERY_ENDPOINT,
+  ]) {
+    expect(netpol.spec.egress).toContainEqual({
+      to: [endpoint.peer()],
+      ports: [{ port: endpoint.port, protocol: "TCP" }],
+    });
   }
 });

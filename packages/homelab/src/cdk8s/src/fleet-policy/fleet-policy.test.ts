@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
+import { fleetOf as fixtureFleet, policy, workload } from "./fleet-fixtures.ts";
 import {
   againstDebt,
   loadFleet,
@@ -257,5 +258,41 @@ describe("selectorMatches", () => {
         labels,
       ),
     ).toBe(true);
+  });
+});
+
+describe("upstreamNamespacesWithoutPolicy", () => {
+  test("catches mixed namespaces where only synthesized workloads have policies", () => {
+    const mixed = fixtureFleet({
+      workloads: [workload("prometheus", "event-exporter", 8080)],
+      networkPolicies: [
+        policy("prometheus", "event-exporter", { ingress: [] }),
+        policy("prometheus", "event-exporter", { egress: [] }),
+      ],
+      applicationNamespaces: new Set(["prometheus"]),
+      upstreamApplicationNamespaces: new Set(["prometheus"]),
+    });
+    expect(upstreamNamespacesWithoutPolicy(mixed, "Ingress")).toEqual([
+      "prometheus",
+    ]);
+    expect(upstreamNamespacesWithoutPolicy(mixed, "Egress")).toEqual([
+      "prometheus",
+    ]);
+  });
+
+  test("passes mixed namespaces once upstream pods are selected by policies", () => {
+    const covered = fixtureFleet({
+      workloads: [workload("seaweedfs", "seaweedfs-backup", 8080)],
+      networkPolicies: [
+        policy("seaweedfs", "seaweedfs-backup", { ingress: [] }),
+        policy("seaweedfs", "seaweedfs-backup", { egress: [] }),
+        policy("seaweedfs", "seaweedfs-s3", { ingress: [] }),
+        policy("seaweedfs", "seaweedfs-s3", { egress: [] }),
+      ],
+      applicationNamespaces: new Set(["seaweedfs"]),
+      upstreamApplicationNamespaces: new Set(["seaweedfs"]),
+    });
+    expect(upstreamNamespacesWithoutPolicy(covered, "Ingress")).toEqual([]);
+    expect(upstreamNamespacesWithoutPolicy(covered, "Egress")).toEqual([]);
   });
 });

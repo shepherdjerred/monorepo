@@ -111,6 +111,19 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "v1/ServiceAccount/node-tuning/cpu-power-cap",
   "apps/v1/DaemonSet/node-tuning/cpu-power-cap",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/cpu-power-cap-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/openebs/openebs-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/1password/onepassword-connect-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/1password/onepassword-operator-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/intel-device-plugin-operator/intel-device-plugin-operator-default-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/intel-device-plugin-operator/intel-device-plugin-controller-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/cert-manager/cert-manager-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/cert-manager/cert-manager-controller-egress-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/cert-manager/cert-manager-webhook-ingress-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/cert-manager/trust-manager-webhook-ingress-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/node-feature-discovery/node-feature-discovery-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/mc-router/mc-router-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/kueue-system/kueue-system-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/postgres-operator/postgres-operator-netpol",
   "v1/ConfigMap/kube-system/coredns",
   ...["openebs", "prometheus", "minecraft-tsmc", "velero", "seaweedfs"].map(
     (namespace) =>
@@ -224,6 +237,8 @@ const CLUSTER_OBSERVABILITY_INVENTORY = [
   "apps/v1/Deployment/prometheus/kubernetes-event-exporter",
   "networking.k8s.io/v1/NetworkPolicy/prometheus/kubernetes-event-exporter-netpol",
   "v1/ConfigMap/loki/loki-alert-rules",
+  "networking.k8s.io/v1/NetworkPolicy/promtail/promtail-netpol",
+  "networking.k8s.io/v1/NetworkPolicy/alloy/alloy-netpol",
   ...grafanaDashboards.map((name) => `v1/ConfigMap/prometheus/${name}`),
 ];
 

@@ -436,6 +436,9 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: errors
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: alert-dashboard
       ports:
         - port: 7351
           protocol: TCP
