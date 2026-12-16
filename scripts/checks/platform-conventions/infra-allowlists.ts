@@ -12,14 +12,6 @@ export const FLAGS_MISSING_EGRESS_ALLOWLIST: readonly AllowlistEntry[] = [
     removalCondition:
       "Add flagsEgress() when Arcade namespace egress NetworkPolicy lands",
   },
-  {
-    id: "packages/streambot",
-    reason:
-      "Streambot namespace lacks strict egress NetworkPolicy until WS4 Wave 5 hardening",
-    owner: "ws4",
-    removalCondition:
-      "Add flagsEgress() when Streambot namespace egress NetworkPolicy lands",
-  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -54,14 +46,6 @@ export const CDK8S_ARGO_AUTOMATED_ALLOWLIST: readonly AllowlistEntry[] = [
 
 export const CDK8S_RAW_RECIPE_ALLOWLIST: readonly AllowlistEntry[] = [
   {
-    id: "packages/homelab/src/cdk8s/src/cdk8s-charts/platform/golink.ts",
-    reason:
-      "Golink chart still references raw :delivery-recipe string until PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate golink chart to firstPartyImageRecipe() in PR 11",
-  },
-  {
     id: "packages/homelab/src/cdk8s/src/resources/delivery/activation.ts",
     reason:
       "Delivery activation helper constructs :delivery-recipe string until PR 11",
@@ -69,36 +53,14 @@ export const CDK8S_RAW_RECIPE_ALLOWLIST: readonly AllowlistEntry[] = [
     removalCondition:
       "Migrate delivery activation to firstPartyImageRecipe() in PR 11",
   },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/golink/index.ts",
-    reason:
-      "Golink workload still references raw :delivery-recipe string until PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate golink workload to firstPartyImageRecipe() in PR 11",
-  },
 ];
 
 export const CDK8S_BESPOKE_DEPLOYMENT_ALLOWLIST: readonly AllowlistEntry[] = [
-  {
-    id: "packages/homelab/src/cdk8s/src/cdk8s-charts/glitter-boys-launcher.ts",
-    reason:
-      "Bespoke Deployment pending migration to FirstPartyWebService in PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate glitter-boys-launcher to FirstPartyWebService in PR 11",
-  },
   {
     id: "packages/homelab/src/cdk8s/src/cdk8s-charts/platform/delivery.ts",
     reason: "Delivery API uses bespoke rollingUpdate + multi-secret Deployment",
     owner: "ws4-pr11",
     removalCondition: "Evaluate FirstPartyWebService adoption in PR 11",
-  },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/arcade-edge.ts",
-    reason: "Bespoke arcade-edge Deployment pending migration in PR 11",
-    owner: "ws4-pr11",
-    removalCondition: "Migrate arcade-edge to FirstPartyWebService in PR 11",
   },
   {
     id: "packages/homelab/src/cdk8s/src/resources/frontends/redlib.ts",
@@ -107,14 +69,6 @@ export const CDK8S_BESPOKE_DEPLOYMENT_ALLOWLIST: readonly AllowlistEntry[] = [
     owner: "homelab",
     removalCondition:
       "Move redlib out of bespoke first-party list if upstream helper adopted",
-  },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/s3-static-sites/private.ts",
-    reason:
-      "Bespoke private Caddy s3proxy Deployment pending migration in PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate s3-static-sites/private to FirstPartyWebService in PR 11",
   },
   {
     id: "packages/homelab/src/cdk8s/src/resources/scout/activity-worker.ts",
@@ -183,26 +137,10 @@ export const CDK8S_BESPOKE_DEPLOYMENT_ALLOWLIST: readonly AllowlistEntry[] = [
     removalCondition: "Keep upstream Woodpecker agent Deployment",
   },
   {
-    id: "packages/homelab/src/cdk8s/src/resources/woodpecker/config-extension-workload.ts",
-    reason:
-      "Woodpecker config-extension Deployment pending FirstPartyWebService migration in PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate woodpecker config-extension to FirstPartyWebService in PR 11",
-  },
-  {
     id: "packages/homelab/src/cdk8s/src/resources/woodpecker/index.ts",
     reason: "Upstream Woodpecker CI server Deployment",
     owner: "homelab",
     removalCondition: "Keep upstream Woodpecker server Deployment",
-  },
-  {
-    id: "packages/homelab/src/cdk8s/src/resources/woodpecker/maintenance-worker.ts",
-    reason:
-      "Woodpecker maintenance worker Deployment pending FirstPartyWorker migration in PR 11",
-    owner: "ws4-pr11",
-    removalCondition:
-      "Migrate woodpecker maintenance-worker to FirstPartyWorker in PR 11",
   },
 ];
 
