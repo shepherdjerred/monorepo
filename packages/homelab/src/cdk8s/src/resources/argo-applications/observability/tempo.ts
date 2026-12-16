@@ -1,8 +1,19 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import {
+  dnsEgressRule,
+  grafanaPeer,
+  intraNamespaceRule,
+  nsPeer,
+  prometheusServerPeer,
+  tcp,
+  tempoPeer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -12,6 +23,44 @@ const MAX_TRACE_BYTES = 50_000_000;
 
 /** Objects the root renders beside the Application; the `tempo-companion` companion chart renders the same objects under transition rendering. */
 export function createTempoResources(chart: Chart): OnePasswordItem {
+  new KubeNetworkPolicy(chart, "tempo-netpol", {
+    metadata: {
+      name: "tempo-netpol",
+      namespace: "tempo",
+    },
+    spec: {
+      podSelector: tempoPeer().podSelector,
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        intraNamespaceRule(),
+        {
+          from: [nsPeer("alloy-gateway")],
+          ports: [tcp(4318)],
+        },
+        {
+          from: [
+            prometheusServerPeer(),
+            grafanaPeer(),
+            nsPeer("alert-dashboard"),
+            {
+              ...nsPeer("temporal"),
+              podSelector: { matchLabels: { component: "infra-worker" } },
+            },
+          ],
+          ports: [tcp(3200)],
+        },
+      ],
+      egress: [
+        dnsEgressRule(),
+        { to: [{ podSelector: {} }] },
+        {
+          to: [prometheusServerPeer()],
+          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+        },
+      ],
+    },
+  });
+
   return onePasswordSecret(
     chart,
     "tempo-monitoring-auth-onepassword",

@@ -1,6 +1,12 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { Namespace } from "cdk8s-plus-31";
+import {
+  controlPlaneIngressRule,
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 export function createIntelDevicePluginOperatorNamespace(chart: Chart): void {
@@ -14,8 +20,44 @@ export function createIntelDevicePluginOperatorNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * Operator controller-manager serves validating/mutating admission webhooks to
+ * kube-apiserver on 9443 and reconciles CRs via the Kubernetes API; the GPU
+ * device plugin DaemonSet talks only to kubelet over a local unix socket.
+ */
+export function createIntelDevicePluginNetworkPolicies(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "intel-device-plugin-operator-default-netpol", {
+    metadata: {
+      name: "intel-device-plugin-operator-default-netpol",
+      namespace: "intel-device-plugin-operator",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [],
+      egress: [dnsEgressRule()],
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "intel-device-plugin-controller-netpol", {
+    metadata: {
+      name: "intel-device-plugin-controller-netpol",
+      namespace: "intel-device-plugin-operator",
+    },
+    spec: {
+      podSelector: {
+        matchLabels: { "control-plane": "controller-manager" },
+      },
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [controlPlaneIngressRule([9443])],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule()],
+    },
+  });
+}
+
 export function createIntelDevicePluginOperatorApp(chart: Chart) {
   createIntelDevicePluginOperatorNamespace(chart);
+  createIntelDevicePluginNetworkPolicies(chart);
 
   helmApplication(chart, {
     name: "intel-device-plugin-operator",

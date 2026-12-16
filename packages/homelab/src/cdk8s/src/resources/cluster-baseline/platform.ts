@@ -3,20 +3,42 @@ import { Namespace } from "cdk8s-plus-31";
 import { createStorageClasses } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import { createPriorityClasses } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { createCpuPowerCap } from "@shepherdjerred/homelab/cdk8s/src/resources/cpu-power-cap.ts";
-import { createClusterCertificateAuthority } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
+import {
+  createCertManagerNetworkPolicies,
+  createClusterCertificateAuthority,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import { createTailscaleProxyClasses } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/tailscale.ts";
-import { createOpenEBSNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/openebs.ts";
-import { createNfdNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/nfd.ts";
-import { createIntelDevicePluginOperatorNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/intel-device-plugin-operator.ts";
-import { createKueueNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/kueue.ts";
-import { createPostgresOperatorNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/postgres-operator.ts";
+import {
+  createOpenEBSNamespace,
+  createOpenEbsNetworkPolicy,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/openebs.ts";
+import {
+  createNfdNamespace,
+  createNfdNetworkPolicy,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/nfd.ts";
+import {
+  createIntelDevicePluginNetworkPolicies,
+  createIntelDevicePluginOperatorNamespace,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/intel-device-plugin-operator.ts";
+import {
+  createKueueNamespace,
+  createKueueNetworkPolicy,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/kueue.ts";
+import {
+  createPostgresOperatorNamespace,
+  createPostgresOperatorNetworkPolicy,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/postgres-operator.ts";
+import { createOnePasswordNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/1password.ts";
 import { createVeleroNamespaces } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/storage/velero.ts";
 import { createSeaweedfsNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/storage/seaweedfs.ts";
 import { createPromtailNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/promtail.ts";
 import { createAlloyNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/alloy.ts";
 import { createAlloyGatewayNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/alloy-gateway.ts";
 import { createPyroscopeNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/pyroscope.ts";
-import { createMcRouterNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/mc-router.ts";
+import {
+  createMcRouterNamespace,
+  createMcRouterNetworkPolicy,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/mc-router.ts";
 import { createCoreDnsCorefile } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/coredns.ts";
 
 /** Pod-Security-labelled namespaces the root declares directly. */
@@ -75,19 +97,27 @@ export function createClusterPlatform(chart: Chart): void {
   createPriorityClasses(chart);
   createBaselineNamespaces(chart);
   createOpenEBSNamespace(chart);
+  createOpenEbsNetworkPolicy(chart);
+  createOnePasswordNetworkPolicies(chart);
   createTailscaleProxyClasses(chart);
   createIntelDevicePluginOperatorNamespace(chart);
+  createIntelDevicePluginNetworkPolicies(chart);
   createClusterCertificateAuthority(chart);
+  createCertManagerNetworkPolicies(chart);
   createNfdNamespace(chart);
+  createNfdNetworkPolicy(chart);
   createMcRouterNamespace(chart);
+  createMcRouterNetworkPolicy(chart);
   createPromtailNamespace(chart);
   createPyroscopeNamespace(chart);
   createAlloyNamespace(chart);
   createAlloyGatewayNamespace(chart);
   createKueueNamespace(chart);
+  createKueueNetworkPolicy(chart);
   createCpuPowerCapGuard(chart);
   createVeleroNamespaces(chart);
   createPostgresOperatorNamespace(chart);
+  createPostgresOperatorNetworkPolicy(chart);
   createSeaweedfsNamespace(chart);
   createCoreDnsCorefile(chart);
 }

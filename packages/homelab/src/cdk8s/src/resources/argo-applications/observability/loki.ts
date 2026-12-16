@@ -12,6 +12,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import { createLokiNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/loki-network-policies.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { ConfigMap } from "cdk8s-plus-31";
@@ -305,6 +306,8 @@ export function createLokiResources(chart: Chart): void {
     // Loki returns 404 at "/"; its readiness endpoint is /ready.
     probePath: "/ready",
   });
+
+  createLokiNetworkPolicies(chart);
 }
 
 export function createLokiApp(chart: Chart) {

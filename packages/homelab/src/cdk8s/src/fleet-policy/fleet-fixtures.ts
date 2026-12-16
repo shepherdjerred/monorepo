@@ -72,7 +72,15 @@ export function policy(
 
 export function fleetOf(
   parts: Partial<
-    Pick<Fleet, "objects" | "workloads" | "networkPolicies" | "services">
+    Pick<
+      Fleet,
+      | "objects"
+      | "workloads"
+      | "networkPolicies"
+      | "services"
+      | "applicationNamespaces"
+      | "upstreamApplicationNamespaces"
+    >
   >,
 ): Fleet {
   return {
@@ -82,6 +90,7 @@ export function fleetOf(
     services: [],
     serviceSelectors: [],
     applicationNamespaces: new Set(),
+    upstreamApplicationNamespaces: new Set(),
     backendProbes: [],
     ...parts,
   };

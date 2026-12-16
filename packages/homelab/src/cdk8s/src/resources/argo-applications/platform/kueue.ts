@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   ServiceMonitor,
   ServiceMonitorSpecEndpointsScheme,
@@ -6,6 +7,12 @@ import {
 import { Namespace } from "cdk8s-plus-31";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
+import {
+  controlPlaneIngressRule,
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  prometheusIngressRule,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 // The Kueue Helm chart uses a single YAML string for the entire controller config.
@@ -114,8 +121,32 @@ export function createKueueMetricsServiceMonitor(chart: Chart): void {
   });
 }
 
+/**
+ * Kueue controller-manager serves validating/mutating admission webhooks on
+ * 9443 and the visibility aggregated APIService on 8082 to kube-apiserver,
+ * exposes metrics on 8443 to Prometheus, and reconciles via the Kubernetes API.
+ */
+export function createKueueNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "kueue-system-netpol", {
+    metadata: {
+      name: "kueue-system-netpol",
+      namespace: "kueue-system",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        controlPlaneIngressRule([9443, 8082]),
+        prometheusIngressRule([8443]),
+      ],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule()],
+    },
+  });
+}
+
 export function createKueueApp(chart: Chart) {
   createKueueNamespace(chart);
+  createKueueNetworkPolicy(chart);
 
   const kueueValues: HelmValuesForChart<"kueue"> = {
     // Only renders an unselected ServiceMonitor and a Role for a

@@ -1,10 +1,21 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Namespace } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
+import {
+  blackboxProbeIngressRule,
+  dnsEgressRule,
+  prometheusIngressRule,
+  prometheusServerPeer,
+  tailscaleIngressRule,
+  tcp,
+  tempoPeer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
@@ -180,6 +191,32 @@ export function createAlloyGatewayResources(chart: Chart): OnePasswordItem {
     port: TAILNET_METRICS_PORT,
     hosts: [tailnetService("otlp-metrics")],
     probeModule: "tcp_connect",
+  });
+
+  new KubeNetworkPolicy(chart, "alloy-gateway-netpol", {
+    metadata: {
+      name: "alloy-gateway-netpol",
+      namespace: "alloy-gateway",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        // OTLP/HTTP trace ingest from any cluster pod whose own Egress permits it.
+        { from: [{ namespaceSelector: {} }], ports: [tcp(4318)] },
+        tailscaleIngressRule([TAILNET_METRICS_PORT]),
+        blackboxProbeIngressRule(TAILNET_METRICS_PORT),
+        prometheusIngressRule([12_345]),
+      ],
+      egress: [
+        dnsEgressRule(),
+        { to: [tempoPeer()], ports: [tcp(4318)] },
+        {
+          to: [prometheusServerPeer()],
+          ports: [tcp(PROMETHEUS_GATEWAY_PORT)],
+        },
+      ],
+    },
   });
   return monitoringAuth;
 }

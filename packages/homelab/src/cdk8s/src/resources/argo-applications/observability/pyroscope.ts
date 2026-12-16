@@ -2,11 +2,21 @@ import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { Namespace } from "cdk8s-plus-31";
 import {
+  KubeNetworkPolicy,
   KubePersistentVolumeClaim,
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import {
+  dnsEgressRule,
+  grafanaPeer,
+  intraNamespaceRule,
+  nsPeer,
+  prometheusServerPeer,
+  pyroscopePeer,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
@@ -50,6 +60,25 @@ export function createPyroscopeResources(chart: Chart): void {
       accessModes: ["ReadWriteOnce"],
       storageClassName: NVME_STORAGE_CLASS,
       resources: { requests: { storage: Quantity.fromString("128Gi") } },
+    },
+  });
+
+  new KubeNetworkPolicy(chart, "pyroscope-netpol", {
+    metadata: {
+      name: "pyroscope-netpol",
+      namespace: "pyroscope",
+    },
+    spec: {
+      podSelector: pyroscopePeer().podSelector,
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        intraNamespaceRule(),
+        {
+          from: [nsPeer("alloy"), grafanaPeer(), prometheusServerPeer()],
+          ports: [tcp(4040)],
+        },
+      ],
+      egress: [dnsEgressRule(), { to: [{ podSelector: {} }] }],
     },
   });
 }

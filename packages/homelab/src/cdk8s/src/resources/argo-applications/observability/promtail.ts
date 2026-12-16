@@ -1,8 +1,15 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { Namespace } from "cdk8s-plus-31";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  lokiGatewayEgress,
+  prometheusIngressRule,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 export function createPromtailNamespace(chart: Chart): void {
@@ -16,8 +23,29 @@ export function createPromtailNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * Promtail discovers local pods via the Kubernetes API, pushes logs to
+ * `loki-gateway.loki` (pod port 8080), and exposes metrics to Prometheus on
+ * 3101 via PodMonitor.
+ */
+export function createPromtailNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "promtail-netpol", {
+    metadata: {
+      name: "promtail-netpol",
+      namespace: "promtail",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [prometheusIngressRule([3101])],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule(), lokiGatewayEgress()],
+    },
+  });
+}
+
 export function createPromtailApp(chart: Chart) {
   createPromtailNamespace(chart);
+  createPromtailNetworkPolicy(chart);
 
   const promtailValues: HelmValuesForChart<"promtail"> = {
     config: {

@@ -2,7 +2,9 @@ import {
   selectorMatches,
   type Fleet,
   type FleetContainer,
+  type FleetNetworkPolicy,
   type FleetWorkload,
+  type LabelSelector,
   type PolicyType,
 } from "./fleet.ts";
 
@@ -35,11 +37,39 @@ export function workloadsWithoutPolicy(
     .map((workload) => workload.key);
 }
 
+function isEmptySelector(selector: LabelSelector): boolean {
+  return (
+    Object.keys(selector.matchLabels ?? {}).length === 0 &&
+    (selector.matchExpressions ?? []).length === 0
+  );
+}
+
 /**
- * Argo Application destination namespaces whose pods come from an upstream
- * chart (no workload is synthesized here) and that this repository gives no
- * NetworkPolicy of the given type. Their pod labels are not visible to
- * synthesis, so the rule is per namespace.
+ * Whether `policy` governs upstream/unseen pods in its namespace rather than
+ * only repo-synthesized workloads. In namespaces that mix synthesized pods and
+ * upstream Helm pods (such as `prometheus` and `seaweedfs`), a policy whose
+ * selector targets only a synthesized workload does not cover the upstream pods.
+ */
+function coversUpstreamPods(
+  fleet: Fleet,
+  policy: FleetNetworkPolicy,
+  type: PolicyType,
+): boolean {
+  if (!policy.policyTypes.includes(type)) return false;
+  if (isEmptySelector(policy.podSelector)) return true;
+  return !fleet.workloads.some(
+    (workload) =>
+      workload.namespace === policy.namespace &&
+      selectorMatches(policy.podSelector, workload.podLabels),
+  );
+}
+
+/**
+ * Argo Application destination namespaces that host pods not synthesized here
+ * (either no workload is synthesized in the namespace, or an upstream chart
+ * deploys alongside synthesized workloads such as `prometheus` and `seaweedfs`)
+ * and that this repository gives no NetworkPolicy of the given type covering
+ * those upstream pods.
  */
 export function upstreamNamespacesWithoutPolicy(
   fleet: Fleet,
@@ -48,15 +78,20 @@ export function upstreamNamespacesWithoutPolicy(
   const synthesized = new Set(
     fleet.workloads.map((workload) => workload.namespace),
   );
-  return [...fleet.applicationNamespaces]
-    .filter((namespace) => !synthesized.has(namespace))
-    .filter(
-      (namespace) =>
-        !fleet.networkPolicies.some(
-          (policy) =>
-            policy.namespace === namespace && policy.policyTypes.includes(type),
-        ),
-    );
+  const candidateNamespaces = new Set([
+    ...[...fleet.applicationNamespaces].filter(
+      (namespace) => !synthesized.has(namespace),
+    ),
+    ...fleet.upstreamApplicationNamespaces,
+  ]);
+  return [...candidateNamespaces].filter(
+    (namespace) =>
+      !fleet.networkPolicies.some(
+        (policy) =>
+          policy.namespace === namespace &&
+          coversUpstreamPods(fleet, policy, type),
+      ),
+  );
 }
 
 function hasReadinessGate(container: FleetContainer): boolean {

@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { Namespace } from "cdk8s-plus-31";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
@@ -6,6 +7,11 @@ import {
   POSTGRES_CLUSTER_NAME_LABEL,
   POSTGRES_OPERATOR_CLUSTER_LABELS,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 export function createPostgresOperatorNamespace(chart: Chart): void {
@@ -16,8 +22,45 @@ export function createPostgresOperatorNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * Zalando postgres-operator manages clusters via the Kubernetes API and
+ * connects to managed Spilo pods across all namespaces on SQL (5432) and
+ * Patroni's REST API (8008).
+ */
+export function createPostgresOperatorNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "postgres-operator-netpol", {
+    metadata: {
+      name: "postgres-operator-netpol",
+      namespace: "postgres-operator",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [],
+      egress: [
+        dnsEgressRule(),
+        kubernetesApiEgressRule(),
+        {
+          to: [
+            {
+              namespaceSelector: {},
+              podSelector: {
+                matchExpressions: [
+                  { key: POSTGRES_CLUSTER_NAME_LABEL, operator: "Exists" },
+                ],
+              },
+            },
+          ],
+          ports: [tcp(5432), tcp(8008)],
+        },
+      ],
+    },
+  });
+}
+
 export function createPostgresOperatorApp(chart: Chart) {
   createPostgresOperatorNamespace(chart);
+  createPostgresOperatorNetworkPolicy(chart);
 
   const postgresOperatorValues: HelmValuesForChart<"postgres-operator"> = {
     configGeneral: {

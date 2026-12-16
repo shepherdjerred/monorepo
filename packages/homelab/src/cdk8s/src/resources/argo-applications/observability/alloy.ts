@@ -1,7 +1,15 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { Namespace } from "cdk8s-plus-31";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+  prometheusIngressRule,
+  pyroscopePeer,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 // Grafana Alloy River config: eBPF-sample every pod on the local node kernel-side
@@ -81,8 +89,32 @@ export function createAlloyNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * Alloy eBPF profiler discovers local pods via the Kubernetes API, pushes
+ * profiles to Pyroscope on 4040, and exposes metrics to Prometheus on 12345.
+ */
+export function createAlloyNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "alloy-netpol", {
+    metadata: {
+      name: "alloy-netpol",
+      namespace: "alloy",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [prometheusIngressRule([12_345])],
+      egress: [
+        dnsEgressRule(),
+        kubernetesApiEgressRule(),
+        { to: [pyroscopePeer()], ports: [tcp(4040)] },
+      ],
+    },
+  });
+}
+
 export function createAlloyApp(chart: Chart) {
   createAlloyNamespace(chart);
+  createAlloyNetworkPolicy(chart);
 
   const alloyValues: HelmValuesForChart<"alloy"> = {
     controller: {

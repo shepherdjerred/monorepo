@@ -1,10 +1,15 @@
 import type { Chart } from "cdk8s";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { Namespace } from "cdk8s-plus-31";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
 import { dockerHubPullSecretName } from "@shepherdjerred/homelab/cdk8s/src/dockerhub-pull-secrets.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 export function createOpenEBSNamespace(chart: Chart): void {
@@ -18,8 +23,30 @@ export function createOpenEBSNamespace(chart: Chart): void {
   });
 }
 
+/**
+ * OpenEBS LocalPV provisioner and ZFS CSI controller reconcile PVCs and
+ * snapshots exclusively through the Kubernetes API (the CSI node DaemonSet
+ * runs `hostNetwork: true`). Deny all ingress and allow only DNS and API
+ * server egress.
+ */
+export function createOpenEbsNetworkPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "openebs-netpol", {
+    metadata: {
+      name: "openebs-netpol",
+      namespace: "openebs",
+    },
+    spec: {
+      podSelector: {},
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule()],
+    },
+  });
+}
+
 export function createOpenEBSApp(chart: Chart) {
   createOpenEBSNamespace(chart);
+  createOpenEbsNetworkPolicy(chart);
 
   const openEBSValues: HelmValuesForChart<"openebs"> = {
     engines: {
