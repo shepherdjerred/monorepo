@@ -21,6 +21,7 @@
     { "name": "flags", "visibility": "private" },
     { "name": "glitter-boys-launcher", "visibility": "private" },
     { "name": "golink", "visibility": "private" },
+    { "name": "llm-gateway", "visibility": "private" },
     { "name": "macos-cross-compiler", "visibility": "public" },
     { "name": "mail", "visibility": "private" },
     { "name": "media", "visibility": "private" },
