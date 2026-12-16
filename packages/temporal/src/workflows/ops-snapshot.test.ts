@@ -5,6 +5,13 @@ import type {
   OpsCollectorOutcome,
   OpsPublishSummary,
 } from "#activities/ops/ops-publish.ts";
+import { buildRenovateFacet } from "#activities/ops/facets/renovate-facet.ts";
+import {
+  packRenovateOutcome,
+  unpackRenovateOutcome,
+  type OpsSnapshotTransportOutcome,
+} from "#activities/ops/facets/renovate-snapshot-transport.ts";
+import type { OpsSourceResult } from "#activities/ops/ops-types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   OPS_COLLECTORS,
@@ -35,14 +42,13 @@ const summary: OpsPublishSummary = {
 
 function collectorActivities(attempts: Map<string, number>) {
   return Object.fromEntries(
-    OPS_COLLECTORS.map(([source, name]) => [
-      name,
-      () => {
+    OPS_COLLECTORS.map(([source, name]) => {
+      const collect = (): OpsSourceResult => {
         attempts.set(source, (attempts.get(source) ?? 0) + 1);
         if (source === "tracker") {
           throw new Error("tracker: HTTP 401");
         }
-        return Promise.resolve({
+        return {
           status: {
             source,
             ok: true,
@@ -52,11 +58,30 @@ function collectorActivities(attempts: Map<string, number>) {
           signals: [],
           metrics: [],
           changes: [],
-        });
-      },
-    ]),
+        };
+      };
+      if (source !== "renovate") return [name, collect];
+      return [
+        "collectOpsRenovatePacked",
+        () => packRenovateOutcome({ ...collect(), facets: { renovate } }),
+      ];
+    }),
   );
 }
+
+const renovate = {
+  ...buildRenovateFacet({
+    dashboard: null,
+    openPullRequests: [],
+    merged30d: [],
+    now: new Date(summary.generatedAt),
+  }),
+  lookupWarnings: Array.from(
+    { length: 1000 },
+    (_, index) =>
+      `Registry ${String(index)} ${"release-note detail ".repeat(120)}`,
+  ),
+};
 
 describe("ops snapshot workflow", () => {
   test("the collector list covers every source exactly once", () => {
@@ -73,10 +98,13 @@ describe("ops snapshot workflow", () => {
       workflowPath,
       activities: {
         ...collectorActivities(attempts),
-        assembleAndPublishOpsSnapshot: (input: {
-          outcomes: OpsCollectorOutcome[];
+        assembleAndPublishPackedOpsSnapshot: (input: {
+          outcomes: OpsSnapshotTransportOutcome[];
         }) => {
-          published.push(input.outcomes);
+          expect(Buffer.byteLength(JSON.stringify(input))).toBeLessThan(
+            2_097_152,
+          );
+          published.push(input.outcomes.map(unpackRenovateOutcome));
           return Promise.resolve(summary);
         },
       },
@@ -90,6 +118,15 @@ describe("ops snapshot workflow", () => {
     expect(result).toEqual(summary);
     const outcomes = published[0] ?? [];
     expect(outcomes).toHaveLength(SOURCE_IDS.length);
+    expect(Buffer.byteLength(JSON.stringify({ outcomes }))).toBeGreaterThan(
+      2_097_152,
+    );
+    const renovateOutcome = outcomes.find(
+      (outcome) => outcome.source === "renovate",
+    );
+    expect(
+      renovateOutcome?.ok && renovateOutcome.result.facets?.renovate,
+    ).toEqual(renovate);
     expect(outcomes.filter((outcome) => !outcome.ok)).toEqual([
       { source: "tracker", ok: false, error: "tracker: HTTP 401" },
     ]);
@@ -109,7 +146,7 @@ describe("ops snapshot workflow", () => {
         workflowPath,
         activities: {
           ...collectorActivities(new Map()),
-          assembleAndPublishOpsSnapshot: () => {
+          assembleAndPublishPackedOpsSnapshot: () => {
             publishAttempts += 1;
             throw new Error("POST returned HTTP 503");
           },

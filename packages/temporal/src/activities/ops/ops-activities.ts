@@ -63,6 +63,11 @@ import { readTemporalScheduleHealth } from "./temporal-schedules-client.ts";
 import { collectTemporalSchedules } from "./temporal-schedules-collector.ts";
 import { collectCiMaintenanceBlockedSignals } from "./ci-maintenance/ci-maintenance-ops.ts";
 import { collectExperiments } from "./experiments/collector.ts";
+import {
+  packRenovateOutcome,
+  unpackRenovateOutcome,
+  type OpsSnapshotTransportOutcome,
+} from "./facets/renovate-snapshot-transport.ts";
 
 function requiredEnvironment(name: string): string {
   const value = Bun.env[name];
@@ -282,6 +287,44 @@ async function timed(
 
 export type OpsActivities = typeof opsActivities;
 
+async function collectOpsRenovate(): Promise<OpsSourceResult> {
+  return await timed("renovate", (context) =>
+    collectRenovate(monorepo(), { now: context.now }),
+  );
+}
+
+async function assembleAndPublishOpsSnapshot(input: {
+  outcomes: OpsCollectorOutcome[];
+}): Promise<OpsPublishSummary> {
+  const now = new Date();
+  const secrets = SECRET_ENVIRONMENT.map((name) => Bun.env[name]);
+  const k8s = optionalKubernetes();
+  const prom = optionalPrometheus();
+  const loki = optionalLoki();
+  const extraFacets = await collectAuxiliaryFacets({
+    outcomes: input.outcomes,
+    services,
+    ...(k8s === undefined ? {} : { kubernetes: k8s }),
+    ...(prom === undefined ? {} : { prometheus: prom }),
+    ...(loki === undefined ? {} : { loki }),
+    now,
+  });
+  const ingest = buildOpsIngest({
+    outcomes: input.outcomes,
+    now,
+    lastSuccess: lastSourceSuccess,
+    secrets,
+    extraFacets,
+  });
+  recordSourceSuccesses(input.outcomes, lastSourceSuccess);
+  return await publishOpsIngest({
+    ingest,
+    dashboardUrl: requiredEnvironment("OPS_DASHBOARD_URL"),
+    token: requiredEnvironment("OPS_INGEST_TOKEN"),
+    post: postJson,
+  });
+}
+
 export const opsActivities = {
   async collectOpsAlerts(): Promise<OpsSourceResult> {
     return await timed("alerts", (context) =>
@@ -332,10 +375,9 @@ export const opsActivities = {
       collectGitHub(monorepo(), context),
     );
   },
-  async collectOpsRenovate(): Promise<OpsSourceResult> {
-    return await timed("renovate", (context) =>
-      collectRenovate(monorepo(), { now: context.now }),
-    );
+  collectOpsRenovate,
+  async collectOpsRenovatePacked() {
+    return packRenovateOutcome(await collectOpsRenovate());
   },
   async collectOpsTracker(): Promise<OpsSourceResult> {
     return await timed("tracker", (context) =>
@@ -447,35 +489,12 @@ export const opsActivities = {
     return await timed("ai", (context) => collectAi(prometheus(), context));
   },
 
-  async assembleAndPublishOpsSnapshot(input: {
-    outcomes: OpsCollectorOutcome[];
+  assembleAndPublishOpsSnapshot,
+  async assembleAndPublishPackedOpsSnapshot(input: {
+    outcomes: OpsSnapshotTransportOutcome[];
   }): Promise<OpsPublishSummary> {
-    const now = new Date();
-    const secrets = SECRET_ENVIRONMENT.map((name) => Bun.env[name]);
-    const k8s = optionalKubernetes();
-    const prom = optionalPrometheus();
-    const loki = optionalLoki();
-    const extraFacets = await collectAuxiliaryFacets({
-      outcomes: input.outcomes,
-      services,
-      ...(k8s === undefined ? {} : { kubernetes: k8s }),
-      ...(prom === undefined ? {} : { prometheus: prom }),
-      ...(loki === undefined ? {} : { loki }),
-      now,
-    });
-    const ingest = buildOpsIngest({
-      outcomes: input.outcomes,
-      now,
-      lastSuccess: lastSourceSuccess,
-      secrets,
-      extraFacets,
-    });
-    recordSourceSuccesses(input.outcomes, lastSourceSuccess);
-    return await publishOpsIngest({
-      ingest,
-      dashboardUrl: requiredEnvironment("OPS_DASHBOARD_URL"),
-      token: requiredEnvironment("OPS_INGEST_TOKEN"),
-      post: postJson,
+    return await assembleAndPublishOpsSnapshot({
+      outcomes: input.outcomes.map(unpackRenovateOutcome),
     });
   },
 
