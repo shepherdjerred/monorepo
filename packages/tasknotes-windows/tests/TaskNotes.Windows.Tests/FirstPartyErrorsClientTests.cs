@@ -72,7 +72,10 @@ public sealed class FirstPartyErrorsClientTests
             }
         )
         {
-            Assert.IsFalse(ParsedErrorsDsn.TryParse(invalid, out _), $"Expected invalid: {invalid}");
+            Assert.IsFalse(
+                ParsedErrorsDsn.TryParse(invalid, out _),
+                $"Expected invalid: {invalid}"
+            );
         }
     }
 

@@ -31,6 +31,7 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
 FROM rust-toolchain AS builder
 WORKDIR /src/packages/glitter-boys-launcher
 # The build context is this package (Bake target glitter-boys-launcher), plus named context errors-rust.
+# hadolint ignore=DL3022
 COPY --from=errors-rust . /src/packages/errors-rust
 COPY . ./
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \

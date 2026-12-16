@@ -32,10 +32,7 @@ public sealed record ParsedErrorsDsn(
     {
         get
         {
-            var builder = new UriBuilder(Scheme, Host)
-            {
-                Path = $"/api/{ProjectId}/envelope/",
-            };
+            var builder = new UriBuilder(Scheme, Host) { Path = $"/api/{ProjectId}/envelope/" };
             if (Port is int port)
             {
                 builder.Port = port;
@@ -68,7 +65,10 @@ public sealed record ParsedErrorsDsn(
         {
             return false;
         }
-        if (string.IsNullOrEmpty(uri.UserInfo) || uri.UserInfo.Contains(':', StringComparison.Ordinal))
+        if (
+            string.IsNullOrEmpty(uri.UserInfo)
+            || uri.UserInfo.Contains(':', StringComparison.Ordinal)
+        )
         {
             return false;
         }

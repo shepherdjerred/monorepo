@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { CloudflareClient } from "@shepherdjerred/ops-clients/cloudflare.ts";
 import { GolinkClient } from "@shepherdjerred/ops-clients/golink.ts";
 import { TailscaleClient } from "@shepherdjerred/ops-clients/tailscale.ts";
@@ -288,7 +289,10 @@ describe("bugsink, tracker, and flags facets", () => {
   test("flags facet emits unknown on static/500, detects live drift, and surfaces malformed snapshots", async () => {
     const staticFacet = await collectFlagsFacet({ flagsUrl: "", now });
     expect(FlagsFacetSchema.safeParse(staticFacet).success).toBe(true);
-    expect(staticFacet.namespaces).toHaveLength(18);
+    expect(managedFlagInventory.namespaces.length).toBeGreaterThan(0);
+    expect(staticFacet.namespaces).toHaveLength(
+      managedFlagInventory.namespaces.length,
+    );
     expect(staticFacet.totalFlags).toBeGreaterThan(0);
     expect(
       staticFacet.namespaces.every((ns) => ns.prodStatus === "unknown"),

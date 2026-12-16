@@ -89,7 +89,7 @@ describe("check-flag-inventory", () => {
     }
   });
 
-  test("checks all 20 active flag deployments by default", async () => {
+  test("checks all active flag deployments by default", async () => {
     const loaded: string[] = [];
     const messages = await checkManagedFlagMatrix({
       loadSnapshot: (deployment) => {
@@ -98,9 +98,10 @@ describe("check-flag-inventory", () => {
       },
     });
 
+    expect(flagDeployments.length).toBeGreaterThan(0);
     expect(loaded).toEqual(flagDeployments.map((deployment) => deployment.id));
-    expect(loaded).toHaveLength(20);
-    expect(messages).toHaveLength(20);
+    expect(loaded).toHaveLength(flagDeployments.length);
+    expect(messages).toHaveLength(flagDeployments.length);
   });
 
   test("filters by --deployment or mapped --environment/--namespace and rejects unread pairs", async () => {

@@ -99,13 +99,12 @@ class StormErrorsTest {
   @Test
   void resolvesCanonicalErrorsDsnBeforeLegacyEnvVar() {
     assertThat(
-            StormErrors.resolveDsn(
-                key ->
-                    switch (key) {
-                      case "ERRORS_DSN" -> "http://new@errors-ingest/20";
-                      case "THESTORM_ERRORS_DSN" -> "http://old@errors-ingest/20";
-                      default -> null;
-                    }))
+            StormErrors.resolveDsn(key ->
+                switch (key) {
+                  case "ERRORS_DSN" -> "http://new@errors-ingest/20";
+                  case "THESTORM_ERRORS_DSN" -> "http://old@errors-ingest/20";
+                  default -> null;
+                }))
         .isEqualTo("http://new@errors-ingest/20");
     assertThat(
             StormErrors.resolveDsn(

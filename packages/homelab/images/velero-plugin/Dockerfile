@@ -18,6 +18,8 @@ COPY stream.go stream_test.go restore_reader.go restore_reader_test.go pkg/cloud
 COPY age_stream.go age_stream_test.go object_store.go object_store_test.go pkg/clouduploader/
 COPY transfer_result.go transfer_result_test.go pkg/zfs/plugin/
 COPY report_stream.go report_stream_test.go pkg/zfs/plugin/
+# `errors-go` is a BuildKit named context supplied by Bake.
+# hadolint ignore=DL3022
 COPY --from=errors-go . /errors-go
 COPY error_reporting.go error_reporting_test.go pkg/errorreporting/
 RUN go mod edit -require=github.com/shepherdjerred/monorepo/packages/errors-go@v0.0.0 \
