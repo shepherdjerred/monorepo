@@ -56,7 +56,7 @@ functions -e __windows_theme_rewrite_line
 
 # Keep direct Muse launches aligned with the current Windows appearance.
 if test -f ~/.config/muse/settings.json
-    pwsh.exe -NoLogo -NoProfile -File (cygpath -w ~/.local/share/agent-bin/sync-muse-theme.ps1) "catppuccin-$flavor"
+    pwsh.exe -NoLogo -NoProfile -File (/usr/bin/cygpath -w ~/.local/share/agent-bin/sync-muse-theme.ps1) "catppuccin-$flavor"
     or return 1
 end
 

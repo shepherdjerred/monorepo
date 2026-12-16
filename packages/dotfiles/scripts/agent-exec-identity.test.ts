@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { chmod, mkdir, mkdtemp, readFile, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -175,297 +175,312 @@ async function createHarness(cliName: string, options: HarnessOptions = {}) {
   };
 }
 
-test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys and stale GH_CONFIG_DIR", async () => {
-  const harness = await createHarness("kimi");
-  const first = harness.run({
-    AGENT_LAUNCH_ID: "stale-parent-uuid",
-    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0",
-    DO_NOT_TRACK: "0",
-    DISABLE_TELEMETRY: "0",
-    DISABLE_ERROR_REPORTING: "0",
-    CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY: "0",
-    GROK_MEMORY: "1",
-    GROK_TELEMETRY_ENABLED: "1",
-    GROK_FEEDBACK_ENABLED: "1",
-    GROK_TELEMETRY_MIXPANEL_ENABLED: "1",
-    GROK_TELEMETRY_TRACE_UPLOAD: "1",
-    KIMI_DISABLE_TELEMETRY: "0",
-    GH_CONFIG_DIR: "/stale/gh-agent",
-  });
-  const second = harness.run();
+describe.skipIf(process.platform === "win32")(
+  "agent-exec POSIX wrappers",
+  () => {
+    test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys and stale GH_CONFIG_DIR", async () => {
+      const harness = await createHarness("kimi");
+      const first = harness.run({
+        AGENT_LAUNCH_ID: "stale-parent-uuid",
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0",
+        DO_NOT_TRACK: "0",
+        DISABLE_TELEMETRY: "0",
+        DISABLE_ERROR_REPORTING: "0",
+        CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY: "0",
+        GROK_MEMORY: "1",
+        GROK_TELEMETRY_ENABLED: "1",
+        GROK_FEEDBACK_ENABLED: "1",
+        GROK_TELEMETRY_MIXPANEL_ENABLED: "1",
+        GROK_TELEMETRY_TRACE_UPLOAD: "1",
+        KIMI_DISABLE_TELEMETRY: "0",
+        GH_CONFIG_DIR: "/stale/gh-agent",
+      });
+      const second = harness.run();
 
-  expect(first.args).toEqual(["--auto", "hello"]);
-  expect(first.env["AGENT_CLI"]).toBe("kimi");
-  expect(first.env["AI_AGENT"]).toBe("kimi");
-  expect(first.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
-  expect(first.env["GROK_MEMORY"]).toBe("0");
-  for (const key of [
-    "DO_NOT_TRACK",
-    "DISABLE_TELEMETRY",
-    "DISABLE_ERROR_REPORTING",
-    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
-    "KIMI_DISABLE_TELEMETRY",
-  ]) {
-    expect(first.env[key], key).toBe("1");
-  }
-  for (const key of [
-    "GROK_TELEMETRY_ENABLED",
-    "GROK_FEEDBACK_ENABLED",
-    "GROK_TELEMETRY_MIXPANEL_ENABLED",
-    "GROK_TELEMETRY_TRACE_UPLOAD",
-  ]) {
-    expect(first.env[key], key).toBe("0");
-  }
-  expect(first.env["GIT_CONFIG_GLOBAL"]).toBe(
-    `${harness.homeDir}/.config/agent/gitconfig`,
-  );
-  expect(first.env["GH_CONFIG_DIR"]).toBeNull();
+      expect(first.args).toEqual(["--auto", "hello"]);
+      expect(first.env["AGENT_CLI"]).toBe("kimi");
+      expect(first.env["AI_AGENT"]).toBe("kimi");
+      expect(first.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
+      expect(first.env["GROK_MEMORY"]).toBe("0");
+      for (const key of [
+        "DO_NOT_TRACK",
+        "DISABLE_TELEMETRY",
+        "DISABLE_ERROR_REPORTING",
+        "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
+        "KIMI_DISABLE_TELEMETRY",
+      ]) {
+        expect(first.env[key], key).toBe("1");
+      }
+      for (const key of [
+        "GROK_TELEMETRY_ENABLED",
+        "GROK_FEEDBACK_ENABLED",
+        "GROK_TELEMETRY_MIXPANEL_ENABLED",
+        "GROK_TELEMETRY_TRACE_UPLOAD",
+      ]) {
+        expect(first.env[key], key).toBe("0");
+      }
+      expect(first.env["GIT_CONFIG_GLOBAL"]).toBe(
+        `${harness.homeDir}/.config/agent/gitconfig`,
+      );
+      expect(first.env["GH_CONFIG_DIR"]).toBeNull();
 
-  const firstId = LowercaseUuidSchema.parse(first.env["AGENT_LAUNCH_ID"]);
-  const secondId = LowercaseUuidSchema.parse(second.env["AGENT_LAUNCH_ID"]);
-  expect(firstId).not.toBe("stale-parent-uuid");
-  expect(secondId).not.toBe(firstId);
+      const firstId = LowercaseUuidSchema.parse(first.env["AGENT_LAUNCH_ID"]);
+      const secondId = LowercaseUuidSchema.parse(second.env["AGENT_LAUNCH_ID"]);
+      expect(firstId).not.toBe("stale-parent-uuid");
+      expect(secondId).not.toBe(firstId);
 
-  for (const scrubbed of [
-    "OPENAI_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "CODEX_API_KEY",
-    "GEMINI_API_KEY",
-    "GOOGLE_API_KEY",
-    "XAI_API_KEY",
-    "GROK_API_KEY",
-    "MOONSHOT_API_KEY",
-    "KIMI_API_KEY",
-    "CURSOR_API_KEY",
-    "OP_SERVICE_ACCOUNT_TOKEN",
-  ]) {
-    expect(first.env[scrubbed]).toBeNull();
-  }
-});
-
-test("Muse applies the system theme and bypass flags to sessions while leaving utility commands alone", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "muse-wrapper-"));
-  temporaryDirectories.push(directory);
-  const defaultsPath = path.join(directory, "defaults");
-  const wrapperPath = path.join(directory, "muse");
-  const execPath = path.join(directory, "agent-exec");
-  const wrapper = await Bun.file(
-    path.resolve(
-      import.meta.dir,
-      "../dot_local/share/agent-bin/executable_muse",
-    ),
-  ).text();
-  await Bun.write(
-    wrapperPath,
-    wrapper.replaceAll("/usr/bin/defaults", defaultsPath),
-  );
-  await Bun.write(
-    defaultsPath,
-    '#!/bin/sh\nprintf "%s\\n" "$TEST_APPEARANCE"\n',
-  );
-  await Bun.write(execPath, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
-  await chmod(defaultsPath, 0o755);
-  await chmod(execPath, 0o755);
-
-  function launch(appearance: string, args: string[], safe = false) {
-    const result = Bun.spawnSync(["/bin/sh", wrapperPath, ...args], {
-      env: {
-        ...Bun.env,
-        TEST_APPEARANCE: appearance,
-        AGENT_SAFE: safe ? "1" : "",
-      },
-      stdout: "pipe",
-      stderr: "pipe",
+      for (const scrubbed of [
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "CODEX_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "XAI_API_KEY",
+        "GROK_API_KEY",
+        "MOONSHOT_API_KEY",
+        "KIMI_API_KEY",
+        "CURSOR_API_KEY",
+        "OP_SERVICE_ACCOUNT_TOKEN",
+      ]) {
+        expect(first.env[scrubbed]).toBeNull();
+      }
     });
-    expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
-    return new TextDecoder().decode(result.stdout).trimEnd().split("\n");
-  }
-  expect(launch("Dark", ["hello"])).toEqual([
-    "muse",
-    "--yolo",
-    "--disable-sandbox",
-    "--",
-    "-c",
-    'tui.theme="catppuccin-mocha"',
-    "hello",
-  ]);
-  expect(launch("Light", ["hello"])).toEqual([
-    "muse",
-    "--yolo",
-    "--disable-sandbox",
-    "--",
-    "-c",
-    'tui.theme="catppuccin-latte"',
-    "hello",
-  ]);
-  expect(launch("Dark", ["config", "list"])).toEqual([
-    "muse",
-    "--",
-    "config",
-    "list",
-  ]);
-  for (const subcommand of ["resume", "exec"]) {
-    expect(launch("Dark", [subcommand, "example"])).toEqual([
-      "muse",
-      "--",
-      subcommand,
-      "--yolo",
-      "--disable-sandbox",
-      "-c",
-      'tui.theme="catppuccin-mocha"',
-      "example",
-    ]);
-    expect(launch("Light", [subcommand, "example"], true)).toEqual([
-      "muse",
-      "--",
-      subcommand,
-      "-c",
-      'tui.theme="catppuccin-latte"',
-      "example",
-    ]);
-  }
-});
 
-test("AGENT_SAFE overrides persisted bypass defaults and preserves selected safe modes", async () => {
-  const agy = await createHarness("agy");
-  expect(agy.run({ AGENT_SAFE: "1" }, ["--mode", "plan"]).args).toEqual([
-    "--settings",
-    '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}',
-    "--mode",
-    "plan",
-  ]);
-  expect(() => agy.run({ AGENT_SAFE: "1" }, ["--settings", "{}"])).toThrow(
-    "conflicts with AGENT_SAFE",
-  );
-  for (const name of ["claude", "grok"]) {
-    const harness = await createHarness(name);
-    expect(harness.run({ AGENT_SAFE: "1" }).args).toEqual([
-      "--permission-mode",
-      "default",
-      "hello",
-    ]);
-    expect(
-      harness.run({ AGENT_SAFE: "1" }, ["--permission-mode", "plan"]).args,
-    ).toEqual(["--permission-mode", "plan"]);
-    expect(() =>
-      harness.run({ AGENT_SAFE: "1" }, [
-        "--permission-mode",
-        "bypassPermissions",
-      ]),
-    ).toThrow("unsafe permission mode");
-  }
-  const codex = await createHarness("codex");
-  expect(codex.run({ AGENT_SAFE: "1" }).args).toEqual([
-    "--ask-for-approval",
-    "on-request",
-    "--sandbox",
-    "read-only",
-    "hello",
-  ]);
-  expect(() =>
-    codex.run({ AGENT_SAFE: "1" }, ["-c", 'sandbox_mode="danger-full-access"']),
-  ).toThrow("conflicts with AGENT_SAFE");
-  expect(
-    codex.run({ AGENT_SAFE: "1" }, ["--", "Explain sandbox_mode"]).args,
-  ).toEqual([
-    "--ask-for-approval",
-    "on-request",
-    "--sandbox",
-    "read-only",
-    "--",
-    "Explain sandbox_mode",
-  ]);
-  expect(
-    codex.run({ AGENT_SAFE: "1" }, ["Explain sandbox_mode"]).args.at(-1),
-  ).toBe("Explain sandbox_mode");
-  const kimi = await createHarness("kimi");
-  for (const flag of ["--auto", "-y", "--yolo"]) {
-    expect(() => kimi.run({ AGENT_SAFE: "1" }, [flag])).toThrow(
-      "conflicts with AGENT_SAFE",
-    );
-  }
-  // Bun consumes a leading `--` before passing arguments to the test inspector.
-  expect(kimi.run({ AGENT_SAFE: "1" }, ["--", "--auto"]).args).toEqual([
-    "--auto",
-  ]);
-  const muse = await createHarness("muse");
-  expect(() => muse.run({ AGENT_SAFE: "1" }, ["--disable-sandbox"])).toThrow(
-    "conflicts with AGENT_SAFE",
-  );
-  const cursor = await createHarness("cursor-agent");
-  expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
-});
+    test("Muse applies the system theme and bypass flags to sessions while leaving utility commands alone", async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), "muse-wrapper-"));
+      temporaryDirectories.push(directory);
+      const defaultsPath = path.join(directory, "defaults");
+      const wrapperPath = path.join(directory, "muse");
+      const execPath = path.join(directory, "agent-exec");
+      const wrapper = await Bun.file(
+        path.resolve(
+          import.meta.dir,
+          "../dot_local/share/agent-bin/executable_muse",
+        ),
+      ).text();
+      await Bun.write(
+        wrapperPath,
+        wrapper.replaceAll("/usr/bin/defaults", defaultsPath),
+      );
+      await Bun.write(
+        defaultsPath,
+        '#!/bin/sh\nprintf "%s\\n" "$TEST_APPEARANCE"\n',
+      );
+      await Bun.write(execPath, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
+      await chmod(defaultsPath, 0o755);
+      await chmod(execPath, 0o755);
 
-test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {
-  const harness = await createHarness("claude");
+      function launch(appearance: string, args: string[], safe = false) {
+        const result = Bun.spawnSync(["/bin/sh", wrapperPath, ...args], {
+          env: {
+            ...Bun.env,
+            TEST_APPEARANCE: appearance,
+            AGENT_SAFE: safe ? "1" : "",
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(
+          0,
+        );
+        return new TextDecoder().decode(result.stdout).trimEnd().split("\n");
+      }
+      expect(launch("Dark", ["hello"])).toEqual([
+        "muse",
+        "--yolo",
+        "--disable-sandbox",
+        "--",
+        "-c",
+        'tui.theme="catppuccin-mocha"',
+        "hello",
+      ]);
+      expect(launch("Light", ["hello"])).toEqual([
+        "muse",
+        "--yolo",
+        "--disable-sandbox",
+        "--",
+        "-c",
+        'tui.theme="catppuccin-latte"',
+        "hello",
+      ]);
+      expect(launch("Dark", ["config", "list"])).toEqual([
+        "muse",
+        "--",
+        "config",
+        "list",
+      ]);
+      for (const subcommand of ["resume", "exec"]) {
+        expect(launch("Dark", [subcommand, "example"])).toEqual([
+          "muse",
+          "--",
+          subcommand,
+          "--yolo",
+          "--disable-sandbox",
+          "-c",
+          'tui.theme="catppuccin-mocha"',
+          "example",
+        ]);
+        expect(launch("Light", [subcommand, "example"], true)).toEqual([
+          "muse",
+          "--",
+          subcommand,
+          "-c",
+          'tui.theme="catppuccin-latte"',
+          "example",
+        ]);
+      }
+    });
+  },
+);
 
-  expect(
-    harness.run({}, ["--effort", "high", "hello"]).env["AGENT_EFFORT"],
-  ).toBe("high");
-  expect(harness.run({}, ["--effort=max", "hello"]).env["AGENT_EFFORT"]).toBe(
-    "max",
-  );
-  expect(
-    harness.run({}, ["-c", 'model_reasoning_effort="xhigh"', "hello"]).env[
-      "AGENT_EFFORT"
-    ],
-  ).toBe("xhigh");
-  expect(
-    harness.run({}, ["-c", "model_reasoning_effort=medium", "hello"]).env[
-      "AGENT_EFFORT"
-    ],
-  ).toBe("medium");
-  expect(
-    harness.run({ AGENT_EFFORT: "low" }, ["--effort", "max"]).env[
-      "AGENT_EFFORT"
-    ],
-  ).toBe("low");
-  expect(harness.run({}, ["--", "--effort", "high"]).env["AGENT_EFFORT"]).toBe(
-    "",
-  );
-});
+describe.skipIf(process.platform === "win32")(
+  "agent-exec POSIX effort and version caching",
+  () => {
+    test("AGENT_SAFE overrides persisted bypass defaults and preserves selected safe modes", async () => {
+      const agy = await createHarness("agy");
+      expect(agy.run({ AGENT_SAFE: "1" }, ["--mode", "plan"]).args).toEqual([
+        "--settings",
+        '{"toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}',
+        "--mode",
+        "plan",
+      ]);
+      expect(() => agy.run({ AGENT_SAFE: "1" }, ["--settings", "{}"])).toThrow(
+        "conflicts with AGENT_SAFE",
+      );
+      for (const name of ["claude", "grok"]) {
+        const harness = await createHarness(name);
+        expect(harness.run({ AGENT_SAFE: "1" }).args).toEqual([
+          "--permission-mode",
+          "default",
+          "hello",
+        ]);
+        expect(
+          harness.run({ AGENT_SAFE: "1" }, ["--permission-mode", "plan"]).args,
+        ).toEqual(["--permission-mode", "plan"]);
+        expect(() =>
+          harness.run({ AGENT_SAFE: "1" }, [
+            "--permission-mode",
+            "bypassPermissions",
+          ]),
+        ).toThrow("unsafe permission mode");
+      }
+      const codex = await createHarness("codex");
+      expect(codex.run({ AGENT_SAFE: "1" }).args).toEqual([
+        "--ask-for-approval",
+        "on-request",
+        "--sandbox",
+        "read-only",
+        "hello",
+      ]);
+      expect(() =>
+        codex.run({ AGENT_SAFE: "1" }, [
+          "-c",
+          'sandbox_mode="danger-full-access"',
+        ]),
+      ).toThrow("conflicts with AGENT_SAFE");
+      expect(
+        codex.run({ AGENT_SAFE: "1" }, ["--", "Explain sandbox_mode"]).args,
+      ).toEqual([
+        "--ask-for-approval",
+        "on-request",
+        "--sandbox",
+        "read-only",
+        "--",
+        "Explain sandbox_mode",
+      ]);
+      expect(
+        codex.run({ AGENT_SAFE: "1" }, ["Explain sandbox_mode"]).args.at(-1),
+      ).toBe("Explain sandbox_mode");
+      const kimi = await createHarness("kimi");
+      for (const flag of ["--auto", "-y", "--yolo"]) {
+        expect(() => kimi.run({ AGENT_SAFE: "1" }, [flag])).toThrow(
+          "conflicts with AGENT_SAFE",
+        );
+      }
+      // Bun consumes a leading `--` before passing arguments to the test inspector.
+      expect(kimi.run({ AGENT_SAFE: "1" }, ["--", "--auto"]).args).toEqual([
+        "--auto",
+      ]);
+      const muse = await createHarness("muse");
+      expect(() =>
+        muse.run({ AGENT_SAFE: "1" }, ["--disable-sandbox"]),
+      ).toThrow("conflicts with AGENT_SAFE");
+      const cursor = await createHarness("cursor-agent");
+      expect(() => cursor.run({ AGENT_SAFE: "1" })).toThrow("refusing launch");
+    });
 
-test("caches AGENT_HARNESS_VERSION by binary mtime and never fails launch when --version errors", async () => {
-  const harness = await createHarness("codex", {
-    versionOutput: "codex-cli 0.172.0",
-  });
+    test("parses AGENT_EFFORT from CLI args when unset and preserves explicit AGENT_EFFORT", async () => {
+      const harness = await createHarness("claude");
 
-  const first = harness.run();
-  expect(first.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
-  expect(await harness.versionCalls()).toBe(1);
+      expect(
+        harness.run({}, ["--effort", "high", "hello"]).env["AGENT_EFFORT"],
+      ).toBe("high");
+      expect(
+        harness.run({}, ["--effort=max", "hello"]).env["AGENT_EFFORT"],
+      ).toBe("max");
+      expect(
+        harness.run({}, ["-c", 'model_reasoning_effort="xhigh"', "hello"]).env[
+          "AGENT_EFFORT"
+        ],
+      ).toBe("xhigh");
+      expect(
+        harness.run({}, ["-c", "model_reasoning_effort=medium", "hello"]).env[
+          "AGENT_EFFORT"
+        ],
+      ).toBe("medium");
+      expect(
+        harness.run({ AGENT_EFFORT: "low" }, ["--effort", "max"]).env[
+          "AGENT_EFFORT"
+        ],
+      ).toBe("low");
+      expect(
+        harness.run({}, ["--", "--effort", "high"]).env["AGENT_EFFORT"],
+      ).toBe("");
+    });
 
-  const cacheFile = path.join(
-    harness.homeDir,
-    ".cache/agent-bin/versions/codex",
-  );
-  expect(await Bun.file(cacheFile).exists()).toBe(true);
+    test("caches AGENT_HARNESS_VERSION by binary mtime and never fails launch when --version errors", async () => {
+      const harness = await createHarness("codex", {
+        versionOutput: "codex-cli 0.172.0",
+      });
 
-  // Second launch with unchanged binary mtime hits cache without re-running --version.
-  const second = harness.run();
-  expect(second.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
-  expect(await harness.versionCalls()).toBe(1);
+      const first = harness.run();
+      expect(first.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
+      expect(await harness.versionCalls()).toBe(1);
 
-  // Bumping the binary mtime refreshes the cached version.
-  const future = new Date(Date.now() + 60_000);
-  await utimes(harness.dummyBinary, future, future);
-  const third = harness.run();
-  expect(third.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
-  expect(await harness.versionCalls()).toBe(2);
+      const cacheFile = path.join(
+        harness.homeDir,
+        ".cache/agent-bin/versions/codex",
+      );
+      expect(await Bun.file(cacheFile).exists()).toBe(true);
 
-  // Explicit AGENT_HARNESS_VERSION bypasses probing.
-  const explicit = harness.run({ AGENT_HARNESS_VERSION: "custom-9.9.9" });
-  expect(explicit.env["AGENT_HARNESS_VERSION"]).toBe("custom-9.9.9");
-  expect(await harness.versionCalls()).toBe(2);
+      // Second launch with unchanged binary mtime hits cache without re-running --version.
+      const second = harness.run();
+      expect(second.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
+      expect(await harness.versionCalls()).toBe(1);
 
-  // A failing --version probe never blocks launch.
-  const failing = await createHarness("broken", {
-    versionOutput: "fatal error",
-    versionExitCode: 1,
-  });
-  const failingRun = failing.run();
-  expect(failingRun.args).toEqual(["--auto", "hello"]);
-  expect(failingRun.env["AGENT_HARNESS_VERSION"]).toBe("");
-});
+      // Bumping the binary mtime refreshes the cached version.
+      const future = new Date(Date.now() + 60_000);
+      await utimes(harness.dummyBinary, future, future);
+      const third = harness.run();
+      expect(third.env["AGENT_HARNESS_VERSION"]).toBe("codex-cli 0.172.0");
+      expect(await harness.versionCalls()).toBe(2);
+
+      // Explicit AGENT_HARNESS_VERSION bypasses probing.
+      const explicit = harness.run({ AGENT_HARNESS_VERSION: "custom-9.9.9" });
+      expect(explicit.env["AGENT_HARNESS_VERSION"]).toBe("custom-9.9.9");
+      expect(await harness.versionCalls()).toBe(2);
+
+      // A failing --version probe never blocks launch.
+      const failing = await createHarness("broken", {
+        versionOutput: "fatal error",
+        versionExitCode: 1,
+      });
+      const failingRun = failing.run();
+      expect(failingRun.args).toEqual(["--auto", "hello"]);
+      expect(failingRun.env["AGENT_HARNESS_VERSION"]).toBe("");
+    });
+  },
+);
 
 test("harness hook configs wire Toolkit and Herdr session identity", async () => {
   const dotfilesRoot = path.resolve(import.meta.dir, "..");
@@ -598,26 +613,33 @@ async function installFakeToolkit(harness: {
   return reportFile;
 }
 
-test("agent-exec starts the resume reporter for the agent's own pid inside a Herdr terminal", async () => {
-  const harness = await createHarness("claude");
-  const reportFile = await installFakeToolkit(harness);
-  const run = harness.run(
-    { HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "test-token" },
-    ["--resume", "abc-123"],
-  );
-  // The launch itself is unaffected.
-  expect(run.args).toEqual(["--auto", "--resume", "abc-123"]);
-  const reported = await waitForFile(reportFile);
-  expect(reported).toMatch(
-    /^agent resume-report --pid \d+ --name claude -- --resume abc-123\n$/u,
-  );
-});
+test.skipIf(process.platform === "win32")(
+  "agent-exec starts the resume reporter for the agent's own pid inside a Herdr terminal",
+  async () => {
+    const harness = await createHarness("claude");
+    const reportFile = await installFakeToolkit(harness);
+    const run = harness.run(
+      { HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "test-token" },
+      ["--resume", "abc-123"],
+    );
+    // The launch itself is unaffected.
+    expect(run.args).toEqual(["--auto", "--resume", "abc-123"]);
+    const reported = await waitForFile(reportFile);
+    expect(reported).toMatch(
+      /^agent resume-report --pid \d+ --name claude -- --resume abc-123\n$/u,
+    );
+  },
+);
 
-test("agent-exec does not start the resume reporter outside a Herdr terminal", async () => {
-  const harness = await createHarness("claude");
-  const reportFile = await installFakeToolkit(harness);
-  // Blank the other variable: the test itself may run inside a Herdr terminal.
-  harness.run({ HC_TERMINAL_ID: "", OSC7577_TOKEN: "test-token" }, ["hello"]);
-  harness.run({ HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "" }, ["hello"]);
-  expect(await waitForFile(reportFile)).toBeNull();
-}, 15_000);
+test.skipIf(process.platform === "win32")(
+  "agent-exec does not start the resume reporter outside a Herdr terminal",
+  async () => {
+    const harness = await createHarness("claude");
+    const reportFile = await installFakeToolkit(harness);
+    // Blank the other variable: the test itself may run inside a Herdr terminal.
+    harness.run({ HC_TERMINAL_ID: "", OSC7577_TOKEN: "test-token" }, ["hello"]);
+    harness.run({ HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "" }, ["hello"]);
+    expect(await waitForFile(reportFile)).toBeNull();
+  },
+  15_000,
+);

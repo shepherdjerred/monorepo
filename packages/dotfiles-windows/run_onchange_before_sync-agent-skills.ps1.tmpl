@@ -16,37 +16,87 @@
 $ErrorActionPreference = 'Stop'
 
 $sourceRoot = '{{ $srcRoot | replace "'" "''" }}'
-$targetRoot = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.agents\skills'
+$destDir = '{{ .chezmoi.destDir | replace "'" "''" }}'
+$targetRoot = Join-Path $destDir '.agents\skills'
+$manifestPath = Join-Path $destDir '.local\state\chezmoi\agent-skills-manifest.txt'
 
-if (-not (Test-Path $sourceRoot -PathType Container)) {
+if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) {
     throw "Canonical personal skills source not found: $sourceRoot"
 }
 
+function Get-RelativeChildPath([string]$BaseDir, [string]$FullPath) {
+    $normalizedBase = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $normalizedPath = [System.IO.Path]::GetFullPath($FullPath)
+    if (-not $normalizedPath.StartsWith($normalizedBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Path '$FullPath' is outside base '$BaseDir'"
+    }
+    return $normalizedPath.Substring($normalizedBase.Length)
+}
+
+function Resolve-SafeChildPath([string]$BaseDir, [string]$RelativePath) {
+    if ([string]::IsNullOrWhiteSpace($RelativePath) -or [System.IO.Path]::IsPathRooted($RelativePath)) {
+        return $null
+    }
+    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $combined = [System.IO.Path]::GetFullPath((Join-Path $BaseDir $RelativePath))
+    if (-not $combined.StartsWith($baseFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $null
+    }
+    return $combined
+}
+
 New-Item -ItemType Directory -Path $targetRoot -Force | Out-Null
+New-Item -ItemType Directory -Path (Split-Path -Parent $manifestPath) -Force | Out-Null
+
+$hasPriorManifest = Test-Path -LiteralPath $manifestPath -PathType Leaf
+$priorOwned = @()
+if ($hasPriorManifest) {
+    $priorOwned = @(
+        [System.IO.File]::ReadAllLines($manifestPath) |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_.Length -gt 0 }
+    )
+}
 
 $expected = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-Get-ChildItem -Path $sourceRoot -Recurse -File | ForEach-Object {
-    $rel = [System.IO.Path]::GetRelativePath($sourceRoot, $_.FullName)
+Get-ChildItem -LiteralPath $sourceRoot -Recurse -File | ForEach-Object {
+    $rel = Get-RelativeChildPath $sourceRoot $_.FullName
     [void]$expected.Add($rel)
     $dst = Join-Path $targetRoot $rel
     $parent = Split-Path -Parent $dst
-    if (-not (Test-Path $parent -PathType Container)) {
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
-    Copy-Item -Path $_.FullName -Destination $dst -Force
+    Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
 }
 
-Get-ChildItem -Path $targetRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
-    $rel = [System.IO.Path]::GetRelativePath($targetRoot, $_.FullName)
-    if (-not $expected.Contains($rel)) {
-        Remove-Item -Path $_.FullName -Force
-    }
-}
-
-Get-ChildItem -Path $targetRoot -Recurse -Directory -ErrorAction SilentlyContinue |
-    Sort-Object { $_.FullName.Length } -Descending |
-    ForEach-Object {
-        if ((Get-ChildItem -Path $_.FullName -Force | Measure-Object).Count -eq 0) {
-            Remove-Item -Path $_.FullName -Force
+if ($hasPriorManifest) {
+    $targetFull = [System.IO.Path]::GetFullPath($targetRoot).TrimEnd('\', '/')
+    foreach ($oldRel in $priorOwned) {
+        if ($expected.Contains($oldRel)) { continue }
+        $oldPath = Resolve-SafeChildPath $targetRoot $oldRel
+        if (-not $oldPath) { continue }
+        if (Test-Path -LiteralPath $oldPath -PathType Leaf) {
+            Remove-Item -LiteralPath $oldPath -Force
+        }
+        $parent = Split-Path -Parent $oldPath
+        while ($parent) {
+            $parentFull = [System.IO.Path]::GetFullPath($parent).TrimEnd('\', '/')
+            if ($parentFull.Equals($targetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                break
+            }
+            if (-not $parentFull.StartsWith($targetFull + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+                break
+            }
+            if ((Test-Path -LiteralPath $parent -PathType Container) -and ((Get-ChildItem -LiteralPath $parent -Force | Measure-Object).Count -eq 0)) {
+                Remove-Item -LiteralPath $parent -Force
+                $parent = Split-Path -Parent $parent
+            } else {
+                break
+            }
         }
     }
+}
+
+$sortedExpected = [string[]]@($expected | Sort-Object)
+[System.IO.File]::WriteAllLines($manifestPath, $sortedExpected, [System.Text.UTF8Encoding]::new($false))

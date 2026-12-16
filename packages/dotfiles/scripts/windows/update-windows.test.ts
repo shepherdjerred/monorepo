@@ -7,12 +7,22 @@ import {
   isWindowsRuntimeWingetId,
   parseCliArgs,
   parsePackagesManifest,
+  parseWingetExport,
   parseWingetUpgradeOutput,
   selectWingetUpgrades,
   type Command,
   type CommandOutput,
   type UpdateDeps,
 } from "../../bin/update_windows_core.ts";
+import {
+  collectProcessTreePids,
+  findPendingMsys2CorePackages,
+  isMsys2CoreRestartMessage,
+  listHostMsys2Processes,
+  parsePacmanQuOutput,
+  parseTasklistMsys2Csv,
+  type Msys2Process,
+} from "../../bin/update_windows_msys2.ts";
 
 const SAMPLE_MANIFEST_YAML = `
 packages:
@@ -46,16 +56,86 @@ Name  Id          Version  Available Source
 MSYS2 MSYS2.MSYS2 20260611 20260927  winget
 `;
 
-function createMockDeps(options?: {
+type MockDepsOptions = {
   manifestYaml?: string;
   upgradeStdout?: string;
   machineUpgradeStdout?: string;
   elevated?: boolean;
   exportPackages?: readonly string[];
   existingFiles?: readonly string[];
+  pacmanQu?: CommandOutput;
   pacmanFirstPass?: CommandOutput;
+  msys2Processes?: readonly Msys2Process[];
   failChezmoi?: boolean;
-}): {
+};
+
+function handleMockWinget(
+  command: Command,
+  options: MockDepsOptions | undefined,
+  createdTempFiles: Map<string, string>,
+): CommandOutput {
+  if (command.args[0] === "upgrade") {
+    const scopeIdx = command.args.indexOf("--scope");
+    const scope = scopeIdx === -1 ? undefined : command.args[scopeIdx + 1];
+    return {
+      stdout:
+        scope === "machine"
+          ? (options?.machineUpgradeStdout ?? "")
+          : (options?.upgradeStdout ?? SAMPLE_WINGET_UPGRADE_STDOUT),
+      stderr: "",
+      exitCode: 0,
+    };
+  }
+  if (command.args[0] === "export") {
+    const outIdx = command.args.indexOf("-o");
+    const exportFile = outIdx === -1 ? undefined : command.args[outIdx + 1];
+    if (exportFile !== undefined) {
+      createdTempFiles.set(
+        path.win32.normalize(exportFile).toLowerCase(),
+        JSON.stringify({
+          Sources: [
+            {
+              SourceDetails: { Name: "winget" },
+              Packages: (options?.exportPackages ?? []).map((id) => ({
+                PackageIdentifier: id,
+              })),
+            },
+          ],
+        }),
+      );
+    }
+  }
+  return { stdout: "", stderr: "", exitCode: 0 };
+}
+
+function handleMockCapture(
+  command: Command,
+  options: MockDepsOptions | undefined,
+  createdTempFiles: Map<string, string>,
+  sourceDir: string,
+): CommandOutput {
+  if (command.executable === "chezmoi" && command.args[0] === "source-path") {
+    return { stdout: `${sourceDir}\n`, stderr: "", exitCode: 0 };
+  }
+  if (command.executable === "winget") {
+    return handleMockWinget(command, options, createdTempFiles);
+  }
+  if (command.executable.endsWith("bash.exe")) {
+    if (command.args.includes("pacman -Qu")) {
+      return options?.pacmanQu ?? { stdout: "", stderr: "", exitCode: 1 };
+    }
+    return (
+      options?.pacmanFirstPass ?? {
+        stdout: "there is nothing to do\n",
+        stderr: "",
+        exitCode: 0,
+      }
+    );
+  }
+  return { stdout: "", stderr: "", exitCode: 0 };
+}
+
+function createMockDeps(options?: MockDepsOptions): {
   deps: UpdateDeps;
   ranCommands: Command[];
   capturedCommands: Command[];
@@ -79,6 +159,7 @@ function createMockDeps(options?: {
 
   const deps: UpdateDeps = {
     isElevated: async () => options?.elevated ?? true,
+    listMsys2Processes: async () => options?.msys2Processes ?? [],
     runCommand: async (command) => {
       ranCommands.push(command);
       if (
@@ -91,54 +172,7 @@ function createMockDeps(options?: {
     },
     captureCommand: async (command) => {
       capturedCommands.push(command);
-      if (
-        command.executable === "chezmoi" &&
-        command.args[0] === "source-path"
-      ) {
-        return { stdout: `${sourceDir}\n`, stderr: "", exitCode: 0 };
-      }
-      if (command.executable === "winget" && command.args[0] === "upgrade") {
-        const scopeIdx = command.args.indexOf("--scope");
-        const scope = scopeIdx === -1 ? undefined : command.args[scopeIdx + 1];
-        return {
-          stdout:
-            scope === "machine"
-              ? (options?.machineUpgradeStdout ?? "")
-              : (options?.upgradeStdout ?? SAMPLE_WINGET_UPGRADE_STDOUT),
-          stderr: "",
-          exitCode: 0,
-        };
-      }
-      if (command.executable === "winget" && command.args[0] === "export") {
-        const outIdx = command.args.indexOf("-o");
-        const exportFile = outIdx === -1 ? undefined : command.args[outIdx + 1];
-        if (exportFile !== undefined) {
-          createdTempFiles.set(
-            path.win32.normalize(exportFile).toLowerCase(),
-            JSON.stringify({
-              Sources: [
-                {
-                  SourceDetails: { Name: "winget" },
-                  Packages: (options?.exportPackages ?? []).map((id) => ({
-                    PackageIdentifier: id,
-                  })),
-                },
-              ],
-            }),
-          );
-        }
-        return { stdout: "", stderr: "", exitCode: 0 };
-      }
-      if (command.executable.endsWith("bash.exe")) {
-        return (
-          options?.pacmanFirstPass ?? {
-            stdout: "there is nothing to do\n",
-            stderr: "",
-            exitCode: 0,
-          }
-        );
-      }
-      return { stdout: "", stderr: "", exitCode: 0 };
+      return handleMockCapture(command, options, createdTempFiles, sourceDir);
     },
     fileExists: async (filePath) => {
       const normalized = path.win32.normalize(filePath).toLowerCase();
@@ -366,14 +400,19 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
   expect(logs.some((line) => line.includes("Example.UntrackedApp"))).toBe(true);
 });
 
-test("re-runs pacman -Syu when MSYS2 requests a restart after core update and runs WSL with --wsl", async () => {
+test("re-runs pacman -Su when MSYS2 requests a restart after core update and runs WSL with --wsl", async () => {
   const existingFiles = [
     String.raw`C:\msys64\usr\bin\bash.exe`,
     String.raw`C:\msys64\usr\bin\fish.exe`,
   ];
-  const { deps, ranCommands } = createMockDeps({
+  const { deps, ranCommands, capturedCommands } = createMockDeps({
     existingFiles,
     upgradeStdout: "No installed package found matching input criteria.\n",
+    pacmanQu: {
+      stdout: "msys2-runtime 3.5.4-2 -> 3.5.4-3\n",
+      stderr: "",
+      exitCode: 0,
+    },
     pacmanFirstPass: {
       stdout: "warning: terminate MSYS2 without returning to shell\n",
       stderr: "",
@@ -385,7 +424,19 @@ test("re-runs pacman -Syu when MSYS2 requests a restart after core update and ru
 
   expect(ranCommands).toContainEqual({
     executable: String.raw`C:\msys64\usr\bin\bash.exe`,
-    args: ["-lc", "pacman -Syu --noconfirm"],
+    args: ["-lc", "pacman -Sy --noconfirm"],
+  });
+  expect(capturedCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Qu"],
+  });
+  expect(capturedCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Su --noconfirm"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Su --noconfirm"],
   });
   expect(ranCommands).toContainEqual({
     executable: "wsl",
@@ -506,4 +557,238 @@ test("real packages/dotfiles-windows/.chezmoidata/packages.yaml parses cleanly",
   expect(manifest.winget).toContain("Sidero.talosctl");
   expect(manifest.wingetGames).toContain("Valve.Steam");
   expect(manifest.winget).not.toContain("Valve.Steam");
+});
+
+test("defers pacman -Su when MSYS2 core packages are pending and unrelated MSYS2 processes are active", async () => {
+  const existingFiles = [
+    String.raw`C:\msys64\usr\bin\bash.exe`,
+    String.raw`C:\msys64\usr\bin\fish.exe`,
+  ];
+  const { deps, capturedCommands, ranCommands, logs } = createMockDeps({
+    existingFiles,
+    upgradeStdout: "No installed package found matching input criteria.\n",
+    pacmanQu: {
+      stdout:
+        "msys2-runtime 3.5.4-2 -> 3.5.4-3\nbash 5.2.032-1 -> 5.2.037-1\nfish 3.7.1-1 -> 4.0.0-1\n",
+      stderr: "",
+      exitCode: 0,
+    },
+    msys2Processes: [{ imageName: "fish.exe", pid: 37_840 }],
+  });
+
+  await main(deps, parseCliArgs(["--skip-toolkit"]));
+
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Sy --noconfirm"],
+  });
+  expect(
+    capturedCommands.some((c) => c.args.includes("pacman -Su --noconfirm")),
+  ).toBe(false);
+  expect(
+    ranCommands.some((c) => c.args.includes("pacman -Su --noconfirm")),
+  ).toBe(false);
+  expect(
+    logs.some(
+      (line) =>
+        line.includes("Deferring MSYS2 upgrade") &&
+        line.includes("msys2-runtime") &&
+        line.includes("bash") &&
+        line.includes("pacman -Su --noconfirm") &&
+        line.includes("--allow-msys2-restart"),
+    ),
+  ).toBe(true);
+});
+
+test("proceeds with pacman -Su when --allow-msys2-restart is set even if MSYS2 processes are active", async () => {
+  const existingFiles = [String.raw`C:\msys64\usr\bin\bash.exe`];
+  const { deps, capturedCommands, ranCommands } = createMockDeps({
+    existingFiles,
+    upgradeStdout: "No installed package found matching input criteria.\n",
+    pacmanQu: {
+      stdout: "msys2-runtime 3.5.4-2 -> 3.5.4-3\n",
+      stderr: "",
+      exitCode: 0,
+    },
+    pacmanFirstPass: {
+      stdout: "upgrading msys2-runtime...\n",
+      stderr: "",
+      exitCode: 0,
+    },
+    msys2Processes: [{ imageName: "fish.exe", pid: 37_840 }],
+  });
+
+  await main(deps, parseCliArgs(["--allow-msys2-restart", "--skip-toolkit"]));
+
+  expect(capturedCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Su --noconfirm"],
+  });
+  expect(
+    ranCommands.some((c) => c.args.includes("pacman -Su --noconfirm")),
+  ).toBe(false);
+});
+
+test("narrows MSYS2 second-pass restart detection to exact core-restart messages", () => {
+  expect(
+    isMsys2CoreRestartMessage(
+      "warning: terminate MSYS2 without returning to shell",
+    ),
+  ).toBe(true);
+  expect(
+    isMsys2CoreRestartMessage(
+      "To complete this update all MSYS2 processes including this terminal will be closed.",
+    ),
+  ).toBe(true);
+  expect(
+    isMsys2CoreRestartMessage("Core system packages updated."),
+  ).toBe(true);
+  expect(
+    isMsys2CoreRestartMessage(
+      "warning: please restart your service after updating",
+    ),
+  ).toBe(false);
+});
+
+test("parses pacman -Qu, MSYS2 core package detection, tasklist CSV, and process tree filtering", async () => {
+  expect(
+    parsePacmanQuOutput(
+      "msys2-runtime 3.5.4-2 -> 3.5.4-3\nfish 3.7.1-1 -> 4.0.0-1 [ignored]\n",
+    ),
+  ).toEqual(["msys2-runtime", "fish"]);
+
+  expect(
+    findPendingMsys2CorePackages([
+      "fish",
+      "msys2-runtime",
+      "mintty",
+      "vim",
+      "msys2-launcher",
+    ]),
+  ).toEqual(["msys2-runtime", "mintty", "msys2-launcher"]);
+
+  expect(
+    parseTasklistMsys2Csv(
+      '"fish.exe","37840","msys-2.0.dll"\r\n"bash.exe","41000","msys-2.0.dll"\r\n',
+      new Set([41_000]),
+    ),
+  ).toEqual([{ imageName: "fish.exe", pid: 37_840 }]);
+  expect(
+    parseTasklistMsys2Csv(
+      "INFO: No tasks are running which match the specified criteria.\r\n",
+    ),
+  ).toEqual([]);
+
+  const tree = collectProcessTreePids(100, [
+    { pid: 100, parentPid: 10 },
+    { pid: 200, parentPid: 100 },
+    { pid: 300, parentPid: 200 },
+    { pid: 400, parentPid: 10 },
+  ]);
+  expect([...tree].sort((a, b) => a - b)).toEqual([100, 200, 300]);
+
+  const processes = await listHostMsys2Processes(async (command) => {
+    if (command.executable === "tasklist") {
+      return {
+        stdout:
+          '"bash.exe","200","msys-2.0.dll"\r\n"fish.exe","400","msys-2.0.dll"\r\n',
+        stderr: "",
+        exitCode: 0,
+      };
+    }
+    return {
+      stdout: JSON.stringify([
+        { ProcessId: 100, ParentProcessId: 10 },
+        { ProcessId: 200, ParentProcessId: 100 },
+        { ProcessId: 400, ParentProcessId: 10 },
+      ]),
+      stderr: "",
+      exitCode: 0,
+    };
+  }, 100);
+  expect(processes).toEqual([{ imageName: "fish.exe", pid: 400 }]);
+});
+
+test("zero-dependency validators reject malformed manifests and winget exports", () => {
+  expect(() => parsePackagesManifest("not_packages: true\n")).toThrow();
+  expect(() =>
+    parsePackagesManifest("packages:\n  winget: [123]\n"),
+  ).toThrow();
+  expect(() => parseWingetExport(null)).toThrow();
+  expect(() =>
+    parseWingetExport({ Sources: [{ Packages: [{ PackageIdentifier: 1 }] }] }),
+  ).toThrow();
+  expect(
+    parseWingetExport({
+      Sources: [
+        {
+          SourceDetails: { Name: "winget" },
+          Packages: [{ PackageIdentifier: "Oven-sh.Bun" }],
+        },
+      ],
+    }),
+  ).toEqual({
+    Sources: [
+      {
+        SourceDetails: { Name: "winget" },
+        Packages: [{ PackageIdentifier: "Oven-sh.Bun" }],
+      },
+    ],
+  });
+});
+
+test("Windows updater entrypoints have zero external npm imports and wrappers invoke canonical script directly", async () => {
+  const dotfilesRoot = path.join(import.meta.dirname, "../..");
+  const windowsRoot = path.join(dotfilesRoot, "../dotfiles-windows");
+  for (const relative of [
+    "bin/executable_update_windows.ts",
+    "bin/update_windows_core.ts",
+    "bin/update_windows_msys2.ts",
+  ]) {
+    const source = await Bun.file(path.join(dotfilesRoot, relative)).text();
+    const specifiers = [
+      ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
+    ].map((match) => match[1] ?? "");
+    for (const specifier of specifiers) {
+      const allowed =
+        specifier.startsWith("node:") ||
+        specifier === "bun" ||
+        specifier.startsWith("./") ||
+        specifier.startsWith("../");
+      expect(
+        allowed,
+        `${relative} must not import external npm package ${specifier}`,
+      ).toBe(true);
+    }
+    expect(source).not.toContain('from "zod"');
+  }
+
+  expect(
+    await Bun.file(path.join(windowsRoot, "dot_local/bin/update.cmd")).exists(),
+  ).toBe(false);
+  expect(
+    await Bun.file(
+      path.join(windowsRoot, "dot_local/bin/executable_update"),
+    ).exists(),
+  ).toBe(false);
+
+  const cmdTemplate = await Bun.file(
+    path.join(windowsRoot, "dot_local/bin/update.cmd.tmpl"),
+  ).text();
+  const shTemplate = await Bun.file(
+    path.join(windowsRoot, "dot_local/bin/executable_update.tmpl"),
+  ).text();
+
+  for (const [label, tmpl] of [
+    ["update.cmd.tmpl", cmdTemplate],
+    ["executable_update.tmpl", shTemplate],
+  ] as const) {
+    expect(tmpl, label).toContain(
+      'joinPath (dir .chezmoi.sourceDir) "dotfiles" "bin" "executable_update_windows.ts"',
+    );
+    expect(tmpl, label).toContain("bun.exe");
+    expect(tmpl, label).not.toContain(String.raw`bin\update.ts`);
+    expect(tmpl, label).not.toContain("bin/update.ts");
+  }
+  expect(shTemplate).not.toMatch(/(?<!\/usr\/bin\/)cygpath\b/);
 });

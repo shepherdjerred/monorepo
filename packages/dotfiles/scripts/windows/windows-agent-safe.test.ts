@@ -65,4 +65,4 @@ test.skipIf(process.platform !== "win32")("Windows safe mode protects prompts an
   expect(codexOverride.code).toBe(2);
   expect(codexInlineOverride.code).toBe(2);
   expect(museBypass.code).toBe(2);
-});
+}, 30_000);

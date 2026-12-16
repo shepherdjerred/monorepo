@@ -124,9 +124,9 @@ so automated install and upgrade never touch games, launchers, or anti-cheat.
 upgrades unless `--all` is passed.
 
 Run `update` from PowerShell, fish, or cmd (`~/.local/bin/update.cmd` and
-`~/.local/bin/update` -> `~/bin/update.ts` ->
-[`../dotfiles/bin/executable_update_windows.ts`](../dotfiles/bin/executable_update_windows.ts))
-to keep this PC up to date:
+~/.local/bin/update` invoke
+[`../dotfiles/bin/executable_update_windows.ts`](../dotfiles/bin/executable_update_windows.ts)
+directly via `~/.local/bin/bun.exe`) to keep this PC up to date:
 
 1. Runs `chezmoi update --init` (fail-fast).
 2. Queries `winget upgrade --source winget`, upgrades managed non-game IDs

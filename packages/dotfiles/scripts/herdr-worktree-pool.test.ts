@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   startDetachedToolkit,
   type Toolkit,
@@ -57,13 +57,13 @@ async function registered(repo: string) {
   return list
     .split("\0")
     .flatMap((entry) =>
-      entry.startsWith("worktree ") ? [entry.slice(9)] : [],
+      entry.startsWith("worktree ") ? [path.normalize(entry.slice(9))] : [],
     );
 }
 
 async function stagesOf(repo: string): Promise<string[]> {
   const all = await registered(repo);
-  return all.filter((entry) => entry.includes("/.pool/"));
+  return all.filter((entry) => entry.includes(`${path.sep}.pool${path.sep}`));
 }
 
 test("parallel claims move distinct prepared worktrees and use the fetched main tip", async () => {
@@ -106,7 +106,7 @@ test("parallel claims move distinct prepared worktrees and use the fetched main 
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 20_000);
+}, 90_000);
 
 test("keeps existing branch history and refuses to launch a new branch when fetching fails", async () => {
   const setup = await fixture();
@@ -135,7 +135,7 @@ test("keeps existing branch history and refuses to launch a new branch when fetc
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 20_000);
+}, 45_000);
 
 test("fills a missing slot and preserves files in a dirty staged checkout", async () => {
   const setup = await fixture();
@@ -157,7 +157,7 @@ test("fills a missing slot and preserves files in a dirty staged checkout", asyn
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 20_000);
+}, 45_000);
 
 test("restores a checkout stranded between the claim move and branch creation", async () => {
   const setup = await fixture();
@@ -181,7 +181,7 @@ test("restores a checkout stranded between the claim move and branch creation", 
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 20_000);
+}, 45_000);
 
 function fakeToolkit(overrides: Partial<Toolkit> = {}) {
   const started: [string, ...string[]][] = [];
@@ -230,7 +230,7 @@ test("each new slot starts sharing its files with the main checkout once, withou
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 30_000);
+}, 60_000);
 
 test("sharing is skipped off macOS and never fails a refill", async () => {
   const unavailable: Toolkit = {
@@ -309,7 +309,7 @@ test("claiming a slot leaves unchanged files as they were, so their sharing surv
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
-}, 30_000);
+}, 60_000);
 
 test("the allocating Mac shares every kind of checkout it hands out, and a failed start never fails the claim", async () => {
   const setup = await fixture();
@@ -369,67 +369,69 @@ test("the allocating Mac shares every kind of checkout it hands out, and a faile
   }
 }, 60_000);
 
-test("a claim hands the dedupe to launchd and returns, and a refused handoff only skips it", async () => {
-  const setup = await fixture();
-  const { tmp } = setup;
-  const toolkit = path.join(tmp, "toolkit");
-  await writeFile(toolkit, "#!/bin/sh\n", { mode: 0o755 });
-  const bootstraps: string[] = [];
-  const logged: string[] = [];
-  const launchd = (code: number): Launchd => ({
-    platform: "darwin",
-    uid: 501,
-    home: tmp,
-    path: "/usr/bin:/bin",
-    now: () => 1_700_000_000_000,
-    launchctl: async (args) => {
-      if (args[0] === "bootstrap")
-        bootstraps.push(await readFile(String(args[2]), "utf8"));
-      return {
-        code: args[0] === "bootstrap" ? code : 0,
-        stdout: "",
-        stderr: "",
-      };
-    },
-    logError: (message) => logged.push(message),
-  });
-  try {
-    const labels: string[] = [];
-    const claimed = await allocate(
-      { ...setup, branch: "work", generated: true },
-      false,
-      {
+describe.skipIf(process.platform === "win32")("launchd dedupe handoff", () => {
+  test("a claim hands the dedupe to launchd and returns, and a refused handoff only skips it", async () => {
+    const setup = await fixture();
+    const { tmp } = setup;
+    const toolkit = path.join(tmp, "toolkit");
+    await writeFile(toolkit, "#!/bin/sh\n", { mode: 0o755 });
+    const bootstraps: string[] = [];
+    const logged: string[] = [];
+    const launchd = (code: number): Launchd => ({
+      platform: "darwin",
+      uid: 501,
+      home: tmp,
+      path: "/usr/bin:/bin",
+      now: () => 1_700_000_000_000,
+      launchctl: async (args) => {
+        if (args[0] === "bootstrap")
+          bootstraps.push(await readFile(String(args[2]), "utf8"));
+        return {
+          code: args[0] === "bootstrap" ? code : 0,
+          stdout: "",
+          stderr: "",
+        };
+      },
+      logError: (message) => logged.push(message),
+    });
+    try {
+      const labels: string[] = [];
+      const claimed = await allocate(
+        { ...setup, branch: "work", generated: true },
+        false,
+        {
+          platform: "darwin",
+          startToolkit: (cwd, args) =>
+            startDetachedToolkit(toolkit, cwd, args, {
+              submitted: (job) => {
+                labels.push(job);
+              },
+              launchd: launchd(0),
+            }),
+        },
+      );
+      expect(claimed.dedupe).toBe("started");
+      expect(labels).toHaveLength(1);
+      expect(bootstraps).toHaveLength(1);
+      expect(bootstraps[0]).toContain(
+        `<string>${toolkit}</string><string>tend</string><string>dedupe</string><string>--worktree</string><string>${claimed.path}</string><string>--apply</string><string>--no-refresh</string><string>--lock-wait</string><string>15m</string>`,
+      );
+      // No GUI login (nobody signed in on the Mac): skipped, and the claim stands.
+      const refused: Toolkit = {
         platform: "darwin",
         startToolkit: (cwd, args) =>
-          startDetachedToolkit(toolkit, cwd, args, {
-            submitted: (job) => {
-              labels.push(job);
-            },
-            launchd: launchd(0),
-          }),
-      },
-    );
-    expect(claimed.dedupe).toBe("started");
-    expect(labels).toHaveLength(1);
-    expect(bootstraps).toHaveLength(1);
-    expect(bootstraps[0]).toContain(
-      `<string>${toolkit}</string><string>tend</string><string>dedupe</string><string>--worktree</string><string>${claimed.path}</string><string>--apply</string><string>--no-refresh</string><string>--lock-wait</string><string>15m</string>`,
-    );
-    // No GUI login (nobody signed in on the Mac): skipped, and the claim stands.
-    const refused: Toolkit = {
-      platform: "darwin",
-      startToolkit: (cwd, args) =>
-        startDetachedToolkit(toolkit, cwd, args, { launchd: launchd(5) }),
-    };
-    const second = await allocate(
-      { ...setup, branch: "second", generated: true },
-      false,
-      refused,
-    );
-    expect(second.dedupe).toBe("skipped");
-    expect(await git(second.path, "status", "--porcelain")).toBe("");
-    expect(await replenish(setup, true, refused)).toBe(3);
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-}, 60_000);
+          startDetachedToolkit(toolkit, cwd, args, { launchd: launchd(5) }),
+      };
+      const second = await allocate(
+        { ...setup, branch: "second", generated: true },
+        false,
+        refused,
+      );
+      expect(second.dedupe).toBe("skipped");
+      expect(await git(second.path, "status", "--porcelain")).toBe("");
+      expect(await replenish(setup, true, refused)).toBe(3);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

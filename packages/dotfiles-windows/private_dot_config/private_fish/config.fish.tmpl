@@ -172,7 +172,7 @@ function cursor-agent --description 'Cursor agent CLI'
         echo 'AGENT_SAFE cannot override Cursor persistent bypass settings; refusing launch' >&2
         return 2
     end
-    set -l versions (cygpath -u "$LOCALAPPDATA/cursor-agent/versions")
+    set -l versions (/usr/bin/cygpath -u "$LOCALAPPDATA/cursor-agent/versions")
     set -l best ""
     set -l best_key -1
     for dir in "$versions"/*

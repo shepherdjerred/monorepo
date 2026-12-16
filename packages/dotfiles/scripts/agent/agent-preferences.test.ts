@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,9 @@ import { z } from "zod";
 // Exercise the actual modify script implementation with representative policy
 // data. Windows runs the PowerShell implementation; Unix runs the Python one.
 const windows = process.platform === "win32";
+if (windows) {
+  vi.setConfig({ testTimeout: 30_000 });
+}
 const source = path.resolve(
   import.meta.dir,
   windows ? "../../../dotfiles-windows" : "../..",

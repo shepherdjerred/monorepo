@@ -3,7 +3,7 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 export default recommended({
   overrides: [
     {
-      files: ["bin/*.ts", "scripts/**/*.ts"],
+      files: ["bin/*.ts", "scripts/*.ts", "scripts/**/*.ts"],
       rules: {
         "no-console": "off",
         "custom-rules/no-parent-imports": "off",
@@ -15,6 +15,7 @@ export default recommended({
         "bin/executable_update.ts",
         "bin/executable_update_windows.ts",
         "bin/update_windows_core.ts",
+        "bin/update_windows_msys2.ts",
         "bin/executable_git_cleanup.ts",
         "bin/git_cleanup_core.ts",
         "bin/codex_theme_restart_identity.ts",

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -115,6 +115,7 @@ fi
 // Build all static mock binaries once per suite so macOS syspolicyd/XProtect
 // does not scan ~115 newly created executables across per-test temp dirs.
 beforeAll(async () => {
+  if (process.platform === "win32") return;
   [sharedMockBinDir, helperTemplate, installerTemplate, plistTemplate] =
     await Promise.all([
       mkdtemp(path.join(tmpdir(), "maxfiles-mock-bin-")),
@@ -153,6 +154,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  if (process.platform === "win32") return;
   if (sharedMockBinDir !== "") {
     await rm(sharedMockBinDir, { recursive: true, force: true });
   }
@@ -231,111 +233,118 @@ async function runHelper(scenario: Scenario = {}) {
   };
 }
 
-test("raises the default and restores both kernel caps", async () => {
-  const result = await runHelper();
-  expect(result.exitCode).toBe(0);
-  expect(result.limits).toBe("maxfiles 8192 245760");
-  expect(result.kernelMaximum).toBe("491520");
-  expect(result.kernelPerProcess).toBe("245760");
-  expect(result.stdout).toContain("launchd soft=8192 hard=245760");
-});
+describe.skipIf(process.platform === "win32")(
+  "macos-file-limits apply helper",
+  () => {
+    test("raises the default and restores both kernel caps", async () => {
+      const result = await runHelper();
+      expect(result.exitCode).toBe(0);
+      expect(result.limits).toBe("maxfiles 8192 245760");
+      expect(result.kernelMaximum).toBe("491520");
+      expect(result.kernelPerProcess).toBe("245760");
+      expect(result.stdout).toContain("launchd soft=8192 hard=245760");
+    });
 
-test("preserves a finite hard limit", async () => {
-  const result = await runHelper({ limits: "maxfiles 256 131072\n" });
-  expect(result.exitCode).toBe(0);
-  expect(result.limits).toBe("maxfiles 8192 131072");
-  expect(result.kernelPerProcess).toBe("245760");
-});
+    test("preserves a finite hard limit", async () => {
+      const result = await runHelper({ limits: "maxfiles 256 131072\n" });
+      expect(result.exitCode).toBe(0);
+      expect(result.limits).toBe("maxfiles 8192 131072");
+      expect(result.kernelPerProcess).toBe("245760");
+    });
 
-test.each(["8192", "16384", "unlimited"])(
-  "does not lower or rewrite an existing %s soft limit",
-  async (soft) => {
-    const result = await runHelper({ limits: `maxfiles ${soft} unlimited\n` });
-    expect(result.exitCode).toBe(0);
-    expect(result.limits).toBe(`maxfiles ${soft} unlimited`);
-    expect(
-      result.calls
-        .trim()
-        .split("\n")
-        .every((call) => call === "limit maxfiles"),
-    ).toBe(true);
-    expect(result.kernelMaximum).toBe("491520");
+    test.each(["8192", "16384", "unlimited"])(
+      "does not lower or rewrite an existing %s soft limit",
+      async (soft) => {
+        const result = await runHelper({
+          limits: `maxfiles ${soft} unlimited\n`,
+        });
+        expect(result.exitCode).toBe(0);
+        expect(result.limits).toBe(`maxfiles ${soft} unlimited`);
+        expect(
+          result.calls
+            .trim()
+            .split("\n")
+            .every((call) => call === "limit maxfiles"),
+        ).toBe(true);
+        expect(result.kernelMaximum).toBe("491520");
+      },
+    );
+
+    test("restores caps even when launchctl fails after partially changing them", async () => {
+      const result = await runHelper({ mode: "rejected" });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("launchctl refused");
+      expect(result.limits).toBe("maxfiles 256 unlimited");
+      expect(result.kernelMaximum).toBe("491520");
+      expect(result.kernelPerProcess).toBe("245760");
+    });
+
+    test("detects a setter that returns success without changing the limit", async () => {
+      const result = await runHelper({ mode: "noop" });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("soft limit readback is 256");
+      expect(result.kernelMaximum).toBe("491520");
+    });
+
+    test("rejects a setter that lowers the hard limit", async () => {
+      const result = await runHelper({
+        limits: "maxfiles 256 131072\n",
+        mode: "lowered-hard",
+      });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("lowered the effective hard limit");
+      expect(result.kernelMaximum).toBe("491520");
+    });
+
+    test.each([
+      { mode: "restore-failed", message: "cannot restore kern.maxfiles" },
+      {
+        mode: "restore-noop",
+        message: "restoration of kern.maxfiles did not persist",
+      },
+    ])(
+      "reports $mode rather than claiming the caps were preserved",
+      async ({ mode, message }) => {
+        const result = await runHelper({ mode });
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain(message);
+        expect(result.stdout).not.toContain("unchanged");
+      },
+    );
+
+    test.each([
+      "maxfiles 256 4096\n",
+      "bad output\n",
+      "maxfiles 256 unlimited\nextra\n",
+      "",
+    ])(
+      "rejects unsafe or malformed limit output %j before mutation",
+      async (limits) => {
+        const result = await runHelper({ limits });
+        expect(result.exitCode).toBe(1);
+        expect(result.kernelMaximum).toBe("491520");
+        expect(result.calls).not.toContain("limit maxfiles 8192");
+      },
+    );
+
+    test("rejects a kernel ceiling below the minimum even for an unlimited soft limit", async () => {
+      const result = await runHelper({
+        limits: "maxfiles unlimited unlimited\n",
+        kernelPerProcess: "4096\n",
+      });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("existing kernel file ceiling");
+      expect(result.calls).toBe("");
+    });
+
+    test("requires admin access before issuing any system commands that change limits", async () => {
+      const result = await runHelper({ uid: "501" });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("must run as root");
+      expect(result.calls).toBe("");
+    });
   },
 );
-
-test("restores caps even when launchctl fails after partially changing them", async () => {
-  const result = await runHelper({ mode: "rejected" });
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("launchctl refused");
-  expect(result.limits).toBe("maxfiles 256 unlimited");
-  expect(result.kernelMaximum).toBe("491520");
-  expect(result.kernelPerProcess).toBe("245760");
-});
-
-test("detects a setter that returns success without changing the limit", async () => {
-  const result = await runHelper({ mode: "noop" });
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("soft limit readback is 256");
-  expect(result.kernelMaximum).toBe("491520");
-});
-
-test("rejects a setter that lowers the hard limit", async () => {
-  const result = await runHelper({
-    limits: "maxfiles 256 131072\n",
-    mode: "lowered-hard",
-  });
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("lowered the effective hard limit");
-  expect(result.kernelMaximum).toBe("491520");
-});
-
-test.each([
-  { mode: "restore-failed", message: "cannot restore kern.maxfiles" },
-  {
-    mode: "restore-noop",
-    message: "restoration of kern.maxfiles did not persist",
-  },
-])(
-  "reports $mode rather than claiming the caps were preserved",
-  async ({ mode, message }) => {
-    const result = await runHelper({ mode });
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(message);
-    expect(result.stdout).not.toContain("unchanged");
-  },
-);
-
-test.each([
-  "maxfiles 256 4096\n",
-  "bad output\n",
-  "maxfiles 256 unlimited\nextra\n",
-  "",
-])(
-  "rejects unsafe or malformed limit output %j before mutation",
-  async (limits) => {
-    const result = await runHelper({ limits });
-    expect(result.exitCode).toBe(1);
-    expect(result.kernelMaximum).toBe("491520");
-    expect(result.calls).not.toContain("limit maxfiles 8192");
-  },
-);
-
-test("rejects a kernel ceiling below the minimum even for an unlimited soft limit", async () => {
-  const result = await runHelper({
-    limits: "maxfiles unlimited unlimited\n",
-    kernelPerProcess: "4096\n",
-  });
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("existing kernel file ceiling");
-  expect(result.calls).toBe("");
-});
-
-test("requires admin access before issuing any system commands that change limits", async () => {
-  const result = await runHelper({ uid: "501" });
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("must run as root");
-  expect(result.calls).toBe("");
-});
 
 async function runInstaller(exitCode = "0", validationExitCode = "0") {
   const directory = await mkdtemp(
@@ -392,48 +401,55 @@ async function runInstaller(exitCode = "0", validationExitCode = "0") {
   };
 }
 
-test(
-  "waits for the boot helper's first exit before reporting installation success",
-  { timeout: 15_000 },
-  async () => {
-    const result = await runInstaller();
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Installed and loaded: launchd soft=8192");
-    expect(result.calls).toContain("plutil -lint ");
-  },
-);
+describe.skipIf(process.platform === "win32")(
+  "macos-file-limits installer",
+  () => {
+    test(
+      "waits for the boot helper's first exit before reporting installation success",
+      { timeout: 15_000 },
+      async () => {
+        const result = await runInstaller();
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain(
+          "Installed and loaded: launchd soft=8192",
+        );
+        expect(result.calls).toContain("plutil -lint ");
+      },
+    );
 
-test(
-  "stops before loading the boot helper when plist validation fails",
-  { timeout: 15_000 },
-  async () => {
-    const result = await runInstaller("0", "1");
-    expect(result.exitCode).toBe(1);
-    expect(result.calls).toContain("plutil -lint ");
-    expect(result.calls).not.toContain("bootstrap");
-    expect(result.stdout).not.toContain("Installed and loaded");
-  },
-);
+    test(
+      "stops before loading the boot helper when plist validation fails",
+      { timeout: 15_000 },
+      async () => {
+        const result = await runInstaller("0", "1");
+        expect(result.exitCode).toBe(1);
+        expect(result.calls).toContain("plutil -lint ");
+        expect(result.calls).not.toContain("bootstrap");
+        expect(result.stdout).not.toContain("Installed and loaded");
+      },
+    );
 
-test.each(["1", "78: EX_CONFIG"])(
-  "reports a completed boot helper failure with exit status %s",
-  { timeout: 15_000 },
-  async (exitCode) => {
-    const result = await runInstaller(exitCode);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("boot helper failed");
-    expect(result.stdout).not.toContain("Installed and loaded");
-  },
-);
+    test.each(["1", "78: EX_CONFIG"])(
+      "reports a completed boot helper failure with exit status %s",
+      { timeout: 15_000 },
+      async (exitCode) => {
+        const result = await runInstaller(exitCode);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("boot helper failed");
+        expect(result.stdout).not.toContain("Installed and loaded");
+      },
+    );
 
-test(
-  "times out when the boot helper never exits",
-  { timeout: 15_000 },
-  async () => {
-    const result = await runInstaller("pending");
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(
-      "boot helper did not finish within 15 seconds",
+    test(
+      "times out when the boot helper never exits",
+      { timeout: 15_000 },
+      async () => {
+        const result = await runInstaller("pending");
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain(
+          "boot helper did not finish within 15 seconds",
+        );
+      },
     );
   },
 );

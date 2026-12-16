@@ -1,0 +1,122 @@
+# Installs pinned Grafana gcx CLI directly as a real executable into ~/.local/bin/gcx.exe
+# (real PE binary rather than a .cmd wrapper shim, which fails under non-interactive invocations).
+$ErrorActionPreference = 'Stop'
+
+$GcxVersion = '1.11.0'
+$PinnedZipSha256 = @{
+    'amd64' = '7caf646be5438aee5a492620ada5157a144a2d467331a76178d4d93c7341b8fd'
+    'arm64' = 'f204b13d6ec4c5b1977b3eb27f4be03434d28681366ef9fc914744753124cdee'
+}
+
+$rawArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+$Arch = switch ($rawArch) {
+    'x64'   { 'amd64' }
+    'arm64' { 'arm64' }
+    default { throw "Unsupported Windows architecture for gcx: $rawArch" }
+}
+$ExpectedZipSha256 = $PinnedZipSha256[$Arch]
+
+$DestDir = '{{ .chezmoi.destDir | replace "'" "''" }}'
+$BinDir = Join-Path $DestDir '.local\bin'
+$GcxExe = Join-Path $BinDir 'gcx.exe'
+$BaseUrl = "https://github.com/grafana/gcx/releases/download/v$GcxVersion"
+$ZipName = "gcx_${GcxVersion}_windows_${Arch}.zip"
+$ChecksumsName = "gcx_${GcxVersion}_checksums.txt"
+
+New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+
+function Test-GcxInstalled {
+    if (-not (Test-Path -LiteralPath $GcxExe -PathType Leaf)) {
+        return $false
+    }
+    $item = Get-Item -LiteralPath $GcxExe -Force
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        return $false
+    }
+    try {
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $output = (& $GcxExe --version 2>&1 | Out-String).Trim()
+            $code = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+        return ($code -eq 0) -and ($output -match ("\b" + [regex]::Escape($GcxVersion) + "\b"))
+    } catch {
+        return $false
+    }
+}
+
+function Get-FileSha256([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([System.BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Save-Url([string]$Url, [string]$Destination) {
+    & curl.exe -fsSL --retry 3 --retry-all-errors -A 'dotfiles-windows-gcx-install' -o $Destination $Url
+    if ($LASTEXITCODE -ne 0) {
+        throw "download failed ($LASTEXITCODE): $Url"
+    }
+}
+
+if (Test-GcxInstalled) {
+    return
+}
+
+$workDir = Join-Path ([System.IO.Path]::GetTempPath()) "gcx-install-$PID-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Force -Path $workDir | Out-Null
+
+try {
+    $checksumsPath = Join-Path $workDir $ChecksumsName
+    $zipPath = Join-Path $workDir $ZipName
+    $extractDir = Join-Path $workDir 'extract'
+
+    Save-Url "$BaseUrl/$ChecksumsName" $checksumsPath
+    $checksumLines = [System.IO.File]::ReadAllLines($checksumsPath)
+    $checksumEntry = $checksumLines | Where-Object { $_ -match ("^([0-9a-fA-F]{64})\s+\*?" + [regex]::Escape($ZipName) + "$") } | Select-Object -First 1
+    if (-not $checksumEntry) {
+        throw "Checksum entry for $ZipName not found in $ChecksumsName"
+    }
+    $null = $checksumEntry -match '^([0-9a-fA-F]{64})\s+'
+    $remoteSha256 = $Matches[1].ToLowerInvariant()
+    if ($remoteSha256 -ne $ExpectedZipSha256) {
+        throw "gcx $GcxVersion remote checksum ($remoteSha256) did not match pinned checksum ($ExpectedZipSha256)"
+    }
+
+    Save-Url "$BaseUrl/$ZipName" $zipPath
+    $actualSha256 = Get-FileSha256 $zipPath
+    if ($actualSha256 -ne $ExpectedZipSha256) {
+        throw "gcx $GcxVersion checksum mismatch for $ZipName (expected $ExpectedZipSha256, got $actualSha256)"
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
+    $extractedExe = Join-Path $extractDir 'gcx.exe'
+    if (-not (Test-Path -LiteralPath $extractedExe -PathType Leaf)) {
+        throw "$ZipName did not contain gcx.exe"
+    }
+
+    $stagedExe = Join-Path $BinDir ("gcx.exe.$PID.new")
+    Copy-Item -LiteralPath $extractedExe -Destination $stagedExe -Force
+    $swapOld = Join-Path $BinDir ("gcx.exe.$PID.old")
+    if (Test-Path -LiteralPath $GcxExe) {
+        Move-Item -LiteralPath $GcxExe -Destination $swapOld -Force
+    }
+    Move-Item -LiteralPath $stagedExe -Destination $GcxExe -Force
+    if (Test-Path -LiteralPath $swapOld) {
+        Remove-Item -LiteralPath $swapOld -Force -ErrorAction SilentlyContinue
+    }
+} finally {
+    Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+}
