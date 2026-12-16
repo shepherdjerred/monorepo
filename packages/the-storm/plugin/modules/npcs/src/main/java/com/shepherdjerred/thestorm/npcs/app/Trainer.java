@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.npcs.app;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.trainer.Offer;
@@ -51,8 +52,8 @@ public final class Trainer {
       return CompletableFuture.completedFuture(
           new Screen(
               npc.name(),
-              "Your track levels are still loading. Try again shortly.",
-              List.of(new Screen.Button("Close", new Screen.Choice.Close()))));
+              NpcsCopy.trainerLoading(),
+              List.of(new Screen.Button(NpcsCopy.trainerClose(), new Screen.Choice.Close()))));
     }
     var track = track(npc);
     return purchases
@@ -85,8 +86,7 @@ public final class Trainer {
   public CompletableFuture<String> buy(Player player, NpcDefinition npc, Offer offer) {
     var track = track(npc);
     if (!offer.track().equals(track.id())) {
-      return CompletableFuture.completedFuture(
-          "This trainer's offer changed. Please review the current offer.");
+      return CompletableFuture.completedFuture(NpcsCopy.trainerOfferChanged());
     }
     return purchases
         .buy(player.getUniqueId(), new Quote(track, offer.level(), offer.cost()))
@@ -108,8 +108,9 @@ public final class Trainer {
     return switch (bought) {
       case Result.Ok<Purchase, List<PurchaseProblem>>(var purchase) -> {
         var name = TrainerWording.trackName(purchase.quote().track());
-        var line = "You are now level " + purchase.quote().level() + " in " + name + ".";
-        yield purchase.primary() ? line + " " + name + " is your primary track." : line;
+        yield purchase.primary()
+            ? NpcsCopy.trainerBoughtPrimary(purchase.quote().level(), name)
+            : NpcsCopy.trainerBought(purchase.quote().level(), name);
       }
       case Result.Err<Purchase, List<PurchaseProblem>>(var problems) ->
           String.join(" ", problems.stream().map(wording::explain).toList());

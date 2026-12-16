@@ -22,6 +22,7 @@ import com.shepherdjerred.thestorm.tickets.domain.TicketLocation;
 import com.shepherdjerred.thestorm.tickets.domain.TicketPriority;
 import com.shepherdjerred.thestorm.tickets.domain.TicketRequest;
 import com.shepherdjerred.thestorm.tickets.domain.TicketStatus;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.ArrayList;
@@ -94,8 +95,7 @@ public final class TicketCommands {
   private int feedback(CommandSender sender, String text) {
     var summary = text.strip();
     if (summary.isEmpty()) {
-      sender.sendMessage(
-          Feedback.info("/feedback <idea or opinion> — tell staff what to add, change or fix."));
+      sender.sendMessage(Feedback.info(TicketsCopy.commandFeedbackUsage()));
     } else {
       file(sender, TicketCategory.FEEDBACK, summary);
     }
@@ -117,8 +117,7 @@ public final class TicketCommands {
 
   private int usage(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
-    sender.sendMessage(
-        Feedback.info("/ticket <what happened> — or view, claim, comment, resolve, escalate."));
+    sender.sendMessage(Feedback.info(TicketsCopy.commandUsage()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -141,14 +140,15 @@ public final class TicketCommands {
       case TicketRequest.Note(var id, var text) -> comment(sender, id, text, true);
       case TicketRequest.Resolve(var id, var note) -> resolve(sender, id, note);
       case TicketRequest.Escalate(var id) ->
-          transition(sender, id, TicketStatus.ESCALATED, "escalated for human review");
-      case TicketRequest.Reopen(var id) -> transition(sender, id, TicketStatus.OPEN, "reopened");
+          transition(sender, id, TicketStatus.ESCALATED, TicketsCopy.adminEscalated(id));
+      case TicketRequest.Reopen(var id) ->
+          transition(sender, id, TicketStatus.OPEN, TicketsCopy.adminReopened(id));
     }
   }
 
   private void file(CommandSender sender, TicketCategory category, String summary) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Feedback.error("Only players can file tickets."));
+      sender.sendMessage(Feedback.error(TicketsCopy.filePlayersOnly()));
       return;
     }
     var place = player.getLocation();
@@ -167,7 +167,7 @@ public final class TicketCommands {
         tickets.open(draft),
         "filing a ticket",
         ticket -> Feedback.filed(ticket.id(), category, staffOnline).forEach(sender::sendMessage),
-        failure -> sender.sendMessage(Feedback.error("Filing failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorFilingFailed())));
   }
 
   private void view(CommandSender sender, long id) {
@@ -181,12 +181,12 @@ public final class TicketCommands {
           }
           var ticket = found.orElseThrow();
           if (!canSee(sender, ticket)) {
-            sender.sendMessage(Feedback.error("That ticket isn't yours."));
+            sender.sendMessage(Feedback.error(TicketsCopy.errorNotYours()));
             return;
           }
           showWithComments(sender, ticket);
         },
-        failure -> sender.sendMessage(Feedback.error("Reading failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorReadingFailed())));
   }
 
   private void showWithComments(CommandSender sender, Ticket ticket) {
@@ -204,16 +204,15 @@ public final class TicketCommands {
               resolved ->
                   sender.sendMessage(
                       TicketViews.detail(ticket, comments, resolved, isStaff(sender))),
-              failure ->
-                  sender.sendMessage(Feedback.error("Reading failed; staff have been told.")));
+              failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorReadingFailed())));
         },
-        failure -> sender.sendMessage(Feedback.error("Reading failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorReadingFailed())));
   }
 
   private void claim(CommandSender sender, long id) {
     var staff = player(sender);
     if (staff.isEmpty() || !isStaff(sender)) {
-      sender.sendMessage(Feedback.error("Only staff can do that."));
+      sender.sendMessage(Feedback.error(TicketsCopy.adminStaffOnly()));
       return;
     }
     runtime.onMain(
@@ -223,21 +222,21 @@ public final class TicketCommands {
             sender.sendMessage(
                 switch (result) {
                   case Result.Ok<Ticket, TicketError>(var ticket) ->
-                      Feedback.success("Ticket #" + ticket.id() + " claimed.");
+                      Feedback.success(TicketsCopy.adminClaimed(ticket.id()));
                   case Result.Err<Ticket, TicketError>(var error) ->
                       Feedback.error(Feedback.describe(error));
                 }),
-        failure -> sender.sendMessage(Feedback.error("Claiming failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.adminClaimingFailed())));
   }
 
   private void comment(CommandSender sender, long id, String text, boolean staffOnly) {
     var author = player(sender);
     if (author.isEmpty()) {
-      sender.sendMessage(Feedback.error("Only players can comment on tickets."));
+      sender.sendMessage(Feedback.error(TicketsCopy.commentPlayersOnly()));
       return;
     }
     if (staffOnly && !isStaff(sender)) {
-      sender.sendMessage(Feedback.error("Only staff can do that."));
+      sender.sendMessage(Feedback.error(TicketsCopy.adminStaffOnly()));
       return;
     }
     runtime.onMain(
@@ -249,7 +248,7 @@ public final class TicketCommands {
             return;
           }
           if (!canSee(sender, found.orElseThrow())) {
-            sender.sendMessage(Feedback.error("That ticket isn't yours."));
+            sender.sendMessage(Feedback.error(TicketsCopy.errorNotYours()));
             return;
           }
           runtime.onMain(
@@ -259,19 +258,18 @@ public final class TicketCommands {
                   sender.sendMessage(
                       switch (result) {
                         case Result.Ok<TicketComment, TicketError>(_) ->
-                            Feedback.success("Noted on ticket #" + id + ".");
+                            Feedback.success(TicketsCopy.commentAdded(id));
                         case Result.Err<TicketComment, TicketError>(var error) ->
                             Feedback.error(Feedback.describe(error));
                       }),
-              failure ->
-                  sender.sendMessage(Feedback.error("Commenting failed; staff have been told.")));
+              failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorCommentingFailed())));
         },
-        failure -> sender.sendMessage(Feedback.error("Reading failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorReadingFailed())));
   }
 
   private void resolve(CommandSender sender, long id, String note) {
     if (!isStaff(sender)) {
-      sender.sendMessage(Feedback.error("Only staff can do that."));
+      sender.sendMessage(Feedback.error(TicketsCopy.adminStaffOnly()));
       return;
     }
     CompletableFuture<Result<Ticket, TicketError>> moved;
@@ -297,18 +295,18 @@ public final class TicketCommands {
             sender.sendMessage(
                 switch (result) {
                   case Result.Ok<Ticket, TicketError>(var ticket) -> {
-                    tellReporter(ticket, "Your ticket #" + ticket.id() + " was resolved.");
-                    yield Feedback.success("Ticket #" + ticket.id() + " resolved.");
+                    tellReporter(ticket, TicketsCopy.reporterResolved(ticket.id()));
+                    yield Feedback.success(TicketsCopy.adminResolved(ticket.id()));
                   }
                   case Result.Err<Ticket, TicketError>(var error) ->
                       Feedback.error(Feedback.describe(error));
                 }),
-        failure -> sender.sendMessage(Feedback.error("Resolving failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.adminResolvingFailed())));
   }
 
-  private void transition(CommandSender sender, long id, TicketStatus next, String verb) {
+  private void transition(CommandSender sender, long id, TicketStatus next, String successMessage) {
     if (!isStaff(sender)) {
-      sender.sendMessage(Feedback.error("Only staff can do that."));
+      sender.sendMessage(Feedback.error(TicketsCopy.adminStaffOnly()));
       return;
     }
     runtime.onMain(
@@ -317,18 +315,17 @@ public final class TicketCommands {
         result ->
             sender.sendMessage(
                 switch (result) {
-                  case Result.Ok<Ticket, TicketError>(var ticket) ->
-                      Feedback.success("Ticket #" + ticket.id() + " " + verb + ".");
+                  case Result.Ok<Ticket, TicketError> _ -> Feedback.success(successMessage);
                   case Result.Err<Ticket, TicketError>(var error) ->
                       Feedback.error(Feedback.describe(error));
                 }),
-        failure -> sender.sendMessage(Feedback.error("That failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.adminTransitionFailed())));
   }
 
   private int list(CommandSender sender, String filterWord) {
     var filter = filterFor(sender, filterWord);
     if (filter.isEmpty()) {
-      sender.sendMessage(Feedback.error("Queue must be open, mine, unclaimed, urgent, or all."));
+      sender.sendMessage(Feedback.error(TicketsCopy.listInvalidFilter()));
       return Command.SINGLE_SUCCESS;
     }
     runtime.onMain(
@@ -337,7 +334,7 @@ public final class TicketCommands {
         found -> {
           var page = found.stream().limit(config.pageSize()).toList();
           if (page.isEmpty()) {
-            sender.sendMessage(Feedback.info("No tickets here."));
+            sender.sendMessage(Feedback.info(TicketsCopy.listEmpty()));
             return;
           }
           var ids = new HashSet<UUID>();
@@ -350,10 +347,9 @@ public final class TicketCommands {
                 page.forEach(ticket -> lines.add(TicketViews.queueLine(ticket, resolved)));
                 sender.sendMessage(Component.join(JoinConfiguration.newlines(), lines));
               },
-              failure ->
-                  sender.sendMessage(Feedback.error("Listing failed; staff have been told.")));
+              failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorListingFailed())));
         },
-        failure -> sender.sendMessage(Feedback.error("Listing failed; staff have been told.")));
+        failure -> sender.sendMessage(Feedback.error(TicketsCopy.errorListingFailed())));
     return Command.SINGLE_SUCCESS;
   }
 

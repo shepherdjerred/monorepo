@@ -1,0 +1,858 @@
+# Human-visible copy for the advancements module.
+survival:
+  root:
+    title: "The Storm"
+    description: "Homes, quests, towns, and storm gear."
+  home:
+    title: "Spawn set"
+    description: "Save a home."
+  lock:
+    title: "You shall not pass"
+    description: "Lock a container you own."
+  quest:
+    titles:
+      - "May the odds"
+      - "Journal 3"
+      - "Winter is coming"
+      - "Allons-y"
+      - "The Odyssey"
+    descriptions:
+      - "Finish a story, side, or track quest."
+      - "Finish ten story, side, or track quests."
+      - "Finish twenty-five story, side, or track quests."
+      - "Finish fifty story, side, or track quests."
+      - "Finish one hundred story, side, or track quests."
+    five:
+      title: "A growing journal"
+      description: "Finish five story, side, or track quests."
+    twenty:
+      title: "A seasoned traveller"
+      description: "Finish twenty story, side, or track quests."
+  journal:
+    notes_title: "Field notes: {count}"
+    notes_description: "Collect {count} field notes."
+    notes_region_title: "{region} field notes"
+    notes_region_description: "Collect all {region} field notes."
+    repeatable_title: "{kind} quests: {count}"
+    repeatable_description: "Complete {count} {kind} board quests."
+    complete_description: "Complete {name}."
+    all_finales_title: "Storykeeper"
+    all_finales_description: "Complete all eight regional finales."
+  town:
+    titles:
+      - "A faction is born"
+      - "Land claimed"
+      - "Power is rising"
+      - "A second outpost"
+      - "Wilderness Bound"
+      - "Beaconator"
+    descriptions:
+      - "Found or join a town."
+      - "Claim a chunk."
+      - "Claim 25 chunks."
+      - "Claim 50 chunks."
+      - "Claim 100 chunks."
+      - "Claim 200 chunks."
+  shard:
+    titles:
+      - "Getting an Upgrade"
+      - "Acquire Hardware"
+      - "Enchanter"
+      - "The Beginning."
+      - "Overpowered"
+    descriptions:
+      - "Carry Storm I gear."
+      - "Carry Storm II gear."
+      - "Carry Storm III gear."
+      - "Carry Storm IV gear."
+      - "Carry Storm V gear."
+  shard_weapon:
+    title: "Storm blade"
+    description: "Upgrade a weapon with Storm Shards."
+  shard_armor:
+    title: "Storm armor"
+    description: "Upgrade armor with Storm Shards."
+  stormforged:
+    title: "Stormforged"
+    description: "Upgrade both a weapon and armor with Storm Shards."
+  world_title: "Visit {name}"
+  world_description: "Visit {name}."
+  world_names:
+    world: "Spawn"
+    map2: "Main Map 2"
+    frontier: "Frontier"
+    skylands: "Skylands"
+  worlds_all:
+    title: "Explorer"
+    description: "Visit all four survival worlds."
+  creative_plot:
+    title: "Room to create"
+    description: "Claim a creative plot."
+  gates_title: "Gate builder: {count}"
+  gates_description: "Build {count} Stargates."
+  gate_trips_title: "Stargate journeys: {count}"
+  gate_trips_description: "Complete {count} Stargate journeys."
+  shop_open:
+    title: "Open for business"
+    description: "Create a player shop."
+  shop_kind_title: "Market {kind} {count}"
+  shop_kind_description: "Reach {count} in player shop {kind}."
+  shop_barter:
+    title: "Barterer"
+    description: "Buy and sell at player shops."
+  shop_merchants:
+    title: "Market Regular"
+    description: "Trade with ten different merchants."
+  community_camp:
+    title: "Settler"
+    description: "Found a camp."
+  community_charter:
+    title: "Founder"
+    description: "Charter a camp into a town."
+  community_steward:
+    title: "Steward"
+    description: "Invite a player who joins your town."
+  mechanics:
+    title: "Mechanic: {name}"
+    cooking_pot: "Cook with a cooking pot."
+    hidden_switch: "Use a hidden switch."
+    lift: "Ride a lift."
+    bridge: "Operate a bridge."
+    door: "Operate a moving door."
+    gate: "Operate a moving gate."
+    sign_copy: "Copy a sign."
+    painting: "Change a painting."
+    moving: "Use a lift, bridge, moving door and gate."
+    decorator: "Copy a sign and change a painting."
+    sort_container: "Sort a container manually."
+    bank_deposit: "Deposit items from a bank to its shelves."
+    organizer: "Sort a container and deposit items to shelves."
+  monsters:
+    kills_ten:
+      title: "Monster Hunter"
+      description: "Defeat 10 levelled monsters in fair combat."
+    kills_hundred:
+      title: "Stormbane"
+      description: "Defeat 100 levelled monsters in fair combat."
+    level_ten:
+      title: "A Worthy Foe"
+      description: "Defeat a level 10 monster in fair combat."
+    level_twenty_five:
+      title: "Danger Rising"
+      description: "Defeat a level 25 monster in fair combat."
+    level_fifty:
+      title: "Eye of the Storm"
+      description: "Defeat a level 50 monster in fair combat."
+
+tracks:
+  root:
+    title: "Tracks"
+    description: "The four progression tracks."
+  description: "Reach {name} {tier}."
+  shopkeeper:
+    name: "Shopkeeper"
+    titles:
+      - "Dunder Mifflin"
+      - "Sell me this pen"
+      - "Take my money"
+      - "World's best boss"
+      - "I declare bankruptcy"
+  mechanic:
+    name: "Mechanic"
+    titles:
+      - "A line of dust"
+      - "The repeater"
+      - "Sticky piston"
+      - "A BUD switch"
+      - "Observer block"
+  spellcaster:
+    name: "Spellcaster"
+    titles:
+      - "Trust no one"
+      - "The cipher wheel"
+      - "Not what he seems"
+      - "A deal with Bill"
+      - "Weirdmageddon"
+  governor:
+    name: "Governor"
+    titles:
+      - "You're finally awake"
+      - "A stolen sweetroll"
+      - "Speak to the jarl"
+      - "Dragonsreach"
+      - "The Cloud District"
+
+skills:
+  root:
+    title: "Skills"
+    description: "The twenty skills."
+  description: "Reach {name} level {level}."
+  breadth_fifty:
+    title: "Broad horizons: {count}"
+    description: "Reach level 50 in {count} skills."
+  breadth_two_fifty:
+    title: "Many talents"
+    description: "Reach level 250 in five skills."
+  mining:
+    name: "Mining"
+    titles:
+      - "Time to Mine!"
+      - "Branch mining"
+      - "DIAMONDS!"
+      - "Ice Caves"
+  woodcutting:
+    name: "Woodcutting"
+    titles:
+      - "Getting Wood"
+      - "Punching trees"
+      - "Dark oak"
+      - "Treecapitator"
+  excavation:
+    name: "Excavation"
+    titles:
+      - "Straight down"
+      - "This is fine"
+      - "A mineshaft"
+      - "Chaos Cubed"
+  herbalism:
+    name: "Herbalism"
+    titles:
+      - "Blue mountain flower"
+      - "Wheat and a toe"
+      - "The White Phial"
+      - "Jarrin root"
+  fishing:
+    name: "Fishing"
+    titles:
+      - "Old Rod"
+      - "Good Rod"
+      - "Super Rod"
+      - "Gyarados"
+  swords:
+    name: "Swords"
+    titles:
+      - "Iron dagger"
+      - "The Skyforge"
+      - "Dawnbreaker"
+      - "Mehrunes' Razor"
+  axes:
+    name: "Axes"
+    titles:
+      - "A woodcutter's axe"
+      - "Orcish"
+      - "Wuuthrad"
+      - "Daedric"
+  archery:
+    name: "Archery"
+    titles:
+      - "Arrow in the knee"
+      - "The sneak archer"
+      - "Bound bow"
+      - "Auriel's Bow"
+  unarmed:
+    name: "Unarmed"
+    titles:
+      - "Gloves of the Pugilist"
+      - "Fists of Steel"
+      - "A Khajiit's claws"
+      - "Had enough?"
+  acrobatics:
+    name: "Acrobatics"
+    titles:
+      - "A two-block jump"
+      - "Water bucket"
+      - "MLG clutch"
+      - "The Dropper"
+  repair:
+    name: "Repair"
+    titles:
+      - "The anvil"
+      - "Prior work"
+      - "Too Expensive"
+      - "Mending"
+  taming:
+    name: "Taming"
+    titles:
+      - "Good boy"
+      - "Sit, stay"
+      - "Leader of the Pack"
+      - "Shadowmere"
+  alchemy:
+    name: "Alchemy"
+    titles:
+      - "Local Brewery"
+      - "Awkward potion"
+      - "A Furious Cocktail"
+      - "Philosopher's Stone"
+  smelting:
+    name: "Smelting"
+    titles:
+      - "Hot Topic"
+      - "Iron and coal"
+      - "Blast furnace"
+      - "Heart of the Forge"
+  salvage:
+    name: "Salvage"
+    titles:
+      - "Spare parts"
+      - "One man's trash"
+      - "Melt it down"
+      - "Nothing wasted"
+  cooking:
+    name: "Cooking"
+    titles:
+      - "Porkchop"
+      - "Campfire stories"
+      - "The Lie"
+      - "Yes, Chef"
+  arcana:
+    name: "Arcana"
+    titles:
+      - "Lapis lazuli"
+      - "Bookshelf ring"
+      - "Level thirty"
+      - "The Arcane University"
+  exploration:
+    name: "Exploration"
+    titles:
+      - "Off the map"
+      - "Adventuring Time"
+      - "World's edge"
+      - "Far Lands"
+  seafaring:
+    name: "Seafaring"
+    titles:
+      - "Oak boat"
+      - "Dolphin's Grace"
+      - "Riptide"
+      - "Heart of the Sea"
+  trading:
+    name: "Trading"
+    titles:
+      - "Hrmm"
+      - "What a Deal!"
+      - "Hero of the Village"
+      - "Khajiit has wares"
+
+spells:
+  root:
+    title: "Spells"
+    description: "Spells you have cast."
+  first:
+    title: "I choose you"
+    description: "Cast a spell."
+  variety:
+    title: "Spell repertoire: {count}"
+    description: "Cast {count} distinct spells."
+  foci:
+    title: "Spellbinder: {count}"
+    description: "Bind {count} distinct spell focuses."
+  mark:
+    title: "A Pokemon Center"
+    description: "Cast Mark."
+  recall:
+    title: "Teleport"
+    description: "Cast Recall."
+  haste:
+    title: "Agility"
+    description: "Cast Haste."
+  firenova:
+    title: "Lava Plume"
+    description: "Cast Fire Nova."
+  cripple:
+    title: "String Shot"
+    description: "Cast Cripple."
+  confusion:
+    title: "Confuse Ray"
+    description: "Cast Confusion."
+  roar:
+    title: "Roar"
+    description: "Cast Roar."
+  silence:
+    title: "Disable"
+    description: "Cast Silence."
+  dowse:
+    title: "Rain Dance"
+    description: "Cast Dowse."
+  cleanse:
+    title: "Heal Bell"
+    description: "Cast Cleanse."
+  phase:
+    title: "Phantom Force"
+    description: "Cast Phase."
+  wall:
+    title: "Reflect"
+    description: "Cast Wall."
+  geyser:
+    title: "Water Spout"
+    description: "Cast Geyser."
+  stealth:
+    title: "Double Team"
+    description: "Cast Stealth."
+  farm:
+    title: "Grassy Terrain"
+    description: "Cast Farm."
+  forcepush:
+    title: "Whirlwind"
+    description: "Cast Force Push."
+  disarm:
+    title: "Knock Off"
+    description: "Cast Disarm."
+  shadowstep:
+    title: "Shadow Sneak"
+    description: "Cast Shadow Step."
+  divine:
+    title: "Dowsing Machine"
+    description: "Cast Divine."
+  leap:
+    title: "Bounce"
+    description: "Cast Leap."
+  dawn:
+    title: "Morning Sun"
+    description: "Cast Dawn."
+  dusk:
+    title: "Moonlight"
+    description: "Cast Dusk."
+  freeze:
+    title: "Ice Beam"
+    description: "Cast Freeze."
+  drainlife:
+    title: "Giga Drain"
+    description: "Cast Drain Life."
+  blink:
+    title: "Extreme Speed"
+    description: "Cast Blink."
+  carpet:
+    title: "Magnet Rise"
+    description: "Cast Carpet."
+  entomb:
+    title: "Sand Tomb"
+    description: "Cast Entomb."
+  purge:
+    title: "Luster Purge"
+    description: "Cast Purge."
+  stormcall:
+    title: "Thunder"
+    description: "Cast Storm Call."
+  ward:
+    title: "Protect"
+    description: "Cast Ward."
+  thunderclap:
+    title: "Boomburst"
+    description: "Cast Thunderclap."
+  chainlightning:
+    title: "Thunderbolt"
+    description: "Cast Chain Lightning."
+  glimmer:
+    title: "Flash"
+    description: "Cast Glimmer."
+  snare:
+    title: "Spider Web"
+    description: "Cast Snare."
+  pebble:
+    title: "Rock Throw"
+    description: "Cast Pebble."
+  bubble:
+    title: "Bubble"
+    description: "Cast Air Bubble."
+  lullaby:
+    title: "Sing"
+    description: "Cast Lullaby."
+  enderpocket:
+    title: "Stockpile"
+    description: "Cast Ender Pocket."
+  ember:
+    title: "Ember"
+    description: "Cast Ember."
+  frostbolt:
+    title: "Ice Shard"
+    description: "Cast Frostbolt."
+  swap:
+    title: "Ally Switch"
+    description: "Cast Swap."
+  quake:
+    title: "Magnitude"
+    description: "Cast Quake."
+  pillar:
+    title: "Stone Edge"
+    description: "Cast Pillar."
+  charm:
+    title: "Attract"
+    description: "Cast Charm."
+  fear:
+    title: "Scary Face"
+    description: "Cast Fear."
+  rally:
+    title: "Howl"
+    description: "Cast Rally."
+  transfuse:
+    title: "Heal Pulse"
+    description: "Cast Transfusion."
+  harvest:
+    title: "Harvest"
+    description: "Cast Harvest."
+  dome:
+    title: "Safeguard"
+    description: "Cast Dome."
+  stairway:
+    title: "Rock Climb"
+    description: "Cast Stairway."
+  echo:
+    title: "Echoed Voice"
+    description: "Cast Echo."
+  levitate:
+    title: "Telekinesis"
+    description: "Cast Levitate."
+  thornskin:
+    title: "Spiky Shield"
+    description: "Cast Thornskin."
+  frostwalk:
+    title: "Icy Wind"
+    description: "Cast Frostwalk."
+  hex:
+    title: "Hex"
+    description: "Cast Hex."
+  mist:
+    title: "Mist"
+    description: "Cast Mist."
+  spores:
+    title: "Spore"
+    description: "Cast Spores."
+  pixie:
+    title: "Minimize"
+    description: "Cast Pixie."
+  skyhook:
+    title: "Sky Drop"
+    description: "Cast Skyhook."
+  wallcrawl:
+    title: "Spider Web"
+    description: "Cast Wallcrawl."
+  surge:
+    title: "Surf"
+    description: "Cast Surge."
+  staticfield:
+    title: "Discharge"
+    description: "Cast Static Field."
+  hailstorm:
+    title: "Hail"
+    description: "Cast Hailstorm."
+  whirlpool:
+    title: "Whirlpool"
+    description: "Cast Whirlpool."
+  cyclone:
+    title: "Hurricane"
+    description: "Cast Cyclone."
+  thunderstep:
+    title: "Volt Switch"
+    description: "Cast Thunderstep."
+  flamewreath:
+    title: "Fire Spin"
+    description: "Cast Flame Wreath."
+  cauterize:
+    title: "Burn Up"
+    description: "Cast Cauterize."
+  emberwalk:
+    title: "Magma Storm"
+    description: "Cast Emberwalk."
+  gravitywell:
+    title: "Gravity"
+    description: "Cast Gravity Well."
+  displace:
+    title: "Ally Switch"
+    description: "Cast Displace."
+  bulwark:
+    title: "Wide Guard"
+    description: "Cast Bulwark."
+  mirrorimage:
+    title: "Substitute"
+    description: "Cast Mirror Image."
+  barkskin:
+    title: "Ingrain"
+    description: "Cast Barkskin."
+  lifebloom:
+    title: "Floral Healing"
+    description: "Cast Lifebloom."
+  sentinel:
+    title: "Lock-On"
+    description: "Cast Sentinel."
+  swarm:
+    title: "Attack Order"
+    description: "Cast Swarm."
+  banish:
+    title: "Circle Throw"
+    description: "Cast Banish."
+  overcharge:
+    title: "Charge"
+    description: "Cast Overcharge."
+  repel:
+    title: "Detect"
+    description: "Cast Repel."
+  shatter:
+    title: "Sheer Cold"
+    description: "Cast Shatter."
+  astral:
+    title: "Astral Barrage"
+    description: "Cast Astral Projection."
+  rift:
+    title: "Hyperspace Hole"
+    description: "Cast Rift."
+  glacier:
+    title: "Glaciate"
+    description: "Cast Glacier."
+  sanctuary:
+    title: "Misty Terrain"
+    description: "Cast Sanctuary."
+  stormshield:
+    title: "Shell Trap"
+    description: "Cast Storm Shield."
+  whirlwind:
+    title: "Rapid Spin"
+    description: "Cast Whirlwind."
+  vortex:
+    title: "Twister"
+    description: "Cast Vortex."
+  soullink:
+    title: "Pain Split"
+    description: "Cast Soul Link."
+  plague:
+    title: "Toxic"
+    description: "Cast Plague."
+  earthguard:
+    title: "Iron Defense"
+    description: "Cast Earthguard."
+  skyfall:
+    title: "Fly"
+    description: "Cast Skyfall."
+  tether:
+    title: "Mean Look"
+    description: "Cast Tether."
+  stasis:
+    title: "Imprison"
+    description: "Cast Stasis."
+  phoenix:
+    title: "Endure"
+    description: "Cast Phoenix."
+  meteor:
+    title: "Meteor Beam"
+    description: "Cast Meteor."
+  seismic:
+    title: "Earthquake"
+    description: "Cast Seismic Wave."
+  tempest:
+    title: "Wildbolt Storm"
+    description: "Cast Tempest."
+  eyeofstorm:
+    title: "Bleakwind Storm"
+    description: "Cast Eye of the Storm."
+  singularity:
+    title: "Black Hole Eclipse"
+    description: "Cast Singularity."
+  starfall:
+    title: "Draco Meteor"
+    description: "Cast Starfall."
+  colossus:
+    title: "Growth"
+    description: "Cast Colossus."
+  maelstrom:
+    title: "Hydro Vortex"
+    description: "Cast Maelstrom."
+  timestop:
+    title: "Roar of Time"
+    description: "Cast Time Stop."
+  aegis:
+    title: "King's Shield"
+    description: "Cast Aegis."
+  inferno:
+    title: "Inferno"
+    description: "Cast Inferno."
+  avalanche:
+    title: "Avalanche"
+    description: "Cast Avalanche."
+  yggdrasil:
+    title: "Ingrain"
+    description: "Cast Yggdrasil."
+  wyrmfire:
+    title: "Dragon Breath"
+    description: "Cast Wyrmfire."
+  exodus:
+    title: "Fly"
+    description: "Cast Exodus."
+  deathmark:
+    title: "Perish Song"
+    description: "Cast Death Mark."
+  stormlord:
+    title: "Bolt Strike"
+    description: "Cast Stormlord."
+  spark:
+    title: "Spark"
+    description: "Cast Spark."
+  featherfall:
+    title: "Featherfall"
+    description: "Cast Featherfall."
+  gills:
+    title: "Gills"
+    description: "Cast Gills."
+  owleyes:
+    title: "Owl Eyes"
+    description: "Cast Owl Eyes."
+  kindle:
+    title: "Kindle"
+    description: "Cast Kindle."
+  mend:
+    title: "Mend"
+    description: "Cast Mend."
+  gust:
+    title: "Gust"
+    description: "Cast Gust."
+  magnet:
+    title: "Lodestone Pull"
+    description: "Cast Lodestone Pull."
+  pathfinder:
+    title: "Pathfinder"
+    description: "Cast Pathfinder."
+  lastrites:
+    title: "Last Rites"
+    description: "Cast Last Rites."
+  sounding:
+    title: "Sounding"
+    description: "Cast Sounding."
+  barometer:
+    title: "Barometer"
+    description: "Cast Barometer."
+  tremor:
+    title: "Tremorsense"
+    description: "Cast Tremorsense."
+  chill:
+    title: "Chill"
+    description: "Cast Chill."
+  stoneskin:
+    title: "Stoneskin"
+    description: "Cast Stoneskin."
+  scaffold:
+    title: "Scaffold"
+    description: "Cast Scaffold."
+  bridge:
+    title: "Bridge"
+    description: "Cast Bridge."
+  workbench:
+    title: "Pocket Workbench"
+    description: "Cast Pocket Workbench."
+  whistle:
+    title: "Whistle"
+    description: "Cast Whistle."
+  dash:
+    title: "Dash"
+    description: "Cast Dash."
+
+arena:
+  root:
+    title: "Mob Arena"
+    description: "Waves you have survived."
+  wave:
+    titles:
+      - "The power is on"
+      - "Quick Revive"
+      - "Juggernog"
+      - "Pack-a-Punch"
+      - "The Thundergun"
+    descriptions:
+      - "Clear a wave."
+      - "Clear wave ten."
+      - "Clear wave twenty-five."
+      - "Clear wave forty."
+      - "Clear wave sixty."
+  wave_five:
+    title: "First checkpoint"
+    description: "Clear wave five."
+  wave_fifty:
+    title: "Half a hundred"
+    description: "Clear wave fifty."
+  clear:
+    title: "No more room in hell"
+    description: "Clear an arena's final wave."
+  classes:
+    title: "Versatile"
+    description: "Clear wave thirty with three different classes."
+  boss_description: "Defeat {name} in the Colosseum."
+  bosses:
+    parched_king: "Parched King"
+    gale_sovereign: "Gale Sovereign"
+    hexmaster: "Hexmaster"
+    heartwood: "Heartwood"
+    warlord_gorrak: "Warlord Gorrak"
+    ravager: "Ravager"
+    colossus: "Colossus"
+    warden: "Warden"
+
+search:
+  root:
+    title: "Search and Destroy"
+    description: "Red Warfare, over a career."
+  matches:
+    titles:
+      - "Bravo Six, going dark"
+      - "Check your corners"
+      - "All ghillied up"
+    descriptions:
+      - "Play a Search and Destroy match."
+      - "Play 25 matches."
+      - "Play 100 matches."
+  matches_ten:
+    title: "Getting established"
+    description: "Play ten matches."
+  matches_fifty:
+    title: "Battle tested"
+    description: "Play fifty matches."
+  wins:
+    titles:
+      - "Target down"
+      - "UAV online"
+      - "Airstrike inbound"
+      - "Helicopter inbound"
+    descriptions:
+      - "Win a round."
+      - "Win ten rounds."
+      - "Win twenty-five rounds."
+      - "Win fifty rounds."
+  kills:
+    titles:
+      - "First blood"
+      - "Tango down"
+      - "Headshot"
+      - "The numbers, Mason"
+    descriptions:
+      - "Get a kill."
+      - "Get twenty-five kills."
+      - "Get a hundred kills."
+      - "Get two hundred fifty kills."
+  assists:
+    titles:
+      - "On your six"
+      - "Price has you"
+    descriptions:
+      - "Get ten assists."
+      - "Get fifty assists."
+  assists_five:
+    title: "Team player"
+    description: "Get five assists."
+  assists_twenty_five:
+    title: "Covering fire"
+    description: "Get twenty-five assists."
+  winstreak:
+    titles:
+      - "Stay frosty"
+      - "Not one step back"
+    descriptions:
+      - "Win three rounds in a row."
+      - "Win five rounds in a row."
+  killstreak:
+    title: "Care package inbound"
+    description: "Earn a killstreak reward."
+  objective_title: "Objective {kind} {count}"
+  objective_description: "Earn {count} bomb {kind}."
+  maps:
+    title: "Cartographer"
+    description: "Play five different maps."
+  kits:
+    title: "Tactician"
+    description: "Win with three different kits."

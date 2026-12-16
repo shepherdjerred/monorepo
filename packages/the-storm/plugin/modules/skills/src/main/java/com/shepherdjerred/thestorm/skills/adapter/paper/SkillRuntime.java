@@ -377,8 +377,7 @@ public final class SkillRuntime implements Listener {
       int newLevel = progress.level(skill);
       if (preferences(id).skillsEnabled()
           && LevelUpAnnouncements.worthAnnouncing(skill, priorLevel, newLevel)) {
-        notifyChat(
-            player, SkillSay.success(skill.displayName() + " reached level " + newLevel + "!"));
+        notifyChat(player, SkillSay.levelUp(skill, newLevel));
         fx.onLevelUp(player, newLevel);
       }
       hooks.levelUps().accept(new SkillLevelUp(id, skill, priorLevel, newLevel));

@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
 import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.world.domain.CircleEdge;
 import com.shepherdjerred.thestorm.world.domain.EdgeWalls;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -42,7 +43,7 @@ import org.bukkit.util.Vector;
 final class CircleBorders implements Listener {
 
   private static final Component EDGE =
-      Component.text("You've reached the edge of the world.", NamedTextColor.GRAY);
+      Component.text(WorldCopy.borderEdgeReached(), NamedTextColor.GRAY);
 
   private final Map<String, CircleEdge> edges = new HashMap<>();
   private final Executor mainThread;

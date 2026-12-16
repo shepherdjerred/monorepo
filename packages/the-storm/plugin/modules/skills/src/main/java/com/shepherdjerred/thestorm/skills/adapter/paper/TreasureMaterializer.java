@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import com.shepherdjerred.thestorm.skills.domain.TreasureTable;
 import java.util.List;
 import java.util.Locale;
@@ -68,13 +69,15 @@ public final class TreasureMaterializer {
       case SPELL_SCROLL ->
           spellScrollFactory
               .create(drop.amount(), rng)
-              .orElseGet(() -> namedRelic(Material.PAPER, "Ancient Spell Scroll", drop.amount()));
+              .orElseGet(
+                  () -> namedRelic(Material.PAPER, SkillsCopy.relicSpellScroll(), drop.amount()));
       case SPELLBOOK ->
           spellbookFactory.create(drop.amount(), rng).orElseGet(() -> enchantedBook(rng));
       case STORM_SHARD ->
           stormShardFactory
               .create(drop.amount())
-              .orElseGet(() -> namedRelic(Material.AMETHYST_SHARD, "Storm Shard", drop.amount()));
+              .orElseGet(() ->
+                  namedRelic(Material.AMETHYST_SHARD, SkillsCopy.relicStormShard(), drop.amount()));
     };
   }
 

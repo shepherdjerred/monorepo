@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
@@ -72,15 +73,8 @@ final class NpcWorld {
 
     @Override
     public String toString() {
-      return spawned
-          + " spawned, "
-          + updated
-          + " updated, "
-          + kept
-          + " unchanged, "
-          + removed
-          + " removed"
-          + (pending == 0 ? "" : ", " + pending + " awaiting safe placement");
+      var suffix = pending == 0 ? "" : NpcsCopy.adminReconcileReportPending(pending);
+      return NpcsCopy.adminReconcileReport(spawned, updated, kept, removed, suffix);
     }
   }
 

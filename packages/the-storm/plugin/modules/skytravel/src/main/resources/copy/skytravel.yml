@@ -1,0 +1,12 @@
+# Human-visible copy for the skytravel module.
+launch:
+  stand_on_pad: "Stand on the launch pad, out of combat, to use this beacon."
+  unavailable: "This beacon is unavailable."
+  countdown: "Launching in {seconds} seconds — step off the pad to cancel."
+  started: "Ride the updraft, then look where you want to glide. Landing ends the flight; the void is still dangerous."
+  updraft_fading: "Updraft fading — land within 30 seconds."
+
+map:
+  marker_set_label: "Skylands beacons"
+  beacon_label: "Beacon {id}"
+  beacon_entrance_label: "Beacon {id} entrance"
