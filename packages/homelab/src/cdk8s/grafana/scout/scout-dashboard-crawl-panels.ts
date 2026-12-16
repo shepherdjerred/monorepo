@@ -24,6 +24,22 @@ const panels = [
     ],
   },
   {
+    title: "Matches per minute and tick allowance",
+    description:
+      "Recent stored matches per minute alongside the latest paced allowance per tick.",
+    unit: "short",
+    targets: [
+      [
+        `sum by (environment) (rate(scout_crawl_matches_crawled_total{${filter}}[15m])) * 60`,
+        "{{environment}} stored per minute",
+      ],
+      [
+        `max by (environment) (scout_crawl_tick_match_allowance{${filter}})`,
+        "{{environment}} tick allowance",
+      ],
+    ],
+  },
+  {
     title: "Crawl tick stops",
     description:
       "One observation per successful activity attempt. A rate of one tick per minute is normal while enabled.",
@@ -112,6 +128,18 @@ const panels = [
       [
         `max by (environment, family) (scout_durable_backlog_oldest_age_seconds{${filter},family=~"stalled-match-processing|ready-notification-intents"})`,
         "{{environment}} {{family}}",
+      ],
+    ],
+  },
+  {
+    title: "Committed raw segment storage",
+    description:
+      "Compressed bytes recorded in the crawl segment ledger. Storage can decrease after pruning or erasure.",
+    unit: "bytes",
+    targets: [
+      [
+        `max by (environment) (scout_crawl_committed_raw_bytes{${filter}})`,
+        "{{environment}} raw segments",
       ],
     ],
   },

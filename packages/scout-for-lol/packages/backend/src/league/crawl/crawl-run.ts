@@ -2,6 +2,7 @@ import type { RiotMatchId } from "@scout-for-lol/data";
 import { createLogger } from "#src/logger.ts";
 import {
   crawlBudgetRefusalsTotal,
+  crawlCommittedRawBytes,
   crawlDailyBudget,
   crawlEligibleFrontier,
   crawlFrontierSize,
@@ -156,7 +157,7 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
   const remaining = budget - crawledToday;
   if (remaining <= 0) {
     crawlBudgetRefusalsTotal.inc({ reason: "daily-match-budget" });
-    await recordFrontierMetrics(deps, start);
+    await recordStorageMetrics(deps, start);
     return idleTickResult(
       "budget-exhausted",
       deps.now().getTime() - start.getTime(),
@@ -207,7 +208,7 @@ export async function runCrawlTick(deps: CrawlDeps): Promise<CrawlTickResult> {
     erasureMark = await deps.store.erasureMark();
   }
   const endedAt = deps.now();
-  await recordFrontierMetrics(deps, endedAt);
+  await recordStorageMetrics(deps, endedAt);
   if (totals.stored > 0) {
     crawlMatchesToday.set(await deps.store.matchesCrawledSince(dayStart));
   }
@@ -299,11 +300,12 @@ function recordMatchMetrics(stored: readonly StoredMatch[]): void {
   }
 }
 
-async function recordFrontierMetrics(
-  deps: CrawlDeps,
-  now: Date,
-): Promise<void> {
-  const frontier = await deps.store.frontierStatsByDepth(now);
+async function recordStorageMetrics(deps: CrawlDeps, now: Date): Promise<void> {
+  const [frontier, committedBytes] = await Promise.all([
+    deps.store.frontierStatsByDepth(now),
+    deps.store.committedSegmentBytes(),
+  ]);
+  crawlCommittedRawBytes.set(committedBytes);
   const stats = new Map(frontier.map((row) => [row.depth, row]));
   for (let depth = 0; depth <= CRAWL_MAX_DEPTH; depth += 1) {
     const labels = { depth: depth.toString() };

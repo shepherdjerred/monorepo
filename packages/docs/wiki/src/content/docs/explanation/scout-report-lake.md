@@ -592,7 +592,9 @@ committed matches and report `completed`.
 Admission waits count each local deferral, including retries of the same
 request. The Riot 429 panel counts responses from Riot instead. Compare crawl
 throughput and frontier age by depth with real-time 429s, post-match polling,
-notification backlog, and lake fold freshness before tuning the crawl. Use
+notification backlog, and lake fold freshness before tuning the crawl. The
+storage panel sums compressed bytes for the crawl segments currently in the
+PostgreSQL ledger. Use
 `toolkit temporal schedule describe --namespace prod --schedule-id scout-prod-participant-crawl`
 to distinguish missed or skipped schedule slots from ticks that finished
 without storing matches.

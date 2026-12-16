@@ -12,6 +12,7 @@ import {
 } from "#src/league/api/client/errors.ts";
 import {
   crawlBudgetRefusalsTotal,
+  crawlCommittedRawBytes,
   crawlEligibleFrontier,
   crawlMatchesToday,
   crawlOldestEligibleAge,
@@ -161,6 +162,14 @@ class MemoryStore implements CrawlStore {
             times.length === 0 ? null : new Date(Math.min(...times)),
         };
       }),
+    );
+  }
+  committedSegmentBytes() {
+    return Promise.resolve(
+      this.segments.reduce(
+        (total, segment) => total + segment.bytes.byteLength,
+        0,
+      ),
     );
   }
 }
@@ -331,6 +340,8 @@ describe("runCrawlTick", () => {
     expect(riot.calls).toEqual([]);
     const oldest = await crawlOldestEligibleAge.get();
     expect(oldest.values).toContainEqual({ labels: { depth: "0" }, value: 1 });
+    const storedBytes = await crawlCommittedRawBytes.get();
+    expect(storedBytes.values[0]?.value).toBe(0);
     const metric = await crawlBudgetRefusalsTotal.get();
     expect(
       metric.values.some((value) =>
@@ -382,6 +393,8 @@ describe("runCrawlTick", () => {
       crawlCooldownEnd(NOW),
     );
     const [segment] = store2objects.put;
+    const storedBytes = await crawlCommittedRawBytes.get();
+    expect(storedBytes.values[0]?.value).toBe(segment?.bytes.byteLength);
     expect(segment?.objectKey).toMatch(
       /^crawl\/v1\/route=na1\/dt=2026-11-14\/seg-[0-9a-f]{64}\.ndjson\.zst$/u,
     );

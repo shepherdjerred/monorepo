@@ -100,6 +100,12 @@ export const crawlDailyBudget = new Gauge({
   registers: [registry],
 });
 
+export const crawlCommittedRawBytes = new Gauge({
+  name: "scout_crawl_committed_raw_bytes",
+  help: "Compressed bytes of crawl segments in the durable segment ledger",
+  registers: [registry],
+});
+
 export const crawlEligibleFrontier = new Gauge({
   name: "scout_crawl_frontier_eligible",
   help: "Frontier rows whose next eligible time has passed, by depth",

@@ -84,6 +84,7 @@ export type CrawlStore = {
   /** The subset of `matchIds` the crawl has not stored. */
   unknownMatchIds: (matchIds: readonly RiotMatchId[]) => Promise<RiotMatchId[]>;
   matchesCrawledSince: (since: Date) => Promise<number>;
+  committedSegmentBytes: () => Promise<number>;
   /** How many players are erased; read before the tick checks any of them. */
   erasureMark: () => Promise<number>;
   /** Segments, their matches, completed visits and child admissions, atomically. */

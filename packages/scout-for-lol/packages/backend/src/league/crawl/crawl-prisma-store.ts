@@ -196,6 +196,13 @@ export function createPrismaCrawlStore(
       });
     },
 
+    async committedSegmentBytes() {
+      const { _sum } = await prisma.crawlSegment.aggregate({
+        _sum: { bytes: true },
+      });
+      return _sum.bytes ?? 0;
+    },
+
     async erasureMark() {
       return await prisma.erasedPuuid.count();
     },

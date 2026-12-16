@@ -3,7 +3,7 @@ import { LeaguePuuidSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { crawlCooldownEnd, puuidHash } from "./crawl-config.ts";
 import { createPrismaCrawlStore } from "./crawl-prisma-store.ts";
-import { encodeSegment } from "./crawl-segment.ts";
+import { crawlSegmentKey, encodeSegment } from "./crawl-segment.ts";
 
 // DATABASE-BACKED: needs the per-suite PostgreSQL the `integration` step
 // provides. Not run when this PR was authored (no database turn).
@@ -235,5 +235,29 @@ describe("PostgreSQL crawl store", () => {
         10,
       ),
     ).toEqual([]);
+  });
+
+  test("sums committed raw bytes beyond the size of a single integer column", async () => {
+    const baseline = await store.committedSegmentBytes();
+    const shas = ["1".repeat(64), "2".repeat(64)];
+    const route = "na1";
+    const dt = "2026-11-14";
+    await prisma.crawlSegment.createMany({
+      data: shas.map((sha256) => ({
+        sha256,
+        objectKey: crawlSegmentKey({ sha256, route, dt }),
+        route,
+        dt,
+        matchCount: 1,
+        bytes: 1_500_000_000,
+      })),
+    });
+    try {
+      expect(await store.committedSegmentBytes()).toBe(
+        baseline + 3_000_000_000,
+      );
+    } finally {
+      await prisma.crawlSegment.deleteMany({ where: { sha256: { in: shas } } });
+    }
   });
 });
