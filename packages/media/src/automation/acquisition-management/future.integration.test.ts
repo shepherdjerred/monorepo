@@ -1,8 +1,6 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { managedSeriesTestHarness } from "./test-support.ts";
 import { createManagedSeriesFixture } from "#testing/series-workflow/fixture.ts";
 import { managedSeriesWire } from "#testing/series-workflow/wire.ts";
 import { futureSeriesCatalog } from "#testing/series-workflow/catalog-wire.ts";
@@ -14,25 +12,15 @@ import { createOutboxActivities } from "#automation/store.ts";
 import { createSeriesRequester } from "#testing/series-workflow/requester.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 test("actual catalog refresh and household acquisition publish a later episode independently of a member cancellation", async () => {
-  const f = await createManagedSeriesFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade, monitorSeries: { includeSpecials: false } },
-  );
+  const { original, upgrade } = h.videos();
+  const f = await createManagedSeriesFixture(h.database(), h.trackDirectory, {
+    original,
+    upgrade,
+    monitorSeries: { includeSpecials: false },
+  });
   const catalogWire = futureSeriesCatalog(
     f.series.title,
     z.number().parse(f.series.tmdbId),

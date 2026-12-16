@@ -22,6 +22,29 @@ import { queueOperation } from "#automation/store.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import type { Database } from "#infrastructure/database.ts";
 
+export async function prepareManualRollbackOwner(
+  f: Awaited<ReturnType<typeof createMovieRollbackFixture>>,
+) {
+  const successorId = f.plan.entries[0].assetId;
+  await installMovieFixtureCaptions(f.db, successorId, f.movie, f.fileMovie);
+  const owners = await f.db.mediaUser.findMany({
+    where: { role: "owner" },
+    take: 2,
+  });
+  const existing = owners[0];
+  if (existing === undefined || owners.length !== 1)
+    throw new Error("Manual rollback fixture requires its actual unique owner");
+  const owner = await authenticateMovieFixtureOwner(f.context, existing);
+  expect(owner.id).not.toBe(f.network.actor.id);
+  const sections = await f.context.permittedSections();
+  const settings = {
+    keepDays: 30,
+    serverMachineId: z.string().min(1).parse(f.context.serverMachineId),
+    movieSectionId: sections.movie,
+  };
+  return { successorId, owner, settings };
+}
+
 /** Actual served A, actual served/completed B with two owned installed captions,
  * then a distinct authenticated owner's real original-deadline CAS command. */
 export async function createManualMovieRollbackFixture(
@@ -44,31 +67,14 @@ export async function createManualMovieRollbackFixture(
       where: { id: f.input.attemptId },
     });
     expect(completedSource.state).toBe("completed");
-    const successorId = f.plan.entries[0].assetId;
-    stage = "install actual B captions";
-    await installMovieFixtureCaptions(f.db, successorId, f.movie, f.fileMovie);
-    const owners = await f.db.mediaUser.findMany({
-      where: { role: "owner" },
-      take: 2,
-    });
-    const existing = owners[0];
-    if (existing === undefined || owners.length !== 1)
-      throw new Error(
-        "Manual rollback fixture requires its actual unique owner",
-      );
-    stage = "authenticate distinct actual owner";
-    const owner = await authenticateMovieFixtureOwner(f.context, existing);
-    expect(owner.id).not.toBe(f.network.actor.id);
-    const sections = await f.context.permittedSections();
+    stage = "install actual B captions and authenticate distinct owner";
+    const { successorId, owner, settings } =
+      await prepareManualRollbackOwner(f);
     const commandDb =
       prepareCommandDatabase === undefined
         ? f.db
         : await prepareCommandDatabase(f.db);
-    const service = new PrismaMovieRollbackCommandsV1(commandDb, {
-      keepDays: 30,
-      serverMachineId: z.string().min(1).parse(f.context.serverMachineId),
-      movieSectionId: sections.movie,
-    });
+    const service = new PrismaMovieRollbackCommandsV1(commandDb, settings);
     stage = "review exact current B and original cleanup";
     const review = await service.context(owner, f.scope, f.input.attemptId);
     stage = "queue distinct owner rollback command";

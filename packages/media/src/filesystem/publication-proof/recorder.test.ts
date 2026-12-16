@@ -396,7 +396,7 @@ test("an invocation deadline reached while authorizing cannot acknowledge or mut
   ).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-test("durable records replay identical bytes and reject a conflicting ordinal without overwriting", async () => {
+async function appendFirstImportedEffect() {
   const f = await fixture();
   await f.files.withContentPaths(
     f.paths,
@@ -405,7 +405,12 @@ test("durable records replay identical bytes and reject a conflicting ordinal wi
   );
   const effect = f.effects[0];
   if (effect === undefined) throw new Error("Actual effect missing");
-  const first = await f.store.append(effect);
+  const record = await f.store.append(effect);
+  return { f, effect, record };
+}
+
+test("durable records replay identical bytes and reject a conflicting ordinal without overwriting", async () => {
+  const { f, effect, record: first } = await appendFirstImportedEffect();
   const filename = path.join(f.roots.control, first.path);
   const before = await readFile(filename);
   const identity = await lstat(filename, { bigint: true });
@@ -418,15 +423,7 @@ test("durable records replay identical bytes and reject a conflicting ordinal wi
 });
 
 test("replacement of the record directory protects even when it contains identical records", async () => {
-  const f = await fixture();
-  await f.files.withContentPaths(
-    f.paths,
-    () => f.files.importFile(f.descriptor),
-    [f.descriptor.operationId],
-  );
-  const effect = f.effects[0];
-  if (effect === undefined) throw new Error("Actual effect missing");
-  const record = await f.store.append(effect);
+  const { f, effect, record } = await appendFirstImportedEffect();
   const directory = path.dirname(path.join(f.roots.control, record.path));
   await rename(directory, `${directory}-original`);
   await mkdir(directory);

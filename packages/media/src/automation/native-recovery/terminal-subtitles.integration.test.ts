@@ -1,39 +1,24 @@
-import { afterAll, expect, test } from "vitest";
-import { rm, writeFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { nativeFileFixture } from "./test-fixture.ts";
 import { settleReplacedRollback } from "./terminal-subtitle-test-support.ts";
+import {
+  applySecondNativeRecovery,
+  prepareSecondRestore,
+  removedNativeRecoveryHarness,
+} from "./terminal-test-support.ts";
 import { nativeLocalPath, prepareNativeFiles } from "./files.ts";
 import { applyPreparedNative } from "./apply.ts";
-import path from "node:path";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
-import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
-async function fixture(cleanup = false) {
-  const f = await nativeFileFixture(
-    harness.database(),
-    harness.context().cipher,
-    "removed",
-    {
-      serverMachineId: "fixture-server",
-      publication: preparePhysicalPublication,
-      settle: settleReplacedRollback(
-        harness.database(),
-        harness.context().cipher,
-        cleanup,
-      ),
-    },
+const { harness, fixture: runFixture } = removedNativeRecoveryHarness();
+function fixture(cleanup = false) {
+  return runFixture(
+    settleReplacedRollback(
+      harness.database(),
+      harness.context().cipher,
+      cleanup,
+    ),
   );
-  directories.push(f.file.directory);
-  return f;
 }
 
 test.each([false, true])(
@@ -131,72 +116,11 @@ test("replacement quality and exact subtitle bindings survive another native res
   const archive = await db.subtitleAsset.findUniqueOrThrow({
     where: { id: replacement.oldSubtitleId },
   });
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
-    expectedEpoch: 1,
+  const { restore, runtime } = await prepareSecondRestore(db, f, {
     reason: "Repeated restore after exact caption replacement",
+    serverMachineId: z.string().parse(f.file.context.serverMachineId),
   });
-  for (const proof of await grantTestExclusionProofs(
-    db,
-    f.prior.actor.id,
-    z.string().parse(f.file.context.serverMachineId),
-  )) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  const command = await f.service.prepare(f.prior.actor, crypto.randomUUID(), {
-    restoreOperationId: restore.id,
-    recoveryEpoch: 2,
-    runtimeVersion: runtime.version,
-    activation: "activate",
-    assetIds: [f.asset.id],
-  });
-  const planId = z.uuid().parse(command.nativeRecoveryId);
-  await f.observe({ planId, operationId: z.uuid().parse(command.operationId) });
-  await f.activities.prepareNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(command.operationId),
-  });
-  const detail = await f.service.detail(f.prior.actor, planId);
-  const approval = await f.service.apply(
-    f.prior.actor,
-    crypto.randomUUID(),
-    planId,
-    {
-      expectedVersion: detail.version,
-      planHash: z.string().parse(detail.planHash),
-      recoveryEpoch: 2,
-      runtimeVersion: runtime.version,
-      acknowledgePhysicalOwnershipOnly: true,
-      acknowledgeRecoveryHolds: true,
-      acknowledgeSubtitlePolicies: true,
-    },
-  );
-  await f.observe({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
-  await f.activities.applyNativeRecoveryFiles({
-    planId,
-    operationId: z.uuid().parse(approval.operationId),
-  });
+  await applySecondNativeRecovery(f, restore.id, runtime.version);
   expect(
     await db.subtitleAsset.findUniqueOrThrow({
       where: { id: replacement.candidateSubtitleId },

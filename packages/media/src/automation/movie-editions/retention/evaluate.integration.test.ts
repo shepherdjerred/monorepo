@@ -23,6 +23,7 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { createNotificationActivities } from "#automation/notifications.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
 import { RequestInterestCommands } from "#infrastructure/request-interest/commands.ts";
+import { findRetentionWarningDeliveryCommand } from "./test-support.ts";
 import { queueOperation } from "#automation/store.ts";
 import {
   currentCuts,
@@ -410,16 +411,7 @@ test.each(["pin", "unwatch", "section", "section_removed"] as const)(
     const f = await createMovieRetentionFixture("directors_cut", bytes);
     closers.push(f.close);
     expect(await f.warning()).toMatchObject({ status: "warning" });
-    const delivery = await f.db.notificationDelivery.findFirstOrThrow({
-      where: {
-        userId: f.source.user.id,
-        channel: "email",
-        event: { mediaId: f.scope.mediaId, kind: "retention_warning" },
-      },
-    });
-    const command = await f.db.operation.findFirstOrThrow({
-      where: { kind: "deliver_notification", targetId: delivery.id },
-    });
+    const { delivery, command } = await findRetentionWarningDeliveryCommand(f);
     const result = await createNotificationActivities({
       ...f.context,
       permittedSections: () => f.context.permittedSections(),

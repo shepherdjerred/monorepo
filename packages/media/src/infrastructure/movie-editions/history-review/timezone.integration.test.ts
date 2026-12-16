@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 import { mediaTestDatabaseUrl } from "#testing/postgres.ts";
+import { movieRequestV4 } from "#client/movie-editions/request-api-v4.ts";
 import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { createDatabase, type Database } from "#infrastructure/database.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
@@ -54,38 +55,10 @@ test.each(["America/Los_Angeles", "Asia/Tokyo"])(
       f.scope.mediaId,
       member.id,
     );
-    const selected = context.options.find(
-      (option) => option.edition === f.scope.edition,
-    );
-    if (selected === undefined) throw new Error("Current selected cut missing");
     const request = await commands.requestMovieEditionV4(
       member,
       crypto.randomUUID(),
-      {
-        schemaVersion: 4,
-        mediaId: f.scope.mediaId,
-        subjectUserId: member.id,
-        expected: {
-          mediaVersion: context.mediaVersion,
-          targetVersion: selected.targetVersion,
-          definition: selected.storedDefinition,
-          request:
-            selected.request === null
-              ? null
-              : {
-                  id: selected.request.id,
-                  version: selected.request.version,
-                  choiceRevision: selected.request.choiceRevision,
-                },
-        },
-        selection: {
-          edition: selected.edition,
-          definitionVersion: selected.definitionVersion,
-          definitionDigest: selected.definitionDigest,
-          registryVersion: context.registryVersion,
-        },
-        options: { subtitleLanguages: ["en"] },
-      },
+      movieRequestV4(context, f.scope.edition, ["en"]),
     );
     const target = await reads.getMovieTargetContextV4(member, f.scope);
     await commands.executeMovieLifecycleV4(member, crypto.randomUUID(), {

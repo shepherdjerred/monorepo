@@ -1,8 +1,5 @@
 import path from "node:path";
-import { lstat, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { expect, test } from "vitest";
 import {
   stagedPerEpisodePublicationFixture,
   commitPerEpisodePublicationFixture,
@@ -14,35 +11,29 @@ import {
 import { assertAndInstallActualCaptions } from "#testing/series-workflow/per-episode/caption-acceptance.ts";
 import { perEpisodeSeedCommand } from "#testing/series-workflow/per-episode/seed-command.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { createSeedingActivities } from "#automation/seeding.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertCurrentShowBindings,
+  assertExhaustedBudgetBlocksSourceRemoval,
+  assertSeedRemovableAndRemoved,
+  assertTransitionImmutableAndRemovalIdempotent,
+  seedingWithBudget,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 test("a genuine completed twenty-four-file publication protects pending household captions, then removes only its owned source after actual caption installation and policy satisfaction", async () => {
   await h.context().refreshWriterLease();
   const f = await commitPerEpisodePublicationFixture(
     await stagedPerEpisodePublicationFixture(
       h.database(),
-      (directory) => directories.push(directory),
-      { original, upgrade },
+      h.trackDirectory,
+      h.videos(),
     ),
   );
   expect(
@@ -72,11 +63,7 @@ test("a genuine completed twenty-four-file publication protects pending househol
     },
   });
   expect(pending).toHaveLength(48);
-  const seeding = (budget: PublicationAuthorityReadBudget) =>
-    createSeedingActivities({
-      ...f.f.context,
-      movieManagement: { execution: testPlexBindingExecution(), budget },
-    });
+  const seeding = seedingWithBudget(f.f.context);
   f.f.wire.control.allowSourceRemoval = true;
   expect(
     await providedAllowance((budget) =>
@@ -129,50 +116,20 @@ test("a genuine completed twenty-four-file publication protects pending househol
       }).evaluateMediaSeeding(seed),
     ),
   ).toEqual({ status: "protected", reason: "source_dependencies_changed" });
-  const exhausted = new PublicationAuthorityReadBudget();
-  exhausted.consume(99);
-  await expect(
-    seeding(exhausted).removeMediaTorrent(seed),
-  ).rejects.toMatchObject({
-    code: "archive_transition_reconciliation_required",
-  });
-  expect(f.f.wire.removals()).toBe(0);
+  await assertExhaustedBudgetBlocksSourceRemoval(seeding, seed, f.f.wire);
   expect(
     await providedAllowance((budget) =>
       seeding(budget).evaluateMediaSeeding(seed),
     ),
   ).toEqual({ status: "seeding", reason: "seeding_required" });
   f.f.wire.control.ratio = 1;
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).evaluateMediaSeeding(seed),
-    ),
-  ).toEqual({ status: "removable", reason: "obligations_satisfied" });
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seed),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
-  await expect(
-    lstat(path.join(f.f.files.roots.tv.downloads, "media", attempt.id)),
-  ).rejects.toMatchObject({ code: "ENOENT" });
-  const current = await readCurrentPlexBindings(
-    f.f.db,
-    f.plan.flatMap((entry) =>
-      entry.mediaIds.map((mediaId) => ({
-        scope: { mediaId, edition: "default" as const },
-        assetId: entry.assetId,
-        access: {
-          serverMachineId: "fixture-server",
-          sectionId: "2",
-          sectionType: "show" as const,
-        },
-      })),
-    ),
+  await assertSeedRemovableAndRemoved(
+    seeding,
+    seed,
+    f.f.wire,
+    path.join(f.f.files.roots.tv.downloads, "media", attempt.id),
   );
-  expect(current).toHaveLength(24);
-  expect(current.every((read) => read.status === "current")).toBe(true);
+  await assertCurrentShowBindings(f.f.db, f.plan, (entry) => entry.assetId);
   for (const asset of await f.f.db.libraryAsset.findMany({
     where: { id: { in: assets } },
   })) {
@@ -190,19 +147,12 @@ test("a genuine completed twenty-four-file publication protects pending househol
       },
     }),
   ).toBe(48);
-  expect(
-    identityHash(
-      nativeJson(
-        await f.f.db.mediaPublicationTransition.findUniqueOrThrow({
-          where: { attemptId: attempt.id },
-        }),
-      ),
-    ),
-  ).toBe(identityHash(nativeJson(immutable)));
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seed),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
+  await assertTransitionImmutableAndRemovalIdempotent({
+    db: f.f.db,
+    attemptId: attempt.id,
+    immutable,
+    seeding,
+    seed,
+    wire: f.f.wire,
+  });
 }, 60_000);

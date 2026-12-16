@@ -5,7 +5,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { identityFixture } from "#infrastructure/acquisition-identity/test-fixture.ts";
 import { PrismaNumberingAdministration } from "#infrastructure/numbering-admin.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { FilePlanSchema } from "#automation/files/types.ts";
+import { stageAndPromotePlan } from "#automation/files/fixtures/test-harness.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
@@ -33,19 +33,11 @@ async function fixture() {
 test("an owner-reviewed absolute file publishes under canonical coordinates and verifies Plex playback identity", async () => {
   const f = await fixture();
   const acquired = await f.acquire();
-  const activities = createMediaFileActivities(f.files.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
-  const attempt = await harness
-    .database()
-    .acquisitionAttempt.findUniqueOrThrow({
-      where: { id: acquired.attempt.id },
-    });
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  const { attempt, plan } = await stageAndPromotePlan(
+    f.files.context,
+    harness.database(),
+    acquired,
+  );
   expect(plan).toHaveLength(1);
   expect(plan[0]).toMatchObject({
     mediaIds: [f.files.media.id],

@@ -1,8 +1,4 @@
-import { createHash } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { expect, test } from "vitest";
 import {
   stagedPerEpisodePublicationFixture,
   sealPerEpisodePublicationFixture,
@@ -14,31 +10,23 @@ import {
   assertWholePackPending,
 } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { sha256File } from "#filesystem/operations-io.ts";
-import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
 import { z } from "zod";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertOriginalAssetFilesSha256,
+  revokeLastLeafAfterBatchZero,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 async function fixture() {
   return sealPerEpisodePublicationFixture(
     await stagedPerEpisodePublicationFixture(
       h.database(),
-      (directory) => directories.push(directory),
-      { original, upgrade },
+      h.trackDirectory,
+      h.videos(),
     ),
   );
 }
@@ -88,33 +76,12 @@ test("an actual moved four-member prefix survives database rollback and retries 
   ).toMatchObject({ status: "published", nextBatchIndex: 1 });
   expect(await records(f)).toEqual(acknowledged);
   await compensatePerEpisodePublicationFixture(f);
-  const expected = createHash("sha256").update(original).digest("hex");
-  for (const asset of await f.f.db.libraryAsset.findMany({
-    where: { id: { in: f.f.originalAssetIds } },
-  }))
-    expect(await sha256File(workerFilePath(f.f.files, asset.path))).toBe(
-      expected,
-    );
+  await assertOriginalAssetFilesSha256(f.f, h.videos().original);
 }, 60_000);
 
 test("last-leaf consent revocation stops the next physical batch and the real bounded inverse restores all original files", async () => {
   const f = await fixture();
-  expect(
-    await providedAllowance((budget) =>
-      f.facet.publishSeriesPackMembersV1(
-        { ...f.input, batchIndex: 0 },
-        testPublicationExecution(),
-        budget,
-      ),
-    ),
-  ).toMatchObject({ status: "published" });
-  const last = f.f.ids.at(-1);
-  if (last === undefined)
-    throw new Error("Actual complete fixture lost its last leaf");
-  await f.f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: last, edition: "default" } },
-    data: { monitoring: false, generation: { increment: 1 } },
-  });
+  await revokeLastLeafAfterBatchZero(f);
   const before = await records(f);
   expect(
     await providedAllowance((budget) =>
@@ -143,13 +110,7 @@ test("last-leaf consent revocation stops the next physical batch and the real bo
       where: { assetId: { in: f.f.originalAssetIds }, current: true },
     }),
   ).toBe(24);
-  const expected = createHash("sha256").update(original).digest("hex");
-  for (const asset of await f.f.db.libraryAsset.findMany({
-    where: { id: { in: f.f.originalAssetIds } },
-  }))
-    expect(await sha256File(workerFilePath(f.f.files, asset.path))).toBe(
-      expected,
-    );
+  await assertOriginalAssetFilesSha256(f.f, h.videos().original);
   const rawOutcome = canonicalJson(z.json().parse(row.outcome));
   const prefix = await records(f);
   expect(

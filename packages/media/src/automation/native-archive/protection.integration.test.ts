@@ -175,6 +175,16 @@ test("an exact-looking purge journal without persisted execution cannot explain 
     status: "protected",
     reason: "archive_physical_identity_protected",
   });
+  await assertProtectedContinuation(f, { checkBytes: false });
+  expect(
+    await f.db.libraryAsset.findUniqueOrThrow({ where: { id: asset.id } }),
+  ).toMatchObject({ state: "superseded" });
+});
+
+async function assertProtectedContinuation(
+  f: Awaited<ReturnType<typeof fixture>>,
+  options?: { checkBytes?: boolean },
+) {
   expect(
     await f.db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
       where: { id: f.continuation.id },
@@ -184,10 +194,15 @@ test("an exact-looking purge journal without persisted execution cannot explain 
     executionEvidence: null,
     completion: null,
   });
-  expect(
-    await f.db.libraryAsset.findUniqueOrThrow({ where: { id: asset.id } }),
-  ).toMatchObject({ state: "superseded" });
-});
+  if (options?.checkBytes !== false) {
+    const asset = await f.db.libraryAsset.findUniqueOrThrow({
+      where: { id: f.first.assetId },
+    });
+    expect(await readFile(nativeLocalPath(f.context, asset.path), "utf8")).toBe(
+      f.publications[0]?.content,
+    );
+  }
+}
 
 test.each(["same_bytes", "journal_directory"] as const)(
   "%s substitution after execution persistence is rejected before unlink",
@@ -340,20 +355,7 @@ test("the original seven-day rollback window prevents an early files invocation 
     reason: "archive_rollback_window_incomplete",
   });
   expect(hashed).toBe(false);
-  const row = await f.db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
-    where: { id: f.continuation.id },
-  });
-  expect(row).toMatchObject({
-    state: "protected",
-    executionEvidence: null,
-    completion: null,
-  });
-  const asset = await f.db.libraryAsset.findUniqueOrThrow({
-    where: { id: f.first.assetId },
-  });
-  expect(await readFile(nativeLocalPath(f.context, asset.path), "utf8")).toBe(
-    f.publications[0]?.content,
-  );
+  await assertProtectedContinuation(f);
   expect(
     await f.db.upgradeCleanup.findUniqueOrThrow({ where: { id: f.first.id } }),
   ).toEqual(f.first);
@@ -370,21 +372,7 @@ test("an unowned current-file subtitle neighbor yields visible protection withou
     status: "protected",
     reason: "archive_physical_identity_protected",
   });
-  expect(
-    await f.db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
-      where: { id: f.continuation.id },
-    }),
-  ).toMatchObject({
-    state: "protected",
-    executionEvidence: null,
-    completion: null,
-  });
-  const asset = await f.db.libraryAsset.findUniqueOrThrow({
-    where: { id: f.first.assetId },
-  });
-  expect(await readFile(nativeLocalPath(f.context, asset.path), "utf8")).toBe(
-    f.publications[0]?.content,
-  );
+  await assertProtectedContinuation(f);
 });
 
 test("current immutable network evidence becomes typed protection when its clock window is no longer valid", async () => {
@@ -444,20 +432,6 @@ test.each(["owner", "replacement"] as const)(
           ? "archive_owner_changed"
           : "archive_subtitle_replacement_unsettled",
     });
-    expect(
-      await f.db.nativeArchiveCleanupContinuation.findUniqueOrThrow({
-        where: { id: f.continuation.id },
-      }),
-    ).toMatchObject({
-      state: "protected",
-      executionEvidence: null,
-      completion: null,
-    });
-    const asset = await f.db.libraryAsset.findUniqueOrThrow({
-      where: { id: f.first.assetId },
-    });
-    expect(await readFile(nativeLocalPath(f.context, asset.path), "utf8")).toBe(
-      f.publications[0]?.content,
-    );
+    await assertProtectedContinuation(f);
   },
 );

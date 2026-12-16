@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -12,7 +12,11 @@ import { NativeCompensationExecutionSchema } from "#shared/native-recovery/compe
 import { assertCompensationPhaseCurrent } from "./guards.ts";
 import { persistCompensationPhaseExecution } from "./completion.ts";
 import { readCompletedNativeCompensationState } from "./state.ts";
-import { proofQueryAudit } from "#infrastructure/plex-binding/native/query-budget.test-support.ts";
+import {
+  assertStaleObservationAndExpiry,
+  derivePhaseProofFreshness,
+  proofQueryAudit,
+} from "#infrastructure/plex-binding/native/query-budget.test-support.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
@@ -46,11 +50,7 @@ beforeAll(async () => {
   if (captured.proof === null)
     throw new Error("Actual compensation unexpectedly completed");
   ref = captured.proof.ref;
-  freshness = plexBindingFreshness({
-    observed,
-    expiresAtMs: captured.proof.expiresAtMs,
-    guards: [initial],
-  });
+  freshness = derivePhaseProofFreshness(observed, initial, captured.proof);
 }, 60_000);
 afterAll(async () => {
   if (fixture !== undefined)
@@ -176,7 +176,7 @@ test("fresh phase refuses a changed actual coordinator without changing history"
 
 test("a real newer observation cannot replace the original reference or renew its expiry", async () => {
   await fixture.observe(activity);
-  await expect(
+  await assertStaleObservationAndExpiry(freshness, () =>
     harness
       .database()
       .$transaction((tx) =>
@@ -187,22 +187,5 @@ test("a real newer observation cannot replace the original reference or renew it
           new PublicationAuthorityReadBudget(),
         ),
       ),
-  ).rejects.toMatchObject({ reason: "scope_changed" });
-  const clock = vi.spyOn(Date, "now").mockReturnValue(freshness.expiresAtMs);
-  try {
-    await expect(
-      harness
-        .database()
-        .$transaction((tx) =>
-          loadNativeCompensationPlexPhase(
-            tx,
-            activity,
-            { freshness, expectedRef: ref },
-            new PublicationAuthorityReadBudget(),
-          ),
-        ),
-    ).rejects.toMatchObject({ reason: "verification_expired" });
-  } finally {
-    clock.mockRestore();
-  }
+  );
 });

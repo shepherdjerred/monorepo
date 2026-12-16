@@ -1,28 +1,14 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm, readFile, writeFile, rename, mkdir } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { prepareHandoffFiles } from "./files.ts";
 import { applyPreparedHandoff } from "./apply.ts";
-import { handoffFixture } from "./test-fixture.ts";
+import { handoffTestCluster } from "./test-fixture.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
-async function fixture() {
-  const value = await handoffFixture(cluster.database);
-  directories.push(value.directory);
-  return value;
-}
+const cluster = handoffTestCluster();
+const fixture = () => cluster.fixture();
 
 test("real owner prepare/proof/apply adopts only selected bytes at the restored epoch and retains household hold", async () => {
   const f = await fixture();

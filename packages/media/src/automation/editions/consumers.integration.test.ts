@@ -17,6 +17,7 @@ import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { createNotificationTransport } from "#integrations/notification-transport.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
+import { revokeDefaultMovieEditionChoice } from "./test-support.ts";
 
 const h = automationTestHarness();
 const access = { serverMachineId: "fixture-server", movieSectionId: "1" };
@@ -210,29 +211,12 @@ test("a queued readiness message is rejected when its actual choice is revoked a
     ...h.context(),
     checkpoint: async () => {
       reached = true;
-      const request = await h
-        .database()
-        .mediaRequest.findUniqueOrThrow({ where: { id: f.request.id } });
-      await f.app.revokeMovieEditionChoice(
-        { ...f.user, role: "member" },
-        crypto.randomUUID(),
-        {
-          schemaVersion: 3,
-          action: "revoke_choice",
-          subjectUserId: f.user.id,
-          scope: {
-            rootMediaId: f.media.id,
-            mediaId: f.media.id,
-            edition: "default",
-          },
-          requestId: request.id,
-          expected: {
-            targetVersion: f.target.version,
-            requestVersion: request.version,
-            choiceRevision: request.movieEditionChoiceRevision,
-          },
-        },
-      );
+      await revokeDefaultMovieEditionChoice(h.database(), f.app, {
+        user: f.user,
+        mediaId: f.media.id,
+        requestId: f.request.id,
+        targetVersion: f.target.version,
+      });
     },
   };
   expect(

@@ -1,42 +1,25 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import nodePath from "node:path";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
-import { fileFixture } from "./test-support.ts";
-import { createMediaFileActivities } from "./activities.ts";
-import { FilePlanSchema } from "./types.ts";
+import { fileFixture, stageAndPromoteFixtureAttempt } from "./test-support.ts";
+import { filePostgresTestHarness } from "./fixtures/test-harness.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 
 async function committedRetry() {
   const db = cluster.database;
   const f = await fileFixture(db);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const acquired = await f.acquisition();
-  const activities = createMediaFileActivities(f.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
-  const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
-    where: { id: acquired.attempt.id },
-  });
-  const entry = FilePlanSchema.parse(attempt.filePlan)[0];
-  if (entry === undefined) throw new Error("Missing committed plan");
+  const { activities, attempt, entry } = await stageAndPromoteFixtureAttempt(
+    f.context,
+    db,
+    acquired,
+    { label: "Committed" },
+  );
   const asset = await db.libraryAsset.findUniqueOrThrow({
     where: { id: entry.assetId },
   });

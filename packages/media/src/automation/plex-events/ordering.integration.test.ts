@@ -271,35 +271,39 @@ test("two legitimate unwatched outcomes commit atomically despite their own gene
     expect.arrayContaining([{ generation: 2 }, { generation: 3 }]),
   );
 });
+async function finalizeWatchedBatchAtOffset(offsetMs: number) {
+  const f = await h.fixture();
+  const ctx = h.context();
+  const execution = testPlexBindingExecution();
+  const batch = await prepareWatchBatch(ctx, f.media.id, {}, execution);
+  if (batch === null) throw new Error("Missing batch");
+  batch.startedAt = new Date(Date.now() + offsetMs);
+  const outcome = await finalizeWatchBatch(
+    ctx,
+    batch,
+    [
+      {
+        userId: f.user.id,
+        outcome: {
+          kind: "observed",
+          watched: true,
+          scopedAccess: false,
+          freshness: batch.freshness,
+        },
+      },
+    ],
+    execution,
+  );
+  return { f, batch, outcome };
+}
+
 test.each(["future", "stale"])(
   "%s batch start is rejected without freshening watch evidence",
   async (kind) => {
-    const f = await h.fixture();
-    const ctx = h.context();
-    const execution = testPlexBindingExecution();
-    const batch = await prepareWatchBatch(ctx, f.media.id, {}, execution);
-    if (batch === null) throw new Error("Missing batch");
-    batch.startedAt = new Date(
-      Date.now() + (kind === "future" ? 60_000 : -901_000),
+    const { f, outcome } = await finalizeWatchedBatchAtOffset(
+      kind === "future" ? 60_000 : -901_000,
     );
-    expect(
-      await finalizeWatchBatch(
-        ctx,
-        batch,
-        [
-          {
-            userId: f.user.id,
-            outcome: {
-              kind: "observed",
-              watched: true,
-              scopedAccess: false,
-              freshness: batch.freshness,
-            },
-          },
-        ],
-        execution,
-      ),
-    ).toBe("superseded");
+    expect(outcome).toBe("superseded");
     expect(
       await h
         .database()
@@ -308,30 +312,8 @@ test.each(["future", "stale"])(
   },
 );
 test("a successful batch retains its conservative prepare time", async () => {
-  const f = await h.fixture();
-  const ctx = h.context();
-  const execution = testPlexBindingExecution();
-  const batch = await prepareWatchBatch(ctx, f.media.id, {}, execution);
-  if (batch === null) throw new Error("Missing batch");
-  batch.startedAt = new Date(Date.now() - 120_000);
-  expect(
-    await finalizeWatchBatch(
-      ctx,
-      batch,
-      [
-        {
-          userId: f.user.id,
-          outcome: {
-            kind: "observed",
-            watched: true,
-            scopedAccess: false,
-            freshness: batch.freshness,
-          },
-        },
-      ],
-      execution,
-    ),
-  ).toBe("committed");
+  const { f, batch, outcome } = await finalizeWatchedBatchAtOffset(-120_000);
+  expect(outcome).toBe("committed");
   expect(
     await h
       .database()

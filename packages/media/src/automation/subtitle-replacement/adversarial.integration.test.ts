@@ -1,20 +1,15 @@
 import { expect, test } from "vitest";
 import { copyFile, rename, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { replacementHarness } from "./test-fixture.ts";
+import {
+  interruptReplacementBeforeReceipt,
+  replacementHarness,
+} from "./test-fixture.ts";
 
 const harness = replacementHarness();
 
 test("fresh owner can compensate interrupted publication after creator demotion", async () => {
-  const f = await harness.setup();
-  const input = await f.approve();
-  f.context.checkpoint = async (phase) => {
-    if (phase === "subtitle-replacement-before-receipt")
-      throw new Error("Interrupted");
-  };
-  await expect(f.activities().applySubtitleReplacement(input)).rejects.toThrow(
-    "Interrupted",
-  );
+  const f = await interruptReplacementBeforeReceipt(harness);
   await f.db.mediaUser.update({
     where: { id: f.owner.id },
     data: { role: "member" },

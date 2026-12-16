@@ -4,7 +4,7 @@ import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import type { MovieChoiceAccess } from "./access.ts";
 import { z } from "zod";
-import { MovieRequestV3Schema } from "#shared/movie-editions/commands.ts";
+import { movieRequestV3 } from "#testing/system/movie-request-v3.ts";
 import { KeepingPolicySchema } from "#shared/household/interests.ts";
 
 /** Explicit new consent at a fixture boundary; never called implicitly by acquisition or recovery. */
@@ -55,39 +55,13 @@ export async function chooseTestMovieEdition(
     input.mediaId,
     subjectUserId,
   );
-  const selected = context.options.find(
-    (option) => option.edition === (input.edition ?? "default"),
-  );
-  if (selected === undefined) throw new Error("Fixture edition option absent");
   const key = crypto.randomUUID();
-  const command = MovieRequestV3Schema.parse({
-    schemaVersion: 3,
-    mediaId: input.mediaId,
-    subjectUserId,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: selected.targetVersion,
-      definition: selected.storedDefinition,
-      request:
-        selected.request === null
-          ? null
-          : {
-              id: selected.request.id,
-              version: selected.request.version,
-              choiceRevision: selected.request.choiceRevision,
-            },
-    },
-    selection: {
-      edition: selected.edition,
-      definitionVersion: selected.definitionVersion,
-      definitionDigest: selected.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
-    options: {
-      subtitleLanguages: input.subtitleLanguages ?? [],
-      keepingPolicy: input.keepingPolicy ?? "temporary",
-    },
-  });
+  const command = movieRequestV3(
+    context,
+    input.edition ?? "default",
+    input.subtitleLanguages ?? [],
+    input.keepingPolicy ?? "temporary",
+  );
   const result = await app.requestMovieEdition(input.actor, key, command);
   return { app, context, result, key, command };
 }

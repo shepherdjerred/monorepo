@@ -3,7 +3,11 @@ import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
-import { plexBindingFixture } from "./test-fixture.ts";
+import {
+  assertUnpublishedMovie,
+  plexBindingFixture,
+  setupPendingPublication,
+} from "./test-fixture.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -72,14 +76,7 @@ test("ordinary publication commits complete serving claims with availability and
 });
 
 test("metadata replacement after discovery leaves physical bytes importing and cannot finalize availability alone", async () => {
-  const db = harness.database();
-  const f = await plexBindingFixture(db, harness.context(), {
-    publicationPending: true,
-  });
-  directories.push(f.files.directory);
-  const before = await db.mediaItem.findUniqueOrThrow({
-    where: { id: f.files.media.id },
-  });
+  const { db, f, before } = await setupPendingPublication(harness, directories);
   f.item.Media[0]?.Part.push({
     id: 601,
     file: f.asset.path,
@@ -90,15 +87,7 @@ test("metadata replacement after discovery leaves physical bytes importing and c
     status: "blocked",
     reason: "unsupported_media_parts",
   });
-  expect(
-    await db.mediaItem.findUniqueOrThrow({ where: { id: f.files.media.id } }),
-  ).toEqual(before);
-  expect(
-    await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-  ).toEqual(f.asset);
-  expect(
-    await db.plexBindingCurrent.count({ where: { mediaId: f.files.media.id } }),
-  ).toBe(0);
+  await assertUnpublishedMovie(db, f, before);
   // A stale pre-binding display bit is not a serving grant.
   await db.mediaItem.update({
     where: { id: f.files.media.id },

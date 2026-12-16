@@ -91,11 +91,18 @@ test("changed raw restoration receipt during scanning cannot be adopted by recap
   ).toEqual({ status: "blocked", reason: "scope_changed" });
   expect(reached).toBe(true);
   expect(
-    await db.mediaItem.findUniqueOrThrow({ where: { id: f.media.id } }),
-  ).toEqual(f.media);
-  expect(
     await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
   ).toEqual(f.asset);
+  await assertRestoreUnchanged(db, f);
+});
+
+async function assertRestoreUnchanged(
+  db: ReturnType<typeof harness.database>,
+  f: ReturnType<typeof current>,
+) {
+  expect(
+    await db.mediaItem.findUniqueOrThrow({ where: { id: f.media.id } }),
+  ).toEqual(f.media);
   expect(
     await db.plexBindingCurrent.findMany({
       where: { mediaId: f.media.id },
@@ -105,7 +112,7 @@ test("changed raw restoration receipt during scanning cannot be adopted by recap
   expect(
     f.bindingPointers.every((pointer) => pointer.evidenceId === null),
   ).toBe(true);
-});
+}
 
 test("an unchanged raw restore receipt and new scan checkpoint cannot hide a changed original target generation", async () => {
   const f = current();
@@ -133,16 +140,5 @@ test("an unchanged raw restore receipt and new scan checkpoint cannot hide a cha
   expect(plexRestoreReceiptHash(operation.result)).toBe(
     plexRestoreReceiptHash(f.operation.result),
   );
-  expect(
-    await db.mediaItem.findUniqueOrThrow({ where: { id: f.media.id } }),
-  ).toEqual(f.media);
-  expect(
-    await db.plexBindingCurrent.findMany({
-      where: { mediaId: f.media.id },
-      orderBy: { edition: "asc" },
-    }),
-  ).toEqual(f.bindingPointers);
-  expect(
-    f.bindingPointers.every((pointer) => pointer.evidenceId === null),
-  ).toBe(true);
+  await assertRestoreUnchanged(db, f);
 });

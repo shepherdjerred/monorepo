@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   lstat,
   readFile,
@@ -8,45 +8,21 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { automationTestHarness } from "#testing/automation.ts";
+import { testCompensationExecution } from "#automation/native-compensation/test-fixture.ts";
 import {
-  nativeCompensationFixture,
-  testCompensationExecution,
-} from "#automation/native-compensation/test-fixture.ts";
+  assertHistoricalTransitionUnchanged,
+  observedCompensationHarness,
+} from "#automation/native-compensation/fixtures/test-harness.ts";
 import { createNativeCompensationFileActivities } from "#automation/native-compensation/activities.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { publicationRecordNamespace } from "#filesystem/publication-proof/records.ts";
-import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
 import { NativePlexProofRefSchema } from "#shared/plex-binding/native.ts";
 import { z } from "zod";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
-let activity: NativeCompensationActivityInput | undefined;
-beforeEach(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  expect(await fixture.observe(activity)).toEqual({
-    status: "ready",
-    reason: null,
-  });
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-  fixture = undefined;
-  activity = undefined;
-});
+const compensation = observedCompensationHarness({ assertObserveReady: true });
 
 function current() {
-  if (fixture === undefined || activity === undefined)
-    throw new Error("Measured compensation fixture missing");
-  const f = fixture;
-  const input = activity;
+  const { f, input, db } = compensation.current();
   const canonical = workerFilePath(f.file.context, f.canonicalPath);
   const directory = path.join(
     f.file.context.roots.movies.control,
@@ -55,7 +31,7 @@ function current() {
       continuationId: input.continuationId,
     }),
   );
-  return { f, input, canonical, directory, db: harness.database() };
+  return { f, input, canonical, directory, db };
 }
 
 async function assertNoExecution() {
@@ -69,16 +45,7 @@ async function assertNoExecution() {
     executionEvidence: null,
     completion: null,
   });
-  expect(
-    await db.mediaPublicationTransition.findUniqueOrThrow({
-      where: { id: f.transition.id },
-    }),
-  ).toEqual(f.beforeRestore.transition);
-  expect(
-    await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: f.interrupted.attempt.id },
-    }),
-  ).toEqual(f.beforeRestore.attempt);
+  await assertHistoricalTransitionUnchanged(db, f);
 }
 
 test("same-byte inode replacement after read-only hashing cannot initialize a namespace or record execution", async () => {

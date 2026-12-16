@@ -1,37 +1,21 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
+import {
+  assertHistoricalTransitionUnchanged,
+  observedCompensationHarness,
+} from "#automation/native-compensation/fixtures/test-harness.ts";
 import { compensationInvocation } from "#automation/native-compensation/execution.ts";
 import { executeNativeCompensation } from "#automation/native-compensation/execute.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { publicationReferences } from "#automation/publication-proof/participants.ts";
 import { inspectPublicationRecords } from "#filesystem/publication-proof/records.ts";
 import { NativeCompensationDescriptorSchema } from "#shared/native-recovery/compensation.ts";
-import type {
-  NativeCompensationActivityInput,
-  NativeCompensationExecutionContext,
-} from "#shared/native-recovery/compensation-runtime.ts";
+import type { NativeCompensationExecutionContext } from "#shared/native-recovery/compensation-runtime.ts";
 import { readCompletedNativeCompensationState } from "#infrastructure/native-compensation/state.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>>;
-let activity: NativeCompensationActivityInput;
-beforeEach(async () => {
-  fixture = await nativeCompensationFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  await fixture.prepare();
-  activity = await fixture.apply();
-  await fixture.observe(activity);
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const { harness, current: currentCompensation } = observedCompensationHarness();
 
 /** A short original SDK clock, born after actual preparation; never refreshed. */
 function originalExecution(): NativeCompensationExecutionContext {
@@ -55,7 +39,7 @@ function originalExecution(): NativeCompensationExecutionContext {
 }
 
 async function installCommitObservation(delay: boolean) {
-  const db = harness.database();
+  const { input: activity, db } = currentCompensation();
   const continuationId = z.uuid().parse(activity.continuationId);
   await db.$executeRawUnsafe(
     'CREATE SEQUENCE "compensation_sdk_commit_visits"',
@@ -132,7 +116,7 @@ async function removeCommitObservation() {
 }
 
 async function assertDurableInverse() {
-  const db = harness.database();
+  const { f: fixture, input: activity, db } = currentCompensation();
   const row =
     await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
       where: { id: activity.continuationId },
@@ -192,7 +176,7 @@ async function assertDurableInverse() {
 test.each([false, true])(
   "actual inverse completion respects original SDK deadline at deferred COMMIT, delay=%s",
   async (delay) => {
-    const db = harness.database();
+    const { f: fixture, input: activity, db } = currentCompensation();
     const before =
       await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
         where: { id: activity.continuationId },
@@ -247,16 +231,7 @@ test.each([false, true])(
         expect(current.verifiedPublication).toBeNull();
         expect(current.fenceRelease).toBeNull();
         expect(completed).toBeNull();
-        expect(
-          await db.acquisitionAttempt.findUniqueOrThrow({
-            where: { id: fixture.interrupted.attempt.id },
-          }),
-        ).toEqual(fixture.beforeRestore.attempt);
-        expect(
-          await db.mediaPublicationTransition.findUniqueOrThrow({
-            where: { id: fixture.transition.id },
-          }),
-        ).toEqual(fixture.beforeRestore.transition);
+        await assertHistoricalTransitionUnchanged(db, fixture);
         expect(
           await db.acquisitionReservation.count({
             where: { attemptId: fixture.interrupted.attempt.id },

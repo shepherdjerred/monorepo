@@ -4,10 +4,9 @@ import { installMovieFixtureCaptions } from "#testing/movie-workflow/upgrade-fix
 import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { createSystemHttpServer } from "#testing/system/http.ts";
-import { SystemHttpBrowser } from "#testing/system/browser.ts";
 import {
-  authenticateMovieHistoryHttp,
   movieHistoryHttpIdentity,
+  openOwnerAndMemberBrowsers,
 } from "#testing/movie-workflow/history/history-http-transport.ts";
 import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import type { WorkflowStart } from "#automation/store.ts";
@@ -78,21 +77,13 @@ export async function createMovieRollbackHttpFixture(
         ),
     });
     await prepareHttp?.(http);
-    const login = async (
-      role: "owner" | "member",
-      browser: SystemHttpBrowser,
-    ) => {
-      const actor = role === "owner" ? owner : member;
-      identity.select(actor);
-      const authenticated = await authenticateMovieHistoryHttp(browser);
-      if (authenticated.id !== actor.id)
-        throw new Error("Actual rollback HTTP PIN selected another person");
-    };
-    const ownerBrowser = new SystemHttpBrowser(http.origin);
-    const memberBrowser = new SystemHttpBrowser(http.origin);
-    await login("owner", ownerBrowser);
-    await login("member", memberBrowser);
-    identity.select(owner);
+    const { login, ownerBrowser, memberBrowser } =
+      await openOwnerAndMemberBrowsers({
+        origin: http.origin,
+        identity,
+        owner,
+        member,
+      });
     return {
       ...f,
       http,

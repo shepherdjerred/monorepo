@@ -1,9 +1,6 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { lstat, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { expect, test } from "vitest";
 import {
   stagedPerEpisodePublicationFixture,
   sealPerEpisodePublicationFixture,
@@ -12,54 +9,31 @@ import {
 import { providedAllowance } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 import { perEpisodeSeedCommand } from "#testing/series-workflow/per-episode/seed-command.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { createSeedingActivities } from "#automation/seeding.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertCurrentShowBindings,
+  assertExhaustedBudgetBlocksSourceRemoval,
+  assertSeedRemovableAndRemoved,
+  assertTransitionImmutableAndRemovalIdempotent,
+  revokeLastLeafAfterBatchZero,
+  seedingWithBudget,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 test("a real six-batch compensation seal permits obsolete source cleanup without changing any original library version or serving binding", async () => {
+  const { original, upgrade } = h.videos();
   await h.context().refreshWriterLease();
   const f = await sealPerEpisodePublicationFixture(
-    await stagedPerEpisodePublicationFixture(
-      h.database(),
-      (directory) => directories.push(directory),
-      { original, upgrade },
-    ),
+    await stagedPerEpisodePublicationFixture(h.database(), h.trackDirectory, {
+      original,
+      upgrade,
+    }),
   );
-  expect(
-    await providedAllowance((budget) =>
-      f.facet.publishSeriesPackMembersV1(
-        { ...f.input, batchIndex: 0 },
-        testPublicationExecution(),
-        budget,
-      ),
-    ),
-  ).toMatchObject({ status: "published" });
-  const last = f.f.ids.at(-1);
-  if (last === undefined)
-    throw new Error("Actual compensation scope lost its last leaf");
-  await f.f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: last, edition: "default" } },
-    data: { monitoring: false, generation: { increment: 1 } },
-  });
+  await revokeLastLeafAfterBatchZero(f);
   expect(
     await providedAllowance((budget) =>
       f.facet.publishSeriesPackMembersV1(
@@ -79,11 +53,7 @@ test("a real six-batch compensation seal permits obsolete source cleanup without
     attempt.torrentId,
     attempt.recoveryEpoch,
   );
-  const seeding = (budget: PublicationAuthorityReadBudget) =>
-    createSeedingActivities({
-      ...f.f.context,
-      movieManagement: { execution: testPlexBindingExecution(), budget },
-    });
+  const seeding = seedingWithBudget(f.f.context);
   f.f.wire.control.allowSourceRemoval = true;
   expect(
     await providedAllowance((budget) =>
@@ -104,28 +74,13 @@ test("a real six-batch compensation seal permits obsolete source cleanup without
     }),
   ).toMatchObject({ state: "obsolete" });
   f.f.wire.control.ratio = 1;
-  const exhausted = new PublicationAuthorityReadBudget();
-  exhausted.consume(99);
-  await expect(
-    seeding(exhausted).removeMediaTorrent(seed),
-  ).rejects.toMatchObject({
-    code: "archive_transition_reconciliation_required",
-  });
-  expect(f.f.wire.removals()).toBe(0);
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).evaluateMediaSeeding(seed),
-    ),
-  ).toEqual({ status: "removable", reason: "obligations_satisfied" });
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seed),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
-  await expect(
-    lstat(path.join(f.f.files.roots.tv.downloads, "media", attempt.id)),
-  ).rejects.toMatchObject({ code: "ENOENT" });
+  await assertExhaustedBudgetBlocksSourceRemoval(seeding, seed, f.f.wire);
+  await assertSeedRemovableAndRemoved(
+    seeding,
+    seed,
+    f.f.wire,
+    path.join(f.f.files.roots.tv.downloads, "media", attempt.id),
+  );
   expect(
     await f.f.db.libraryAsset.count({ where: { torrentId: seed.torrentId } }),
   ).toBe(0);
@@ -145,38 +100,17 @@ test("a real six-batch compensation seal permits obsolete source cleanup without
       checksum,
     );
   }
-  const serving = await readCurrentPlexBindings(
+  await assertCurrentShowBindings(
     f.f.db,
-    f.plan.flatMap((entry) => {
-      const assetId = entry.previousAssetId;
-      return assetId === null
-        ? []
-        : entry.mediaIds.map((mediaId) => ({
-            scope: { mediaId, edition: "default" as const },
-            assetId,
-            access: {
-              serverMachineId: "fixture-server",
-              sectionId: "2",
-              sectionType: "show" as const,
-            },
-          }));
-    }),
+    f.plan,
+    (entry) => entry.previousAssetId,
   );
-  expect(serving).toHaveLength(24);
-  expect(serving.every((read) => read.status === "current")).toBe(true);
-  expect(
-    identityHash(
-      nativeJson(
-        await f.f.db.mediaPublicationTransition.findUniqueOrThrow({
-          where: { attemptId: attempt.id },
-        }),
-      ),
-    ),
-  ).toBe(identityHash(nativeJson(immutable)));
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seed),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
+  await assertTransitionImmutableAndRemovalIdempotent({
+    db: f.f.db,
+    attemptId: attempt.id,
+    immutable,
+    seeding,
+    seed,
+    wire: f.f.wire,
+  });
 }, 60_000);

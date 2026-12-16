@@ -1,31 +1,15 @@
-import { afterAll, expect, test, vi } from "vitest";
-import { rm, readFile, writeFile, rename } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
+import { readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { automationTestHarness } from "#testing/automation.ts";
 import { mediaTestDatabaseUrl } from "#testing/postgres.ts";
+import { expectSigkillCrash } from "#automation/native-archive/cleanup-test-support.ts";
 import { PrismaMediaCommands } from "#infrastructure/commands.ts";
-import { nativeQuarantineFixture } from "./test-fixture.ts";
+import { nativeQuarantineHarness } from "./test-fixture.ts";
 import { prepareNativeQuarantineFiles } from "./files.ts";
 import { applyPreparedQuarantine } from "./apply.ts";
 import { z } from "zod";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
-async function fixture() {
-  const f = await nativeQuarantineFixture(
-    harness.database(),
-    harness.context().cipher,
-  );
-  directories.push(f.file.directory);
-  return f;
-}
+const { fixture } = nativeQuarantineHarness();
 
 test.each(["move-unlinked", "native-quarantine-restored-before-commit"])(
   "SIGKILL at %s retains immutable execution identity and cold recovery commits once",
@@ -49,20 +33,10 @@ test.each(["move-unlinked", "native-quarantine-restored-before-commit"])(
         phase,
       }),
     );
-    const child = spawn(
-      process.execPath,
-      [
-        fileURLToPath(new URL("fixtures/restore-crash.ts", import.meta.url)),
-        config,
-      ],
-      { stdio: ["ignore", "ignore", "pipe"] },
+    await expectSigkillCrash(
+      new URL("fixtures/restore-crash.ts", import.meta.url),
+      config,
     );
-    let diagnostics = "";
-    child.stderr.on("data", (chunk: Buffer) => {
-      diagnostics += chunk.toString();
-    });
-    const [, signal] = await once(child, "exit");
-    expect(signal, diagnostics).toBe("SIGKILL");
     const interrupted =
       await f.db.nativeQuarantineContinuation.findUniqueOrThrow({
         where: { id: continuation.id },

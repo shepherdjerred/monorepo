@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { queryClient, sessionBoundary } from "#client/api.ts";
 import {
   member,
   owner,
   sessionFixture,
+  stubLostFirstWriteFetch,
 } from "#client/session.test-support.tsx";
 import { MovieManualReplacementV2Schema } from "#shared/movie-editions/subtitle-replacement-v2.ts";
 import { ApplySubtitleReplacementSchema } from "#shared/subtitle-replacement.ts";
@@ -52,21 +52,13 @@ it("retries the exact named caption bytes and versions without storing subtitle 
     path: `/media/${mediaId}/movie-editions/directors_cut/subtitle-replacements/candidates`,
     body,
   };
-  const sent: { url: string; key: string | null; body: unknown }[] = [];
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    sent.push({
-      url,
-      key: new Headers(init.headers).get("Idempotency-Key"),
-      body: JSON.parse(z.string().parse(init.body)),
-    });
-    return sent.length === 1
-      ? Promise.reject(new TypeError("Response lost after commit"))
-      : Promise.resolve(
-          Response.json({
-            status: "completed",
-            subtitleId: crypto.randomUUID(),
-          }),
-        );
+  const sent = stubLostFirstWriteFetch({
+    firstError: "Response lost after commit",
+    onRetry: () =>
+      Response.json({
+        status: "completed",
+        subtitleId: crypto.randomUUID(),
+      }),
   });
   await expect(writeMovieCaptionV2(input)).rejects.toThrow(
     "Response lost after commit",
@@ -98,18 +90,10 @@ it("keeps the reviewed apply observation on retry and rejects reuse by another s
       }),
     },
   };
-  const sent: { url: string; key: string | null; body: unknown }[] = [];
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    sent.push({
-      url,
-      key: new Headers(init.headers).get("Idempotency-Key"),
-      body: JSON.parse(z.string().parse(init.body)),
-    });
-    return sent.length === 1
-      ? Promise.reject(new TypeError("Response lost"))
-      : Promise.resolve(
-          Response.json({ status: "queued", subtitleReplacementId: input.id }),
-        );
+  const sent = stubLostFirstWriteFetch({
+    firstError: "Response lost",
+    onRetry: () =>
+      Response.json({ status: "queued", subtitleReplacementId: input.id }),
   });
   await expect(writeSubtitleReplacementCommand(input)).rejects.toThrow(
     "Response lost",

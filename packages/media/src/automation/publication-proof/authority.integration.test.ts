@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { access, rm } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { access } from "node:fs/promises";
 import path from "node:path";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
+import { filePostgresTestHarness } from "#automation/files/fixtures/test-harness.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
@@ -13,20 +13,11 @@ import { publicationInvocation } from "./invocation.ts";
 import { publicationAuthorityDeadline } from "./authority.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 
 async function stagedFixture() {
   const f = await mappedPublicationFixture(cluster.database);
-  directories.push(f.directory);
+  cluster.trackDirectory(f.directory);
   const acquired = await f.acquisition();
   const activities = createMediaFileActivities(f.context);
   expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
@@ -145,7 +136,7 @@ test.each([60_000, 25_000])(
   "real deferred SQL commit accepts the original %sms invocation bound with longer lease/storage authority",
   async (duration) => {
     const f = await mappedPublicationFixture(cluster.database);
-    directories.push(f.directory);
+    cluster.trackDirectory(f.directory);
     const factory = f.context.publicationExecution;
     if (factory === undefined) throw new Error("Publication execution missing");
     const original = factory();

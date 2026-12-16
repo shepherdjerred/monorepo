@@ -2,7 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { plexBindingFixture } from "./test-fixture.ts";
+import {
+  assertUnpublishedMovie,
+  setupPendingPublication,
+} from "./test-fixture.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -17,14 +20,10 @@ afterEach(async () => {
 test.each(["observe", "epoch", "lease"] as const)(
   "ordinary publication refuses refresh after %s changes during the final section lookup",
   async (change) => {
-    const db = harness.database();
-    const f = await plexBindingFixture(db, harness.context(), {
-      publicationPending: true,
-    });
-    directories.push(f.files.directory);
-    const before = await db.mediaItem.findUniqueOrThrow({
-      where: { id: f.files.media.id },
-    });
+    const { db, f, before } = await setupPendingPublication(
+      harness,
+      directories,
+    );
     const attempt = await db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: f.published.attempt.id },
     });
@@ -74,21 +73,11 @@ test.each(["observe", "epoch", "lease"] as const)(
     ).toEqual({ status: "blocked", reason: "ownership_changed" });
     expect(reached).toBe(true);
     expect(f.calls.filter((path) => path.endsWith("/refresh"))).toEqual([]);
-    expect(
-      await db.mediaItem.findUniqueOrThrow({ where: { id: f.files.media.id } }),
-    ).toEqual(before);
-    expect(
-      await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-    ).toEqual(f.asset);
+    await assertUnpublishedMovie(db, f, before);
     expect(
       await db.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       }),
     ).toEqual(attempt);
-    expect(
-      await db.plexBindingCurrent.count({
-        where: { mediaId: f.files.media.id },
-      }),
-    ).toBe(0);
   },
 );

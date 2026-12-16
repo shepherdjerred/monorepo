@@ -1,10 +1,8 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { lstat, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { lstat } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import {
   stagedPerEpisodePublicationFixture,
   commitPerEpisodePublicationFixture,
@@ -13,55 +11,34 @@ import {
   originalAllowance,
   providedAllowance,
 } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { createSeedingActivities } from "#automation/seeding.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
-import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
-import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertCurrentShowBindings,
+  assertExhaustedBudgetBlocksSourceRemoval,
+  assertFailedPlexTriggersRollback,
+  assertSeedRemovableAndRemoved,
+  assertTransitionImmutableAndRemovalIdempotent,
+  seedingWithBudget,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 test("a real twenty-four-file failed-Plex rollback retains both playable seasons while removing only its isolated owned source under the original hundred-row allowance", async () => {
+  const { original, upgrade } = h.videos();
   await h.context().refreshWriterLease();
   const f = await commitPerEpisodePublicationFixture(
-    await stagedPerEpisodePublicationFixture(
-      h.database(),
-      (directory) => directories.push(directory),
-      { original, upgrade },
-    ),
+    await stagedPerEpisodePublicationFixture(h.database(), h.trackDirectory, {
+      original,
+      upgrade,
+    }),
   );
   const immutable = await f.f.db.mediaPublicationTransition.findUniqueOrThrow({
     where: { attemptId: f.input.attemptId },
   });
-  f.f.wire.control.rejectPublishedPlex = true;
   f.f.wire.control.allowSourceRemoval = true;
-  expect(
-    await originalAllowance(() => f.f.publication.publishMediaToPlex(f.input)),
-  ).toMatchObject({ status: "blocked" });
-  expect(
-    await providedAllowance((budget) =>
-      f.facet.rollbackPublishedSeriesPackV1(
-        f.input,
-        testPublicationExecution(),
-        budget,
-      ),
-    ),
-  ).toEqual({ status: "rolled_back" });
+  await assertFailedPlexTriggersRollback(f);
   const attempt = await f.f.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: f.input.attemptId },
   });
@@ -89,11 +66,7 @@ test("a real twenty-four-file failed-Plex rollback retains both playable seasons
   });
   expect(seedInput).toEqual({ operationId: seedOperation.id, torrentId });
   expect(seedEnvelope.recoveryEpoch).toBe(attempt.recoveryEpoch);
-  const seeding = (budget: PublicationAuthorityReadBudget) =>
-    createSeedingActivities({
-      ...f.f.context,
-      movieManagement: { budget, execution: testPlexBindingExecution() },
-    });
+  const seeding = seedingWithBudget(f.f.context);
   // A database rollback is insufficient until the actual Network rebind has settled.
   expect(
     await providedAllowance((budget) =>
@@ -106,14 +79,7 @@ test("a real twenty-four-file failed-Plex rollback retains both playable seasons
       f.f.publication.publishRolledBackMedia(f.input),
     ),
   ).toEqual({ status: "available", reason: null });
-  const exhausted = new PublicationAuthorityReadBudget();
-  exhausted.consume(99);
-  await expect(
-    seeding(exhausted).removeMediaTorrent(seedInput),
-  ).rejects.toMatchObject({
-    code: "archive_transition_reconciliation_required",
-  });
-  expect(f.f.wire.removals()).toBe(0);
+  await assertExhaustedBudgetBlocksSourceRemoval(seeding, seedInput, f.f.wire);
   const isolated = path.join(f.f.files.roots.tv.downloads, "media", attempt.id);
   const sourceDirectory = await lstat(isolated);
   expect(sourceDirectory.isDirectory()).toBe(true);
@@ -126,18 +92,7 @@ test("a real twenty-four-file failed-Plex rollback retains both playable seasons
   // Only the external qBit wire advances a real observation. Original receipt,
   // policy, SQL/SDK clocks and the actual evaluator remain unchanged.
   f.f.wire.control.ratio = 1;
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).evaluateMediaSeeding(seedInput),
-    ),
-  ).toEqual({ status: "removable", reason: "obligations_satisfied" });
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seedInput),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
-  await expect(lstat(isolated)).rejects.toMatchObject({ code: "ENOENT" });
+  await assertSeedRemovableAndRemoved(seeding, seedInput, f.f.wire, isolated);
   const restored = await f.f.db.libraryAsset.findMany({
     where: { id: { in: f.f.originalAssetIds } },
   });
@@ -154,36 +109,17 @@ test("a real twenty-four-file failed-Plex rollback retains both playable seasons
       expected,
     );
   }
-  const inputs = f.plan.flatMap((entry) => {
-    const assetId = entry.previousAssetId;
-    return assetId === null
-      ? []
-      : entry.mediaIds.map((mediaId) => ({
-          scope: { mediaId, edition: "default" as const },
-          assetId,
-          access: {
-            serverMachineId: "fixture-server",
-            sectionId: "2",
-            sectionType: "show" as const,
-          },
-        }));
+  await assertCurrentShowBindings(
+    f.f.db,
+    f.plan,
+    (entry) => entry.previousAssetId,
+  );
+  await assertTransitionImmutableAndRemovalIdempotent({
+    db: f.f.db,
+    attemptId: attempt.id,
+    immutable,
+    seeding,
+    seed: seedInput,
+    wire: f.f.wire,
   });
-  const current = await readCurrentPlexBindings(f.f.db, inputs);
-  expect(current).toHaveLength(24);
-  expect(current.every((read) => read.status === "current")).toBe(true);
-  expect(
-    identityHash(
-      nativeJson(
-        await f.f.db.mediaPublicationTransition.findUniqueOrThrow({
-          where: { attemptId: attempt.id },
-        }),
-      ),
-    ),
-  ).toBe(identityHash(nativeJson(immutable)));
-  expect(
-    await providedAllowance((budget) =>
-      seeding(budget).removeMediaTorrent(seedInput),
-    ),
-  ).toEqual({ status: "removed", reason: null });
-  expect(f.f.wire.removals()).toBe(1);
 }, 60_000);

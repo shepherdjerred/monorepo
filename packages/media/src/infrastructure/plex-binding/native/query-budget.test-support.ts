@@ -1,6 +1,137 @@
-import { vi } from "vitest";
+import { afterAll, beforeAll, expect, vi } from "vitest";
+import { rm } from "node:fs/promises";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
+import type { Database } from "#infrastructure/database.ts";
+import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
+import {
+  NativePlexObservationSchema,
+  type NativePlexObservation,
+} from "#shared/plex-binding/native.ts";
+import { automationTestHarness } from "#testing/automation.ts";
+import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
+import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { readNativePlexCanonicalTargets } from "#infrastructure/plex-binding/canonical.ts";
+import { loadNativePlexReviewParent } from "./native-parent.ts";
+import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
+import {
+  assertNativeCompensationCatalog,
+  nativeCompensationCatalogExpected,
+} from "./native-catalog.ts";
+
+export function derivePhaseProofFreshness(
+  observed: { wall: number; monotonic: number },
+  initial: PlexBindingFreshness,
+  proof: { ref: unknown; expiresAtMs: number },
+) {
+  return plexBindingFreshness({
+    observed,
+    expiresAtMs: proof.expiresAtMs,
+    guards: [initial],
+  });
+}
+
+export function nativeCatalogObservationHarness(options: {
+  fileFactory: (
+    db: Database,
+  ) => NonNullable<
+    NonNullable<Parameters<typeof nativeCompensationFixture>[2]>["fileFactory"]
+  >;
+  section: { sectionId: string; sectionType: "movie" | "show" };
+  buildItems: (
+    entry: ReturnType<typeof nativeCompensationCatalogExpected>[number],
+  ) => unknown[];
+}) {
+  const harness = automationTestHarness();
+  let directory: string | undefined;
+  let rawScope: unknown;
+  let observation: NativePlexObservation | undefined;
+  beforeAll(async () => {
+    const db = harness.database();
+    const fixture = await nativeCompensationFixture(
+      db,
+      harness.context().cipher,
+      { fileFactory: options.fileFactory(db) },
+    );
+    directory = fixture.file.directory;
+    const parent = await loadNativePlexReviewParent(db, fixture.input);
+    rawScope = parent.rawScope;
+    const targets = await readNativePlexCanonicalTargets(
+      db,
+      parent.parent.scope,
+    );
+    const entries = nativeCompensationCatalogExpected({
+      rawScope,
+      scopeHash: parent.proofParent.scopeHash,
+      canonicalTargets: targets,
+      access: [{ serverMachineId: "server", ...options.section }],
+    });
+    const start = Date.now();
+    observation = NativePlexObservationSchema.parse({
+      purpose: "native_review",
+      parent: parent.proofParent,
+      present: [],
+      absent: [],
+      compensationCatalog: entries.map((entry) => ({
+        ...entry,
+        items: options.buildItems(entry),
+      })),
+      verification: {
+        startedAt: new Date(start).toISOString(),
+        completedAt: new Date(start + 1).toISOString(),
+        expiresAt: new Date(start + 60_000).toISOString(),
+        sections: [options.section],
+        passes: [
+          {
+            itemCount: targets.length,
+            inventoryHash: identityHash(entries),
+            selectedHash: identityHash(targets),
+          },
+          {
+            itemCount: targets.length,
+            inventoryHash: identityHash(entries),
+            selectedHash: identityHash(targets),
+          },
+        ],
+      },
+    });
+  });
+  afterAll(async () => {
+    if (directory !== undefined)
+      await rm(directory, { recursive: true, force: true });
+  });
+  const getObservation = () => {
+    if (observation === undefined)
+      throw new Error("Native catalog observation not initialized");
+    return observation;
+  };
+  return {
+    rawScope: () => rawScope,
+    observation: getObservation,
+    assertProof: (value: NativePlexObservation) => {
+      assertNativeCompensationCatalog({
+        rawScope,
+        scopeHash: getObservation().parent.scopeHash,
+        observation: value,
+      });
+    },
+  };
+}
+
+export async function assertStaleObservationAndExpiry(
+  freshness: PlexBindingFreshness,
+  loadPhase: () => Promise<unknown>,
+) {
+  await expect(loadPhase()).rejects.toMatchObject({ reason: "scope_changed" });
+  const clock = vi.spyOn(Date, "now").mockReturnValue(freshness.expiresAtMs);
+  try {
+    await expect(loadPhase()).rejects.toMatchObject({
+      reason: "verification_expired",
+    });
+  } finally {
+    clock.mockRestore();
+  }
+}
 
 // This is an independent model-relation inventory, not the production charge
 // constants. JSON columns deliberately never appear here. A new include fails.

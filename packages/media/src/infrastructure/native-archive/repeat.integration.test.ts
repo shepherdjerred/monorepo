@@ -1,24 +1,19 @@
 import { afterAll, expect, test } from "vitest";
-import { rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
-import {
-  archiveReviewObserver,
-  observeArchiveCleanup,
-} from "#automation/native-archive/fixtures/observe.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
+import { observeArchiveCleanup } from "#automation/native-archive/fixtures/observe.ts";
 import {
   CleanupNativeArchiveInputSchema,
   NativeArchiveScopeSchema,
 } from "#shared/native-recovery/archive.ts";
 import { prepareNativeArchiveFiles } from "#automation/native-archive/files.ts";
-import { finishArchivePreparation } from "#automation/native-archive/plan.ts";
 import { applyPreparedNativeArchive } from "#automation/native-archive/apply.ts";
 import { queueNativeArchiveCleanup } from "./continuation.ts";
+import { observeAndFinishArchivePlan } from "./publication-transition.test-support.ts";
+import { prepareRestoredExclusionEpoch } from "#infrastructure/native-compensation/caption.test-support.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -77,32 +72,9 @@ test("second restored backup proves purged B before rebaselining A→B→current
   const historical = await db.upgradeCleanup.findMany({
     orderBy: { id: "asc" },
   });
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
+  const { restore, runtime } = await prepareRestoredExclusionEpoch(db, f, {
     expectedEpoch: 1,
     reason: "Second archive backup restore",
-  });
-  const proofs = await grantTestExclusionProofs(db, f.prior.actor.id);
-  for (const proof of proofs) {
-    const roots =
-      f.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
   });
   const command = await f.service.prepare(f.prior.actor, crypto.randomUUID(), {
     restoreOperationId: restore.id,
@@ -111,21 +83,11 @@ test("second restored backup proves purged B before rebaselining A→B→current
     activation: "activate",
     cleanupIds: [f.first.id],
   });
-  const planId = z.uuid().parse(command.nativeRecoveryId);
-  const prepareInput = {
-    planId,
-    operationId: z.uuid().parse(command.operationId),
-  };
-  const observe = archiveReviewObserver(f.observerContext);
-  await observe(prepareInput);
-  await finishArchivePreparation(
-    f.context,
-    prepareInput,
-    await prepareNativeArchiveFiles(f.context, prepareInput),
+  const { planId, observe, plan } = await observeAndFinishArchivePlan(
+    db,
+    f,
+    command,
   );
-  const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
-    where: { id: planId },
-  });
   const scope = NativeArchiveScopeSchema.parse(plan.scope);
   expect(scope.files.map((file) => file.assetId)).not.toContain(absent.id);
   expect(scope.terminalDependencies).toHaveLength(1);

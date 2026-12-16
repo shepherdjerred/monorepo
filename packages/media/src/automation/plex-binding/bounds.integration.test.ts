@@ -1,6 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { rm } from "node:fs/promises";
-import { automationTestHarness } from "#testing/automation.ts";
+import { expect, test } from "vitest";
 import { serializable } from "#automation/store.ts";
 import { seasonPublicationFixture } from "#automation/publication-proof/season-fixture.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
@@ -14,24 +12,19 @@ import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts"
 import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
 import { ReverifyPlexBindingInputSchema } from "#shared/plex-binding/activities.ts";
 import { createPlexBindingActivities } from "./activities.ts";
-import { bindingTestExecution } from "./test-fixture.ts";
+import {
+  bindingTestExecution,
+  preparedDirectoryHarness,
+} from "./test-fixture.ts";
 import { tvBindingContext } from "./tv.test-fixture.ts";
 
-const harness = automationTestHarness();
-let directory: string | undefined;
-let prepared: Awaited<ReturnType<typeof prepare>>;
-beforeAll(async () => {
-  prepared = await prepare();
-}, 180_000);
-afterAll(async () => {
-  if (directory !== undefined)
-    await rm(directory, { recursive: true, force: true });
-});
+const { harness, prepared } = preparedDirectoryHarness(prepare, 180_000);
 
-async function prepare() {
-  const db = harness.database();
+async function prepare(
+  testHarness: ReturnType<typeof preparedDirectoryHarness>["harness"],
+) {
+  const db = testHarness.database();
   const file = await seasonPublicationFixture(db, 100);
-  directory = file.directory;
   // Independent real acquisitions keep producer work scoped; the one cold
   // consumer below must still discover and bind the complete 100-asset union.
   const attemptIds: string[] = [];
@@ -97,7 +90,7 @@ async function prepare() {
 
 test("one actual cold consumer binds all100 independently produced TV files with no native25 truncation", async () => {
   const db = harness.database();
-  const { file, attempts, plan, tv, input } = prepared;
+  const { file, attempts, plan, tv, input } = prepared();
   expect(input.assetIds).toHaveLength(100);
   expect(
     await createPlexBindingActivities(tv.context).reverify(

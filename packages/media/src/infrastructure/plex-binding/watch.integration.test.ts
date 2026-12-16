@@ -90,18 +90,10 @@ async function observe(
   });
 }
 
-test("bound watch preserves full BigInt revision and unknown deletes both stored projections", async () => {
-  const f = await fixture();
-  await observe(f, false, 9_007_199_254_740_993n);
-  const result = await f.db.$transaction((tx) => readCurrentBoundWatch(tx, f));
-  expect(result).toMatchObject({
-    status: "known",
-    projection: { watched: false, watchBatchRevision: "9007199254740993" },
-  });
+async function expectUnknownClearsStoredWatch(
+  f: Awaited<ReturnType<typeof fixture>>,
+) {
   await observe(f, null);
-  expect(await f.db.$transaction((tx) => readCurrentBoundWatch(tx, f))).toEqual(
-    { status: "unknown", reason: "missing" },
-  );
   expect(
     await f.db.watchState.count({ where: { userId: f.userId, ...f.scope } }),
   ).toBe(0);
@@ -110,6 +102,20 @@ test("bound watch preserves full BigInt revision and unknown deletes both stored
       where: { userId: f.userId, ...f.scope },
     }),
   ).toBe(0);
+}
+
+test("bound watch preserves full BigInt revision and unknown deletes both stored projections", async () => {
+  const f = await fixture();
+  await observe(f, false, 9_007_199_254_740_993n);
+  const result = await f.db.$transaction((tx) => readCurrentBoundWatch(tx, f));
+  expect(result).toMatchObject({
+    status: "known",
+    projection: { watched: false, watchBatchRevision: "9007199254740993" },
+  });
+  await expectUnknownClearsStoredWatch(f);
+  expect(await f.db.$transaction((tx) => readCurrentBoundWatch(tx, f))).toEqual(
+    { status: "unknown", reason: "missing" },
+  );
 });
 
 test("legacy watch row or later literal value drift cannot provide current bound knowledge", async () => {
@@ -157,15 +163,7 @@ test("same literal watch row loses authority when its physical asset version cha
   await expect(observe(f, false)).rejects.toMatchObject({
     reason: "ownership_changed",
   });
-  await observe(f, null);
-  expect(
-    await f.db.watchState.count({ where: { userId: f.userId, ...f.scope } }),
-  ).toBe(0);
-  expect(
-    await f.db.plexWatchProjection.count({
-      where: { userId: f.userId, ...f.scope },
-    }),
-  ).toBe(0);
+  await expectUnknownClearsStoredWatch(f);
 });
 
 test("unknown from the current batch clears retained WatchState after real association replacement", async () => {
@@ -209,15 +207,7 @@ test("unknown from the current batch clears retained WatchState after real assoc
       where: { userId: f.userId, ...f.scope },
     }),
   ).toBe(0);
-  await observe(f, null);
-  expect(
-    await f.db.watchState.count({ where: { userId: f.userId, ...f.scope } }),
-  ).toBe(0);
-  expect(
-    await f.db.plexWatchProjection.count({
-      where: { userId: f.userId, ...f.scope },
-    }),
-  ).toBe(0);
+  await expectUnknownClearsStoredWatch(f);
 });
 
 test("stale unknown token cannot clear a newer settled watch winner", async () => {

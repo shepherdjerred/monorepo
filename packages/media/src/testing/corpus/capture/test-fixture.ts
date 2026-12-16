@@ -1,7 +1,27 @@
-import { expect, vi } from "vitest";
+import { afterEach, expect, vi } from "vitest";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { FetchTransport } from "#integrations/http.ts";
 import snapshot from "#migration/fixtures/resolved-profiles.json";
 import type { InventorySource } from "#migration/source-inventory.ts";
+
+export function captureTempDirHarness(prefix: string) {
+  const directories: string[] = [];
+  afterEach(async () => {
+    for (const directory of directories.splice(0))
+      await rm(directory, { recursive: true, force: true });
+  });
+  return async () => {
+    const parent = await realpath(await mkdtemp(path.join(tmpdir(), prefix)));
+    directories.push(parent);
+    return {
+      parent,
+      directory: path.join(parent, "capture"),
+      worktree: process.cwd(),
+    };
+  };
+}
 
 /** Fictional installed wire resources; only the independently captured profile snapshot is real. */
 export function installedCaptureFixture() {

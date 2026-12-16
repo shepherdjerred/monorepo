@@ -1,12 +1,10 @@
 import { afterEach, beforeAll, expect, test } from "vitest";
-import { z } from "zod";
 import {
   createMovieRollbackFixture,
   movieRollbackEditions,
   movieRollbackVideos,
 } from "#testing/movie-workflow/rollback/rollback-fixture.ts";
-import { installMovieFixtureCaptions } from "#testing/movie-workflow/upgrade-fixture.ts";
-import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
+import { prepareManualRollbackOwner } from "#testing/movie-workflow/rollback/manual-rollback-fixture.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { PrismaMovieRollbackCommandsV1 } from "./manual-command.ts";
@@ -34,23 +32,8 @@ test.each(movieRollbackEditions)(
       f.input,
       testPlexBindingExecution(),
     );
-    const successorId = f.plan.entries[0].assetId;
-    await installMovieFixtureCaptions(f.db, successorId, f.movie, f.fileMovie);
-    const owners = await f.db.mediaUser.findMany({
-      where: { role: "owner" },
-      take: 2,
-    });
-    const existing = owners[0];
-    if (existing === undefined || owners.length !== 1)
-      throw new Error("Actual fixture requires its one existing owner");
-    const owner = await authenticateMovieFixtureOwner(f.context, existing);
-    expect(owner.id).not.toBe(f.network.actor.id);
-    const sections = await f.context.permittedSections();
-    const settings = {
-      keepDays: 30,
-      serverMachineId: z.string().min(1).parse(f.context.serverMachineId),
-      movieSectionId: sections.movie,
-    };
+    const { successorId, owner, settings } =
+      await prepareManualRollbackOwner(f);
     const service = new PrismaMovieRollbackCommandsV1(f.db, settings);
     const reviewed = await service.context(owner, f.scope, f.input.attemptId);
     const before = await f.state();

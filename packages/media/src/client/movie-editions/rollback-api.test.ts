@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { queryClient, sessionBoundary } from "#client/api.ts";
 import {
   owner,
   member,
   sessionFixture,
+  stubLostFirstWriteFetch,
 } from "#client/session.test-support.tsx";
 import { MovieRollbackViewV1Schema } from "#shared/movie-editions/rollback/view.ts";
 import {
@@ -212,18 +212,10 @@ it.each(["request", "retry"] as const)(
       review,
       confirmation(),
     );
-    const sent: { url: string; key: string | null; body: unknown }[] = [];
-    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-      if (init.method === undefined)
-        return Promise.resolve(Response.json(review));
-      sent.push({
-        url,
-        key: new Headers(init.headers).get("Idempotency-Key"),
-        body: JSON.parse(z.string().parse(init.body)),
-      });
-      return sent.length === 1
-        ? Promise.reject(new TypeError("Response lost after commit"))
-        : Promise.resolve(Response.json(accepted(original)));
+    const sent = stubLostFirstWriteFetch({
+      firstError: "Response lost after commit",
+      onRead: () => Response.json(review),
+      onRetry: () => Response.json(accepted(original)),
     });
     await expect(writeMovieRollbackV1(original)).rejects.toThrow(
       "Response lost after commit",

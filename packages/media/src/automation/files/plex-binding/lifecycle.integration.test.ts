@@ -1,12 +1,11 @@
 import { afterAll, expect, test } from "vitest";
 import { access, readFile, rm } from "node:fs/promises";
 import nodePath from "node:path";
-import { defaultScope } from "#shared/editions/scope.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { boundRetentionFixture } from "#automation/retention/lifecycle.test-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
-import { elapsedQuarantineClient } from "./elapsed-quarantine.test-support.ts";
+import { createRestoreOperation } from "#automation/files/fixtures/test-harness.ts";
+import { quarantineWithElapsedTimestamp } from "./elapsed-quarantine.test-support.ts";
 import { z } from "zod";
 
 const harness = automationTestHarness();
@@ -37,20 +36,14 @@ test("restore recovers a quarantine filesystem effect whose database commit was 
   await expect(
     activities.quarantineMediaFiles(retention.input),
   ).rejects.toThrow("quarantine interrupted");
-  const intent = await harness.database().mediaIntent.update({
-    where: targetWhere(defaultScope(f.media.id)),
-    data: { generation: { increment: 1 } },
-  });
   await harness.database().retentionDecision.update({
     where: { id: retention.decision.id },
     data: { state: "cancelled" },
   });
-  const operation = await harness.database().operation.create({
-    data: {
-      kind: "restore_media",
-      payload: { mediaId: f.media.id, generation: intent.generation },
-    },
-  });
+  const { operation } = await createRestoreOperation(
+    harness.database(),
+    f.media.id,
+  );
   f.context.checkpoint = () => Promise.resolve();
   expect(
     await activities.restoreMediaFiles({
@@ -78,28 +71,18 @@ test("quarantine and restore preserve exact content and invalidated deletion sta
   await expect(
     access(nodePath.join(f.roots.library, original.entry.libraryPath)),
   ).rejects.toThrow();
-  const intent = await harness.database().mediaIntent.update({
-    where: targetWhere(defaultScope(f.media.id)),
-    data: { generation: { increment: 1 } },
-  });
-  const operation = await harness.database().operation.create({
-    data: {
-      kind: "restore_media",
-      payload: { mediaId: f.media.id, generation: intent.generation },
-    },
-  });
-  expect(
-    await activities.restoreMediaFiles({
-      mediaId: f.media.id,
-      operationId: operation.id,
-    }),
-  ).toEqual({ status: "restored" });
-  expect(
-    await activities.restoreMediaFiles({
-      mediaId: f.media.id,
-      operationId: operation.id,
-    }),
-  ).toEqual({ status: "restored" });
+  const { operation } = await createRestoreOperation(
+    harness.database(),
+    f.media.id,
+  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect(
+      await activities.restoreMediaFiles({
+        mediaId: f.media.id,
+        operationId: operation.id,
+      }),
+    ).toEqual({ status: "restored" });
+  }
   expect(
     await readFile(
       nodePath.join(f.roots.library, original.entry.libraryPath),
@@ -138,17 +121,11 @@ test("the same retention operation quarantines then purges only after seven days
   const bound = await fixture();
   const f = bound.files;
   const db = harness.database();
-  const timing = await elapsedQuarantineClient(db, {
-    ...bound.retention.input,
-    mediaIds: [f.media.id],
-  });
-  f.context.db = timing.db;
-  try {
-    expect(await bound.quarantine()).toEqual({ status: "quarantined" });
-  } finally {
-    f.context.db = db;
-  }
-  const birth = await timing.assertCommitted();
+  const { timing, result, birth } = await quarantineWithElapsedTimestamp(
+    db,
+    bound,
+  );
+  expect(result).toEqual({ status: "quarantined" });
   await bound.observe(true);
   expect(await bound.refresh()).toMatchObject({ status: "purge" });
   const input = bound.retention.input;

@@ -1,35 +1,25 @@
-import { afterEach, expect, test } from "vitest";
-import { mkdtemp, realpath, readFile, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, test } from "vitest";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { installedCaptureFixture } from "./test-fixture.ts";
+import {
+  captureTempDirHarness,
+  installedCaptureFixture,
+} from "./test-fixture.ts";
 import { capturePrivateInstalledCorpus } from "./run.ts";
 import {
   InstalledCaptureSchema,
   PrivateCaptureManifestSchema,
 } from "./contract.ts";
 
-const directories: string[] = [];
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const makeTempDir = captureTempDirHarness("media-capture-privacy-");
 async function fixture() {
-  const parent = await realpath(
-    await mkdtemp(path.join(tmpdir(), "media-capture-privacy-")),
-  );
-  directories.push(parent);
+  const { directory, worktree } = await makeTempDir();
   const wire = installedCaptureFixture();
   const episode = wire.episodes[0];
   if (episode === undefined) throw new Error("Synthetic episode missing");
-  return {
-    ...wire,
-    episode,
-    directory: path.join(parent, "capture"),
-    worktree: process.cwd(),
-  };
+  return { ...wire, episode, directory, worktree };
 }
 test.each([
   { title: "Password: Swordfish", reason: "credential_pattern" },

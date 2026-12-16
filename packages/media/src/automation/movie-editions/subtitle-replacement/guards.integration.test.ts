@@ -1,36 +1,31 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { access, readFile, readdir } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import path from "node:path";
-import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
 import { createMovieSubtitleReplacementFileFacet } from "./facet.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
+import {
+  assertReplacementAssetStateUnchanged,
+  openApprovedReplacementFixture,
+} from "./test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 
 test.each(["scope", "choice", "sdk"] as const)(
   "a changed actual %s cannot publish a named movie replacement or change its source receipts",
   async (change) => {
-    const f = await createMovieReplacementFixture("directors_cut", bytes);
-    closers.push(f.close);
-    const input = await f.approve();
-    const row = await f.row();
-    const paths = replacementPaths(f.source.files.context, row);
-    const old = await readFile(paths.target);
+    const bytes = videoHooks.bytes();
+    const { f, input, row, paths, old } = await openApprovedReplacementFixture(
+      "directors_cut",
+      bytes,
+      videoHooks.trackCloser,
+    );
     const captions = await f.db.subtitleAsset.findMany({
       where: { assetId: f.asset.id },
       orderBy: { id: "asc" },
@@ -107,15 +102,7 @@ test.each(["scope", "choice", "sdk"] as const)(
       size: bytes.byteLength,
       checksum: hash(bytes),
     });
-    expect(
-      await f.db.subtitleAsset.findMany({
-        where: { assetId: f.asset.id },
-        orderBy: { id: "asc" },
-      }),
-    ).toEqual(captions);
-    expect(
-      await f.db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-    ).toEqual(f.asset);
+    await assertReplacementAssetStateUnchanged(f, captions);
     expect(
       await f.db.mediaPublicationTransition.findMany({
         orderBy: { id: "asc" },

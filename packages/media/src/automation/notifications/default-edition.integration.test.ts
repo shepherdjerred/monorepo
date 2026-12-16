@@ -20,11 +20,10 @@ afterAll(async () => {
     await rm(directory, { recursive: true, force: true });
 });
 
-async function publishedSetup() {
-  const db = h.database();
-  const produced = await verifiedPublicationFixture(db, h.context());
-  directories.push(produced.files.directory);
-  const f = produced.files;
+async function setupEditionRequesters(
+  db: ReturnType<typeof h.database>,
+  f: { media: { id: string }; user: { id: string } },
+) {
   const namedUser = await db.mediaUser.create({
     data: {
       plexAccountId: crypto.randomUUID(),
@@ -55,6 +54,15 @@ async function publishedSetup() {
       notificationPreference: { create: { emailEnabled: true } },
     },
   });
+  return namedUser;
+}
+
+async function publishedSetup() {
+  const db = h.database();
+  const produced = await verifiedPublicationFixture(db, h.context());
+  directories.push(produced.files.directory);
+  const f = produced.files;
+  const namedUser = await setupEditionRequesters(db, f);
   const input = {
     ...produced.published.input,
     mediaId: f.media.id,
@@ -74,36 +82,7 @@ async function publishedSetup() {
 async function setup() {
   const f = await h.fixture();
   const db = h.database();
-  const namedUser = await db.mediaUser.create({
-    data: {
-      plexAccountId: crypto.randomUUID(),
-      displayName: "Named requester",
-      email: "named@example.com",
-      emailVerifiedAt: new Date(),
-      notificationPreference: { create: { emailEnabled: true } },
-    },
-  });
-  await grantTestRequesterAccess(db, namedUser.id, "fixture-server");
-  await chooseTestMovieEdition(db, {
-    actor: { ...namedUser, role: "member" },
-    mediaId: f.media.id,
-    edition: "extended_cut",
-    access: { serverMachineId: "fixture-server", movieSectionId: "1" },
-  });
-  await db.mediaIntent.update({
-    where: {
-      mediaId_edition: { mediaId: f.media.id, edition: "extended_cut" },
-    },
-    data: { generation: 77 },
-  });
-  await db.mediaUser.update({
-    where: { id: f.user.id },
-    data: {
-      email: "default@example.com",
-      emailVerifiedAt: new Date(),
-      notificationPreference: { create: { emailEnabled: true } },
-    },
-  });
+  const namedUser = await setupEditionRequesters(db, f);
   await db.mediaItem.update({
     where: { id: f.media.id },
     data: {

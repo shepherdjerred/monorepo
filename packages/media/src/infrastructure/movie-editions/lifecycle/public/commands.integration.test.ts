@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { grantTestLease } from "#testing/authority.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
+import { createTestMovieQualityProfile } from "#testing/movie-workflow/fixture.ts";
 import { commandFixture } from "#infrastructure/editions/command-test-support.ts";
 import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
@@ -26,32 +27,15 @@ beforeAll(async () => {
     where: { id: "singleton" },
     data: { mode: "active", ownershipConfirmed: true },
   });
-  const rules = {
-    qualities: ["WEB-1080p", "WEB-2160p"],
-    rejectedCodecs: [],
-    requiredAudioLanguages: ["en"],
-    minimumBytes: 1,
-    maximumBytes: 10_000_000,
-    minimumScore: 0,
-    tagScores: {},
-    cutoffQuality: "WEB-2160p",
-    cutoffScore: 0,
-  };
-  const profile = await db.qualityProfile.create({
-    data: {
-      name: "Actual public activation profile",
-      rules,
-      versions: { create: { version: 0, rules } },
-    },
-  });
+  const profile = await createTestMovieQualityProfile(
+    db,
+    "Actual public activation profile",
+  );
   movieDefaultId = profile.id;
-  const assigned = await db.qualityProfile.create({
-    data: {
-      name: "Assigned film activation profile",
-      rules,
-      versions: { create: { version: 0, rules } },
-    },
-  });
+  const assigned = await createTestMovieQualityProfile(
+    db,
+    "Assigned film activation profile",
+  );
   filmProfileId = assigned.id;
   await db.qualityProfileDefault.create({
     data: { kind: "movie", profileId: profile.id },

@@ -1,32 +1,20 @@
 import { createHash } from "node:crypto";
-import { readFile, rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { createMultiSeasonSeriesFixture } from "#testing/series-workflow/multi-season-fixture.ts";
 import { createSeriesPackPublicationFileFacet } from "#automation/files/series-pack/publication-facet.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 async function stagedPack() {
   const f = await createMultiSeasonSeriesFixture(
     h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
+    h.trackDirectory,
+    h.videos(),
   );
   const selected = await f.acquired.reconcileMediaIntent(f.input);
   expect(selected.status, JSON.stringify(selected)).toBe("acquire");
@@ -51,6 +39,7 @@ async function stagedPack() {
 async function originalBytesUnchanged(
   f: Awaited<ReturnType<typeof createMultiSeasonSeriesFixture>>,
 ) {
+  const { original } = h.videos();
   const expected = createHash("sha256").update(original).digest("hex");
   for (const target of [f.target, f.secondTarget]) {
     const actual = await readFile(target);

@@ -1,8 +1,6 @@
-import { rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { managedSeriesTestHarness } from "./test-support.ts";
 import { createManagedSeriesFixture } from "#testing/series-workflow/fixture.ts";
 import { extendManagedSeriesBatch } from "#testing/series-workflow/cross-batch-fixture.ts";
 import { ManagedSeriesAcquisitionIdentitySchema } from "#shared/acquisition/library-management.ts";
@@ -14,23 +12,13 @@ import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 async function fixture() {
+  const { original, upgrade } = h.videos();
   const first = await createManagedSeriesFixture(
     h.database(),
-    (directory) => directories.push(directory),
+    h.trackDirectory,
     { original, upgrade },
   );
   const second = await extendManagedSeriesBatch(first, upgrade);
@@ -193,9 +181,10 @@ test("expiry between actual approvals retains the original SDK guard and shared 
 }, 60_000);
 
 test("separately approved episode profiles cannot combine into one pack policy", async () => {
+  const { original, upgrade } = h.videos();
   const first = await createManagedSeriesFixture(
     h.database(),
-    (directory) => directories.push(directory),
+    h.trackDirectory,
     { original, upgrade },
   );
   const current = await first.db.qualityProfile.findUniqueOrThrow({

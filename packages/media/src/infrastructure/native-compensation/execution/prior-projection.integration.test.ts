@@ -1,11 +1,9 @@
-import { rm, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { rm } from "node:fs/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { grantTestExclusionProofs } from "#testing/exclusion.ts";
 import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
-import { prepareMediaRestore } from "#infrastructure/recovery.ts";
+import { prepareRestoredExclusionEpoch } from "#infrastructure/native-compensation/caption.test-support.ts";
 import { NativeCompensationScopeSchema } from "#shared/native-recovery/compensation.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { proofQueryAudit } from "#infrastructure/plex-binding/native/query-budget.test-support.ts";
@@ -24,35 +22,14 @@ beforeAll(async () => {
   fixture = await nativeCompensationFixture(db, harness.context().cipher);
   await fixture.prepare();
   const previous = await fixture.apply();
-  const recoveryId = crypto.randomUUID();
-  await prepareMediaRestore(db, {
-    recoveryId,
-    expectedEpoch: previous.recoveryEpoch,
-    reason: "Actual prior compensation projection restore",
-  });
-  for (const proof of await grantTestExclusionProofs(
+  const { restore, runtime } = await prepareRestoredExclusionEpoch(
     db,
-    fixture.prior.actor.id,
-  )) {
-    const roots =
-      fixture.context.files.roots[
-        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
-      ];
-    await writeFile(
-      path.join(roots.library, ".plexignore"),
-      proof.rootMarkerAfter,
-    );
-    await writeFile(
-      path.join(roots.control, ".plexignore"),
-      proof.controlMarkerAfter,
-    );
-  }
-  const restore = await db.operation.findUniqueOrThrow({
-    where: { idempotencyKey: `restore-observe:${recoveryId}` },
-  });
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
+    fixture,
+    {
+      expectedEpoch: previous.recoveryEpoch,
+      reason: "Actual prior compensation projection restore",
+    },
+  );
   const command = await fixture.service.prepare(
     fixture.prior.actor,
     crypto.randomUUID(),

@@ -1,8 +1,19 @@
+import { afterAll, beforeAll, beforeEach, expect } from "vitest";
+import { rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Hono } from "hono";
 import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
+import type { MediaActor } from "#application/auth.ts";
+import { MediaError } from "#application/errors.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
+import { automationTestHarness } from "#testing/automation.ts";
+import { grantTestExclusionProofs } from "#testing/exclusion.ts";
+import { prepareMediaRestore } from "#infrastructure/recovery.ts";
+import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
+import { registerNativeRecoveryRoutes } from "#server/native-recovery-routes.ts";
+import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
-import { rm } from "node:fs/promises";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import {
   nativeCompensationFixture,
@@ -11,6 +22,178 @@ import {
 import { reconcileCompensationHousehold } from "#automation/native-compensation/fixtures/household.ts";
 import { compensationPublicationContext } from "#automation/native-compensation/fixtures/publication.ts";
 import { publishCompensatedMedia } from "#automation/native-compensation/publication.ts";
+
+export function createNativeRecoveryTestApp(
+  db: Database,
+  getActor: () => MediaActor,
+  requestId: string,
+) {
+  const app = new Hono<{
+    Variables: { actor: MediaActor; requestId: string };
+  }>();
+  app.use("*", async (c, next) => {
+    c.set("actor", getActor());
+    c.set("requestId", requestId);
+    await next();
+  });
+  app.onError((error, c) =>
+    error instanceof MediaError
+      ? c.json(
+          { error: { code: error.code, message: error.message } },
+          error.status,
+        )
+      : c.json(
+          {
+            error: { code: "internal", message: "Unexpected fixture failure" },
+          },
+          500,
+        ),
+  );
+  registerNativeRecoveryRoutes(app, new PrismaNativeRecovery(db));
+  return app;
+}
+
+export async function prepareRestoredExclusionEpoch(
+  db: Database,
+  f: {
+    prior: { actor: { id: string } };
+    context: {
+      files: {
+        roots: {
+          movies: { library: string; control: string };
+          tv: { library: string; control: string };
+        };
+      };
+    };
+  },
+  options: {
+    expectedEpoch: number;
+    reason: string;
+    serverMachineId?: string;
+  },
+) {
+  const recoveryId = crypto.randomUUID();
+  await prepareMediaRestore(db, {
+    recoveryId,
+    expectedEpoch: options.expectedEpoch,
+    reason: options.reason,
+  });
+  for (const proof of await grantTestExclusionProofs(
+    db,
+    f.prior.actor.id,
+    options.serverMachineId,
+  )) {
+    const roots =
+      f.context.files.roots[
+        proof.libraryRoot === "/data/movies" ? "movies" : "tv"
+      ];
+    await writeFile(
+      path.join(roots.library, ".plexignore"),
+      proof.rootMarkerAfter,
+    );
+    await writeFile(
+      path.join(roots.control, ".plexignore"),
+      proof.controlMarkerAfter,
+    );
+  }
+  const restore = await db.operation.findUniqueOrThrow({
+    where: { idempotencyKey: `restore-observe:${recoveryId}` },
+  });
+  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
+    where: { id: "singleton" },
+  });
+  return { recoveryId, restore, runtime };
+}
+
+export async function expectBeforeRestoreUnchanged(
+  db: Database,
+  f: {
+    interrupted: { attempt: { id: string } };
+    transition: { id: string };
+    beforeRestore: { attempt: unknown; transition: unknown };
+  },
+) {
+  expect(
+    await db.acquisitionAttempt.findUniqueOrThrow({
+      where: { id: f.interrupted.attempt.id },
+    }),
+  ).toEqual(f.beforeRestore.attempt);
+  expect(
+    await db.mediaPublicationTransition.findUniqueOrThrow({
+      where: { id: f.transition.id },
+    }),
+  ).toEqual(f.beforeRestore.transition);
+}
+
+export function compensatedCaptionHarness() {
+  const harness = automationTestHarness();
+  const directories: string[] = [];
+  let current:
+    | Awaited<ReturnType<typeof compensatedCaptionFixture>>
+    | undefined;
+  beforeEach(async () => {
+    current = await compensatedCaptionFixture(
+      harness.database(),
+      harness.context(),
+    );
+    directories.push(current.f.file.directory);
+  });
+  afterAll(async () => {
+    for (const directory of directories)
+      await rm(directory, { recursive: true, force: true });
+  });
+  return {
+    harness,
+    get: () => {
+      if (current === undefined) throw new Error("Compensated fixture missing");
+      return current;
+    },
+  };
+}
+
+export function observedCompensationHarness(
+  options: { compensateFiles?: boolean } = {},
+) {
+  const harness = automationTestHarness();
+  let fixture:
+    | Awaited<ReturnType<typeof nativeCompensationFixture>>
+    | undefined;
+  let activity: NativeCompensationActivityInput | undefined;
+  beforeAll(async () => {
+    fixture = await nativeCompensationFixture(
+      harness.database(),
+      harness.context().cipher,
+    );
+    await fixture.prepare();
+    activity = await fixture.apply();
+    await fixture.observe(activity);
+    if (options.compensateFiles === true) {
+      expect(
+        await fixture.activities.compensateNativePublicationFiles(activity),
+      ).toEqual({
+        status: "compensated",
+        reason: null,
+      });
+    }
+  }, 60_000);
+  afterAll(async () => {
+    if (fixture !== undefined)
+      await rm(fixture.file.directory, { recursive: true, force: true });
+  });
+  return {
+    harness,
+    fixture: () => {
+      if (fixture === undefined)
+        throw new Error("Compensation fixture missing");
+      return fixture;
+    },
+    activity: () => {
+      if (activity === undefined)
+        throw new Error("Compensation activity missing");
+      return activity;
+    },
+  };
+}
 
 export async function compensatedCaptionFixture(
   db: Database,

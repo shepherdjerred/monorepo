@@ -1,10 +1,5 @@
 import { createHash } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createPerEpisodeMultiSeasonFixture } from "#testing/series-workflow/per-episode/fixture.ts";
+import { expect, test } from "vitest";
 import { assertAndInstallActualCaptions } from "#testing/series-workflow/per-episode/caption-acceptance.ts";
 import {
   originalAllowance,
@@ -18,40 +13,17 @@ import { FilePlanSchema } from "#automation/files/types.ts";
 import { SeriesPackPublicationOutcomeV3Schema } from "#shared/acquisition/series-pack-publication-v1.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
+import {
+  assertTwoSeasonPlexPointers,
+  readyPerEpisodePack,
+} from "./test-support.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 
 test("twenty-four real episode files publish as one complete pack and install forty-eight requested captions under each original Activity allowance", async () => {
-  const f = await createPerEpisodeMultiSeasonFixture(
-    h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
-  );
-  const reserved = await originalAllowance(() =>
-    f.acquired.reconcileMediaIntent(f.input),
-  );
-  expect(reserved).toMatchObject({ status: "acquire" });
-  const input = {
-    operationId: f.input.operationId,
-    attemptId: z.uuid().parse(reserved.attemptId),
-  };
-  expect(
-    await originalAllowance(() => f.acquired.submitMediaTorrent(input)),
-  ).toEqual({ status: "submitted", reason: null });
-  expect(
-    await originalAllowance(() => f.acquired.observeMediaAcquisition(input)),
-  ).toMatchObject({ status: "ready" });
+  const { upgrade } = h.videos();
+  const { f, input } = await readyPerEpisodePack(h);
   await completeMemberBatches("staged", (batchIndex) =>
     originalAllowance(() =>
       f.physical.stageSeriesPackMembersV1({ ...input, batchIndex }),
@@ -139,25 +111,7 @@ test("twenty-four real episode files publish as one complete pack and install fo
       checksum,
     );
   }
-  const pointers = await f.db.plexBindingCurrent.findMany({
-    where: { mediaId: { in: f.ids }, edition: "default" },
-    include: { evidence: true },
-  });
-  expect(pointers).toHaveLength(24);
-  expect(
-    new Set(
-      pointers.map(
-        (row) =>
-          z
-            .object({
-              hierarchy: z.object({
-                season: z.object({ ratingKey: z.string() }),
-              }),
-            })
-            .parse(row.evidence?.evidence).hierarchy.season.ratingKey,
-      ),
-    ).size,
-  ).toBe(2);
+  await assertTwoSeasonPlexPointers(f.db, f.ids, 24);
   expect(
     await f.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: input.attemptId },

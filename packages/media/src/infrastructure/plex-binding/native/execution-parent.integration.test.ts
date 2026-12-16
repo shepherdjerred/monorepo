@@ -145,23 +145,57 @@ test("final actual execution snapshot queries only fresh command plus four-model
   });
 });
 
+async function expectRejectedExecutionPersistence(
+  expectedError: string | Record<string, unknown>,
+  expectedOperation: unknown,
+  run: (
+    tx: Parameters<
+      Parameters<ReturnType<typeof harness.database>["$transaction"]>[0]
+    >[0],
+    budget: PublicationAuthorityReadBudget,
+    projection: ArchiveReceiptProjection,
+    loaded: Awaited<ReturnType<typeof loadNativePlexExecutionSnapshot>>,
+  ) => Promise<void>,
+) {
+  const db = harness.database();
+  const before = await db.nativePlexProofBatch.count({
+    where: { operationId: activity.operationId },
+  });
+  const rejection = expect(
+    db.$transaction(async (tx) => {
+      const budget = new PublicationAuthorityReadBudget();
+      const projection = new ArchiveReceiptProjection(tx, budget);
+      const loaded = await loadNativePlexExecutionSnapshot(
+        tx,
+        activity,
+        budget,
+        projection,
+      );
+      await run(tx, budget, projection, loaded);
+    }),
+  ).rejects;
+  await (typeof expectedError === "string"
+    ? rejection.toThrow(expectedError)
+    : rejection.toMatchObject(expectedError));
+  expect(
+    await db.nativePlexProofBatch.count({
+      where: { operationId: activity.operationId },
+    }),
+  ).toBe(before);
+  expect(
+    await db.operation.findUniqueOrThrow({
+      where: { id: activity.operationId },
+    }),
+  ).toEqual(expectedOperation);
+}
+
 test.each(["budget", "raw_ancestor", "scope", "closed"] as const)(
   "final snapshot rejects %s without a new batch",
   async (change) => {
-    const db = harness.database();
-    const before = await db.nativePlexProofBatch.count({
-      where: { operationId: activity.operationId },
-    });
-    await expect(
-      db.$transaction(async (tx) => {
-        const budget = new PublicationAuthorityReadBudget();
-        const projection = new ArchiveReceiptProjection(tx, budget);
-        const loaded = await loadNativePlexExecutionSnapshot(
-          tx,
-          activity,
-          budget,
-          projection,
-        );
+    await expectRejectedExecutionPersistence(
+      "snapshot changed",
+      source.operation,
+      async (tx, budget, projection, loaded) => {
         if (loaded.snapshot.kind !== "compensation")
           throw new Error("Wrong actual fixture lifecycle");
         if (change === "raw_ancestor") {
@@ -183,18 +217,8 @@ test.each(["budget", "raw_ancestor", "scope", "closed"] as const)(
               : projection,
           executionSnapshot: loaded.snapshot,
         });
-      }),
-    ).rejects.toThrow("snapshot changed");
-    expect(
-      await db.nativePlexProofBatch.count({
-        where: { operationId: activity.operationId },
-      }),
-    ).toBe(before);
-    expect(
-      await db.operation.findUniqueOrThrow({
-        where: { id: activity.operationId },
-      }),
-    ).toEqual(source.operation);
+      },
+    );
   },
 );
 
@@ -220,38 +244,18 @@ test("a real newer operation proof cannot replace the original observed pointer 
   const first = source;
   const newer = await observedSource();
   expect(newer.ref.batchId).not.toBe(first.ref.batchId);
-  const db = harness.database();
-  const before = await db.nativePlexProofBatch.count({
-    where: { operationId: activity.operationId },
-  });
-  await expect(
-    db.$transaction(async (tx) => {
-      const budget = new PublicationAuthorityReadBudget();
-      const projection = new ArchiveReceiptProjection(tx, budget);
-      const loaded = await loadNativePlexExecutionSnapshot(
-        tx,
-        activity,
-        budget,
-        projection,
-      );
+  await expectRejectedExecutionPersistence(
+    { reason: "scope_changed" },
+    newer.operation,
+    async (tx, budget, projection, loaded) => {
       await persistNativeExecutionPlexProofBatch(tx, first.input, {
         freshness: first.freshness,
         budget,
         projection,
         executionSnapshot: loaded.snapshot,
       });
-    }),
-  ).rejects.toMatchObject({ reason: "scope_changed" });
-  expect(
-    await db.nativePlexProofBatch.count({
-      where: { operationId: activity.operationId },
-    }),
-  ).toBe(before);
-  expect(
-    await db.operation.findUniqueOrThrow({
-      where: { id: activity.operationId },
-    }),
-  ).toEqual(newer.operation);
+    },
+  );
 });
 
 test("the original shortened SDK minimum still expires after full phase capture", async () => {

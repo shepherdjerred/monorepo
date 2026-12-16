@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import { Hono } from "hono";
-import { MediaError } from "#application/errors.ts";
-import type { MediaActor } from "#application/auth.ts";
-import { registerRecoveryRoutes } from "#server/recovery-routes.ts";
-import { recoveryHarness } from "./test-support.ts";
+import { createRecoveryMemberApp, recoveryHarness } from "./test-support.ts";
 
 const { fixture } = recoveryHarness();
 test("HTTP member reads redact other household evidence and deny revoked libraries and proxy declarations", async () => {
@@ -14,23 +10,9 @@ test("HTTP member reads redact other household evidence and deny revoked librari
     acknowledgePending: true,
     declarations: [{ mediaId: f.media.id, intent: "no_longer_request" }],
   });
-  const app = new Hono<{
-    Variables: { actor: MediaActor; requestId: string };
-  }>();
-  app.onError((error, c) =>
-    c.json(
-      { error: error.message },
-      error instanceof MediaError ? error.status : 500,
-    ),
-  );
   // This harness supplies a fixed authenticated member; the production app's
   // authentication/CSRF middleware is independently exercised in app.test.ts.
-  app.use("*", async (c, next) => {
-    c.set("actor", f.member);
-    c.set("requestId", "fixture");
-    await next();
-  });
-  registerRecoveryRoutes(app, f.service);
+  const app = createRecoveryMemberApp(f.service, f.member);
   const detail = await app.request(`/api/v1/recovery/reviews/${review.id}`);
   expect(detail.status).toBe(200);
   const text = await detail.text();

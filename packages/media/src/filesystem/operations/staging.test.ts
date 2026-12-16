@@ -1,19 +1,17 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import {
-  mkdtemp,
   mkdir,
   readFile,
-  realpath,
   rename,
   rm,
   writeFile,
   access,
   lstat,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { createTempMediaRoots } from "#filesystem/fixtures/temp-roots.ts";
 import { FileOperations } from "#filesystem/operations.ts";
 import {
   FileOperationConflict,
@@ -196,16 +194,10 @@ it("checks invocation authority after the final awaited staged-path stat before 
   });
 });
 async function fixture() {
-  const directory = await realpath(
-    await mkdtemp(path.join(tmpdir(), "media-choice-staging-")),
+  const { roots } = await createTempMediaRoots(
+    "media-choice-staging-",
+    directories,
   );
-  directories.push(directory);
-  const roots = {
-    downloads: path.join(directory, "downloads"),
-    library: path.join(directory, "library"),
-    control: path.join(directory, "control"),
-  };
-  for (const root of Object.values(roots)) await mkdir(root);
   const bytes = "Actual staged media bytes";
   await writeFile(path.join(roots.downloads, "video.mkv"), bytes);
   const input = {

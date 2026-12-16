@@ -14,6 +14,11 @@ import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import {
+  assertManagedAcquisitionCounts,
+  cancelMovieRequestV4,
+  promotePublishAndFinalizeMovieV4,
+} from "./test-support.ts";
+import {
   MovieOperationV4Schema,
   type MovieOperationV4,
   type MovieAttemptOperationV4,
@@ -480,13 +485,7 @@ test.each(MovieEditionKeySchema.options)(
     const prepared = await f.source.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: f.birth.id },
     });
-    expect(
-      await f.fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-    ).toEqual({ status: "published" });
-    expect(
-      await movie.publishMovieToPlexV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "available", reason: null });
-    await movie.finalizeMovieAcquisitionV4(input, testPlexBindingExecution());
+    await promotePublishAndFinalizeMovieV4(f.fileMovie, movie, input);
     const evidence = await f.evidence();
     expect(evidence.attempts).toHaveLength(1);
     const completed = await f.source.db.acquisitionAttempt.findUniqueOrThrow({
@@ -553,33 +552,10 @@ test.each([
     if (change === "child_running") recovery.control.child = "RUNNING";
     if (change === "child_missing") recovery.control.child = null;
     if (change === "cancel") {
-      const request = await f.source.db.mediaRequest.findUniqueOrThrow({
-        where: { id: z.uuid().parse(f.birth.sponsorRequestId) },
+      await cancelMovieRequestV4(f.source.db, f.source.user, f.input.scope, {
+        commands: queued.commands,
+        requestId: z.uuid().parse(f.birth.sponsorRequestId),
       });
-      const target = await f.source.db.mediaIntent.findUniqueOrThrow({
-        where: {
-          mediaId_edition: {
-            mediaId: f.input.mediaId,
-            edition: f.input.scope.edition,
-          },
-        },
-      });
-      await queued.commands.cancelMovieEditionRequest(
-        f.source.user,
-        crypto.randomUUID(),
-        {
-          schemaVersion: 3,
-          action: "cancel_request",
-          scope: f.input.scope,
-          subjectUserId: f.source.user.id,
-          requestId: request.id,
-          expected: {
-            targetVersion: target.version,
-            requestVersion: request.version,
-            choiceRevision: request.movieEditionChoiceRevision,
-          },
-        },
-      );
     }
     if (change === "access")
       await f.source.db.plexIdentityMapping.update({
@@ -754,13 +730,7 @@ test("an actual approved household retry resumes its own upgrade without persona
   expect(
     await f.fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
   ).toEqual({ status: "staged" });
-  expect(
-    await f.fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-  ).toEqual({ status: "published" });
-  expect(
-    await movie.publishMovieToPlexV4(input, testPlexBindingExecution()),
-  ).toEqual({ status: "available", reason: null });
-  await movie.finalizeMovieAcquisitionV4(input, testPlexBindingExecution());
+  await promotePublishAndFinalizeMovieV4(f.fileMovie, movie, input);
   const completed = await db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: birth.id },
   });
@@ -775,19 +745,7 @@ test("an actual approved household retry resumes its own upgrade without persona
       where: { id: f.receiptId },
     }),
   ).toEqual(approved);
-  expect(
-    await db.mediaRequest.count({ where: { mediaId: f.scope.mediaId } }),
-  ).toBe(0);
-  expect(
-    await db.movieEditionChoice.count({
-      where: { rootMediaId: f.scope.mediaId },
-    }),
-  ).toBe(0);
-  expect(
-    await db.acquisitionAttempt.count({
-      where: { mediaIds: { has: f.scope.mediaId } },
-    }),
-  ).toBe(1);
+  await assertManagedAcquisitionCounts(db, f.scope.mediaId);
   expect(await db.torrent.count()).toBe(1);
   expect(f.wire.additions()).toBe(1);
   const current = await db.assetCoverage.findFirstOrThrow({
@@ -1069,33 +1027,8 @@ test("the actual movie download sweep records a prior unknown add and its seedin
     where: { id: input.attemptId },
   });
   expect(birth).toMatchObject({ state: "submission_unknown", torrentId: null });
-  const request = await db.mediaRequest.findUniqueOrThrow({
-    where: { id: z.uuid().parse(birth.sponsorRequestId) },
-  });
-  const target = await db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: {
-        mediaId: f.input.mediaId,
-        edition: f.input.scope.edition,
-      },
-    },
-  });
-  const commands = new MovieLifecycleCommands(db, {
-    keepDays: 30,
-    serverMachineId: "fixture-server",
-    movieSectionId: "1",
-  });
-  await commands.cancelMovieEditionRequest(f.source.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "cancel_request",
-    scope: f.input.scope,
-    subjectUserId: f.source.user.id,
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
+  await cancelMovieRequestV4(db, f.source.user, f.input.scope, {
+    requestId: z.uuid().parse(birth.sponsorRequestId),
   });
   await createSweepActivities({
     ...f.source.context,

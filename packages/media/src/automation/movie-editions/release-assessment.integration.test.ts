@@ -7,6 +7,10 @@ import {
 } from "#integrations/providers.ts";
 import { matchRelease } from "#domain/release-parser.ts";
 import { chooseUpgrade, evaluateRelease } from "#domain/quality.ts";
+import {
+  bumpQualityProfileVersion,
+  matchReleaseAgainstWrongMovie,
+} from "./test-support.ts";
 import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
 import guides from "#domain/quality-guide/guide-fixture.json";
 import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
@@ -105,23 +109,7 @@ async function fixture() {
   });
   if (source === undefined)
     throw new Error("Actual provider adapter omitted fixture result");
-  const wrong = await db.mediaItem.create({
-    data: { kind: "movie", title: "Another movie", year: 2018 },
-  });
-  const attributes = matchRelease({
-    id: crypto.randomUUID(),
-    providerId: source.providerId,
-    title: source.title,
-    sizeBytes: source.sizeBytes,
-    media: {
-      id: wrong.id,
-      kind: "movie",
-      title: wrong.title,
-      year: wrong.year,
-    },
-    knownEpisodes: [],
-  }).attributes;
-  expect(attributes.identityConfidence).toBe("mismatch");
+  const { wrong, attributes } = await matchReleaseAgainstWrongMovie(db, source);
   expect(attributes.mediaIds).toEqual([wrong.id]);
   const profile = {
     id: f.profile.id,
@@ -403,13 +391,7 @@ test("metadata and profile changes append assessments, protect stale authority, 
     ...QualityRulesSchema.parse(f.profile.rules),
     minimumScore: 2,
   };
-  await f.db.qualityProfileVersion.create({
-    data: { profileId: f.profile.id, version: 1, rules },
-  });
-  await f.db.qualityProfile.update({
-    where: { id: f.profile.id },
-    data: { version: 1, rules },
-  });
+  await bumpQualityProfileVersion(f.db, f.profile.id, rules);
   await expect(
     assertCurrentMovieAssessment(f.db, second.ref, f.scope, f.original.id),
   ).rejects.toMatchObject({ code: "movie_assessment_changed" });

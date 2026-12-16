@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { commandFixture } from "./command-test-support.ts";
+import { commandFixture, holdMediaItemLock } from "./command-test-support.ts";
 import { DefaultCommandV2Schema } from "#shared/editions/commands.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
@@ -15,6 +15,15 @@ afterAll(async () => {
   await cluster.close();
 });
 
+function expectSingleVersionConflict(results: PromiseSettledResult<unknown>[]) {
+  expect(
+    results.filter((result) => result.status === "fulfilled"),
+  ).toHaveLength(1);
+  expect(results.find((result) => result.status === "rejected")).toMatchObject({
+    reason: { code: "version_conflict" },
+  });
+}
+
 test("two observed-absent v2 requests commit once; reads never create a target", async () => {
   const db = cluster.database;
   const f = await commandFixture(db);
@@ -27,12 +36,7 @@ test("two observed-absent v2 requests commit once; reads never create a target",
     f.service.executeDefaultCommand(f.actor, crypto.randomUUID(), input),
     f.service.executeDefaultCommand(f.actor, crypto.randomUUID(), input),
   ]);
-  expect(
-    results.filter((result) => result.status === "fulfilled"),
-  ).toHaveLength(1);
-  expect(results.find((result) => result.status === "rejected")).toMatchObject({
-    reason: { code: "version_conflict" },
-  });
+  expectSingleVersionConflict(results);
   expect(await db.mediaRequest.count({ where: { mediaId: f.media.id } })).toBe(
     1,
   );
@@ -87,12 +91,7 @@ test("v1 and v2 Keep race preserves the legacy media CAS and commits one mutatio
     }),
     f.service.executeDefaultCommand(f.actor, crypto.randomUUID(), input),
   ]);
-  expect(
-    results.filter((result) => result.status === "fulfilled"),
-  ).toHaveLength(1);
-  expect(results.find((result) => result.status === "rejected")).toMatchObject({
-    reason: { code: "version_conflict" },
-  });
+  expectSingleVersionConflict(results);
   expect(
     await db.mediaItem.findUniqueOrThrow({ where: { id: f.media.id } }),
   ).toMatchObject({ version: 2 });
@@ -122,14 +121,7 @@ test.each(["v1", "v2"])(
     const db = cluster.database;
     const f = await commandFixture(db, "owner");
     const input = await f.command({ action: "pin" });
-    const held = Promise.withResolvers<undefined>();
-    const release = Promise.withResolvers<undefined>();
-    const blocker = db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "MediaItem" WHERE id = ${f.media.id} FOR UPDATE`;
-      held.resolve(undefined);
-      await release.promise;
-    });
-    await held.promise;
+    const releaseLock = await holdMediaItemLock(db, f.media.id);
     const result = capture(
       protocol === "v1"
         ? f.service.act(f.actor, crypto.randomUUID(), f.media.id, {
@@ -145,8 +137,7 @@ test.each(["v1", "v2"])(
         data: { role: "member" },
       });
     } finally {
-      release.resolve(undefined);
-      await blocker;
+      await releaseLock();
     }
     expect(await result).toMatchObject({
       error: { code: "forbidden", status: 403 },
@@ -264,14 +255,7 @@ test("v2 root cancellation races actual paginated expansion without retaining ef
     requestId,
     requestVersion: 0,
   });
-  const held = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<undefined>();
-  const blocker = db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "MediaItem" WHERE id = ${f.media.id} FOR UPDATE`;
-    held.resolve(undefined);
-    await release.promise;
-  });
-  await held.promise;
+  const releaseLock = await holdMediaItemLock(db, f.media.id);
   const expansion = capture(
     createCoverageActivities({ db }).expandMediaRequest({
       requestId,
@@ -286,8 +270,7 @@ test("v2 root cancellation races actual paginated expansion without retaining ef
   try {
     await waitingOnMedia(2);
   } finally {
-    release.resolve(undefined);
-    await blocker;
+    await releaseLock();
   }
   expect(await expansion).not.toHaveProperty("error");
   expect(await cancellation).toMatchObject({

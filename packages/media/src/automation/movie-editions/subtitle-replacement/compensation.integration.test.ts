@@ -1,38 +1,29 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
 import { lstat, readFile } from "node:fs/promises";
 import { z } from "zod";
-import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { createMovieSubtitleReplacementFileFacet } from "./facet.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import {
-  replacementPaths,
-  readReplacementJournal,
-} from "#automation/subtitle-replacement/files.ts";
+import { readReplacementJournal } from "#automation/subtitle-replacement/files.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { MovieReplacementReceiptV2Schema } from "#shared/movie-editions/subtitle-replacement-v2.ts";
+import {
+  cancelMovieRequestV4,
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
+import { openApprovedReplacementFixture } from "./test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 
 test("a genuine cancelled choice after the actual native swap permits only receipt-owned caption compensation", async () => {
-  const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
-  const input = await f.approve();
-  const row = await f.row();
-  const paths = replacementPaths(f.source.files.context, row);
-  const old = await readFile(paths.target);
+  const bytes = videoHooks.bytes();
+  const { f, input, row, paths, old } = await openApprovedReplacementFixture(
+    "directors_cut",
+    bytes,
+    videoHooks.trackCloser,
+  );
   const failure = new Error(
     "Synthetic Files interruption before actual caption receipt settlement",
   );
@@ -81,36 +72,16 @@ test("a genuine cancelled choice after the actual native swap permits only recei
     described.push(id);
     return Promise.resolve(descriptions.get(id) ?? null);
   };
-  const request = await f.db.mediaRequest.findUniqueOrThrow({
-    where: {
-      userId_mediaId_edition: {
-        userId: f.source.user.id,
-        mediaId: f.scope.mediaId,
-        edition: f.scope.edition,
-      },
-    },
-  });
-  const target = await f.db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
-    },
-  });
   const sections = await f.source.context.permittedSections();
-  await new MovieLifecycleCommands(f.db, {
-    keepDays: 30,
-    serverMachineId: z.string().min(1).parse(f.source.context.serverMachineId),
-    movieSectionId: sections.movie,
-  }).cancelMovieEditionRequest(f.source.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "cancel_request",
-    scope: f.scope,
-    subjectUserId: f.source.user.id,
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
+  await cancelMovieRequestV4(f.db, f.source.user, f.scope, {
+    commands: new MovieLifecycleCommands(f.db, {
+      keepDays: 30,
+      serverMachineId: z
+        .string()
+        .min(1)
+        .parse(f.source.context.serverMachineId),
+      movieSectionId: sections.movie,
+    }),
   });
   const current = await f.row();
   const captionEvents = await f.db.applicationEvent.findMany({

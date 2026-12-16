@@ -1,10 +1,9 @@
-import { afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { z } from "zod";
-import { rm, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { automationTestHarness } from "#testing/automation.ts";
 import { moviePlexV4Fixture } from "#testing/movie-plex-v4.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import {
   MovieEditionKeySchema,
@@ -37,27 +36,35 @@ import { assertPlexBindingExpected } from "#infrastructure/plex-binding/authorit
 import { PlexBindingExpectedSchema } from "#shared/plex-binding/expected.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { captureRetentionPlexProjection } from "#infrastructure/plex-binding/retention.ts";
+import { movieVideoFixtureHooks } from "./test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
+
+async function expectUnpublishedAfterPublish(
+  f: Awaited<ReturnType<typeof fixture>>,
+  assetMatcher: Record<string, unknown>,
+) {
+  expect(
+    await h
+      .database()
+      .plexBindingCurrent.count({ where: { mediaId: f.media.id } }),
+  ).toBe(0);
+  expect(
+    await h
+      .database()
+      .libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
+  ).toMatchObject(assetMatcher);
+}
 
 async function fixture(edition: MovieEditionKey = "extended_cut") {
   const f = await moviePlexV4Fixture(
     h.database(),
     h.context(),
     await h.fixture(),
-    { edition, bytes },
+    { edition, bytes: videoHooks.bytes() },
   );
-  directories.push(f.files.directory);
+  videoHooks.trackDirectory(f.files.directory);
   return f;
 }
 
@@ -88,9 +95,9 @@ async function inventoryFixture(edition: "default" | "extended_cut") {
     base = await h.fixture();
   const sibling = await moviePlexV4Fixture(db, h.context(), base, {
     edition: "default",
-    bytes,
+    bytes: videoHooks.bytes(),
   });
-  directories.push(sibling.files.directory);
+  videoHooks.trackDirectory(sibling.files.directory);
   await publishMoviePlexV4(
     sibling.network,
     sibling.input,
@@ -117,11 +124,11 @@ async function inventoryFixture(edition: "default" | "extended_cut") {
     },
     {
       edition,
-      bytes,
+      bytes: videoHooks.bytes(),
       tmdbId: sibling.media.tmdbId,
     },
   );
-  directories.push(f.files.directory);
+  videoHooks.trackDirectory(f.files.directory);
   expect(f.media.id).toBe(sibling.media.id);
   return { f, sibling };
 }
@@ -531,7 +538,7 @@ test.each(MovieEditionKeySchema.options)(
     ).toMatchObject({
       availability: edition === "default" ? "available" : f.media.availability,
     });
-    expect(await readFile(f.source)).toEqual(Buffer.from(bytes));
+    expect(await readFile(f.source)).toEqual(Buffer.from(videoHooks.bytes()));
     const budget = new PublicationAuthorityReadBudget();
     const physical = await snapshotMoviePublicationAssetV2(
       h.database(),
@@ -763,16 +770,7 @@ test("Plex availability cannot outlive the original writer observation during ne
     await expect(
       publishMoviePlexV4(f.network, f.input, testPlexBindingExecution()),
     ).resolves.toEqual({ status: "waiting", reason: "verification_expired" });
-    expect(
-      await h
-        .database()
-        .plexBindingCurrent.count({ where: { mediaId: f.media.id } }),
-    ).toBe(0);
-    expect(
-      await h
-        .database()
-        .libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-    ).toMatchObject({ plexPublishedAt: null });
+    await expectUnpublishedAfterPublish(f, { plexPublishedAt: null });
   } finally {
     await h.database().legacyWriterLease.update({
       where: { id: lease.id },
@@ -859,17 +857,11 @@ test("cancel during actual Plex observations prevents availability without delet
   await expect(
     publishMoviePlexV4(f.network, f.input, testPlexBindingExecution()),
   ).resolves.toMatchObject({ status: "obsolete" });
-  expect(
-    await h
-      .database()
-      .plexBindingCurrent.count({ where: { mediaId: f.media.id } }),
-  ).toBe(0);
-  expect(
-    await h
-      .database()
-      .libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-  ).toMatchObject({ plexPublishedAt: null, state: "published" });
-  expect(await readFile(f.source)).toEqual(Buffer.from(bytes));
+  await expectUnpublishedAfterPublish(f, {
+    plexPublishedAt: null,
+    state: "published",
+  });
+  expect(await readFile(f.source)).toEqual(Buffer.from(videoHooks.bytes()));
   expect(
     await h.database().acquisitionReservation.findFirstOrThrow({
       where: { attemptId: f.input.attemptId },

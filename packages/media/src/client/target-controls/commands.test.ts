@@ -111,6 +111,36 @@ test("protection-only contexts reject acquisition locally and cannot accept hidd
   ).toThrow();
 });
 
+async function withTargetMutationObserver(
+  run: (
+    observer: MutationObserver<
+      Awaited<
+        ReturnType<
+          NonNullable<ReturnType<typeof targetMutationOptions>["mutationFn"]>
+        >
+      >,
+      Error,
+      Parameters<
+        NonNullable<ReturnType<typeof targetMutationOptions>["mutationFn"]>
+      >[0]
+    >,
+    statuses: string[],
+  ) => Promise<void>,
+) {
+  const client = new QueryClient();
+  const observer = new MutationObserver(client, targetMutationOptions("actor"));
+  const statuses: string[] = [];
+  const unsubscribe = observer.subscribe((result) => {
+    statuses.push(result.status);
+  });
+  try {
+    await run(observer, statuses);
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
+}
+
 test("a version conflict makes one POST and never reads fresh versions or retries automatically", async () => {
   browser();
   const observed = context(2);
@@ -128,13 +158,7 @@ test("a version conflict makes one POST and never reads fresh versions or retrie
     ),
   );
   vi.stubGlobal("fetch", fetch);
-  const client = new QueryClient();
-  const observer = new MutationObserver(client, targetMutationOptions("actor"));
-  const statuses: string[] = [];
-  const unsubscribe = observer.subscribe((result) => {
-    statuses.push(result.status);
-  });
-  try {
+  await withTargetMutationObserver(async (observer, statuses) => {
     await expect(
       observer.mutate({ context: observed, command: { action: "keep" } }),
     ).rejects.toThrow("Review the changed title");
@@ -143,10 +167,7 @@ test("a version conflict makes one POST and never reads fresh versions or retrie
     expect(observer.getCurrentResult().variables?.context.expected).toEqual(
       observed.expected,
     );
-  } finally {
-    unsubscribe();
-    client.clear();
-  }
+  });
 });
 
 test("lost acknowledgement retries the original observed command after a newer context arrives", async () => {
@@ -172,13 +193,7 @@ test("lost acknowledgement retries the original observed command after a newer c
           );
     }),
   );
-  const client = new QueryClient();
-  const observer = new MutationObserver(client, targetMutationOptions("actor"));
-  const statuses: string[] = [];
-  const unsubscribe = observer.subscribe((result) => {
-    statuses.push(result.status);
-  });
-  try {
+  await withTargetMutationObserver(async (observer, statuses) => {
     await expect(
       observer.mutate({ context: original, command: { action: "keep" } }),
     ).rejects.toThrow("Lost response");
@@ -198,8 +213,5 @@ test("lost acknowledgement retries the original observed command after a newer c
       mediaVersion: 5,
       targetVersion: 3,
     });
-  } finally {
-    unsubscribe();
-    client.clear();
-  }
+  });
 });

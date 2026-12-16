@@ -17,6 +17,7 @@ import { ManifestSchema } from "#filesystem/operations-types.ts";
 import { MovieStagingJournalSchema } from "#filesystem/operations/movie-staging.ts";
 import { movieStagingPartialPath } from "#filesystem/movie-staging-copy.ts";
 import { inspectAndStageMovieV4 } from "./inspection.ts";
+import { cancelMovieEditionFixtureRequest } from "./test-support.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -186,32 +187,11 @@ test("actual decoded 720p quality cannot satisfy an advertised 1080p movie relea
   ).toBe(0);
 });
 
-async function cancel(f: Awaited<ReturnType<typeof fixture>>) {
-  const user = await h
-    .database()
-    .mediaUser.findUniqueOrThrow({ where: { id: f.result.subjectUserId } });
-  await f.commands.cancelMovieEditionRequest(
-    { ...user, role: "member" },
-    crypto.randomUUID(),
-    {
-      schemaVersion: 3,
-      action: "cancel_request",
-      subjectUserId: user.id,
-      scope: f.input.scope,
-      requestId: f.result.requestId,
-      expected: {
-        targetVersion: f.result.applied.targetVersion,
-        requestVersion: f.result.applied.requestVersion,
-        choiceRevision: f.result.applied.choiceRevision,
-      },
-    },
-  );
-}
-
 test("cancellation after copying prevents staging acceptance and never publishes library bytes", async () => {
   const f = await fixture();
   f.files.context.checkpoint = async (phase) => {
-    if (phase === "staging-prepared") await cancel(f);
+    if (phase === "staging-prepared")
+      await cancelMovieEditionFixtureRequest(h.database(), f);
   };
   await expect(
     inspectAndStageMovieV4(f.files.context, f.input),

@@ -1,10 +1,9 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
   movieTransferReuseFixture,
   movieTransferSeedInput as actualSeedInput,
 } from "./fixture.test-support.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { submitMovieTorrentV4 } from "#automation/movie-editions/submission.ts";
@@ -13,18 +12,16 @@ import { createSeedingActivities } from "#automation/seeding.ts";
 import { inspectAndStageMovieV4 } from "#automation/files/movie-editions/inspection.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { reserveMovieTransferObservationWriteV1 } from "#infrastructure/movie-editions/transfer-reuse/observation-write.ts";
-let bytes: Uint8Array;
-const close: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const done of close.splice(0)) await done();
-});
+import {
+  cancelMovieRequestV4,
+  movieVideoFixtureHooks,
+  submitAndObserveMovieV4,
+} from "#automation/movie-editions/test-support.ts";
+
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 async function fixture() {
-  const f = await movieTransferReuseFixture("extended_cut", bytes);
-  close.push(f.close);
+  const f = await movieTransferReuseFixture("extended_cut", videoHooks.bytes());
+  videoHooks.trackCloser(f.close);
   return f;
 }
 
@@ -92,33 +89,10 @@ test("a cancelled consumer's actual prepared plan still retains the original sou
   const consumer = await f.db.acquisitionAttempt.findUniqueOrThrow({
     where: { id: f.input.attemptId },
   });
-  const request = await f.db.mediaRequest.findUniqueOrThrow({
-    where: { id: z.uuid().parse(consumer.sponsorRequestId) },
+  await cancelMovieRequestV4(f.db, f.source.user, f.input.scope, {
+    commands: f.next.commands,
+    requestId: z.uuid().parse(consumer.sponsorRequestId),
   });
-  const target = await f.db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: {
-        mediaId: f.input.scope.mediaId,
-        edition: f.input.scope.edition,
-      },
-    },
-  });
-  await f.next.commands.cancelMovieEditionRequest(
-    f.source.user,
-    crypto.randomUUID(),
-    {
-      schemaVersion: 3,
-      action: "cancel_request",
-      scope: f.input.scope,
-      subjectUserId: f.source.user.id,
-      requestId: request.id,
-      expected: {
-        targetVersion: target.version,
-        requestVersion: request.version,
-        choiceRevision: request.movieEditionChoiceRevision,
-      },
-    },
-  );
   expect(
     await createSeedingActivities(f.context).removeMediaTorrent(
       await actualSeedInput(f),
@@ -131,15 +105,7 @@ test.each([0, 99])(
   "raw granted staging preserves the same original allowance after %i earlier rows, with an exact overflow stack",
   async (spent) => {
     const f = await fixture();
-    expect(
-      await f.movie.submitMovieTorrentV4(f.input, testPlexBindingExecution()),
-    ).toMatchObject({ status: "submitted" });
-    expect(
-      await f.movie.observeMovieAcquisitionV4(
-        f.input,
-        testPlexBindingExecution(),
-      ),
-    ).toMatchObject({ status: "ready" });
+    await submitAndObserveMovieV4(f.movie, f.input);
     const budget = new PublicationAuthorityReadBudget();
     budget.consume(spent);
     const consume = budget.consume.bind(budget);
@@ -182,15 +148,7 @@ test.each(["unknown", "foreign_caption"])(
   "%s pending work cannot borrow the published-library caption exception",
   async (kind) => {
     const f = await fixture();
-    expect(
-      await f.movie.submitMovieTorrentV4(f.input, testPlexBindingExecution()),
-    ).toMatchObject({ status: "submitted" });
-    expect(
-      await f.movie.observeMovieAcquisitionV4(
-        f.input,
-        testPlexBindingExecution(),
-      ),
-    ).toMatchObject({ status: "ready" });
+    await submitAndObserveMovieV4(f.movie, f.input);
     expect(
       await f.fileMovie.inspectAndStageMovieV4(
         f.input,

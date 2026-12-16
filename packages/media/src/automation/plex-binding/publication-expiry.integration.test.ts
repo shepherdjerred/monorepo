@@ -3,7 +3,11 @@ import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
 import * as authority from "#infrastructure/plex-binding/authority.ts";
-import { plexBindingFixture } from "./test-fixture.ts";
+import {
+  assertUnpublishedMovie,
+  plexBindingFixture,
+  setupPendingPublication,
+} from "./test-fixture.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -14,18 +18,11 @@ afterEach(async () => {
 });
 
 test("renewing the writer lease during metadata IO cannot extend the consumed publication deadline", async () => {
-  const db = harness.database();
-  const f = await plexBindingFixture(db, harness.context(), {
-    publicationPending: true,
-  });
-  directories.push(f.files.directory);
+  const { db, f, before } = await setupPendingPublication(harness, directories);
   const at = Date.now();
   await db.legacyWriterLease.update({
     where: { id: "singleton" },
     data: { observedAt: new Date(at), expiresAt: new Date(at + 20_000) },
-  });
-  const before = await db.mediaItem.findUniqueOrThrow({
-    where: { id: f.files.media.id },
   });
   const metadata = f.context.plex.metadata.bind(f.context.plex);
   let reached = false;
@@ -51,15 +48,7 @@ test("renewing the writer lease during metadata IO cannot extend the consumed pu
   ).toEqual({ status: "blocked", reason: "verification_expired" });
   expect(reached).toBe(true);
   expect(f.calls.filter((path) => path.endsWith("/refresh"))).toHaveLength(1);
-  expect(
-    await db.mediaItem.findUniqueOrThrow({ where: { id: f.files.media.id } }),
-  ).toEqual(before);
-  expect(
-    await db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-  ).toEqual(f.asset);
-  expect(
-    await db.plexBindingCurrent.count({ where: { mediaId: f.files.media.id } }),
-  ).toBe(0);
+  await assertUnpublishedMovie(db, f, before);
 });
 
 test("the final publication transaction retains the original shorter lease in its actual deferred SQL deadline", async () => {

@@ -1,9 +1,8 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
 import { createRestoredMovieUpgradeFixture } from "#testing/movie-workflow/restored-upgrade-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { MovieAttemptOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
@@ -23,17 +22,12 @@ import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { createMovieFileFacetV4 } from "#automation/files/movie-editions/activities.ts";
 import { assertRollbackHeldPredecessorGuards } from "#testing/movie-workflow/rollback/rollback-held-guards.ts";
+import {
+  movieUpgradeVideoHooks,
+  submitAndObserveMovieV4,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture();
-  upgrade = await movieVideoFixture(3840);
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieUpgradeVideoHooks();
 type Fixture = Awaited<ReturnType<typeof createRestoredMovieUpgradeFixture>>;
 
 async function originalHistory(f: Fixture) {
@@ -90,12 +84,7 @@ async function acquireUpgrade(f: Fixture) {
     scope: f.scope,
     attemptId: z.uuid().parse(reserved.attemptId),
   });
-  expect(
-    await f.movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
-  ).toEqual({ status: "submitted", reason: null });
-  expect(
-    await f.movie.observeMovieAcquisitionV4(input, testPlexBindingExecution()),
-  ).toEqual({ status: "ready", reason: null });
+  await submitAndObserveMovieV4(f.movie, input);
   expect(
     await f.fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
   ).toEqual({ status: "staged" });
@@ -158,7 +147,7 @@ async function assertUpgradeJournals(
   });
   expect(
     await readFile(workerFilePath(f.source.files.context, rollback.path)),
-  ).toEqual(Buffer.from(original));
+  ).toEqual(Buffer.from(videoHooks.videos().original));
   for (const sidecar of entry.previousSidecars) {
     const previous = f.restored.subtitles.find(
       (row) => row.id === sidecar.subtitleId,
@@ -205,11 +194,11 @@ async function assertUpgradeJournals(
 test.each(MovieEditionKeySchema.options)(
   "%s upgrades an actual restored serving file through its exact restore grant, then cleans only that rollback copy",
   async (edition) => {
-    const f = await createRestoredMovieUpgradeFixture(edition, {
-      original,
-      upgrade,
-    });
-    closers.push(f.close);
+    const f = await createRestoredMovieUpgradeFixture(
+      edition,
+      videoHooks.videos(),
+    );
+    videoHooks.trackCloser(f.close);
     const history = await originalHistory(f);
     const originalJournals = await snapshotJournals(f);
     expect(f.restored.version).toBe(f.asset.version + 2);
@@ -308,7 +297,7 @@ test.each(MovieEditionKeySchema.options)(
     }
     expect(
       await readFile(workerFilePath(f.source.files.context, successor.path)),
-    ).toEqual(Buffer.from(upgrade));
+    ).toEqual(Buffer.from(videoHooks.videos().upgrade));
     expect(
       await f.db.libraryAsset.findUniqueOrThrow({
         where: { id: successor.id },

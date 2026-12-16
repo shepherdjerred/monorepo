@@ -1,5 +1,3 @@
-import { defaultScope } from "#shared/editions/scope.ts";
-import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { afterAll, expect, test } from "vitest";
 import { createHash } from "node:crypto";
 import { writeFile, readFile, access, rm } from "node:fs/promises";
@@ -10,6 +8,7 @@ import { preparePhysicalPublication } from "#automation/plex-binding/test-fixtur
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { storedWorkerPath } from "#automation/files/paths/locations.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
+import { createRestoreOperation } from "#automation/files/fixtures/test-harness.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import { ownedSubtitleSidecars } from "./ownership.ts";
 
@@ -103,16 +102,7 @@ for (const qualityStatus of ["accepted", "unverified"] as const) {
           });
         }
         await expect(access(target)).rejects.toThrow();
-        const intent = await db.mediaIntent.update({
-          where: targetWhere(defaultScope(f.media.id)),
-          data: { generation: { increment: 1 } },
-        });
-        const operation = await db.operation.create({
-          data: {
-            kind: "restore_media",
-            payload: { mediaId: f.media.id, generation: intent.generation },
-          },
-        });
+        const { operation } = await createRestoreOperation(db, f.media.id);
         expect(
           await activities.restoreMediaFiles({
             mediaId: f.media.id,

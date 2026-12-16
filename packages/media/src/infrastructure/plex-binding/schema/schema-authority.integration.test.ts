@@ -1,5 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { expect, test } from "vitest";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { BoundWatchAuthoritySchema } from "#shared/plex-binding/watch.ts";
 import { PlexBindingExpectedSchema } from "#shared/plex-binding/expected.ts";
@@ -11,18 +10,10 @@ import {
   insertClaims,
   commitClaims,
   snapshot,
+  plexSchemaTestCluster,
 } from "./schema.test-support.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-});
-afterEach(async () => {
-  expect(await cluster.database.plexClaimValidation.count()).toBe(0);
-});
+const cluster = plexSchemaTestCluster();
 
 test("missing and expired SQL-local bounds reject writes or deferred COMMIT without residue", async () => {
   const groups = await graph(cluster.database);

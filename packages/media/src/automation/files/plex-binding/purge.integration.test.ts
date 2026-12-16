@@ -5,7 +5,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { boundRetentionFixture } from "#automation/retention/lifecycle.test-fixture.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { RemovalPlanSchema } from "#automation/files/types.ts";
-import { elapsedQuarantineClient } from "./elapsed-quarantine.test-support.ts";
+import { quarantineWithElapsedTimestamp } from "./elapsed-quarantine.test-support.ts";
 
 const harness = automationTestHarness();
 
@@ -14,18 +14,12 @@ test("simulated elapsed quarantine preserves its birth receipt; expired purge ne
   const bound = await boundRetentionFixture(db, harness.context());
   const f = bound.files;
   try {
-    const timing = await elapsedQuarantineClient(db, {
-      ...bound.retention.input,
-      mediaIds: [f.media.id],
-    });
     // Only this actual Files call sees the original-write timestamp interception.
-    f.context.db = timing.db;
-    try {
-      expect(await bound.quarantine()).toEqual({ status: "quarantined" });
-    } finally {
-      f.context.db = db;
-    }
-    const birth = await timing.assertCommitted();
+    const { timing, result, birth } = await quarantineWithElapsedTimestamp(
+      db,
+      bound,
+    );
+    expect(result).toEqual({ status: "quarantined" });
     expect(birth.purgeAfter.getTime() - birth.committedAt.getTime()).toBe(
       7 * 86_400_000,
     );

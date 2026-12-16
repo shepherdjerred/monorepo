@@ -66,14 +66,7 @@ test("observe-mode bootstrap projects metadata without granting or downgrading l
     where: { mediaId_edition: { mediaId: f.series.id, edition: "default" } },
     data: { automationEpoch: 0 },
   });
-  await f.db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
-    data: { automationEpoch: 1 },
-  });
+  await advanceRecoveryEpochForEpisode(f.db, f.episode.id);
   expect(
     await f.activity.expandMediaRequest({
       ...f.input,
@@ -253,17 +246,24 @@ test("negative leaf declarations survive fresh root versions and future episodes
   });
 });
 
-test("old-root cancellation can remove inherited authority without downgrading a current direct leaf", async () => {
-  const f = await setup();
-  await grantTestLease(f.db, 1);
-  await f.db.mediaRuntimeState.update({
+async function advanceRecoveryEpochForEpisode(
+  db: ReturnType<typeof harness.database>,
+  episodeId: string,
+) {
+  await db.mediaRuntimeState.update({
     where: { id: "singleton" },
     data: { recoveryEpoch: 1 },
   });
-  await f.db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: f.episode.id, edition: "default" } },
+  await db.mediaIntent.update({
+    where: { mediaId_edition: { mediaId: episodeId, edition: "default" } },
     data: { automationEpoch: 1 },
   });
+}
+
+test("old-root cancellation can remove inherited authority without downgrading a current direct leaf", async () => {
+  const f = await setup();
+  await grantTestLease(f.db, 1);
+  await advanceRecoveryEpochForEpisode(f.db, f.episode.id);
   await f.db.mediaRequest.update({
     where: {
       userId_mediaId_edition: {

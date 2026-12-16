@@ -8,12 +8,10 @@ import {
 import { verifyLibraryPlexBinding } from "#automation/plex-binding/library.ts";
 import { LibraryPlexBindingInputV1Schema } from "#shared/plex-binding/activities.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { PrismaMovieSubtitleReplacements } from "#infrastructure/movie-editions/subtitle-replacement/service.ts";
-import { createMovieSubtitleReplacementFileFacet } from "#automation/movie-editions/subtitle-replacement/facet.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
+import { uploadAndPrepareMovieSubtitleReplacement } from "./subtitle-replacement-fixture.ts";
 import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
 import { enableMovieFixtureEmail } from "#testing/movie-workflow/personal-email.ts";
 
@@ -126,80 +124,22 @@ export async function createAdoptedMovieReplacementFixture(bytes: Uint8Array) {
     );
     const text =
       "1\n00:00:00,000 --> 00:00:01,500\nActual owner-corrected human caption for this exact adopted cut.\n";
-    const upload = await service.upload(owner, crypto.randomUUID(), {
-      schemaVersion: 2,
-      scope,
-      assetId: asset.id,
-      expectedAssetVersion: asset.version,
-      expectedChecksum: z.string().parse(asset.checksum),
-      language: "en",
-      forced: false,
-      hearingImpaired: false,
-      filename: "corrected-adopted.srt",
-      description:
-        "Owner verified human correction for this exact adopted movie",
-      contentBase64: Buffer.from(text).toString("base64"),
-      declaredEncoding: "utf8",
-      confirmedMatchingVideo: true,
-      replacementFor: {
-        oldSubtitleId: old.id,
-        expectedOldVersion: old.version,
-      },
-    });
-    const candidate = await db.subtitleAsset.findUniqueOrThrow({
-      where: { id: z.uuid().parse(upload.subtitleId) },
-    });
-    const prepared = await service.prepare(owner, crypto.randomUUID(), {
-      schemaVersion: 2,
-      scope,
-      oldSubtitleId: old.id,
-      candidateSubtitleId: candidate.id,
-      expectedOldVersion: old.version,
-      expectedCandidateVersion: candidate.version,
-    });
-    const replacementId = z.uuid().parse(prepared.subtitleReplacementId);
-    const prepareInput = {
-      replacementId,
-      operationId: z.uuid().parse(prepared.operationId),
-      movieScope: scope,
-    };
-    const facet = createMovieSubtitleReplacementFileFacet(f.files);
-    const invoke = (
-      phase: Parameters<typeof facet>[0],
-      input: Parameters<typeof facet>[1],
-    ) =>
-      facet(phase, input, {
-        execution: testPublicationExecution(),
-        budget: new PublicationAuthorityReadBudget(),
-      });
-    const row = () =>
-      db.subtitleReplacement.findUniqueOrThrow({
-        where: { id: replacementId },
-        include: { receipt: true, review: true },
-      });
-    const approve = async () => {
-      const ready = await invoke("prepareSubtitleReplacement", prepareInput);
-      if (ready.state !== "ready")
-        throw new Error(
-          `Actual adopted caption preparation protected: ${JSON.stringify(ready)}`,
-        );
-      const current = await row();
-      const applied = await service.review.apply(
+    const { candidate, prepareInput, invoke, row, approve } =
+      await uploadAndPrepareMovieSubtitleReplacement({
+        db,
+        service,
         owner,
-        crypto.randomUUID(),
-        replacementId,
-        {
-          expectedVersion: current.version,
-          observationHash: z.string().parse(current.review?.observationHash),
-          acknowledgeReplacement: true,
-        },
-      );
-      return {
-        replacementId,
-        operationId: z.uuid().parse(applied.operationId),
-        movieScope: scope,
-      };
-    };
+        scope,
+        asset,
+        old,
+        forced: false,
+        hearingImpaired: false,
+        filename: "corrected-adopted.srt",
+        description:
+          "Owner verified human correction for this exact adopted movie",
+        text,
+        filesContext: f.files,
+      });
     return {
       db,
       original: f,

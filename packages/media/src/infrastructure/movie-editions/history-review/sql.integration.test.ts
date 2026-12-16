@@ -1,24 +1,18 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
-import { MovieHistoryDetailV3Schema } from "#shared/movie-editions/history-review-v3.ts";
+import {
+  createMovieHistoryFixture,
+  movieHistoryTestHarness,
+} from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const harness = movieHistoryTestHarness();
 
 test("real-deadline raw SQL cannot re-scope a named hold or manufacture release closure, while real producer closure succeeds", async () => {
-  const f = await createMovieHistoryFixture("uncut_version", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("uncut_version", harness.bytes());
+  harness.track(f.close);
   const captured = await f.prepare();
   const where = {
     mediaId_edition: { mediaId: f.scope.mediaId, edition: f.scope.edition },
@@ -65,40 +59,13 @@ test("real-deadline raw SQL cannot re-scope a named hold or manufacture release 
   ).rejects.toThrow();
   expect(await f.db.recoveryHold.findUniqueOrThrow({ where })).toEqual(hold);
   expect(await f.db.recoveryReleaseReceipt.count()).toBe(0);
-  await f.service.respond(
-    f.owner,
-    crypto.randomUUID(),
+  await f.respondOwnerNoLongerRequest(
     captured.result.recoveryReviewId,
-    {
-      schemaVersion: 3,
-      scope: f.scope,
-      scopeHash: captured.detail.scopeHash,
-      subjectUserId: f.owner.id,
-      definition: captured.detail.scope.definition,
-      registryVersion: 1,
-      declaration: { intent: "no_longer_request" },
-      claimAcknowledgements: [],
-      acknowledgeMissingHistory: true,
-    },
+    captured.detail,
   );
   await f.declareRemaining(captured.result.recoveryReviewId);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, captured.result.recoveryReviewId),
-  );
-  const result = await f.service.release(
-    f.owner,
-    crypto.randomUUID(),
-    ready.id,
-    {
-      schemaVersion: 3,
-      scope: f.scope,
-      expectedVersion: ready.version,
-      scopeHash: ready.scopeHash,
-      responseHash: ready.responseHash,
-      confirmHouseholdBaseline: true,
-      confirmExistingPins: true,
-      acknowledgeMissingHistory: true,
-    },
+  const { released: result } = await f.releaseReview(
+    captured.result.recoveryReviewId,
   );
   expect(await f.db.recoveryReleaseReceipt.count()).toBe(1);
   expect(await f.db.recoveryHold.findUniqueOrThrow({ where })).toMatchObject({
@@ -108,40 +75,13 @@ test("real-deadline raw SQL cannot re-scope a named hold or manufacture release 
 }, 60_000);
 
 test("the actual review capture, response and release marker remain immutable after a genuine committed release", async () => {
-  const f = await createMovieHistoryFixture("theatrical_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieHistoryFixture("theatrical_cut", harness.bytes());
+  harness.track(f.close);
   const captured = await f.prepare();
   const reviewId = captured.result.recoveryReviewId;
-  await f.service.respond(f.owner, crypto.randomUUID(), reviewId, {
-    schemaVersion: 3,
-    scope: f.scope,
-    scopeHash: captured.detail.scopeHash,
-    subjectUserId: f.owner.id,
-    definition: captured.detail.scope.definition,
-    registryVersion: 1,
-    declaration: { intent: "no_longer_request" },
-    claimAcknowledgements: [],
-    acknowledgeMissingHistory: true,
-  });
+  await f.respondOwnerNoLongerRequest(reviewId, captured.detail);
   await f.declareRemaining(reviewId);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, reviewId),
-  );
-  const result = await f.service.release(
-    f.owner,
-    crypto.randomUUID(),
-    reviewId,
-    {
-      schemaVersion: 3,
-      scope: f.scope,
-      expectedVersion: ready.version,
-      scopeHash: ready.scopeHash,
-      responseHash: ready.responseHash,
-      confirmHouseholdBaseline: true,
-      confirmExistingPins: true,
-      acknowledgeMissingHistory: true,
-    },
-  );
+  const { released: result } = await f.releaseReview(reviewId);
   const receiptId = z.uuid().parse(result.recoveryReceiptId);
   const receipt = await f.db.recoveryReleaseReceipt.findUniqueOrThrow({
     where: { id: receiptId },

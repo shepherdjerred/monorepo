@@ -1,7 +1,6 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
 import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { grantTestRequesterAccess } from "#testing/authority.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
@@ -15,16 +14,13 @@ import { evaluateMovieRetentionV4 } from "./evaluate.ts";
 import { observeRequesterWatch } from "#automation/watch.ts";
 import { reconcileRequestInterests } from "#infrastructure/request-interest/reconcile.ts";
 import { nativeInterestFacts } from "#infrastructure/request-interest/facts.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  findRetentionWarningDeliveryCommand,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 
 async function addRequester(f: Fixture) {
   const user = await f.db.mediaUser.create({
@@ -144,16 +140,7 @@ async function warning(f: Fixture) {
   expect(result.status).toBe("warning");
   if (result.decisionId === null)
     throw new Error("Actual retention warning omitted its decision");
-  const delivery = await f.db.notificationDelivery.findFirstOrThrow({
-    where: {
-      userId: f.source.user.id,
-      channel: "email",
-      event: { mediaId: f.scope.mediaId, kind: "retention_warning" },
-    },
-  });
-  const command = await f.db.operation.findFirstOrThrow({
-    where: { kind: "deliver_notification", targetId: delivery.id },
-  });
+  const { delivery, command } = await findRetentionWarningDeliveryCommand(f);
   return { delivery, command, decisionId: result.decisionId };
 }
 
@@ -176,8 +163,12 @@ async function originalHistory(f: Fixture, decisionId: string) {
 }
 
 test("an explicit authority-budget failure before the warning attempt rolls back the claim without a provider outcome", async () => {
-  const f = await createMovieRetentionFixture("directors_cut", bytes, false);
-  closers.push(f.close);
+  const f = await createMovieRetentionFixture(
+    "directors_cut",
+    videoHooks.bytes(),
+    false,
+  );
+  videoHooks.trackCloser(f.close);
   const { delivery, command, decisionId } = await warning(f);
   const history = await originalHistory(f, decisionId);
   // Inject the exact protection at the pre-attempt boundary; all request,
@@ -220,8 +211,12 @@ test("an explicit authority-budget failure before the warning attempt rolls back
 }, 60_000);
 
 test("the original warning allowance accounts cumulatively for both real household compositions and the accepted send", async () => {
-  const f = await createMovieRetentionFixture("extended_cut", bytes, false);
-  closers.push(f.close);
+  const f = await createMovieRetentionFixture(
+    "extended_cut",
+    videoHooks.bytes(),
+    false,
+  );
+  videoHooks.trackCloser(f.close);
   const requestIds: string[] = [];
   for (let index = 0; index < 4; index++)
     requestIds.push(await addRequester(f));

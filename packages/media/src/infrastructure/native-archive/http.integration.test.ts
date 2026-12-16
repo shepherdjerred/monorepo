@@ -1,15 +1,12 @@
 import { afterAll, expect, test } from "vitest";
-import { Hono } from "hono";
 import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import type { MediaActor } from "#application/auth.ts";
-import { MediaError } from "#application/errors.ts";
-import { registerNativeRecoveryRoutes } from "#server/native-recovery-routes.ts";
-import { PrismaNativeRecovery } from "#infrastructure/native-recovery/service.ts";
 import { NativeLifecycleDetailSchema } from "#shared/native-recovery/lifecycle.ts";
 import { NativeArchiveInventorySchema } from "#shared/native-recovery/archive-view.ts";
 import { nativeArchiveFixture } from "#automation/native-archive/test-fixture.ts";
+import { createNativeRecoveryTestApp } from "#infrastructure/native-compensation/caption.test-support.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -22,23 +19,7 @@ test("archive HTTP accepts only cleanup IDs/current review, replays once, and hi
   const f = await nativeArchiveFixture(db, harness.cipher, { chain: 2 });
   directories.push(f.file.directory);
   let actor: MediaActor = f.prior.actor;
-  const app = new Hono<{
-    Variables: { actor: MediaActor; requestId: string };
-  }>();
-  app.use("*", async (c, next) => {
-    c.set("actor", actor);
-    c.set("requestId", "archive-test");
-    await next();
-  });
-  app.onError((error, c) =>
-    error instanceof MediaError
-      ? c.json(
-          { error: { code: error.code, message: error.message } },
-          error.status,
-        )
-      : c.json({ error: { code: "internal" } }, 500),
-  );
-  registerNativeRecoveryRoutes(app, new PrismaNativeRecovery(db));
+  const app = createNativeRecoveryTestApp(db, () => actor, "archive-test");
   const inventory = await app.request("/api/v1/admin/native-recovery/archives");
   expect(inventory.status).toBe(200);
   expect(

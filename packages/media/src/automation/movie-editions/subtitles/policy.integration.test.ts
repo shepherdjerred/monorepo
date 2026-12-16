@@ -1,17 +1,11 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
 import path from "node:path";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieFilesV4Fixture } from "#testing/movie-files-v4.ts";
+import type { movieFilesV4Fixture } from "#testing/movie-files-v4.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
-import { MovieSubtitleOperationV4Schema } from "#shared/movie-editions/subtitles-v4.ts";
-import { inspectAndStageMovieV4 } from "#automation/files/movie-editions/inspection.ts";
-import { promoteMovieV4 } from "#automation/files/movie-editions/publication.ts";
 import { installMovieSubtitlesV4 } from "#automation/files/movie-editions/subtitles.ts";
-import { queueMovieSubtitleTargetsV4 } from "./queue.ts";
 import { findMovieSubtitlesV4 } from "./network.ts";
-import { currentMovieSubtitleWorkV4 } from "./authority.ts";
 import { subtitleTargetsReady } from "#automation/subtitles/authority.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { readMovieSubtitleReceiptV4 } from "#infrastructure/movie-editions/subtitle-receipt.ts";
@@ -29,19 +23,15 @@ import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { planSubtitleTargetV1 } from "#automation/subtitle-maintenance/planning.ts";
 import { queueCurrentSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { createSubtitleActivities } from "#automation/subtitles.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  createMovieSubtitlesFixture,
+  findMovieSubtitleInstallInput,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 const access = { serverMachineId: "fixture-server", movieSectionId: "1" };
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
 
 async function fixture(
   options: {
@@ -52,51 +42,24 @@ async function fixture(
     ) => Promise<void>;
   } = {},
 ) {
-  const db = h.database();
-  const f = await movieFilesV4Fixture(db, h.context(), await h.fixture(), {
-    bytes: options.bytes ?? bytes,
+  return createMovieSubtitlesFixture(h, videoHooks.trackDirectory, {
+    bytes: options.bytes ?? videoHooks.bytes(),
     ...(options.edition === undefined ? {} : { edition: options.edition }),
     releaseGroup: "GROUP",
+    ...(options.beforeInspection === undefined
+      ? {}
+      : { beforeInspection: options.beforeInspection }),
   });
-  directories.push(f.files.directory);
-  await options.beforeInspection?.(f);
-  await inspectAndStageMovieV4(f.files.context, f.input);
-  await promoteMovieV4(f.files.context, f.input);
-  const coverage = await db.assetCoverage.findFirstOrThrow({
-    where: {
-      mediaId: f.media.id,
-      edition: f.input.scope.edition,
-      current: true,
-    },
-  });
-  const assetId = coverage.assetId;
-  const queue = () =>
-    db.$transaction((tx) =>
-      queueMovieSubtitleTargetsV4(tx, {
-        scope: f.input.scope,
-        assetId,
-        epoch: 0,
-        access,
-      }),
-    );
-  const work = () =>
-    currentMovieSubtitleWorkV4(
-      db,
-      { scope: f.input.scope, assetId, epoch: 0, access },
-      new PublicationAuthorityReadBudget(),
-    );
-  const inputs = async () => {
-    const rows = await db.operation.findMany({
-      where: { kind: "acquire_movie_subtitles_v4", targetId: assetId },
-      orderBy: { id: "asc" },
-    });
-    return rows.map((row) =>
-      MovieSubtitleOperationV4Schema.parse(
-        z.object(MovieSubtitleOperationV4Schema.shape).parse(row.payload),
-      ),
-    );
-  };
-  return { ...f, db, assetId, queue, work, inputs };
+}
+
+async function forcedPolicyFixture() {
+  const f = await fixture();
+  await policy(f, { targets: [forcedTarget] });
+  await f.queue();
+  const inputs = await f.inputs();
+  const target = inputs.find((row) => row.forced === true);
+  if (target === undefined) throw new Error("Forced policy target missing");
+  return { f, target };
 }
 
 async function policy(
@@ -579,15 +542,10 @@ test("named editions inherit the movie policy until an explicit override, includ
 test.each([false, true])(
   "provider captions require the imported cut and actual forced/SDH metadata (wrong cut: %s)",
   async (wrongCut) => {
-    const f = await fixture();
-    await policy(f, { targets: [forcedTarget] });
-    await f.queue();
-    const inputs = await f.inputs();
-    const target = inputs.find((row) => row.forced === true);
-    if (target === undefined) throw new Error("Forced policy target missing");
+    const { f, target } = await forcedPolicyFixture();
     const p = await provider(f, { wrongCut });
-    const found = await findMovieSubtitlesV4(f.context, target, p.sources);
     if (wrongCut) {
+      const found = await findMovieSubtitlesV4(f.context, target, p.sources);
       expect(found).toMatchObject({
         status: "waiting",
         reason: "matching_subtitles_not_found",
@@ -597,14 +555,11 @@ test.each([false, true])(
       );
       return;
     }
-    expect(found.status).toBe("found");
-    const input = {
-      schemaVersion: 4 as const,
-      operationId: target.operationId,
-      scope: target.scope,
-      assetId: f.assetId,
-      subtitleId: z.uuid().parse(found.subtitleId),
-    };
+    const { found, input } = await findMovieSubtitleInstallInput(
+      f,
+      target,
+      p.sources,
+    );
     await installMovieSubtitlesV4(f.files.context, input);
     expect(
       await readMovieSubtitleReceiptV4(
@@ -629,12 +584,7 @@ test.each([false, true])(
 );
 
 test("a policy change during provider HTTP prevents persistence and installation", async () => {
-  const f = await fixture();
-  await policy(f, { targets: [forcedTarget] });
-  await f.queue();
-  const inputs = await f.inputs();
-  const target = inputs.find((row) => row.forced === true);
-  if (target === undefined) throw new Error("Forced policy target missing");
+  const { f, target } = await forcedPolicyFixture();
   const p = await provider(f, {
     beforeContent: async () => {
       await policy(f, { version: 1, targets: [] });
@@ -661,12 +611,7 @@ test("a policy change during provider HTTP prevents persistence and installation
 test.each(["policy", "requester"] as const)(
   "%s changes during search cannot consume a provider download claim",
   async (change) => {
-    const f = await fixture();
-    await policy(f, { targets: [forcedTarget] });
-    await f.queue();
-    const inputs = await f.inputs();
-    const target = inputs.find((row) => row.forced === true);
-    if (target === undefined) throw new Error("Forced policy target missing");
+    const { f, target } = await forcedPolicyFixture();
     const expiresAt = Date.now() + 10_000;
     if (change === "requester")
       await f.db.plexIdentityMapping.update({
@@ -751,15 +696,7 @@ test("real forced and SDH probe flags keep separate English tracks and satisfy p
   expect(await f.queue()).toBe(4);
   const paths = [];
   for (const target of await f.inputs()) {
-    const found = await findMovieSubtitlesV4(f.context, target, {});
-    expect(found.status).toBe("found");
-    const input = {
-      schemaVersion: 4 as const,
-      operationId: target.operationId,
-      scope: target.scope,
-      assetId: f.assetId,
-      subtitleId: z.uuid().parse(found.subtitleId),
-    };
+    const { input } = await findMovieSubtitleInstallInput(f, target);
     await installMovieSubtitlesV4(f.files.context, input);
     const row = await f.db.subtitleAsset.findUniqueOrThrow({
       where: { id: input.subtitleId },

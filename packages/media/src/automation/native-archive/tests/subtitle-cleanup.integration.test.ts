@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { readFile, writeFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { archiveCaptionFixture } from "#infrastructure/native-archive/caption.test-support.ts";
-import { queueNativeArchiveCleanup } from "#infrastructure/native-archive/continuation.ts";
+import { queueCleanupContinuation } from "#automation/native-archive/cleanup-test-support.ts";
 import { observeArchiveCleanup } from "#automation/native-archive/fixtures/observe.ts";
-import { CleanupNativeArchiveInputSchema } from "#shared/native-recovery/archive.ts";
 import { reconcileCompensationHousehold } from "#automation/native-compensation/fixtures/household.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { traceArchiveReadBudget } from "#infrastructure/native-archive/tests/read-budget-trace.test-support.ts";
@@ -44,16 +42,7 @@ test("archive cleanup refuses a substituted supplementary caption journal before
   const row = await db.nativeArchiveCleanupContinuation.findFirstOrThrow({
     where: { originalCleanupId: f.cleanup.id, receipt: { planId: f.plan.id } },
   });
-  const operationId = await db.$transaction((tx) =>
-    queueNativeArchiveCleanup(tx, {
-      continuationId: row.id,
-      expectedVersion: row.version,
-    }),
-  );
-  const operation = await db.operation.findUniqueOrThrow({
-    where: { id: z.uuid().parse(operationId) },
-  });
-  const input = CleanupNativeArchiveInputSchema.parse(operation.payload);
+  const input = await queueCleanupContinuation(db, row);
   await observeArchiveCleanup(f.observerContext, input);
   const asset = await db.libraryAsset.findUniqueOrThrow({
     where: { id: f.cleanup.assetId },

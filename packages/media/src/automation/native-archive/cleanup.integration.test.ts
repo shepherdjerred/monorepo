@@ -10,6 +10,7 @@ import {
 } from "#shared/native-recovery/archive.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { nativeArchiveFixture } from "./test-fixture.ts";
+import { releaseArchiveRecoveryPrecondition } from "./cleanup-test-support.ts";
 import { createNativeArchiveFileActivities } from "./activities.ts";
 
 const harness = automationTestHarness();
@@ -114,16 +115,13 @@ async function runJointCleanup(
   await stage("paired-apply", () => f.apply());
   // This physical executor test supplies the existing household authority boundary explicitly.
   // Backend integration tests exercise the separate real household declarations/receipt path.
-  await stage("household-precondition", async () => {
-    await db.recoveryHold.updateMany({
-      where: { mediaId: f.file.media.id, edition: "default" },
-      data: { releasedAt: new Date(), releasedById: f.prior.actor.id },
-    });
-    await db.mediaIntent.updateMany({
-      where: { mediaId: f.file.media.id, edition: "default" },
-      data: { automationEpoch: f.runtime.recoveryEpoch, desiredPresence: true },
-    });
-  });
+  await stage("household-precondition", () =>
+    releaseArchiveRecoveryPrecondition(db, {
+      mediaId: f.file.media.id,
+      actorId: f.prior.actor.id,
+      recoveryEpoch: f.runtime.recoveryEpoch,
+    }),
+  );
   const cleanups =
     order === "oldest_first" ? f.cleanups : [...f.cleanups].reverse();
   const activities = createNativeArchiveFileActivities(f.context, f.execution);

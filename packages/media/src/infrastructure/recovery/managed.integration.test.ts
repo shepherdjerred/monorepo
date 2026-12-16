@@ -3,15 +3,16 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { Hono } from "hono";
 import { MediaError } from "#application/errors.ts";
-import type { MediaActor } from "#application/auth.ts";
-import { registerRecoveryRoutes } from "#server/recovery-routes.ts";
 import {
   isRecoveryScopeV2,
   RecoveryStoredResponseSchema,
 } from "#shared/recovery.ts";
-import { recoveryHarness, releaseInput } from "./test-support.ts";
+import {
+  createRecoveryMemberApp,
+  recoveryHarness,
+  releaseInput,
+} from "./test-support.ts";
 
 const { fixture } = recoveryHarness();
 test("current owner declares exact managed demand with distinct attribution; ordinary and managed self impersonation reject", async () => {
@@ -218,21 +219,7 @@ test("disjoint current libraries require per-person leaves and member HTTP canno
   );
   expect(review.scope.blockers).toEqual([]);
   expect(isRecoveryScopeV2(review.scope)).toBe(true);
-  const app = new Hono<{
-    Variables: { actor: MediaActor; requestId: string };
-  }>();
-  app.onError((error, c) =>
-    c.json(
-      { error: error.message },
-      error instanceof MediaError ? error.status : 500,
-    ),
-  );
-  app.use("*", async (c, next) => {
-    c.set("actor", f.member);
-    c.set("requestId", "fixture");
-    await next();
-  });
-  registerRecoveryRoutes(app, f.service);
+  const app = createRecoveryMemberApp(f.service, f.member);
   const detail = await app.request(`/api/v1/recovery/reviews/${review.id}`);
   expect(detail.status).toBe(200);
   const body = await detail.text();

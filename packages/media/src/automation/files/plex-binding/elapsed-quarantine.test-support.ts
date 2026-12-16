@@ -220,3 +220,26 @@ export async function elapsedQuarantineClient(
     assertCommitted,
   };
 }
+
+export async function quarantineWithElapsedTimestamp(
+  db: Database,
+  bound: {
+    files: { media: { id: string }; context: { db: Database } };
+    retention: { input: { operationId: string; decisionId: string } };
+    quarantine: () => Promise<unknown>;
+  },
+) {
+  const timing = await elapsedQuarantineClient(db, {
+    ...bound.retention.input,
+    mediaIds: [bound.files.media.id],
+  });
+  bound.files.context.db = timing.db;
+  let result: unknown;
+  try {
+    result = await bound.quarantine();
+  } finally {
+    bound.files.context.db = db;
+  }
+  const birth = await timing.assertCommitted();
+  return { timing, result, birth };
+}

@@ -1,3 +1,4 @@
+import { movieRequestEnvelope } from "#shared/movie-editions/lifecycle/request-envelope.ts";
 import {
   MovieRequestV3Schema,
   type MovieRequestV3,
@@ -13,33 +14,14 @@ export function movieRequestV3(
   context: MovieEditionContextV3,
   edition: MovieEditionKey,
   subtitleLanguages: string[],
+  keepingPolicy?: "keep" | "temporary",
 ): MovieRequestV3 {
-  const selected = context.options.find((option) => option.edition === edition);
-  if (selected === undefined)
-    throw new Error("Choose an edition from the current options.");
   return MovieRequestV3Schema.parse({
     schemaVersion: 3,
-    mediaId: context.mediaId,
-    subjectUserId: context.subjectUserId,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: selected.targetVersion,
-      definition: selected.storedDefinition,
-      request:
-        selected.request === null
-          ? null
-          : {
-              id: selected.request.id,
-              version: selected.request.version,
-              choiceRevision: selected.request.choiceRevision,
-            },
+    ...movieRequestEnvelope(context, edition),
+    options: {
+      subtitleLanguages,
+      ...(keepingPolicy === undefined ? {} : { keepingPolicy }),
     },
-    selection: {
-      edition,
-      definitionVersion: selected.definitionVersion,
-      definitionDigest: selected.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
-    options: { subtitleLanguages },
   });
 }

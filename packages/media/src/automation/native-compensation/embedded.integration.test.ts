@@ -3,9 +3,9 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { automationTestHarness } from "#testing/automation.ts";
-import { NativeCompensationCompletionSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { nativeCompensationFixture } from "./test-fixture.ts";
+import { completeCompensation } from "./fixtures/test-harness.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
@@ -41,16 +41,7 @@ test("sidecar-prefix compensation retains actual extracted successor bytes witho
   );
   await f.prepare();
   const input = await f.apply();
-  await f.observe(input);
-  expect(await f.activities.compensateNativePublicationFiles(input)).toEqual({
-    status: "compensated",
-    reason: null,
-  });
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: input.continuationId },
-    });
-  const completion = NativeCompensationCompletionSchema.parse(row.completion);
+  const { completion } = await completeCompensation(db, f, input);
   expect(
     completion.retainedArtifacts.find(
       (item) => item.subtitleId === extracted.id,

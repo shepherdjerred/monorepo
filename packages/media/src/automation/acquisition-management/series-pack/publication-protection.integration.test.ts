@@ -1,8 +1,6 @@
-import { rm } from "node:fs/promises";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
-import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
+import { managedSeriesTestHarness } from "#automation/acquisition-management/test-support.ts";
 import {
   stagedPerEpisodePublicationFixture,
   sealPerEpisodePublicationFixture,
@@ -18,23 +16,12 @@ import { canonicalJson } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { providedAllowance } from "#testing/series-workflow/per-episode/publication-acceptance.ts";
 
-const h = automationTestHarness();
-const directories: string[] = [];
-let original: Uint8Array;
-let upgrade: Uint8Array;
-beforeAll(async () => {
-  original = await movieVideoFixture(1280);
-  upgrade = await movieVideoFixture(1920, undefined, { bitrateKbps: 160_000 });
-});
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
+const h = managedSeriesTestHarness();
 async function staged() {
   return stagedPerEpisodePublicationFixture(
     h.database(),
-    (directory) => directories.push(directory),
-    { original, upgrade },
+    h.trackDirectory,
+    h.videos(),
   );
 }
 

@@ -6,13 +6,14 @@ import { createCoverageActivities } from "./coverage.ts";
 
 const { database, fixture } = automationTestHarness();
 
-test("a 1001 episode request commits one root, resumes bounded pages, and cancels authority before cleanup", async () => {
-  const { user, profile } = await fixture();
-  const db = database();
+async function grantSeriesAccountMapping(
+  db: ReturnType<typeof database>,
+  userId: string,
+) {
   await db.plexIdentityMapping.update({
-    where: { userId: user.id },
+    where: { userId },
     data: {
-      userId: user.id,
+      userId,
       serverMachineId: "fixture",
       kind: "account",
       permittedSectionIds: ["2"],
@@ -20,6 +21,12 @@ test("a 1001 episode request commits one root, resumes bounded pages, and cancel
       verifiedAt: new Date(),
     },
   });
+}
+
+test("a 1001 episode request commits one root, resumes bounded pages, and cancels authority before cleanup", async () => {
+  const { user, profile } = await fixture();
+  const db = database();
+  await grantSeriesAccountMapping(db, user.id);
   await db.qualityProfileDefault.upsert({
     where: { kind: "series" },
     create: { kind: "series", profileId: profile.id },
@@ -135,17 +142,7 @@ test("a 1001 episode request commits one root, resumes bounded pages, and cancel
 test("future expansion preserves explicit episode cancellation and overlapping direct claims", async () => {
   const { user } = await fixture();
   const db = database();
-  await db.plexIdentityMapping.update({
-    where: { userId: user.id },
-    data: {
-      userId: user.id,
-      serverMachineId: "fixture",
-      kind: "account",
-      permittedSectionIds: ["2"],
-      permittedMediaKinds: ["series"],
-      verifiedAt: new Date(),
-    },
-  });
+  await grantSeriesAccountMapping(db, user.id);
   const series = await db.mediaItem.create({
     data: { kind: "series", title: "Ongoing" },
   });

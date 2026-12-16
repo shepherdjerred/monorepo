@@ -1,5 +1,4 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
-import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { createDatabase, type Database } from "#infrastructure/database.ts";
@@ -7,7 +6,6 @@ import { PrismaMovieSubtitleReplacements } from "#infrastructure/movie-editions/
 import { readMovieReplacementReceiptV2 } from "#infrastructure/movie-editions/subtitle-replacement/records.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { mediaTestDatabaseUrl } from "#testing/postgres.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
@@ -16,24 +14,19 @@ import {
   createOutboxActivities,
   type WorkflowStart,
 } from "#automation/store.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-const hash = (input: Uint8Array) =>
-  createHash("sha256").update(input).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0).reverse()) await close();
-});
+const videoHooks = movieVideoFixtureHooks({ reverseClosers: true });
 
 /** This pool changes only its own PostgreSQL sessions, never stored history or process settings. */
 async function localTimezoneDatabase(source: Database, timezone: string) {
   const url = new URL(await mediaTestDatabaseUrl(source));
   url.searchParams.set("options", `-c timezone=${timezone}`);
   const db = createDatabase(url.toString());
-  closers.push(() => db.$disconnect());
+  videoHooks.trackCloser(() => db.$disconnect());
   expect(
     await db.$queryRaw`SELECT current_setting('TimeZone') AS timezone`,
   ).toEqual([{ timezone }]);
@@ -60,10 +53,14 @@ async function assertImmediateDispatch(
 test.each(["America/Los_Angeles", "Asia/Tokyo"])(
   "actual named replacement approval and native settlement retain UTC instants in %s sessions",
   async (timezone) => {
-    const f = await createMovieReplacementFixture("directors_cut", bytes, {
-      commandDatabase: (source) => localTimezoneDatabase(source, timezone),
-    });
-    closers.push(f.close);
+    const f = await createMovieReplacementFixture(
+      "directors_cut",
+      videoHooks.bytes(),
+      {
+        commandDatabase: (source) => localTimezoneDatabase(source, timezone),
+      },
+    );
+    videoHooks.trackCloser(f.close);
     const db = f.commandDatabase;
     const context = { ...f.source.files.context, db };
     const bindingScope = { mediaId: f.scope.mediaId, edition: f.scope.edition };

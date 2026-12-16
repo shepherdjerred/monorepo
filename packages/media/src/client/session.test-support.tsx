@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
+import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
 import { RecoveryDetailSchema } from "#shared/recovery.ts";
 import { queryClient, readApi, readSession } from "./api.ts";
@@ -136,6 +137,28 @@ export async function captureFailure(promise: Promise<unknown>) {
  * production route table in a memory router, so the session gate, the shell,
  * and the page are the ones that ship.
  */
+export function stubLostFirstWriteFetch(options: {
+  firstError: string;
+  onRetry: () => Response;
+  onRead?: () => Response;
+}) {
+  const sent: { url: string; key: string | null; body: unknown }[] = [];
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (init.method === undefined && options.onRead !== undefined) {
+      return Promise.resolve(options.onRead());
+    }
+    sent.push({
+      url,
+      key: new Headers(init.headers).get("Idempotency-Key"),
+      body: JSON.parse(z.string().parse(init.body)),
+    });
+    return sent.length === 1
+      ? Promise.reject(new TypeError(options.firstError))
+      : Promise.resolve(options.onRetry());
+  });
+  return sent;
+}
+
 export function renderSession() {
   const router = createMemoryRouter(clientRoutes, {
     initialEntries: [`/recovery/${reviewId}`],

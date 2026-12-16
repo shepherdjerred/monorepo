@@ -5,6 +5,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import { nativeCompensationFixture } from "#automation/native-compensation/test-fixture.ts";
+import { assertHistoricalTransitionUnchanged } from "#automation/native-compensation/fixtures/test-harness.ts";
 
 const harness = automationTestHarness();
 let fixture: Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
@@ -55,16 +56,7 @@ test("SIGKILL after an actual sidecar link but before durable ACK protects the u
       where: { transitionId: f.transition.id },
     }),
   ).toBe(0);
-  expect(
-    await db.acquisitionAttempt.findUniqueOrThrow({
-      where: { id: f.interrupted.attempt.id },
-    }),
-  ).toEqual(f.beforeRestore.attempt);
-  expect(
-    await db.mediaPublicationTransition.findUniqueOrThrow({
-      where: { id: f.transition.id },
-    }),
-  ).toEqual(f.beforeRestore.transition);
+  await assertHistoricalTransitionUnchanged(db, f);
   expect(await stat(target)).toMatchObject({
     dev: before.dev,
     ino: before.ino,

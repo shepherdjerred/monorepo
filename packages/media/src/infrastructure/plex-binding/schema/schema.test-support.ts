@@ -1,4 +1,5 @@
-import { expect } from "vitest";
+import { afterAll, afterEach, beforeAll, expect } from "vitest";
+import { startMediaTestPostgres } from "#testing/postgres.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -22,6 +23,27 @@ export type Group = {
   associations: { id: string; hash: string; value: PlexAssociationV1 }[];
 };
 let catalogSequence = 100_000;
+
+export function plexSchemaTestCluster() {
+  let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>> | undefined;
+  beforeAll(async () => {
+    cluster = await startMediaTestPostgres();
+  }, 60_000);
+  afterAll(async () => {
+    if (cluster !== undefined) await cluster.close();
+  });
+  afterEach(async () => {
+    if (cluster !== undefined)
+      expect(await cluster.database.plexClaimValidation.count()).toBe(0);
+  });
+  return {
+    get database() {
+      if (cluster === undefined)
+        throw new Error("Plex schema test cluster not initialized");
+      return cluster.database;
+    },
+  };
+}
 
 export function freshness(milliseconds = 30_000) {
   const wall = Date.now();

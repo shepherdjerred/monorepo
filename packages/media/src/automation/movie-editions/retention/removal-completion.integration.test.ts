@@ -17,16 +17,15 @@ import {
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { completeMovieRemovalV4 } from "./removal-completion.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
-import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import { createRestoredMovieFixture } from "#testing/movie-workflow/restore-fixture.ts";
 import { publishRestoredMovieToPlexV4 } from "./restore-plex.ts";
 import { finalizeMovieRestorationV4 } from "./restore-finalization.ts";
 import { MovieRestorationNoticeV4Schema } from "#shared/movie-editions/notifications-v4.ts";
-import { movieFixtureConsent } from "#testing/retention/movie-fixtures.ts";
 import {
   bindPlexTransactionDeadline,
   plexBindingFreshness,
 } from "#infrastructure/plex-binding/freshness.ts";
+import { cancelMovieRequestV4 } from "#automation/movie-editions/test-support.ts";
 
 const closers: (() => Promise<void>)[] = [];
 let bytes: Uint8Array;
@@ -85,24 +84,22 @@ async function physicalHistory(f: MovieRemovalNoticeFixture) {
 }
 
 async function cancel(f: MovieRemovalNoticeFixture) {
-  const { target, request } = await movieFixtureConsent(f, f.source.user.id);
-  const commands = new MovieLifecycleCommands(f.db, {
-    keepDays: 30,
-    serverMachineId: "fixture-server",
-    movieSectionId: "1",
-  });
-  await commands.cancelMovieEditionRequest(f.source.user, crypto.randomUUID(), {
-    schemaVersion: 3,
-    action: "cancel_request",
-    scope: f.scope,
-    subjectUserId: f.source.user.id,
-    requestId: request.id,
-    expected: {
-      targetVersion: target.version,
-      requestVersion: request.version,
-      choiceRevision: request.movieEditionChoiceRevision,
-    },
-  });
+  await cancelMovieRequestV4(f.db, f.source.user, f.scope);
+}
+
+async function completedQuarantineDelivery() {
+  const f = await ready();
+  expect(
+    await completeMovieRemovalV4(
+      f.context,
+      f.completion,
+      testPlexBindingExecution(),
+    ),
+  ).toMatchObject({ status: "completed" });
+  const delivery = await notice(f, "quarantined");
+  const before = f.sent.length;
+  const call = removalDeliveryInvocation(f);
+  return { f, delivery, before, call };
 }
 
 test.each(MovieEditionKeySchema.options)(
@@ -174,17 +171,7 @@ test.each(MovieEditionKeySchema.options)(
 test.each(["cancel", "configuration", "generation", "preference"] as const)(
   "%s after the real removal delivery claim suppresses the send",
   async (change) => {
-    const f = await ready();
-    expect(
-      await completeMovieRemovalV4(
-        f.context,
-        f.completion,
-        testPlexBindingExecution(),
-      ),
-    ).toMatchObject({ status: "completed" });
-    const delivery = await notice(f, "quarantined");
-    const before = f.sent.length;
-    const call = removalDeliveryInvocation(f);
+    const { f, delivery, before, call } = await completedQuarantineDelivery();
     call.context.checkpoint = async () => {
       if (change === "cancel") await cancel(f);
       if (change === "configuration")
@@ -252,17 +239,7 @@ test("the personal removal preference prevents fanout and a later real request m
 }, 60_000);
 
 test("one original exhausted allowance protects removal delivery before a provider attempt", async () => {
-  const f = await ready();
-  expect(
-    await completeMovieRemovalV4(
-      f.context,
-      f.completion,
-      testPlexBindingExecution(),
-    ),
-  ).toMatchObject({ status: "completed" });
-  const delivery = await notice(f, "quarantined");
-  const before = f.sent.length;
-  const call = removalDeliveryInvocation(f);
+  const { f, delivery, before, call } = await completedQuarantineDelivery();
   call.budget.consume(99);
   expect(
     await deliverRemovalNotice(f, call.context, delivery.id),
@@ -277,17 +254,7 @@ test("one original exhausted allowance protects removal delivery before a provid
 }, 60_000);
 
 test("an unknown provider result never authorizes a removal resend", async () => {
-  const f = await ready();
-  expect(
-    await completeMovieRemovalV4(
-      f.context,
-      f.completion,
-      testPlexBindingExecution(),
-    ),
-  ).toMatchObject({ status: "completed" });
-  const delivery = await notice(f, "quarantined");
-  const before = f.sent.length;
-  const call = removalDeliveryInvocation(f);
+  const { f, delivery, before, call } = await completedQuarantineDelivery();
   call.context.notify = async (message, mutation) => {
     await f.context.notify(message, mutation);
     throw new Error("Synthetic lost provider reply");

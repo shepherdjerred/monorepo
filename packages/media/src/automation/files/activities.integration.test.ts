@@ -1,28 +1,23 @@
-import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { readFile, rm, access, writeFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile, access, writeFile } from "node:fs/promises";
 import nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { fileFixture } from "./test-support.ts";
 import { createMediaFileActivities } from "./activities.ts";
 import { FilePlanSchema } from "./types.ts";
 import { stageEmbedded } from "./embedded.ts";
 import { runMediaTool, inspectMedia } from "#filesystem/media-tools.ts";
+import {
+  createSecondEpisodeWithIntent,
+  filePostgresTestHarness,
+  prepareOwnerRemovalOverride,
+  writeTwoEpisodePackDownload,
+} from "./fixtures/test-harness.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  if (cluster !== undefined) await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = filePostgresTestHarness();
 async function fixture(episode = false) {
   const series = episode
     ? await cluster.database.mediaItem.create({
@@ -33,7 +28,7 @@ async function fixture(episode = false) {
     cluster.database,
     series === null ? undefined : { seriesId: series.id },
   );
-  directories.push(value.directory);
+  cluster.trackDirectory(value.directory);
   return value;
 }
 
@@ -98,55 +93,10 @@ test("a new generation after staging prevents publication", async () => {
 test("a partial season publication followed by Keep compensates every uncommitted file", async () => {
   const f = await fixture(true);
   const db = cluster.database;
-  const seriesId = f.media.parentId;
-  if (seriesId === null) throw new Error("Episode fixture has no series");
-  const second = await db.mediaItem.create({
-    data: {
-      kind: "episode",
-      parentId: seriesId,
-      title: "Second Episode",
-      seasonNumber: 1,
-      episodeNumber: 2,
-    },
-  });
-  await db.$transaction(async (tx) => {
-    await lockDefaultScopes(tx, [defaultScope(second.id)], {
-      createMissing: true,
-    });
-    await tx.mediaIntent.update({
-      where: targetWhere(defaultScope(second.id)),
-      data: {
-        profileId: f.profile.id,
-        automationEpoch: 0,
-        desiredPresence: true,
-        monitoring: true,
-      },
-    });
-    await tx.mediaRequest.create({
-      data: {
-        mediaId: second.id,
-        userId: f.user.id,
-        sponsorRequestId: f.request.id,
-      },
-    });
-  });
+  const second = await createSecondEpisodeWithIntent(db, f);
   const acquired = await f.acquisition(undefined, [f.media.id, second.id]);
   const files = ["Coastlines.S01E01.mkv", "Coastlines.S01E02.mkv"];
-  for (const name of files)
-    await writeFile(nodePath.join(f.roots.downloads, name), acquired.content);
-  await db.torrent.update({
-    where: { id: acquired.attempt.torrentId ?? "" },
-    data: {
-      observation: {
-        torrent: { progress: 1, save_path: f.roots.downloads },
-        files: files.map((name) => ({
-          name,
-          size: Buffer.byteLength(acquired.content),
-          progress: 1,
-        })),
-      },
-    },
-  });
+  await writeTwoEpisodePackDownload(db, f, acquired, files);
   const activities = createMediaFileActivities(f.context);
   expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
     status: "staged",
@@ -329,36 +279,11 @@ test("only an authenticated owner confirmation bypasses watch and notification g
     );
   };
   const db = cluster.database;
-  await db.mediaUser.update({
-    where: { id: f.user.id },
-    data: { role: "owner" },
-  });
-  const media = await db.mediaItem.update({
-    where: { id: f.media.id },
-    data: { version: { increment: 1 } },
-  });
-  const intent = await db.mediaIntent.update({
-    where: targetWhere(defaultScope(media.id)),
-    data: { desiredPresence: false, generation: 1 },
-  });
-  const ownerOverride = {
-    media: [
-      {
-        id: media.id,
-        title: media.title,
-        version: media.version,
-        generation: intent.generation,
-      },
-    ],
-    assets: [
-      {
-        id: published.entry.assetId,
-        version: 0,
-        checksum: published.entry.checksum,
-      },
-    ],
-    ownerId: f.user.id,
-  };
+  const { media, intent, ownerOverride } = await prepareOwnerRemovalOverride(
+    db,
+    f,
+    published.entry,
+  );
   const operation = await db.operation.create({
     data: {
       kind: "retain_media",

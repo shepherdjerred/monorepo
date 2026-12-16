@@ -100,21 +100,28 @@ function observedContext(
   });
 }
 
+function deleteTorrentContext(
+  observed: unknown,
+  onDelete: () => Response | Promise<Response>,
+) {
+  return context(async (url) => {
+    if (url.pathname.endsWith("/auth/login"))
+      return new Response("Ok.", { headers: { "set-cookie": "SID=fixture" } });
+    if (url.pathname.endsWith("/torrents/info"))
+      return Response.json([observed]);
+    if (url.pathname.endsWith("/torrents/files")) return Response.json([]);
+    if (url.pathname.endsWith("/torrents/delete")) return onDelete();
+    throw new Error("Unexpected request");
+  });
+}
+
 test("a disabled final cleanup gate releases a pre-effect claim and later retries safely", async () => {
   const data = await seededTorrent();
   let deletes = 0;
   let gateReads = 0;
-  const ctx = context(async (url) => {
-    if (url.pathname.endsWith("/auth/login"))
-      return new Response("Ok.", { headers: { "set-cookie": "SID=fixture" } });
-    if (url.pathname.endsWith("/torrents/info"))
-      return Response.json([data.observed]);
-    if (url.pathname.endsWith("/torrents/files")) return Response.json([]);
-    if (url.pathname.endsWith("/torrents/delete")) {
-      deletes++;
-      return new Response();
-    }
-    throw new Error("Unexpected request");
+  const ctx = deleteTorrentContext(data.observed, () => {
+    deletes++;
+    return new Response();
   });
   ctx.gates.sourceCleanup = async () => {
     gateReads++;
@@ -410,17 +417,9 @@ test.each(["download", "dependency", "drift"])(
 test("lost delete acknowledgement records uncertainty and retains the unresolved removal claim", async () => {
   const data = await seededTorrent();
   let deletes = 0;
-  const ctx = context(async (url) => {
-    if (url.pathname.endsWith("/auth/login"))
-      return new Response("Ok.", { headers: { "set-cookie": "SID=fixture" } });
-    if (url.pathname.endsWith("/torrents/info"))
-      return Response.json([data.observed]);
-    if (url.pathname.endsWith("/torrents/files")) return Response.json([]);
-    if (url.pathname.endsWith("/torrents/delete")) {
-      deletes++;
-      throw new Error("Injected lost acknowledgement");
-    }
-    throw new Error("Unexpected request");
+  const ctx = deleteTorrentContext(data.observed, () => {
+    deletes++;
+    throw new Error("Injected lost acknowledgement");
   });
   const activities = createSeedingActivities(ctx);
   const input = {

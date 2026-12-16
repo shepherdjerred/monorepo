@@ -5,7 +5,7 @@ import { createNotificationActivities } from "#automation/notifications.ts";
 
 const { database, context, fixture, cipher } = automationTestHarness();
 
-test("actual explicit email verification can send in observe mode before the address is verified", async () => {
+async function setupObserveEmailVerification() {
   const data = await fixture();
   const db = database();
   await db.mediaRuntimeState.update({
@@ -20,6 +20,11 @@ test("actual explicit email verification can send in observe mode before the add
     crypto.randomUUID(),
     "verify@example.test",
   );
+  return { data, db, service };
+}
+
+test("actual explicit email verification can send in observe mode before the address is verified", async () => {
+  const { data, db } = await setupObserveEmailVerification();
   const delivery = await db.notificationDelivery.findFirstOrThrow({
     where: { userId: data.user.id, event: { kind: "email_verification" } },
   });
@@ -58,20 +63,7 @@ test.each([
   "restored",
   "wrong_requester",
 ])("observe verification protects %s requests", async (change) => {
-  const data = await fixture();
-  const db = database();
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "observe", ownershipConfirmed: false },
-  });
-  const service = new PrismaNotificationApplication(db, cipher, null, {
-    publicOrigin: "https://media.fixture",
-  });
-  await service.requestEmailVerification(
-    data.user,
-    crypto.randomUUID(),
-    "verify@example.test",
-  );
+  const { data, db, service } = await setupObserveEmailVerification();
   const record = await db.emailVerification.findFirstOrThrow({
     where: { userId: data.user.id },
   });
@@ -128,20 +120,7 @@ test.each([
 });
 
 test("observe verification is rate limited and its token is consumed exactly once", async () => {
-  const data = await fixture();
-  const db = database();
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "observe", ownershipConfirmed: false },
-  });
-  const service = new PrismaNotificationApplication(db, cipher, null, {
-    publicOrigin: "https://media.fixture",
-  });
-  await service.requestEmailVerification(
-    data.user,
-    crypto.randomUUID(),
-    "verify@example.test",
-  );
+  const { data, db, service } = await setupObserveEmailVerification();
   await expect(
     service.requestEmailVerification(
       data.user,

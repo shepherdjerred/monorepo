@@ -5,6 +5,7 @@ import type { MovieEditionKey } from "#shared/movie-editions/registry.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { MovieRequestV4Schema } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
 import { z } from "zod";
+import { movieRequestEnvelope } from "#shared/movie-editions/lifecycle/request-envelope.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 
 /** Real v4 consent, current revisions, configured library and transactional outbox. */
@@ -31,32 +32,9 @@ export async function requestTestMovieV4(
     movieSectionId: "1",
   });
   const context = await reader.getMovieEditionContext(actor, mediaId, actor.id);
-  const option = context.options.find((value) => value.edition === edition);
-  if (option === undefined)
-    throw new Error("Missing registered movie edition fixture");
   const command = MovieRequestV4Schema.parse({
     schemaVersion: 4,
-    mediaId,
-    subjectUserId: actor.id,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: option.targetVersion,
-      definition: option.storedDefinition,
-      request:
-        option.request === null
-          ? null
-          : {
-              id: option.request.id,
-              version: option.request.version,
-              choiceRevision: option.request.choiceRevision,
-            },
-    },
-    selection: {
-      edition,
-      definitionVersion: option.definitionVersion,
-      definitionDigest: option.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
+    ...movieRequestEnvelope(context, edition),
     options: { subtitleLanguages },
   });
   const result = await commands.requestMovieEditionV4(

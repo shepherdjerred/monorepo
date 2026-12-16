@@ -10,8 +10,135 @@ import { LIBRARY_MOVIE_DUE_CURSOR } from "#automation/reconciliation/library-mov
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-
+import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
+import { matchRelease } from "#domain/release-parser.ts";
+import { evaluateRelease } from "#domain/quality.ts";
+import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
+import type { MediaAutomationContext } from "#automation/context.ts";
+import type { PlexClient, PlexItem } from "#integrations/plex.ts";
 import type { Database } from "#infrastructure/database.ts";
+
+export function stubSeriesPlexMetadata(
+  plex: Pick<PlexClient, "libraryPage" | "metadata">,
+  input: {
+    show: PlexItem;
+    items: PlexItem[];
+    extra?: (key: string) => PlexItem | undefined;
+  },
+) {
+  const previousMetadata = plex.metadata.bind(plex);
+  plex.libraryPage = () =>
+    Promise.resolve({ total: input.items.length, items: input.items });
+  plex.metadata = (key) => {
+    if (key === input.show.ratingKey) return Promise.resolve(input.show);
+    const extraItem = input.extra?.(key);
+    if (extraItem !== undefined) return Promise.resolve(extraItem);
+    const item = input.items.find((candidate) => candidate.ratingKey === key);
+    return item === undefined ? previousMetadata(key) : Promise.resolve(item);
+  };
+}
+
+export async function sweepDueSeriesWork(
+  db: Database,
+  context: MediaAutomationContext,
+  where: { targetId: string; userId?: null },
+) {
+  let cursor: string | null = null;
+  do {
+    const page = await createSweepActivities(context).sweepMediaWork({
+      kind: "due",
+      cursor,
+      sweepId: crypto.randomUUID(),
+    });
+    cursor = page.nextCursor;
+  } while (cursor !== null && !cursor.startsWith(LIBRARY_MOVIE_DUE_CURSOR));
+  const operation = await db.operation.findFirstOrThrow({
+    where: {
+      targetId: where.targetId,
+      kind: "reconcile_media",
+      ...(where.userId === undefined ? {} : { userId: where.userId }),
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return {
+    operation,
+    input: z
+      .object({
+        operationId: z.uuid(),
+        mediaId: z.uuid(),
+        generation: z.int().nonnegative(),
+      })
+      .parse(operation.payload),
+  };
+}
+
+export async function retainMatchedSeriesRelease(
+  context: MediaAutomationContext,
+  input: {
+    source: {
+      providerId: string;
+      title: string;
+      sizeBytes: number;
+    } & Parameters<typeof persistCandidateSnapshot>[1]["source"];
+    seriesTitle: string;
+    primary: { id: string; title: string };
+    episodes: readonly {
+      id: string;
+      seasonNumber: number | null;
+      episodeNumber: number | null;
+    }[];
+    profile: Parameters<typeof evaluateRelease>[1];
+  },
+) {
+  const literal = matchRelease({
+    id: crypto.randomUUID(),
+    providerId: input.source.providerId,
+    title: input.source.title,
+    sizeBytes: input.source.sizeBytes,
+    media: {
+      id: input.primary.id,
+      kind: "episode",
+      title: input.primary.title,
+      year: null,
+      seriesTitle: input.seriesTitle,
+      seriesYear: 2020,
+    },
+    knownEpisodes: input.episodes.map((episode) => ({
+      mediaId: episode.id,
+      season: z.number().parse(episode.seasonNumber),
+      episode: z.number().parse(episode.episodeNumber),
+    })),
+  }).attributes;
+  const retained = await persistCandidateSnapshot(context, {
+    source: input.source,
+    attributes: literal,
+    evaluation: evaluateRelease(literal, input.profile, [input.primary.id]),
+    searchedForMediaId: input.primary.id,
+  });
+  if (retained === null)
+    throw new Error("Actual original legacy interpretation was not retained");
+  return retained;
+}
+
+export async function snapshotSeriesSourceEvidence(
+  db: Database,
+  input: {
+    seriesId: string;
+    ids: readonly string[];
+    retainedReleaseId: string;
+  },
+) {
+  return {
+    personalRequests: await db.mediaRequest.count({
+      where: { mediaId: { in: [input.seriesId, ...input.ids] } },
+    }),
+    sourceHash: candidateDigest(
+      await db.releaseCandidate.findUniqueOrThrow({
+        where: { id: input.retainedReleaseId },
+      }),
+    ),
+  };
+}
 
 /** Actual library approval and binding, followed by a newly owned transfer. Only remote wires are synthetic. */
 export async function createManagedSeriesFixture(
@@ -118,26 +245,9 @@ export async function createManagedSeriesFixture(
     update: { enabled: true },
   });
   await bytes.beforeSweep?.(f);
-  let cursor: string | null = null;
-  do {
-    const page = await createSweepActivities(context).sweepMediaWork({
-      kind: "due",
-      cursor,
-      sweepId: crypto.randomUUID(),
-    });
-    cursor = page.nextCursor;
-  } while (cursor !== null && !cursor.startsWith(LIBRARY_MOVIE_DUE_CURSOR));
-  const operation = await db.operation.findFirstOrThrow({
-    where: { targetId: z.uuid().parse(ids[0]), kind: "reconcile_media" },
-    orderBy: { createdAt: "desc" },
+  const { input } = await sweepDueSeriesWork(db, context, {
+    targetId: z.uuid().parse(ids[0]),
   });
-  const input = z
-    .object({
-      operationId: z.uuid(),
-      mediaId: z.uuid(),
-      generation: z.int().nonnegative(),
-    })
-    .parse(operation.payload);
   const acquired = createAcquisitionActivities(context);
   return {
     ...f,

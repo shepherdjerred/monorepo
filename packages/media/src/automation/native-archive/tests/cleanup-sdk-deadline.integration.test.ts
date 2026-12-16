@@ -1,28 +1,17 @@
 import path from "node:path";
-import { lstat, readFile, rm } from "node:fs/promises";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { automationTestHarness } from "#testing/automation.ts";
-import { readyArchiveCleanup } from "#automation/native-archive/cleanup-test-support.ts";
+import { lstat, readFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { archiveCleanupHarness } from "#automation/native-archive/cleanup-test-support.ts";
 import { createNativeArchiveFileActivities } from "#automation/native-archive/activities.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { archivePurgeManifest } from "#automation/native-archive/purge-manifest.ts";
 import { NativeArchiveExecutionSchema } from "#shared/native-recovery/archive.ts";
 import { readCompletedNativeArchiveCleanup } from "#infrastructure/plex-binding/native/native-archive-ack.ts";
 
-const harness = automationTestHarness();
-let fixture: Awaited<ReturnType<typeof readyArchiveCleanup>> | undefined;
-beforeEach(async () => {
-  fixture = await readyArchiveCleanup(harness.database(), harness.cipher);
-});
-afterEach(async () => {
-  if (fixture !== undefined)
-    await rm(fixture.file.directory, { recursive: true, force: true });
-});
+const { harness, fixture } = archiveCleanupHarness();
 
 test("a deferred COMMIT crossing the original SDK bound preserves durable purges without completion or terminal ACK", async () => {
-  if (fixture === undefined)
-    throw new Error("Archive SDK deadline fixture missing");
-  const f = fixture,
+  const f = fixture(),
     db = harness.database();
   const original = {
     assets: await db.libraryAsset.findMany({ orderBy: { id: "asc" } }),

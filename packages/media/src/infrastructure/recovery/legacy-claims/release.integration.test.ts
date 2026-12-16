@@ -4,13 +4,12 @@ import {
   recoveryHarness,
   releaseInput,
 } from "#infrastructure/recovery/test-support.ts";
-import { PrismaMigrationAdministration } from "#migration/persistence.ts";
-import { recordDigest } from "#migration/capture/capture-validation.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { RecoveryScopeV2Schema } from "#shared/recovery.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
 import { PrismaLegacyRequesterBindings } from "./service.ts";
 import { buildRecoveryClaims } from "./projection.ts";
+import { uploadSeerrRequestSnapshot } from "./test-fixture.ts";
 
 const harness = recoveryHarness();
 async function fixture() {
@@ -33,31 +32,11 @@ async function fixture() {
     seasons: [],
     active: true,
   };
-  const timestamp = new Date().toISOString();
-  const uploaded = await new PrismaMigrationAdministration(f.db).upload(
+  const uploaded = await uploadSeerrRequestSnapshot(
+    f.db,
     f.owner,
-    {
-      snapshot: {
-        schemaVersion: 1,
-        sourceInstanceId: snapshotHash(crypto.randomUUID()),
-        sourceKind: "seerr",
-        sourceVersion: "3.0.0",
-        startedAt: timestamp,
-        completedAt: timestamp,
-        records: [request],
-        endpoints: [
-          {
-            name: "requests",
-            pages: 1,
-            records: 1,
-            complete: true,
-            stable: true,
-            digest: recordDigest([request]),
-            reason: "complete",
-          },
-        ],
-      },
-    },
+    snapshotHash(crypto.randomUUID()),
+    request,
   );
   const bindings = new PrismaLegacyRequesterBindings(f.db, "fixture");
   const listed = await bindings.list(f.owner, uploaded.captureId);

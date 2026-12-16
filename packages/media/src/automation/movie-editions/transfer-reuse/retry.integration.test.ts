@@ -1,53 +1,33 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import { movieTransferReuseFixture } from "./fixture.test-support.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { createSeedingActivities } from "#automation/seeding.ts";
+import {
+  movieVideoFixtureHooks,
+  retryMovieEditionOperationV4,
+} from "#automation/movie-editions/test-support.ts";
 
-let bytes: Uint8Array;
-const close: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const done of close.splice(0)) await done();
-});
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 type Fixture = Awaited<ReturnType<typeof movieTransferReuseFixture>>;
 
 async function queueRetry(f: Fixture) {
-  const media = await f.db.mediaItem.findUniqueOrThrow({
-    where: { id: f.input.scope.mediaId },
-  });
-  const target = await f.db.mediaIntent.findUniqueOrThrow({
-    where: {
-      mediaId_edition: { mediaId: media.id, edition: f.input.scope.edition },
-    },
-  });
-  const queued = await f.next.commands.retryMovieEditionV4(
+  const operation = await retryMovieEditionOperationV4(
+    f.db,
     f.source.user,
-    crypto.randomUUID(),
-    {
-      schemaVersion: 4,
-      scope: f.input.scope,
-      expected: { mediaVersion: media.version, targetVersion: target.version },
-      command: { action: "retry" },
-    },
+    f.input.scope,
+    f.next.commands,
   );
-  const operation = await f.db.operation.findUniqueOrThrow({
-    where: { id: z.uuid().parse(queued.result.operationId) },
-  });
   return MovieOperationV4Schema.parse(
     z.object(MovieOperationV4Schema.shape).parse(operation.payload),
   );
 }
 
 async function admitted() {
-  const f = await movieTransferReuseFixture("extended_cut", bytes);
-  close.push(f.close);
+  const f = await movieTransferReuseFixture("extended_cut", videoHooks.bytes());
+  videoHooks.trackCloser(f.close);
   expect(
     await f.movie.submitMovieTorrentV4(f.input, testPlexBindingExecution()),
   ).toEqual({ status: "submitted", reason: null });

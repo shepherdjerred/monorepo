@@ -7,14 +7,13 @@ import {
   movieRestoredRollbackBaseline,
 } from "./rollback-origin-baselines.ts";
 import { movieWorkflowWire } from "#testing/movie-workflow/wire.ts";
+import { promoteMovieAcquisitionV4 } from "#testing/movie-workflow/fixture.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { queueLibraryMovieDue } from "#automation/reconciliation/library-movies.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { createMovieFileFacetV4 } from "#automation/files/movie-editions/activities.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { MoviePublicationIntentV2Schema } from "#shared/movie-editions/publication-v2.ts";
 import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
 import { PlexClient } from "#integrations/plex.ts";
@@ -119,25 +118,7 @@ export async function createMovieRollbackOriginFixture(
       scope,
       attemptId: z.uuid().parse(acquired.attemptId),
     };
-    expect(
-      await movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "submitted", reason: null });
-    expect(
-      await movie.observeMovieAcquisitionV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "ready", reason: null });
-    expect(
-      await fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
-    ).toEqual({ status: "staged" });
-    expect(
-      await fileMovie.prepareMoviePublicationV4(
-        input,
-        testPublicationExecution(),
-        new PublicationAuthorityReadBudget(),
-      ),
-    ).toEqual({ status: "prepared" });
-    expect(
-      await fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-    ).toEqual({ status: "published" });
+    await promoteMovieAcquisitionV4(movie, fileMovie, input);
     const source = await db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: input.attemptId },
     });

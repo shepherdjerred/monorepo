@@ -1,8 +1,12 @@
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { rm, readFile, writeFile } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
+import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { libraryPlexFixture } from "./plex-edit-fixture.ts";
+import {
+  libraryPlexFixture,
+  preparePlexEditV3Input,
+  restrictActorAndBumpRuntime,
+} from "./plex-edit-fixture.ts";
+import { handoffTestCluster } from "./test-fixture.ts";
 import { prepareHandoffFiles } from "./files.ts";
 import { finishHandoffPreparation } from "./plan.ts";
 import {
@@ -24,16 +28,8 @@ import { applyPreparedHandoff } from "./apply.ts";
 import { loadMovieLibraryParentV2 } from "#infrastructure/movie-editions/library-records.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = handoffTestCluster();
+const { directories } = cluster;
 
 async function fixture(edition: MovieEditionKey, classify?: "from_filename") {
   const f = await libraryPlexFixture(
@@ -167,17 +163,7 @@ test.each(MovieEditionKeySchema.options)(
   "v3 updates only the %s label and preserves the item, original bytes and watch progress",
   async (edition) => {
     const f = await fixture(edition, "from_filename");
-    const ready = await f.ready();
-    const input = {
-      schemaVersion: 3 as const,
-      ...ready.input,
-      assetId: z.uuid().parse(ready.prepared.scope.files[0]?.assetId),
-    };
-    const filesObservation = await prepareLibraryPlexEditFileV3(
-      f.context,
-      input,
-      testPublicationExecution(),
-    );
+    const { ready, input, filesObservation } = await preparePlexEditV3Input(f);
     const original = f.item();
     const editMovieEdition = vi.fn(() => {
       f.setItem({
@@ -303,17 +289,7 @@ test("automatic v3 suggestions protect DC until the exact file has explicit owne
 
 test("v3 observes a delivered edit after a lost response and never resends it", async () => {
   const f = await fixture("directors_cut");
-  const ready = await f.ready();
-  const input = {
-    schemaVersion: 3 as const,
-    ...ready.input,
-    assetId: z.uuid().parse(ready.prepared.scope.files[0]?.assetId),
-  };
-  const filesObservation = await prepareLibraryPlexEditFileV3(
-    f.context,
-    input,
-    testPublicationExecution(),
-  );
+  const { input, filesObservation } = await preparePlexEditV3Input(f);
   const editMovieEdition = vi.fn(() => {
     f.setItem({ ...f.item(), editionTitle: "Director's Cut" });
     return Promise.reject(
@@ -340,14 +316,7 @@ test("v3 observes a delivered edit after a lost response and never resends it", 
   expect(PlexEditionCompletionV1Schema.parse(row.evidence).response).toBe(
     "lost_or_unobserved",
   );
-  await cluster.database.mediaUser.update({
-    where: { id: f.network.actor.id },
-    data: { restricted: true },
-  });
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { version: { increment: 1 } },
-  });
+  await restrictActorAndBumpRuntime(cluster.database, f.network.actor.id);
   expect(
     await editLibraryPlexEditionV3(
       context,

@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   access,
   readFile,
@@ -7,35 +7,36 @@ import {
   rm,
   realpath,
 } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
 import { createMovieSubtitleReplacementFileFacet } from "./facet.ts";
 import { safePath } from "#filesystem/operations-io.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
+import {
+  assertReplacementAssetStateUnchanged,
+  openApprovedReplacementFixture,
+} from "./test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
+const videoHooks = movieVideoFixtureHooks();
 
 test("cancellation during actual storage attestation cannot create new caption source bytes, staging or a native journal", async () => {
-  const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
-  const input = await f.approve();
-  const row = await f.row();
-  const paths = replacementPaths(f.source.files.context, row);
-  const original = await readFile(paths.target);
+  const bytes = videoHooks.bytes();
+  const {
+    f,
+    input,
+    row,
+    paths,
+    old: original,
+  } = await openApprovedReplacementFixture(
+    "directors_cut",
+    bytes,
+    videoHooks.trackCloser,
+  );
   const journalNames = await readdir(path.join(paths.roots.control, "journal"));
   const captions = await f.db.subtitleAsset.findMany({
     where: { assetId: f.asset.id },
@@ -73,15 +74,7 @@ test("cancellation during actual storage attestation cannot create new caption s
   expect(budget.take).toBeLessThan(101);
   expect(() => budget.consume(0)).not.toThrow();
   expect(await f.row()).toEqual(row);
-  expect(
-    await f.db.subtitleAsset.findMany({
-      where: { assetId: f.asset.id },
-      orderBy: { id: "asc" },
-    }),
-  ).toEqual(captions);
-  expect(
-    await f.db.libraryAsset.findUniqueOrThrow({ where: { id: f.asset.id } }),
-  ).toEqual(f.asset);
+  await assertReplacementAssetStateUnchanged(f, captions);
   expect(await readdir(path.join(paths.roots.control, "journal"))).toEqual(
     journalNames,
   );

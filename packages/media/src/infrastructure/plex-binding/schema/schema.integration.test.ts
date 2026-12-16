@@ -1,5 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { expect, test } from "vitest";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { plexCanonicalPathHash } from "#infrastructure/plex-binding/path.ts";
@@ -11,18 +10,10 @@ import {
   commitClaims,
   snapshot,
   removeClaims,
+  plexSchemaTestCluster,
 } from "./schema.test-support.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-});
-afterEach(async () => {
-  expect(await cluster.database.plexClaimValidation.count()).toBe(0);
-});
+const cluster = plexSchemaTestCluster();
 
 test.each([
   { leaves: 2, groups: 1 },
@@ -231,7 +222,7 @@ test.each([
   },
 );
 
-test("a supplied alternate hash cannot claim an existing path under a second named definition", async () => {
+async function prepareNamedEditionConflict() {
   const original = await graph(cluster.database);
   const named = await graph(cluster.database, {
     leaves: 1,
@@ -242,8 +233,14 @@ test("a supplied alternate hash cannot claim an existing path under a second nam
     existing = original[0];
   if (group === undefined || existing === undefined)
     throw new Error("Missing conflict fixture");
-  const value = first(existing).value;
   const before = await snapshot(cluster.database, original);
+  return { original, named, group, existing, before };
+}
+
+test("a supplied alternate hash cannot claim an existing path under a second named definition", async () => {
+  const { original, named, group, existing, before } =
+    await prepareNamedEditionConflict();
+  const value = first(existing).value;
   await expect(
     cluster.database.$transaction(async (tx) => {
       await bindPlexTransactionDeadline(tx, freshness());
@@ -276,19 +273,10 @@ test("a supplied alternate hash cannot claim an existing path under a second nam
 test.each(["item", "part"] as const)(
   "a second edition cannot duplicate an existing server %s claim",
   async (kind) => {
-    const original = await graph(cluster.database);
-    const named = await graph(cluster.database, {
-      leaves: 1,
-      edition: "directors_cut",
-    });
-    await commitClaims(cluster.database, original);
-    const group = named[0],
-      existing = original[0];
-    if (group === undefined || existing === undefined)
-      throw new Error("Missing duplicate fixture");
+    const { original, named, group, existing, before } =
+      await prepareNamedEditionConflict();
     const row = first(group),
       prior = first(existing).value;
-    const before = await snapshot(cluster.database, original);
     await expect(
       cluster.database.$transaction(async (tx) => {
         await bindPlexTransactionDeadline(tx, freshness());

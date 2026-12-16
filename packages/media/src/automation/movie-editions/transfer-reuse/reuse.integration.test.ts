@@ -1,7 +1,6 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import {
@@ -17,22 +16,19 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { submitMovieTorrentV4 } from "#automation/movie-editions/submission.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { z } from "zod";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
 
-let bytes: Uint8Array;
-const close: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const done of close.splice(0)) await done();
-});
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 async function fixture(
   edition: (typeof MovieEditionKeySchema.options)[number] = "extended_cut",
   options = {},
 ) {
-  const f = await movieTransferReuseFixture(edition, bytes, options);
-  close.push(f.close);
+  const f = await movieTransferReuseFixture(
+    edition,
+    videoHooks.bytes(),
+    options,
+  );
+  videoHooks.trackCloser(f.close);
   return f;
 }
 
@@ -119,7 +115,7 @@ test.each(MovieEditionKeySchema.options)(
     const asset = assets[0];
     if (asset === undefined) throw new Error("Actual publication missing");
     const library = workerFilePath(f.source.files.context, asset.path);
-    expect(new Uint8Array(await readFile(library))).toEqual(bytes);
+    expect(new Uint8Array(await readFile(library))).toEqual(videoHooks.bytes());
     const originalPath = path.join(
       f.source.files.roots.movies.downloads,
       "media",
@@ -131,7 +127,7 @@ test.each(MovieEditionKeySchema.options)(
         grant?.transfer.contentPath.split("/").at(-1) ?? "missing",
       ),
     );
-    expect(sourceBytes.byteLength).toBe(bytes.byteLength);
+    expect(sourceBytes.byteLength).toBe(videoHooks.bytes().byteLength);
     expect(
       movieRetryBirthHash(
         await f.db.acquisitionAttempt.findUniqueOrThrow({
@@ -163,7 +159,7 @@ test.each(MovieEditionKeySchema.options)(
         ),
       ),
     ).rejects.toMatchObject({ code: "ENOENT" });
-    expect(new Uint8Array(await readFile(library))).toEqual(bytes);
+    expect(new Uint8Array(await readFile(library))).toEqual(videoHooks.bytes());
     expect(await f.db.acquisitionAttempt.count({ where: { torrentId } })).toBe(
       2,
     );

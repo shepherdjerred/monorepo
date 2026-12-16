@@ -12,6 +12,45 @@ import {
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
 
+export function moviePlexStaticRoute(pathname: string): Response | null {
+  if (pathname === "/identity")
+    return Response.json({
+      MediaContainer: { machineIdentifier: "fixture-server" },
+    });
+  if (pathname === "/library/sections")
+    return Response.json({
+      MediaContainer: {
+        size: 1,
+        Directory: [{ key: "1", type: "movie", title: "Movies" }],
+      },
+    });
+  if (pathname === "/library/sections/1/refresh")
+    return new Response(null, { status: 200 });
+  return null;
+}
+
+export function createFixtureQbittorrentClient(
+  handler: FetchTransport,
+): QbittorrentClient {
+  return new QbittorrentClient(
+    {
+      baseUrl: "http://qbit.fixture",
+      username: "synthetic",
+      password: "synthetic",
+      category: "media",
+    },
+    (url, init) => {
+      if (url.pathname.endsWith("/auth/login"))
+        return Promise.resolve(
+          new Response("Ok.", {
+            headers: { "Set-Cookie": "SID=synthetic" },
+          }),
+        );
+      return handler(url, init);
+    },
+  );
+}
+
 /** Only external protocol responses are synthetic; files appear when the actual client submits. */
 export function movieWorkflowWire(
   db: Database,
@@ -82,106 +121,94 @@ export function movieWorkflowWire(
         }),
       ),
   };
-  const qbittorrent = new QbittorrentClient(
-    {
-      baseUrl: "http://qbit.fixture",
-      username: "synthetic",
-      password: "synthetic",
-      category: "media",
-    },
-    async (url, init) => {
-      if (url.pathname.endsWith("/auth/login"))
-        return new Response("Ok.", {
-          headers: { "Set-Cookie": "SID=synthetic" },
-        });
-      if (url.pathname.endsWith("/torrents/info")) {
-        await control.beforeInfo();
-        if (torrent !== null) {
-          torrent["ratio"] = control.ratio;
-          torrent["seeding_time"] = control.seedingSeconds;
-        }
-        return Response.json(
-          torrent === null || !control.visible ? [] : [torrent],
-        );
+  const qbittorrent = createFixtureQbittorrentClient(async (url, init) => {
+    if (url.pathname.endsWith("/torrents/info")) {
+      await control.beforeInfo();
+      if (torrent !== null) {
+        torrent["ratio"] = control.ratio;
+        torrent["seeding_time"] = control.seedingSeconds;
       }
-      if (url.pathname.endsWith("/torrents/files"))
-        return Response.json([
-          {
-            index: 0,
-            name,
-            size: input.bytes.byteLength,
-            progress: 1,
-            priority: 1,
-          },
-        ]);
-      const form = z.instanceof(URLSearchParams).parse(init.body);
-      if (url.pathname.endsWith("/torrents/delete")) {
-        if (form.get("hashes") !== hash || form.get("deleteFiles") !== "true")
-          throw new Error("Actual delete escaped its exact synthetic source");
-        await control.beforeRemove();
-        const source = z.object({ save_path: z.string() }).parse(torrent);
-        const originalPath = path.join(
-          input.downloads,
-          source.save_path.slice("/downloads/".length),
+      return Response.json(
+        torrent === null || !control.visible ? [] : [torrent],
+      );
+    }
+    if (url.pathname.endsWith("/torrents/files"))
+      return Response.json([
+        {
+          index: 0,
           name,
-        );
-        await rm(originalPath);
-        control.deletes++;
-        torrent = null;
-        return new Response("", {
-          status: control.loseRemoveReply ? 503 : 200,
-        });
-      }
-      if (!url.pathname.endsWith("/torrents/add"))
-        throw new Error("Unexpected synthetic qBit route");
-      const savePath = form.get("savepath");
-      if (
-        savePath === null ||
-        !/^\/downloads\/media\/[a-f0-9-]{36}$/u.test(savePath)
-      )
-        throw new Error("Actual add escaped its owned download scope");
-      const member = path.join(
+          size: input.bytes.byteLength,
+          progress: 1,
+          priority: 1,
+        },
+      ]);
+    const form = z.instanceof(URLSearchParams).parse(init.body);
+    if (url.pathname.endsWith("/torrents/delete")) {
+      if (form.get("hashes") !== hash || form.get("deleteFiles") !== "true")
+        throw new Error("Actual delete escaped its exact synthetic source");
+      await control.beforeRemove();
+      const source = z.object({ save_path: z.string() }).parse(torrent);
+      const originalPath = path.join(
         input.downloads,
-        savePath.slice("/downloads/".length),
+        source.save_path.slice("/downloads/".length),
         name,
       );
-      await mkdir(path.dirname(member), { recursive: true });
-      await writeFile(member, input.bytes, { flag: "wx" });
-      adds++;
-      torrent = {
-        hash,
-        infohash_v1: hash,
-        infohash_v2: "",
-        tags: form.get("tags"),
-        save_path: savePath,
-        content_path: `${savePath}/${name}`,
-        name,
-        category: "media",
-        state: "uploading",
-        progress: 1,
-        ratio: 0,
-        seeding_time: 0,
-        size: input.bytes.byteLength,
-        ratio_limit: -1,
-        seeding_time_limit: -1,
-        inactive_seeding_time_limit: -1,
-        max_ratio: -1,
-        max_seeding_time: -1,
-        max_inactive_seeding_time: -1,
-        share_limit_action: "Stop",
-        auto_tmm: false,
-        force_start: false,
-      };
-      await control.beforeAddReply();
-      if (control.loseAddReply) return new Response("", { status: 503 });
-      return Response.json({
-        added_torrent_ids: [hash],
-        success_count: 1,
-        failure_count: 0,
-        pending_count: 0,
+      await rm(originalPath);
+      control.deletes++;
+      torrent = null;
+      return new Response("", {
+        status: control.loseRemoveReply ? 503 : 200,
       });
-    },
-  );
+    }
+    if (!url.pathname.endsWith("/torrents/add"))
+      throw new Error("Unexpected synthetic qBit route");
+    const savePath = form.get("savepath");
+    if (
+      savePath === null ||
+      !/^\/downloads\/media\/[a-f0-9-]{36}$/u.test(savePath)
+    )
+      throw new Error("Actual add escaped its owned download scope");
+    const member = path.join(
+      input.downloads,
+      savePath.slice("/downloads/".length),
+      name,
+    );
+    await mkdir(path.dirname(member), { recursive: true });
+    await writeFile(member, input.bytes, { flag: "wx" });
+    adds++;
+    torrent = {
+      hash,
+      infohash_v1: hash,
+      infohash_v2: "",
+      tags: form.get("tags"),
+      save_path: savePath,
+      content_path: `${savePath}/${name}`,
+      name,
+      category: "media",
+      state: "uploading",
+      progress: 1,
+      ratio: 0,
+      seeding_time: 0,
+      size: input.bytes.byteLength,
+      ratio_limit: -1,
+      seeding_time_limit: -1,
+      inactive_seeding_time_limit: -1,
+      max_ratio: -1,
+      max_seeding_time: -1,
+      max_inactive_seeding_time: -1,
+      share_limit_action: "Stop",
+      auto_tmm: false,
+      force_start: false,
+    };
+    await control.beforeAddReply();
+    if (control.loseAddReply) return new Response("", { status: 503 });
+    return Response.json({
+      added_torrent_ids: [hash],
+      success_count: 1,
+      failure_count: 0,
+      pending_count: 0,
+    });
+  });
   const plexTransport: FetchTransport = async (url, init) => {
     if (url.pathname === "/status/sessions")
       return Response.json({
@@ -190,19 +217,8 @@ export function movieWorkflowWire(
           Metadata: control.sessions,
         },
       });
-    if (url.pathname === "/identity")
-      return Response.json({
-        MediaContainer: { machineIdentifier: "fixture-server" },
-      });
-    if (url.pathname === "/library/sections")
-      return Response.json({
-        MediaContainer: {
-          size: 1,
-          Directory: [{ key: "1", type: "movie", title: "Movies" }],
-        },
-      });
-    if (url.pathname === "/library/sections/1/refresh")
-      return new Response(null, { status: 200 });
+    const staticResponse = moviePlexStaticRoute(url.pathname);
+    if (staticResponse !== null) return staticResponse;
     if (
       url.pathname !== "/library/sections/1/all" &&
       url.pathname !== `/library/metadata/${ratingKey}`

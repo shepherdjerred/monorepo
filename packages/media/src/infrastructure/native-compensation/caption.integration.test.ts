@@ -1,7 +1,6 @@
-import { afterAll, beforeEach, expect, test } from "vitest";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { expect, test } from "vitest";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { automationTestHarness } from "#testing/automation.ts";
 import { createMediaFileActivities } from "#automation/files/activities.ts";
 import { PublicationIntentSchema } from "#shared/publication-proof/intent.ts";
 import {
@@ -9,30 +8,17 @@ import {
   restoreNativeFixtureAgain,
 } from "#automation/native-compensation/native-grant-fixture.ts";
 import { resolvePublicationTransitionAuthority } from "#infrastructure/publication-proof/authority.ts";
-import { compensatedCaptionFixture } from "./caption.test-support.ts";
+import { compensatedCaptionHarness } from "./caption.test-support.ts";
 import { resolveCompensationPhysicalReference } from "./receipts.ts";
 import { replaceCompensatedCaption } from "./caption-replacement.test-support.ts";
 import { chooseCurrentTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 
-const harness = automationTestHarness();
-const directories: string[] = [];
-let fixture: Awaited<ReturnType<typeof compensatedCaptionFixture>> | undefined;
-beforeEach(async () => {
-  fixture = await compensatedCaptionFixture(
-    harness.database(),
-    harness.context(),
-  );
-  directories.push(fixture.f.file.directory);
-});
-afterAll(async () => {
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const state = compensatedCaptionHarness();
 
 test("actual post-compensation caption retains its own install proof through the next video upgrade", async () => {
-  if (fixture === undefined) throw new Error("Actual caption setup missing");
+  const fixture = state.get();
   const { f, input, subtitle, completion } = fixture;
-  const db = harness.database();
+  const db = state.harness.database();
   const reference = await resolveCompensationPhysicalReference(db, {
     continuationId: input.continuationId,
     assetId: f.asset.id,
@@ -85,9 +71,8 @@ test("actual post-compensation caption retains its own install proof through the
 });
 
 test("same-byte installation journal substitution after hashing cannot grant a new publication intent", async () => {
-  if (fixture === undefined) throw new Error("Actual caption setup missing");
-  const { f, operation } = fixture;
-  const db = harness.database();
+  const { f, operation } = state.get();
+  const db = state.harness.database();
   await chooseCurrentTestMovieEdition(db, {
     requestId: f.file.request.id,
     access: { serverMachineId: "server", movieSectionId: "1" },
@@ -132,9 +117,9 @@ test("same-byte installation journal substitution after hashing cannot grant a n
 });
 
 test("actual added caption survives native rebaseline and another restore without rewriting completion", async () => {
-  if (fixture === undefined) throw new Error("Actual caption setup missing");
+  const fixture = state.get();
   const { f, input, subtitle, completion } = fixture;
-  const db = harness.database();
+  const db = state.harness.database();
   let setup = await restoreNativeFixtureAgain(db, {
     ...f,
     prior: {
@@ -159,9 +144,8 @@ test("actual added caption survives native rebaseline and another restore withou
 });
 
 test("an added caption with changed ownership cannot borrow the compensation receipt", async () => {
-  if (fixture === undefined) throw new Error("Actual caption setup missing");
-  const { f, input, subtitle } = fixture;
-  const db = harness.database();
+  const { f, input, subtitle } = state.get();
+  const db = state.harness.database();
   await db.subtitleAsset.update({
     where: { id: subtitle.id },
     data: { ownershipEpoch: subtitle.ownershipEpoch - 1 },
@@ -175,9 +159,13 @@ test("an added caption with changed ownership cannot borrow the compensation rec
 });
 
 test("compensation does not renew a historical subtitle policy for replacement", async () => {
-  if (fixture === undefined) throw new Error("Actual caption setup missing");
+  const fixture = state.get();
   await expect(
-    replaceCompensatedCaption(harness.database(), harness.context(), fixture),
+    replaceCompensatedCaption(
+      state.harness.database(),
+      state.harness.context(),
+      fixture,
+    ),
   ).rejects.toThrow(
     "Current subtitle policy or media authority requires reconciliation",
   );

@@ -1,26 +1,19 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import {
   bindPlexTransactionDeadline,
   plexBindingFreshness,
 } from "#infrastructure/plex-binding/freshness.ts";
 import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
+const videoHooks = movieVideoFixtureHooks();
 type Fixture = Awaited<ReturnType<typeof createMovieReplacementFixture>>;
 
 function authorizedTransaction(
@@ -44,8 +37,11 @@ function authorizedTransaction(
 }
 
 test("a valid original SQL deadline cannot substitute raw caption state for an actual replacement receipt", async () => {
-  const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieReplacementFixture(
+    "directors_cut",
+    videoHooks.bytes(),
+  );
+  videoHooks.trackCloser(f.close);
   const row = await f.row();
   const paths = replacementPaths(f.source.files.context, row);
   const before = await f.db.subtitleAsset.findMany({
@@ -76,8 +72,11 @@ test("a valid original SQL deadline cannot substitute raw caption state for an a
 }, 60_000);
 
 test("actual committed caption receipt, canonical-byte event and exact source command remain immutable with a valid SQL deadline", async () => {
-  const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
+  const f = await createMovieReplacementFixture(
+    "directors_cut",
+    videoHooks.bytes(),
+  );
+  videoHooks.trackCloser(f.close);
   const input = await f.approve();
   expect(await f.invoke("applySubtitleReplacement", input)).toEqual({
     state: "applied",

@@ -10,11 +10,13 @@ import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proo
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { movieVideoFixture } from "#testing/movie-video.ts";
-import { createMovieHistoryFixture } from "#testing/movie-workflow/history/history-review-fixture.ts";
+import {
+  createMovieHistoryFixture,
+  expectHoldAndReceiptUnchanged,
+} from "#testing/movie-workflow/history/history-review-fixture.ts";
 import { createMovieHistoryHttpFixture } from "#testing/movie-workflow/history/history-http-fixture.ts";
 import { enableMovieFixtureEmail } from "#testing/movie-workflow/personal-email.ts";
 import { movieWorkflowWire } from "#testing/movie-workflow/wire.ts";
-import { MovieHistoryDetailV3Schema } from "#shared/movie-editions/history-review-v3.ts";
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -46,36 +48,13 @@ test("an old default command captured before genuine scoped release becomes obso
   );
   if (subject === undefined)
     throw new Error("Actual applicable library owner missing");
-  await f.service.respond(f.owner, crypto.randomUUID(), review.detail.id, {
-    schemaVersion: 3,
-    scope: f.scope,
-    scopeHash: review.detail.scopeHash,
-    subjectUserId: f.owner.id,
-    definition: review.detail.scope.definition,
-    registryVersion: 1,
-    declaration: { intent: "no_longer_request" },
-    claimAcknowledgements: subject.claimAcknowledgements,
-    acknowledgeMissingHistory: true,
-  });
+  await f.respondOwnerNoLongerRequest(
+    review.detail.id,
+    review.detail,
+    subject.claimAcknowledgements,
+  );
   await f.declareRemaining(review.detail.id);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, review.detail.id),
-  );
-  const released = await f.service.release(
-    f.owner,
-    crypto.randomUUID(),
-    ready.id,
-    {
-      schemaVersion: 3,
-      scope: f.scope,
-      expectedVersion: ready.version,
-      scopeHash: ready.scopeHash,
-      responseHash: ready.responseHash,
-      confirmHouseholdBaseline: true,
-      confirmExistingPins: true,
-      acknowledgeMissingHistory: true,
-    },
-  );
+  const { released } = await f.releaseReview(review.detail.id);
   const hold = await f.db.recoveryHold.findUniqueOrThrow({
     where: {
       mediaId_edition: { mediaId: f.scope.mediaId, edition: "default" },
@@ -105,18 +84,7 @@ test("an old default command captured before genuine scoped release becomes obso
     decisionId: null,
     wakeAt: null,
   });
-  expect(
-    await f.db.recoveryHold.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: "default" },
-      },
-    }),
-  ).toEqual(hold);
-  expect(
-    await f.db.recoveryReleaseReceipt.findUniqueOrThrow({
-      where: { id: receipt.id },
-    }),
-  ).toEqual(receipt);
+  await expectHoldAndReceiptUnchanged(f.db, f.scope.mediaId, hold, receipt);
   expect(
     await f.db.operation.findUniqueOrThrow({ where: { id: operationId } }),
   ).toEqual(old);
@@ -212,18 +180,7 @@ test("old default Files quarantine rejects an actual scoped warning before creat
       where: { id: decisionId },
     }),
   ).toEqual(before);
-  expect(
-    await f.db.recoveryHold.findUniqueOrThrow({
-      where: {
-        mediaId_edition: { mediaId: f.scope.mediaId, edition: "default" },
-      },
-    }),
-  ).toEqual(hold);
-  expect(
-    await f.db.recoveryReleaseReceipt.findUniqueOrThrow({
-      where: { id: receipt.id },
-    }),
-  ).toEqual(receipt);
+  await expectHoldAndReceiptUnchanged(f.db, f.scope.mediaId, hold, receipt);
   expect(checksum(await readFile(f.original.target))).toBe(checksum(bytes));
   expect(wire.additions()).toBe(0);
 }, 60_000);

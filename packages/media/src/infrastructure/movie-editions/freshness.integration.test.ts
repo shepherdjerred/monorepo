@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import { commandFixture } from "#infrastructure/editions/command-test-support.ts";
-import { MovieRequestV3Schema } from "#shared/movie-editions/commands.ts";
+import {
+  commandFixture,
+  defaultMovieRequestV3,
+} from "#infrastructure/editions/command-test-support.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 async function capture<T>(promise: Promise<T>) {
@@ -22,40 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function inputFor(f: Awaited<ReturnType<typeof commandFixture>>) {
-  const context = await f.service.getMovieEditionContext(
-    f.actor,
-    f.media.id,
-    f.actor.id,
-  );
-  const option = context.options.find((item) => item.edition === "default");
-  if (option === undefined) throw new Error("Movie default choice missing");
-  return MovieRequestV3Schema.parse({
-    schemaVersion: 3,
-    mediaId: f.media.id,
-    subjectUserId: f.actor.id,
-    expected: {
-      mediaVersion: context.mediaVersion,
-      targetVersion: option.targetVersion,
-      definition: option.storedDefinition,
-      request:
-        option.request === null
-          ? null
-          : {
-              id: option.request.id,
-              version: option.request.version,
-              choiceRevision: option.request.choiceRevision,
-            },
-    },
-    selection: {
-      edition: "default",
-      definitionVersion: option.definitionVersion,
-      definitionDigest: option.definitionDigest,
-      registryVersion: context.registryVersion,
-    },
-    options: { subtitleLanguages: [] },
-  });
-}
+const inputFor = defaultMovieRequestV3;
 
 async function snapshot(mediaId: string) {
   const db = cluster.database;

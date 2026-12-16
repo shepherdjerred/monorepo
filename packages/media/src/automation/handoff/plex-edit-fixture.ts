@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { PrepareLibraryHandoffV3Schema } from "#shared/handoff/library-v3.ts";
 import {
   MOVIE_EDITION_REGISTRY,
@@ -5,6 +6,8 @@ import {
 } from "#shared/movie-editions/registry.ts";
 import type { PlexClient, PlexEditionItem } from "#integrations/plex.ts";
 import type { Database } from "#infrastructure/database.ts";
+import { testPublicationExecution } from "#testing/publication-execution.ts";
+import { prepareLibraryPlexEditFileV3 } from "./plex-edit-files.ts";
 import { handoffFixture } from "./test-fixture.ts";
 
 /** Actual capture, review, scope and queued command; only Plex transport is synthetic. */
@@ -85,4 +88,35 @@ export function singleLibraryPlexMovie<
     },
     item: () => item,
   };
+}
+
+export async function preparePlexEditV3Input(
+  f: Awaited<ReturnType<typeof libraryPlexFixture>>,
+) {
+  const ready = await f.ready();
+  const input = {
+    schemaVersion: 3 as const,
+    ...ready.input,
+    assetId: z.uuid().parse(ready.prepared.scope.files[0]?.assetId),
+  };
+  const filesObservation = await prepareLibraryPlexEditFileV3(
+    f.context,
+    input,
+    testPublicationExecution(),
+  );
+  return { ready, input, filesObservation };
+}
+
+export async function restrictActorAndBumpRuntime(
+  db: Database,
+  actorId: string,
+) {
+  await db.mediaUser.update({
+    where: { id: actorId },
+    data: { restricted: true },
+  });
+  await db.mediaRuntimeState.update({
+    where: { id: "singleton" },
+    data: { version: { increment: 1 } },
+  });
 }

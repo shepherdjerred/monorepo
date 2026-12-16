@@ -2,21 +2,18 @@ import path from "node:path";
 import { z } from "zod";
 import { expect } from "vitest";
 import { createMovieHistoryFixture } from "./history-review-fixture.ts";
+import { promoteMovieAcquisitionV4 } from "#testing/movie-workflow/fixture.ts";
 import { movieWorkflowWire } from "#testing/movie-workflow/wire.ts";
-import { PrismaMigrationAdministration } from "#migration/persistence.ts";
-import { recordDigest } from "#migration/capture/capture-validation.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { PrismaLegacyRequesterBindings } from "#infrastructure/recovery/legacy-claims/service.ts";
+import { uploadSeerrRequestSnapshot } from "#infrastructure/recovery/legacy-claims/test-fixture.ts";
 import type { MigrationRecord } from "#shared/migration.ts";
-import { MovieHistoryDetailV3Schema } from "#shared/movie-editions/history-review-v3.ts";
 import { MovieOperationV4Schema } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { queueLibraryMovieDue } from "#automation/reconciliation/library-movies.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { createMovieFileFacetV4 } from "#automation/files/movie-editions/activities.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 type History = Awaited<ReturnType<typeof createMovieHistoryFixture>>;
 
@@ -101,25 +98,7 @@ export async function createMovieHistoryCleanupFixture(bytes: {
       scope: f.scope,
       attemptId: z.uuid().parse(reserved.attemptId),
     };
-    expect(
-      await movie.submitMovieTorrentV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "submitted", reason: null });
-    expect(
-      await movie.observeMovieAcquisitionV4(input, testPlexBindingExecution()),
-    ).toEqual({ status: "ready", reason: null });
-    expect(
-      await fileMovie.inspectAndStageMovieV4(input, testPublicationExecution()),
-    ).toEqual({ status: "staged" });
-    expect(
-      await fileMovie.prepareMoviePublicationV4(
-        input,
-        testPublicationExecution(),
-        new PublicationAuthorityReadBudget(),
-      ),
-    ).toEqual({ status: "prepared" });
-    expect(
-      await fileMovie.promoteMovieFilesV4(input, testPublicationExecution()),
-    ).toEqual({ status: "published" });
+    await promoteMovieAcquisitionV4(movie, fileMovie, input);
     expect(
       await movie.publishMovieToPlexV4(input, testPlexBindingExecution()),
     ).toEqual({ status: "available", reason: null });
@@ -167,31 +146,11 @@ async function releaseActualSeerrHistory(f: History) {
     seasons: [],
     active: true,
   };
-  const timestamp = new Date().toISOString();
-  const uploaded = await new PrismaMigrationAdministration(f.db).upload(
+  const uploaded = await uploadSeerrRequestSnapshot(
+    f.db,
     f.owner,
-    {
-      snapshot: {
-        schemaVersion: 1,
-        sourceKind: "seerr",
-        sourceVersion: "3.0.0",
-        sourceInstanceId: snapshotHash("synthetic-history-cleanup-seerr"),
-        startedAt: timestamp,
-        completedAt: timestamp,
-        records: [request],
-        endpoints: [
-          {
-            name: "requests",
-            pages: 1,
-            records: 1,
-            complete: true,
-            stable: true,
-            digest: recordDigest([request]),
-            reason: "complete",
-          },
-        ],
-      },
-    },
+    snapshotHash("synthetic-history-cleanup-seerr"),
+    request,
   );
   const bindings = new PrismaLegacyRequesterBindings(
     f.db,
@@ -217,36 +176,14 @@ async function releaseActualSeerrHistory(f: History) {
     throw new Error(
       "Actual library owner missing from complete household review",
     );
-  await f.service.respond(
-    f.owner,
-    crypto.randomUUID(),
+  await f.respondOwnerNoLongerRequest(
     captured.result.recoveryReviewId,
-    {
-      schemaVersion: 3,
-      scope: f.scope,
-      scopeHash: captured.detail.scopeHash,
-      subjectUserId: f.owner.id,
-      definition: captured.detail.scope.definition,
-      registryVersion: 1,
-      declaration: { intent: "no_longer_request" },
-      claimAcknowledgements: subject.claimAcknowledgements,
-      acknowledgeMissingHistory: true,
-    },
+    captured.detail,
+    subject.claimAcknowledgements,
   );
   await f.declareRemaining(captured.result.recoveryReviewId);
-  const ready = MovieHistoryDetailV3Schema.parse(
-    await f.service.detail(f.owner, captured.result.recoveryReviewId),
-  );
-  return f.service.release(f.owner, crypto.randomUUID(), ready.id, {
-    schemaVersion: 3,
-    scope: f.scope,
-    expectedVersion: ready.version,
-    scopeHash: ready.scopeHash,
-    responseHash: ready.responseHash,
-    confirmHouseholdBaseline: true,
-    confirmExistingPins: true,
-    acknowledgeMissingHistory: true,
-  });
+  const { released } = await f.releaseReview(captured.result.recoveryReviewId);
+  return released;
 }
 
 async function prepareHistoryUpgrade(f: History, upgrade: Uint8Array) {

@@ -1,9 +1,7 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createMovieReplacementFixture } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { MovieReplacementReceiptV2Schema } from "#shared/movie-editions/subtitle-replacement-v2.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -12,21 +10,17 @@ import { findMoviePublicationReferenceV2 } from "#infrastructure/movie-editions/
 import { replacementPaths } from "#automation/subtitle-replacement/files.ts";
 import { createMovieSubtitleReplacementFileFacet } from "./facet.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
+import {
+  movieVideoFixtureHooks,
+  sha256Hex as hash,
+} from "#automation/movie-editions/test-support.ts";
 
-let bytes: Uint8Array;
-const closers: (() => Promise<void>)[] = [];
-const hash = (value: Uint8Array) =>
-  createHash("sha256").update(value).digest("hex");
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
+const videoHooks = movieVideoFixtureHooks();
 
 test("a second actual reviewed swap pins the first literal receipt hash and preserves the full installation ancestry", async () => {
+  const bytes = videoHooks.bytes();
   const f = await createMovieReplacementFixture("directors_cut", bytes);
-  closers.push(f.close);
+  videoHooks.trackCloser(f.close);
   expect(await f.invoke("applySubtitleReplacement", await f.approve())).toEqual(
     { state: "applied" },
   );

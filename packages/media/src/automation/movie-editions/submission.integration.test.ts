@@ -2,6 +2,10 @@ import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { setTimeout } from "node:timers/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
+import {
+  bumpQualityProfileVersion,
+  setupDefaultMovieRequestFixture,
+} from "./test-support.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import { retainedMovieCandidate } from "#infrastructure/movie-editions/lifecycle/candidate.test-support.ts";
 import { storeMovieCandidateV4 } from "./candidates.ts";
@@ -118,14 +122,11 @@ function qbitWire() {
 }
 
 async function fixture(edition: MovieEditionKey = "extended_cut") {
-  const f = await h.fixture();
-  const db = h.database();
-  await db.qualityProfileDefault.upsert({
-    where: { kind: "movie" },
-    create: { kind: "movie", profileId: f.profile.id },
-    update: { profileId: f.profile.id },
-  });
-  const request = await requestTestMovieV4(db, f.user, f.media.id, edition);
+  const {
+    f,
+    db,
+    requested: request,
+  } = await setupDefaultMovieRequestFixture(h, edition);
   const candidate = await retainedMovieCandidate(h.context(), {
     ...f,
     edition,
@@ -709,14 +710,11 @@ test("feature gate, original profile version and recovery epoch block new transf
   expect(renewal).not.toHaveBeenCalled();
   f.context.refreshRequesterAccess = originalRefresh;
   f.context.gates.acquisition = () => Promise.resolve(true);
-  const rules = QualityRulesSchema.parse(f.profile.rules);
-  await f.db.qualityProfileVersion.create({
-    data: { profileId: f.profile.id, version: 1, rules },
-  });
-  await f.db.qualityProfile.update({
-    where: { id: f.profile.id },
-    data: { version: 1, rules },
-  });
+  await bumpQualityProfileVersion(
+    f.db,
+    f.profile.id,
+    QualityRulesSchema.parse(f.profile.rules),
+  );
   expect(await submitMovieTorrentV4(f.context, f.input)).toEqual({
     status: "obsolete",
     reason: "intent_changed",
@@ -753,14 +751,11 @@ test.each(["downloading", "submission_unknown"] as const)(
         },
       },
     });
-    const rules = QualityRulesSchema.parse(f.profile.rules);
-    await f.db.qualityProfileVersion.create({
-      data: { profileId: f.profile.id, version: 1, rules },
-    });
-    await f.db.qualityProfile.update({
-      where: { id: f.profile.id },
-      data: { version: 1, rules },
-    });
+    await bumpQualityProfileVersion(
+      f.db,
+      f.profile.id,
+      QualityRulesSchema.parse(f.profile.rules),
+    );
     expect(await validMovieAttemptV4(f.context, f.input)).toBe(false);
     expect(
       await f.db.acquisitionAttempt.findUniqueOrThrow({

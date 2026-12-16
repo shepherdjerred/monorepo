@@ -9,6 +9,24 @@ import { beginCapacitySample, finishCapacitySample } from "./sample.ts";
 import { capacityHarness, execution } from "./test-support.ts";
 
 const f = capacityHarness();
+function startPausedSample(
+  cycle: Awaited<ReturnType<typeof f.cycle>>,
+  onRelease: () => { bsize: bigint; blocks: bigint; bavail: bigint },
+) {
+  const entered = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  const older = f.files({
+    io: createCapacityRootIO({
+      resolve: f.root,
+      statfs: async () => {
+        entered.resolve(undefined);
+        await release.promise;
+        return onRelease();
+      },
+    }),
+  })(cycle, execution());
+  return { entered, release, older };
+}
 test.each(["success", "failure"] as const)(
   "older mount %s cannot replace a newer cycle",
   async (outcome) => {
@@ -48,20 +66,11 @@ test.each(["success", "failure"] as const)(
   "same-cycle overlapping sample %s is fenced by sampleAttempt",
   async (outcome) => {
     const cycle = await f.cycle();
-    const entered = Promise.withResolvers<undefined>();
-    const release = Promise.withResolvers<undefined>();
-    const older = f.files({
-      io: createCapacityRootIO({
-        resolve: f.root,
-        statfs: async () => {
-          entered.resolve(undefined);
-          await release.promise;
-          if (outcome === "failure")
-            throw Object.assign(new Error("old read failed"), { code: "EIO" });
-          return { bsize: 1n, blocks: 100n, bavail: 99n };
-        },
-      }),
-    })(cycle, execution());
+    const { entered, release, older } = startPausedSample(cycle, () => {
+      if (outcome === "failure")
+        throw Object.assign(new Error("old read failed"), { code: "EIO" });
+      return { bsize: 1n, blocks: 100n, bavail: 99n };
+    });
     try {
       await entered.promise;
       expect(
@@ -92,18 +101,11 @@ test.each(["success", "failure"] as const)(
 );
 test("epoch change commits while IO is paused and fences both late result and queued token", async () => {
   const cycle = await f.cycle();
-  const entered = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<undefined>();
-  const older = f.files({
-    io: createCapacityRootIO({
-      resolve: f.root,
-      statfs: async () => {
-        entered.resolve(undefined);
-        await release.promise;
-        return { bsize: 1n, blocks: 100n, bavail: 99n };
-      },
-    }),
-  })(cycle, execution());
+  const { entered, release, older } = startPausedSample(cycle, () => ({
+    bsize: 1n,
+    blocks: 100n,
+    bavail: 99n,
+  }));
   try {
     await entered.promise;
     await f.db.mediaRuntimeState.update({

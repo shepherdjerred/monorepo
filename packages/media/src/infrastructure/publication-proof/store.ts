@@ -39,6 +39,52 @@ type StoredPublicationRecord =
       outcome: SeriesPackPublicationOutcomeV3 | null;
     };
 
+export function outcomeAssetParticipantWhere(asset: {
+  id: string;
+  version: number;
+}): Prisma.MediaPublicationTransitionWhereInput[] {
+  return [
+    {
+      outcome: {
+        path: ["entries"],
+        array_contains: [
+          { successor: { id: asset.id, version: asset.version } },
+        ],
+      },
+    },
+    {
+      outcome: {
+        path: ["entries"],
+        array_contains: [
+          { predecessor: { id: asset.id, version: asset.version } },
+        ],
+      },
+    },
+  ];
+}
+
+export async function persistPublicationTransitionIntent<
+  T extends {
+    transitionId: string;
+    attemptId: string;
+    birthEpoch: number;
+    filePlanHash: string;
+  },
+>(tx: Prisma.TransactionClient, intent: T) {
+  const intentHash = snapshotHash(nativeJson(intent));
+  await tx.mediaPublicationTransition.create({
+    data: {
+      id: intent.transitionId,
+      attemptId: intent.attemptId,
+      birthEpoch: intent.birthEpoch,
+      filePlanHash: intent.filePlanHash,
+      intent: z.record(z.string(), z.json()).parse(intent),
+      intentHash,
+    },
+  });
+  return { transitionId: intent.transitionId, intentHash, intent };
+}
+
 export async function loadPublicationIntent(
   tx: Prisma.TransactionClient,
   attemptId: string,
@@ -240,18 +286,7 @@ export async function createPublicationIntent(
     throw new Error("Publication intent omitted plan entries");
   for (const item of intent.entries)
     await assertEntry(tx, item, plan, { budget, snapshots });
-  const intentHash = snapshotHash(nativeJson(intent));
-  await tx.mediaPublicationTransition.create({
-    data: {
-      id: intent.transitionId,
-      attemptId: intent.attemptId,
-      birthEpoch: intent.birthEpoch,
-      filePlanHash: intent.filePlanHash,
-      intent: z.record(z.string(), z.json()).parse(intent),
-      intentHash,
-    },
-  });
-  return { transitionId: intent.transitionId, intentHash, intent };
+  return persistPublicationTransitionIntent(tx, intent);
 }
 
 /** Actual physical result and DB publication are committed by the same caller transaction. */

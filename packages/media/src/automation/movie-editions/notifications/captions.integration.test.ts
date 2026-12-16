@@ -1,8 +1,6 @@
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import { rm } from "node:fs/promises";
+import { expect, test } from "vitest";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
 import { moviePlexV4Fixture } from "#testing/movie-plex-v4.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { publishMoviePlexV4 } from "#automation/movie-editions/plex-publication.ts";
@@ -22,30 +20,23 @@ import {
   movieEditionDisplayLabel,
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
+import {
+  cancelUserMovieRequestV4,
+  movieVideoFixtureHooks,
+} from "#automation/movie-editions/test-support.ts";
 
 const h = automationTestHarness();
-const directories: string[] = [];
-const closers: (() => Promise<void>)[] = [];
+const videoHooks = movieVideoFixtureHooks({ restoreMocks: true });
 const access = { serverMachineId: "fixture-server", movieSectionId: "1" };
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const close of closers.splice(0)) await close();
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
 
 async function fixture(edition: MovieEditionKey = "directors_cut") {
   const f = await moviePlexV4Fixture(
     h.database(),
     h.context(),
     await h.fixture(),
-    { edition, bytes },
+    { edition, bytes: videoHooks.bytes() },
   );
-  directories.push(f.files.directory);
+  videoHooks.trackDirectory(f.files.directory);
   await h.database().mediaUser.update({
     where: { id: f.result.subjectUserId },
     data: {
@@ -66,7 +57,7 @@ async function fixture(edition: MovieEditionKey = "directors_cut") {
         ? new Response("Synthetic detail page", { status: 200 })
         : new Response(null, { status: 404 }),
   });
-  closers.push(async () => {
+  videoHooks.trackCloser(async () => {
     await page.stop(true);
   });
   const sent: Parameters<MediaAutomationContext["notify"]>[0][] = [];
@@ -247,34 +238,13 @@ test("cancelling the exact caption request between claim and send prevents mail"
   const f = await fixture();
   await f.publish();
   await f.install();
-  f.context.checkpoint = async () => {
-    const user = await h
-      .database()
-      .mediaUser.findUniqueOrThrow({ where: { id: f.result.subjectUserId } });
-    const request = await h
-      .database()
-      .mediaRequest.findUniqueOrThrow({ where: { id: f.result.requestId } });
-    const target = await h.database().mediaIntent.findUniqueOrThrow({
-      where: {
-        mediaId_edition: {
-          mediaId: f.media.id,
-          edition: f.input.scope.edition,
-        },
-      },
-    });
-    await f.commands.cancelMovieEditionRequest(user, crypto.randomUUID(), {
-      schemaVersion: 3,
-      action: "cancel_request",
-      subjectUserId: user.id,
-      scope: f.input.scope,
-      requestId: request.id,
-      expected: {
-        targetVersion: target.version,
-        requestVersion: request.version,
-        choiceRevision: request.movieEditionChoiceRevision,
-      },
-    });
-  };
+  f.context.checkpoint = () =>
+    cancelUserMovieRequestV4(
+      h.database(),
+      f.result.subjectUserId,
+      f.input.scope,
+      { commands: f.commands, requestId: f.result.requestId },
+    );
   expect(await f.deliver()).toEqual({
     status: "failed",
     reason: "authority_changed_before_send",

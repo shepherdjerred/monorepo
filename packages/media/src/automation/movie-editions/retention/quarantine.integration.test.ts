@@ -1,12 +1,7 @@
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { createMovieRetentionFixture } from "#testing/movie-workflow/retention-fixture.ts";
-import { movieVideoFixture } from "#testing/movie-video.ts";
-import { requestTestMovieV4 } from "#testing/movie-v4.ts";
-import { testPublicationExecution } from "#testing/publication-execution.ts";
-import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import {
   MovieEditionKeySchema,
@@ -17,66 +12,39 @@ import { ManifestSchema } from "#filesystem/operations-types.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { RemovalPlanSchema } from "#automation/files/types.ts";
 import { quarantineMovieFilesV4 } from "./quarantine.ts";
+import { movieVideoFixtureHooks } from "#automation/movie-editions/test-support.ts";
+import {
+  applyRetentionProtectionChange,
+  createContentProofExpiryContext,
+  pinOtherMovieEdition,
+  prepareQuarantineDecision,
+  retentionFileInvocation,
+  type RetentionFixture as Fixture,
+} from "./test-support.ts";
 
-const closers: (() => Promise<void>)[] = [];
-let bytes: Uint8Array;
-beforeAll(async () => {
-  bytes = await movieVideoFixture();
-});
-afterEach(async () => {
-  for (const close of closers.splice(0)) await close();
-});
-type Fixture = Awaited<ReturnType<typeof createMovieRetentionFixture>>;
+const videoHooks = movieVideoFixtureHooks();
 
 async function ready(edition: MovieEditionKey, includeOther = false) {
-  const f = await createMovieRetentionFixture(edition, bytes);
-  closers.push(f.close);
   const otherEdition: MovieEditionKey =
     edition === "directors_cut" ? "final_cut" : "directors_cut";
-  if (includeOther) {
-    await requestTestMovieV4(
-      f.db,
-      f.source.user,
-      f.scope.mediaId,
-      otherEdition,
-    );
-    await f.db.retentionHold.create({
-      data: {
-        userId: f.source.user.id,
-        mediaId: f.scope.mediaId,
-        edition: otherEdition,
-        isPin: true,
-      },
-    });
-  }
-  const warning = await f.warning();
-  expect(warning.status).toBe("warning");
-  await f.deliverWarning();
-  const evaluation = await f.evaluate();
-  expect(evaluation.status).toBe("quarantine");
-  if (evaluation.decisionId === null || f.context.now === undefined)
+  const { f, input } = await prepareQuarantineDecision(
+    videoHooks.bytes(),
+    videoHooks.trackCloser,
+    edition,
+    includeOther
+      ? (fixture) => pinOtherMovieEdition(fixture, otherEdition)
+      : undefined,
+  );
+  if (f.context.now === undefined)
     throw new Error(
       "Actual retention producer omitted its quarantine authority",
     );
-  const execution = testPublicationExecution();
+  const context = retentionFileInvocation(f, f.context.now);
   return {
     f,
-    input: {
-      schemaVersion: 4 as const,
-      operationId: f.input.operationId,
-      decisionId: evaluation.decisionId,
-      scope: f.scope,
-    },
-    context: {
-      ...f.source.files.context,
-      now: f.context.now,
-      publicationExecution: () => execution,
-      movieManagement: {
-        execution,
-        budget: new PublicationAuthorityReadBudget(),
-      },
-    },
-    execution,
+    input,
+    context,
+    execution: context.movieManagement.execution,
     otherEdition,
   };
 }
@@ -336,49 +304,17 @@ test.each(["keep", "generation", "sdk"] as const)(
   async (change) => {
     const { f, input, context, execution } = await ready("extended_cut");
     const before = await physical(f);
-    if (change === "keep")
-      await f.db.retentionHold.create({
-        data: {
-          userId: f.source.user.id,
-          mediaId: f.scope.mediaId,
-          edition: f.scope.edition,
-          until: new Date(Date.now() + 30 * 86_400_000),
-        },
-      });
-    if (change === "generation")
-      await requestTestMovieV4(
-        f.db,
-        f.source.user,
-        f.scope.mediaId,
-        f.scope.edition,
-      );
-    const expiry = new Error(
+    await applyRetentionProtectionChange(f, change);
+    const { expiry, active, wasExpired } = createContentProofExpiryContext(
+      context,
+      execution,
       "Original movie quarantine SDK expired after hashing",
+      change === "sdk",
     );
-    let expired = false;
-    const guarded = {
-      ...execution,
-      assertActive: () => {
-        execution.assertActive();
-        if (expired) throw expiry;
-      },
-    };
-    const active =
-      change === "sdk"
-        ? {
-            ...context,
-            publicationExecution: () => guarded,
-            movieManagement: { ...context.movieManagement, execution: guarded },
-            checkpoint: (phase: string) => {
-              if (phase === "content-proof-ready") expired = true;
-              return Promise.resolve();
-            },
-          }
-        : context;
     await (change === "sdk"
       ? expect(quarantineMovieFilesV4(active, input)).rejects.toBe(expiry)
       : expect(quarantineMovieFilesV4(active, input)).rejects.toThrow());
-    expect(expired).toBe(change === "sdk");
+    expect(wasExpired()).toBe(change === "sdk");
     await assertUnmoved(f, before);
   },
   60_000,

@@ -4,8 +4,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { automationTestHarness } from "#testing/automation.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
-import { NativeCompensationCompletionSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { nativeCompensationFixture } from "./test-fixture.ts";
+import { completeCompensation } from "./fixtures/test-harness.ts";
 import {
   FinishedNativePlexV3Schema,
   NativePlexSelectionV3Schema,
@@ -65,16 +65,7 @@ test("actual complete video ACK followed by PG rollback restores the exact prede
       where: { mediaId: f.file.media.id, evidenceId: { not: null } },
     }),
   ).toBe(0);
-  await f.observe(input);
-  expect(await f.activities.compensateNativePublicationFiles(input)).toEqual({
-    status: "compensated",
-    reason: null,
-  });
-  const row =
-    await db.nativePublicationCompensationContinuation.findUniqueOrThrow({
-      where: { id: input.continuationId },
-    });
-  const completion = NativeCompensationCompletionSchema.parse(row.completion);
+  const { row, completion } = await completeCompensation(db, f, input);
   expect(completion.predecessorBindings).toHaveLength(1);
   const rejected = completion.retainedArtifacts.find(
     (item) =>

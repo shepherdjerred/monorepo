@@ -1,8 +1,7 @@
-import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { afterAll, expect, test } from "vitest";
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, rm } from "node:fs/promises";
 import nodePath from "node:path";
 import { automationTestHarness } from "#testing/automation.ts";
 import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-tv.ts";
@@ -13,7 +12,12 @@ import { preparePhysicalPublication } from "#automation/plex-binding/test-fixtur
 import { workerFilePath } from "./paths/locations.ts";
 import { fileFixture } from "./test-support.ts";
 import { createMediaFileActivities } from "./activities.ts";
-import { FilePlanSchema } from "./types.ts";
+import {
+  createSecondEpisodeWithIntent,
+  overrideVideoDimensions,
+  stageAndPromotePlan,
+  writeTwoEpisodePackDownload,
+} from "./fixtures/test-harness.ts";
 
 const harness = automationTestHarness();
 const directories: string[] = [];
@@ -42,58 +46,13 @@ async function fixture(episode = false) {
 
 async function episodePack(f: Awaited<ReturnType<typeof fixture>>) {
   const db = harness.database();
-  const seriesId = f.media.parentId;
-  if (seriesId === null) throw new Error("Episode fixture has no series");
-  const second = await db.mediaItem.create({
-    data: {
-      kind: "episode",
-      parentId: seriesId,
-      title: "Second Episode",
-      seasonNumber: 1,
-      episodeNumber: 2,
-    },
-  });
-  await db.$transaction(async (tx) => {
-    await lockDefaultScopes(tx, [defaultScope(second.id)], {
-      createMissing: true,
-    });
-    await tx.mediaIntent.update({
-      where: targetWhere(defaultScope(second.id)),
-      data: {
-        profileId: f.profile.id,
-        automationEpoch: 0,
-        desiredPresence: true,
-        monitoring: true,
-      },
-    });
-    await tx.mediaRequest.create({
-      data: {
-        mediaId: second.id,
-        userId: f.user.id,
-        sponsorRequestId: f.request.id,
-      },
-    });
-  });
+  const second = await createSecondEpisodeWithIntent(db, f);
   const acquired = await f.acquisition("Improved episode content", [
     f.media.id,
     second.id,
   ]);
   const names = ["Coastlines.S01E01.mkv", "Coastlines.S01E02.mkv"];
-  for (const name of names)
-    await writeFile(nodePath.join(f.roots.downloads, name), acquired.content);
-  await db.torrent.update({
-    where: { id: acquired.attempt.torrentId ?? "" },
-    data: {
-      observation: {
-        torrent: { progress: 1, save_path: f.roots.downloads },
-        files: names.map((name) => ({
-          name,
-          size: Buffer.byteLength(acquired.content),
-          progress: 1,
-        })),
-      },
-    },
-  });
+  await writeTwoEpisodePackDownload(db, f, acquired, names);
   return { second, acquired };
 }
 
@@ -101,32 +60,12 @@ test("mixed pack rollback restores old playback and quarantines first publicatio
   const f = await fixture(true);
   const original = await f.published();
   const { second, acquired } = await episodePack(f);
-  const inspect = f.context.inspect;
-  if (inspect === undefined) throw new Error("Inspector missing");
-  f.context.inspect = async (path) => {
-    const probe = await inspect(path);
-    return {
-      ...probe,
-      streams: probe.streams.map((stream) =>
-        stream.codec_type === "video"
-          ? { ...stream, width: 3840, height: 1600 }
-          : stream,
-      ),
-    };
-  };
-  const activities = createMediaFileActivities(f.context);
-  expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
-    status: "staged",
-  });
-  expect(await activities.promoteMediaFiles(acquired.input)).toEqual({
-    status: "published",
-  });
-  const attempt = await harness
-    .database()
-    .acquisitionAttempt.findUniqueOrThrow({
-      where: { id: acquired.attempt.id },
-    });
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  overrideVideoDimensions(f.context, 3840, 1600);
+  const { activities, plan } = await stageAndPromotePlan(
+    f.context,
+    harness.database(),
+    acquired,
+  );
   const newEntry = plan.find((entry) => entry.previousAssetId === null);
   if (newEntry === undefined)
     throw new Error("Expected initial episode publication");

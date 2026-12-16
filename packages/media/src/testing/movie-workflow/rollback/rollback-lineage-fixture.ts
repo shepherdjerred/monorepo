@@ -8,7 +8,7 @@ import { movieWorkflowWire } from "#testing/movie-workflow/wire.ts";
 import { requestTestMovieV4 } from "#testing/movie-v4.ts";
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 import { PrismaMovieSubtitleReplacements } from "#infrastructure/movie-editions/subtitle-replacement/service.ts";
-import { createMovieSubtitleReplacementFileFacet } from "#automation/movie-editions/subtitle-replacement/facet.ts";
+import { prepareMovieSubtitleReplacementHandle } from "#testing/movie-workflow/subtitles/subtitle-replacement-fixture.ts";
 import { assertRollbackHeldPredecessorGuards } from "./rollback-held-guards.ts";
 
 type RollbackFixture = Awaited<ReturnType<typeof createMovieRollbackFixture>>;
@@ -150,48 +150,21 @@ async function prepareRollbackCaptionReplacement(f: RollbackFixture) {
     confirmedMatchingVideo: true,
     replacementFor: { oldSubtitleId: old.id, expectedOldVersion: old.version },
   });
-  const candidate = await f.db.subtitleAsset.findUniqueOrThrow({
-    where: { id: z.uuid().parse(uploaded.subtitleId) },
-  });
-  const prepared = await service.prepare(owner, crypto.randomUUID(), {
-    schemaVersion: 2,
-    scope: f.scope,
-    oldSubtitleId: old.id,
-    candidateSubtitleId: candidate.id,
-    expectedOldVersion: old.version,
-    expectedCandidateVersion: candidate.version,
-  });
-  const replacementId = z.uuid().parse(prepared.subtitleReplacementId);
-  const row = () =>
-    f.db.subtitleReplacement.findUniqueOrThrow({
-      where: { id: replacementId },
-      include: { review: true, receipt: true },
+  const { prepareInput, facet, row, approve } =
+    await prepareMovieSubtitleReplacementHandle({
+      db: f.db,
+      service,
+      owner,
+      scope: f.scope,
+      old,
+      uploadedSubtitleId: uploaded.subtitleId,
+      filesContext: f.files,
+      prepareBeforeApply: false,
     });
   return {
-    prepareInput: {
-      replacementId,
-      operationId: z.uuid().parse(prepared.operationId),
-      movieScope: f.scope,
-    },
-    movieReplacement: createMovieSubtitleReplacementFileFacet(f.files),
+    prepareInput,
+    movieReplacement: facet,
     row,
-    async approve() {
-      const current = await row();
-      const command = await service.review.apply(
-        owner,
-        crypto.randomUUID(),
-        replacementId,
-        {
-          expectedVersion: current.version,
-          observationHash: z.string().parse(current.review?.observationHash),
-          acknowledgeReplacement: true,
-        },
-      );
-      return {
-        replacementId,
-        operationId: z.uuid().parse(command.operationId),
-        movieScope: f.scope,
-      };
-    },
+    approve,
   };
 }

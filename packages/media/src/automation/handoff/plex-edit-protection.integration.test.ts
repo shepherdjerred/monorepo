@@ -1,13 +1,15 @@
-import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
-import { rm } from "node:fs/promises";
+import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { bindingTestExecution } from "#automation/plex-binding/test-fixture.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { assertNoPendingPlexEdits } from "#infrastructure/handoff/plex-edit-records.ts";
 import { PlexEditionCompletionV1Schema } from "#shared/handoff/plex-edition.ts";
-import { libraryPlexFixture } from "./plex-edit-fixture.ts";
+import {
+  libraryPlexFixture,
+  restrictActorAndBumpRuntime,
+} from "./plex-edit-fixture.ts";
+import { handoffTestCluster } from "./test-fixture.ts";
 import { prepareLibraryPlexEditFileV3 } from "./plex-edit-files.ts";
 import { editLibraryPlexEditionV3 } from "./plex-edit-network.ts";
 import { applyPreparedHandoff } from "./apply.ts";
@@ -16,16 +18,8 @@ import { finishHandoffPreparation } from "./plan.ts";
 import { PrepareLibraryHandoffV2Schema } from "#shared/handoff-v2.ts";
 import { createHandoffNetworkProducer } from "#migration/handoff-network/producer.ts";
 
-let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
-const directories: string[] = [];
-beforeAll(async () => {
-  cluster = await startMediaTestPostgres();
-}, 60_000);
-afterAll(async () => {
-  await cluster.close();
-  for (const directory of directories)
-    await rm(directory, { recursive: true, force: true });
-});
+const cluster = handoffTestCluster();
+const { directories } = cluster;
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -189,14 +183,7 @@ test("an uncertain undelivered write is observe-only and fences ownership until 
     where: { id: f.planId },
     data: { state: "requires_review" },
   });
-  await cluster.database.mediaUser.update({
-    where: { id: f.network.actor.id },
-    data: { restricted: true },
-  });
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { version: { increment: 1 } },
-  });
+  await restrictActorAndBumpRuntime(cluster.database, f.network.actor.id);
   f.setItem({ ...f.item(), editionTitle: "Director's Cut" });
   const result = await editLibraryPlexEditionV3(
     f.contextForEdit,

@@ -22,6 +22,10 @@ import { snapshotMoviePublicationAssetV2 } from "#infrastructure/movie-editions/
 import { findMoviePublicationReferenceV2 } from "#infrastructure/movie-editions/publication/store.ts";
 import { inspectAndStageMovieV4 } from "./inspection.ts";
 import { promoteMovieV4 } from "./publication.ts";
+import {
+  cancelMovieEditionFixtureRequest,
+  crashMoviePromotionAtCheckpoint,
+} from "./test-support.ts";
 
 const h = automationTestHarness();
 const directories: string[] = [];
@@ -178,18 +182,11 @@ test.each(["publication-intent-committed", "publication-before-commit"])(
   "retry after crash at %s uses the original intent and actual WAL prefix",
   async (crash) => {
     const f = await fixture();
-    f.files.context.checkpoint = (phase) =>
-      phase === crash
-        ? Promise.reject(new Error("crash fixture"))
-        : Promise.resolve();
-    await expect(promoteMovieV4(f.files.context, f.input)).rejects.toThrow(
-      "crash fixture",
+    const before = await crashMoviePromotionAtCheckpoint(
+      h.database(),
+      f,
+      crash,
     );
-    const before = await h
-      .database()
-      .mediaPublicationTransition.findUniqueOrThrow({
-        where: { attemptId: f.attempt.id },
-      });
     expect(before.outcome).toBeNull();
     expect(
       await h
@@ -280,45 +277,16 @@ test("a subsequent publication resolves the actual scoped physical parent and re
   ).rejects.toThrow("100 total queried records");
 });
 
-async function cancel(f: Awaited<ReturnType<typeof fixture>>) {
-  const user = await h
-    .database()
-    .mediaUser.findUniqueOrThrow({ where: { id: f.result.subjectUserId } });
-  await f.commands.cancelMovieEditionRequest(
-    { ...user, role: "member" },
-    crypto.randomUUID(),
-    {
-      schemaVersion: 3,
-      action: "cancel_request",
-      subjectUserId: user.id,
-      scope: f.input.scope,
-      requestId: f.result.requestId,
-      expected: {
-        targetVersion: f.result.applied.targetVersion,
-        requestVersion: f.result.applied.requestVersion,
-        choiceRevision: f.result.applied.choiceRevision,
-      },
-    },
-  );
-}
-
 test.each(["publication-intent-committed", "publication-before-commit"])(
   "cancellation after crash at %s compensates exact prior effects without importing or deleting the source",
   async (crash) => {
     const f = await fixture();
-    f.files.context.checkpoint = (phase) =>
-      phase === crash
-        ? Promise.reject(new Error("crash fixture"))
-        : Promise.resolve();
-    await expect(promoteMovieV4(f.files.context, f.input)).rejects.toThrow(
-      "crash fixture",
+    const before = await crashMoviePromotionAtCheckpoint(
+      h.database(),
+      f,
+      crash,
     );
-    const before = await h
-      .database()
-      .mediaPublicationTransition.findUniqueOrThrow({
-        where: { attemptId: f.attempt.id },
-      });
-    await cancel(f);
+    await cancelMovieEditionFixtureRequest(h.database(), f);
     f.files.context.checkpoint = () => Promise.resolve();
     await expect(
       promoteMovieV4(f.files.context, f.input),

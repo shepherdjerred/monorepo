@@ -1,7 +1,10 @@
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
-import type { createManagedSeriesFixture } from "./fixture.ts";
+import {
+  stubSeriesPlexMetadata,
+  type createManagedSeriesFixture,
+} from "./fixture.ts";
 import { managedSeriesWire } from "./wire.ts";
 import { adoptLibraryBindingSource } from "#automation/plex-binding/library.test-fixture.ts";
 import { mediaFixture } from "#migration/bundle-test-fixtures.ts";
@@ -75,16 +78,10 @@ export async function extendManagedSeriesBatch(
     where: { id: f.series.id },
     data: { version: { increment: 1 } },
   });
-  const originalMetadata = f.network.context.plex.metadata.bind(
-    f.network.context.plex,
-  );
-  f.network.context.plex.libraryPage = () =>
-    Promise.resolve({ total: items.length, items });
-  f.network.context.plex.metadata = (key) => {
-    if (key === f.plexShow.ratingKey) return Promise.resolve(f.plexShow);
-    const item = items.find((candidate) => candidate.ratingKey === key);
-    return item === undefined ? originalMetadata(key) : Promise.resolve(item);
-  };
+  stubSeriesPlexMetadata(f.network.context.plex, {
+    show: f.plexShow,
+    items,
+  });
   const adopted = await adoptLibraryBindingSource(f.handoff, {
     kind: "tv",
     edition: "default",

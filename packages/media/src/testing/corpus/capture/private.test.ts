@@ -1,39 +1,18 @@
-import { afterEach, expect, test } from "vitest";
-import {
-  mkdtemp,
-  realpath,
-  rm,
-  readFile,
-  lstat,
-  symlink,
-  readdir,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, test } from "vitest";
+import { readFile, lstat, symlink, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { createPrivateCaptureDirectory } from "./private.ts";
 import { capturePrivateInstalledCorpus } from "./run.ts";
 import { PrivateCaptureManifestSchema } from "./contract.ts";
-import { installedCaptureFixture } from "./test-fixture.ts";
+import {
+  captureTempDirHarness,
+  installedCaptureFixture,
+} from "./test-fixture.ts";
 import snapshot from "#migration/fixtures/resolved-profiles.json";
 import { z } from "zod";
 
-const directories: string[] = [];
-afterEach(async () => {
-  for (const directory of directories.splice(0))
-    await rm(directory, { recursive: true, force: true });
-});
-async function fixture() {
-  const parent = await realpath(
-    await mkdtemp(path.join(tmpdir(), "media-private-capture-")),
-  );
-  directories.push(parent);
-  return {
-    parent,
-    directory: path.join(parent, "capture"),
-    worktree: process.cwd(),
-  };
-}
+const fixture = captureTempDirHarness("media-private-capture-");
 test("real capture coordinator writes private hashed unlabelled artifacts with original profiles and aggregate-only return", async () => {
   const f = await fixture(),
     wire = installedCaptureFixture();
