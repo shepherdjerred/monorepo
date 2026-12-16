@@ -55,7 +55,7 @@
           {
             "type": "command",
             "command": "toolkit agent identity-hook claude-code",
-            "timeout": 3
+            "timeout": 8
           }
         ]
       }

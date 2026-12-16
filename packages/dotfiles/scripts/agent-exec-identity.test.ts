@@ -488,9 +488,11 @@ const commandHooks = z.array(
   }),
 );
 
-test("harness hook configs wire Toolkit and Herdr session identity", async () => {
-  const dotfilesRoot = path.resolve(import.meta.dir, "..");
+function dotfilesRoot(): string {
+  return path.resolve(import.meta.dir, "..");
+}
 
+test("Claude hooks wire the identity command", async () => {
   const claudeSettings = z
     .object({
       hooks: z.object({
@@ -502,25 +504,22 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
     })
     .parse(
       await Bun.file(
-        path.join(dotfilesRoot, "claude-managed/managed-settings.json"),
+        path.join(dotfilesRoot(), "claude-managed/managed-settings.json"),
       ).json(),
     );
-  expect(claudeSettings.hooks.SessionStart[0]?.hooks[0]?.command).toContain(
+  for (const event of ["SessionStart", "SessionEnd", "SubagentStop"] as const) {
+    const hook = claudeSettings.hooks[event][0]?.hooks[0];
+    expect(hook?.command).toContain("toolkit agent identity-hook claude-code");
+    expect(hook?.timeout).toBe(3);
+  }
+  const subagentStart = claudeSettings.hooks.SubagentStart[0]?.hooks[0];
+  expect(subagentStart?.command).toContain(
     "toolkit agent identity-hook claude-code",
   );
-  expect(claudeSettings.hooks.SessionEnd[0]?.hooks[0]?.command).toContain(
-    "toolkit agent identity-hook claude-code",
-  );
-  expect(claudeSettings.hooks.SessionStart[0]?.hooks[0]?.timeout).toBe(3);
-  expect(claudeSettings.hooks.SubagentStart[0]?.hooks[0]?.command).toContain(
-    "toolkit agent identity-hook claude-code",
-  );
-  expect(claudeSettings.hooks.SubagentStart[0]?.hooks[0]?.timeout).toBe(3);
-  expect(claudeSettings.hooks.SubagentStop[0]?.hooks[0]?.command).toContain(
-    "toolkit agent identity-hook claude-code",
-  );
-  expect(claudeSettings.hooks.SubagentStop[0]?.hooks[0]?.timeout).toBe(3);
+  expect(subagentStart?.timeout).toBe(8);
+});
 
+test("Cursor hooks wire the identity command", async () => {
   const cursorHooks = z
     .object({
       hooks: z.object({
@@ -532,7 +531,7 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
     })
     .parse(
       await Bun.file(
-        path.join(dotfilesRoot, "private_dot_cursor/hooks.json.tmpl"),
+        path.join(dotfilesRoot(), "private_dot_cursor/hooks.json.tmpl"),
       ).json(),
     );
   expect(
@@ -547,7 +546,9 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
       entry.command.includes("toolkit agent identity-hook cursor"),
     ),
   ).toBe(true);
+});
 
+test("Codex hooks wire the identity command", async () => {
   const codexConfig = z
     .object({
       hooks: z.object({
@@ -560,7 +561,7 @@ test("harness hook configs wire Toolkit and Herdr session identity", async () =>
     .parse(
       Bun.TOML.parse(
         await Bun.file(
-          path.join(dotfilesRoot, "agent-policy/codex-hooks.toml"),
+          path.join(dotfilesRoot(), "agent-policy/codex-hooks.toml"),
         ).text(),
       ),
     );
