@@ -78,6 +78,7 @@ export type TemporalOperationsWorkerProps = {
   analyticsAuthSecret: ISecret;
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
+  appleAscSecret: ISecret;
   stormDiscordSecret: ISecret;
   ciGithubSecret: ISecret;
   testEngineIngestSecret: ISecret;
@@ -202,6 +203,18 @@ export function createTemporalOperationsWorkers(
       BING_WEBMASTER_API_KEY: EnvValue.fromSecretValue({
         secret: props.bingWebmasterSecret,
         key: "BING_WEBMASTER_API_KEY",
+      }),
+      ASC_ISSUER_ID: EnvValue.fromSecretValue({
+        secret: props.appleAscSecret,
+        key: "issuer-id",
+      }),
+      ASC_KEY_ID: EnvValue.fromSecretValue({
+        secret: props.appleAscSecret,
+        key: "key-id",
+      }),
+      ASC_PRIVATE_KEY: EnvValue.fromSecretValue({
+        secret: props.appleAscSecret,
+        key: "credential",
       }),
     },
     volumeMounts: [

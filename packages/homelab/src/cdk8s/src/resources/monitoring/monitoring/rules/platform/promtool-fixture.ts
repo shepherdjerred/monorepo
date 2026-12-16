@@ -35,3 +35,34 @@ export function alertExpression(
   }
   return value;
 }
+
+/** Run `promtool test rules` evaluating one or more expressions at 5m over 1m input series. */
+export async function evaluatePromqlAt5m(
+  inputSeries: readonly {
+    readonly series: string;
+    readonly values: string;
+  }[],
+  expectations: Readonly<
+    Record<
+      string,
+      readonly { readonly labels: string; readonly value: number }[]
+    >
+  >,
+): Promise<void> {
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: inputSeries,
+        promql_expr_test: Object.entries(expectations).map(
+          ([expr, samples]) => ({
+            expr,
+            eval_time: "5m",
+            exp_samples: samples,
+          }),
+        ),
+      },
+    ],
+  });
+}

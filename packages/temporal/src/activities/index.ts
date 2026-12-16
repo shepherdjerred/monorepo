@@ -3,6 +3,7 @@ import { depsSummaryActivities } from "./maintenance/deps-summary/deps-summary.t
 import { dnsAuditActivities } from "./homelab/dns-audit.ts";
 import { pqProbeActivities } from "./infra/pq-probe/activities.ts";
 import { siteHealthActivities } from "./infra/site-health/activities.ts";
+import { appleAscAuditActivities } from "./apple-asc-audit.ts";
 import { webInsightsActivities } from "./infra/web-insights/activities.ts";
 import { haActivities } from "./ha.ts";
 import { litterRobotMetricsActivities } from "./ha/litter-robot-metrics.ts";
@@ -115,6 +116,7 @@ export const infraActivities = {
   ...dnsAuditActivities,
   ...pqProbeActivities,
   ...siteHealthActivities,
+  ...appleAscAuditActivities,
   ...webInsightsActivities,
   ...homelabAuditActivities,
   ...homelabAuditCollectorActivities,

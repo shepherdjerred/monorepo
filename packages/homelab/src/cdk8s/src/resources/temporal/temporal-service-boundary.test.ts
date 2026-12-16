@@ -36,6 +36,7 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
       analyticsAuthSecret: secret,
       googleWebInsightsSecret: secret,
       bingWebmasterSecret: secret,
+      appleAscSecret: secret,
       stormDiscordSecret: secret,
       ciGithubSecret: secret,
       testEngineIngestSecret: secret,
@@ -224,15 +225,30 @@ describe("Temporal internal service boundary", () => {
       infraEnv.find((variable) => variable.name === "RWF_ARCHIVE_S3_BUCKET")
         ?.value,
     ).toBe("the-storm-rwf-recordings");
-    for (const [envName, secretName] of [
-      ["GSC_SERVICE_ACCOUNT_JSON", "temporal-google-web-insights"],
-      ["GOOGLE_WEB_INSIGHTS_API_KEY", "temporal-google-web-insights"],
-      ["BING_WEBMASTER_API_KEY", "temporal-bing-webmaster"],
+    for (const [envName, secretName, key] of [
+      [
+        "GSC_SERVICE_ACCOUNT_JSON",
+        "temporal-google-web-insights",
+        "GSC_SERVICE_ACCOUNT_JSON",
+      ],
+      [
+        "GOOGLE_WEB_INSIGHTS_API_KEY",
+        "temporal-google-web-insights",
+        "GOOGLE_WEB_INSIGHTS_API_KEY",
+      ],
+      [
+        "BING_WEBMASTER_API_KEY",
+        "temporal-bing-webmaster",
+        "BING_WEBMASTER_API_KEY",
+      ],
+      ["ASC_ISSUER_ID", "temporal-apple-asc", "issuer-id"],
+      ["ASC_KEY_ID", "temporal-apple-asc", "key-id"],
+      ["ASC_PRIVATE_KEY", "temporal-apple-asc", "credential"],
     ] as const) {
       const entry = infraEnv.find((variable) => variable.name === envName);
       expect(entry?.valueFrom?.secretKeyRef).toEqual({
         name: secretName,
-        key: envName,
+        key,
       });
     }
     const policy = findTemporalResource(

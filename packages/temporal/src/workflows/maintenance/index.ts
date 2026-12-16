@@ -1,6 +1,7 @@
 import * as ciWorkspaceReaper from "#workflows/ci/ci-workspace-reaper.ts";
 import * as pqKeyExchangeProbe from "#workflows/homelab/pq-key-exchange-probe.ts";
 import * as siteHealthAuditWorkflow from "#workflows/homelab/site-health-audit.ts";
+import * as appleAscAuditWorkflow from "#workflows/apple/apple-asc-audit.ts";
 import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-monitor.ts";
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
@@ -11,6 +12,7 @@ import * as trackerAttachments from "#workflows/maintenance/tracker-attachments.
 export const reaper = ciWorkspaceReaper.runCiWorkspaceReaperWorkflow;
 export const pqKeyExchange = pqKeyExchangeProbe.runPqKeyExchangeProbe;
 export const siteHealthAudit = siteHealthAuditWorkflow.runSiteHealthAudit;
+export const appleAscAudit = appleAscAuditWorkflow.runAppleAscAudit;
 export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;

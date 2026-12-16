@@ -828,6 +828,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runAgentDeliverySync",
   // Single billing-queue Activity polling Anti-Captcha balance and AirVPN userinfo.
   "runExternalAccountMonitoring",
+  // Single infra-queue Activity auditing App Store Connect certificates, profiles, and Bundle IDs.
+  "runAppleAscAudit",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;
@@ -1109,6 +1111,29 @@ describe("site health daily audit schedule config", () => {
   });
 });
 
+describe("Apple ASC daily audit schedule config", () => {
+  test("runs daily in UTC on the shared Workflow queue and starts paused for rollout", () => {
+    const schedule = findScheduleById("apple-asc-audit-daily");
+    expect(schedule).toMatchObject({
+      namespace: "prod",
+      workflowType: "runAppleAscAudit",
+      args: [],
+      timing: {
+        kind: "cron",
+        expression: "0 14 * * *",
+        timezone: "UTC",
+      },
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      overlap: ScheduleOverlapPolicy.SKIP,
+      workflowExecutionTimeout: "15 minutes",
+    });
+    expect(buildScheduleState(schedule, {})).toEqual({
+      paused: true,
+      note: schedule.initialPauseNote,
+    });
+  });
+});
+
 describe("web insights daily monitor schedule config", () => {
   test("runs daily at 06:45 Pacific on the shared Workflow queue", () => {
     expect(findScheduleById("web-insights-monitor-daily")).toMatchObject({
@@ -1194,6 +1219,7 @@ describe("catchup window policy", () => {
   test.each([
     "dns-audit-daily",
     "site-health-audit-daily",
+    "apple-asc-audit-daily",
     "web-insights-monitor-daily",
     "homelab-audit-daily",
     "zfs-maintenance-weekly",

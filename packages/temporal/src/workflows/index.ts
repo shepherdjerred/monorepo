@@ -192,6 +192,7 @@ export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
+export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
 export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
