@@ -55,6 +55,7 @@ export function CanvasOverlay(props: Props): React.JSX.Element {
         className="ar-cv-chips"
         role="group"
         aria-label="Frames in reading order"
+        data-single-selection={selection.size === 1}
       >
         {props.inReadingOrder.map((frame) => (
           <FrameChip

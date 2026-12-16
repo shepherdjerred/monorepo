@@ -342,10 +342,21 @@ test.describe("board", () => {
     await expect(placeholders).toHaveCount(11 - cap);
     await expect(placeholders.first()).toContainText("HTML");
     await expect(placeholders.first()).toContainText("v1");
-    await placeholders
-      .first()
-      .getByRole("button", { name: "Click to load" })
-      .click();
+    // In the overview an unloaded thumbnail requests its preview directly.
+    await expect(
+      page.getByRole("button", { name: "Click to load" }),
+    ).toHaveCount(0);
+    const thumbnail = page
+      .getByTestId("canvas-frame")
+      .filter({ has: placeholders })
+      .first();
+    const frameId = await thumbnail.getAttribute("data-frame-id");
+    if (frameId === null) throw new Error("Expected an unloaded frame ID");
+    await thumbnail.click();
+    await expect(page.locator(`[data-frame-id="${frameId}"]`)).toHaveAttribute(
+      "data-tier",
+      "preview",
+    );
     // The requested frame takes a slot; the farthest preview gives one up.
     await expect(page.getByTestId("artifact-frame")).toHaveCount(cap);
     await expect(placeholders).toHaveCount(11 - cap);

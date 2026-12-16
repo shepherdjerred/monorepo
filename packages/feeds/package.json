@@ -15,6 +15,7 @@
     "generate": "prisma generate",
     "generate:unicode61": "bun src/server/search/generate-unicode61-table.ts",
     "migrate:deploy": "prisma migrate deploy",
+    "dev:fixture": "bun src/fixture-server.ts",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",

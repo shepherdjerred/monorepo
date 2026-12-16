@@ -36,6 +36,10 @@ export const KIND_LABEL: Readonly<Record<ArtifactKind, string>> = {
   file: "File",
 };
 
+const LOAD_BUTTON_SIZE = 30;
+/** The compact load button must still cover 24 CSS pixels after canvas scaling. */
+export const MIN_LOAD_BUTTON_SCALE = 24 / LOAD_BUTTON_SIZE;
+
 /** The typed card a frame shows when it is not one of the previews. */
 export function Placeholder({
   summary,
@@ -62,7 +66,14 @@ export function Placeholder({
         {summary.openThreadCount === 1 ? "thread" : "threads"}
       </p>
       {onLoad === null ? null : (
-        <Button className="ar-placeholder-load" onClick={onLoad}>
+        <Button
+          className="ar-placeholder-load"
+          style={{
+            minBlockSize: LOAD_BUTTON_SIZE,
+            minInlineSize: LOAD_BUTTON_SIZE,
+          }}
+          onClick={onLoad}
+        >
           Click to load
         </Button>
       )}

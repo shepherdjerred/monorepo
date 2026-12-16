@@ -38,7 +38,14 @@ const workspaces = new Map<string, WorkspacePackage>([
   ],
   [
     "@shepherdjerred/alert-dashboard",
-    { dir: "packages/alert-dashboard/", workspaceDependencies: [] },
+    {
+      dir: "packages/alert-dashboard/",
+      workspaceDependencies: ["@shepherdjerred/security"],
+    },
+  ],
+  [
+    "@shepherdjerred/security",
+    { dir: "packages/security/", workspaceDependencies: [] },
   ],
   [
     "@shepherdjerred/media",
@@ -91,6 +98,19 @@ const workspaces = new Map<string, WorkspacePackage>([
     "@shepherdjerred/errors",
     { dir: "packages/errors/", workspaceDependencies: [] },
   ],
+  [
+    "@shepherdjerred/console-audit",
+    {
+      dir: "packages/console-audit/",
+      workspaceDependencies: ["@shepherdjerred/console-ui"],
+    },
+  ],
+  ...["feeds", "experiments", "agents", "analytics"].map(
+    (name): [string, WorkspacePackage] => [
+      `@shepherdjerred/${name}`,
+      { dir: `packages/${name}/`, workspaceDependencies: [] },
+    ],
+  ),
   [
     "@shepherdjerred/config",
     { dir: "packages/config/", workspaceDependencies: [] },
@@ -147,7 +167,7 @@ describe("Playwright target selection", () => {
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],
-      primary: ["@shepherdjerred/delivery"],
+      primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
       media: [],
     },
     {
@@ -202,7 +222,7 @@ describe("Playwright target selection", () => {
           workspaces,
         ),
       ),
-    ).toEqual(["@shepherdjerred/delivery"]);
+    ).toEqual(["@shepherdjerred/delivery", "@shepherdjerred/console-audit"]);
   });
   test("selects Media browser acceptance for its client, fixtures, or dependencies", async () => {
     for (const changed of [
@@ -343,9 +363,48 @@ describe("Vitest browser-mode targets", () => {
       ".",
       workspaces,
     );
-    expect(packages(selection)).toEqual(["@shepherdjerred/console-ui"]);
+    // Every console renders console-ui, so the audit runs too.
+    expect(packages(selection)).toEqual([
+      "@shepherdjerred/console-ui",
+      "@shepherdjerred/console-audit",
+    ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
       "test:browser",
+      "test:browser",
+    ]);
+  });
+
+  test("selects the console audit for a console it serves", async () => {
+    const selection = await selectPlaywrightTargets(
+      ["packages/feeds/src/client/app.tsx"],
+      ".",
+      workspaces,
+    );
+    expect(packages(selection)).toEqual(["@shepherdjerred/console-audit"]);
+    expect(additionalPlaywrightInstallFilters(packages(selection))).toContain(
+      "@shepherdjerred/feeds",
+    );
+
+    const errorsSelection = await selectPlaywrightTargets(
+      ["packages/errors/src/client/app.tsx"],
+      ".",
+      workspaces,
+    );
+    expect(packages(errorsSelection)).toEqual([
+      "@shepherdjerred/errors",
+      "@shepherdjerred/console-audit",
+    ]);
+  });
+
+  test("selects the console audit when a Hub-hosted module changes", async () => {
+    const selection = await selectPlaywrightTargets(
+      ["packages/security/src/client/findings-page.tsx"],
+      ".",
+      workspaces,
+    );
+    expect(packages(selection)).toEqual([
+      "@shepherdjerred/alert-dashboard",
+      "@shepherdjerred/console-audit",
     ]);
   });
 
@@ -359,6 +418,7 @@ describe("Vitest browser-mode targets", () => {
     expect(tasks.get("@shepherdjerred/delivery")).toBe("test:e2e");
     expect(tasks.get("@shepherdjerred/console-ui")).toBe("test:browser");
     expect(tasks.get("@shepherdjerred/errors")).toBe("test:browser");
+    expect(tasks.get("@shepherdjerred/console-audit")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/design-system")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/app")).toBe("test:browser");
 

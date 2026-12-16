@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build && mise exec rust sccache -- cargo build --locked",
+    "build:client": "vite build",
     "dev": "vite",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && mise exec rust sccache -- cargo check --workspace --all-targets --locked",
     "lint": "oxlint-run . --max-warnings=0 && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",

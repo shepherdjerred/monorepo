@@ -23,6 +23,11 @@ export type DataTableColumn<T> = {
   readonly isRowHeader?: boolean | undefined;
   /** The cell takes the remaining width and cuts its text with an ellipsis. */
   readonly fill?: boolean | undefined;
+  /**
+   * The cell wraps (`data-wrap`): a headline or error text that may take
+   * more than one line, so its row grows past 36px.
+   */
+  readonly wrap?: boolean | undefined;
   readonly render: (row: T) => ReactNode;
   /** Makes the column sortable; null, undefined and NaN sort last both ways. */
   readonly sortValue?: ((row: T) => SortScalar) | undefined;
