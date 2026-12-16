@@ -151,6 +151,24 @@ function CapStatusChip({
   return <Chip severity="warning">Unverified</Chip>;
 }
 
+function accountLabel(
+  project: Signal,
+  duplicateNames: ReadonlySet<string>,
+): string {
+  const name = accountName(project);
+  const provider = String(project.attributes["provider"] ?? "");
+  const accountId = project.attributes["accountId"];
+  if (
+    typeof accountId === "string" &&
+    accountId !== name &&
+    accountId.length > 0 &&
+    duplicateNames.has(`${provider}\u{0}${name}`)
+  ) {
+    return `${name} (${accountId})`;
+  }
+  return name;
+}
+
 function BillingAccountsTable({
   projects,
 }: {
@@ -159,6 +177,13 @@ function BillingAccountsTable({
   const warningCount = projects.filter(
     (project) => project.severity === "warning" || project.severity === "error",
   ).length;
+  const seenNames = new Set<string>();
+  const duplicateNames = new Set<string>();
+  for (const project of projects) {
+    const key = `${String(project.attributes["provider"] ?? "")}\u{0}${accountName(project)}`;
+    if (seenNames.has(key)) duplicateNames.add(key);
+    else seenNames.add(key);
+  }
   return (
     <details className="spend-accounts">
       <summary className="spend-accounts-summary">
@@ -199,7 +224,7 @@ function BillingAccountsTable({
               return (
                 <tr key={project.id}>
                   <td>{providerName(project.attributes["provider"])}</td>
-                  <th scope="row">{accountName(project)}</th>
+                  <th scope="row">{accountLabel(project, duplicateNames)}</th>
                   <td className="ui-num">
                     {money(project.attributes["monthToDateUsd"])}
                   </td>

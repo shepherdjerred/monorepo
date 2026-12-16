@@ -8,14 +8,24 @@ export type BillingFetch = (
 /** One provider account's billed spend. */
 export type BilledAccountCost = {
   readonly provider: "openai" | "anthropic";
+  /** Provider project or workspace id (or DEFAULT_ACCOUNT for unattributed spend). */
+  readonly accountId: string;
   /** Human-readable project or workspace name, for a bounded metric label. */
   readonly account: string;
+  /** Whether the provider currently reports this project or workspace as archived. */
+  readonly archived: boolean;
   /** The current UTC day so far. */
   readonly todayUsd: number;
   /** The trailing seven UTC days, today included. */
   readonly trailingSevenDaysUsd: number;
   /** Month-to-date spend from the 1st of the current UTC month. */
   readonly monthToDateUsd: number;
+};
+
+export type AccountEntry = {
+  readonly id: string;
+  readonly name: string;
+  readonly archived: boolean;
 };
 
 /** OpenAI token usage for the current UTC day, per project, model, and tier. */
@@ -114,17 +124,27 @@ export async function getJson(input: {
 /** OpenAI projects and Anthropic workspaces/keys list with the same page shape. */
 const AccountListSchema = z
   .object({
-    data: z.array(z.object({ id: z.string(), name: z.string() }).loose()),
+    data: z.array(
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          status: z.string().optional(),
+          archived_at: z.union([z.number(), z.string()]).nullable().optional(),
+        })
+        .loose(),
+    ),
     has_more: z.boolean(),
     last_id: z.string().nullable().optional(),
   })
   .loose();
 
 /**
- * Map every account id to its display name, following the list's `last_id`
- * cursor. Archived accounts are included because their spend still bills.
+ * Map every account id to its display name and archived status, following the
+ * list's `last_id` cursor. Archived accounts are included by default because
+ * their spend still bills.
  */
-export async function accountNames(input: {
+export async function listAccounts(input: {
   readonly url: string;
   readonly cursorParam: "after" | "after_id";
   readonly headers: Record<string, string>;
@@ -132,8 +152,8 @@ export async function accountNames(input: {
   readonly fetcher: BillingFetch;
   readonly cancellationSignal: AbortSignal | undefined;
   readonly includeArchived?: boolean;
-}): Promise<ReadonlyMap<string, string>> {
-  const names = new Map<string, string>();
+}): Promise<ReadonlyMap<string, AccountEntry>> {
+  const accounts = new Map<string, AccountEntry>();
   let after: string | undefined;
   do {
     const url = new URL(input.url);
@@ -151,10 +171,36 @@ export async function accountNames(input: {
         provider: input.provider,
       }),
     );
-    for (const account of page.data) names.set(account.id, account.name);
+    for (const account of page.data) {
+      const archived =
+        account.status === "archived" ||
+        (account.archived_at !== undefined && account.archived_at !== null);
+      accounts.set(account.id, {
+        id: account.id,
+        name: account.name,
+        archived,
+      });
+    }
     after = page.has_more ? (page.last_id ?? undefined) : undefined;
   } while (after !== undefined);
-  return names;
+  return accounts;
+}
+
+/**
+ * Map every account id to its display name, following the list's `last_id`
+ * cursor. Archived accounts are included because their spend still bills.
+ */
+export async function accountNames(input: {
+  readonly url: string;
+  readonly cursorParam: "after" | "after_id";
+  readonly headers: Record<string, string>;
+  readonly provider: "OpenAI" | "Anthropic";
+  readonly fetcher: BillingFetch;
+  readonly cancellationSignal: AbortSignal | undefined;
+  readonly includeArchived?: boolean;
+}): Promise<ReadonlyMap<string, string>> {
+  const accounts = await listAccounts(input);
+  return new Map([...accounts].map(([id, entry]) => [id, entry.name]));
 }
 
 /**
@@ -203,4 +249,31 @@ export function accountName(
   // An id the listing did not return is still a real account; label it by id
   // rather than folding it into another one's spend.
   return id === null ? DEFAULT_ACCOUNT : (names.get(id) ?? id);
+}
+
+export function accountKey(id: string | null): string {
+  return id ?? DEFAULT_ACCOUNT;
+}
+
+export function accountInfo(
+  accounts: ReadonlyMap<string, AccountEntry>,
+  id: string | null,
+): {
+  readonly accountId: string;
+  readonly account: string;
+  readonly archived: boolean;
+} {
+  if (id === null) {
+    return {
+      accountId: DEFAULT_ACCOUNT,
+      account: DEFAULT_ACCOUNT,
+      archived: false,
+    };
+  }
+  const entry = accounts.get(id);
+  return {
+    accountId: id,
+    account: entry?.name ?? id,
+    archived: entry?.archived ?? false,
+  };
 }

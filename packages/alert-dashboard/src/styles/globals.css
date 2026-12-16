@@ -182,6 +182,7 @@
 }
 .credit-cell {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -192,7 +193,9 @@
 }
 .spend-accounts-label {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   gap: 8px;
 }
 .list-empty,

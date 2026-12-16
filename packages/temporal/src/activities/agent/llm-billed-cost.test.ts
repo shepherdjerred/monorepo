@@ -37,13 +37,29 @@ describe("reconcileLlmBilledCost", () => {
   test("publishes each successful provider independently and retains failed feeds", async () => {
     vi.stubEnv("OPENAI_ADMIN_KEY", "test-openai-key");
     vi.stubEnv("ANTHROPIC_ADMIN_API_KEY", "test-anthropic-key");
-    billingMocks.fetchOpenAiProjectCaps.mockResolvedValue(
-      new Map([["Temporal / renovate-enrichment", 30]]),
-    );
+    billingMocks.fetchOpenAiProjectCaps.mockResolvedValue([
+      {
+        projectId: "proj_renovate",
+        account: "Temporal / renovate-enrichment",
+        capUsd: 30,
+      },
+      {
+        projectId: "proj_scout_1",
+        account: "Scout for LoL",
+        capUsd: 20,
+      },
+      {
+        projectId: "proj_scout_2",
+        account: "Scout for LoL",
+        capUsd: 10,
+      },
+    ]);
 
     const anthropicCost = {
       provider: "anthropic" as const,
+      accountId: "wrkspc_partial",
       account: "partial-anthropic-test",
+      archived: false,
       todayUsd: 2.5,
       trailingSevenDaysUsd: 10,
       monthToDateUsd: 42,
@@ -85,14 +101,37 @@ describe("reconcileLlmBilledCost", () => {
     expect(anthropicLastSuccess).toBeGreaterThan(0);
     expect(await providerLastSuccess("openai")).toBeUndefined();
     const capMetric = await llmBilledProjectCapUsd.get();
-    expect(capMetric.values[0]).toMatchObject({
-      value: 30,
-      labels: {
-        provider: "openai",
-        account: "Temporal / renovate-enrichment",
-        cap_status: "api-managed",
-      },
-    });
+    expect(capMetric.values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          value: 30,
+          labels: {
+            provider: "openai",
+            account_id: "proj_renovate",
+            account: "Temporal / renovate-enrichment",
+            cap_status: "api-managed",
+          },
+        }),
+        expect.objectContaining({
+          value: 20,
+          labels: {
+            provider: "openai",
+            account_id: "proj_scout_1",
+            account: "Scout for LoL",
+            cap_status: "api-managed",
+          },
+        }),
+        expect.objectContaining({
+          value: 10,
+          labels: {
+            provider: "openai",
+            account_id: "proj_scout_2",
+            account: "Scout for LoL",
+            cap_status: "api-managed",
+          },
+        }),
+      ]),
+    );
     expect(await costValue("anthropic", anthropicCost.account, "today")).toBe(
       anthropicCost.todayUsd,
     );
@@ -117,7 +156,9 @@ describe("reconcileLlmBilledCost", () => {
 
     const openAiCost = {
       provider: "openai" as const,
+      accountId: "proj_partial",
       account: "partial-openai-test",
+      archived: false,
       todayUsd: 3.75,
       trailingSevenDaysUsd: 15,
       monthToDateUsd: 25,

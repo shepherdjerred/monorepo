@@ -13,14 +13,37 @@ type SpendSamples = {
   readonly projectCaps?: readonly PrometheusSample[] | undefined;
 };
 
+type AccountUsage = {
+  readonly key: string;
+  readonly accountId: string | undefined;
+  readonly account: string;
+  readonly archived: boolean;
+  readonly monthToDateUsd: number;
+};
+
 type AccountCap = {
+  readonly key: string;
+  readonly accountId: string | undefined;
+  readonly account: string;
   readonly capUsd: number;
   readonly capStatus: CapStatus;
   readonly explicitStatus: boolean;
 };
 
+type AccountRow = {
+  readonly key: string;
+  readonly accountId: string | undefined;
+  readonly account: string;
+  readonly monthToDateUsd: number | undefined;
+  readonly cap: AccountCap | undefined;
+};
+
 function providerLabel(provider: BillingProvider): string {
   return provider === "openai" ? "OpenAI" : "Anthropic";
+}
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value !== undefined && value.length > 0 ? value : undefined;
 }
 
 function parseCapStatus(raw: string | undefined): {
@@ -34,23 +57,48 @@ function parseCapStatus(raw: string | undefined): {
   ) {
     return { capStatus: raw, explicitStatus: true };
   }
-  return { capStatus: "api-managed", explicitStatus: false };
+  if (raw === undefined || raw === "") {
+    return { capStatus: "api-managed", explicitStatus: false };
+  }
+  return { capStatus: "unverified", explicitStatus: true };
 }
 
-function accountValues(
+function sampleIdentity(
+  provider: BillingProvider,
+  sample: PrometheusSample,
+): {
+  readonly key: string;
+  readonly accountId: string | undefined;
+  readonly account: string;
+} | null {
+  const account = nonEmpty(sample.metric["account"]);
+  if (
+    account === undefined ||
+    sample.metric["provider"] !== provider ||
+    !Number.isFinite(sample.value)
+  ) {
+    return null;
+  }
+  const accountId = nonEmpty(sample.metric["account_id"]);
+  return { key: accountId ?? account, accountId, account };
+}
+
+function accountUsage(
   provider: BillingProvider,
   samples: readonly PrometheusSample[] = [],
-) {
-  const values = new Map<string, number>();
+): Map<string, AccountUsage> {
+  const values = new Map<string, AccountUsage>();
   for (const sample of samples) {
-    const account = sample.metric["account"];
-    if (
-      account !== undefined &&
-      sample.metric["provider"] === provider &&
-      Number.isFinite(sample.value)
-    ) {
-      values.set(account, sample.value);
-    }
+    const identity = sampleIdentity(provider, sample);
+    if (identity === null) continue;
+    const archived = sample.metric["account_status"] === "archived";
+    const existing = values.get(identity.key);
+    values.set(identity.key, {
+      ...identity,
+      archived:
+        existing === undefined ? archived : existing.archived && archived,
+      monthToDateUsd: (existing?.monthToDateUsd ?? 0) + sample.value,
+    });
   }
   return values;
 }
@@ -58,27 +106,81 @@ function accountValues(
 function accountCaps(
   provider: BillingProvider,
   samples: readonly PrometheusSample[] = [],
-) {
+): Map<string, AccountCap> {
   const caps = new Map<string, AccountCap>();
   for (const sample of samples) {
-    const account = sample.metric["account"];
-    if (
-      account === undefined ||
-      sample.metric["provider"] !== provider ||
-      !Number.isFinite(sample.value)
-    ) {
-      continue;
-    }
+    const identity = sampleIdentity(provider, sample);
+    if (identity === null) continue;
     const { capStatus, explicitStatus } = parseCapStatus(
       sample.metric["cap_status"],
     );
-    const existing = caps.get(account);
+    const existing = caps.get(identity.key);
     if (!explicitStatus && existing?.explicitStatus === true) {
       continue;
     }
-    caps.set(account, { capUsd: sample.value, capStatus, explicitStatus });
+    caps.set(identity.key, {
+      ...identity,
+      capUsd: sample.value,
+      capStatus,
+      explicitStatus,
+    });
   }
   return caps;
+}
+
+function uniqueActiveKeysByName(
+  activeUsage: readonly AccountUsage[],
+): Map<string, string | null> {
+  const byName = new Map<string, string | null>();
+  for (const entry of activeUsage) {
+    const previous = byName.get(entry.account);
+    byName.set(entry.account, previous === undefined ? entry.key : null);
+  }
+  return byName;
+}
+
+function activeAccountRows(
+  usage: ReadonlyMap<string, AccountUsage>,
+  caps: ReadonlyMap<string, AccountCap>,
+  fresh: boolean,
+): readonly AccountRow[] {
+  const activeUsage = [...usage.values()].filter((entry) => !entry.archived);
+  const uniqueByName = uniqueActiveKeysByName(activeUsage);
+  const consumedCapKeys = new Set<string>();
+  const rows: AccountRow[] = [];
+
+  for (const entry of activeUsage) {
+    let cap = caps.get(entry.key);
+    if (cap !== undefined) {
+      consumedCapKeys.add(cap.key);
+    } else if (uniqueByName.get(entry.account) === entry.key) {
+      const byNameCap = caps.get(entry.account);
+      if (byNameCap !== undefined && byNameCap.accountId === undefined) {
+        cap = byNameCap;
+        consumedCapKeys.add(byNameCap.key);
+      }
+    }
+    rows.push({
+      key: entry.key,
+      accountId: entry.accountId,
+      account: entry.account,
+      monthToDateUsd: fresh ? entry.monthToDateUsd : undefined,
+      cap,
+    });
+  }
+
+  for (const cap of caps.values()) {
+    if (consumedCapKeys.has(cap.key)) continue;
+    rows.push({
+      key: cap.key,
+      accountId: cap.accountId,
+      account: cap.account,
+      monthToDateUsd: fresh ? 0 : undefined,
+      cap,
+    });
+  }
+
+  return rows.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 function remainingAllowanceUsd(capUsd: number, monthToDateUsd: number): number {
@@ -115,12 +217,11 @@ function projectSpendWarning(input: {
 
 function projectSpendSignal(input: {
   readonly provider: BillingProvider;
-  readonly account: string;
+  readonly row: AccountRow;
   readonly fresh: boolean;
-  readonly monthToDateUsd: number | undefined;
-  readonly cap: AccountCap | undefined;
 }): SignalInput {
-  const { provider, account, fresh, monthToDateUsd, cap } = input;
+  const { provider, row, fresh } = input;
+  const { key, accountId, account, monthToDateUsd, cap } = row;
   const label = providerLabel(provider);
   const capUsd = cap?.capUsd;
   const capStatus: CapStatus = cap?.capStatus ?? "unverified";
@@ -137,7 +238,7 @@ function projectSpendSignal(input: {
     capStatus,
   });
   return {
-    id: `ai:api-project-spend:${provider}:${account}`,
+    id: `ai:api-project-spend:${provider}:${key}`,
     source: "ai",
     section: "ai",
     kind: "api-project-spend",
@@ -148,6 +249,7 @@ function projectSpendSignal(input: {
     attributes: {
       provider,
       account,
+      ...(accountId === undefined ? {} : { accountId }),
       capStatus,
       ...(monthToDateUsd === undefined ? {} : { monthToDateUsd }),
       ...(capUsd === undefined ? {} : { capUsd }),
@@ -174,9 +276,9 @@ export function mapProviderSpend(
       timestamp >= monthStart.getTime() &&
       age >= 0 &&
       age < BILLING_FRESHNESS_MS;
-    const usage = accountValues(provider, samples.billedMtd);
+    const usage = accountUsage(provider, samples.billedMtd);
     const caps = accountCaps(provider, samples.projectCaps);
-    const accounts = new Set([...usage.keys(), ...caps.keys()]);
+    const rows = activeAccountRows(usage, caps, fresh);
 
     const providerSignal: SignalInput = {
       id: `ai:api-provider-spend:${provider}`,
@@ -191,21 +293,15 @@ export function mapProviderSpend(
         ...(fresh
           ? {
               monthToDateUsd: [...usage.values()].reduce(
-                (sum, amount) => sum + amount,
+                (sum, entry) => sum + entry.monthToDateUsd,
                 0,
               ),
             }
           : {}),
       },
     };
-    const projectSignals = [...accounts].sort().map((account) =>
-      projectSpendSignal({
-        provider,
-        account,
-        fresh,
-        monthToDateUsd: fresh ? (usage.get(account) ?? 0) : undefined,
-        cap: caps.get(account),
-      }),
+    const projectSignals = rows.map((row) =>
+      projectSpendSignal({ provider, row, fresh }),
     );
     return [providerSignal, ...projectSignals];
   });

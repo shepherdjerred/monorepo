@@ -1,11 +1,14 @@
 import { getPricing, type TextPricing } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import {
+  accountInfo,
+  accountKey,
   accountName,
   accountNames,
   addCost,
   DAY_SECONDS,
   getJson,
+  listAccounts,
   nextCursor,
   UNATTRIBUTED_API_KEY,
   utcMidnightSeconds,
@@ -416,8 +419,8 @@ export async function fetchAnthropicBilling(input: {
     cancellationSignal: input.cancellationSignal,
   };
   const headers = anthropicHeaders(input.adminKey);
-  const [workspaceNames, keyNames, costRows, usageRows] = await Promise.all([
-    accountNames({
+  const [workspaces, keyNames, costRows, usageRows] = await Promise.all([
+    listAccounts({
       url: "https://api.anthropic.com/v1/organizations/workspaces",
       cursorParam: "after_id",
       headers,
@@ -438,12 +441,12 @@ export async function fetchAnthropicBilling(input: {
     anthropicUsageRows({ ...common, weekStart: weekStartDate, tomorrow }),
   ]);
 
-  const byAccount: AccountTotals = new Map();
+  const byWorkspaceId: AccountTotals = new Map();
   for (const row of costRows) {
     const startSec = Math.floor(Date.parse(row.startingAt) / 1000);
     addCost(
-      byAccount,
-      accountName(workspaceNames, row.workspaceId),
+      byWorkspaceId,
+      accountKey(row.workspaceId),
       centsToUsd(row.amount),
       {
         isToday: startSec >= today,
@@ -453,6 +456,9 @@ export async function fetchAnthropicBilling(input: {
     );
   }
 
+  const workspaceNames = new Map(
+    [...workspaces].map(([id, workspace]) => [id, workspace.name]),
+  );
   const { keyCosts, keyTokens } = accumulateKeyUsage({
     usageRows,
     workspaceNames,
@@ -461,13 +467,21 @@ export async function fetchAnthropicBilling(input: {
   });
 
   return {
-    costs: [...byAccount].map(([account, totals]) => ({
-      provider: "anthropic",
-      account,
-      todayUsd: totals.today,
-      trailingSevenDaysUsd: totals.week,
-      monthToDateUsd: totals.mtd,
-    })),
+    costs: [...byWorkspaceId].map(([key, totals]) => {
+      const info = accountInfo(
+        workspaces,
+        key === accountKey(null) ? null : key,
+      );
+      return {
+        provider: "anthropic",
+        accountId: info.accountId,
+        account: info.account,
+        archived: info.archived,
+        todayUsd: totals.today,
+        trailingSevenDaysUsd: totals.week,
+        monthToDateUsd: totals.mtd,
+      };
+    }),
     keyCosts,
     keyTokens,
   };

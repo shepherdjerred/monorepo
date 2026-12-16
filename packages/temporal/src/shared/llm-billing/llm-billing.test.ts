@@ -87,13 +87,27 @@ function fetchCostsOnly(costs: (url: URL) => unknown) {
   });
 }
 
-test("reads capped active projects and skips projects with no limit", async () => {
+test("reads capped active projects, skips uncapped and archived projects, and preserves duplicate names by id", async () => {
   const { fetcher, seen } = router({
-    "/v1/organization/projects": () => ({
+    "/v1/organization/projects": (url) => ({
       data: [
-        { id: "proj_a", name: "Temporal / renovate-enrichment" },
-        { id: "proj_b", name: "Temporal / new-workload" },
-        { id: "proj_c", name: "Scout" },
+        {
+          id: "proj_a",
+          name: "Temporal / renovate-enrichment",
+          status: "active",
+        },
+        { id: "proj_b", name: "Temporal / new-workload", status: "active" },
+        { id: "proj_c1", name: "Scout", status: "active" },
+        { id: "proj_c2", name: "Scout", status: "active" },
+        ...(url.searchParams.get("include_archived") === "true"
+          ? [
+              {
+                id: "proj_archived",
+                name: "Archived Scout",
+                status: "archived",
+              },
+            ]
+          : []),
       ],
       has_more: false,
     }),
@@ -102,8 +116,18 @@ test("reads capped active projects and skips projects with no limit", async () =
       currency: "USD",
       interval: "month",
     }),
-    "/v1/organization/projects/proj_c/spend_limit": () => ({
+    "/v1/organization/projects/proj_c1/spend_limit": () => ({
       threshold_amount: 2500,
+      currency: "USD",
+      interval: "month",
+    }),
+    "/v1/organization/projects/proj_c2/spend_limit": () => ({
+      threshold_amount: 1200,
+      currency: "USD",
+      interval: "month",
+    }),
+    "/v1/organization/projects/proj_archived/spend_limit": () => ({
+      threshold_amount: 5000,
       currency: "USD",
       interval: "month",
     }),
@@ -113,15 +137,25 @@ test("reads capped active projects and skips projects with no limit", async () =
     fetcher,
     cancellationSignal: undefined,
   });
-  expect([...result]).toEqual([
-    ["Temporal / renovate-enrichment", 30],
-    ["Scout", 25],
+  expect(result).toEqual([
+    {
+      projectId: "proj_a",
+      account: "Temporal / renovate-enrichment",
+      capUsd: 30,
+    },
+    { projectId: "proj_c1", account: "Scout", capUsd: 25 },
+    { projectId: "proj_c2", account: "Scout", capUsd: 12 },
   ]);
+  const projectsUrl = seen.find(
+    (url) => url.pathname === "/v1/organization/projects",
+  );
+  expect(projectsUrl?.searchParams.get("include_archived")).toBeNull();
   expect(seen.map((url) => url.pathname)).toEqual([
     "/v1/organization/projects",
     "/v1/organization/projects/proj_a/spend_limit",
     "/v1/organization/projects/proj_b/spend_limit",
-    "/v1/organization/projects/proj_c/spend_limit",
+    "/v1/organization/projects/proj_c1/spend_limit",
+    "/v1/organization/projects/proj_c2/spend_limit",
   ]);
 });
 
@@ -194,14 +228,18 @@ describe("OpenAI billed cost", () => {
       expect.arrayContaining([
         {
           provider: "openai",
+          accountId: "proj_birmel",
           account: "Birmel",
+          archived: false,
           todayUsd: 0.25,
           trailingSevenDaysUsd: 1.75,
           monthToDateUsd: 1.75,
         },
         {
           provider: "openai",
+          accountId: "proj_scout",
           account: "Scout for LoL",
+          archived: false,
           todayUsd: 3,
           trailingSevenDaysUsd: 3,
           monthToDateUsd: 3,
@@ -256,7 +294,9 @@ describe("OpenAI billed cost", () => {
     expect(result.costs).toEqual([
       {
         provider: "openai",
+        accountId: DEFAULT_ACCOUNT,
         account: DEFAULT_ACCOUNT,
+        archived: false,
         todayUsd: 3,
         trailingSevenDaysUsd: 3,
         monthToDateUsd: 3,
@@ -285,6 +325,75 @@ describe("OpenAI billed cost", () => {
     await expect(
       fetchOpenAiBilling({ adminKey: "k", now: NOW, fetcher }),
     ).rejects.toThrow("OpenAI billing request failed: 404");
+  });
+});
+
+describe("OpenAI duplicate project names and archived status", () => {
+  test("preserves distinct project ids and archived status across duplicate display names", async () => {
+    const { fetcher } = router({
+      "/v1/organization/projects": () => ({
+        data: [
+          { id: "proj_active", name: "Scout for LoL", status: "active" },
+          {
+            id: "proj_archived",
+            name: "Scout for LoL",
+            status: "archived",
+            archived_at: 1_789_000_000,
+          },
+        ],
+        has_more: false,
+      }),
+      "/v1/organization/costs": () => ({
+        data: [
+          {
+            start_time: TODAY,
+            results: [
+              {
+                amount: { value: 2.5, currency: "usd" },
+                project_id: "proj_active",
+              },
+              {
+                amount: { value: 9, currency: "usd" },
+                project_id: "proj_archived",
+              },
+            ],
+          },
+        ],
+        has_more: false,
+        next_page: null,
+      }),
+      "/v1/organization/usage/completions": emptyPage,
+      "/v1/organization/usage/decisions": emptyPage,
+    });
+
+    const result = await fetchOpenAiBilling({
+      adminKey: "k",
+      now: NOW,
+      fetcher,
+    });
+
+    expect(result.costs).toEqual(
+      expect.arrayContaining([
+        {
+          provider: "openai",
+          accountId: "proj_active",
+          account: "Scout for LoL",
+          archived: false,
+          todayUsd: 2.5,
+          trailingSevenDaysUsd: 2.5,
+          monthToDateUsd: 2.5,
+        },
+        {
+          provider: "openai",
+          accountId: "proj_archived",
+          account: "Scout for LoL",
+          archived: true,
+          todayUsd: 9,
+          trailingSevenDaysUsd: 9,
+          monthToDateUsd: 9,
+        },
+      ]),
+    );
   });
 });
 
@@ -544,7 +653,9 @@ describe("Anthropic billed cost", () => {
     expect(prodCost?.monthToDateUsd).toBeCloseTo(8.755, 6);
     expect(result.costs).toContainEqual({
       provider: "anthropic",
+      accountId: DEFAULT_ACCOUNT,
       account: DEFAULT_ACCOUNT,
+      archived: false,
       todayUsd: 0.1,
       trailingSevenDaysUsd: 0.1,
       monthToDateUsd: 0.1,

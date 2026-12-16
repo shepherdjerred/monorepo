@@ -536,7 +536,9 @@ describe("ai credit debt and project caps", () => {
     ).toMatchObject({ value: 0, severity: "ok" });
     expect(signals.has("ai:budget")).toBe(false);
   });
+});
 
+describe("ai project caps and verification", () => {
   test("tracks remaining allowance, cap verification status, and warns on unverified or exceeded active accounts", () => {
     const freshTs = Date.parse(hoursAgo(0.25)) / 1000;
     const result = mapAi(
@@ -552,6 +554,8 @@ describe("ai credit debt and project caps", () => {
           }),
           sample(12, { provider: "anthropic", account: "beta" }),
           sample(6.4, { provider: "anthropic", account: "prod" }),
+          sample(4.25, { provider: "anthropic", account: "staging" }),
+          sample(1.5, { provider: "anthropic", account: "mystery" }),
           sample(55.6, { provider: "anthropic", account: "default" }),
           sample(0, { provider: "anthropic", account: "hermes" }),
         ],
@@ -570,6 +574,16 @@ describe("ai credit debt and project caps", () => {
             provider: "anthropic",
             account: "beta",
             cap_status: "manually-verified",
+          }),
+          sample(15, {
+            provider: "anthropic",
+            account: "staging",
+            cap_status: "unverified",
+          }),
+          sample(20, {
+            provider: "anthropic",
+            account: "mystery",
+            cap_status: "unknown-source",
           }),
         ],
       }),
@@ -619,6 +633,40 @@ describe("ai credit debt and project caps", () => {
         capStatus: "manually-verified",
       },
     });
+    expect(signals.get("ai:api-project-spend:anthropic:staging")).toMatchObject(
+      {
+        severity: "warning",
+        needsMe: true,
+        title: "Anthropic staging: unverified monthly cap ($4.25 MTD)",
+        detail:
+          "Active Anthropic billing account has $4.25 MTD spend against an unverified $15.00 monthly cap.",
+        attributes: {
+          provider: "anthropic",
+          account: "staging",
+          monthToDateUsd: 4.25,
+          capUsd: 15,
+          remainingUsd: 10.75,
+          capStatus: "unverified",
+        },
+      },
+    );
+    expect(signals.get("ai:api-project-spend:anthropic:mystery")).toMatchObject(
+      {
+        severity: "warning",
+        needsMe: true,
+        title: "Anthropic mystery: unverified monthly cap ($1.50 MTD)",
+        detail:
+          "Active Anthropic billing account has $1.50 MTD spend against an unverified $20.00 monthly cap.",
+        attributes: {
+          provider: "anthropic",
+          account: "mystery",
+          monthToDateUsd: 1.5,
+          capUsd: 20,
+          remainingUsd: 18.5,
+          capStatus: "unverified",
+        },
+      },
+    );
     expect(signals.get("ai:api-project-spend:anthropic:default")).toMatchObject(
       {
         severity: "warning",
@@ -642,6 +690,83 @@ describe("ai credit debt and project caps", () => {
         capStatus: "unverified",
       },
     });
+  });
+});
+
+describe("ai project identity and archived filtering", () => {
+  test("preserves duplicate project names by id and excludes archived projects from active cap warnings", () => {
+    const freshTs = Date.parse(hoursAgo(0.25)) / 1000;
+    const result = mapAi(
+      ai({
+        billedFreshness: [sample(freshTs, { provider: "openai" })],
+        billedMtd: [
+          sample(5, {
+            provider: "openai",
+            account_id: "proj_scout_1",
+            account: "Scout for LoL",
+            account_status: "active",
+          }),
+          sample(2, {
+            provider: "openai",
+            account_id: "proj_scout_2",
+            account: "Scout for LoL",
+            account_status: "active",
+          }),
+          sample(12, {
+            provider: "openai",
+            account_id: "proj_old",
+            account: "Scout for LoL",
+            account_status: "archived",
+          }),
+        ],
+        projectCaps: [
+          sample(30, {
+            provider: "openai",
+            account_id: "proj_scout_1",
+            account: "Scout for LoL",
+            cap_status: "api-managed",
+          }),
+        ],
+      }),
+      now,
+    );
+    const signals = new Map(
+      result.signals.map((signal) => [signal.id, signal]),
+    );
+    expect(signals.get("ai:api-provider-spend:openai")).toMatchObject({
+      severity: "ok",
+      attributes: { provider: "openai", monthToDateUsd: 19 },
+    });
+    expect(
+      signals.get("ai:api-project-spend:openai:proj_scout_1"),
+    ).toMatchObject({
+      severity: "ok",
+      needsMe: false,
+      attributes: {
+        provider: "openai",
+        accountId: "proj_scout_1",
+        account: "Scout for LoL",
+        monthToDateUsd: 5,
+        capUsd: 30,
+        remainingUsd: 25,
+        capStatus: "api-managed",
+      },
+    });
+    expect(
+      signals.get("ai:api-project-spend:openai:proj_scout_2"),
+    ).toMatchObject({
+      severity: "warning",
+      needsMe: true,
+      title: "OpenAI Scout for LoL: unverified monthly cap ($2.00 MTD)",
+      attributes: {
+        provider: "openai",
+        accountId: "proj_scout_2",
+        account: "Scout for LoL",
+        monthToDateUsd: 2,
+        capStatus: "unverified",
+      },
+    });
+    expect(signals.has("ai:api-project-spend:openai:proj_old")).toBe(false);
   });
 });
 

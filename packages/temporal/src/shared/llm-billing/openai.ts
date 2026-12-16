@@ -14,14 +14,17 @@
  */
 import { z } from "zod";
 import {
+  accountInfo,
+  accountKey,
   accountName,
-  accountNames,
   addCost,
   DAY_SECONDS,
   getJson,
+  listAccounts,
   nextCursor,
   utcMidnightSeconds,
   utcMonthStartSeconds,
+  type AccountEntry,
   type AccountTotals,
   type BilledAccountCost,
   type BilledTokenRow,
@@ -128,13 +131,13 @@ async function openAiPages<RESULT extends z.ZodType>(input: {
   return rows;
 }
 
-function openAiProjectNames(input: {
+function openAiProjects(input: {
   readonly adminKey: string;
   readonly fetcher: BillingFetch;
   readonly cancellationSignal: AbortSignal | undefined;
   readonly includeArchived?: boolean | undefined;
-}): Promise<ReadonlyMap<string, string>> {
-  return accountNames({
+}): Promise<ReadonlyMap<string, AccountEntry>> {
+  return listAccounts({
     url: "https://api.openai.com/v1/organization/projects",
     cursorParam: "after",
     headers: { authorization: `Bearer ${input.adminKey}` },
@@ -144,6 +147,12 @@ function openAiProjectNames(input: {
     includeArchived: input.includeArchived ?? true,
   });
 }
+
+export type OpenAiProjectCap = {
+  readonly projectId: string;
+  readonly account: string;
+  readonly capUsd: number;
+};
 
 const ProjectSpendLimitSchema = z.object({
   threshold_amount: z.number().int().nonnegative(),
@@ -159,7 +168,7 @@ async function fetchSingleOpenAiProjectCap(input: {
   readonly adminKey: string;
   readonly fetcher: BillingFetch;
   readonly cancellationSignal: AbortSignal | undefined;
-}): Promise<readonly [string, number] | null> {
+}): Promise<OpenAiProjectCap | null> {
   const timeout = AbortSignal.timeout(10_000);
   const response = await input.fetcher(
     new URL(
@@ -180,22 +189,26 @@ async function fetchSingleOpenAiProjectCap(input: {
     );
   }
   const data = ProjectSpendLimitSchema.parse(await response.json());
-  return [input.account, data.threshold_amount / 100] as const;
+  return {
+    projectId: input.id,
+    account: input.account,
+    capUsd: data.threshold_amount / 100,
+  };
 }
 
 export async function fetchOpenAiProjectCaps(input: {
   readonly adminKey: string;
   readonly fetcher?: BillingFetch;
   readonly cancellationSignal: AbortSignal | undefined;
-}): Promise<ReadonlyMap<string, number>> {
+}): Promise<readonly OpenAiProjectCap[]> {
   const fetcher = input.fetcher ?? fetch;
-  const names = await openAiProjectNames({
+  const listed = await openAiProjects({
     ...input,
     fetcher,
     includeArchived: false,
   });
-  const projects = [...names];
-  const entries: (readonly [string, number])[] = [];
+  const projects = [...listed.values()].filter((project) => !project.archived);
+  const caps: OpenAiProjectCap[] = [];
   for (
     let start = 0;
     start < projects.length;
@@ -203,10 +216,10 @@ export async function fetchOpenAiProjectCaps(input: {
   ) {
     const batch = projects.slice(start, start + PROJECT_CAP_CONCURRENCY);
     const resolved = await Promise.all(
-      batch.map(([id, account]) =>
+      batch.map((project) =>
         fetchSingleOpenAiProjectCap({
-          id,
-          account,
+          id: project.id,
+          account: project.name,
           adminKey: input.adminKey,
           fetcher,
           cancellationSignal: input.cancellationSignal,
@@ -214,10 +227,10 @@ export async function fetchOpenAiProjectCaps(input: {
       ),
     );
     for (const entry of resolved) {
-      if (entry !== null) entries.push(entry);
+      if (entry !== null) caps.push(entry);
     }
   }
-  return new Map(entries);
+  return caps;
 }
 
 function addUsageRow(
@@ -274,9 +287,9 @@ export async function fetchOpenAiBilling(input: {
     limit: "1",
     group_by: ["project_id", "model", "service_tier"],
   };
-  const [names, costRows, completionUsageRows, decisionUsageRows] =
+  const [projects, costRows, completionUsageRows, decisionUsageRows] =
     await Promise.all([
-      openAiProjectNames(common),
+      openAiProjects(common),
       openAiPages({
         ...common,
         path: "costs",
@@ -303,33 +316,36 @@ export async function fetchOpenAiBilling(input: {
       }),
     ]);
 
-  const byAccount: AccountTotals = new Map();
+  const byAccountId: AccountTotals = new Map();
   for (const { startTime, result } of costRows) {
-    addCost(
-      byAccount,
-      accountName(names, result.project_id),
-      result.amount.value,
-      {
-        isToday: startTime >= today,
-        isWeek: startTime >= weekStart,
-        isMtd: startTime >= monthStart,
-      },
-    );
+    addCost(byAccountId, accountKey(result.project_id), result.amount.value, {
+      isToday: startTime >= today,
+      isWeek: startTime >= weekStart,
+      isMtd: startTime >= monthStart,
+    });
   }
 
+  const names = new Map(
+    [...projects].map(([id, project]) => [id, project.name]),
+  );
   const tokensBySeries = new Map<string, BilledTokenRow>();
   for (const { result } of [...completionUsageRows, ...decisionUsageRows]) {
     addUsageRow(tokensBySeries, names, result);
   }
 
   return {
-    costs: [...byAccount].map(([account, totals]) => ({
-      provider: "openai",
-      account,
-      todayUsd: totals.today,
-      trailingSevenDaysUsd: totals.week,
-      monthToDateUsd: totals.mtd,
-    })),
+    costs: [...byAccountId].map(([key, totals]) => {
+      const info = accountInfo(projects, key === accountKey(null) ? null : key);
+      return {
+        provider: "openai",
+        accountId: info.accountId,
+        account: info.account,
+        archived: info.archived,
+        todayUsd: totals.today,
+        trailingSevenDaysUsd: totals.week,
+        monthToDateUsd: totals.mtd,
+      };
+    }),
     tokens: [...tokensBySeries.values()],
   };
 }
