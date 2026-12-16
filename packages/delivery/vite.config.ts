@@ -8,6 +8,9 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 7354,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:7353" },
+    proxy: {
+      "/api": "http://127.0.0.1:7353",
+      "/trpc": "http://127.0.0.1:7353",
+    },
   },
 });

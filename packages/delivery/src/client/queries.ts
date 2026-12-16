@@ -5,13 +5,44 @@ import {
   type QueryExecuteOptions,
   type QueryKey,
 } from "@tanstack/react-query";
-import type {
-  ActivityQuery,
-  BuildListQuery,
-  DeploymentListQuery,
+import { z } from "zod";
+import {
+  OverviewSchema,
+  PrincipalSchema,
+  VersionSetRevisionSchema,
+  WorkerPoolStateSchema,
+  diffVersionSets,
+} from "#shared/contract.ts";
+import {
+  ActivityPageSchema,
+  BuildPageSchema,
+  CommitListSchema,
+  CommitStatusSchema,
+  DeploymentPageSchema,
+  EnvironmentPageDetailSchema,
+  ExecutionPageSchema,
+  ExecutionTraceSchema,
+  HubGridSchema,
+  HubOverviewSchema,
+  ServicePipelineSchema,
+  type ActivityQuery,
+  type BuildListQuery,
+  type DeploymentListQuery,
 } from "#shared/hub/hub-contract.ts";
-import { delivery, hub } from "./api.ts";
-import { GRID_KEY } from "./change-keys.ts";
+import {
+  ArgoRuntimeIntegrationSchema,
+  CiRunIntegrationSchema,
+  SourceChangeIntegrationSchema,
+} from "#shared/hub/integration-contract.ts";
+import { MonitorStatusSchema } from "#shared/model/monitor-contract.ts";
+import {
+  ApprovalQueueItemSchema,
+  DeploymentDetailV2Schema,
+  EnvironmentSelectionSchema,
+} from "#shared/model/route-contract.ts";
+import { RollbackCandidatesSchema } from "#shared/model/selection-contract.ts";
+import { RecoveryIntentV2Schema } from "#shared/recovery-intent.ts";
+import { trpc, trpcClient } from "./trpc.ts";
 
 /** A running CI pipeline is not a Delivery change, so it is polled. */
 const RUNNING_CI_POLL_MS = 10_000;
@@ -28,50 +59,94 @@ export async function prefetchRouteQuery<T, Key extends QueryKey>(
   }
 }
 
+/**
+ * One tRPC read as TanStack Query options: tRPC's own key
+ * (`trpc.<path>.queryKey(input)`), so the change feed invalidates by router
+ * path, and the response checked against the schema the page reads it as.
+ */
+function read<T>(
+  queryKey: QueryKey,
+  schema: z.ZodType<T>,
+  fetch: () => Promise<unknown>,
+) {
+  return queryOptions({
+    queryKey,
+    queryFn: async () => schema.parse(await fetch()),
+  });
+}
+
+async function version(id: string) {
+  return VersionSetRevisionSchema.parse(
+    await trpcClient.versions.detail.query({ id }),
+  );
+}
+
+/** What changed from one version set to another; `null` is a first release. */
+async function versionDiff(fromId: string | null, toId: string) {
+  const [from, to] = await Promise.all([
+    fromId === null ? null : version(fromId),
+    version(toId),
+  ]);
+  return diffVersionSets(from, to);
+}
+
+/** Every read the pages make, over tRPC. */
 export const queries = {
-  identity: () =>
-    queryOptions({
-      queryKey: ["identity"],
-      queryFn: () => delivery.identity(),
-      staleTime: Infinity,
-    }),
-  hub: () => queryOptions({ queryKey: ["hub"], queryFn: () => hub.hub() }),
-  grid: () => queryOptions({ queryKey: GRID_KEY, queryFn: () => hub.grid() }),
-  // An object key cannot collide with a commit's `["commits", sha]`.
-  commits: (cursor: string | undefined) =>
-    queryOptions({
-      queryKey: ["commits", { cursor: cursor ?? null }],
-      queryFn: () => hub.commits(cursor),
-    }),
+  identity: () => ({
+    ...read(trpc.identity.queryKey(), PrincipalSchema, () =>
+      trpcClient.identity.query(),
+    ),
+    staleTime: Infinity,
+  }),
+  hub: () =>
+    read(trpc.hub.overview.queryKey(), HubOverviewSchema, () =>
+      trpcClient.hub.overview.query(),
+    ),
+  grid: () =>
+    read(trpc.hub.grid.queryKey(), HubGridSchema, () =>
+      trpcClient.hub.grid.query(),
+    ),
+  commits: (cursor: string | undefined) => {
+    const input = cursor === undefined ? {} : { cursor };
+    return read(trpc.commits.list.queryKey(input), CommitListSchema, () =>
+      trpcClient.commits.list.query(input),
+    );
+  },
   commit: (sha: string) =>
-    queryOptions({
-      queryKey: ["commits", sha],
-      queryFn: () => hub.commit(sha),
-    }),
+    read(trpc.commits.detail.queryKey({ sha }), CommitStatusSchema, () =>
+      trpcClient.commits.detail.query({ sha }),
+    ),
   pipeline: (serviceId: string) =>
-    queryOptions({
-      queryKey: ["service", serviceId, "pipeline"],
-      queryFn: () => hub.pipeline(serviceId),
-    }),
-  executions: (serviceId: string, cursor: string | undefined) =>
-    queryOptions({
-      queryKey: ["service", serviceId, "executions", cursor ?? null],
-      queryFn: () => hub.executions(serviceId, cursor),
-    }),
+    read(
+      trpc.service.pipeline.queryKey({ serviceId }),
+      ServicePipelineSchema,
+      () => trpcClient.service.pipeline.query({ serviceId }),
+    ),
+  executions: (serviceId: string, cursor: string | undefined) => {
+    const input = cursor === undefined ? { serviceId } : { serviceId, cursor };
+    return read(
+      trpc.service.executions.queryKey(input),
+      ExecutionPageSchema,
+      () => trpcClient.service.executions.query(input),
+    );
+  },
   buildTrace: (buildId: string) =>
-    queryOptions({
-      queryKey: ["trace", "build", buildId],
-      queryFn: () => hub.buildTrace(buildId),
-    }),
+    read(trpc.trace.build.queryKey({ buildId }), ExecutionTraceSchema, () =>
+      trpcClient.trace.build.query({ buildId }),
+    ),
   versionTrace: (versionSetId: string) =>
-    queryOptions({
-      queryKey: ["trace", "version", versionSetId],
-      queryFn: () => hub.versionTrace(versionSetId),
-    }),
+    read(
+      trpc.trace.version.queryKey({ versionSetId }),
+      ExecutionTraceSchema,
+      () => trpcClient.trace.version.query({ versionSetId }),
+    ),
   ci: (buildId: string) =>
     queryOptions({
-      queryKey: ["integration", "ci", buildId],
-      queryFn: () => hub.ci(buildId),
+      ...read(
+        trpc.integration.ci.queryKey({ buildId }),
+        CiRunIntegrationSchema,
+        () => trpcClient.integration.ci.query({ buildId }),
+      ),
       refetchInterval: (query) =>
         query.state.data?.state === "available" &&
         ["running", "pending"].includes(query.state.data.data.status)
@@ -79,70 +154,92 @@ export const queries = {
           : false,
     }),
   source: (buildId: string) =>
-    queryOptions({
-      queryKey: ["integration", "source", buildId],
-      queryFn: () => hub.source(buildId),
-    }),
+    read(
+      trpc.integration.source.queryKey({ buildId }),
+      SourceChangeIntegrationSchema,
+      () => trpcClient.integration.source.query({ buildId }),
+    ),
   runtime: (environmentId: string) =>
-    queryOptions({
-      queryKey: ["integration", "runtime", environmentId],
-      queryFn: () => hub.runtime(environmentId),
-    }),
-  deployment: (deploymentId: string) =>
-    queryOptions({
-      queryKey: ["deployment", deploymentId],
-      queryFn: () => delivery.deployment(deploymentId),
-    }),
+    read(
+      trpc.integration.runtime.queryKey({ environmentId }),
+      ArgoRuntimeIntegrationSchema,
+      () => trpcClient.integration.runtime.query({ environmentId }),
+    ),
+  deployment: (id: string) =>
+    read(
+      trpc.deployment.detail.queryKey({ id }),
+      DeploymentDetailV2Schema,
+      () => trpcClient.deployment.detail.query({ id }),
+    ),
   deployments: (input: DeploymentListQuery) =>
-    queryOptions({
-      queryKey: ["deployments", input],
-      queryFn: () => hub.deployments(input),
-    }),
+    read(trpc.deployments.list.queryKey(input), DeploymentPageSchema, () =>
+      trpcClient.deployments.list.query(input),
+    ),
   approvals: () =>
-    queryOptions({ queryKey: ["approvals"], queryFn: () => hub.approvals() }),
+    read(trpc.approvals.list.queryKey(), z.array(ApprovalQueueItemSchema), () =>
+      trpcClient.approvals.list.query(),
+    ),
   activity: (input: ActivityQuery) =>
-    queryOptions({
-      queryKey: ["activity", input],
-      queryFn: () => hub.activity(input),
-    }),
+    read(trpc.activity.list.queryKey(input), ActivityPageSchema, () =>
+      trpcClient.activity.list.query(input),
+    ),
   builds: (input: BuildListQuery) =>
-    queryOptions({
-      queryKey: ["builds", input],
-      queryFn: () => hub.builds(input),
-    }),
-  environment: (environmentId: string) =>
-    queryOptions({
-      queryKey: ["environment", environmentId],
-      queryFn: () => hub.environment(environmentId),
-    }),
-  selection: (environmentId: string) =>
-    queryOptions({
-      queryKey: ["environment", environmentId, "selection"],
-      queryFn: () => delivery.selection(environmentId),
-    }),
-  monitor: (environmentId: string) =>
-    queryOptions({
-      queryKey: ["environment", environmentId, "monitor"],
-      queryFn: () => delivery.monitor(environmentId),
-    }),
-  rollbackCandidates: (environmentId: string) =>
-    queryOptions({
-      queryKey: ["environment", environmentId, "rollback-candidates"],
-      queryFn: () => delivery.rollbackCandidates(environmentId),
-    }),
-  recoveryIntent: (intentId: string) =>
-    queryOptions({
-      queryKey: ["recovery-intent", intentId],
-      queryFn: () => delivery.recoveryIntent(intentId),
-    }),
+    read(trpc.builds.list.queryKey(input), BuildPageSchema, () =>
+      trpcClient.builds.list.query(input),
+    ),
+  environment: (id: string) =>
+    read(
+      trpc.environment.detail.queryKey({ id }),
+      EnvironmentPageDetailSchema,
+      () => trpcClient.environment.detail.query({ id }),
+    ),
+  selection: (id: string) =>
+    read(
+      trpc.environment.selection.queryKey({ id }),
+      EnvironmentSelectionSchema,
+      () => trpcClient.environment.selection.query({ id }),
+    ),
+  monitor: (id: string) =>
+    read(trpc.environment.monitor.queryKey({ id }), MonitorStatusSchema, () =>
+      trpcClient.environment.monitor.query({ id }),
+    ),
+  rollbackCandidates: (id: string) =>
+    read(
+      trpc.environment.rollbackCandidates.queryKey({ id }),
+      RollbackCandidatesSchema,
+      () => trpcClient.environment.rollbackCandidates.query({ id }),
+    ),
+  /** Every read of one environment: its detail, selection, monitor and candidates. */
+  environmentReads: (id: string): QueryKey => [
+    ["environment"],
+    { input: { id } },
+  ],
+  recoveryIntent: (id: string) =>
+    read(
+      trpc.recoveryIntent.detail.queryKey({ id }),
+      RecoveryIntentV2Schema,
+      () => trpcClient.recoveryIntent.detail.query({ id }),
+    ),
   overview: () =>
-    queryOptions({
-      queryKey: ["overview"],
-      queryFn: () => delivery.overview(),
-    }),
+    read(trpc.overview.queryKey(), OverviewSchema, () =>
+      trpcClient.overview.query(),
+    ),
   versions: (serviceId: string) =>
+    read(
+      trpc.versions.list.queryKey({ serviceId }),
+      z.array(VersionSetRevisionSchema),
+      () => trpcClient.versions.list.query({ serviceId }),
+    ),
+  workers: (environmentId: string) =>
+    read(
+      trpc.workers.list.queryKey({ environmentId }),
+      WorkerPoolStateSchema,
+      () => trpcClient.workers.list.query({ environmentId }),
+    ),
+  /** Two version sets compared in the browser, keyed by both ends. */
+  diff: (from: string | null, to: string) =>
     queryOptions({
-      queryKey: ["versions", serviceId],
-      queryFn: () => delivery.versions(serviceId),
+      queryKey: ["diff", from, to],
+      queryFn: () => versionDiff(from, to),
     }),
 };

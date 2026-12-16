@@ -1,7 +1,6 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { Principal } from "#shared/contract.ts";
-import { RollbackCandidatesSchema } from "#shared/model/selection-contract.ts";
 import {
   DriftObservationSchema,
   MonitorObservationInputSchema,
@@ -12,9 +11,8 @@ import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { TargetRemovedSchema } from "#infrastructure/execution/removal.ts";
-import { environment } from "#infrastructure/delivery-data.ts";
-import { rollbackCandidates } from "#infrastructure/selection/candidates.ts";
 import { environmentSelection } from "#infrastructure/selection/views.ts";
+import type { ReleaseActions } from "./browser/release-actions.ts";
 
 type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
 
@@ -73,10 +71,14 @@ function registerMonitorRoutes(
 /** Selections (4.9), rollback candidates (D9), removals (4.10) and recovery intents (4.15). */
 export function registerSelectionRoutes(
   app: App,
-  delivery: Delivery,
-  writesEnabled: () => Promise<boolean>,
-  inspectRecovery?: ReturnType<typeof createRecoveryInspector>,
+  options: {
+    delivery: Delivery;
+    actions: ReleaseActions;
+    writesEnabled: () => Promise<boolean>;
+    inspectRecovery?: ReturnType<typeof createRecoveryInspector>;
+  },
 ) {
+  const { delivery, actions, writesEnabled, inspectRecovery } = options;
   registerMonitorRoutes(app, delivery, writesEnabled);
   app.get("/api/v1/environments/:id/selection", async (c) => {
     requireScope(c.get("principal"), "read");
@@ -84,15 +86,11 @@ export function registerSelectionRoutes(
       await environmentSelection(delivery.database, c.req.param("id")),
     );
   });
-  app.get("/api/v1/environments/:id/rollback-candidates", async (c) => {
-    requireScope(c.get("principal"), "read");
-    const env = await environment(delivery.database, c.req.param("id"));
-    return c.json(
-      RollbackCandidatesSchema.parse({
-        candidates: await rollbackCandidates(delivery.database, env.id),
-      }),
-    );
-  });
+  app.get("/api/v1/environments/:id/rollback-candidates", async (c) =>
+    c.json(
+      await actions.rollbackCandidates(c.get("principal"), c.req.param("id")),
+    ),
+  );
   app.get("/api/v1/removals", async (c) => {
     requireScope(c.get("principal"), "execute");
     return c.json({ removals: await delivery.pendingRemovals() });

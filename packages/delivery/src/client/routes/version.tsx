@@ -2,7 +2,6 @@ import { Link, createRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
 import type { ExecutionTrace } from "#shared/hub/hub-contract.ts";
-import { delivery } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { ErrorNotice } from "#client/components/notices.tsx";
 import { TracePage } from "./trace-page.tsx";
@@ -12,10 +11,7 @@ import { revisionLabel } from "#client/components/identifier.tsx";
 import { Button, Field, Section, State } from "@shepherdjerred/console-ui";
 
 function Comparison({ from, to }: { from: string; to: string }) {
-  const diff = useQuery({
-    queryKey: ["diff", from, to],
-    queryFn: () => delivery.diff(from, to),
-  });
+  const diff = useQuery(queries.diff(from, to));
   if (diff.isPending) return <State kind="loading">Comparing…</State>;
   if (diff.error !== null) return <ErrorNotice error={diff.error} />;
   if (diff.data.length === 0)

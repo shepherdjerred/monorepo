@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { DeliveryClientError } from "#shared/client.ts";
+import { deliveryFailure } from "#client/trpc.ts";
 import type { Deployment } from "#shared/contract.ts";
 import { queries } from "#client/queries.ts";
 import { Status } from "#client/components/status.tsx";
@@ -290,8 +290,7 @@ export function RequestError({
   planWaiting: boolean;
   id?: string;
 }) {
-  const conflict =
-    error instanceof DeliveryClientError && error.code === "CONFLICT";
+  const conflict = deliveryFailure(error)?.code === "CONFLICT";
   return (
     <Notice tone="error" role="alert" {...(id === undefined ? {} : { id })}>
       {errorMessage(error)}

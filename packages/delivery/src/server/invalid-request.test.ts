@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { invalidRequestMessage } from "./app.ts";
+import { invalidRequestMessage } from "./request-failure.ts";
 
 test("an invalid request names the failing field paths and rules, never the values", () => {
   const result = z

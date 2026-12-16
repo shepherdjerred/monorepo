@@ -8,6 +8,7 @@ import {
   workerHostSpecification,
 } from "#shared/worker-contract.ts";
 import { renderWithRouter } from "#client/test-router.tsx";
+import { queries } from "#client/queries.ts";
 import {
   FrozenWorkerPool,
   WorkerPoolPanel,
@@ -73,7 +74,7 @@ const accepted = fixtures.recordedDeployment({
 function panel(options: { versions?: typeof VERSIONS; permitted?: boolean }) {
   const client = new QueryClient();
   client.setQueryData(
-    ["workers", fixtures.PROD],
+    queries.workers(fixtures.PROD).queryKey,
     WorkerPoolStateSchema.parse({
       environmentId: fixtures.PROD,
       generation: 12,

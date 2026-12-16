@@ -2,18 +2,14 @@ import { expect, test } from "@playwright/test";
 import { DeploymentDetailSchema } from "#shared/contract.ts";
 import { DeploymentDetailV2Schema } from "#shared/model/contract.ts";
 import { expectNoHorizontalOverflow, openDeployment } from "./helpers.ts";
+import { nextResult, routeProcedure } from "./trpc.ts";
 
 test("controller upgrade shows original cross-owner image and independent chart inputs", async ({
   page,
 }, info) => {
-  const selected = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/v1\/deployments\/[^/]+$/u.test(new URL(response.url()).pathname),
-  );
+  const selected = nextResult(page, "deployment.detail");
   await openDeployment(page, "delivery-control-plane/prod");
-  const response = await selected;
-  const frozen = DeploymentDetailSchema.parse(await response.json());
+  const frozen = DeploymentDetailSchema.parse(await selected);
   expect(frozen.environment.acceptedDeploymentId).toBeNull();
   expect(frozen.deployment.controlPlaneSnapshot).toMatchObject({
     priorSelectionManaged: true,
@@ -53,15 +49,14 @@ test("controller upgrade shows original cross-owner image and independent chart 
 test("archived recovery receipts render without current stack policy or approval controls", async ({
   page,
 }) => {
-  await page.route("**/api/v1/deployments/*", async (route) => {
-    const response = await route.fetch();
-    const detail = DeploymentDetailV2Schema.parse(await response.json());
-    const [intent] = detail.platformRecoveries;
-    if (intent?.planReceipt === undefined || intent.planReceipt === null)
-      throw new Error("Expected a saved recovery plan in the fixture");
-    await route.fulfill({
-      response,
-      json: {
+  await routeProcedure(page, "deployment.detail", () => ({
+    real: true,
+    transform(data) {
+      const detail = DeploymentDetailV2Schema.parse(data);
+      const [intent] = detail.platformRecoveries;
+      if (intent?.planReceipt === undefined || intent.planReceipt === null)
+        throw new Error("Expected a saved recovery plan in the fixture");
+      return {
         ...detail,
         deployment: { ...detail.deployment, recoveryRequired: false },
         platformRecoveries: [
@@ -73,9 +68,9 @@ test("archived recovery receipts render without current stack policy or approval
             planApproval: null,
           },
         ],
-      },
-    });
-  });
+      };
+    },
+  }));
   await openDeployment(page, "gitops/tofu:discord", { status: "failed" });
   const main = page.getByRole("main");
   await expect(main).toContainText("Recovery plan digest");
@@ -92,22 +87,16 @@ test("archived recovery receipts render without current stack policy or approval
 test("each recovery decision sends the exact plan fingerprint, the decision and the trimmed reason", async ({
   page,
 }) => {
-  const selected = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      /\/api\/v1\/deployments\/[^/]+$/u.test(new URL(response.url()).pathname),
-  );
+  const selected = nextResult(page, "deployment.detail");
   await openDeployment(page, "gitops/tofu:discord", { status: "failed" });
-  const response = await selected;
-  const detail = DeploymentDetailSchema.parse(await response.json());
+  const detail = DeploymentDetailSchema.parse(await selected);
   const [intent] = detail.platformRecoveries;
   if (intent?.planFingerprint === undefined || intent.planFingerprint === null)
     throw new Error("A pending recovery plan is seeded for discord");
   const sent: unknown[] = [];
-  await page.route("**/api/v1/platform-recovery/*/approve", async (route) => {
-    const body: unknown = route.request().postDataJSON();
-    sent.push({ path: new URL(route.request().url()).pathname, body });
-    await route.abort("failed");
+  await routeProcedure(page, "platformRecovery.decide", (input) => {
+    sent.push(input);
+    return "abort";
   });
   const main = page.getByRole("main");
   await main
@@ -119,9 +108,10 @@ test("each recovery decision sends the exact plan fingerprint, the decision and 
   await expect.poll(() => sent.length).toBe(1);
   await main.getByRole("button", { name: "Reject recovery plan" }).click();
   await expect.poll(() => sent.length).toBe(2);
+  // The REST route's body, beside the intent it named in its path.
   expect(sent).toEqual(
     (["approved", "rejected"] as const).map((decision) => ({
-      path: `/api/v1/platform-recovery/${encodeURIComponent(intent.id)}/approve`,
+      id: intent.id,
       body: {
         planFingerprint: intent.planFingerprint,
         decision,

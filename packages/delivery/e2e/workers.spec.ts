@@ -8,6 +8,7 @@ import {
   expectNoViolations,
   openDeployment,
 } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 test("live runtime explains a retained worker build beside the accepted digest", async ({
   page,
@@ -32,18 +33,21 @@ test("live runtime names an image neither the accepted release nor a retained wo
 }) => {
   const stray = `docker.io/shepherdjerred/scout-for-lol@sha256:${"9".repeat(64)}`;
   // A per-test UI fixture leaves the shared worker pool unchanged.
-  await page.route("**/api/v1/environments/*/runtime", async (route) => {
-    const response = await route.fetch();
-    const runtime = ArgoRuntimeIntegrationSchema.parse(await response.json());
-    if (runtime.state !== "available")
-      throw new Error("Expected the ArgoCD double to answer");
-    const [check] = runtime.data.imageChecks;
-    if (check === undefined) throw new Error("Expected the worker image check");
-    check.live.push(stray);
-    check.unexpected.push(stray);
-    check.matches = false;
-    await route.fulfill({ response, json: runtime });
-  });
+  await routeProcedure(page, "integration.runtime", () => ({
+    real: true,
+    transform: (served) => {
+      const runtime = ArgoRuntimeIntegrationSchema.parse(served);
+      if (runtime.state !== "available")
+        throw new Error("Expected the ArgoCD double to answer");
+      const [check] = runtime.data.imageChecks;
+      if (check === undefined)
+        throw new Error("Expected the worker image check");
+      check.live.push(stray);
+      check.unexpected.push(stray);
+      check.matches = false;
+      return runtime;
+    },
+  }));
   await page.goto("/environments/scout-for-lol/prod");
   const runtime = page.getByRole("region", { name: "Live runtime" });
   await expect(runtime).toContainText(
@@ -94,25 +98,27 @@ test("a worker row shortens its identities and keeps the whole ones behind its h
  * reads. A per-test UI fixture leaves the shared worker pool unchanged.
  */
 async function withRetainedArtifacts(page: Page) {
-  await page.route("**/api/v1/environments/*/workers", async (route) => {
-    const response = await route.fetch();
-    const pool = WorkerPoolStateSchema.parse(await response.json());
-    const [template] = pool.versions;
-    if (template === undefined) throw new Error("Expected the seeded pool");
-    for (const digit of ["c", "d", "e"]) {
-      const digest = `sha256:${digit.repeat(64)}`;
-      pool.versions.push({
-        ...template,
-        id: `${template.id}-${digit}`,
-        buildId: digit.repeat(40),
-        sourceRevision: digit.repeat(40),
-        digest,
-        image: `docker.io/shepherdjerred/scout-for-lol@${digest}`,
-        replicas: 0,
-      });
-    }
-    await route.fulfill({ response, json: pool });
-  });
+  await routeProcedure(page, "workers.list", () => ({
+    real: true,
+    transform: (served) => {
+      const pool = WorkerPoolStateSchema.parse(served);
+      const [template] = pool.versions;
+      if (template === undefined) throw new Error("Expected the seeded pool");
+      for (const digit of ["c", "d", "e"]) {
+        const digest = `sha256:${digit.repeat(64)}`;
+        pool.versions.push({
+          ...template,
+          id: `${template.id}-${digit}`,
+          buildId: digit.repeat(40),
+          sourceRevision: digit.repeat(40),
+          digest,
+          image: `docker.io/shepherdjerred/scout-for-lol@${digest}`,
+          replicas: 0,
+        });
+      }
+      return pool;
+    },
+  }));
 }
 
 const ARTIFACTS = "Retained artifacts with no desired host";
@@ -209,15 +215,20 @@ test("an open question closes without acting when its build leaves the pool", as
   // A per-test UI fixture leaves the shared worker pool unchanged: the
   // retained build is gone from every read after the first.
   let reads = 0;
-  await page.route("**/api/v1/environments/*/workers", async (route) => {
-    const response = await route.fetch();
-    const pool = WorkerPoolStateSchema.parse(await response.json());
+  await routeProcedure(page, "workers.list", () => {
     reads += 1;
-    if (reads > 1)
-      pool.versions = pool.versions.filter(
-        (version) => version.buildId !== "1".padEnd(40, "0"),
-      );
-    await route.fulfill({ response, json: pool });
+    const read = reads;
+    return {
+      real: true,
+      transform: (served) => {
+        const pool = WorkerPoolStateSchema.parse(served);
+        if (read > 1)
+          pool.versions = pool.versions.filter(
+            (version) => version.buildId !== "1".padEnd(40, "0"),
+          );
+        return pool;
+      },
+    };
   });
   const retirements: string[] = [];
   page.on("request", (sent) => {

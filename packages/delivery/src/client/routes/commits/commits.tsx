@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
+import type { z } from "zod";
 import type {
   CommitEnvironmentGroup,
+  CommitListSchema,
   CommitService,
   CommitStatus,
   CommitSummary,
 } from "#shared/hub/hub-contract.ts";
-import type { hub } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
@@ -193,11 +194,7 @@ function CommitsPage() {
   );
 }
 
-function CommitsContent({
-  data,
-}: {
-  data: Awaited<ReturnType<typeof hub.commits>>;
-}) {
+function CommitsContent({ data }: { data: z.infer<typeof CommitListSchema> }) {
   const search = commitsRoute.useSearch();
   return (
     <>

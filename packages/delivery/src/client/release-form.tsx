@@ -3,12 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Deployment } from "#shared/contract.ts";
-import { DeliveryClientError } from "#shared/client.ts";
 import type { CreateDeploymentV2Request } from "#shared/model/routes-client.ts";
 import type { EnvironmentDetail } from "#shared/hub/hub-contract.ts";
 import type { EnvironmentSelection } from "#shared/model/contract.ts";
 import { rebindChanges } from "#client/model/view.ts";
-import { delivery } from "./api.ts";
+import { release } from "./release-api.ts";
+import { deliveryFailure } from "./trpc.ts";
 import { queries } from "./queries.ts";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
@@ -36,10 +36,7 @@ type Kind = "deploy" | "promote";
 const KindSchema = z.enum(["deploy", "promote"]);
 
 function ComponentDiff({ from, to }: { from: string | null; to: string }) {
-  const diff = useQuery({
-    queryKey: ["diff", from, to],
-    queryFn: () => delivery.diff(from, to),
-  });
+  const diff = useQuery(queries.diff(from, to));
   if (diff.isPending) return <State kind="loading">Loading comparison…</State>;
   if (diff.error !== null) return <ErrorNotice error={diff.error} />;
   return (
@@ -239,13 +236,14 @@ function useReleaseRequest(
   const queryClient = useQueryClient();
   const request = useMutation({
     mutationFn: async (input: CreateDeploymentV2Request) => {
-      await onRequested(await delivery.createDeployment(input));
+      await onRequested(await release.request(input));
     },
     onError: async (error, input) => {
-      if (!(error instanceof DeliveryClientError)) return;
-      if (error.code === "CONFLICT")
+      const failure = deliveryFailure(error);
+      if (failure === null) return;
+      if (failure.code === "CONFLICT")
         await queryClient.invalidateQueries({
-          queryKey: queries.environment(environmentId).queryKey,
+          queryKey: queries.environmentReads(environmentId),
         });
       const refusedId =
         "versionSetRevisionId" in input ? input.versionSetRevisionId : null;
@@ -477,8 +475,7 @@ export function ReleaseForm({
                 value={versionId}
                 invalid={
                   deploying &&
-                  request.error instanceof DeliveryClientError &&
-                  request.error.code === "INVALID"
+                  deliveryFailure(request.error)?.code === "INVALID"
                 }
                 errorId={ids.error}
                 emptyId={ids.empty}
