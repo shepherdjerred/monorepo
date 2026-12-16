@@ -26,7 +26,7 @@ final class WatchRecordingLaunchCoordinator {
 struct RecordVoiceNoteIntent: AppIntent {
     static let title: LocalizedStringResource = "Record Voice Note"
     static let description: IntentDescription =
-        "Open Facet on Apple Watch and start recording a voice note."
+        "Open Facet on your watch and start recording a voice note."
     static let openAppWhenRun: Bool = true
 
     @MainActor
