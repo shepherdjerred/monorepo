@@ -1,4 +1,5 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { createRoute, type AnyRootRoute } from "@tanstack/react-router";
 import {
   ActivityIcon,
   CpuIcon,
@@ -6,6 +7,7 @@ import {
   KeyRoundIcon,
   WaypointsIcon,
 } from "lucide-react";
+import type { ComponentType } from "react";
 import { z } from "zod";
 
 import type {
@@ -14,7 +16,7 @@ import type {
   ModuleSearchResult,
 } from "#client/platform/module.ts";
 
-import { fetchLlmJson } from "./api.ts";
+import { fetchLlmJson, llmTracesSearch } from "./api.ts";
 import {
   ModelAliasSchema,
   TraceArchiveRowSchema,
@@ -22,34 +24,60 @@ import {
   VirtualKeyRecordSchema,
 } from "./schema.ts";
 
-export const LlmOverviewPage = queryComponent(
-  "hub-llm:LlmOverviewPage",
-  async () => {
-    const mod = await import("./overview-page.tsx");
-    return { default: mod.LlmOverviewPage };
-  },
-);
+const LlmOverviewPage = queryComponent("hub-llm:LlmOverviewPage", async () => {
+  const mod = await import("./overview-page.tsx");
+  return { default: mod.LlmOverviewPage };
+});
 
-export const LlmTracesPage = queryComponent(
-  "hub-llm:LlmTracesPage",
-  async () => {
-    const mod = await import("./traces-page.tsx");
-    return { default: mod.LlmTracesPage };
-  },
-);
+const LlmTracesPage = queryComponent("hub-llm:LlmTracesPage", async () => {
+  const mod = await import("./traces-page.tsx");
+  return { default: mod.LlmTracesPage };
+});
 
-export const LlmPoliciesPage = queryComponent(
-  "hub-llm:LlmPoliciesPage",
-  async () => {
-    const mod = await import("./policies-page.tsx");
-    return { default: mod.LlmPoliciesPage };
-  },
-);
+const LlmPoliciesPage = queryComponent("hub-llm:LlmPoliciesPage", async () => {
+  const mod = await import("./policies-page.tsx");
+  return { default: mod.LlmPoliciesPage };
+});
 
-export const LlmSpendPage = queryComponent("hub-llm:LlmSpendPage", async () => {
+const LlmSpendPage = queryComponent("hub-llm:LlmSpendPage", async () => {
   const mod = await import("./spend-page.tsx");
   return { default: mod.LlmSpendPage };
 });
+
+function llmPage(page: ComponentType): () => React.JSX.Element {
+  const PageComponent = page;
+  return function LlmRoutePage() {
+    return <PageComponent />;
+  };
+}
+
+export function createLlmRoutes<TRoot extends AnyRootRoute>(
+  getParentRoute: () => TRoot,
+) {
+  return [
+    createRoute({
+      getParentRoute,
+      path: "/llm",
+      component: llmPage(LlmOverviewPage),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/llm/traces",
+      validateSearch: llmTracesSearch,
+      component: llmPage(LlmTracesPage),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/llm/policies",
+      component: llmPage(LlmPoliciesPage),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/llm/spend",
+      component: llmPage(LlmSpendPage),
+    }),
+  ] as const;
+}
 
 export const llmPaletteSearch: ModuleSearch = async (query, signal) => {
   const trimmed = query.trim();

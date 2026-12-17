@@ -59,13 +59,7 @@ import { BrimPrioritiesPage } from "#modules/brim/priorities.tsx";
 import { BrimRequestPage } from "#modules/brim/request.tsx";
 import { BrimSessionPage, BrimSessionsPage } from "#modules/brim/sessions.tsx";
 import { BrimUsagePage } from "#modules/brim/usage.tsx";
-import { llmTracesSearch } from "#modules/llm/api.ts";
-import {
-  LlmOverviewPage,
-  LlmPoliciesPage,
-  LlmSpendPage,
-  LlmTracesPage,
-} from "#modules/llm/client.tsx";
+import { createLlmRoutes } from "#modules/llm/client.tsx";
 import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 
@@ -416,23 +410,8 @@ const brimPrioritiesRoute = createRoute({
 });
 
 // LLM Console.
-const llmOverviewRoute = createRoute({
-  ...route("/llm"),
-  component: routePage(LlmOverviewPage),
-});
-const llmTracesRoute = createRoute({
-  ...route("/llm/traces"),
-  validateSearch: llmTracesSearch,
-  component: routePage(LlmTracesPage),
-});
-const llmPoliciesRoute = createRoute({
-  ...route("/llm/policies"),
-  component: routePage(LlmPoliciesPage),
-});
-const llmSpendRoute = createRoute({
-  ...route("/llm/spend"),
-  component: routePage(LlmSpendPage),
-});
+// LLM Gateway console: unified overview, traces, policies, and spend.
+const llmRoutes = createLlmRoutes(() => rootRoute);
 
 // Security: pages from `@shepherdjerred/security`.
 const securityRoutes = createSecurityRoutes(() => rootRoute);
@@ -512,10 +491,7 @@ export const routeTree = rootRoute.addChildren([
   brimSessionRoute,
   brimRequestRoute,
   brimPrioritiesRoute,
-  llmOverviewRoute,
-  llmTracesRoute,
-  llmPoliciesRoute,
-  llmSpendRoute,
+  ...llmRoutes,
   ...securityRoutes,
   experimentsRoute,
   newExperimentRoute,
