@@ -165,6 +165,38 @@ imported it — so a small frontend would fail on a large backend's tangle, whic
 it neither caused nor can fix. Each cruise is therefore scoped to its own source
 root. A package's dependencies are checked by their own packages' gates.
 
+## Size limits ratchet below the hard caps
+
+Boundaries keep modules apart; size limits keep each module readable. The shared
+oxlint preset fails at hard caps (cyclomatic complexity 20, nesting depth 4, 500
+counted lines per file, 400 per function), and those caps stay errors. A second
+pass, `bun run cap-ratchet` (`scripts/tools/cap-ratchet.ts`), applies tighter
+targets: complexity 15, nesting depth 3, 400 lines per file and 200 per
+function, counted the way oxlint counts them. Test files keep the preset's own
+test caps and are not measured.
+
+Lowering the hard caps directly would mean fixing thousands of offenders first,
+so the tighter targets hold through a committed baseline,
+`.cap-baseline.json`. Every offender is recorded with its measured value: a
+function as `<file>#<function>`, a long or deeply nested file as `<file>`. New
+code must meet the targets, and an offender already on the list may not grow.
+
+An entry that improves or disappears also fails the check, until
+`bun run cap-ratchet --update` writes the smaller numbers. That keeps the
+baseline exact, so slack freed in one place cannot be used up quietly later.
+`--update` refuses to write if anything got worse. It judges each file and rule
+on its values with function names ignored, so a rename or a refactor that
+creates no new or larger offender goes through. Moving an oversized function to
+another file, or any other deliberate increase, needs
+`--update --allow-increase`, and the increase shows up in the baseline diff for
+review.
+
+Tightening a target is one change: edit `CAP_TARGETS`, regenerate the baseline
+with `--update --allow-increase`, and review the result.
+
+The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, so
+that later ratchets with the same `rule -> key -> value` shape share it.
+
 ## Related
 
 - [Why the CI pipeline has so many steps](/explanation/ci-pipeline-shape/)

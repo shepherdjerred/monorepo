@@ -32,6 +32,7 @@ export const VERIFY_TASKS = [
   "gitleaks",
   "jscpd",
   "quality-ratchet",
+  "cap-ratchet",
   "compliance-check",
   "lockfile-check",
   "check-image-install-projection",

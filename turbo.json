@@ -561,6 +561,20 @@
         "!**/target/**"
       ]
     },
+    "//#cap-ratchet": {
+      "inputs": [
+        ".cap-baseline.json",
+        "scripts/tools/cap-ratchet.ts",
+        "scripts/tools/value-ratchet.ts",
+        "scripts/lib/run.ts",
+        "packages/**/*.{ts,tsx,mts,cts}",
+        "scripts/**/*.{ts,tsx,mts,cts}",
+        "ci/**/*.{ts,tsx,mts,cts}",
+        "vitest.config.ts",
+        "!**/node_modules/**",
+        "!**/generated/**"
+      ]
+    },
     "//#compliance-check": {
       "inputs": [
         "package.json",
