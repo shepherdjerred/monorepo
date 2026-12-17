@@ -540,9 +540,10 @@ and the same for the `validatingadmissionpolicy`
 
 #### Canary the RAM workspace routing before routing work to it
 
-Merging the change that adds the `woodpecker-ram-workspace-enabled` flag is the
-rollout: its production override is on, so lanes route as soon as it syncs.
-Run this canary before that change merges, never after. An operator
+`woodpecker-ram-workspace-enabled` ships off in production. Run this canary
+after the RAM workspace changes sync and before turning the flag on: the pool
+pod Running with `zfspv-pool-ram` ONLINE, the RAM golden seeded, and the
+`woodpecker-woodpecker-agent-pr-ram` and `-main-ram` agents Ready and connected. An operator
 creates canary claims and reads back what the routing policy made of them. The
 policy matches only `woodpecker-ci`, so the canary lives there under the
 `ci.sjer.red/workspace-route-canary` label. The production binding skips that

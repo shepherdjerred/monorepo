@@ -15,6 +15,7 @@ import type {
 } from "#src/pipeline/model.ts";
 import { GOLDEN_MARKER } from "#src/checkout/golden.ts";
 import { WORKSPACE_SEEDS } from "#src/pipeline/performance.ts";
+import { onRamWorkspace } from "#src/pipeline/routing.ts";
 import { ramScratchProfile } from "./ram-scratch.ts";
 
 /**
@@ -199,6 +200,24 @@ export function wrapCommands(step: CiStep): string[] {
   ];
 }
 
+/** Explains a RAM workspace step that ran out of space; in the checkout. */
+export const RAM_WORKSPACE_ENOSPC_SCRIPT = "ci/scripts/ram-workspace-enospc.sh";
+
+/**
+ * The first command of every container in a workflow routed to a RAM
+ * workspace agent.
+ *
+ * Woodpecker runs a container's commands as one `sh -e` script from the
+ * checkout, so this EXIT trap sees the status the container exits with, after
+ * the step's own timeout and retries. On failure it lets the script say when
+ * the RAM workspace was out of space, then exits with the original status.
+ * The explanation never decides that status: `set +e` keeps `sh -e` from
+ * exiting with the script's own status inside the trap, and the explicit
+ * `exit` restores the step's. A checkout older than the script has nothing to
+ * run, and the step fails as it would have.
+ */
+export const RAM_WORKSPACE_ENOSPC_TRAP = `trap 'ci_step_status=$?; set +e; if [ "$ci_step_status" -ne 0 ] && [ -f ${RAM_WORKSPACE_ENOSPC_SCRIPT} ]; then sh ${RAM_WORKSPACE_ENOSPC_SCRIPT} "$ci_step_status"; fi; exit "$ci_step_status"' EXIT`;
+
 /** Single-quote a string for POSIX sh, escaping embedded single quotes. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
@@ -285,6 +304,7 @@ function emitCommand(
   command: CiCommandStep,
   backend: CiStep["backend"],
   identity: PipelineIdentity,
+  ramWorkspace: boolean,
 ): Record<string, unknown> {
   const step: CiStep = {
     ...command,
@@ -294,7 +314,10 @@ function emitCommand(
   return {
     name: step.key,
     image: step.image,
-    commands: wrapCommands(step),
+    commands: [
+      ...(ramWorkspace ? [RAM_WORKSPACE_ENOSPC_TRAP] : []),
+      ...wrapCommands(step),
+    ],
     ...(step.runAfterFailure === true
       ? { when: [{ status: ["success", "failure"] }] }
       : {}),
@@ -426,7 +449,7 @@ export function emitWorkflow(step: CiStep, identity: PipelineIdentity): string {
       ? { workspace: { base: "/woodpecker", path: "." } }
       : {}),
     steps: commands.map((command) =>
-      emitCommand(command, step.backend, identity),
+      emitCommand(command, step.backend, identity, onRamWorkspace(step)),
     ),
     ...(step.services === undefined || step.services.length === 0
       ? {}
