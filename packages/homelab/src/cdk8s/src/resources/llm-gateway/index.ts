@@ -65,6 +65,10 @@ export function createLlmGatewayDeployment(
       },
       deployment: {
         automountServiceAccountToken: false,
+        securityContext: {
+          fsGroup: 1000,
+          ensureNonRoot: true,
+        },
       },
       containers: () => {
         const gatewayItem = onePasswordSecret(
@@ -87,7 +91,7 @@ export function createLlmGatewayDeployment(
               "ca.pem": { path: "ca.pem" },
               "ca-key.pem": { path: "ca-key.pem" },
             },
-            defaultMode: 0o400,
+            defaultMode: 0o440,
           },
         );
 

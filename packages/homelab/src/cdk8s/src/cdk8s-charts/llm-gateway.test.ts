@@ -47,6 +47,18 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
       replicas: 2,
       template: {
         spec: {
+          securityContext: {
+            fsGroup: 1000,
+            runAsNonRoot: true,
+          },
+          volumes: expect.arrayContaining([
+            expect.objectContaining({
+              name: "llm-gateway-ca",
+              secret: expect.objectContaining({
+                defaultMode: 0o440,
+              }),
+            }),
+          ]),
           containers: [
             {
               ports: [
