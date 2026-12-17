@@ -17,6 +17,9 @@ export const GIT_BACKUP_STALE_EXPR =
 export const GIT_BACKUP_REPO_FAILED_EXPR =
   "max by (owner, repository) (git_backup_repo_success) == 0";
 
+export const STORM_REDDIT_OUTREACH_HOLD_EXPR =
+  "max by (hold) (storm_reddit_outreach_account_hold) == 1";
+
 export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
@@ -90,6 +93,29 @@ export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             GIT_BACKUP_REPO_FAILED_EXPR,
+          ),
+          for: "30m",
+          labels: {
+            severity: "warning",
+          },
+        },
+      ],
+    },
+    {
+      name: "storm-promotion",
+      rules: [
+        {
+          alert: "StormRedditOutreachAccountHold",
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "The Storm Reddit promotion account is held ({{ $labels.hold }})",
+            ),
+            description: escapePrometheusTemplate(
+              "The shared u/the_storm_mc Reddit promotion account has been held on {{ $labels.hold }} for over 30 minutes, pausing 5-minute outreach sweeps and standalone Reddit posts. Check Hub /promotion for the triggering source, signal, and URL, restore the signed-in PinchTab session if needed, and run restoreStormRedditAccount on monorepo-workflows in prod.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            STORM_REDDIT_OUTREACH_HOLD_EXPR,
           ),
           for: "30m",
           labels: {
