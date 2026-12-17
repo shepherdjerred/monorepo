@@ -27,7 +27,7 @@ tofu/
 ├── github/              # Repository settings and branch rulesets
 ├── openai/              # OpenAI projects, users, roles, alerts, and service accounts
 ├── anthropic/           # Anthropic workspaces, members, and imported API-key metadata
-├── anthropic-federation/ # Anthropic workload identity federation (reviewed-plan in Delivery)
+├── anthropic-federation/ # Anthropic workload identity federation (staged for Delivery reviewed-plan)
 ├── google/              # Per-workload Gemini API projects and budgets (operator-applied)
 ├── seaweedfs/           # SeaweedFS S3 bucket management (AWS provider, custom endpoint)
 └── tailscale/           # Tailnet ACL policy (deny-by-default access control)
@@ -488,8 +488,10 @@ workload's organization, rule, service account, and workspace IDs into a
 dedicated 1Password item named by its `onepassword_item_title`, which CDK8s
 syncs into the workload's namespace, so an apply needs no follow-up commit.
 
-Delivery runs `anthropic-federation` in `reviewed-plan` mode: only `tofu-plan`
-and `tofu-apply` Jobs for this stack use the dedicated RBAC-less
+`anthropic-federation` is staged for Delivery `reviewed-plan` mode (kept at
+`operator-only` in `platform-policy.json` during Phase 1 until the ServiceAccount,
+1Password fields, and Claude Console admin federation rule are bootstrapped):
+only `tofu-plan` and `tofu-apply` Jobs for this stack use the dedicated RBAC-less
 `delivery-anthropic-federation-admin` ServiceAccount in `delivery-platform-jobs`
 and mount its projected Anthropic-audience JWT (`600s` TTL) at
 `/var/run/secrets/anthropic-federation-admin/token`. At runtime,

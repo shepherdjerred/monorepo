@@ -79,10 +79,13 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       },
     ],
   },
-  // Reviewed-plan in Delivery. The Job mounts a short-lived projected JWT from
-  // `delivery-anthropic-federation-admin`, exchanges it via RFC 7523 for an
+  // Staged for Delivery `reviewed-plan` (Phase 1 keeps `operator-only` in
+  // `platform-policy.json` until the ServiceAccount, 1Password fields, and
+  // Claude Console admin federation rule are live). When enabled, Delivery
+  // Jobs mount a short-lived projected JWT from
+  // `delivery-anthropic-federation-admin`, exchange it via RFC 7523 for an
   // in-memory `org:admin` `ANTHROPIC_AUTH_TOKEN` passed only to the `tofu`
-  // child process, and writes per-workload items with a dedicated machine
+  // child process, and write per-workload items with a dedicated machine
   // `OP_SERVICE_ACCOUNT_TOKEN`. Workspaces still take `ANTHROPIC_ADMIN_API_KEY`.
   "anthropic-federation": {
     externalFiles: [],

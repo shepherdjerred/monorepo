@@ -7,6 +7,7 @@ import {
   V1Volume,
 } from "@kubernetes/client-node";
 import { describe, expect, it } from "vitest";
+import { TOFU_STACK_POLICIES } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { model } from "#lib/k8s-model.ts";
 import {
   assertMatchingDeliveryJob,
@@ -350,14 +351,14 @@ it("mounts the namespace-only readonly API token solely in fixed recovery recipe
 });
 
 it("mounts the anthropic-federation admin projected token solely in anthropic-federation tofu plan/apply Jobs", () => {
-  for (const recipe of ["tofu-plan", "tofu-apply"] as const) {
-    const job = deliveryJobManifest({
+  expect(() =>
+    deliveryJobManifest({
       ...request,
-      recipe,
-      stageKey: recipe,
+      recipe: "tofu-plan",
+      stageKey: "tofu-plan",
       input: {
         model: {
-          kind: recipe === "tofu-plan" ? "plan" : "apply",
+          kind: "plan",
           stack: "anthropic-federation",
           sourceRevision: request.sourceRevision,
         },
@@ -366,86 +367,115 @@ it("mounts the anthropic-federation admin projected token solely in anthropic-fe
           digest: `sha256:${"1".repeat(64)}`,
         },
       },
+    }),
+  ).toThrow("no Delivery provider grant");
+  const originalPolicy = TOFU_STACK_POLICIES["anthropic-federation"];
+  TOFU_STACK_POLICIES["anthropic-federation"] = {
+    mode: "reviewed-plan",
+    prerequisites: [],
+  };
+  try {
+    for (const recipe of ["tofu-plan", "tofu-apply"] as const) {
+      const job = deliveryJobManifest({
+        ...request,
+        recipe,
+        stageKey: recipe,
+        input: {
+          model: {
+            kind: recipe === "tofu-plan" ? "plan" : "apply",
+            stack: "anthropic-federation",
+            sourceRevision: request.sourceRevision,
+          },
+          archive: {
+            uri: "s3://delivery-artifacts/tofu/anthropic-federation/abc.tar",
+            digest: `sha256:${"1".repeat(64)}`,
+          },
+        },
+      });
+      const spec = job.spec!.template.spec!;
+      expect(spec.serviceAccountName).toBe(
+        "delivery-anthropic-federation-admin",
+      );
+      expect(spec.automountServiceAccountToken).toBe(false);
+      expect(
+        spec.volumes?.find(
+          (volume) => volume.name === "anthropic-federation-admin",
+        ),
+      ).toEqual({
+        name: "anthropic-federation-admin",
+        projected: {
+          sources: [
+            {
+              serviceAccountToken: {
+                audience: "https://api.anthropic.com",
+                expirationSeconds: 600,
+                path: "token",
+              },
+            },
+          ],
+        },
+      });
+      expect(
+        spec.containers[0]?.volumeMounts?.find(
+          (mount) => mount.name === "anthropic-federation-admin",
+        ),
+      ).toEqual({
+        name: "anthropic-federation-admin",
+        mountPath: "/var/run/secrets/anthropic-federation-admin",
+        readOnly: true,
+      });
+      const observed = structuredClone(job);
+      observed.spec!.template.spec!.serviceAccount =
+        "delivery-anthropic-federation-admin";
+      const projectedVolume = observed.spec!.template.spec!.volumes!.find(
+        (volume) => volume.name === "anthropic-federation-admin",
+      )!;
+      projectedVolume.projected!.defaultMode = 420;
+      expect(() => assertMatchingDeliveryJob(observed, job)).not.toThrow();
+      projectedVolume.projected!.sources![0]!.serviceAccountToken!.audience =
+        "https://evil.example";
+      expect(() => assertMatchingDeliveryJob(observed, job)).toThrow(
+        "frozen request",
+      );
+    }
+    const otherStack = deliveryJobManifest({
+      ...request,
+      recipe: "tofu-plan",
+      input: { stack: "anthropic" },
     });
-    const spec = job.spec!.template.spec!;
-    expect(spec.serviceAccountName).toBe("delivery-anthropic-federation-admin");
-    expect(spec.automountServiceAccountToken).toBe(false);
+    expect(otherStack.spec!.template.spec!.serviceAccountName).toBe(
+      "delivery-stage",
+    );
     expect(
-      spec.volumes?.find(
+      otherStack.spec!.template.spec!.volumes!.some(
         (volume) => volume.name === "anthropic-federation-admin",
       ),
-    ).toEqual({
-      name: "anthropic-federation-admin",
-      projected: {
-        sources: [
-          {
-            serviceAccountToken: {
-              audience: "https://api.anthropic.com",
-              expirationSeconds: 600,
-              path: "token",
-            },
-          },
-        ],
+    ).toBe(false);
+    const recoveryForFederation = deliveryJobManifest({
+      ...request,
+      recipe: "platform-recovery",
+      stageKey: "platform-recovery-inspect-1",
+      input: {
+        intentId: request.deploymentId,
+        action: "inspect",
+        attempt: 1,
+        expectedEnvironmentGeneration: 1,
+        snapshotFingerprint: "c".repeat(64),
+        target: "tofu",
+        stack: "anthropic-federation",
       },
     });
-    expect(
-      spec.containers[0]?.volumeMounts?.find(
-        (mount) => mount.name === "anthropic-federation-admin",
-      ),
-    ).toEqual({
-      name: "anthropic-federation-admin",
-      mountPath: "/var/run/secrets/anthropic-federation-admin",
-      readOnly: true,
-    });
-    const observed = structuredClone(job);
-    observed.spec!.template.spec!.serviceAccount =
-      "delivery-anthropic-federation-admin";
-    const projectedVolume = observed.spec!.template.spec!.volumes!.find(
-      (volume) => volume.name === "anthropic-federation-admin",
-    )!;
-    projectedVolume.projected!.defaultMode = 420;
-    expect(() => assertMatchingDeliveryJob(observed, job)).not.toThrow();
-    projectedVolume.projected!.sources![0]!.serviceAccountToken!.audience =
-      "https://evil.example";
-    expect(() => assertMatchingDeliveryJob(observed, job)).toThrow(
-      "frozen request",
+    expect(recoveryForFederation.spec!.template.spec!.serviceAccountName).toBe(
+      "delivery-recovery-inspector",
     );
+    expect(
+      recoveryForFederation.spec!.template.spec!.volumes!.some(
+        (volume) => volume.name === "anthropic-federation-admin",
+      ),
+    ).toBe(false);
+  } finally {
+    TOFU_STACK_POLICIES["anthropic-federation"] = originalPolicy;
   }
-  const otherStack = deliveryJobManifest({
-    ...request,
-    recipe: "tofu-plan",
-    input: { stack: "anthropic" },
-  });
-  expect(otherStack.spec!.template.spec!.serviceAccountName).toBe(
-    "delivery-stage",
-  );
-  expect(
-    otherStack.spec!.template.spec!.volumes!.some(
-      (volume) => volume.name === "anthropic-federation-admin",
-    ),
-  ).toBe(false);
-  const recoveryForFederation = deliveryJobManifest({
-    ...request,
-    recipe: "platform-recovery",
-    stageKey: "platform-recovery-inspect-1",
-    input: {
-      intentId: request.deploymentId,
-      action: "inspect",
-      attempt: 1,
-      expectedEnvironmentGeneration: 1,
-      snapshotFingerprint: "c".repeat(64),
-      target: "tofu",
-      stack: "anthropic-federation",
-    },
-  });
-  expect(recoveryForFederation.spec!.template.spec!.serviceAccountName).toBe(
-    "delivery-recovery-inspector",
-  );
-  expect(
-    recoveryForFederation.spec!.template.spec!.volumes!.some(
-      (volume) => volume.name === "anthropic-federation-admin",
-    ),
-  ).toBe(false);
 });
 describe("bounded revision-pinned Delivery Jobs", () => {
   it("isolates readonly worker recipes from platform provider credentials and namespaces", () => {

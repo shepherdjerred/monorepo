@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { TOFU_STACK_POLICIES } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { stat } from "node:fs/promises";
 import {
   withDeliveryTofuStack,
@@ -156,7 +157,12 @@ test("an archived platform stack takes its desired state from the frozen configu
     }),
   ).rejects.toThrow("has no platform desired state");
 });
-test("anthropic-federation exchanges the projected JWT into an in-memory ANTHROPIC_AUTH_TOKEN only for the tofu child", async () => {
+test("anthropic-federation stays refused while operator-only and exchanges the projected JWT into an in-memory ANTHROPIC_AUTH_TOKEN once reviewed-plan is enabled", async () => {
+  await expect(
+    withDeliveryTofuStack("anthropic-federation", effect, async () => {
+      throw new Error("should not run while operator-only");
+    }),
+  ).rejects.toThrow("no Delivery execution capability");
   for (const key of [
     "SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID",
     "SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY",
@@ -169,27 +175,36 @@ test("anthropic-federation exchanges the projected JWT into an in-memory ANTHROP
   ])
     vi.stubEnv(key, `fixture-${key}`);
   const seenEnvs: Record<string, string>[] = [];
-  await withDeliveryTofuStack(
-    "anthropic-federation",
-    effect,
-    async (_command, environment) => {
-      seenEnvs.push(environment);
-      return { stdout: "", exitCode: 0 };
-    },
-    {
-      anthropicFederationAuth: {
-        readIdentityToken: async () => "projected-admin-jwt",
-        fetch: async () =>
-          Response.json(
-            {
-              access_token: "minted-org-admin-token",
-              expires_in: 600,
-            },
-            { status: 200 },
-          ),
+  const originalPolicy = TOFU_STACK_POLICIES["anthropic-federation"];
+  TOFU_STACK_POLICIES["anthropic-federation"] = {
+    mode: "reviewed-plan",
+    prerequisites: [],
+  };
+  try {
+    await withDeliveryTofuStack(
+      "anthropic-federation",
+      effect,
+      async (_command, environment) => {
+        seenEnvs.push(environment);
+        return { stdout: "", exitCode: 0 };
       },
-    },
-  );
+      {
+        anthropicFederationAuth: {
+          readIdentityToken: async () => "projected-admin-jwt",
+          fetch: async () =>
+            Response.json(
+              {
+                access_token: "minted-org-admin-token",
+                expires_in: 600,
+              },
+              { status: 200 },
+            ),
+        },
+      },
+    );
+  } finally {
+    TOFU_STACK_POLICIES["anthropic-federation"] = originalPolicy;
+  }
   expect(seenEnvs).toHaveLength(1);
   expect(seenEnvs[0]?.["ANTHROPIC_AUTH_TOKEN"]).toBe("minted-org-admin-token");
   expect(seenEnvs[0]?.["OP_SERVICE_ACCOUNT_TOKEN"]).toBe(

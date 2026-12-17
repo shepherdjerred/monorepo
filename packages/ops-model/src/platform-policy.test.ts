@@ -99,13 +99,7 @@ test("platform modes and dependency order preserve existing release controls", (
       .filter(([, policy]) => policy.mode === "reviewed-plan")
       .map(([stack]) => stack)
       .sort(),
-  ).toEqual([
-    "anthropic",
-    "anthropic-federation",
-    "cloudflare-tokens",
-    "discord",
-    "openai",
-  ]);
+  ).toEqual(["anthropic", "cloudflare-tokens", "discord", "openai"]);
   expect(PLATFORM_POLICY.rootPrerequisites).toEqual([
     "tofu:seaweedfs",
     "tofu:tailscale",

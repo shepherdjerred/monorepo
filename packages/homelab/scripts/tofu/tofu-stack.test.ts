@@ -1075,13 +1075,13 @@ describe("service-account plan credentials (AI-892)", () => {
     "cloudflare",
     "openai",
     "anthropic",
-    "anthropic-federation",
     "discord",
     "cloudflare-tokens",
     "dockerhub",
   ];
 
   const OPERATOR_ONLY_STACKS: readonly TofuStack[] = [
+    "anthropic-federation",
     "argocd",
     "asuswrt",
     "backblaze",
