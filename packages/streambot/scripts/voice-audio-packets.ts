@@ -22,7 +22,7 @@ export async function rawFileToDiscordOpusPackets(
       "24000",
       "pipe:1",
     ],
-    { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [pcmBuffer, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).arrayBuffer(),

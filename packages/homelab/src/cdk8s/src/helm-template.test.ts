@@ -260,14 +260,17 @@ describe("immutable root chart selection", () => {
         path.join(directory, "Chart.yaml"),
         `apiVersion: v2\nname: apps\nversion: ${version}\n`,
       );
-      const result = Bun.spawnSync([
-        "helm",
-        "template",
-        "apps",
-        directory,
-        "--set-string",
-        "targetRevision=2.0.0-99",
-      ]);
+      const result = Bun.spawnSync(
+        [
+          "helm",
+          "template",
+          "apps",
+          directory,
+          "--set-string",
+          "targetRevision=2.0.0-99",
+        ],
+        { windowsHide: true },
+      );
       expect(result.stderr.toString()).toBe("");
       expect(result.exitCode).toBe(0);
       return z
@@ -368,6 +371,7 @@ async function helmTemplateChart(chartName: string): Promise<{
       {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [stdout, stderr, exitCode] = await Promise.all([

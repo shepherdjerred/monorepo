@@ -13,7 +13,7 @@ test("LiveMap migration verifies stopped renders and resumes interruptions", asy
       "-p",
       "test_livemap.py",
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [code, stdout, stderr] = await Promise.all([
     result.exited,

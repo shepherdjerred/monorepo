@@ -62,6 +62,7 @@ export async function spawnManagedProcessGroup(
     env: { ...options.env },
     stdio: "inherit",
     detached: process.platform !== "win32",
+    windowsHide: true,
   });
   const pid = child.pid;
   const forwardSigint = (): void => {
@@ -157,6 +158,7 @@ async function verifyPreinstalledNode(
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -181,6 +183,7 @@ export async function resolveVerifiedNode(
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(

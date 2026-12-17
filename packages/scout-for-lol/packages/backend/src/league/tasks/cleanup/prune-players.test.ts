@@ -171,7 +171,7 @@ describe("pruneOrphanedPlayers", () => {
   afterEach(async () => {
     // Clean up
     await prisma.$disconnect();
-    await Bun.spawn(["rm", "-rf", testDir]).exited;
+    await Bun.spawn(["rm", "-rf", testDir], { windowsHide: true }).exited;
   });
 
   it("should prune players with no subscriptions and no active competitions", async () => {

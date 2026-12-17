@@ -20,6 +20,7 @@ const child = Bun.spawn([process.execPath, "src/index.ts"], {
   },
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 
 try {

@@ -20,6 +20,7 @@ async function executeLogin(
     stdin: new Blob([password]),
     stdout: "inherit",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stderr, exitCode] = await Promise.all([
     teeOutputTail(login.stderr, (chunk) => Bun.stderr.write(chunk)),

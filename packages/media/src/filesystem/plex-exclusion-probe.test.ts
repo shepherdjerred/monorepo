@@ -130,7 +130,7 @@ test("process death after the first probe recovers from the local durable journa
       fileURLToPath(new URL("fixtures/exclusion-crash.ts", import.meta.url)),
       input,
     ],
-    { stdout: "ignore", stderr: "pipe" },
+    { stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const code = await child.exited;
   expect(code).not.toBe(0);

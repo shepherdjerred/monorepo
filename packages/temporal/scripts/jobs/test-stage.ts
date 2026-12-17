@@ -62,6 +62,7 @@ export async function runTestStage(
             ([key]) => key !== "OP_SERVICE_ACCOUNT_TOKEN",
           ),
         ),
+        windowsHide: true,
       });
       return await child.exited;
     });

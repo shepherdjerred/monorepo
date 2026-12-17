@@ -27,6 +27,7 @@ async function readConfiguration(reference: string) {
     stdout: "pipe",
     stderr: "ignore",
     timeout: 30_000,
+    windowsHide: true,
   });
   const value = await new Response(child.stdout).text();
   if ((await child.exited) !== 0 || value.length > 1_000_000)

@@ -120,6 +120,7 @@ function runKubectl(args: readonly string[]): string {
   const proc = Bun.spawnSync(["kubectl", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stdout = new TextDecoder().decode(proc.stdout);
   if (proc.exitCode !== 0) {

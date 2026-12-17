@@ -88,6 +88,7 @@ export async function applyPatch(patch: string, cwd: string): Promise<void> {
       stdin: Bun.file(patch),
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await child.exited) !== 0) throw new Error(`Patch failed: ${patch}`);

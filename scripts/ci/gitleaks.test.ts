@@ -9,6 +9,7 @@ function git(repository: string, ...args: string[]): void {
   const result = spawnSync("git", args, {
     cwd: repository,
     stdio: "ignore",
+    windowsHide: true,
   });
   expect(result.status).toBe(0);
 }

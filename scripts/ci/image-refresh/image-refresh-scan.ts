@@ -55,6 +55,7 @@ async function runTrivy(args: readonly string[]): Promise<string> {
   const process = Bun.spawn(["trivy", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, status] = await Promise.all([
     new Response(process.stdout).text(),

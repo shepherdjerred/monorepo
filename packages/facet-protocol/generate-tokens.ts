@@ -701,6 +701,7 @@ export async function runTool(
     cwd,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

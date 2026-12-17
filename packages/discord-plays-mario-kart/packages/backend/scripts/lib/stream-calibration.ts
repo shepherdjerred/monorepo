@@ -214,6 +214,7 @@ function decode(args: readonly string[], maxBuffer: number): Uint8Array {
   const result = spawnSync("ffmpeg", args, {
     encoding: "buffer",
     maxBuffer,
+    windowsHide: true,
   });
   if (result.status !== 0) {
     throw new Error(

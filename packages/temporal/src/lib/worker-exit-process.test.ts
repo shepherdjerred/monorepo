@@ -12,7 +12,12 @@ it("forces a process with a leaked handle out once its drain completes, never be
         new URL("fixtures/worker-exit-process.ts", import.meta.url),
       ),
     ],
-    { env: { PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" },
+    {
+      env: { PATH: "/usr/bin:/bin" },
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
   );
   try {
     const stdout = collectOutput(child.stdout);

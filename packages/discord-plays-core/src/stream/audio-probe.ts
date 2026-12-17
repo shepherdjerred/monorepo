@@ -16,7 +16,7 @@ export function probeOpusPacketCount(nutPath: string): number {
       "csv=p=0",
       nutPath,
     ],
-    { encoding: "utf8" },
+    { encoding: "utf8", windowsHide: true },
   );
   const line = probe.stdout.trim();
   if (!line.includes("opus")) return 0;
@@ -49,6 +49,7 @@ export function decodeNutAudioPcm(
     {
       encoding: "buffer",
       maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024,
+      windowsHide: true,
     },
   );
   return Buffer.from(dec.stdout);

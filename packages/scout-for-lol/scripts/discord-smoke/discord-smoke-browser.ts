@@ -35,6 +35,7 @@ async function runPinchTab(args: readonly string[]): Promise<string> {
   const child = Bun.spawn(["pinchtab", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return readPipedProcess(child, "PinchTab command failed");
 }

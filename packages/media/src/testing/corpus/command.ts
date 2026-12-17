@@ -12,6 +12,7 @@ export async function runCorpusCommand(
         cwd: packageRoot,
         stdio: ["ignore", "pipe", "pipe"],
         signal: AbortSignal.timeout(3000),
+        windowsHide: true,
       });
       let stdout = "",
         stderr = "";

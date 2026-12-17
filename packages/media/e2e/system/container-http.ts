@@ -35,6 +35,7 @@ export function containerHttp(name: string): FetchTransport {
       stdin: body,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const abort = () => {
       child.kill("SIGTERM");

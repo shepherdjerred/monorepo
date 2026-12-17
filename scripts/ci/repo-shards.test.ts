@@ -23,7 +23,7 @@ function trackedFiles(pathspecs: readonly string[] = []): string[] {
       "-z",
       ...(pathspecs.length > 0 ? ["--", ...pathspecs] : []),
     ],
-    { cwd: path.join(import.meta.dir, "..", "..") },
+    { cwd: path.join(import.meta.dir, "..", ".."), windowsHide: true },
   );
   expect(lsFiles.exitCode).toBe(0);
   return lsFiles.stdout
@@ -152,6 +152,7 @@ async function runFixtureTasks(
       env: fingerprinted
         ? await rootCheckEnvironment(environment, fixture)
         : environment,
+      windowsHide: true,
     },
   );
 }
@@ -189,7 +190,10 @@ async function withRootCheckFixture(
 ) {
   const fixture = await mkdtemp(path.join(tmpdir(), "root-check-inputs-"));
   const git = (...args: string[]) => {
-    const result = Bun.spawnSync(["git", ...args], { cwd: fixture });
+    const result = Bun.spawnSync(["git", ...args], {
+      cwd: fixture,
+      windowsHide: true,
+    });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
   };
   try {

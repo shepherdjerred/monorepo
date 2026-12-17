@@ -74,6 +74,7 @@ function main(): void {
   const result = spawnSync("git", cmd, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
   });
   if (result.status !== 0) {
     console.error(

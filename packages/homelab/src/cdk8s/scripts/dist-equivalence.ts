@@ -35,6 +35,7 @@ async function run(
     cwd,
     stdout: capture ? "pipe" : "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([
     capture ? new Response(child.stdout).text() : Promise.resolve(""),

@@ -113,6 +113,7 @@ function boundedParserChild(source: string): Promise<string> {
       {
         env: {},
         stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
       },
     );
     let output = "",

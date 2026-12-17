@@ -24,6 +24,6 @@ const proc = Bun.spawn(
     "scripts",
     ...extraArgs,
   ],
-  { cwd: ciDir, stdout: "inherit", stderr: "inherit" },
+  { cwd: ciDir, stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 process.exitCode = await proc.exited;

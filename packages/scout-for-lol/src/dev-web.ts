@@ -23,6 +23,7 @@ function spawn(command: readonly string[], cwd: string): Process {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
 }
 

@@ -33,6 +33,7 @@ async function runKubectl(args: readonly string[]): Promise<string> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(process.stdout).text(),

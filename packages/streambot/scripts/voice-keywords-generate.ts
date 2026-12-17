@@ -89,7 +89,7 @@ const child = Bun.spawn(
     bpeModel,
     JSON.stringify(texts),
   ],
-  { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
+  { stdin: "pipe", stdout: "pipe", stderr: "pipe", windowsHide: true },
 );
 await child.stdin.write(encodeProgram);
 await child.stdin.end();

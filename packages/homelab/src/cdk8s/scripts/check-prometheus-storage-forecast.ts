@@ -163,6 +163,7 @@ try {
   const child = Bun.spawn(["promtool", "test", "rules", filename], {
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0)
     throw new Error("Prometheus storage forecast regression failed");

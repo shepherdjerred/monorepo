@@ -69,6 +69,7 @@ export async function main(
     stdout: "inherit",
     stderr: "inherit",
     env,
+    windowsHide: true,
   });
   const forwardInterrupt = (): void => {
     turbo.kill("SIGINT");
@@ -93,6 +94,7 @@ export async function main(
       stdout: "inherit",
       stderr: "inherit",
       env,
+      windowsHide: true,
     },
   );
   const nsExit = await ns.exited;

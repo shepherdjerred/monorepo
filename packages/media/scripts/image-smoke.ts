@@ -17,6 +17,7 @@ function runSmokeCommand(
     env: { ...Bun.env, ...environment },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -134,6 +135,7 @@ const server = Bun.spawn(["bun", "src/server/index.ts"], {
   },
   stdout: "pipe",
   stderr: "pipe",
+  windowsHide: true,
 });
 const output = new Response(server.stdout).text();
 const errors = new Response(server.stderr).text();

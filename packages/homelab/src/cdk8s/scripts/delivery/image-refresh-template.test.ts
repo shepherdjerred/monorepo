@@ -71,7 +71,7 @@ for (const name of [
             ? []
             : ["--set-string", `delivery.imageRefreshRunner=${runner}`]),
         ],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       return {
         code: await child.exited,

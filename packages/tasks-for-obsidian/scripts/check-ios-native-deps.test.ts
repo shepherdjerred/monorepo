@@ -157,6 +157,7 @@ describe("native archive bootstrap", () => {
         stdout: "pipe",
         stderr: "pipe",
         env: { PATH: "/usr/bin:/bin", CI_PRIMARY_REPOSITORY_PATH: root },
+        windowsHide: true,
       });
       expect(child.exitCode, new TextDecoder().decode(child.stderr)).toBe(0);
       const callsText = await Bun.file(path.join(root, "calls")).text();

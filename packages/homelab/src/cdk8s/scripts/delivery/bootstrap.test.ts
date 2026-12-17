@@ -222,7 +222,7 @@ test(
                 ]
               : []),
           ],
-          { stdout: "pipe", stderr: "pipe" },
+          { stdout: "pipe", stderr: "pipe", windowsHide: true },
         );
         const [text, error, code] = await Promise.all([
           new Response(child.stdout).text(),
@@ -335,14 +335,17 @@ test(
         validationPath,
         stringify(chartValidationValues(controller.name)),
       );
-      const rendered = Bun.spawnSync([
-        "helm",
-        "template",
-        "delivery-control-plane",
-        archive,
-        "--values",
-        validationPath,
-      ]);
+      const rendered = Bun.spawnSync(
+        [
+          "helm",
+          "template",
+          "delivery-control-plane",
+          archive,
+          "--values",
+          validationPath,
+        ],
+        { windowsHide: true },
+      );
       expect(rendered.exitCode).toBe(0);
       expect(
         parseAllDocuments(rendered.stdout.toString()).some(

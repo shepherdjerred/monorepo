@@ -93,6 +93,7 @@ async function runGitQuery(
       cwd,
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     const stdout = await new Response(child.stdout).text();
     return (await child.exited) === 0 ? nonEmpty(stdout) : undefined;

@@ -64,6 +64,7 @@ const defaultCommandRunner: ProxyCommandRunner = (argv) => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return Promise.resolve({
     exitCode: proc.exitCode,

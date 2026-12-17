@@ -12,6 +12,7 @@ export async function runArgocdCommand(
     ...options,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,

@@ -112,7 +112,7 @@ async function evaluateApplicationHealth(
       "--argocd-cm-path",
       configPath,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(process.stdout).text(),

@@ -73,7 +73,11 @@ async function fetchAll(
 // --- op CLI transport -----------------------------------------------------------
 
 async function op(args: string[]): Promise<string> {
-  const proc = Bun.spawn(["op", ...args], { stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(["op", ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const stdout = await new Response(proc.stdout).text();
   const exitCode = await proc.exited;
   if (exitCode !== 0) {

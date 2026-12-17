@@ -205,7 +205,11 @@ test("ordinary releases cannot change command, environment, annotations, resourc
 });
 
 async function run(command: readonly string[]) {
-  const child = Bun.spawn([...command], { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([...command], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

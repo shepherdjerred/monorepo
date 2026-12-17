@@ -21,6 +21,7 @@ async function execute(
     stdin: "inherit",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     teeOutputTail(child.stdout, async (chunk) => Bun.stdout.write(chunk)),

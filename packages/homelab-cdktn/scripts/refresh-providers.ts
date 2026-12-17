@@ -74,6 +74,7 @@ async function tofu(
     env: { ...Bun.env, ...env, TF_IN_AUTOMATION: "1" },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0)
@@ -203,6 +204,7 @@ async function runPackageScript(script: string): Promise<void> {
     cwd: packageRoot,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0)

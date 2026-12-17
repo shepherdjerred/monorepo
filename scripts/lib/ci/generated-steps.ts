@@ -35,7 +35,7 @@ export async function readGeneratedStepJson(
       ...(options.includeCanaries === true ? ["--include-canaries"] : []),
       ...(options.graph ?? []),
     ],
-    { cwd: repositoryRoot, stdout: "pipe", stderr: "pipe" },
+    { cwd: repositoryRoot, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

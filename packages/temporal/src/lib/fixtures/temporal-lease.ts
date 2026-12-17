@@ -124,6 +124,7 @@ export function reapDirectTemporalTestServerChildren(
   const snapshot = spawnSync("ps", ["-ax", "-o", "pid=,ppid=,command="], {
     encoding: "utf8",
     env: { ...env, LC_ALL: "C" },
+    windowsHide: true,
   });
   if (snapshot.status !== 0 || typeof snapshot.stdout !== "string") {
     return [];

@@ -26,7 +26,11 @@ test("theme test hashes follow their external docs and inherited CI runner", asy
         "--filter=@shepherdjerred/storm-theme",
         "--dry=json",
       ],
-      { cwd: fixture, env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" } },
+      {
+        cwd: fixture,
+        env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
+        windowsHide: true,
+      },
     );
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     const tasks = Summary.parse(JSON.parse(result.stdout.toString())).tasks;
@@ -77,11 +81,15 @@ test("theme test hashes follow their external docs and inherited CI runner", asy
     await Bun.write(runner, "export const value = 1;\n");
     const source = path.join(fixture, "packages/storm-theme/source.ts");
     await Bun.write(source, "export const value = 1;\n");
-    const git = Bun.spawnSync(["git", "init", "--quiet"], { cwd: fixture });
+    const git = Bun.spawnSync(["git", "init", "--quiet"], {
+      cwd: fixture,
+      windowsHide: true,
+    });
     expect(git.exitCode).toBe(0);
-    expect(Bun.spawnSync(["git", "add", "."], { cwd: fixture }).exitCode).toBe(
-      0,
-    );
+    expect(
+      Bun.spawnSync(["git", "add", "."], { cwd: fixture, windowsHide: true })
+        .exitCode,
+    ).toBe(0);
     const original = hashes();
     await Bun.write(source, "export const value = 2;\n");
     const changedSource = hashes();

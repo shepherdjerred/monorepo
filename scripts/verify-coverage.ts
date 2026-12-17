@@ -58,6 +58,7 @@ export async function main(
     stdout: "inherit",
     stderr: "inherit",
     env: coverageEnvironment(environment),
+    windowsHide: true,
   });
   const forwardInterrupt = (): void => {
     turbo.kill("SIGINT");

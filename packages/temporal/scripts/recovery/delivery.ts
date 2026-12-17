@@ -70,6 +70,7 @@ if (action === "export") {
       stdin: "ignore",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const code = await child.exited;

@@ -117,6 +117,7 @@ function launchOptionalViteDev(
     env: Bun.env,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
 }
 

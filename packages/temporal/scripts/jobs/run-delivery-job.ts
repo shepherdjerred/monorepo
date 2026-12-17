@@ -135,6 +135,7 @@ export async function runDeliveryJobCommand(
     stdout: "pipe",
     stderr: "pipe",
     env: sanitizedChildEnv(env),
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

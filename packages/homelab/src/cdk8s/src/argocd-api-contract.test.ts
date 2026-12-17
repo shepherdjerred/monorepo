@@ -97,6 +97,7 @@ async function runSyncManagedAtRevision(origin: string) {
       },
       stderr: "pipe",
       stdout: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, stderr] = await Promise.all([
@@ -193,6 +194,7 @@ for (const contractCase of contract.cases.filter(
           },
           stderr: "pipe",
           stdout: "pipe",
+          windowsHide: true,
         },
       );
       const [exitCode, stderr] = await Promise.all([

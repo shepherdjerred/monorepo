@@ -65,6 +65,7 @@ async function main(): Promise<void> {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   process.exit(await child.exited);
 }

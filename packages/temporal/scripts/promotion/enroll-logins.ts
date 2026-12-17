@@ -49,7 +49,7 @@ async function op(args: string[], template?: unknown): Promise<unknown> {
     const child = spawn(
       "op",
       ["--cache=false", ...args, "--template", "/dev/fd/3"],
-      { env, stdio: ["ignore", "pipe", "pipe", "pipe"] },
+      { env, stdio: ["ignore", "pipe", "pipe", "pipe"], windowsHide: true },
     );
     const input = child.stdio[3];
     if (input == null || !("end" in input))
@@ -79,6 +79,7 @@ async function op(args: string[], template?: unknown): Promise<unknown> {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   await child.stdin.end();
   const timer = setTimeout(() => {

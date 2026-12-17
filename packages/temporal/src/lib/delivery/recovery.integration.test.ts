@@ -217,6 +217,40 @@ async function adminPost(
   });
 }
 
+function createRecoveryTestApp() {
+  const inspector = createRecoveryInspector({
+    readApplication: fakeApplicationReader(
+      server.url.origin,
+      "test-only-read-credential",
+    ),
+  });
+  return createApp({
+    delivery: store,
+    peerAddress: () => "127.0.0.1",
+    ciOrigin: "https://woodpecker.sjer.red",
+    ciRepositoryId: 1,
+    qualifyBuild: async () => "pending",
+    inspectRecovery: inspector,
+    config: {
+      publicOrigin: "http://localhost",
+      machineCredentials: [
+        {
+          token: "test-only-recovery-admin-credential",
+          principal: {
+            id: "recovery-admin",
+            kind: "machine",
+            scopes: ["read", "admin"],
+          },
+        },
+      ],
+      writesEnabled: async () => false,
+      enabledEnvironments: async () => [],
+      operatorLogins: async () => [],
+      trustedProxyAddresses: async () => [],
+    },
+  });
+}
+
 describe("guarded recovery before and after Delivery source selection", () => {
   beforeAll(setup, 60_000);
   afterAll(async () => {
@@ -295,37 +329,7 @@ describe("guarded recovery before and after Delivery source selection", () => {
         },
         status: { resources: [] },
       };
-      const inspector = createRecoveryInspector({
-        readApplication: fakeApplicationReader(
-          server.url.origin,
-          "test-only-read-credential",
-        ),
-      });
-      const app = createApp({
-        delivery: store,
-        peerAddress: () => "127.0.0.1",
-        ciOrigin: "https://woodpecker.sjer.red",
-        ciRepositoryId: 1,
-        qualifyBuild: async () => "pending",
-        inspectRecovery: inspector,
-        config: {
-          publicOrigin: "http://localhost",
-          machineCredentials: [
-            {
-              token: "test-only-recovery-admin-credential",
-              principal: {
-                id: "recovery-admin",
-                kind: "machine",
-                scopes: ["read", "admin"],
-              },
-            },
-          ],
-          writesEnabled: async () => false,
-          enabledEnvironments: async () => [],
-          operatorLogins: async () => [],
-          trustedProxyAddresses: async () => [],
-        },
-      });
+      const app = createRecoveryTestApp();
       const failed = await store.detail(deployment.id);
       const opened = await adminPost(
         app,
@@ -378,6 +382,7 @@ describe("guarded recovery before and after Delivery source selection", () => {
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const [exitCode, stderr] = await Promise.all([

@@ -168,6 +168,7 @@ async function main(args: readonly string[]): Promise<number> {
     stdout: "pipe",
     stderr: "inherit",
     env: Bun.env,
+    windowsHide: true,
   });
   const stdout = await new Response(child.stdout).text();
   const exitCode = await child.exited;

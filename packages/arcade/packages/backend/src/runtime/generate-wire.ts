@@ -92,6 +92,7 @@ const formatter = Bun.spawn(["bunx", "oxfmt", "--stdin-filepath", contract], {
   ]),
   stdout: "pipe",
   stderr: "inherit",
+  windowsHide: true,
 });
 const formatted = await new Response(formatter.stdout).text();
 if ((await formatter.exited) !== 0)

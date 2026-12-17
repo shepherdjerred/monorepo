@@ -102,6 +102,7 @@ async function main() {
                 ].includes(key),
             ),
           ),
+          windowsHide: true,
         });
         const [stdout, stderr, code] = await Promise.all([
           new Response(child.stdout).text(),

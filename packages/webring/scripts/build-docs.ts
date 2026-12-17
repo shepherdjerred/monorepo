@@ -24,6 +24,6 @@ const child = Bun.spawn(
     "--customJs",
     "node_modules/.cache/webring-docs/browser.js",
   ],
-  { stdout: "inherit", stderr: "inherit" },
+  { stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 if ((await child.exited) !== 0) throw new Error("TypeDoc failed");

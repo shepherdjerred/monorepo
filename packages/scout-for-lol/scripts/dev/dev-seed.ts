@@ -94,6 +94,7 @@ function defaultSpawnSeedCommand(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
 }
 

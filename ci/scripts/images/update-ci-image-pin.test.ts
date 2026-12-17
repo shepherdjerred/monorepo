@@ -612,7 +612,9 @@ describe("main-side source fingerprint", () => {
   test("reads sources with checkout conversions so CRLF files match the build", async () => {
     const repository = await mkdtemp(path.join(tmpdir(), "ci-image-pin-eol-"));
     const git = (...args: string[]): void => {
-      const result = Bun.spawnSync(["git", "-C", repository, ...args]);
+      const result = Bun.spawnSync(["git", "-C", repository, ...args], {
+        windowsHide: true,
+      });
       if (result.exitCode !== 0) {
         throw new Error(result.stderr.toString());
       }
@@ -641,9 +643,10 @@ describe("main-side source fingerprint", () => {
       const checkedOut = new Uint8Array(
         await Bun.file(path.join(repository, "a.targets")).arrayBuffer(),
       );
-      const fromCommand = Bun.spawnSync([
-        ...checkedOutSourceCommand(repository, "HEAD", "a.targets"),
-      ]).stdout;
+      const fromCommand = Bun.spawnSync(
+        [...checkedOutSourceCommand(repository, "HEAD", "a.targets")],
+        { windowsHide: true },
+      ).stdout;
       expect(new TextDecoder().decode(checkedOut)).toBe("one\r\ntwo\r\n");
       expect(new TextDecoder().decode(fromCommand)).toBe("one\r\ntwo\r\n");
     } finally {
@@ -772,6 +775,7 @@ describe("promotion outcome", () => {
           cwd: new URL("../../..", import.meta.url).pathname,
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const [stderr, exit] = await Promise.all([

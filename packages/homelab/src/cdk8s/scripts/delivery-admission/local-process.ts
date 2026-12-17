@@ -8,6 +8,7 @@ export async function admissionProcessResult(
     stdout: "pipe",
     stderr: "pipe",
     env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
+    windowsHide: true,
   });
   const [code, stdout, stderr] = await Promise.all([
     child.exited,

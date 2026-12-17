@@ -101,6 +101,7 @@ export async function probeFfmpegFilters(
       stdout: "pipe",
       stderr: "ignore",
       stdin: "ignore",
+      windowsHide: true,
     });
     const [stdout, exitCode] = await Promise.all([
       new Response(proc.stdout).text(),
@@ -158,6 +159,7 @@ export async function defaultSpawnCommand(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return await proc.exited;
 }

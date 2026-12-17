@@ -212,7 +212,10 @@ async function fixture() {
     ["init", "--quiet"],
     ["add", "."],
   ])
-    expect(Bun.spawnSync(["git", ...args], { cwd: root }).exitCode).toBe(0);
+    expect(
+      Bun.spawnSync(["git", ...args], { cwd: root, windowsHide: true })
+        .exitCode,
+    ).toBe(0);
   return root;
 }
 
@@ -227,7 +230,11 @@ function turbo(root: string, mode: "dry" | "run" = "dry") {
       "--cache=local:rw",
       ...(mode === "dry" ? ["--dry=json"] : ["--summarize"]),
     ],
-    { cwd: root, env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" } },
+    {
+      cwd: root,
+      env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
+      windowsHide: true,
+    },
   );
   expect(
     result.exitCode,

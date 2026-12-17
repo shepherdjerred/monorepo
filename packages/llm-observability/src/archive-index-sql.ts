@@ -146,6 +146,7 @@ export function ensureParentDirectory(dbPath: string): void {
   const proc = Bun.spawnSync(["mkdir", "-p", parentDir], {
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (proc.exitCode !== 0) {
     const stderr = new TextDecoder().decode(proc.stderr).trim();

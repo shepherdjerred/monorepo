@@ -25,6 +25,7 @@ function git(root: string, args: readonly string[]): string {
   const result = Bun.spawnSync(["git", "-C", root, ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(

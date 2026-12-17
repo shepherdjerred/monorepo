@@ -10,11 +10,8 @@
  * can copy just this entrypoint.
  */
 
-type SmokeResult = { readonly exitCode: number; readonly output: string };
-type SmokeCommand = {
-  readonly command: string;
-  readonly env: Record<string, string>;
-};
+type SmokeResult = Readonly<{ exitCode: number; output: string }>;
+type SmokeCommand = Readonly<{ command: string; env: Record<string, string> }>;
 
 async function runShell(
   command: string,
@@ -25,6 +22,7 @@ async function runShell(
     env: { ...Bun.env, ...env },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(process.stdout).text(),

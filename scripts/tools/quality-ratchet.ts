@@ -133,6 +133,7 @@ export async function grepSuppressions(
       stdout: "pipe",
       stderr: "pipe",
       ...(cwd === undefined ? {} : { cwd }),
+      windowsHide: true,
     },
   );
   const [result, stderr, exitCode] = await Promise.all([
@@ -188,6 +189,7 @@ export async function findSuppressionFiles(cwd?: string): Promise<string[]> {
       stdout: "pipe",
       stderr: "pipe",
       ...(cwd === undefined ? {} : { cwd }),
+      windowsHide: true,
     },
   );
   const [result, stderr, exitCode] = await Promise.all([

@@ -23,6 +23,7 @@ async function configuration(reference: string) {
     stdout: "pipe",
     stderr: "ignore",
     timeout: 30_000,
+    windowsHide: true,
   });
   const reader = child.stdout.getReader();
   const chunks: Uint8Array[] = [];

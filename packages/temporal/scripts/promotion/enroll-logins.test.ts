@@ -20,6 +20,7 @@ it.each([undefined, ""])(
         },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [error, code] = await Promise.all([
@@ -58,6 +59,7 @@ it("rejects desktop bindings before invoking 1Password", async () => {
         env: { PATH: directory, OP_SERVICE_ACCOUNT_TOKEN: "fixture-only" },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [error, code] = await Promise.all([

@@ -21,7 +21,12 @@ const siteProbe = spawnSync(
     fileURLToPath(new URL("../..", import.meta.url)),
     "SJER_RED_E2E_PORT",
   ],
-  { encoding: "utf8", env: process.env, stdio: ["ignore", "pipe", "pipe"] },
+  {
+    encoding: "utf8",
+    env: process.env,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  },
 );
 if (siteProbe.status !== 0) {
   throw new Error(siteProbe.stderr || "SJER_RED_E2E_PORT probe failed");

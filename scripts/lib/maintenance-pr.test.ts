@@ -85,6 +85,7 @@ describe("maintenance PR validation", () => {
         cwd: directory,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       const [stdout, stderr, exit] = await Promise.all([
         new Response(child.stdout).text(),

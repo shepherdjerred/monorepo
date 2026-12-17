@@ -7,6 +7,7 @@ const codecovPathResult = Bun.spawnSync(
     cwd: packageRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 if (codecovPathResult.exitCode !== 0) process.exit(codecovPathResult.exitCode);

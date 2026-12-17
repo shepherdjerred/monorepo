@@ -33,6 +33,7 @@ async function emittedApiConsumers() {
       ),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

@@ -127,6 +127,7 @@ async function validateBaseWithGit(
     stdin: "ignore",
     stdout: "ignore",
     stderr: "inherit",
+    windowsHide: true,
   });
   return child.exited;
 }
@@ -140,6 +141,7 @@ async function readChangedFilesWithGit(
       stdin: "ignore",
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const [exitCode, output] = await Promise.all([
@@ -417,6 +419,7 @@ export async function main(
           environment["CI_VITEST_MAX_WORKERS"] ??
           String(VERIFY_VITEST_MAX_WORKERS),
       },
+      windowsHide: true,
     },
   );
   const forwardInterrupt = (): void => {
@@ -454,7 +457,7 @@ export async function main(
     affectedFilters.length > 0
       ? environment["CI_CHANGED_BASE"]?.trim()
       : undefined;
-  const unhashedReads = Bun.spawn(
+  const checks: readonly (readonly string[])[] = [
     unhashedReadsCommand({
       summaryFile:
         summaryName === undefined
@@ -464,17 +467,6 @@ export async function main(
       changedFiles:
         base === undefined ? undefined : await readChangedFilesWithGit(base),
     }),
-    {
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-      env: environment,
-    },
-  );
-  const unhashedReadsExitCode = await unhashedReads.exited;
-  if (unhashedReadsExitCode !== 0) return unhashedReadsExitCode;
-
-  const designTokenCheck = Bun.spawn(
     [
       "bun",
       "--no-install",
@@ -483,50 +475,22 @@ export async function main(
       "packages/scout-for-lol/packages/design-audit",
       "check:tokens",
     ],
-    {
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-      env: environment,
-    },
-  );
-  const designTokenExitCode = await designTokenCheck.exited;
-  if (designTokenExitCode !== 0) return designTokenExitCode;
-
-  const dockerfileCopies = Bun.spawn(
     ["bun", "--no-install", "scripts/checks/dockerfile-workspace-copies.ts"],
-    {
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-      env: environment,
-    },
-  );
-  const dockerfileCopiesExitCode = await dockerfileCopies.exited;
-  if (dockerfileCopiesExitCode !== 0) return dockerfileCopiesExitCode;
-
-  const analyticsCheck = Bun.spawn(
     ["bun", "--no-install", "scripts/checks/check-analytics-sites.ts"],
-    {
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-      env: environment,
-    },
-  );
-  const analyticsExitCode = await analyticsCheck.exited;
-  if (analyticsExitCode !== 0) return analyticsExitCode;
-
-  const siteHealthCheck = Bun.spawn(
     ["bun", "--no-install", "scripts/checks/site-health/check-site-health.ts"],
-    {
+  ];
+  for (const command of checks) {
+    const child = Bun.spawn([...command], {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
       env: environment,
-    },
-  );
-  return siteHealthCheck.exited;
+      windowsHide: true,
+    });
+    const code = await child.exited;
+    if (code !== 0) return code;
+  }
+  return 0;
 }
 
 if (import.meta.main) process.exitCode = await main();

@@ -87,6 +87,7 @@ const api = Bun.spawn(
     env: apiEnv,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 const vite = Bun.spawn(["vite"], {
@@ -94,6 +95,7 @@ const vite = Bun.spawn(["vite"], {
   env: viteEnv,
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 
 const stop = { requested: false };

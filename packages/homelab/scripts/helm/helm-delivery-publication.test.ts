@@ -426,7 +426,7 @@ test("actual active API and control-plane archives lint and render without packa
         app.synth();`,
         directory,
       ],
-      { cwd: cdk, timeout: 30_000 },
+      { cwd: cdk, timeout: 30_000, windowsHide: true },
     );
     for (const name of ["delivery", "delivery-control-plane"]) {
       const chartDirectory = path.join(cdk, "helm", name);
@@ -453,10 +453,15 @@ test("actual active API and control-plane archives lint and render without packa
         ),
       );
       expect(
-        execFileSync("tar", ["-xOf", archive, `${name}/values.yaml`]),
+        execFileSync("tar", ["-xOf", archive, `${name}/values.yaml`], {
+          windowsHide: true,
+        }),
       ).toEqual(values);
       expect(
-        execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }),
+        execFileSync("tar", ["-tzf", archive], {
+          encoding: "utf8",
+          windowsHide: true,
+        }),
       ).not.toContain("validation.json");
       const selected =
         name === "delivery"
@@ -471,7 +476,7 @@ test("actual active API and control-plane archives lint and render without packa
           "--set-string",
           `${selected}=${selectedImage}`,
         ],
-        { encoding: "utf8", timeout: 30_000 },
+        { encoding: "utf8", timeout: 30_000, windowsHide: true },
       );
       expect(rendered.split(selectedImage)).toHaveLength(
         name === "delivery" ? 3 : 4,

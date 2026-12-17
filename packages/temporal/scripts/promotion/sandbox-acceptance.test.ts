@@ -160,6 +160,7 @@ describe("probeScript", () => {
     const child = Bun.spawn(["sh", "-n"], {
       stdin: new Blob([probeScript("0.172.0", "x86_64-unknown-linux-musl")]),
       stderr: "pipe",
+      windowsHide: true,
     });
     expect(await new Response(child.stderr).text()).toBe("");
     expect(await child.exited).toBe(0);

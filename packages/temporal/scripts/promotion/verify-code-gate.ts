@@ -66,6 +66,7 @@ try {
       stdout: "pipe",
       stderr: "pipe",
       signal: AbortSignal.timeout(30_000),
+      windowsHide: true,
     },
   );
   const [output, error, code] = await Promise.all([

@@ -12,7 +12,7 @@ const selected = Bun.spawnSync(
     checkout,
     portKey,
   ],
-  { stdout: "pipe", stderr: "inherit" },
+  { stdout: "pipe", stderr: "inherit", windowsHide: true },
 );
 if (!selected.success)
   throw new Error("Could not allocate a port for Facet browser tests.");

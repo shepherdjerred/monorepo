@@ -69,6 +69,7 @@ async function runHook(
         },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [stdout, stderr, code] = await Promise.all([

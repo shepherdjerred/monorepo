@@ -39,6 +39,7 @@ function currentProcessStart(): string {
     {
       env: { ...env, TZ: "UTC", LC_ALL: "C" },
       encoding: "utf8",
+      windowsHide: true,
     },
   ).trim();
   if (output.length === 0) {
@@ -97,7 +98,10 @@ export async function acquireTemporalTendLease(
       return;
     }
     released = true;
-    spawnSync("rm", ["-f", "--", leasePath], { stdio: "ignore" });
+    spawnSync("rm", ["-f", "--", leasePath], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
   };
   process.once("exit", onExit);
 

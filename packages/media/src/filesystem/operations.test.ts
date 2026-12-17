@@ -414,7 +414,7 @@ it.each(["previous-version-preserved", "published"])(
         fileURLToPath(new URL("crash.fixture.ts", import.meta.url)),
         JSON.stringify({ roots, input, phase }),
       ],
-      { stdio: ["ignore", "pipe", "ignore"] },
+      { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
     );
     const exit = new Promise<void>((resolve) => {
       child.once("exit", () => {

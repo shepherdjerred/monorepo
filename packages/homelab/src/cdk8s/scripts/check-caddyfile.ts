@@ -12,7 +12,11 @@ import path from "node:path";
 const GENERATOR = path.resolve(import.meta.dir, "generate-caddyfile.ts");
 
 async function run(cmd: string[], label: string): Promise<void> {
-  const proc = Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" });
+  const proc = Bun.spawn(cmd, {
+    stdout: "inherit",
+    stderr: "inherit",
+    windowsHide: true,
+  });
   const exitCode = await proc.exited;
   if (exitCode !== 0) {
     throw new Error(

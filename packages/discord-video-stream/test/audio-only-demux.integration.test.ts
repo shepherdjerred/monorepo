@@ -35,7 +35,7 @@ const OPUS_FRAME_SAMPLES = 960n;
 
 function runFfmpeg(args: string[]): void {
   if (ffmpegPath === null) throw new Error("unreachable: checked in beforeAll");
-  const result = Bun.spawnSync([ffmpegPath, "-hide_banner", "-loglevel", "error", "-y", ...args]);
+  const result = Bun.spawnSync([ffmpegPath, "-hide_banner", "-loglevel", "error", "-y", ...args], { windowsHide: true });
   if (result.exitCode !== 0) {
     throw new Error(
       `Failed to build the audio-only fixture: ${result.stderr.toString()}`,

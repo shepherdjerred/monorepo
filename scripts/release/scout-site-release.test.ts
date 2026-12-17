@@ -209,7 +209,7 @@ test("backend CLI resolves a retained publication instead of the checkout pin", 
         "--version-catalog-file",
         catalogFile,
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

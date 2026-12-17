@@ -65,6 +65,7 @@ const child = Bun.spawn(
     },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 

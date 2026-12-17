@@ -15,6 +15,7 @@ describe("beta daily notification canary", () => {
           type: "existing-path",
           path: execFileSync("mise", ["which", "temporal"], {
             encoding: "utf8",
+            windowsHide: true,
           }).trim(),
         },
       },

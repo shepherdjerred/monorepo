@@ -237,6 +237,7 @@ async function capture(
     cwd,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -257,6 +258,7 @@ async function stream(
     stdout: "inherit",
     stderr: "inherit",
     env: environment,
+    windowsHide: true,
   });
   return child.exited;
 }

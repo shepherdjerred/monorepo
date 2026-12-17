@@ -566,7 +566,10 @@ describe("privateImageProvisioningFindings", () => {
     const repo = await mkdtemp(path.join(tmpdir(), "private-image-prov-"));
     try {
       const git = (...args: string[]) => {
-        const res = Bun.spawnSync(["git", ...args], { cwd: repo });
+        const res = Bun.spawnSync(["git", ...args], {
+          cwd: repo,
+          windowsHide: true,
+        });
         expect(res.exitCode, res.stderr.toString()).toBe(0);
         return res.stdout.toString().trim();
       };

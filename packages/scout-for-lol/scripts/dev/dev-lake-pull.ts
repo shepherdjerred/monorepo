@@ -27,6 +27,7 @@ async function run(
   const child = Bun.spawn([...command], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -122,12 +123,13 @@ async function extractEntry(input: EntryPull): Promise<void> {
         buildEntryTarCommand(options.target, buildId, entry),
       ),
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const sink = Bun.spawn(["tar", "-xf", "-", "-C", buildDir], {
     stdin: source.stdout,
     stdout: "inherit",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [sourceStderr, sinkStderr, sourceExit, sinkExit] = await Promise.all([
     new Response(source.stderr).text(),

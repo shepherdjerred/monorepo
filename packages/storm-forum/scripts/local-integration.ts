@@ -51,6 +51,7 @@ const run = async (args: string[]) => {
     env,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -150,7 +151,7 @@ try {
       "MARIADB_ROOT_PASSWORD",
       "mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba",
     ],
-    { env: dbEnv, stdout: "ignore", stderr: "ignore" },
+    { env: dbEnv, stdout: "ignore", stderr: "ignore", windowsHide: true },
   );
   if ((await database.exited) !== 0) {
     throw new Error("Disposable database startup failed");
@@ -220,7 +221,7 @@ try {
         "--connect",
         "--innodb_initialized",
       ],
-      { stdout: "ignore", stderr: "ignore" },
+      { stdout: "ignore", stderr: "ignore", windowsHide: true },
     );
     if ((await probe.exited) === 0) {
       ready = true;
@@ -480,6 +481,7 @@ try {
       const cleanup = Bun.spawn(["docker", "rm", "-f", "-v", container], {
         stdout: "ignore",
         stderr: "ignore",
+        windowsHide: true,
       });
       await cleanup.exited;
     }

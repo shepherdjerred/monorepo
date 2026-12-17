@@ -13,7 +13,7 @@ function pickPort(
 ): { port: number; reuseExistingServer: boolean } {
   const proc = Bun.spawnSync(
     [process.execPath, portScript, checkout, envVar, ...excluded.map(String)],
-    { env: Bun.env, stdout: "pipe", stderr: "pipe" },
+    { env: Bun.env, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   if (proc.exitCode !== 0) {
     throw new Error(proc.stderr.toString() || `failed to resolve ${envVar}`);

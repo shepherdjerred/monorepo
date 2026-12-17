@@ -88,6 +88,7 @@ async function runGit(cwd: string, args: readonly string[]): Promise<void> {
     stdin: "ignore",
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stderr, exitCode] = await Promise.all([
     new Response(child.stderr).text(),

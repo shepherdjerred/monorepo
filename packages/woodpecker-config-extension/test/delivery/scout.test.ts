@@ -107,6 +107,7 @@ test.each([
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const [code, stderr] = await Promise.all([

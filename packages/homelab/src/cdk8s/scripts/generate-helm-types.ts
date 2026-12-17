@@ -188,7 +188,7 @@ async function finalizeGeneratedTypes(
       "-c",
       `bun x --no-install tsc --noEmit --skipLibCheck --ignoreConfig "${outputDir}"/*.types.ts`,
     ],
-    { stdio: ["inherit", "inherit", "inherit"] },
+    { stdio: ["inherit", "inherit", "inherit"], windowsHide: true },
   );
   const tscExitCode = await tscProc.exited;
   if (tscExitCode !== 0) {

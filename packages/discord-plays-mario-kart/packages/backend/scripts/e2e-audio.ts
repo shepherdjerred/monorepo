@@ -79,7 +79,10 @@ export async function waitForVideoDrain(
 }
 
 function requireBinary(name: string): void {
-  const r = spawnSync(name, ["-version"], { encoding: "utf8" });
+  const r = spawnSync(name, ["-version"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
   if (r.status !== 0) {
     throw new Error(`${name} is required for the audio e2e but was not found`);
   }
@@ -176,7 +179,7 @@ function writeWavFromPcm(pcm: Buffer, path: string): void {
       "pipe:0",
       path,
     ],
-    { input: pcm, encoding: "buffer" },
+    { input: pcm, encoding: "buffer", windowsHide: true },
   );
   if (ff.status !== 0) {
     throw new Error(
@@ -190,7 +193,7 @@ function decodeNutToWav(nut: string, path: string): void {
   const ff = spawnSync(
     "ffmpeg",
     ["-y", "-v", "error", "-i", nut, "-map", "0:a:0", path],
-    { encoding: "buffer" },
+    { encoding: "buffer", windowsHide: true },
   );
   if (ff.status !== 0) {
     throw new Error(

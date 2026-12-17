@@ -104,6 +104,7 @@ try {
   const generate = Bun.spawn(["bunx", "--trust", "prisma", "generate"], {
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await generate.exited;
   if (exitCode !== 0) {

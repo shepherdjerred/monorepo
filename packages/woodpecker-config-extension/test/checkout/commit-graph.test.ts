@@ -52,6 +52,7 @@ function run(args: string[], cwd: string, extra: Record<string, string> = {}) {
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (child.exitCode !== 0)
     throw new Error(`${args.join(" ")}: ${child.stderr.toString()}`);

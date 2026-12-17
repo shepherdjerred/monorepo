@@ -89,6 +89,7 @@ Assets are written to:
         stdin: "ignore",
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     const exitCode = await subprocess.exited;

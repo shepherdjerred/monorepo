@@ -10,7 +10,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const source = join(root, "../design-system/assets/brand/app-icon-512.png");
 
 async function run(command: string[]): Promise<void> {
-  const process = Bun.spawn(command, { stdout: "ignore", stderr: "inherit" });
+  const process = Bun.spawn(command, {
+    stdout: "ignore",
+    stderr: "inherit",
+    windowsHide: true,
+  });
   if ((await process.exited) !== 0) {
     throw new Error(`${command.join(" ")} failed`);
   }

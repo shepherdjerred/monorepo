@@ -175,19 +175,20 @@ test("actual frozen-input Woodpecker bootstrap preserves original maintenance im
       "2.0.0-1010900",
       path.join(directory, "baseline"),
     );
-    const priorRender = Bun.spawnSync([
-      "helm",
-      "template",
-      "woodpecker",
-      priorArchive,
-    ]);
+    const priorRender = Bun.spawnSync(
+      ["helm", "template", "woodpecker", priorArchive],
+      { windowsHide: true },
+    );
     expect(priorRender.exitCode).toBe(0);
     const archive = await stageChart(
       { ...input, manifestPath },
       descriptor.revision,
       path.join(directory, "staged"),
     );
-    const rendered = Bun.spawnSync(["helm", "template", "woodpecker", archive]);
+    const rendered = Bun.spawnSync(
+      ["helm", "template", "woodpecker", archive],
+      { windowsHide: true },
+    );
     expect(rendered.exitCode).toBe(0);
     expect(indexed(documents(rendered.stdout.toString()))).toEqual(
       indexed(

@@ -12,6 +12,7 @@ function defaultResolveGitToplevel(cwd: string): string | undefined {
     cwd,
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) return undefined;
   const resolved = new TextDecoder().decode(result.stdout).trim();
@@ -74,6 +75,7 @@ async function defaultSpawnBinary(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return child.exited;
 }

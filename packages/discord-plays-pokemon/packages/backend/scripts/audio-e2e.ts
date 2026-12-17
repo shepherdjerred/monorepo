@@ -141,6 +141,7 @@ const opusEncode = Bun.spawnSync({
     opusPath,
   ],
   stdio: ["ignore", "inherit", "inherit"],
+  windowsHide: true,
 });
 if (opusEncode.exitCode !== 0) {
   logger.error("ffmpeg Opus encode failed");
@@ -164,6 +165,7 @@ const opusDecode = Bun.spawnSync({
     roundtripPath,
   ],
   stdio: ["ignore", "inherit", "inherit"],
+  windowsHide: true,
 });
 if (opusDecode.exitCode !== 0) {
   logger.error("ffmpeg Opus decode failed");
@@ -207,11 +209,13 @@ if (SHOULD_PLAY) {
   Bun.spawnSync({
     cmd: ["afplay", sourceWavPath],
     stdio: ["ignore", "inherit", "inherit"],
+    windowsHide: true,
   });
   logger.info("playing round-trip WAV (after Opus encode + decode):");
   Bun.spawnSync({
     cmd: ["afplay", roundtripPath],
     stdio: ["ignore", "inherit", "inherit"],
+    windowsHide: true,
   });
 }
 

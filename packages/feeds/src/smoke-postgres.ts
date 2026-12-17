@@ -11,6 +11,7 @@ function run(
     env: { ...Bun.env, ...env },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stdout = result.stdout.toString();
   const stderr = result.stderr.toString();

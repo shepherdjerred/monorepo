@@ -397,6 +397,7 @@ function baselineAtBase(root: string): Baseline | undefined {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (merge.exitCode !== 0 && (requested === undefined || requested === "")) {
     console.warn(
@@ -414,12 +415,14 @@ function baselineAtBase(root: string): Baseline | undefined {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (exists.exitCode !== 0) return undefined; // First introduction of the check.
   const show = Bun.spawnSync(["git", "show", `${base}:${path}`], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (show.exitCode !== 0)
     throw new Error(

@@ -42,6 +42,7 @@ export async function run(
     env: environment,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return await subprocess.exited;
 }
@@ -65,7 +66,12 @@ export async function applyPatch(
 ): Promise<void> {
   const process = Bun.spawn(
     ["patch", "-p1", "--no-backup-if-mismatch", "-d", workingDirectory],
-    { stdin: Bun.file(patchPath), stdout: "inherit", stderr: "inherit" },
+    {
+      stdin: Bun.file(patchPath),
+      stdout: "inherit",
+      stderr: "inherit",
+      windowsHide: true,
+    },
   );
   if ((await process.exited) !== 0) {
     throw new Error(`Patch failed: ${patchPath}`);

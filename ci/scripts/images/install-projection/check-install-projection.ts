@@ -153,6 +153,7 @@ function bunInstall(cwd: string, args: readonly string[]): string | null {
     cwd,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode === 0) return null;
   const output = `${result.stderr.toString()}${result.stdout.toString()}`;
@@ -286,7 +287,10 @@ function installKiB(root: string, dirs: readonly string[]): number {
   const trees = ["", ...dirs].map((dir) =>
     path.join(root, dir, "node_modules"),
   );
-  const result = Bun.spawnSync(["du", "-sk", ...trees], { stderr: "ignore" });
+  const result = Bun.spawnSync(["du", "-sk", ...trees], {
+    stderr: "ignore",
+    windowsHide: true,
+  });
   return result.stdout
     .toString()
     .split("\n")

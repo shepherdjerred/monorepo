@@ -71,7 +71,7 @@ async function runDockerTokenOperation(
       "-json",
       ...(action === "plan" ? ["-detailed-exitcode"] : ["-auto-approve"]),
     ],
-    { cwd: root, env, stdout: "pipe", stderr: "pipe" },
+    { cwd: root, env, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, , exitCode] = await Promise.all([
     new Response(child.stdout).text(),

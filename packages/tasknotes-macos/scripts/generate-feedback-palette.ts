@@ -67,6 +67,7 @@ export async function paletteOutputs(
         stdin: new TextEncoder().encode(JSON.stringify(value)),
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [text, error, status] = await Promise.all([

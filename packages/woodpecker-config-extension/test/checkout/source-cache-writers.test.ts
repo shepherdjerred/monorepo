@@ -51,7 +51,7 @@ function writer(
       input.start,
       input.hold ? "hold" : "once",
     ],
-    { stdin: "ignore", stdout: "pipe", stderr: "inherit" },
+    { stdin: "ignore", stdout: "pipe", stderr: "inherit", windowsHide: true },
   );
 }
 
@@ -195,10 +195,17 @@ test.runIf(process.platform === "linux")(
           UNLOCK,
           mode,
         ],
-        { stdin: "ignore", stdout: "pipe", stderr: "inherit" },
+        {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "inherit",
+          windowsHide: true,
+        },
       );
       expect(await firstLine(helper)).toBe("ready");
-      const waiter = Bun.spawnSync(["flock", "--nonblock", lock, "true"]);
+      const waiter = Bun.spawnSync(["flock", "--nonblock", lock, "true"], {
+        windowsHide: true,
+      });
       expect(waiter.exitCode).toBe(mode === "release" ? 0 : 1);
       helper.kill();
       await helper.exited;

@@ -265,6 +265,7 @@ async function main(): Promise<void> {
         stdin: new Blob([JSON.stringify(payload)]),
         stdout: "ignore",
         stderr: "inherit",
+        windowsHide: true,
       },
     ).exited.catch(() => null);
   }

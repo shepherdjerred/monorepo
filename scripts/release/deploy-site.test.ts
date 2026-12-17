@@ -114,6 +114,7 @@ async function runSiteCommand(
       env: buildChildEnvironment(directory, environment),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, status] = await Promise.all([
       new Response(child.stdout).text(),

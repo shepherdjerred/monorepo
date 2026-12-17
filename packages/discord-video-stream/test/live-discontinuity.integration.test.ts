@@ -24,7 +24,7 @@ function ffmpeg(args: string[]): Bun.SpawnSyncResult {
     "info",
     "-y",
     ...args,
-  ]);
+  ], { windowsHide: true });
 }
 
 beforeAll(async () => {

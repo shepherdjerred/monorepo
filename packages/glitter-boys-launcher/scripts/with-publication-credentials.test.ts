@@ -30,7 +30,7 @@ test("release children receive resolved credentials without the vault token", as
           entry,
           ...args,
         ],
-        { env, stdout: "pipe", stderr: "pipe" },
+        { env, stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       const [stdout, stderr, code] = await Promise.all([
         new Response(child.stdout).text(),

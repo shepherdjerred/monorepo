@@ -133,6 +133,7 @@ export async function runGuardedArgoCommand(
       ARGOCD_SERVER_URL: Bun.env["ARGOCD_SERVER_URL"],
       ARGOCD_TOKEN: Bun.env["ARGOCD_TOKEN"],
     },
+    windowsHide: true,
   });
   const cancel = () => {
     process.kill("SIGKILL");

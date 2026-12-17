@@ -34,6 +34,7 @@ echo $app->service('Storm\Forum:MinecraftLinks')->issue((int)$user);
 const issue = Bun.spawn(["php", "-r", source], {
   stdout: "pipe",
   stderr: "inherit",
+  windowsHide: true,
 });
 const output = await new Response(issue.stdout).text();
 const code = output.trim();

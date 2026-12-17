@@ -38,6 +38,7 @@ export function runCommand(command: string[], capture = false): string {
     cwd: packageRoot,
     stdout: capture ? "pipe" : "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) process.exit(result.exitCode);
   return capture ? result.stdout.toString().trim() : "";

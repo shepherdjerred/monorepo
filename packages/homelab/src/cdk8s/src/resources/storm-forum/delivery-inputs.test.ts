@@ -44,6 +44,7 @@ async function render(values: Record<string, unknown>) {
     const child = Bun.spawn(["helm", "template", "test", directory], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,

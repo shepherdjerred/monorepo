@@ -5,12 +5,14 @@ const children = [
     env: Bun.env,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   }),
   Bun.spawn(["vite"], {
     cwd,
     env: Bun.env,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   }),
 ];
 async function shutdown() {

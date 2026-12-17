@@ -100,6 +100,7 @@ export function ensureTestTemplateSync(): void {
         env: envWithPostgresBin(),
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     if (result.exitCode !== 0) {

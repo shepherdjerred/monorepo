@@ -320,6 +320,7 @@ async function runMaintenanceSubprocess(
     stdout: "pipe",
     stderr: "pipe",
     detached: true,
+    windowsHide: true,
   });
   const startedAt = Date.now();
   const heartbeatTimer = setInterval(() => {

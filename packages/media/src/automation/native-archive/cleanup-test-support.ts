@@ -127,7 +127,7 @@ export async function expectSigkillCrash(scriptUrl: URL, configPath: string) {
   const child = spawn(
     process.execPath,
     [fileURLToPath(scriptUrl), configPath],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    { stdio: ["ignore", "ignore", "pipe"], windowsHide: true },
   );
   let diagnostics = "";
   child.stderr.on("data", (chunk: Buffer) => {

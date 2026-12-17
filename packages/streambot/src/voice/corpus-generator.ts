@@ -82,6 +82,7 @@ async function runProcess(
     stdin: stdin === null ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (stdin !== null) {
     const sink = child.stdin;

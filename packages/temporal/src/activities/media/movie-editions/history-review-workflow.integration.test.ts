@@ -295,6 +295,7 @@ async function replay(
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, , error] = await Promise.all([

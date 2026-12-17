@@ -95,7 +95,7 @@ it("round-trips literal selection strings through the real Helm parameter parser
           "--set-string",
           `${parameter.name}=${cleaned}`,
         ],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       const [exit, stdout, stderr] = await Promise.all([
         child.exited,
@@ -220,6 +220,7 @@ describe("Delivery Application ownership", () => {
             CHARTMUSEUM_ORIGIN: server.url.origin,
             ARGOCD_TOKEN: "test-only",
           },
+          windowsHide: true,
         },
       );
       const [exitCode, stderr] = await Promise.all([

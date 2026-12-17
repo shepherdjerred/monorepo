@@ -108,7 +108,7 @@ async function verifyDecodedAudio(
       "s16le",
       "-",
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [pcm, stderr, exitCode] = await Promise.all([
     new Response(audioDecode.stdout).arrayBuffer(),

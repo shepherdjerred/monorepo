@@ -12,6 +12,7 @@ async function generate(schema: string) {
       stdin: "ignore",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await child.exited) !== 0)

@@ -52,6 +52,7 @@ async function temporaryDirectory(): Promise<string> {
   const process = Bun.spawn(["mktemp", "-d"], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(process.stdout).text(),
@@ -93,7 +94,7 @@ test("dry-run locates the synthesized OpenAI stack on the host filesystem", asyn
       "validate",
       "--dry-run",
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -983,6 +984,7 @@ describe("provider pins", () => {
             stdin: "ignore",
             stdout: "pipe",
             stderr: "pipe",
+            windowsHide: true,
           },
         );
         const [exitCode, stdout, stderr] = await Promise.all([
@@ -1244,6 +1246,7 @@ async function spawnFixtureGithubPlan(
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

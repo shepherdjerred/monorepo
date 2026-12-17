@@ -28,6 +28,7 @@ async function fixture(initialOnly = false) {
       env,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     if (child.exitCode !== 0)
       throw new Error(new TextDecoder().decode(child.stderr));
@@ -100,6 +101,7 @@ async function baseline(initialOnly = false) {
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   return {

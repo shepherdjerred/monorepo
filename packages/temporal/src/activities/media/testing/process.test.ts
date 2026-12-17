@@ -17,6 +17,7 @@ test("replay transport drains both child streams and retains a nonzero exit", as
   const resolved = Bun.spawnSync(["mise", "which", "node"], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   expect(resolved.exitCode).toBe(0);
   const node = resolved.stdout.toString().trim();

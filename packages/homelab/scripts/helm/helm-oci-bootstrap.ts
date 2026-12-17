@@ -100,6 +100,7 @@ export async function publishOciBootstrapChart(
         env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     const loginExit = await login.exited;

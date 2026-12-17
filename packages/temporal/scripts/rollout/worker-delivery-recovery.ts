@@ -57,6 +57,7 @@ async function main(): Promise<void> {
                   HOME: Bun.env["HOME"],
                   GRAFANA_API_KEY: Bun.env["GRAFANA_API_KEY"],
                 },
+                windowsHide: true,
               });
               const output = await new Response(child.stdout).text();
               if ((await child.exited) !== 0)

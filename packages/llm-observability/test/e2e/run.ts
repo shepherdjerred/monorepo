@@ -16,6 +16,7 @@ async function run(
     env: { ...Bun.env, ...environment },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await subprocess.exited;
   if (exitCode !== 0) {

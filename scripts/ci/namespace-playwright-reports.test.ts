@@ -19,6 +19,7 @@ async function run(
   const child = Bun.spawn(["bun", script, reportsRoot], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stderr] = await Promise.all([
     child.exited,

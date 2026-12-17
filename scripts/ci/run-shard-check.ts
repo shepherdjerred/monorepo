@@ -76,7 +76,10 @@ export function changedFilesForShard(
     ["git", "cat-file", "-e", `${base}^{commit}`],
     ["git", "merge-base", "--is-ancestor", base, "HEAD"],
   ]) {
-    const validation = Bun.spawnSync(command, { cwd: repository });
+    const validation = Bun.spawnSync(command, {
+      cwd: repository,
+      windowsHide: true,
+    });
     if (validation.exitCode !== 0) {
       console.error(
         `WARN: ${check}[${shard}] could not validate ${base}; checking the complete shard`,
@@ -86,7 +89,7 @@ export function changedFilesForShard(
   }
   const diff = Bun.spawnSync(
     ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"],
-    { cwd: repository },
+    { cwd: repository, windowsHide: true },
   );
   if (diff.exitCode !== 0) return null;
   const changed = diff.stdout

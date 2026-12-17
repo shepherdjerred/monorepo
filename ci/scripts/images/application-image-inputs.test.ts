@@ -100,6 +100,7 @@ describe("application image inputs", () => {
         },
         stdout: "ignore",
         stderr: "pipe",
+        windowsHide: true,
       });
       const [stderr, exitCode] = await Promise.all([
         new Response(child.stderr).text(),

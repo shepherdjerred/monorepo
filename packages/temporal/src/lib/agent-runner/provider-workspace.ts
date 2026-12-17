@@ -14,7 +14,7 @@ export async function prepareProviderWorkspace(
   }
   const subprocess = Bun.spawn(
     ["chown", "-R", providerUid.toString(), workdir],
-    { stdout: "ignore", stderr: "pipe" },
+    { stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const [exitCode, stderr] = await Promise.all([
     subprocess.exited,

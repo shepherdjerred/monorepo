@@ -17,6 +17,7 @@ import { requireContainerResources } from "./require-container-resources.js";
 import { namingConvention } from "./naming-convention.js";
 import { noRelativePackages } from "./no-relative-packages.js";
 import { noRestrictedSyntax } from "./no-restricted-syntax.js";
+import { requireWindowsHide } from "./require-windows-hide.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -49,6 +50,7 @@ export const customRulesPlugin = {
     "naming-convention": namingConvention,
     "no-relative-packages": noRelativePackages,
     "no-restricted-syntax": noRestrictedSyntax,
+    "require-windows-hide": requireWindowsHide,
   },
 };
 
@@ -72,4 +74,5 @@ export {
   namingConvention,
   noRelativePackages,
   noRestrictedSyntax,
+  requireWindowsHide,
 };

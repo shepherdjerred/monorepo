@@ -107,6 +107,7 @@ export async function generateNativeNotices(
         cwd: macRoot,
         stdout: "ignore",
         stderr: "inherit",
+        windowsHide: true,
       });
       if ((await resolveChild.exited) !== 0) {
         throw new Error(

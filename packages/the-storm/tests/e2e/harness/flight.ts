@@ -53,7 +53,7 @@ export async function recordFlight(
   await chmod(path.join(out, "flight.jfr"), 0o600);
   const process = Bun.spawn(
     ["mise", "exec", "--", "jfr", "summary", path.join(out, "flight.jfr")],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, code] = await Promise.all([
     new Response(process.stdout).text(),

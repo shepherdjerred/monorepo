@@ -1141,6 +1141,7 @@ describe("benchmark runtime overlay", () => {
           cwd: runtimeDirectory,
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const [stdout, stderr, exitCode] = await Promise.all([

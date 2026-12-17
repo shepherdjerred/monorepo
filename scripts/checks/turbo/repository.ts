@@ -70,6 +70,7 @@ function output(command: readonly string[]): string {
     stdout: "pipe",
     stderr: "pipe",
     env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
+    windowsHide: true,
   });
   if (result.exitCode !== 0)
     throw new Error(

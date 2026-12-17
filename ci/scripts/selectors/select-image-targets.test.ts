@@ -941,6 +941,7 @@ function runGit(repoRoot: string, args: readonly string[]): void {
     cwd: repoRoot,
     stderr: "pipe",
     stdout: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(new TextDecoder().decode(result.stderr));
@@ -960,6 +961,7 @@ describe("changedPathsSince", () => {
       const baseResult = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
         cwd: fixture,
         stdout: "pipe",
+        windowsHide: true,
       });
       const base = new TextDecoder().decode(baseResult.stdout).trim();
       await mkdir(`${fixture}/packages/docs`, { recursive: true });

@@ -83,6 +83,7 @@ async function resolveMiseDotnet(miseBinary: string): Promise<string> {
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -324,6 +325,7 @@ async function spawnStepProcess(
       stdin: "inherit",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,

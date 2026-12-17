@@ -98,6 +98,7 @@ async function run(command: string[], description: string): Promise<void> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stderr, exitCode] = await Promise.all([
     new Response(process.stderr).text(),
@@ -379,7 +380,7 @@ export async function speakRawFile(
       "24000",
       "pipe:1",
     ],
-    { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const encoder = new DiscordOpusEncoder();
   speaker.connection.mediaConnection.setSpeaking(true);

@@ -26,6 +26,7 @@ test("the Storm build validates page and asset destinations at the site root", a
         cwd: directory,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       const [exitCode, stdout, stderr] = await Promise.all([
         child.exited,

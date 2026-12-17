@@ -38,7 +38,7 @@ beforeAll(async () => {
     "nut",
     "-y",
     fixturePath,
-  ]);
+  ], { windowsHide: true });
 
   if (ffmpeg.exitCode !== 0) {
     throw new Error(

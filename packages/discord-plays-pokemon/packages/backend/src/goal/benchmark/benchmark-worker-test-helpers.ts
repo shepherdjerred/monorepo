@@ -8,6 +8,7 @@ export async function bootWorkerSource(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   await child.stdin.write(workerSource);
   await child.stdin.end();

@@ -120,6 +120,7 @@ export class DolphinHost {
         stdin: "ignore",
         stdout: "ignore",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     this.child = child;
@@ -224,6 +225,7 @@ export class DolphinHost {
         const process = Bun.spawn(["mkfifo", "-m", "600", file], {
           stdout: "ignore",
           stderr: "pipe",
+          windowsHide: true,
         });
         if ((await process.exited) !== 0)
           throw new Error("Could not create a Dolphin controller pipe");

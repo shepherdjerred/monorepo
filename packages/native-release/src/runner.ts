@@ -42,6 +42,7 @@ export const bunRunner: ProcessRunner = async (command, options = {}) => {
         : new TextEncoder().encode(options.stdin),
     stdout: output === "capture" ? "pipe" : output,
     stderr: output === "capture" ? "pipe" : output,
+    windowsHide: true,
   });
   if (output !== "capture") {
     return { exitCode: await child.exited, stdout: "", stderr: "" };

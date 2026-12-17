@@ -84,6 +84,7 @@ export async function* runSubscriptionCodexEvents(input: {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const stderr = captureStderr(child.stderr);

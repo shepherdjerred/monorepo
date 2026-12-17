@@ -11,6 +11,7 @@ test("real ffmpeg, demux, and paced audio/video survive playback, seeking, and r
       stdout: "pipe",
       stderr: "pipe",
       signal: AbortSignal.timeout(85_000),
+      windowsHide: true,
     },
   );
   const [exitCode, stdout, stderr] = await Promise.all([

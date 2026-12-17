@@ -38,7 +38,7 @@ export async function listAvfoundationAudioDevices(
       "-i",
       "",
     ],
-    { stdin: "ignore", stdout: "ignore", stderr: "pipe" },
+    { stdin: "ignore", stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const output = await new Response(subprocess.stderr).text();
   await subprocess.exited;

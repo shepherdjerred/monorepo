@@ -77,6 +77,7 @@ export const defaultWorkdirDeps: WorkdirDeps = {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const exitCode = await proc.exited;
     if (exitCode !== 0) {
@@ -94,6 +95,7 @@ export const defaultWorkdirDeps: WorkdirDeps = {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const exitCode = await proc.exited;
     if (exitCode !== 0) {
@@ -139,6 +141,7 @@ async function writeGitAskpass(scriptPath: string): Promise<void> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const exitCode = await chmod.exited;
   if (exitCode !== 0) {
@@ -209,6 +212,7 @@ async function cloneViaGitAskpass(params: CloneParams): Promise<void> {
       stdout: "pipe",
       stderr: "pipe",
       env: gitEnv,
+      windowsHide: true,
     },
   );
   const exitCode = await proc.exited;
@@ -229,6 +233,7 @@ async function cloneViaGitAskpass(params: CloneParams): Promise<void> {
       stderr: "pipe",
       cwd: params.dest,
       env: gitEnv,
+      windowsHide: true,
     },
   );
   const fetchExit = await fetch.exited;
@@ -244,6 +249,7 @@ async function cloneViaGitAskpass(params: CloneParams): Promise<void> {
     stdout: "pipe",
     stderr: "pipe",
     cwd: params.dest,
+    windowsHide: true,
   });
   const checkoutExit = await checkout.exited;
   if (checkoutExit !== 0) {

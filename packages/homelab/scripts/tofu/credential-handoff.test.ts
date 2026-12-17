@@ -440,6 +440,7 @@ describe("credential preparation", () => {
         cwd: fixture,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       const [stdout, , code] = await Promise.all([
         new Response(child.stdout).text(),
@@ -499,7 +500,12 @@ describe("credential preparation", () => {
         "application-secrets",
         "apply",
       ],
-      { env: { PATH: Bun.env["PATH"] }, stdout: "pipe", stderr: "pipe" },
+      {
+        env: { PATH: Bun.env["PATH"] },
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      },
     );
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

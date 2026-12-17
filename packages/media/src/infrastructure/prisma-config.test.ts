@@ -26,6 +26,7 @@ async function runPrismaMigrateDiff(fromSchemaPath: string) {
       env,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const stdout = await new Response(proc.stdout).text();

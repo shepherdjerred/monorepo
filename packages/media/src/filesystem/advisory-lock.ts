@@ -63,6 +63,7 @@ async function withLockHelper<T>(
       stdio: ["pipe", "pipe", "ignore"],
       // Python is a system runtime prerequisite; the helper inherits no application credentials.
       env: {},
+      windowsHide: true,
     },
   );
   const exited = new Promise<void>((resolve) => {

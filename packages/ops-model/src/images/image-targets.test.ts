@@ -51,7 +51,7 @@ test("policy loads before workspace dependencies are installed", async () => {
     );
     const result = Bun.spawnSync(
       [process.execPath, "--no-install", "src/images/image-targets.ts"],
-      { cwd: dir, stdout: "pipe", stderr: "pipe" },
+      { cwd: dir, stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     expect(result.exitCode, result.stderr.toString()).toBe(0);
   } finally {

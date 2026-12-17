@@ -57,12 +57,10 @@ async function render(chartName: string, manifest: string, selected: unknown) {
       path.join(directory, "templates/hosts.yaml"),
       workerPoolTemplate(manifest, chartName),
     );
-    const command = Bun.spawnSync([
-      "helm",
-      "template",
-      "worker-test",
-      directory,
-    ]);
+    const command = Bun.spawnSync(
+      ["helm", "template", "worker-test", directory],
+      { windowsHide: true },
+    );
     if (command.exitCode !== 0) throw new Error(command.stderr.toString());
     // ArgoCD's Kubernetes conversion reads YAML 1.1 boolean spellings.
     return parseAllDocuments(command.stdout.toString(), { version: "1.1" })

@@ -99,6 +99,7 @@ exit 91
       env,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
 

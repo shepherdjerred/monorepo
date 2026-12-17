@@ -112,6 +112,7 @@ async function cli(bytes: Uint8Array, settled: boolean) {
       stdin: bytes,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

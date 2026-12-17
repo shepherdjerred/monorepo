@@ -209,6 +209,7 @@ async function propertyDigest(
   const child = Bun.spawn(["sh", "-c", command, "runtime-input", file], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const output = await new Response(child.stdout).text();
   await new Response(child.stderr).text();

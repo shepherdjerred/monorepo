@@ -267,7 +267,7 @@ async function decodeFrameCount(
       "yuv420p",
       "pipe:1",
     ],
-    { stdin: bitstream, stdout: "pipe", stderr: "pipe" },
+    { stdin: bitstream, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [decoded, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).arrayBuffer(),
@@ -339,7 +339,7 @@ async function decodeLumaFrames(bitstream: Buffer): Promise<Buffer[]> {
       "gray",
       "pipe:1",
     ],
-    { stdin: bitstream, stdout: "pipe", stderr: "pipe" },
+    { stdin: bitstream, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [decoded, exitCode] = await Promise.all([
     new Response(proc.stdout).arrayBuffer(),
@@ -438,7 +438,7 @@ if (dumpTarget !== undefined) {
       "1",
       dumpTarget,
     ],
-    { stdin: tail, stdout: "pipe", stderr: "pipe" },
+    { stdin: tail, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   if ((await dump.exited) !== 0) throw new Error("frame dump failed");
   process.stdout.write(`dumped a decoded frame to ${dumpTarget}\n`);

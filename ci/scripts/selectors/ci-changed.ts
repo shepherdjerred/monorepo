@@ -16,6 +16,7 @@ async function execute(
   const process = Bun.spawn([...command], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   const stdout = await new Response(process.stdout).text();
   return { exitCode: await process.exited, stdout };

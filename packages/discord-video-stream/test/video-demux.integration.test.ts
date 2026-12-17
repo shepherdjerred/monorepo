@@ -12,6 +12,7 @@ function ffmpeg(args: string[], stdin?: Uint8Array): Buffer {
     {
       ...(stdin === undefined ? {} : { stdin }),
       maxBuffer: 4 * 1024 * 1024,
+      windowsHide: true,
     },
   );
   if (result.exitCode !== 0) throw new Error(result.stderr.toString());
@@ -103,7 +104,7 @@ describe("native video demux filter chain", () => {
       }
     `,
       ],
-      { stdin: media, stdout: "pipe", stderr: "pipe" },
+      { stdin: media, stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [exitCode, stderr] = await Promise.all([
       child.exited,

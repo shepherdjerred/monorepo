@@ -5,6 +5,7 @@ async function runOp(args: string[]): Promise<string> {
   const proc = Bun.spawn(["op", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const output = await new Response(proc.stdout).text();
   const exitCode = await proc.exited;

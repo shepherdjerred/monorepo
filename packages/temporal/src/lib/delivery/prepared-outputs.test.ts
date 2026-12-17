@@ -37,6 +37,7 @@ function git(args: string[]) {
       GIT_COMMITTER_EMAIL: "t@localhost",
     },
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0)
     throw new Error(`git ${args.join(" ")}: ${result.stderr.toString()}`);

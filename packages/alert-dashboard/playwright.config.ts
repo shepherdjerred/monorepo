@@ -11,7 +11,7 @@ const portProc = Bun.spawnSync(
     fileURLToPath(new URL("../..", import.meta.url)),
     "ALERT_DASHBOARD_E2E_PORT",
   ],
-  { env: Bun.env, stdout: "pipe", stderr: "pipe" },
+  { env: Bun.env, stdout: "pipe", stderr: "pipe", windowsHide: true },
 );
 if (portProc.exitCode !== 0) {
   throw new Error(

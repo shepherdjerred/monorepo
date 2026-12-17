@@ -17,6 +17,7 @@ export async function formatGeneratedFiles(
         stdin: new Blob([input]),
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [formatted, stderr, exitCode] = await Promise.all([

@@ -86,7 +86,7 @@ async function generateClip(ffmpegPath: string): Promise<void> {
       "6",
       CLIP,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const code = await proc.exited;
   if (code !== 0) {

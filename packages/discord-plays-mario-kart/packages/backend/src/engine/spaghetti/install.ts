@@ -185,7 +185,7 @@ export async function ensureGameArchive(
         "--additional-files",
         "meta/mods.toml",
       ],
-      { cwd: work, stdout: "ignore", stderr: "pipe" },
+      { cwd: work, stdout: "ignore", stderr: "pipe", windowsHide: true },
     );
     const [stderr, code] = await Promise.all([
       new Response(torch.stderr).text(),

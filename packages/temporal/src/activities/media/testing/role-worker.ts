@@ -179,6 +179,7 @@ function pinnedRuntime(name: "temporal" | "node") {
   const resolved = Bun.spawnSync(["mise", "which", name], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (resolved.exitCode !== 0) throw new Error(`Pinned ${name} required`);
   const filename = resolved.stdout.toString().trim();
@@ -211,6 +212,7 @@ export async function startMovieWorkflowWorker(options: {
       stdin: "pipe",
       stdout: Bun.file(path.join(options.directory, "workflow.log")),
       stderr: Bun.file(path.join(options.directory, "workflow-errors.log")),
+      windowsHide: true,
     },
   );
   try {

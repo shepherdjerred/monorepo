@@ -203,7 +203,7 @@ async function main() {
             "--task-queue",
             plan.queue,
           ],
-          { stdout: "ignore", stderr: "inherit" },
+          { stdout: "ignore", stderr: "inherit", windowsHide: true },
         );
         if ((await command.exited) !== 0)
           throw new Error(

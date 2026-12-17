@@ -52,6 +52,7 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
     },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
 
   async function waitUntilHealthy(): Promise<void> {
@@ -159,6 +160,7 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
         env: Bun.env,
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     testExitCode = await tests.exited;

@@ -21,6 +21,7 @@ const runCommand = async (command: string, args: string[]) => {
   const proc = Bun.spawn([command, ...args], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
 
   const output = await new Response(proc.stdout).text();

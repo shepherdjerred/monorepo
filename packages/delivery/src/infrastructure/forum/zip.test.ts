@@ -37,6 +37,7 @@ sys.stdout.buffer.write(out.getvalue())`;
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     await child.stdin.write(
       JSON.stringify(

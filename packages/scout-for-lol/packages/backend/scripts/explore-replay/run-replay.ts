@@ -344,7 +344,11 @@ function manifestDifferences(
  * from different uncommitted states are visibly different.
  */
 async function gitOutput(args: readonly string[]): Promise<string> {
-  const proc = Bun.spawn(["git", ...args], { stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(["git", ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [out, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
     proc.exited,

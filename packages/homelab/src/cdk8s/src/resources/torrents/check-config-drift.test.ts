@@ -62,6 +62,7 @@ async function runGuard(
   const proc = Bun.spawn(["sh", scriptPath, seedPath, livePath], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const code = await proc.exited;
   const stderr = await new Response(proc.stderr).text();

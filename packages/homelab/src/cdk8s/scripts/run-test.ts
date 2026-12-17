@@ -44,6 +44,7 @@ export async function executeTestCommand(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return await child.exited;
 }

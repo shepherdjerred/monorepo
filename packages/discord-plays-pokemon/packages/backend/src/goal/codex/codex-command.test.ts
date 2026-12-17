@@ -237,6 +237,7 @@ test("pokemonctl advertises advance and sends one guarded request", async () => 
         },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
 
@@ -264,7 +265,7 @@ test("pokemonctl advertises advance and sends one guarded request", async () => 
         path.join(import.meta.dir, "..", "control", "pokemonctl.ts"),
         "--help",
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     expect(await help.exited).toBe(0);
     expect(await new Response(help.stderr).text()).toBe("");

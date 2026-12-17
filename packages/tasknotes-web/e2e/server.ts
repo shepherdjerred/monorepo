@@ -9,6 +9,7 @@ const generated = Bun.spawnSync([process.execPath, "run", "generate"], {
   cwd,
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 if (!generated.success)
   throw new Error("The test server could not generate its Prisma client.");
@@ -29,5 +30,6 @@ const server = Bun.spawn([process.execPath, "run", "src/index.ts"], {
   },
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 process.exitCode = await server.exited;

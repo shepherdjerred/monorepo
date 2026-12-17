@@ -19,6 +19,7 @@ describe("CLI", () => {
     const proc = Bun.spawnSync(["bun", CLI_PATH, ...args], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     return {
       stdout: proc.stdout.toString(),

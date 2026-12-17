@@ -232,6 +232,7 @@ async function extractArchive(archive: string, directory: string) {
     env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0)
     throw new Error(`Unable to extract chart archive ${archive}`);

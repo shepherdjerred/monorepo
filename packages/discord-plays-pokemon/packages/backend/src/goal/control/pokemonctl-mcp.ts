@@ -40,6 +40,7 @@ export async function runPokemonctl(
     stdout: "pipe",
     stderr: "pipe",
     ...(signal === undefined ? {} : { signal, killSignal: "SIGKILL" }),
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

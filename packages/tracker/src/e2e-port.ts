@@ -46,6 +46,7 @@ function lsof(args: readonly string[]): { code: number; stdout: string } {
   const result = Bun.spawnSync(["lsof", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0 && result.exitCode !== 1) {
     throw new Error(

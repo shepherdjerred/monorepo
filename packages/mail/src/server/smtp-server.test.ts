@@ -63,7 +63,7 @@ async function generateSelfSignedCert(options: {
       "-subj",
       `/CN=${options.commonName}`,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stderr, exitCode] = await Promise.all([
     new Response(proc.stderr).text(),
@@ -97,6 +97,7 @@ async function runOpensslStartTlsSession(
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   await proc.stdin.write(commandsAfterTls);

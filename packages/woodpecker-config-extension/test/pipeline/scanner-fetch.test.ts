@@ -29,6 +29,7 @@ function git(args: string[], cwd: string) {
     env: { ...env, HOME: cwd },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: child.exitCode,
@@ -95,6 +96,7 @@ function runHistory(workspace: string): string {
       env: { ...env, HOME: workspace },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   if (child.exitCode !== 0)

@@ -93,6 +93,7 @@ async function resolvePinnedDotnet(): Promise<{
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -132,6 +133,7 @@ async function runChecked(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,
@@ -206,6 +208,7 @@ function verifyRegexOracle(executable: string): void {
       DOTNET_NOLOGO: "1",
       LANG: "en_US.UTF-8",
     },
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -321,6 +324,7 @@ function verifySubtitleTools(venvPython: string, ffsubsyncBin: string): void {
       stdout: "pipe",
       stderr: "pipe",
       env,
+      windowsHide: true,
     },
   );
   if (pythonCheck.exitCode !== 0) {
@@ -332,6 +336,7 @@ function verifySubtitleTools(venvPython: string, ffsubsyncBin: string): void {
     stdout: "pipe",
     stderr: "pipe",
     env,
+    windowsHide: true,
   });
   if (ffsubsyncCheck.exitCode !== 0) {
     throw new Error(

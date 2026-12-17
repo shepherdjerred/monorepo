@@ -434,7 +434,8 @@ async function helmTemplate(chart: ExternalChart): Promise<HelmTemplateResult> {
 
     for (let attempt = 1; attempt <= totalAttempts; attempt++) {
       const spawn = Bun.spawnSync(args, {
-        timeout: 60_000, // 60s per chart
+        timeout: 60_000,
+        windowsHide: true, // 60s per chart
       });
 
       const stdout = spawn.stdout.toString();

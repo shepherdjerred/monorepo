@@ -284,6 +284,7 @@ async function runGit(
     cwd: REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

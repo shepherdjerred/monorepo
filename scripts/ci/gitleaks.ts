@@ -16,6 +16,7 @@ async function validate(command: readonly string[]): Promise<number> {
   const child = Bun.spawn([...command], {
     stdout: "ignore",
     stderr: "inherit",
+    windowsHide: true,
   });
   return child.exited;
 }
@@ -25,7 +26,7 @@ async function readChangedFiles(
 ): Promise<readonly string[] | undefined> {
   const child = Bun.spawn(
     ["git", "diff", "--no-renames", "--name-only", base, "HEAD"],
-    { stdout: "pipe", stderr: "inherit" },
+    { stdout: "pipe", stderr: "inherit", windowsHide: true },
   );
   const [exitCode, output] = await Promise.all([
     child.exited,
@@ -67,7 +68,7 @@ export async function createTrackedSnapshot(
           "bash",
           snapshot,
         ],
-        { cwd: repository, stdio: "inherit" },
+        { cwd: repository, stdio: "inherit", windowsHide: true },
       );
       archive.once("error", reject);
       archive.once("exit", (code) => {
@@ -141,6 +142,7 @@ async function main(): Promise<number> {
       stdout: "inherit",
       stderr: "inherit",
       env: Bun.env,
+      windowsHide: true,
     });
     return await child.exited;
   } finally {

@@ -26,7 +26,7 @@ const proc = Bun.spawn(
     "plain",
     REPO_ROOT,
   ],
-  { stdout: "inherit", stderr: "inherit" },
+  { stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 
 const code = await proc.exited;

@@ -37,6 +37,7 @@ async function runAuthInitScript(
     env: { PATH: Bun.env["PATH"] ?? "", ...env },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stderr] = await Promise.all([
     proc.exited,

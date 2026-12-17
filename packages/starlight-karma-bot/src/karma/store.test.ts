@@ -31,6 +31,7 @@ beforeAll(async () => {
     env: { ...Bun.env, DATABASE_URL: databaseUrl },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const exitCode = await migration.exited;
   if (exitCode !== 0) {

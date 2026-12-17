@@ -38,6 +38,7 @@ function runGit(
     env,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return { exitCode: res.exitCode, stdout: res.stdout.toString("utf8") };
 }

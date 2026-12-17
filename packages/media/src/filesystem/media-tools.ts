@@ -63,6 +63,7 @@ export const runMediaTool: RunMediaTool = async (tool, args, options) => {
             }
           : {}),
       },
+      windowsHide: true,
     });
     const chunks: Buffer[] = [];
     let length = 0;

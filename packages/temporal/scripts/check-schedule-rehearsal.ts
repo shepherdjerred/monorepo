@@ -35,6 +35,7 @@ async function run(
     env: { ...Bun.env, ...options.env },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await proc.exited;
   if (exitCode !== 0) {
@@ -48,6 +49,7 @@ async function commandExists(name: string): Promise<boolean> {
   const proc = Bun.spawn(["sh", "-c", `command -v ${name}`], {
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
   return (await proc.exited) === 0;
 }
@@ -57,6 +59,7 @@ async function writeTrackedFilesManifest(manifestPath: string): Promise<void> {
     cwd: REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).arrayBuffer(),
