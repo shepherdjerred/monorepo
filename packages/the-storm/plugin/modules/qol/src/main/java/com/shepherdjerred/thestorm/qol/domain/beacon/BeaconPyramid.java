@@ -37,6 +37,9 @@ public final class BeaconPyramid {
   public static OptionalInt tier(Probe probe, int layersAbove) {
     var layers = Math.min(BeaconEffects.MAX_TIER, layersAbove);
     for (var layer = 1; layer <= layers; layer++) {
+      // Any non-base block ends the pyramid at this layer even if another cell is unloaded, so
+      // scan the whole layer before letting an unloaded cell make the tier unknown.
+      var unloaded = false;
       for (var dx = -layer; dx <= layer; dx++) {
         for (var dz = -layer; dz <= layer; dz++) {
           switch (probe.at(dx, -layer, dz)) {
@@ -44,11 +47,12 @@ public final class BeaconPyramid {
             case OTHER -> {
               return OptionalInt.of(layer - 1);
             }
-            case UNLOADED -> {
-              return OptionalInt.empty();
-            }
+            case UNLOADED -> unloaded = true;
           }
         }
+      }
+      if (unloaded) {
+        return OptionalInt.empty();
       }
     }
     return OptionalInt.of(Math.max(0, layers));

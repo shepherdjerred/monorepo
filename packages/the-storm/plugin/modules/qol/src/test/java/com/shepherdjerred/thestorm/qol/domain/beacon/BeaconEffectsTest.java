@@ -81,4 +81,16 @@ final class BeaconEffectsTest {
         (dx, dy, dz) -> dx == 3 ? BeaconPyramid.Cell.UNLOADED : BeaconPyramid.Cell.BASE;
     assertThat(BeaconPyramid.tier(edge, 64)).isEmpty();
   }
+
+  @Test
+  void aHoleProvesTheTierEvenWhenAnEarlierCellIsUnloaded() {
+    BeaconPyramid.Probe holedEdge =
+        (dx, dy, dz) -> {
+          if (dy == -2 && dx == -2) {
+            return BeaconPyramid.Cell.UNLOADED;
+          }
+          return dy == -2 && dx == 2 ? BeaconPyramid.Cell.OTHER : BeaconPyramid.Cell.BASE;
+        };
+    assertThat(BeaconPyramid.tier(holedEdge, 64)).isEqualTo(OptionalInt.of(1));
+  }
 }
