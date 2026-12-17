@@ -10,7 +10,6 @@ describe("macOS native lanes", () => {
 
   test("cover the native surfaces", () => {
     expect(steps.map((s) => s.key)).toEqual([
-      "quotabar-macos",
       "hkctl-native",
       "machine-vitals-native",
       "tasknotes-native",

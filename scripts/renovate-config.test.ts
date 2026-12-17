@@ -838,18 +838,6 @@ const HINTED_PINS: [
     "plain",
   ],
   [
-    "packages/toolkit/src/lib/brim/capture/engine.ts",
-    "pypi",
-    "mitmproxy",
-    "plain",
-  ],
-  [
-    "packages/toolkit/src/lib/brim/capture/engine.ts",
-    "python-version",
-    "python",
-    "plain",
-  ],
-  [
     "packages/windows-cross-compiler/Dockerfile",
     "github-tags",
     "wine-mirror/wine",

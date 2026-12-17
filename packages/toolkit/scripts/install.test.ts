@@ -34,11 +34,10 @@ test("installation remains scoped below the supplied home directory", () => {
   expect(installPaths("/home/test")).toEqual({
     binary: "/home/test/.local/bin/toolkit",
     legacyBinary: "/home/test/.local/bin/tools",
-    brimBinary: "/home/test/.local/bin/brim",
   });
 });
 
-test("Windows installs native toolkit.exe and brim.exe under the user profile", () => {
+test("Windows installs native toolkit.exe under the user profile", () => {
   const home = String.raw`C:\Users\Test User`;
   const steps = buildSteps(home, "win32");
   expect(steps).toEqual([
@@ -55,18 +54,6 @@ test("Windows installs native toolkit.exe and brim.exe under the user profile", 
       ],
       output: "dist/toolkit.exe",
       destination: String.raw`C:\Users\Test User\.local\bin\toolkit.exe`,
-    },
-    {
-      argv: [
-        "bun",
-        "build",
-        "./src/brim.ts",
-        "--compile",
-        "--target=bun-windows-x64",
-        "--outfile=dist/brim.exe",
-      ],
-      output: "dist/brim.exe",
-      destination: String.raw`C:\Users\Test User\.local\bin\brim.exe`,
     },
   ]);
   expect(installPaths(home, "win32").legacyBinary).toBe(
@@ -168,10 +155,10 @@ test("replaceInstalledFile renames aside locked Windows binaries and rolls back 
   ]);
 });
 
-test("macOS builds toolkit and brim", () => {
+test("macOS builds toolkit", () => {
   expect(
     buildSteps("/Users/test", "darwin").map((step) => step.destination),
-  ).toEqual(["/Users/test/.local/bin/toolkit", "/Users/test/.local/bin/brim"]);
+  ).toEqual(["/Users/test/.local/bin/toolkit"]);
 });
 
 test("unsupported platforms fail loudly", () => {

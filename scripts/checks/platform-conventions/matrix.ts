@@ -263,10 +263,6 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workloadClass: "native-app",
     flagCatalog: "justin",
   },
-  {
-    workspace: "packages/macos-ai-subscription-tracker",
-    workloadClass: "native-app",
-  },
   { workspace: "packages/macos-machine-vitals", workloadClass: "native-app" },
   { workspace: "packages/pr-fleet-controller", workloadClass: "native-app" },
   {

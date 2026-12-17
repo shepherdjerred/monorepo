@@ -42,7 +42,7 @@ const base: Request = {
   targetRepoCandidates: [],
   agentArgs: [],
   safe: false,
-  launcher: "brim",
+  launcher: "wrapper",
   note: null,
   prepared: null,
 };
@@ -77,11 +77,6 @@ function gitTable(
 
 function baseRuntime(overrides: Partial<Runtime> = {}) {
   const calls: string[] = [];
-  const brimCalls: {
-    machine: string | null;
-    cwd: string;
-    args: string[];
-  }[] = [];
   const gitCalls: {
     machine: string | null;
     cwd: string;
@@ -113,29 +108,6 @@ function baseRuntime(overrides: Partial<Runtime> = {}) {
   ]);
 
   const runtime: Runtime = {
-    brim(machine, cwd, args) {
-      calls.push("prepare");
-      brimCalls.push({ machine, cwd, args });
-      return Promise.resolve(
-        okOut(
-          JSON.stringify({
-            sourceProvider: "claude-code",
-            sourceDisplayName: "Claude Code",
-            historySource: "claude",
-            historyId: 42,
-            sourceId: "sess-1",
-            title: samplePrepared.title,
-            cwd: samplePrepared.cwd,
-            gitBranch: "feat/takeover",
-            rawTranscriptPath: "/tmp/raw.jsonl",
-            handoffPath: samplePrepared.handoffPath,
-            messageCount: 18,
-            prompt: samplePrepared.prompt,
-            terminal: { address: "t7", space: "sp1", tab: "tb2" },
-          }),
-        ),
-      );
-    },
     git(machine, cwd, args) {
       gitCalls.push({ machine, cwd, args });
       return Promise.resolve(fail("not configured", 128));
@@ -237,7 +209,6 @@ function baseRuntime(overrides: Partial<Runtime> = {}) {
   return {
     runtime,
     calls,
-    brimCalls,
     gitCalls,
     writtenHandoffs,
     newSpaces,
@@ -266,7 +237,7 @@ test("requests are validated strictly and remain backward-compatible when cross-
     machine: "karpathy",
     agentArgs: [],
     safe: false,
-    launcher: "brim",
+    launcher: "wrapper",
     note: null,
     prepared: null,
   });
@@ -412,14 +383,14 @@ test("shortTitle compacts multiline and overly long titles", () => {
 
 test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prompt for same-machine pane.split", () => {
   expect(launch(base, samplePrepared)).toEqual({
-    argv: ["brim", "--provider", "codex", "--", "--"],
+    argv: ["codex", "--"],
     task: samplePrepared.prompt,
     typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
   expect(launch({ ...base, splitTab: true }, samplePrepared)).toEqual({
-    argv: ["brim", "--provider", "codex", "--", "--", samplePrepared.prompt],
+    argv: ["codex", "--", samplePrepared.prompt],
     task: null,
     typed: false,
     tabTitle: "Fix cross-provider handoff",
@@ -431,7 +402,7 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
       samplePrepared,
     ),
   ).toEqual({
-    argv: ["brim", "--provider", "codex", "--", "--"],
+    argv: ["codex", "--"],
     task: samplePrepared.prompt,
     typed: false,
     tabTitle: "Fix cross-provider handoff",
@@ -452,10 +423,7 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
     argv: [
       "env",
       "AGENT_SAFE=1",
-      "brim",
-      "--provider",
-      "claude-code",
-      "--",
+      "claude",
       "--permission-mode",
       "plan",
       "--name",
@@ -468,21 +436,14 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
   });
 
   expect(launch({ ...base, provider: "antigravity" }, samplePrepared)).toEqual({
-    argv: [
-      "brim",
-      "--provider",
-      "antigravity",
-      "--",
-      "-i",
-      samplePrepared.prompt,
-    ],
+    argv: ["agy", "-i", samplePrepared.prompt],
     task: null,
     typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
   expect(launch({ ...base, provider: "kimi" }, samplePrepared)).toEqual({
-    argv: ["brim", "--provider", "kimi", "--"],
+    argv: ["kimi"],
     task: null,
     typed: true,
     tabTitle: "Fix cross-provider handoff",
@@ -530,38 +491,30 @@ test("single-pane tab replacement runs prepare -> tab.new -> tab.move -> tab.clo
     },
   );
 
-  expect(fake.calls).toEqual(["prepare", "tab.new", "tab.move", "tab.close"]);
-  expect(steps).toEqual(["preparing", "opening", "moving", "closing"]);
-  expect(fake.brimCalls).toEqual([
-    {
-      machine: null,
-      cwd: "/repo",
-      args: [
-        "takeover",
-        "--prepare",
-        "--json",
-        "--terminal",
-        "t7",
-        "--note",
-        "Run bun test first",
-      ],
-    },
+  expect(fake.calls).toEqual([
+    "hc:read",
+    "writeFallback",
+    "tab.new",
+    "tab.move",
+    "tab.close",
   ]);
+  expect(steps).toEqual(["preparing", "opening", "moving", "closing"]);
+  expect(fake.hcCalls).toEqual([["read", "--lines", "200", "t7"]]);
   expect(fake.newTabs).toEqual([
     {
       space: "sp1",
-      folder: "/repo/sub",
-      name: "Fix cross-provider handoff",
-      argv: ["brim", "--provider", "codex", "--", "--"],
-      task: samplePrepared.prompt,
+      folder: "/repo",
+      name: "Session takeover",
+      argv: ["codex", "--"],
+      task: expect.stringContaining("Run bun test first"),
     },
   ]);
   expect(fake.moveTabs).toEqual([{ id: "tb9", index: 2 }]);
   expect(fake.closeTabs).toEqual([{ id: "tb2", confirmed: true }]);
   expect(outcome).toEqual({
-    title: "Fix cross-provider handoff",
-    cwd: "/repo/sub",
-    handoffPath: "/tmp/handoff-123.md",
+    title: "Session takeover",
+    cwd: "/repo",
+    handoffPath: "/state/handoffs/t7.md",
     terminal: "t9",
     tab: "tb9",
     space: "sp1",
@@ -574,12 +527,11 @@ test("single-pane tab replacement runs prepare -> tab.new -> tab.move -> tab.clo
 
 test("failure safety: if prepare or opening fails, user's tab or pane is never closed", async () => {
   const failedPrepare = baseRuntime({
-    brim: () =>
-      Promise.resolve(fail("brim: no transcript found for terminal t7\n")),
+    hc: () => Promise.resolve(fail("hc: terminal t7 not found\n")),
   });
 
   await expect(takeOverSession(base, failedPrepare.runtime)).rejects.toThrow(
-    "no transcript found",
+    "terminal t7 not found",
   );
   expect(failedPrepare.newTabs).toEqual([]);
   expect(failedPrepare.closeTabs).toEqual([]);
@@ -602,14 +554,19 @@ test("split-pane tab replacement runs prepare -> pane.split -> pane.close withou
     fake.runtime,
   );
 
-  expect(fake.calls).toEqual(["prepare", "pane.split", "pane.close"]);
+  expect(fake.calls).toEqual([
+    "hc:read",
+    "writeFallback",
+    "pane.split",
+    "pane.close",
+  ]);
   expect(fake.newTabs).toEqual([]);
   expect(fake.closeTabs).toEqual([]);
   expect(fake.splitPanes).toEqual([
     {
       direction: "right",
       pane: "p-agent",
-      argv: ["brim", "--provider", "codex", "--", "--", samplePrepared.prompt],
+      argv: ["codex", "--", expect.stringContaining("5-hour quota exhausted")],
     },
   ]);
   expect(fake.closePanes).toEqual([{ pane: "p-agent" }]);
@@ -617,7 +574,7 @@ test("split-pane tab replacement runs prepare -> pane.split -> pane.close withou
   expect(outcome.migrated).toBe(false);
 });
 
-test("remote machine prefix handling strips machine for brim --terminal and qualifies hc send for Kimi", async () => {
+test("remote machine prefix handling qualifies hc read and hc send for Kimi", async () => {
   expect(bareTerminal("karpathy/t7", "karpathy")).toBe("t7");
   expect(bareTerminal("t7", null)).toBe("t7");
   expect(qualifiedTerminal("t9", "karpathy")).toBe("karpathy/t9");
@@ -633,6 +590,9 @@ test("remote machine prefix handling strips machine for brim --terminal and qual
         gets++;
         const state = gets < 2 ? "blocked" : "idle";
         return Promise.resolve(okOut(JSON.stringify({ status: { state } })));
+      }
+      if (args[0] === "read") {
+        return Promise.resolve(okOut("Error: 5-hour quota exhausted\n"));
       }
       return Promise.resolve(ok);
     },
@@ -652,15 +612,9 @@ test("remote machine prefix handling strips machine for brim --terminal and qual
     fake.runtime,
   );
 
-  expect(fake.brimCalls).toEqual([
-    {
-      machine: "karpathy",
-      cwd: "/repo",
-      args: ["takeover", "--prepare", "--json", "--terminal", "t7"],
-    },
-  ]);
   expect(fake.calls).toEqual([
-    "prepare",
+    "hc:read",
+    "writeFallback",
     "tab.new",
     "tab.move",
     "tab.close",
@@ -669,9 +623,10 @@ test("remote machine prefix handling strips machine for brim --terminal and qual
     "hc:send",
   ]);
   expect(fake.hcCalls).toEqual([
+    ["read", "--lines", "200", "karpathy/t7"],
     ["get", "karpathy/t9", "--json"],
     ["get", "karpathy/t9", "--json"],
-    ["send", "karpathy/t9", samplePrepared.prompt],
+    ["send", "karpathy/t9", expect.stringContaining("5-hour quota exhausted")],
   ]);
   expect(outcome.messageSent).toBe("typed");
 });
@@ -690,7 +645,6 @@ test("Windows profile launcher degrades gracefully via hc read --lines 200", asy
     fake.runtime,
   );
 
-  expect(fake.brimCalls).toEqual([]);
   expect(fake.hcCalls[0]).toEqual(["read", "--lines", "200", "desktop/t4"]);
   expect(outcome.handoffPath).toBe("/state/handoffs/t4.md");
   expect(fake.newTabs[0]?.["task"]).toContain("Check failing tests");
@@ -817,7 +771,8 @@ test("cross-machine main checkout migration fast-forwards clean target main, pre
     "closing",
   ]);
   expect(fake.calls).toEqual([
-    "prepare",
+    "hc:read",
+    "writeFallback",
     "readHandoff",
     "writeTargetHandoff",
     "spaces.ls",
@@ -834,11 +789,9 @@ test("cross-machine main checkout migration fast-forwards clean target main, pre
       machine: "mac-mini",
       name: "monorepo",
       folder: "/Users/jerred/git/monorepo/packages/dotfiles",
-      tab: "Fix cross-provider handoff",
-      argv: ["brim", "--provider", "codex", "--", "--"],
-      task: expect.stringContaining(
-        "/Users/jerred/.toolkit/takeovers/handoff-123.md",
-      ),
+      tab: "Session takeover",
+      argv: ["codex", "--"],
+      task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,
     },
   ]);
@@ -847,9 +800,9 @@ test("cross-machine main checkout migration fast-forwards clean target main, pre
   );
   expect(fake.closedSpaces).toEqual([{ id: "sp1", confirmed: true }]);
   expect(outcome).toEqual({
-    title: "Fix cross-provider handoff",
+    title: "Session takeover",
     cwd: "/Users/jerred/git/monorepo/packages/dotfiles",
-    handoffPath: "/Users/jerred/.toolkit/takeovers/handoff-123.md",
+    handoffPath: "/Users/jerred/.toolkit/takeovers/t7.md",
     terminal: "t9",
     tab: "tb-new",
     space: "sp-new",
@@ -942,11 +895,9 @@ test("cross-machine linked worktree migration creates suffixed worktree, attache
       space: "sp-local-wt",
       folder:
         "/Users/jerred/.herdr/worktrees/monorepo/cross-provider-takeover-2",
-      name: "Fix cross-provider handoff",
-      argv: ["brim", "--provider", "codex", "--", "--"],
-      task: expect.stringContaining(
-        "/Users/jerred/.toolkit/takeovers/handoff-123.md",
-      ),
+      name: "Session takeover",
+      argv: ["codex", "--"],
+      task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,
     },
   ]);
@@ -974,26 +925,19 @@ test("cross-OS migrations pair source preparation with source OS and target laun
       cwd: String.raw`C:\Users\Jerred\scratch\demo`,
       machine: "jerred-desktop",
       targetMachine: "mac-mini",
-      launcher: "brim",
+      launcher: "wrapper",
       spaceTabCount: 3,
     },
     winToMac.runtime,
   );
 
-  expect(winToMac.brimCalls).toEqual([]);
   expect(winToMac.hcCalls[0]).toEqual([
     "read",
     "--lines",
     "200",
     "jerred-desktop/t3",
   ]);
-  expect(winToMac.newSpaces[0]?.["argv"]).toEqual([
-    "brim",
-    "--provider",
-    "codex",
-    "--",
-    "--",
-  ]);
+  expect(winToMac.newSpaces[0]?.["argv"]).toEqual(["codex", "--"]);
   expect(winToMac.newSpaces[0]?.["folder"]).toBe("/Users/jerred/scratch/demo");
   expect(winToMac.closeTabs).toEqual([
     { id: "jerred-desktop/tb1", confirmed: true },
@@ -1020,10 +964,10 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     macToWin.runtime,
   );
 
-  expect(macToWin.brimCalls).toHaveLength(1);
   expect(macToWin.newSpaces[0]?.["argv"]).toEqual(["kimi"]);
   expect(macToWin.calls).toEqual([
-    "prepare",
+    "hc:read",
+    "writeFallback",
     "readHandoff",
     "writeTargetHandoff",
     "spaces.ls",
@@ -1033,13 +977,12 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     "tab.close",
   ]);
   expect(macToWin.hcCalls).toEqual([
+    ["read", "--lines", "200", "t7"],
     ["get", "jerred-desktop/t9", "--json"],
     [
       "send",
       "jerred-desktop/t9",
-      expect.stringContaining(
-        "C:/Users/Jerred/.toolkit/takeovers/handoff-123.md",
-      ),
+      expect.stringContaining("C:/Users/Jerred/.toolkit/takeovers/t7.md"),
     ],
   ]);
   expect(outcome2.messageSent).toBe("typed");
@@ -1095,7 +1038,7 @@ test("my-takeover/agents.js matches my-worktree/agents.js", async () => {
   expect(takeoverAgents).toBe(worktreeAgents);
 });
 
-test("my-takeover init starts local brim --json synchronously before microtask drain", async () => {
+test("my-takeover init starts local knownAgents synchronously before microtask drain", async () => {
   const modsRoot = path.join(
     import.meta.dirname,
     "../private_dot_config/herdr-app/mods/my-takeover",
@@ -1126,7 +1069,7 @@ test("my-takeover init starts local brim --json synchronously before microtask d
     await Bun.write(
       path.join(tempDir, "herdr.js"),
       [
-        "export const execCalls = [];",
+        "export const knownAgentCalls = [];",
         "export const checking = () => false;",
         "export const props = () => ({ terminal: 't91', pane: 'p1', tab: 'tb1', space: 'sp1' });",
         "export const closeOverlay = () => null;",
@@ -1137,11 +1080,11 @@ test("my-takeover init starts local brim --json synchronously before microtask d
         "export const agents = () => [];",
         "export const terminals = () => [{ address: 't91', state: 'live' }];",
         "export const focused = () => null;",
-        "export const exec = (command, args = [], options) => { execCalls.push({ command, args, options }); return new Promise(() => {}); };",
+        "export const exec = () => new Promise(() => {});",
         "export const hc = () => new Promise(() => {});",
         "export const readTextFile = () => Promise.resolve(null);",
         "export const home = () => '/Users/jerred';",
-        "export const knownAgents = () => Promise.resolve([]);",
+        "export const knownAgents = (options) => { knownAgentCalls.push(options); return new Promise(() => {}); };",
         "export const window = () => ({ platform: 'macos' });",
       ].join("\n"),
     );
@@ -1155,32 +1098,22 @@ test("my-takeover init starts local brim --json synchronously before microtask d
       runnerPath,
       [
         "import Takeover from './main.js';",
-        "import { execCalls } from './herdr.js';",
+        "import { knownAgentCalls } from './herdr.js';",
         "const view = new Takeover();",
         "const cx = { focus_handle: () => ({ focus() {} }), timer: { after() {} }, notify() {}, spawn(fn) { void fn(cx); } };",
         "view.init({}, cx);",
-        "export const initialExecCalls = [...execCalls];",
+        "export const initialKnownAgentCalls = [...knownAgentCalls];",
       ].join("\n"),
     );
 
     const mod: unknown = await import(pathToFileURL(runnerPath).href);
     const parsed = z
       .object({
-        initialExecCalls: z.array(
-          z.object({
-            command: z.string(),
-            args: z.array(z.string()),
-            options: z.unknown(),
-          }),
-        ),
+        initialKnownAgentCalls: z.array(z.unknown()),
       })
       .parse(mod);
 
-    expect(parsed.initialExecCalls).toContainEqual({
-      command: "brim",
-      args: ["--json"],
-      options: { on: null },
-    });
+    expect(parsed.initialKnownAgentCalls).toContainEqual({ on: null });
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

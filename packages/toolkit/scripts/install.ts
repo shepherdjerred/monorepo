@@ -37,7 +37,7 @@ if (import.meta.main) {
   for (const step of steps) {
     await $`${[...step.argv]}`.cwd(root);
   }
-  await mkdir(path.dirname(paths.brimBinary), { recursive: true });
+  await mkdir(path.dirname(paths.binary), { recursive: true });
   for (const step of steps) {
     await installBinary(
       path.join(root, step.output),

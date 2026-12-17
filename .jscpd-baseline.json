@@ -64,10 +64,6 @@
       "clones": 1,
       "tokens": 91
     },
-    "packages/macos-ai-subscription-tracker/scripts/export-developer-id.ts|packages/macos-ai-subscription-tracker/scripts/submit-notarization.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
     "packages/media/e2e/system/process.ts|packages/temporal/scripts/promotion/sandbox-acceptance.ts": {
       "clones": 1,
       "tokens": 72
@@ -319,10 +315,6 @@
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
       "clones": 2,
       "tokens": 200
-    },
-    "packages/toolkit/src/lib/brim/takeover/terminal.ts|scripts/e2e-affected.ts": {
-      "clones": 1,
-      "tokens": 71
     }
   }
 }

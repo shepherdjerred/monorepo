@@ -45,8 +45,6 @@ reference.
   guild/channel target and authorized payload.
 - `mc` is a thin client for the mc-harness daemon and imports only
   `@shepherdjerred/mc-harness/protocol/*`; it never defaults to a live server.
-- `history` is a private, rebuildable index. It returns bounded excerpts and
-  never treats old conversation as current system truth.
 - `pr asset` uploads only explicit files/directories and applies the documented
   retention/content-type behavior. Never upload private logs or secrets.
 - `pr asset` and `share` share one upload core (`src/lib/s3/upload.ts`) and

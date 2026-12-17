@@ -29,13 +29,6 @@ region = us-east-1
 credential_process = {{ $toolkit }} aws credential seaweedfs
 {{- end }}
 
-[profile brim-sync]
-endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
-region = us-east-1
-{{- if $agentHost }}
-credential_process = {{ $toolkit }} aws credential brim-sync
-{{- end }}
-
 [profile agent-share]
 endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
 region = us-east-1

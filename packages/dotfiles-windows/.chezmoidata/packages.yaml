@@ -142,5 +142,5 @@ packages:
       note: Microsoft Store via the Xbox app; winget only has the legacy Win32 launcher
     - name: Riot Vanguard
       note: Installed by the Riot Client
-    - name: Scout Desktop Beta, Glitter Boys, TaskNotes, toolkit.exe, brim.exe
-      note: First-party builds from this monorepo (`toolkit.exe` and `brim.exe` rebuilt by `update`)
+    - name: Scout Desktop Beta, Glitter Boys, TaskNotes, toolkit.exe
+      note: First-party builds from this monorepo (`toolkit.exe` rebuilt by `update`)

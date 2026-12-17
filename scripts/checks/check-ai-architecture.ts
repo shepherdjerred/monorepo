@@ -220,18 +220,6 @@ const STREAMBOT_VOICE_TTS_PATHS = new Set([
   "packages/streambot/package.json",
   "packages/streambot/src/voice/corpus-generator.ts",
 ]);
-const SUBSCRIPTION_QUOTA_ENDPOINTS =
-  "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/Providers/ProviderEndpoints.swift";
-// Brim's API view reads OpenAI Costs and Anthropic Cost Report as billing
-// authorities. This is not an inference path.
-const BRIM_API_BILLING_ENDPOINTS =
-  "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/APIPlatformEndpoints.swift";
-const BRIM_API_BILLING_ALLOWED_URLS = new Set([
-  "https://api.openai.com/v1/organization/costs",
-  "https://api.anthropic.com/v1/organizations/cost_report",
-]);
-const DIRECT_PROVIDER_URL =
-  /https:\/\/(?:api\.(?:anthropic|groq|openai|x\.ai)\.com|generativelanguage\.googleapis\.com)[^"'\\\s]*/g;
 // The billed-cost reconciliation reads the OpenAI Costs/Usage and Anthropic
 // Cost/Usage Report admin APIs as the payment authority; this is not an
 // inference path.
@@ -259,16 +247,6 @@ function isTestOrFixture(filePath: string): boolean {
     filePath.includes("/test-fixtures/") ||
     filePath.includes("/fixtures/") ||
     /\.(?:spec|test)\.[^.]+$/.test(filePath)
-  );
-}
-
-function brimBillingLineIsAllowed(source: string): boolean {
-  const urls = source.match(DIRECT_PROVIDER_URL) ?? [];
-  return (
-    urls.length > 0 &&
-    urls.every((url) =>
-      BRIM_API_BILLING_ALLOWED_URLS.has(url.replace(/\/$/, "")),
-    )
   );
 }
 
@@ -371,14 +349,9 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
   ],
   "legacy-agent-sdk": [isTestOrFixture, inSet(DURABLE_AGENT_CLAUDE_SDK_PATHS)],
   "direct-provider-endpoint": [
-    // Brim may use exactly its two billing URLs.
-    (filePath, source) =>
-      filePath === BRIM_API_BILLING_ENDPOINTS &&
-      brimBillingLineIsAllowed(source),
     inLlmRuntimeOrGateway,
     isTestOrFixture,
     isPath(WHISPER_TRANSCRIPTION_ADAPTER),
-    isPath(SUBSCRIPTION_QUOTA_ENDPOINTS),
     inSet(LLM_BILLING_RECONCILIATION_PATHS),
     isPath(HERDR_WORKTREE_NAMING_PATH),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),

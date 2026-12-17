@@ -562,13 +562,6 @@ function writePriority(address, level) {
   setShared("agents.priorities", marks);
 }
 
-async function brimMetadata(args) {
-  const r = await exec("brim", ["metadata", ...args]);
-  if (r.code !== 0)
-    throw new Error(r.stderr.trim() || "Brim metadata request failed");
-  return JSON.parse(r.stdout);
-}
-
 function terminalKey(address, localCore) {
   const split = address.lastIndexOf("/");
   const terminalId = address.slice(split + 1);
@@ -640,13 +633,9 @@ export default class Agents extends View {
       } catch {}
     });
     cx.timer.every(30000, (cx) => cx.notify());
-    cx.timer.every(60000, (cx) => this.pollBrim(cx));
-    this.pollBrim(cx);
     // Off the render path. A failed poll keeps the last rows and hides nothing.
     cx.timer.every(10000, (cx) => this.pollRegistry(cx));
     this.pollRegistry(cx);
-    cx.timer.every(5000, (cx) => this.pollPriorities(cx));
-    this.pollPriorities(cx);
     // Machines can be renamed or added while the app runs; their icons follow.
     const aliases = (cx) =>
       cx.spawn(async (cx) => {
@@ -703,203 +692,12 @@ export default class Agents extends View {
     });
   }
 
-  async updatePriorities() {
-    let list = await brimMetadata(["list"]);
-    if (this.priorityService === false)
-      this.legacyPriorities = { ...priorityMarks() };
-    this.priorityService = list.configured !== false;
-    if (this.priorityService !== shared("brim.priorities-configured"))
-      setShared("brim.priorities-configured", this.priorityService);
-    if (!this.priorityService) return;
-    let localCore = this.localCore;
-    if (!localCore) {
-      const status = await hc(["server", "status", "--json"]);
-      if (status.code !== 0) throw new Error("Herdr core identity unavailable");
-      localCore = JSON.parse(status.stdout).core.id;
-      this.localCore = localCore;
-      setShared("herdr.local-core", localCore);
-    }
-    const all = terminals();
-    const existing = new Map(
-      list.priorities.map((mark) => [
-        `${mark.coreId}/${mark.terminalId}`,
-        mark,
-      ]),
-    );
-    const imported = {};
-    const pending = [];
-    for (const terminal of all) {
-      const key = terminalKey(terminal.address, localCore);
-      if (!key) continue;
-      const mark = existing.get(`${key.coreId}/${key.terminalId}`);
-      if (mark && terminal.state === "finished") {
-        await brimMetadata([
-          "clear",
-          key.coreId,
-          key.terminalId,
-          JSON.stringify({ expectedRevision: mark.revision, ended: true }),
-        ]);
-        existing.delete(`${key.coreId}/${key.terminalId}`);
-      }
-      const priority = this.legacyPriorities[terminal.address];
-      if (
-        this.hostName &&
-        terminal.state === "live" &&
-        PRIORITIES.some((choice) => choice.id === priority)
-      ) {
-        imported[terminal.address] = priority;
-        pending.push({
-          ...key,
-          priority,
-          title: terminal.name?.trim().slice(0, 500) || "Herdr chat",
-          machineName: deviceTitle(
-            terminal.address.includes("/")
-              ? terminal.address.split("/")[0]
-              : null,
-            this.hostName,
-          ),
-        });
-      }
-    }
-    if (pending.length) {
-      await brimMetadata([
-        "import",
-        JSON.stringify({
-          source:
-            deviceTitle(null, this.hostName) === "MacBook"
-              ? "macbook"
-              : "other",
-          priorities: pending,
-        }),
-      ]);
-      for (const address of Object.keys(imported))
-        delete this.legacyPriorities[address];
-      list = await brimMetadata(["list"]);
-    } else {
-      list = { priorities: [...existing.values()] };
-    }
-    localStorage.setItem(
-      "brim-priority-import",
-      JSON.stringify(this.legacyPriorities),
-    );
-    const marks = new Map(
-      list.priorities.map((mark) => [
-        `${mark.coreId}/${mark.terminalId}`,
-        mark.priority,
-      ]),
-    );
-    const local = {};
-    for (const terminal of all) {
-      const key = terminalKey(terminal.address, localCore);
-      const priority = key && marks.get(`${key.coreId}/${key.terminalId}`);
-      if (priority) local[terminal.address] = priority;
-    }
-    if (JSON.stringify(local) !== JSON.stringify(priorityMarks()))
-      setShared("agents.priorities", local);
-  }
-
-  pollPriorities(cx) {
-    if (this.priorityPoll) return;
-    this.priorityPoll = true;
-    cx.spawn(async (cx) => {
-      try {
-        await this.updatePriorities();
-      } catch {
-        // Keep the previous marks across a service or workstation outage.
-      } finally {
-        this.priorityPoll = false;
-        cx.notify();
-      }
-    });
-  }
-
   async savePriority(address, level) {
-    if (shared("brim.priorities-configured") === false) {
-      writePriority(address, level);
-      return;
-    }
-    const key = terminalKey(address, shared("herdr.local-core"));
-    if (!key) throw new Error("Herdr core identity unavailable");
-    const endpoint = [key.coreId, key.terminalId];
-    const { state } = await brimMetadata(["get", ...endpoint]);
-    const terminal = terminals().find((item) => item.address === address);
-    await brimMetadata([
-      level ? "set" : "clear",
-      ...endpoint,
-      JSON.stringify({
-        ...(level
-          ? {
-              priority: level,
-              title: terminal?.name?.trim().slice(0, 500) || "Herdr chat",
-              machineName: deviceTitle(
-                address.includes("/") ? address.split("/")[0] : null,
-                shared("herdr.local-host"),
-              ),
-            }
-          : {}),
-        expectedRevision: state.revision,
-      }),
-    ]);
     writePriority(address, level);
   }
 
-  // Published only when it changes; a failing brim hides nothing and shows nothing.
-  // "brim.quotas": every provider in Brim's order, for my-status.
-  pollBrim(cx) {
-    cx.spawn(async () => {
-      let next = {},
-        quotas = [];
-      try {
-        const r = await exec("brim", ["--json"]);
-        if (r.code === 0) {
-          const brim = JSON.parse(r.stdout);
-          next = spent(brim);
-          quotas = [
-            ...(brim.ranked ?? []),
-            ...(brim.other ?? []),
-            ...(brim.unavailable ?? []),
-          ].map((e) => ({
-            provider: e.provider,
-            displayName: e.displayName,
-            accountLabel: e.accountLabel ?? null,
-            fiveHourUsed: e.fiveHourUsed ?? null,
-            budgetUsed: e.budgetUsed ?? null,
-            budgetKind: e.budgetKind ?? null,
-            budgetResetsIn: e.budgetResetsIn ?? null,
-            available: e.available,
-            reason: e.reason ?? null,
-            snapshotAge: e.snapshotAge ?? null,
-            pools: Array.isArray(e.pools) ? e.pools : null,
-            quotaWindows: Array.isArray(e.quotaWindows) ? e.quotaWindows : null,
-          }));
-        }
-      } catch {}
-      const prevExhausted = shared("brim.exhausted") ?? {};
-      const synced = syncExhaustedFilter(
-        prevExhausted,
-        next,
-        hiddenProviderList(),
-        autoHiddenList(),
-      );
-      if (JSON.stringify(next) !== JSON.stringify(prevExhausted))
-        setShared("brim.exhausted", next);
-      if (
-        JSON.stringify(synced.hidden) !== JSON.stringify(hiddenProviderList())
-      )
-        setShared("agents.providerHidden", synced.hidden);
-      if (
-        JSON.stringify(synced.autoHidden) !== JSON.stringify(autoHiddenList())
-      )
-        setShared("brim.autoHidden", synced.autoHidden);
-      if (
-        JSON.stringify(quotas) !== JSON.stringify(shared("brim.quotas") ?? [])
-      )
-        setShared("brim.quotas", quotas);
-    });
-  }
-
-  // Active registry agents (status active, idle, or blocked). Spawned like
-  // pollBrim: a non-zero exit or bad payload leaves the previous list in place.
+  // Active registry agents (status active, idle, or blocked). A non-zero exit
+  // or bad payload leaves the previous list in place.
   pollRegistry(cx) {
     if (this.registryPoll) return;
     this.registryPoll = true;

@@ -109,7 +109,6 @@ const ROOT_SCRIPTS_HOST_AND_FLAG_INPUTS = [
   pkgInput("homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh"),
   pkgInput("macos-cross-compiler/"),
   pkgInput("tasks-for-obsidian/ios/ci_scripts/"),
-  pkgInput("toolkit/src/lib/brim/capture/engine.ts"),
   pkgInput("windows-cross-compiler/"),
 ] as const;
 

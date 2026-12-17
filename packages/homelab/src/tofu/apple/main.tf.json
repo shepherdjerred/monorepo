@@ -102,6 +102,12 @@
     ],
     "onepassword": [{}]
   },
+  "removed": [
+    {
+      "from": "apple_bundle_id.brim_quotabar",
+      "lifecycle": { "destroy": false }
+    }
+  ],
   "resource": {
     "apple_age_rating_declaration": {
       "facet_ios_age_rating": { "app_id": "6761585663" }
@@ -138,12 +144,6 @@
       }
     },
     "apple_bundle_id": {
-      "brim_quotabar": {
-        "identifier": "com.sjerred.QuotaBar",
-        "lifecycle": { "prevent_destroy": true },
-        "name": "Brim QuotaBar",
-        "platform": "UNIVERSAL"
-      },
       "facet_ios": {
         "identifier": "org.reactjs.native.example.TasksForObsidian",
         "lifecycle": { "prevent_destroy": true },

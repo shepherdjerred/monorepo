@@ -23,7 +23,7 @@ import {
   spawnForwardingSignals,
   signalExitCode,
 } from "#lib/spawn-forwarding.ts";
-import { findSecrets } from "#lib/brim/sync/redact.ts";
+import { findSecrets } from "#test/support/secret-scan.ts";
 import {
   hasExplicitTalosconfig,
   isCredentialFreeTalosctl,

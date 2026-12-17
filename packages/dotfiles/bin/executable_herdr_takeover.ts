@@ -35,13 +35,11 @@ const hcPath = windows ? "hc" : path.join(home, ".local/bin/hc");
 const herdrAppPath = windows
   ? "herdr-app"
   : path.join(home, ".local/bin/herdr-app");
-const brimPath = windows ? "brim" : path.join(home, ".local/bin/brim");
 // On Windows the dialog passes the request in this variable: Start-Process
 // does not quote arguments, so JSON cannot go on the command line.
 const requestVariable = "HERDR_TAKEOVER_REQUEST";
 const stateRoot = path.join(home, ".local/state/herdr-takeover");
 const eventsPath = path.join(stateRoot, "events.jsonl");
-const handoffsDir = path.join(stateRoot, "handoffs");
 const failedDir = path.join(stateRoot, "failed");
 const logTag = "herdr-takeover";
 
@@ -305,12 +303,6 @@ async function fetchSpaces(): Promise<readonly SpaceInfo[]> {
 
 function runtime(): Runtime {
   return {
-    brim: async (m, cwd, args) =>
-      m === null
-        ? capture([brimPath, ...args], { cwd })
-        : // Without a current history index, `brim takeover --prepare`
-          // scans every session (minutes on a busy machine): hc's maximum.
-          hcExec(m, cwd, ["brim", ...args], { timeoutSeconds: 600 }),
     git: async (m, cwd, args) =>
       m === null
         ? capture(["git", ...args], { cwd })
@@ -321,18 +313,17 @@ function runtime(): Runtime {
     writeTargetHandoff: writeRemoteOrLocalTargetHandoff,
     async writeFallbackHandoff(machine, terminal, markdown) {
       const fileName = `${new Date().toISOString().replaceAll(/[:.]/g, "-")}-${terminal.replaceAll(/[^\w.-]+/g, "-")}-${randomUUID().slice(0, 8)}.md`;
-      if (machine === null) {
-        await mkdir(handoffsDir, { recursive: true, mode: 0o700 });
-        const target = path.join(handoffsDir, fileName);
-        await writeFile(target, markdown, { mode: 0o600 });
-        if (!windows) await chmod(target, 0o600);
-        return target;
+      try {
+        const env = await resolveMachineEnv(machine);
+        return await writeRemoteOrLocalTargetHandoff(
+          machine,
+          env,
+          fileName,
+          markdown,
+        );
+      } catch {
+        return null;
       }
-      const ps = `$dir = Join-Path $HOME '.local/state/herdr-takeover/handoffs'; New-Item -ItemType Directory -Force -Path $dir > $null; $out = Join-Path $dir '${fileName}'; [System.IO.File]::WriteAllText($out, [Console]::In.ReadToEnd()); [Console]::Write($out)`;
-      const written = await tryHcExec(machine, psArgs(ps), { stdin: markdown });
-      return written?.code === 0 && written.stdout.trim() !== ""
-        ? written.stdout.trim()
-        : null;
     },
     listSpaces: fetchSpaces,
     async newSpace(args) {

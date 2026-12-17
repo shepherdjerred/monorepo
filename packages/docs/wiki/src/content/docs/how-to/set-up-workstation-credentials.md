@@ -40,8 +40,8 @@ its source.
    ```
 
 3. Store a notarytool profile for release lanes that use one, with an
-   app-specific password from appleid.apple.com. Xcode-based lanes such as
-   Brim notarize through the signed-in account instead.
+   app-specific password from appleid.apple.com. Xcode-based lanes notarize
+   through the signed-in account instead.
 
    ```bash
    xcrun notarytool store-credentials notary --apple-id <apple-id> \
@@ -91,5 +91,5 @@ After rotating a secret in 1Password, run
 
 ## Related
 
-- [Sync agent history across machines](/how-to/sync-agent-history-across-machines/)
+- [LLM stack](/explanation/llm-stack/) (routing workstation agent CLIs via `toolkit llm proxy` to `llm-gateway`)
 - [Rotate provider credentials](/how-to/rotate-provider-credentials/)

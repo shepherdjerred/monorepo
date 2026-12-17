@@ -85,16 +85,6 @@ type MacosLane = {
 
 const LANES: readonly MacosLane[] = [
   {
-    key: "quotabar-macos",
-    label: "QuotaBar macOS",
-    timeoutMinutes: 45,
-    commands: [
-      "bun --no-install ci/scripts/macos/macos-native-preflight.ts quotabar",
-      "bun --no-install run --cwd packages/macos-ai-subscription-tracker verify:macos",
-    ],
-    changed: ["packages/macos-ai-subscription-tracker/**"],
-  },
-  {
     key: "hkctl-native",
     label: "hkctl Swift tests",
     timeoutMinutes: 20,

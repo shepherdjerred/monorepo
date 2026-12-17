@@ -26,7 +26,7 @@ export type Request = {
   readonly branch?: string;
   /** An explicit space/agent title paired with `branch` to skip generated naming. */
   readonly title?: string;
-  /** Brim provider id, or null for a plain shell. */
+  /** Provider id, or null for a plain shell. */
   readonly provider: string | null;
   /** hc machine name, or null for this computer. */
   readonly machine: string | null;
@@ -44,9 +44,9 @@ export type Request = {
   /** Skip the agent-bin bypass flags (plan-style modes). */
   readonly safe: boolean;
   /**
-   * How the space's machine starts an agent: "brim" runs `brim --provider`,
-   * which uses the agent-bin wrappers (macOS and Linux); "profile" runs the
-   * agent's PowerShell profile wrapper by name (Windows, which has no Brim).
+   * How the space's machine starts an agent: "wrapper" runs the provider's
+   * agent-bin wrapper on PATH (macOS and Linux); "profile" runs the agent's
+   * PowerShell profile wrapper by name (Windows).
    */
   readonly launcher: Launcher;
   /** A caller's own program instead of a provider, given the message as task. */
@@ -59,10 +59,10 @@ export type Request = {
   readonly retryId?: string;
 };
 
-export type Launcher = "brim" | "profile";
+export type Launcher = "wrapper" | "profile";
 
-/** Each provider's wrapper in the Windows PowerShell profile. */
-const PROFILE_COMMAND: Readonly<Record<string, string>> = {
+/** Each provider's wrapper command name (`~/.local/share/agent-bin` or Windows PowerShell profile). */
+const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
   "claude-code": "claude",
   codex: "codex",
   antigravity: "agy",
@@ -265,8 +265,8 @@ export function parseRequest(json: string): Request {
   if (typeof safe !== "boolean")
     throw new TypeError("Request safe must be a boolean.");
   const launcher = r.get("launcher");
-  if (launcher !== "brim" && launcher !== "profile")
-    throw new TypeError('Request launcher must be "brim" or "profile".');
+  if (launcher !== "wrapper" && launcher !== "profile")
+    throw new TypeError('Request launcher must be "wrapper" or "profile".');
   const rawSend = r.get("sendMessage");
   if (rawSend !== undefined && typeof rawSend !== "boolean")
     throw new TypeError("Request sendMessage must be a boolean.");
@@ -319,17 +319,17 @@ function agentCommand(
   provider: string,
   args: string[],
 ): string[] {
-  if (request.launcher === "brim") {
+  const command = PROVIDER_COMMAND[provider];
+  if (command === undefined)
+    throw new Error(`No wrapper command for provider ${provider}.`);
+  if (request.launcher === "wrapper") {
     const envPairs = [
       ...(request.safe ? ["AGENT_SAFE=1"] : []),
       ...Object.entries(request.agentEnv ?? {}).map(([k, v]) => `${k}=${v}`),
     ];
     const prefix = envPairs.length > 0 ? ["env", ...envPairs] : [];
-    return [...prefix, "brim", "--provider", provider, "--", ...args];
+    return [...prefix, command, ...args];
   }
-  const command = PROFILE_COMMAND[provider];
-  if (command === undefined)
-    throw new Error(`No PowerShell wrapper for provider ${provider}.`);
   return [...(request.safe ? ["agent-safe"] : []), command, ...args];
 }
 

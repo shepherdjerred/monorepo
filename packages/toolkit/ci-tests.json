@@ -10,7 +10,6 @@
         "test/s3",
         "test/deployed",
         "test/screenshot",
-        "test/history",
         "test/discord",
         "test/mc",
         "test/promotion",
@@ -29,24 +28,6 @@
         "60000",
         "--hookTimeout",
         "60000"
-      ]
-    },
-    {
-      "runner": "command",
-      "name": "capture-addon",
-      "command": [
-        "uvx",
-        "--python",
-        "3.13",
-        "--with",
-        "mitmproxy==12.3.1",
-        "--with",
-        "jsonschema==4.26.0",
-        "pytest==9.2.0",
-        "capture",
-        "-p",
-        "no:cacheprovider",
-        "--junitxml=${CI_JUNIT_REPORT_PATH}"
       ]
     }
   ],

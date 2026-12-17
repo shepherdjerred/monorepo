@@ -83,10 +83,10 @@ Every declarative Apple resource across the monorepo is defined in
 [`packages/homelab/src/apple-apps.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps.json)
 and validated at load time by Zod schemas in
 [`apple-apps-schemas.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps-schemas.ts).
-The registry covers all six Apple-shipping packages (`tasks-for-obsidian`,
-`tasknotes-macos`, `macos-ai-subscription-tracker`, `hkctl`,
-`macos-machine-vitals`, and `scout-for-lol/packages/desktop`), spanning
-eleven Bundle IDs, team devices, capabilities, App Groups, iCloud containers,
+The registry covers all five Apple-shipping packages (`tasks-for-obsidian`,
+`tasknotes-macos`, `hkctl`, `macos-machine-vitals`, and
+`scout-for-lol/packages/desktop`), spanning ten Bundle IDs, team devices,
+capabilities, App Groups, iCloud containers,
 TestFlight groups and testers, age ratings, and Xcode Cloud workflows.
 
 A central registry only stays trustworthy if application source cannot drift

@@ -58,12 +58,6 @@ application checks. [Probe implementation](https://github.com/shepherdjerred/mon
 
 ## Archive encryption survives a transport change
 
-Brim encrypts new session archives to a hybrid age recipient. The recipient
-protects stored files across transfers and storage providers. Older files
-retain their original X25519 protection until rewritten, so migration
-depends on updating every writer and re-encrypting the older objects.
-[Brim archive encryption](/how-to/sync-agent-history-across-machines/).
-
 Velero encrypts both ZFS streams and backup metadata with age before upload.
 SeaweedFS sends its backups through a local rclone crypt sidecar for the same
 reason. Backblaze receives ciphertext, and restore uses keys retained by the

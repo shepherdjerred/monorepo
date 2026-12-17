@@ -447,18 +447,13 @@ async function runWindowsWorktree(script: string): Promise<unknown> {
   }
 }
 
-test("my-worktree on Windows includes antigravity + muse and preserves Brim unavailable entries", async () => {
+test("my-worktree lists installed agents including antigravity and muse", async () => {
   const mod = await runWindowsWorktree(
     [
-      "const offline = new Worktree();",
-      "offline.init({}, cx);",
-      "await offline.loadAgents(cx);",
-      "export const offlineAgents = offline.agents;",
-      `setBrimReply({ code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' });`,
-      "const online = new Worktree();",
-      "online.init({}, cx);",
-      "await online.loadAgents(cx);",
-      "export const onlineAgents = online.agents;",
+      "const view = new Worktree();",
+      "view.init({}, cx);",
+      "await view.loadAgents(cx);",
+      "export const loadedAgents = view.agents;",
     ].join("\n"),
   );
   const AgentResultSchema = z.object({
@@ -476,13 +471,12 @@ test("my-worktree on Windows includes antigravity + muse and preserves Brim unav
   });
   const parsed = z
     .object({
-      offlineAgents: AgentResultSchema,
-      onlineAgents: AgentResultSchema,
+      loadedAgents: AgentResultSchema,
     })
     .parse(mod);
 
-  expect(parsed.offlineAgents.unranked).toBe(true);
-  expect(parsed.offlineAgents.choices.map((entry) => entry.provider)).toEqual([
+  expect(parsed.loadedAgents.unranked).toBe(true);
+  expect(parsed.loadedAgents.choices.map((entry) => entry.provider)).toEqual([
     "claude-code",
     "codex",
     "antigravity",
@@ -491,24 +485,6 @@ test("my-worktree on Windows includes antigravity + muse and preserves Brim unav
     "muse",
     null,
   ]);
-
-  expect(parsed.onlineAgents.unranked).toBe(false);
-  expect(parsed.onlineAgents.ranked).toBe(2);
-  expect(parsed.onlineAgents.other).toBe(1);
-  expect(parsed.onlineAgents.unavailable).toBe(3);
-  expect(parsed.onlineAgents.choices.map((entry) => entry.provider)).toEqual([
-    "claude-code",
-    "antigravity",
-    "muse",
-    "codex",
-    "cursor",
-    "grok",
-    null,
-  ]);
-  expect(
-    parsed.onlineAgents.choices.find((entry) => entry.provider === "codex")
-      ?.reason,
-  ).toBe("5-hour exhausted (100% used)");
 });
 
 test("Windows first-message paste keeps live image tokens through Enter and sends only those images", async () => {
@@ -657,7 +633,7 @@ test("closing a Windows draft cleans abandoned snips and protects only local wor
   });
 });
 
-test("my-takeover on Windows includes all installed providers and preserves Brim unavailable reasons", async () => {
+test("my-takeover lists all installed providers and marks the current provider", async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "takeover-win-test-"));
   try {
     const agentsSource = await Bun.file(
@@ -743,16 +719,16 @@ test("my-takeover on Windows includes all installed providers and preserves Brim
       })
       .parse(mod);
 
-    expect(parsed.loaded.unranked).toBe(false);
-    expect(parsed.loaded.ranked).toBe(2);
-    expect(parsed.loaded.other).toBe(1);
-    expect(parsed.loaded.unavailable).toBe(3);
+    expect(parsed.loaded.unranked).toBe(true);
+    expect(parsed.loaded.ranked).toBe(0);
+    expect(parsed.loaded.other).toBe(0);
+    expect(parsed.loaded.unavailable).toBe(1);
     expect(parsed.loaded.choices.map((entry) => entry.provider)).toEqual([
       "claude-code",
       "antigravity",
-      "muse",
       "cursor",
       "grok",
+      "muse",
       "codex",
     ]);
     expect(parsed.loaded.choices.at(-1)?.current).toBe(true);

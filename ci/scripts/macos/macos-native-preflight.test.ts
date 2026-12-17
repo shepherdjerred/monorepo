@@ -37,10 +37,9 @@ describe("unattended Automation Mode authorization", () => {
 });
 
 describe("native macOS suite parsing", () => {
-  test("accepts only the two supported suites", () => {
-    expect(parseNativeSuite("quotabar")).toBe("quotabar");
+  test("accepts only supported suites", () => {
     expect(parseNativeSuite("tasknotes")).toBe("tasknotes");
-    expect(() => parseNativeSuite("ios")).toThrow("quotabar|tasknotes");
+    expect(() => parseNativeSuite("ios")).toThrow("tasknotes");
   });
 });
 

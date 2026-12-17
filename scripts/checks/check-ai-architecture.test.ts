@@ -326,19 +326,9 @@ describe("AI architecture compatibility exceptions", () => {
           ].join("\n"),
         },
         {
-          path: "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/Providers/ProviderEndpoints.swift",
-          contents:
-            'let usage = URL(string: "https://api.anthropic.com/api/oauth/usage")',
-        },
-        {
           path: "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/naming.js",
           contents:
             'export const RESPONSES_URL = "https://api.openai.com/v1/responses";',
-        },
-        {
-          path: "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/APIPlatformEndpoints.swift",
-          contents:
-            'const openai = "https://api.openai.com/v1/organization/costs";\nconst anthropic = "https://api.anthropic.com/v1/organizations/cost_report";',
         },
       ]),
     ).toEqual([]);
@@ -494,35 +484,6 @@ describe("AI architecture guard exceptions", () => {
       "federation-shadowing-key",
       "direct-provider-endpoint",
     ]);
-  });
-
-  test("allows Brim billing endpoints only in APIPlatformEndpoints.swift", () => {
-    expect(
-      findAiArchitectureViolations([
-        {
-          path: "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/OpenAIAPI.swift",
-          contents:
-            'const costs = "https://api.openai.com/v1/organization/costs";',
-        },
-        {
-          path: "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/AnthropicAPI.swift",
-          contents:
-            'const report = "https://api.anthropic.com/v1/organizations/cost_report";',
-        },
-      ]).map(({ rule }) => rule),
-    ).toEqual(["direct-provider-endpoint", "direct-provider-endpoint"]);
-  });
-
-  test("rejects unapproved provider URLs inside APIPlatformEndpoints.swift", () => {
-    expect(
-      findAiArchitectureViolations([
-        {
-          path: "packages/macos-ai-subscription-tracker/Sources/QuotaBarCore/APIPlatformEndpoints.swift",
-          contents:
-            'const completions = "https://api.openai.com/v1/chat/completions";',
-        },
-      ]).map(({ rule }) => rule),
-    ).toEqual(["direct-provider-endpoint"]);
   });
 
   test("allows provider billing endpoints only in the billed-cost reconciliation", () => {

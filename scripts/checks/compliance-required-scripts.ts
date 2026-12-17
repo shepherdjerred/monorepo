@@ -102,10 +102,6 @@ packages/temporal:build
 packages/temporal-observability:build
 packages/discord-plays-pokemon/packages/backend:build
 packages/discord-plays-mario-kart/packages/backend:build
-packages/macos-ai-subscription-tracker:build
-packages/macos-ai-subscription-tracker:test
-packages/macos-ai-subscription-tracker:lint
-packages/macos-ai-subscription-tracker:typecheck
 packages/homelab:build
 packages/dotfiles:build
 packages/discord-plays-mario-kart:build

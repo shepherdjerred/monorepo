@@ -46,20 +46,19 @@ function parseIniSections(
   return sections;
 }
 
-test("Windows AWS config template matches dotfiles endpoint and region for brim-sync and agent-share", async () => {
+test("Windows AWS config template matches dotfiles endpoint and region for agent-share", async () => {
   expect(await Bun.file(windowsPlainAwsConfigPath).exists()).toBe(false);
+  expect(await Bun.file(windowsAwsCredentialsPath).exists()).toBe(false);
 
-  const [unixConfigText, windowsConfigText, windowsCredentialsText] =
-    await Promise.all([
-      Bun.file(unixAwsConfigPath).text(),
-      Bun.file(windowsAwsConfigPath).text(),
-      Bun.file(windowsAwsCredentialsPath).text(),
-    ]);
+  const [unixConfigText, windowsConfigText] = await Promise.all([
+    Bun.file(unixAwsConfigPath).text(),
+    Bun.file(windowsAwsConfigPath).text(),
+  ]);
 
   const unixSections = parseIniSections(unixConfigText);
   const windowsSections = parseIniSections(windowsConfigText);
 
-  for (const profile of ["profile brim-sync", "profile agent-share"]) {
+  for (const profile of ["profile agent-share"]) {
     const unixProfile = unixSections.get(profile);
     const windowsProfile = windowsSections.get(profile);
     expect(unixProfile, `missing [${profile}] in dotfiles`).toBeDefined();
@@ -77,7 +76,6 @@ test("Windows AWS config template matches dotfiles endpoint and region for brim-
   expect(agentShare?.get("credential_process")).toBe(
     '"{{ joinPath .chezmoi.homeDir ".local" "bin" "toolkit.exe" }}" aws credential agent-share',
   );
-  expect(windowsCredentialsText).not.toContain("agent-share");
 });
 
 test.skipIf(process.platform !== "win32")(
@@ -100,7 +98,6 @@ test.skipIf(process.platform !== "win32")(
     );
     expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
     const rendered = new TextDecoder().decode(result.stdout);
-    expect(rendered).toContain("[profile brim-sync]");
     expect(rendered).toContain("[profile agent-share]");
     expect(rendered).toContain(
       String.raw`\.local\bin\toolkit.exe" aws credential agent-share`,

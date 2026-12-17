@@ -218,7 +218,6 @@ describe("Apple manifest cross-repo sync", () => {
     const xcodegenApps: readonly (readonly [string, string])[] = [
       ["packages/tasks-for-obsidian", "ios/project.yml"],
       ["packages/tasknotes-macos", "project.yml"],
-      ["packages/macos-ai-subscription-tracker", "project.yml"],
       ["packages/hkctl", "project.yml"],
     ];
 

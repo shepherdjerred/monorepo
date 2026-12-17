@@ -201,7 +201,6 @@
         "packages/dotfiles/install_macos.sh",
         "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl",
         "packages/fonts/patch-berkeley-mono.py",
-        "packages/toolkit/src/lib/brim/capture/engine.ts",
         "scripts/**/*.ts",
         "packages/*/scripts/**/*.ts"
       ],

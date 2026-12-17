@@ -50,8 +50,8 @@ flowchart LR
   PROM[(Prometheus)]
   DASH["Hub\nalert-dashboard service"]
   DB[("SQLite ledger\nsnapshots, latest facets,\nchanges, alerts")]
-  MAC["Mac toolkit history daemon"]
-  ALLOY["Alloy gateway\nmetrics-only receiver"]
+  PROXY["Workstation CLIs\ntoolkit llm proxy"]
+  GW["llm-gateway\nreverse & CONNECT proxy"]
   WEB["Hub web & phone\n/, /cluster, /monorepo,\n/renovate, /product"]
   MAIL["Email digest"]
   CLI["toolkit ops summary"]
@@ -64,7 +64,7 @@ flowchart LR
   TEMPORAL -->|"snapshot + changes + facets"| DASH
   DASH --> DB
   PROM -->|"named series presets"| DASH
-  MAC -->|"OTLP metrics"| ALLOY --> PROM
+  PROXY -->|"HTTPS/CONNECT"| GW -->|"OTLP metrics & S3 archive"| PROM
   PROM --> TEMPORAL
   DB --> WEB
   DB --> MAIL
@@ -216,28 +216,18 @@ Tests keep the catalog honest. Every Argo CD application and every analytics
 site must belong to exactly one service. `toolkit deployed` derives its service
 table from the same file.
 
-## Mac usage stays push-only
+## Workstation LLM usage flows through `llm-gateway`
 
-Personal Claude Code, Codex, and subscription quota data exist only on the
-Mac. The `toolkit history` daemon pushes them as OTLP metrics. The cluster
-never reaches into the laptop, and a sleeping Mac simply stops reporting.
+Workstation coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`,
+`kimi`, `cursor-agent`) opt in through `toolkit llm proxy` and route traffic
+through the cluster's `llm-gateway` forward proxy. In-cluster workloads hit
+`llm-gateway`'s reverse proxy directly.
 
-Two details make the counters trustworthy.
-
-- Transcripts get pruned, and the history index can be rebuilt. A separate
-  export ledger only ever adds events it has not seen, so totals never
-  decrease.
-- The first run seeds the ledger without exporting. History starts at rollout;
-  it is not backfilled.
-
-Usage is priced at API rates, so the AI page shows each tool's month as
-API-equivalent spend. Most of that usage runs on fixed-price subscriptions.
-The figure compares how much each tool is used; it is not money spent.
-
-The Alloy gateway exposes a separate metrics-only receiver on the tailnet. It
-forwards only `ai_usage_*` and `ai_subscription_*` series to Prometheus. The
-trace receiver stays cluster-internal. See
-[Enable Mac usage metrics](/how-to/enable-mac-usage-metrics/).
+`llm-gateway` meters token usage, prices calls at API rates, exports OTLP
+metrics and traces to the cluster observability stack, and archives request
+payloads to SeaweedFS S3. The cluster never reaches into workstations, and
+there is no local history daemon or workstation metrics pusher. See
+[LLM stack](/explanation/llm-stack/).
 
 ## Read-only by design
 

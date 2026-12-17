@@ -7,11 +7,11 @@ const TASKNOTES_RUST_TARGETS = [
   "x86_64-apple-darwin",
 ] as const;
 
-type NativeSuite = "quotabar" | "tasknotes";
+type NativeSuite = "tasknotes";
 
 export function parseNativeSuite(value: string | undefined): NativeSuite {
-  if (value === "quotabar" || value === "tasknotes") return value;
-  throw new Error("usage: macos-native-preflight.ts <quotabar|tasknotes>");
+  if (value === "tasknotes") return value;
+  throw new Error("usage: macos-native-preflight.ts <tasknotes>");
 }
 
 export function appleDevelopmentIdentities(output: string): string[] {
@@ -125,7 +125,7 @@ function taskNotesLoginKeychain(): string {
   return `${hostHome}/Library/Keychains/login.keychain-db`;
 }
 
-async function preflight(suite: NativeSuite): Promise<string | undefined> {
+async function preflight(): Promise<string> {
   if (process.platform !== "darwin") {
     throw new Error(
       `native macOS jobs require Darwin, got ${process.platform}`,
@@ -206,41 +206,39 @@ async function preflight(suite: NativeSuite): Promise<string | undefined> {
     );
   }
 
-  if (suite === "tasknotes") {
-    const missingRustTargets = missingTaskNotesRustTargets(
-      await run(["rustup", "target", "list", "--installed"]),
+  const missingRustTargets = missingTaskNotesRustTargets(
+    await run(["rustup", "target", "list", "--installed"]),
+  );
+  if (missingRustTargets.length > 0) {
+    throw new Error(
+      `TaskNotes CI requires Rust targets ${TASKNOTES_RUST_TARGETS.join(", ")}; missing ${missingRustTargets.join(", ")}. Re-run packages/homelab/mac-ci/bootstrap.sh`,
     );
-    if (missingRustTargets.length > 0) {
-      throw new Error(
-        `TaskNotes CI requires Rust targets ${TASKNOTES_RUST_TARGETS.join(", ")}; missing ${missingRustTargets.join(", ")}. Re-run packages/homelab/mac-ci/bootstrap.sh`,
-      );
-    }
-
-    const identities = appleDevelopmentIdentities(
-      await run([
-        "/usr/bin/security",
-        "find-identity",
-        "-v",
-        "-p",
-        "codesigning",
-        taskNotesLoginKeychain(),
-      ]),
-    );
-    if (identities.length !== 1) {
-      throw new Error(
-        `TaskNotes CI requires exactly one valid Apple Development identity, found ${identities.length.toString()}`,
-      );
-    }
-    return identities[0];
   }
-  return undefined;
+
+  const identities = appleDevelopmentIdentities(
+    await run([
+      "/usr/bin/security",
+      "find-identity",
+      "-v",
+      "-p",
+      "codesigning",
+      taskNotesLoginKeychain(),
+    ]),
+  );
+  const [identity] = identities;
+  if (identity === undefined || identities.length !== 1) {
+    throw new Error(
+      `TaskNotes CI requires exactly one valid Apple Development identity, found ${identities.length.toString()}`,
+    );
+  }
+  return identity;
 }
 
 async function main(): Promise<void> {
   const suite = parseNativeSuite(Bun.argv[2]);
-  const identity = await preflight(suite);
+  const identity = await preflight();
   console.error(`macOS native preflight passed for ${suite}`);
-  if (identity !== undefined) console.log(identity);
+  console.log(identity);
 }
 
 if (import.meta.main) {

@@ -10,7 +10,7 @@ import { AppleProvider } from "#generated/providers/apple/provider/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
-import { adopt, protect } from "#src/state-migrations.ts";
+import { adopt, forget, protect } from "#src/state-migrations.ts";
 import {
   addOfficialAppResources,
   addOfficialTeamResources,
@@ -50,6 +50,10 @@ export class AppleStack extends HomelabStack {
     for (const bundle of APPLE_APPS.bundleIds) {
       bundleIds.set(bundle.key, this.addBundleId(bundle));
     }
+
+    // Brim QuotaBar macOS app was retired after llm-gateway + Hub /llm
+    // superseded it. Stop managing the protected Bundle ID without deleting it.
+    forget(this, "apple_bundle_id.brim_quotabar");
 
     addOfficialTeamResources(this, APPLE_APPS, bundleIds);
 

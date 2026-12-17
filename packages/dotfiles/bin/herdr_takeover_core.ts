@@ -2,7 +2,7 @@
 // terminal, optionally verify/sync git state and copy the handoff to another
 // machine, open the replacement agent, then close the stalled pane/tab/space.
 
-export type Launcher = "brim" | "profile";
+export type Launcher = "wrapper" | "profile";
 export type PreparedSummary = { readonly title: string; readonly cwd: string; readonly handoffPath: string; readonly prompt: string };
 export type Request = {
   readonly terminal: string; readonly space: string; readonly tab: string; readonly tabIndex: number;
@@ -20,7 +20,6 @@ export type NewSpaceResult = NewTabResult & { readonly space: string | null };
 export type WorktreeEntry = { readonly path: string; readonly head: string; readonly branch: string | null };
 
 export type Runtime = {
-  readonly brim: (m: string | null, cwd: string, args: string[]) => Promise<ExecResult>;
   readonly git: (m: string | null, cwd: string, args: string[]) => Promise<ExecResult>;
   readonly machineEnv: (machine: string | null) => Promise<MachineEnv>;
   readonly dirExists: (m: string | null, dir: string, windows: boolean) => Promise<boolean>;
@@ -48,7 +47,7 @@ export type Outcome = {
   readonly migrated: boolean; readonly splitTab: boolean; readonly messageSent: "argument" | "typed";
 };
 
-const PROFILE_COMMAND: Readonly<Record<string, string>> = {
+const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
   "claude-code": "claude", codex: "codex", antigravity: "agy", cursor: "cursor-agent", grok: "grok", kimi: "kimi", muse: "muse",
 };
 const PORCELAIN_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
@@ -95,7 +94,7 @@ function optionalEnvMap(v: unknown, f: string): Record<string, string> | undefin
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
   const launcher = r.get("launcher");
-  if (launcher !== "brim" && launcher !== "profile") throw new TypeError('Request launcher must be "brim" or "profile".');
+  if (launcher !== "wrapper" && launcher !== "profile") throw new TypeError('Request launcher must be "wrapper" or "profile".');
   const rawNote = nullableText(r.get("note"), "note");
   const machine = nullableText(r.get("machine"), "machine");
   const [rawCount, rawCands] = [r.get("spaceTabCount"), r.get("targetRepoCandidates")];
@@ -197,15 +196,15 @@ export function parseWorktreeList(stdout: string): WorktreeEntry[] {
 }
 
 function agentCommand(req: Request, args: string[]): string[] {
-  if (req.launcher === "brim") {
+  const cmd = PROVIDER_COMMAND[req.provider];
+  if (cmd === undefined) throw new Error(`No wrapper command for provider ${req.provider}.`);
+  if (req.launcher === "wrapper") {
     const envPairs = [
       ...(req.safe ? ["AGENT_SAFE=1"] : []),
       ...Object.entries(req.agentEnv ?? {}).map(([k, v]) => `${k}=${v}`),
     ];
-    return [...(envPairs.length > 0 ? ["env", ...envPairs] : []), "brim", "--provider", req.provider, "--", ...args];
+    return [...(envPairs.length > 0 ? ["env", ...envPairs] : []), cmd, ...args];
   }
-  const cmd = PROFILE_COMMAND[req.provider];
-  if (cmd === undefined) throw new Error(`No PowerShell wrapper for provider ${req.provider}.`);
   return [...(req.safe ? ["agent-safe"] : []), cmd, ...args];
 }
 
@@ -230,7 +229,7 @@ const firstLine = (res: ExecResult, fallback: string): string =>
 export function parsePreparedTakeover(stdout: string, fallbackCwd: string): PreparedSummary {
   const obj = fields(JSON.parse(stdout), "PreparedTakeover");
   const prompt = obj.get("prompt");
-  if (typeof prompt !== "string" || prompt.trim().length === 0) throw new TypeError("brim takeover returned an empty prompt.");
+  if (typeof prompt !== "string" || prompt.trim().length === 0) throw new TypeError("takeover returned an empty prompt.");
   const [t, c, h] = [obj.get("title"), obj.get("cwd"), obj.get("handoffPath")];
   const title = typeof t === "string" && t.trim().length > 0 ? t.trim() : "Session takeover";
   return { title, cwd: typeof c === "string" && c.trim().length > 0 ? c : fallbackCwd, handoffPath: typeof h === "string" ? h : "", prompt };
@@ -255,18 +254,13 @@ async function prepareFallbackFromScreen(req: Request, rt: Runtime): Promise<Pre
   return { title: req.tabName ?? "Session takeover", cwd: req.cwd, handoffPath: hp, prompt };
 }
 
-async function prepareHandoff(req: Request, rt: Runtime, srcLauncher = req.launcher): Promise<PreparedSummary> {
+async function prepareHandoff(req: Request, rt: Runtime): Promise<PreparedSummary> {
   if (req.prepared !== null) {
     return req.note === null || req.prepared.prompt.includes(req.note)
       ? req.prepared
       : { ...req.prepared, prompt: `${req.prepared.prompt}\n\nAdditional user handoff note:\n${req.note}` };
   }
-  if (srcLauncher === "profile") return prepareFallbackFromScreen(req, rt);
-  const args = ["takeover", "--prepare", "--json", "--terminal", bareTerminal(req.terminal, req.machine)];
-  if (req.note !== null) args.push("--note", req.note);
-  const res = await rt.brim(req.machine, req.cwd, args);
-  if (res.code !== 0) throw new Error(firstLine(res, "brim takeover --prepare failed."));
-  return parsePreparedTakeover(res.stdout, req.cwd);
+  return prepareFallbackFromScreen(req, rt);
 }
 
 async function typeFirstMessage(rt: Runtime, terminal: string, message: string): Promise<void> {
@@ -439,7 +433,7 @@ async function migrateAcrossMachines(req: Request, rt: Runtime, report: Reporter
   const ctx = makeCtx(req, rt, await rt.machineEnv(req.machine), await rt.machineEnv(req.targetMachine));
   const pre = await preflightSource(ctx);
   await report("preparing", null, null);
-  const prepared = await prepareHandoff(req, rt, ctx.srcEnv.windows ? "profile" : "brim");
+  const prepared = await prepareHandoff(req, rt);
   const md = prepared.handoffPath ? await rt.readHandoff(req.machine, prepared.handoffPath, ctx.srcEnv.windows) : prepared.prompt;
   const th = await rt.writeTargetHandoff(req.targetMachine, ctx.dstEnv, lastSeg(prepared.handoffPath.replaceAll("\\", "/"), "handoff.md"), md);
   const rewritten = prepared.handoffPath ? prepared.prompt.replaceAll(prepared.handoffPath, th) : prepared.prompt;

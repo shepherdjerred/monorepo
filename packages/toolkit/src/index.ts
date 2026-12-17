@@ -125,10 +125,6 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
   ],
   [
-    "history",
-    () => import("./handlers/history.ts").then((m) => m.handleHistoryCommand),
-  ],
-  [
     "gsc",
     () =>
       import("./handlers/web-insights/gsc.ts").then((m) => m.handleGscCommand),
@@ -322,11 +318,6 @@ async function dispatchBuiltinCommand(
         process.exit(1);
       }
       await screenshotServerCommand(subcommand);
-      return;
-    }
-    case "brim": {
-      const { handleBrimCommand } = await import("./handlers/brim.ts");
-      await handleBrimCommand(args.slice(1));
       return;
     }
     case "audit": {

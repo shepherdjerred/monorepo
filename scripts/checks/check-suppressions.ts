@@ -71,7 +71,6 @@ const EXCLUDED_FILES = [
   // not automation code, and legitimately show example shell commands containing
   // banned-pattern text (e.g. the Velero runbook's `zfs list ... 2>/dev/null`).
   "packages/temporal/runbooks/",
-  "packages/macos-ai-subscription-tracker/docs/",
   // Agent prompts are prose that PROHIBITS the banned patterns by name
   // (e.g. refine-release-please.md tells the agent never to `git add -A`).
   "scripts/prompts/",
