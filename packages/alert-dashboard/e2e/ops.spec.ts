@@ -404,7 +404,7 @@ test("AI page shows quota windows, provider usage, and charts", async ({
     page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   ).toHaveAttribute("aria-valuenow", "84");
   const costChart = page.locator("figure", {
-    has: page.getByRole("heading", { name: "AI cost by source" }),
+    has: page.getByRole("heading", { name: "AI cost by caller" }),
   });
   await expect(costChart.locator("canvas")).toBeVisible();
   await expect(costChart.getByRole("img")).toHaveAttribute(
