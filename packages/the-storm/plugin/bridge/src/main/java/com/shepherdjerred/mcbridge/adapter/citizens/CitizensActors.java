@@ -5,6 +5,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.shepherdjerred.mcbridge.adapter.http.Json;
 import com.shepherdjerred.mcbridge.adapter.paper.ServerService;
+import com.shepherdjerred.mcbridge.adapter.paper.VanillaMinecart;
 import com.shepherdjerred.mcbridge.adapter.paper.VanillaUse;
 import com.shepherdjerred.mcbridge.app.Actors;
 import com.shepherdjerred.mcbridge.app.MainThread;
@@ -65,9 +66,11 @@ import org.jspecify.annotations.Nullable;
  * {@code BlockBreakEvent}; {@code place} sets the block with physics, then fires {@link
  * BlockPlaceEvent} and reverts when it is cancelled; {@code use} fires {@link PlayerInteractEvent}
  * ({@code RIGHT_CLICK_BLOCK}) and, unless a listener denies it, applies the vanilla toggle for
- * doors, trapdoors, fence gates, levers and buttons only; {@code attack} calls {@link
- * LivingEntity#attack}. Feedback messages sent to an actor are not captured: Citizens gives NPCs a
- * network connection that discards packets.
+ * doors, trapdoors, fence gates, levers and buttons, or puts a held minecart on a rail and fires
+ * {@code EntityPlaceEvent}; {@code attack} calls {@link LivingEntity#attack}. An actor spawned with
+ * {@code pickupItems} picks up dropped items it touches, firing the vanilla pickup events. Feedback
+ * messages sent to an actor are not captured: Citizens gives NPCs a network connection that
+ * discards packets.
  */
 public final class CitizensActors implements Actors {
 
@@ -147,6 +150,8 @@ public final class CitizensActors implements Actors {
     NPC npc = registry.createNPC(EntityType.PLAYER, name.value());
     npc.setProtected(false);
     npc.data().set(NPC.Metadata.KEEP_CHUNK_LOADED, true);
+    // Citizens NPCs ignore dropped items unless asked; a pickup scenario opts in.
+    npc.data().set(NPC.Metadata.PICKUP_ITEMS, spawn.pickupItems());
     // Citizens otherwise looks up a skin for the name and respawns the NPC when it arrives,
     // cancelling whatever the actor was doing (observed as goto: npc_despawned).
     SkinTrait skin = npc.getOrAddTrait(SkinTrait.class);
@@ -460,7 +465,13 @@ public final class CitizensActors implements Actors {
                     + state
                     + "; a listener cancelled the vanilla use (handled it or refused it)");
           }
-          @Nullable String vanilla = VanillaUse.apply(plugin, block, buttonTicks(block));
+          @Nullable String vanilla =
+              event.useItemInHand() == Event.Result.DENY
+                  ? null
+                  : VanillaMinecart.place(plugin, player, block);
+          if (vanilla == null) {
+            vanilla = VanillaUse.apply(plugin, block, buttonTicks(block));
+          }
           return new Outcome(
               true,
               "interact event fired on "

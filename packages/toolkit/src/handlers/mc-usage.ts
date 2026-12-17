@@ -34,7 +34,7 @@ never to live):
   toolkit mc logs [-n 200]
 
 Actors (Citizens player NPCs; profiles paper and storm-dev):
-  toolkit mc actor spawn <name> --world <w> --at x,y,z [--game-mode SURVIVAL] [--op]
+  toolkit mc actor spawn <name> --world <w> --at x,y,z [--game-mode SURVIVAL] [--op] [--pickup-items]
   toolkit mc actor ls | observe <name> | quit <name…> | --all
   toolkit mc actor act <name> goto|look|break|use --pos x,y,z [--range 1] [--timeout 30000]
   toolkit mc actor act <name> place --pos x,y,z --block <state>

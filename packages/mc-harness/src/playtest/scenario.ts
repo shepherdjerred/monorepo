@@ -38,6 +38,7 @@ const ScenarioSchema = z.strictObject({
         at: BlockPosSchema,
         gameMode: GameModeSchema.optional(),
         op: z.boolean().optional(),
+        pickupItems: z.boolean().optional(),
       }),
     )
     .optional(),

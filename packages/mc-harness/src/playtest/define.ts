@@ -45,6 +45,8 @@ export type ActorSpec = {
   at: BlockPos;
   gameMode?: z.infer<typeof GameModeSchema> | undefined;
   op?: boolean | undefined;
+  /** Picks up dropped items it touches, firing the pickup events (default false). */
+  pickupItems?: boolean | undefined;
 };
 
 /** What an actor can do. Every action throws when it does not take effect; `attempt` returns instead. */

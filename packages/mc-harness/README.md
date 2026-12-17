@@ -186,7 +186,13 @@ Paper 26.3 with Citizens 2.0.44:
 | `break`   | `Player#breakBlock`                                                 | `BlockBreakEvent`; survival drops the item                  |
 | `place`   | set block with physics, `BlockPlaceEvent`, revert when cancelled    | `BlockPlaceEvent`; redstone updates                         |
 | `use`     | `PlayerInteractEvent` (`RIGHT_CLICK_BLOCK`, hand) + vanilla toggles | levers power lamps, doors open both halves, buttons release |
+| `use`     | held minecart on a rail: spawn the cart, `EntityPlaceEvent`         | cart on the rail; removed when cancelled                    |
 | `attack`  | `LivingEntity#attack`                                               | `EntityDamageByEntityEvent` (`damage` event)                |
+
+Actors ignore dropped items unless spawned with `pickupItems: true` (CLI
+`--pickup-items`); then they pick up what they touch like a player, firing
+`PlayerAttemptPickupItemEvent`, so pickup protection can be playtested. The default stays off so loose drops do not
+change other scenarios' inventories.
 
 Citizens discards messages sent to an actor, so scenarios assert on world state
 and the event stream. A `use` that a listener denies still answers `ok: true`:

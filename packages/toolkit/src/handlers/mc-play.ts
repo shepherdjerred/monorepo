@@ -79,6 +79,7 @@ export async function handleMcActor(args: string[]): Promise<void> {
     at: { type: "string" },
     "game-mode": { type: "string" },
     op: { type: "boolean", default: false },
+    "pickup-items": { type: "boolean", default: false },
     all: { type: "boolean", default: false },
     pos: { type: "string" },
     range: { type: "string" },
@@ -103,6 +104,7 @@ export async function handleMcActor(args: string[]): Promise<void> {
           at: parseBlockPos(requireString(values.at, "--at")),
           ...(gameMode === undefined ? {} : { gameMode }),
           op: values.op,
+          pickupItems: values["pickup-items"],
         }),
       );
       return;
