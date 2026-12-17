@@ -37,6 +37,96 @@ describe("production burst-memory headroom alerts", () => {
   });
 });
 
+describe("node PSI pressure alerts", () => {
+  it.each([
+    {
+      name: "ProductionNodeMemoryStallWarning",
+      node: PROD_NODE_HOSTNAME,
+      metric: "node_pressure_memory_stalled_seconds_total",
+      threshold: 0.05,
+      duration: "5m",
+      severity: "warning",
+    },
+    {
+      name: "ProductionNodeMemoryStallCritical",
+      node: PROD_NODE_HOSTNAME,
+      metric: "node_pressure_memory_stalled_seconds_total",
+      threshold: 0.2,
+      duration: "2m",
+      severity: "critical",
+    },
+    {
+      name: "ProductionNodeCpuPressureHigh",
+      node: PROD_NODE_HOSTNAME,
+      metric: "node_pressure_cpu_waiting_seconds_total",
+      threshold: 0.7,
+      duration: "10m",
+      severity: "warning",
+    },
+    {
+      name: "ProductionNodeCpuPressureCritical",
+      node: PROD_NODE_HOSTNAME,
+      metric: "node_pressure_cpu_waiting_seconds_total",
+      threshold: 0.9,
+      duration: "5m",
+      severity: "critical",
+    },
+    {
+      name: "ProductionNodeIoStallHigh",
+      node: PROD_NODE_HOSTNAME,
+      metric: "node_pressure_io_stalled_seconds_total",
+      threshold: 0.25,
+      duration: "10m",
+      severity: "warning",
+    },
+    {
+      name: "LiskovNodeMemoryStallWarning",
+      node: CI_NODE_HOSTNAME,
+      metric: "node_pressure_memory_stalled_seconds_total",
+      threshold: 0.05,
+      duration: "5m",
+      severity: "warning",
+    },
+    {
+      name: "LiskovNodeMemoryStallCritical",
+      node: CI_NODE_HOSTNAME,
+      metric: "node_pressure_memory_stalled_seconds_total",
+      threshold: 0.2,
+      duration: "2m",
+      severity: "critical",
+    },
+    {
+      name: "LiskovNodeCpuPressureHigh",
+      node: CI_NODE_HOSTNAME,
+      metric: "node_pressure_cpu_waiting_seconds_total",
+      threshold: 0.9,
+      duration: "15m",
+      severity: "warning",
+    },
+    {
+      name: "LiskovNodeIoStallHigh",
+      node: CI_NODE_HOSTNAME,
+      metric: "node_pressure_io_stalled_seconds_total",
+      threshold: 0.4,
+      duration: "15m",
+      severity: "warning",
+    },
+  ] as const)(
+    "defines $name on $node using $metric",
+    ({ name, node, metric, threshold, duration, severity }) => {
+      const alert = getResourceMonitoringRuleGroups()
+        .flatMap((group) => group.rules ?? [])
+        .find((rule) => rule.alert === name);
+      expect(alert).toBeDefined();
+      expect(alert?.expr.value).toBe(
+        `max by (node) (rate(${metric}{node="${node}"}[5m])) > ${String(threshold)}`,
+      );
+      expect(alert?.for).toBe(duration);
+      expect(alert?.labels?.["severity"]).toBe(severity);
+    },
+  );
+});
+
 function securityRules() {
   const groups = getResourceMonitoringRuleGroups();
   const group = groups.find(

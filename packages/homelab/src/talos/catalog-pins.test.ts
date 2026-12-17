@@ -23,12 +23,6 @@ function entry(name: string): VersionCatalogEntry {
   return found;
 }
 
-const LegacyInstallSchema = z.looseObject({
-  kind: z.never().optional(),
-  machine: z.looseObject({
-    install: z.looseObject({ image: z.string() }),
-  }),
-});
 const ModernInstallSchema = z.looseObject({
   kind: z.literal("UnattendedInstallConfig"),
   installer: z.looseObject({ image: z.string() }),
@@ -49,8 +43,6 @@ function installerFromDocuments(
       })
       .parse(document.toJSON());
   });
-  const schema =
-    node === "torvalds" ? ModernInstallSchema : LegacyInstallSchema;
   const installers = documents.filter(
     (document) =>
       document.kind === "UnattendedInstallConfig" ||
@@ -59,10 +51,7 @@ function installerFromDocuments(
   );
   if (installers.length !== 1)
     throw new Error(`Expected exactly one ${node} installer document`);
-  const installer = schema.parse(installers[0]);
-  return node === "torvalds"
-    ? ModernInstallSchema.parse(installer).installer.image
-    : LegacyInstallSchema.parse(installer).machine.install.image;
+  return ModernInstallSchema.parse(installers[0]).installer.image;
 }
 
 async function installerImage(node: "torvalds" | "liskov"): Promise<string> {
@@ -72,29 +61,29 @@ async function installerImage(node: "torvalds" | "liskov"): Promise<string> {
   return installerFromDocuments(text, node);
 }
 
-test("installer documents reject missing, unknown and duplicate candidates", () => {
+test("installer documents reject missing, unknown, legacy, and duplicate candidates", () => {
   const modern = "kind: UnattendedInstallConfig\ninstaller:\n  image: test\n";
   const legacy = "machine:\n  install:\n    image: test\n";
-  expect(installerFromDocuments(modern, "torvalds")).toBe("test");
-  expect(installerFromDocuments(legacy, "liskov")).toBe("test");
-  for (const [node, valid, invalid] of [
-    ["torvalds", modern, modern.replace("UnattendedInstallConfig", "Unknown")],
-    ["liskov", legacy, "machine: {}"],
-  ] as const) {
-    expect(() => installerFromDocuments(invalid, node)).toThrow();
-    expect(() => installerFromDocuments("{}", node)).toThrow();
+  for (const node of ["torvalds", "liskov"] as const) {
+    expect(installerFromDocuments(modern, node)).toBe("test");
     expect(() =>
-      installerFromDocuments(`${valid}\n---\n${valid}`, node),
+      installerFromDocuments(
+        modern.replace("UnattendedInstallConfig", "Unknown"),
+        node,
+      ),
+    ).toThrow();
+    expect(() => installerFromDocuments("{}", node)).toThrow();
+    expect(() => installerFromDocuments(legacy, node)).toThrow();
+    expect(() =>
+      installerFromDocuments(`${modern}\n---\n${modern}`, node),
+    ).toThrow();
+    expect(() =>
+      installerFromDocuments(
+        `${modern}\n---\nkind: UnattendedInstallConfig`,
+        node,
+      ),
     ).toThrow();
   }
-  expect(() => installerFromDocuments(legacy, "torvalds")).toThrow();
-  expect(() => installerFromDocuments(modern, "liskov")).toThrow();
-  expect(() =>
-    installerFromDocuments(
-      `${modern}\n---\nkind: UnattendedInstallConfig`,
-      "torvalds",
-    ),
-  ).toThrow();
 });
 
 test("each node's installer component is its machine-config image at the Talos release", async () => {

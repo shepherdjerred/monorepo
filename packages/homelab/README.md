@@ -309,18 +309,27 @@ directory named by the error, with stdout capped at 16 MiB and diagnostics at
 ### Talos
 
 The version catalog pins the Talos and Kubernetes releases. The source validator
-merges every public Torvalds patch into a complete synthetic configuration and
-runs the native Talos validator. Generated fixture credentials stay in memory;
-only the validation summary is printed.
+merges every public Torvalds and Liskov patch into complete synthetic
+configurations and runs the native Talos validator. Generated fixture
+credentials stay in memory; only the validation summary is printed.
 
 ```bash
 bun run --cwd packages/homelab talos:config validate-source
 ```
 
 Talos 1.14 patches use native configuration documents for the installer,
-resolver, node taints, kubelet, API server, and proxy. Keep their semantic settings
-in source; do not reintroduce conflicting legacy fields into generated documents.
-See [Talos contributor reference](src/talos/README.md) for the tooling API.
+resolver, node taints, kubelet, API server, proxy, and image verification. Keep
+their semantic settings in source; do not reintroduce conflicting legacy fields
+into generated documents. See [Talos contributor reference](src/talos/README.md)
+for the tooling API.
+
+For emergency or ad-hoc node debugging (including when the Kubernetes API server
+is down), prefer Talos's native ephemeral debug container over deploying a
+privileged pod manifest:
+
+```bash
+toolkit talosctl --nodes torvalds.tailnet-1a49.ts.net debug --image docker.io/library/alpine:latest
+```
 
 For promotion sandbox prerequisites on an existing node, use
 [Install promotion sandbox prerequisites](../docs/wiki/src/content/docs/how-to/install-promotion-sandbox-prerequisites.md).
@@ -380,7 +389,9 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 Adapted from <https://www.roosmaa.net/blog/2024/setting-up-zfs-on-talos/>
 
-1. Create a shell with the maintenance pod:
+1. For interactive ZFS pool bootstrap when Kubernetes is already running, create
+   a shell with the maintenance pod (for general node troubleshooting without
+   relying on the Kubernetes API, use `toolkit talosctl --nodes <node> debug`):
 
 ```bash
 kubectl apply -f src/talos/pods/shell.yaml

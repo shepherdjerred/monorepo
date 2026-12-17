@@ -27,7 +27,8 @@ if (
   throw new Error("Promotion policy profile names are not unique and selected");
 }
 const catalog = parseVersionCatalog(rawVersionCatalog);
-const sourceRoot = new URL("torvalds/patches/", import.meta.url);
+const torvaldsSourceRoot = new URL("torvalds/patches/", import.meta.url);
+const liskovSourceRoot = new URL("liskov/patches/", import.meta.url);
 
 export type TalosRunner = (
   args: readonly string[],
@@ -63,8 +64,8 @@ function version(name: string): string {
   return entry.value;
 }
 
-function publicPatch(name: string): string {
-  return fileURLToPath(new URL(`${name}.yaml`, sourceRoot));
+function publicPatch(name: string, root: URL = torvaldsSourceRoot): string {
+  return fileURLToPath(new URL(`${name}.yaml`, root));
 }
 
 export function resolveNativeTalosExecutable(
@@ -107,6 +108,7 @@ export const TORVALDS_SOURCE_PATCHES = [
   "etcd-metrics",
   "flannel-network-policies",
   "image",
+  "image-verification",
   "dns",
   "kubelet",
   "sysctls",
@@ -117,9 +119,23 @@ export const TORVALDS_SOURCE_PATCHES = [
   "interface",
 ] as const;
 
-/** Entire source graph, real generator and validator, synthetic credentials only. */
-export async function validateTorvaldsSource(
-  runner: TalosRunner = nativeTalosRunner(),
+export const LISKOV_SOURCE_PATCHES = [
+  "certsans",
+  "ci-ram-pool-volume",
+  "image",
+  "image-verification",
+  "kubelet",
+  "sysctls",
+  "watchdog",
+] as const;
+
+async function validateNodeSource(
+  options: {
+    readonly outputType: "controlplane" | "worker";
+    readonly patches: readonly string[];
+    readonly root: URL;
+  },
+  runner: TalosRunner,
 ) {
   const talosVersion = version("siderolabs/talos");
   const args = [
@@ -132,14 +148,14 @@ export async function validateTorvaldsSource(
     "--kubernetes-version",
     version("kubernetes/kubernetes").replace(/^v/u, ""),
     "--output-types",
-    "controlplane",
+    options.outputType,
     "--output",
     "-",
     "--with-docs=false",
     "--with-examples=false",
   ];
-  for (const patch of TORVALDS_SOURCE_PATCHES) {
-    args.push("--config-patch", `@${publicPatch(patch)}`);
+  for (const patch of options.patches) {
+    args.push("--config-patch", `@${publicPatch(patch, options.root)}`);
   }
   // Same extension document shape as the private patch; never read its token.
   args.push(
@@ -169,6 +185,21 @@ export async function validateTorvaldsSource(
       "Generated Talos kernel module list contains duplicate declarations",
     );
   }
+  return { talosVersion, documents, moduleNames };
+}
+
+/** Entire source graph, real generator and validator, synthetic credentials only. */
+export async function validateTorvaldsSource(
+  runner: TalosRunner = nativeTalosRunner(),
+) {
+  const { talosVersion, documents, moduleNames } = await validateNodeSource(
+    {
+      outputType: "controlplane",
+      patches: TORVALDS_SOURCE_PATCHES,
+      root: torvaldsSourceRoot,
+    },
+    runner,
+  );
   // Each profile has its own patch; a merge that replaced the list instead of
   // appending to it would silently drop one.
   const generatedProfiles = profiles(
@@ -187,6 +218,28 @@ export async function validateTorvaldsSource(
     talosVersion,
     patches: TORVALDS_SOURCE_PATCHES,
     seccompProfiles: generatedProfiles,
+    documentCount: documents.length,
+    kernelModules: moduleNames,
+    credentials: "synthetic-in-memory-only",
+  };
+}
+
+/** Entire liskov worker source graph, real generator and validator, synthetic credentials only. */
+export async function validateLiskovSource(
+  runner: TalosRunner = nativeTalosRunner(),
+) {
+  const { talosVersion, documents, moduleNames } = await validateNodeSource(
+    {
+      outputType: "worker",
+      patches: LISKOV_SOURCE_PATCHES,
+      root: liskovSourceRoot,
+    },
+    runner,
+  );
+  return {
+    validated: true,
+    talosVersion,
+    patches: LISKOV_SOURCE_PATCHES,
     documentCount: documents.length,
     kernelModules: moduleNames,
     credentials: "synthetic-in-memory-only",
@@ -361,7 +414,11 @@ if (import.meta.main) {
     const runner = nativeTalosRunner(executable);
     let result;
     if (mode === "validate-source") {
-      result = await validateTorvaldsSource(runner);
+      const [torvalds, liskov] = await Promise.all([
+        validateTorvaldsSource(runner),
+        validateLiskovSource(runner),
+      ]);
+      result = { validated: true, torvalds, liskov };
     } else {
       const update = await prepareTorvaldsSandboxUpdate(
         await Bun.stdin.text(),

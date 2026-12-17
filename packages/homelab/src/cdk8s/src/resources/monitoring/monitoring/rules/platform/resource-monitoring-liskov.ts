@@ -33,6 +33,62 @@ export function getLiskovResourceMonitoringRuleGroups(): PrometheusRuleSpecGroup
           ),
           labels: { severity: "critical" },
         },
+        {
+          alert: "LiskovNodeMemoryStallWarning",
+          annotations: {
+            summary: `CI node ${CI_NODE_HOSTNAME} memory PSI full stall exceeds 5 percent`,
+            description: escapePrometheusTemplate(
+              `CI node {{ $labels.node }} spent {{ $value | humanizePercentage }} of the last 5 minutes fully stalled on memory reclaim (PSI full). Check concurrent Woodpecker step pods and Kueue memory limits on ${CI_NODE_HOSTNAME} before builds OOM.`,
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (rate(node_pressure_memory_stalled_seconds_total{node="${CI_NODE_HOSTNAME}"}[5m])) > 0.05`,
+          ),
+          for: "5m",
+          labels: { severity: "warning" },
+        },
+        {
+          alert: "LiskovNodeMemoryStallCritical",
+          annotations: {
+            summary: `CI node ${CI_NODE_HOSTNAME} memory PSI full stall exceeds 20 percent`,
+            description: escapePrometheusTemplate(
+              `CI node {{ $labels.node }} spent {{ $value | humanizePercentage }} of the last 5 minutes fully stalled on memory reclaim (PSI full). Active memory thrash risks CI freezes and watchdog reboots; cancel runaway Woodpecker builds on ${CI_NODE_HOSTNAME}.`,
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (rate(node_pressure_memory_stalled_seconds_total{node="${CI_NODE_HOSTNAME}"}[5m])) > 0.2`,
+          ),
+          for: "2m",
+          labels: { severity: "critical" },
+        },
+        {
+          alert: "LiskovNodeCpuPressureHigh",
+          annotations: {
+            summary: `CI node ${CI_NODE_HOSTNAME} CPU PSI waiting exceeds 90 percent`,
+            description: escapePrometheusTemplate(
+              `CI node {{ $labels.node }} has tasks waiting for CPU {{ $value | humanizePercentage }} of the time over 5 minutes (PSI some) for 15 minutes. Check Kueue CPU quota and runaway Woodpecker build steps on ${CI_NODE_HOSTNAME}.`,
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (rate(node_pressure_cpu_waiting_seconds_total{node="${CI_NODE_HOSTNAME}"}[5m])) > 0.9`,
+          ),
+          for: "15m",
+          labels: { severity: "warning" },
+        },
+        {
+          alert: "LiskovNodeIoStallHigh",
+          annotations: {
+            summary: `CI node ${CI_NODE_HOSTNAME} I/O PSI full stall exceeds 40 percent`,
+            description: escapePrometheusTemplate(
+              `CI node {{ $labels.node }} spent {{ $value | humanizePercentage }} of the last 5 minutes fully stalled on I/O (PSI full). Inspect NVMe/ZFS writeback and concurrent Woodpecker workspace I/O on ${CI_NODE_HOSTNAME}.`,
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (rate(node_pressure_io_stalled_seconds_total{node="${CI_NODE_HOSTNAME}"}[5m])) > 0.4`,
+          ),
+          for: "15m",
+          labels: { severity: "warning" },
+        },
       ],
     },
     {
