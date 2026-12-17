@@ -37,14 +37,20 @@ collectDefaultMetrics({ register, prefix: "temporal_worker_app_" });
 export const llmBilledCostUsd = new Gauge({
   name: "llm_billed_cost_usd",
   help: "Billed LLM spend from the provider's cost report, per account, for the current UTC day, trailing seven days, or month to date",
-  labelNames: ["provider", "account", "window"] as const,
+  labelNames: [
+    "provider",
+    "account_id",
+    "account",
+    "account_status",
+    "window",
+  ] as const,
   registers: [register],
 });
 
 export const llmBilledProjectCapUsd = new Gauge({
   name: "llm_billed_project_cap_usd",
-  help: "Provider-enforced monthly API spend cap for each Temporal billing account",
-  labelNames: ["provider", "account"] as const,
+  help: "Provider-enforced monthly API spend cap for each billing account",
+  labelNames: ["provider", "account_id", "account", "cap_status"] as const,
   registers: [register],
 });
 

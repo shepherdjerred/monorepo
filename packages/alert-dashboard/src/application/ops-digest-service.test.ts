@@ -63,7 +63,7 @@ describe("digest runs", () => {
     expect(ops.mail.sent).toHaveLength(1);
     const [message] = ops.mail.sent;
     expect(message?.messageId).toBe("<ops-digest-daily-2026-09-28@sjer.red>");
-    expect(message?.subject).toBe("Daily digest: 4 items need your review");
+    expect(message?.subject).toBe("Daily digest: 6 items need your review");
     expect(message?.plainBody).toContain("Waiting on you");
     expect(message?.tag).toBe("ops-digest-daily");
     const cursor = await ops.repository.getCursor("digest");

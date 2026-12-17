@@ -24,22 +24,36 @@ function requiredEnvironment(name: string): string {
 
 type BillingProvider = "openai" | "anthropic";
 
-const billedCostAccounts = new Map<BillingProvider, Set<string>>();
+type BilledCostLabelSet = {
+  readonly account_id: string;
+  readonly account: string;
+  readonly account_status: "active" | "archived";
+};
+
+const billedCostAccounts = new Map<
+  BillingProvider,
+  readonly BilledCostLabelSet[]
+>();
 
 function publishCosts(
   provider: BillingProvider,
   costs: LlmBillingSnapshot["costs"],
 ): void {
-  for (const account of billedCostAccounts.get(provider) ?? []) {
-    llmBilledCostUsd.remove({ provider, account, window: "today" });
-    llmBilledCostUsd.remove({ provider, account, window: "7d" });
-    llmBilledCostUsd.remove({ provider, account, window: "mtd" });
+  for (const previous of billedCostAccounts.get(provider) ?? []) {
+    llmBilledCostUsd.remove({ provider, ...previous, window: "today" });
+    llmBilledCostUsd.remove({ provider, ...previous, window: "7d" });
+    llmBilledCostUsd.remove({ provider, ...previous, window: "mtd" });
   }
 
-  const accounts = new Set<string>();
+  const labelSets: BilledCostLabelSet[] = [];
   for (const cost of costs) {
-    accounts.add(cost.account);
-    const labels = { provider, account: cost.account };
+    const accountLabels: BilledCostLabelSet = {
+      account_id: cost.accountId,
+      account: cost.account,
+      account_status: cost.archived ? "archived" : "active",
+    };
+    labelSets.push(accountLabels);
+    const labels = { provider, ...accountLabels };
     llmBilledCostUsd.set({ ...labels, window: "today" }, cost.todayUsd);
     llmBilledCostUsd.set(
       { ...labels, window: "7d" },
@@ -47,7 +61,7 @@ function publishCosts(
     );
     llmBilledCostUsd.set({ ...labels, window: "mtd" }, cost.monthToDateUsd);
   }
-  billedCostAccounts.set(provider, accounts);
+  billedCostAccounts.set(provider, labelSets);
 }
 
 function errorForProvider(provider: BillingProvider, error: unknown): Error {
@@ -104,8 +118,16 @@ export const llmBilledCostActivities = {
 
     llmBilledProjectCapUsd.reset();
     if (projectCapResult.status === "fulfilled") {
-      for (const [account, cap] of projectCapResult.value) {
-        llmBilledProjectCapUsd.set({ provider: "openai", account }, cap);
+      for (const cap of projectCapResult.value) {
+        llmBilledProjectCapUsd.set(
+          {
+            provider: "openai",
+            account_id: cap.projectId,
+            account: cap.account,
+            cap_status: "api-managed",
+          },
+          cap.capUsd,
+        );
       }
     } else {
       errors.push(

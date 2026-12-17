@@ -50,6 +50,24 @@ function creditIsStale(credit: CreditSnapshot, now: number): boolean {
   );
 }
 
+function creditTitle(input: {
+  readonly label: string;
+  readonly stale: boolean;
+  readonly exhausted: boolean;
+  readonly low: boolean;
+  readonly outstandingBalanceUsd: number;
+}): string {
+  const { label, stale, exhausted, low, outstandingBalanceUsd } = input;
+  if (stale) return `${label} free API credits need a new reading`;
+  const debtNote =
+    outstandingBalanceUsd > 0
+      ? ` ($${outstandingBalanceUsd.toFixed(2)} balance due)`
+      : "";
+  if (exhausted) return `${label} free API credits exhausted${debtNote}`;
+  if (low) return `${label} free API credits are low${debtNote}`;
+  return `${label} free API credits${debtNote}`;
+}
+
 function creditSignal(
   provider: CreditProvider,
   credit: CreditSnapshot | null | undefined,
@@ -72,20 +90,36 @@ function creditSignal(
     };
   }
   const balanceUsd = credit.balanceCents / 100;
+  const outstandingBalanceUsd = credit.outstandingBalanceCents / 100;
   const stale = creditIsStale(credit, now);
+  const exhausted = credit.balanceCents === 0;
+  const hasDebt = credit.outstandingBalanceCents > 0;
   const low = balanceUsd <= OPS_POLICY.apiFreeCreditWarningUsd;
+  const warn = !stale && (exhausted || hasDebt || low);
   return {
     ...signal,
-    severity: stale ? "unknown" : low ? "warning" : "ok",
-    needsMe: !stale && low,
-    title: `${label} free API credits${stale ? " need a new reading" : low ? " are low" : ""}`,
+    severity: stale ? "unknown" : warn ? "warning" : "ok",
+    needsMe: warn,
+    title: creditTitle({
+      label,
+      stale,
+      exhausted,
+      low,
+      outstandingBalanceUsd,
+    }),
     attributes: {
       provider,
       verifiedAt: credit.verifiedAt,
       ...(credit.renewsAt == null ? {} : { renewsAt: credit.renewsAt }),
       ...(credit.expiresAt == null ? {} : { expiresAt: credit.expiresAt }),
       stale,
-      ...(stale ? {} : { balanceUsd }),
+      ...(stale
+        ? {}
+        : {
+            balanceUsd,
+            exhausted,
+            ...(hasDebt ? { outstandingBalanceUsd } : {}),
+          }),
     },
   };
 }

@@ -317,7 +317,7 @@ function aiSpendSignals(now: Temporal.Instant): SignalInput[] {
     ["kimi", 3.94],
   ] as const;
   return [
-    ...fixtureApiSpendSignals(now),
+    ...fixtureApiSpendSignals(now, { healthy: true }),
     {
       id: "ai:budget",
       source: "ai",

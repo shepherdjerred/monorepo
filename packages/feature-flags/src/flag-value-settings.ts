@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const ApiCreditSnapshotSchema = z.strictObject({
   balanceCents: z.number().int().nonnegative(),
+  outstandingBalanceCents: z.number().int().nonnegative().default(0),
   verifiedAt: z.iso.datetime(),
   renewsAt: z.iso.datetime().nullish(),
   expiresAt: z.iso.datetime().nullish(),
