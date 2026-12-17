@@ -147,6 +147,20 @@ function Invoke-AgentCli {
             default { $Name }
         }
     }
+    $gatewayConfig = if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.toolkit\llm-gateway\config.json' }
+    if (($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) -and ($toolkitCmd = Get-Command toolkit -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+        $proxyLines = & $toolkitCmd.Source llm proxy env $Name --format json
+        if ($LASTEXITCODE -ne 0) {
+            throw "toolkit llm proxy env failed for $Name (exit $LASTEXITCODE)"
+        }
+        $proxyJson = ($proxyLines -join "`n").Trim()
+        if ($proxyJson) {
+            $proxyVars = $proxyJson | ConvertFrom-Json
+            foreach ($prop in $proxyVars.PSObject.Properties) {
+                $set[$prop.Name] = [string]$prop.Value
+            }
+        }
+    }
     $saved = @{}
     foreach ($key in @($script:AgentScrubbed) + @($set.Keys)) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')

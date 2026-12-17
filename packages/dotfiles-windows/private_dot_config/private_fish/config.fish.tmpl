@@ -202,6 +202,18 @@ function __agent_exec
     case claude; set provider claude-code
     case agy; set provider antigravity
   end
+  # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
+  # exists with enabled=true or LLM_GATEWAY_PROXY_URL is set. Applies locally so
+  # native Windows .exe children inherit native paths without polluting the shell.
+  if test -f "$HOME/.toolkit/llm-gateway/config.json"; or test -n "$LLM_GATEWAY_PROXY_URL"
+    if command -q toolkit
+      set -l llm_proxy_fish (command toolkit llm proxy env "$name" --format fish)
+      or return $status
+      if test (count $llm_proxy_fish) -gt 0
+        eval (string join '; ' -- (string replace -r '^set -gx ' 'set -lx ' -- $llm_proxy_fish))
+      end
+    end
+  end
   __agent_with_herdr_usage $provider env $unset EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat \
     ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0 \
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 GROK_MEMORY=0 DO_NOT_TRACK=1 \

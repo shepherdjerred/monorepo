@@ -180,6 +180,7 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
       return mod.handleExposeCommand;
     },
   ],
+  ["llm", () => import("./commands/llm.ts").then((m) => m.handleLlmCommand)],
 ]);
 
 /**

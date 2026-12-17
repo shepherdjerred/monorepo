@@ -219,6 +219,18 @@ if [ "$name" = codex ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
   export HERDR_CODEX_PID=$$
 fi
 
+# LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
+# exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set. When active, it
+# takes precedence over legacy Brim request capture below.
+llm_proxy_active=0
+if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
+  llm_proxy_env=$(toolkit llm proxy env "$name" --format sh) || exit $?
+  if [ -n "$llm_proxy_env" ]; then
+    eval "$llm_proxy_env"
+    llm_proxy_active=1
+  fi
+fi
+
 # Brim request capture: when brim.capture.enabled is on and brim.capture.clis
 # lists this CLI, route it through the local capture proxy. `brim capture env`
 # prints nothing when capture is off and fails when it is on but the proxy is
@@ -226,7 +238,7 @@ fi
 # captured too. The directory exists only once a brim that knows `capture` has
 # run `brim capture install`; an older brim would treat the words as picker
 # arguments.
-if [ -d "$HOME/.toolkit/brim-capture" ] && command -v brim >/dev/null 2>&1; then
+if [ "$llm_proxy_active" = 0 ] && [ -d "$HOME/.toolkit/brim-capture" ] && command -v brim >/dev/null 2>&1; then
   capture_env=$(brim capture env "$name") || exit $?
   eval "$capture_env"
 fi
