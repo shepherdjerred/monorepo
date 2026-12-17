@@ -211,7 +211,7 @@ describe("--linux", () => {
     expect(args).toContain("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true");
     expect(args).toContain("SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS=changed");
     expect(args.join(" ")).not.toContain("SCOUT_DESIGN_AUDIT_DISCORD_EMAIL");
-    expect(args.at(-1)).toContain("scripts/prepare-ci.sh");
+    expect(args.at(-1)).toContain("scripts/prepare-ci.ts");
     expect(args.at(-1)).toContain("test:e2e:ci");
   });
 

@@ -201,7 +201,7 @@ export function dockerRunArguments(options: {
   const browserCommand =
     options.scoutGoldens === undefined
       ? `bun --no-install ${RUNNER}`
-      : `bash ${SCOUT_AUDIT}/scripts/prepare-ci.sh && bun --no-install run --cwd ${SCOUT_AUDIT} test:e2e:ci`;
+      : `bun --no-install ${SCOUT_AUDIT}/scripts/prepare-ci.ts && bun --no-install run --cwd ${SCOUT_AUDIT} test:e2e:ci`;
   return [
     "run",
     "--rm",

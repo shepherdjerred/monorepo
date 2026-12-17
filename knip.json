@@ -423,7 +423,7 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/scout-for-lol/packages/design-audit": {
-      "entry": ["playwright.config.ts"]
+      "entry": ["playwright.config.ts", "scripts/prepare-ci.ts"]
     },
     "packages/scout-for-lol/packages/design-system": {
       "entry": [

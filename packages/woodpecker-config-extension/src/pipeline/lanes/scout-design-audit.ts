@@ -60,7 +60,7 @@ export function designAuditCommands(
   return [
     // The seeded session backend boots a local PostgreSQL cluster.
     "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
-    `bash ${AUDIT_PACKAGE}/scripts/prepare-ci.sh`,
+    `bun --no-install ${AUDIT_PACKAGE}/scripts/prepare-ci.ts`,
     // Playwright configs use CI=true for the JUnit reporter and one worker;
     // Woodpecker supplies CI=woodpecker by default.
     "export CI=true SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS=",

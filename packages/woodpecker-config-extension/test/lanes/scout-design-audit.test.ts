@@ -67,7 +67,7 @@ describe("pull-request design audit", () => {
     for (const step of steps) {
       const commands = step.commands;
       const prerequisites = commands.findIndex((command) =>
-        command.endsWith("/scripts/prepare-ci.sh"),
+        command.endsWith("/scripts/prepare-ci.ts"),
       );
       const audit = commands.findIndex((command) =>
         command.includes("test:e2e:ci"),
