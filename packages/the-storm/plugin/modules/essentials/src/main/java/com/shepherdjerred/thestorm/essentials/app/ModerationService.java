@@ -5,6 +5,8 @@ import static java.util.Comparator.comparing;
 import com.shepherdjerred.thestorm.essentials.app.store.ModerationLogStore;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Ban;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.PendingWarning;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Standing;
 import java.time.InstantSource;
 import java.util.List;
@@ -17,9 +19,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Kicks and bans. Every action is appended to the audit log first; only once the append succeeds
- * does the in-memory standing change, so memory never claims a ban the log lost. Standings are
- * replayed from the log when the module starts, so the login check never touches the database.
+ * Kicks, bans and warnings. Every action is appended to the audit log first; only once the append
+ * succeeds does the in-memory standing change, so memory never claims a ban the log lost. Standings
+ * are replayed from the log when the module starts, so the login check never touches the database.
+ *
+ * <p>Warnings are for staff and the warned player only: they change no standing, and {@link
+ * #historyView} leaves them out, so the agent module never reads them and nothing escalates from
+ * them automatically.
  */
 public final class ModerationService {
 
@@ -134,14 +140,17 @@ public final class ModerationService {
     });
   }
 
-  /** {@code player}'s newest {@code limit} audit entries, newest first. */
-  public CompletableFuture<List<AuditEntry>> history(UUID player, int limit) {
+  /** {@code player}'s newest {@code limit} audit entries, newest first. For {@code /history}. */
+  public CompletableFuture<List<LoggedEntry>> history(UUID player, int limit) {
     return log.history(player, limit);
   }
 
-  /** A boundary-safe view of {@code player}'s newest audit entries, newest first. */
+  /**
+   * A boundary-safe view of {@code player}'s newest kicks and bans, newest first. Warnings are left
+   * out: other modules, the agent's triage among them, never see or act on them.
+   */
   public CompletableFuture<List<ModerationHistory>> historyView(UUID player, int limit) {
-    return log.history(player, limit)
+    return log.sanctions(player, limit)
         .thenApply(entries ->
             entries.stream()
                 .map(entry ->
@@ -153,6 +162,19 @@ public final class ModerationService {
                         entry.at(),
                         entry.expiresAt()))
                 .toList());
+  }
+
+  /**
+   * Claims {@code player}'s warnings that are still waiting to be shown, oldest first. Each is
+   * claimed once; {@link #releaseWarnings} puts back any that could not be shown.
+   */
+  public CompletableFuture<List<PendingWarning>> claimWarnings(UUID player) {
+    return log.claimWarnings(player, time.instant());
+  }
+
+  /** Puts claimed {@code warnings} back to wait for their player's next join. */
+  public CompletableFuture<Void> releaseWarnings(List<PendingWarning> warnings) {
+    return log.releaseWarnings(warnings);
   }
 
   /** Evicts a reset account's replayed standing. */

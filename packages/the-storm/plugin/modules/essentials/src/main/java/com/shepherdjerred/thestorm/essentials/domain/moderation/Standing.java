@@ -14,10 +14,10 @@ public record Standing(Optional<Ban> ban) {
   /** A player who was never banned. */
   public static final Standing CLEAN = new Standing(Optional.empty());
 
-  /** The standing after {@code entry}. Kicks leave it unchanged. */
+  /** The standing after {@code entry}. Kicks and warnings leave it unchanged. */
   public Standing apply(AuditEntry entry) {
     return switch (entry.action()) {
-      case KICK -> this;
+      case KICK, WARN -> this;
       case BAN ->
           new Standing(
               Optional.of(new Ban(entry.reason(), entry.actor(), entry.at(), entry.expiresAt())));

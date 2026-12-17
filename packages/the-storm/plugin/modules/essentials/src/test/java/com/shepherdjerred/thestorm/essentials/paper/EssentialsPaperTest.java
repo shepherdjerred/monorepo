@@ -17,6 +17,7 @@ import com.shepherdjerred.thestorm.essentials.adapter.db.JooqHomeStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqModerationLogStore;
 import com.shepherdjerred.thestorm.essentials.domain.home.HistoricalHome;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
@@ -41,6 +42,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -60,7 +62,24 @@ final class EssentialsPaperTest {
   }
 
   List<AuditEntry> log(UUID player) {
+    return logged(player).stream().map(LoggedEntry::entry).toList();
+  }
+
+  /** Comfortably past the five seconds warnings wait after a join. */
+  static final long AFTER_JOIN_TICKS = 160;
+
+  List<LoggedEntry> logged(UUID player) {
     return new JooqModerationLogStore(harness.database).history(player, 10).join();
+  }
+
+  /** Runs ticks until {@code player} has been sent a message containing all of {@code parts}. */
+  List<String> awaitLine(PlayerMock player, String... parts) {
+    var seen = new ArrayList<String>();
+    harness.until(() -> {
+      seen.addAll(messages(player));
+      return seen.stream().anyMatch(line -> List.of(parts).stream().allMatch(line::contains));
+    });
+    return seen;
   }
 
   private static PlayerConnection connection() {
@@ -235,6 +254,102 @@ final class EssentialsPaperTest {
         .anyMatch(m -> m.contains("Unknown player (permanent") && m.contains("spam"));
     assertThat(observed)
         .noneMatch(m -> m.contains(known.toString()) || m.contains(stranger.toString()));
+  }
+
+  @Test
+  void aWarningReachesAnOnlinePlayerAtOnceAndIsListedInHistory() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var moderator = harness.server.addPlayer("Moderator");
+    moderator.setOp(true);
+    var rowdy = harness.server.addPlayer("Rowdy");
+    messages(moderator);
+    messages(rowdy);
+
+    moderator.performCommand("warn Rowdy spamming caps in chat");
+
+    awaitLine(rowdy, "Staff warned you: spamming caps in chat", "from Moderator");
+    assertThat(rowdy.isOnline()).isTrue();
+    awaitLine(moderator, "Moderator warned Rowdy: spamming caps in chat");
+    harness.until(() -> logged(rowdy.getUniqueId()).getFirst().deliveredAt().isPresent());
+    assertThat(log(rowdy.getUniqueId()))
+        .singleElement()
+        .satisfies(entry -> {
+          assertThat(entry.action()).isEqualTo(ModerationAction.WARN);
+          assertThat(entry.actor().name()).isEqualTo("Moderator");
+          assertThat(entry.reason()).isEqualTo("spamming caps in chat");
+        });
+
+    moderator.performCommand("history Rowdy");
+
+    awaitLine(moderator, "warn by Moderator (seen 2026-09-25 12:00 UTC): spamming caps in chat");
+  }
+
+  @Test
+  void anOfflinePlayerSeesTheirWarningOnceAfterTheirNextJoin() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var moderator = harness.server.addPlayer("Moderator");
+    moderator.setOp(true);
+    var rowdy = harness.server.addPlayer("Rowdy");
+    rowdy.disconnect();
+    messages(moderator);
+
+    moderator.performCommand("warn Rowdy griefing near spawn");
+
+    awaitLine(moderator, "Moderator warned Rowdy (offline", "griefing near spawn");
+    moderator.performCommand("history Rowdy");
+    awaitLine(moderator, "warn by Moderator (not seen yet): griefing near spawn");
+    assertThat(logged(rowdy.getUniqueId()).getFirst().deliveredAt()).isEmpty();
+
+    rowdy.reconnect();
+    harness.server.getScheduler().performTicks(20);
+    assertThat(messages(rowdy))
+        .as("warnings wait until the arrival messages have landed")
+        .noneMatch(line -> line.contains("Staff warned you"));
+
+    awaitLine(rowdy, "Staff warned you: griefing near spawn", "from Moderator");
+    harness.until(() -> logged(rowdy.getUniqueId()).getFirst().deliveredAt().isPresent());
+    rowdy.disconnect();
+    rowdy.reconnect();
+    harness.server.getScheduler().performTicks(AFTER_JOIN_TICKS);
+    assertThat(messages(rowdy)).noneMatch(line -> line.contains("Staff warned you"));
+  }
+
+  @Test
+  void warnNeedsAKnownPlayerAndAReason() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var moderator = harness.server.addPlayer("Moderator");
+    moderator.setOp(true);
+    var rowdy = harness.server.addPlayer("Rowdy");
+    var stranger = UUID.fromString("00000000-0000-0000-0000-0000000000cc");
+    messages(moderator);
+    messages(rowdy);
+
+    moderator.performCommand("warn Nobody spamming");
+    awaitLine(moderator, "No player called Nobody has joined The Storm.");
+    moderator.performCommand("warn " + stranger + " spamming");
+    awaitLine(moderator, "No player with id " + stranger + " has joined.");
+    moderator.performCommand("warn Rowdy");
+    awaitLine(moderator, "Say what the warning is for: /warn Rowdy <reason>");
+
+    harness.server.getScheduler().performTicks(20);
+    assertThat(log(rowdy.getUniqueId())).isEmpty();
+    assertThat(log(stranger)).isEmpty();
+    assertThat(messages(rowdy)).noneMatch(line -> line.contains("Staff warned you"));
+  }
+
+  @Test
+  void warnNeedsItsPermission() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var player = harness.server.addPlayer("Player");
+    var rowdy = harness.server.addPlayer("Rowdy");
+    messages(rowdy);
+
+    assertThat(player.hasPermission("thestorm.essentials.warn")).isFalse();
+    player.performCommand("warn Rowdy spamming");
+
+    harness.server.getScheduler().performTicks(20);
+    assertThat(log(rowdy.getUniqueId())).isEmpty();
+    assertThat(messages(rowdy)).noneMatch(line -> line.contains("Staff warned you"));
   }
 
   /** Wallets whose ledger is down: every transfer fails. */

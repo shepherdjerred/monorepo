@@ -13,6 +13,7 @@ final class Say {
   static final String KITS = "Kits";
   static final String AFK = "AFK";
   static final String MODERATION = "Moderation";
+  static final String WARNING = "Warning";
   static final String STORM = "The Storm";
 
   private Say() {}
