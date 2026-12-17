@@ -52,6 +52,8 @@ final class ClaimFlagItems {
           new Text(TownsCopy.settingsFlagEntities(), TownsCopy.settingsFlagEntitiesDetail());
       case FRIENDS ->
           new Text(TownsCopy.settingsFlagFriends(), TownsCopy.settingsFlagFriendsDetail());
+      case PRIVATE_PICKUP ->
+          new Text(TownsCopy.settingsFlagPickup(), TownsCopy.settingsFlagPickupDetail());
     };
   }
 }

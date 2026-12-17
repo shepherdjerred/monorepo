@@ -1306,7 +1306,29 @@ containers lock for their placer and start shared with the placer's town or
 camp, which may open but never break them. Unlocking removes the lock while
 claimed land still applies its access rules. Owners can grant use, management,
 town sharing, and redstone access separately. Admin
-regions retain their own opening rules. Other modules use the towns
+regions retain their own opening rules.
+
+Items move between locks by hopper, dropper, crafter, golem or cart when every
+locked end has one owner, or every locked end is shared with the one town its
+owners belong to, and every unlocked end was placed by one of those owners. A
+hopper or chest minecart records the player who put it down in its persistent
+data, so it counts as that player's placed block. A locked dropper, dispenser
+or crafter runs from redstone without `/lock redstone` when everyone who can
+work a switch on its claim could open the lock anyway: a claim only its owner
+uses, or a town's shared land when the lock is shared with that town, as new
+locks are. When a lock rule refuses a move, the console logs a `lock-move`
+line and each online owner or placer of an end is told why, once per site
+every ten minutes. Doors, trapdoors and fence gates that cannot be locked stay
+placed, unlocked (`lock-skip`); a trapdoor is never treated as the other half of
+a door.
+
+Items dropped on a town's claim are anyone's to pick up. A claim's
+`private-pickup` flag keeps them for its members, players trusted on the
+chunk, and (with `friends` on) friends; anyone else is told whose items they
+are, and the denial is logged as `pickup-denied`. Someone else's death drops
+and NPC gifts kept for someone else stay the land's on every claim, as do items
+on admin regions and plots. Allays, foxes and other mobs pick up for whoever
+controls them under the same rule. Other modules use the towns
 `Protection` port so their container interactions follow the same rules.
 The `TownMembership` service answers current membership by player and town ID
 for features that restrict access to a town's members.

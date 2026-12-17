@@ -24,10 +24,12 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.Openable;
+import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -37,6 +39,7 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.CrafterCraftEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -44,7 +47,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerQuitEvent.QuitReason;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.util.Vector;
@@ -674,17 +676,102 @@ final class LockListenersTest extends AegisServer {
                 });
   }
 
-  /** A hopper minecart, as the lock listener sees it: an entity nobody can lock. */
-  private Entity cart() {
-    var at = new Location(world, CHEST_X - 1, Y - 1, Z);
-    return (Entity)
-        Proxy.newProxyInstance(
-            Entity.class.getClassLoader(),
-            new Class<?>[] {Entity.class, InventoryHolder.class},
-            (proxy, method, arguments) ->
-                switch (method.getName()) {
-                  case "getOrigin", "getLocation" -> at.clone();
-                  default -> throw new UnsupportedOperationException(method.getName());
-                });
+  /** A hopper minecart nobody put down by hand, as a dispenser places one. */
+  private HopperMinecart cart() {
+    return world.spawn(new Location(world, CHEST_X - 1, Y - 1, Z), HopperMinecart.class);
+  }
+
+  /** A hopper minecart {@code player} puts down on a rail, as the server reports it. */
+  private HopperMinecart cartPlacedBy(PlayerMock player, int x) {
+    var rail = block(x, Y - 1, Z);
+    rail.setType(Material.RAIL);
+    var cart = world.spawn(rail.getLocation(), HopperMinecart.class);
+    call(new EntityPlaceEvent(cart, player, rail, BlockFace.UP, EquipmentSlot.HAND));
+    return cart;
+  }
+
+  @Test
+  void aHopperMinecartItsOwnerPutDownCarriesItemsToAndFromTheirLocks() {
+    var chest = container(CHEST_X, Y, null);
+    var carols = cartPlacedBy(carol, CHEST_X - 1);
+    var carolsCart = container(CHEST_X - 1, Y - 1, carols);
+    var bobsCart = container(CHEST_X - 1, Y - 1, cartPlacedBy(bob, CHEST_X - 3));
+    var davesHopper = container(CHEST_X + 1, Y - 1, null);
+
+    assertThat(new Placers(new NamespacedKey(plugin, "placed_by")).placedBy(carols))
+        .isEqualTo(CAROL);
+    assertThat(moved(chest, carolsCart)).isTrue();
+    assertThat(moved(carolsCart, chest)).isTrue();
+    assertThat(moved(chest, bobsCart)).isFalse();
+    assertThat(moved(carolsCart, davesHopper)).isFalse();
+  }
+
+  @Test
+  void theOwnerIsToldOnceWhyTheirMachineStopped() throws InterruptedException {
+    var chest = container(CHEST_X, Y, null);
+    var davesHopper = container(CHEST_X + 1, Y - 1, null);
+
+    assertThat(moved(chest, davesHopper)).isFalse();
+    awaitLine(carol, "Items stopped moving from the chest at world 150 64 165");
+    assertThat(moved(chest, davesHopper)).isFalse();
+
+    assertThat(carol.nextComponentMessage()).isNull();
+  }
+
+  @Test
+  void stackedTrapdoorsEachStayAndLock() throws InterruptedException {
+    var x = 100;
+    for (var y = Y; y < Y + 3; y++) {
+      var trapdoor = block(x, y, Z);
+      trapdoor.setType(Material.OAK_TRAPDOOR);
+      var data = (TrapDoor) trapdoor.getBlockData();
+      data.setHalf(y == Y ? Bisected.Half.BOTTOM : Bisected.Half.TOP);
+      trapdoor.setBlockData(data);
+      assertThat(placedWhenIdle(carol, trapdoor, Material.OAK_TRAPDOOR)).isTrue();
+    }
+    for (var y = Y; y < Y + 3; y++) {
+      var trapdoor = block(x, y, Z);
+      assertThat(trapdoor.getType()).isEqualTo(Material.OAK_TRAPDOOR);
+      assertThat(rightClick(bob, trapdoor)).isEqualTo(Event.Result.DENY);
+      assertThat(rightClick(carol, trapdoor)).isNotEqualTo(Event.Result.DENY);
+    }
+  }
+
+  @Test
+  void aMachineOnItsTownsSharedLandRunsFromTheTownsRedstone() throws InterruptedException {
+    assertThat(server.dispatchCommand(alice, "town invite Bob")).isTrue();
+    awaitLine(bob, "Alice invited you to Aegis.");
+    assertThat(server.dispatchCommand(bob, "town accept Aegis")).isTrue();
+    awaitLine(bob, "You joined Aegis.");
+    var machine = block(CLAIM_X + 3, Y, Z);
+    machine.setType(Material.DROPPER);
+    assertThat(placedWhenIdle(alice, machine, Material.DROPPER)).isTrue();
+    var crafter = block(CLAIM_X + 5, Y, Z);
+    crafter.setType(Material.CRAFTER);
+    assertThat(placedWhenIdle(alice, crafter, Material.CRAFTER)).isTrue();
+    var recipe =
+        new ShapedRecipe(new NamespacedKey(plugin, "town_craft"), new ItemStack(Material.DIAMOND));
+    recipe.shape("D");
+    recipe.setIngredient('D', Material.DIRT);
+
+    assertThat(rightClick(bob, machine)).isNotEqualTo(Event.Result.DENY);
+    assertThat(
+            call(new BlockDispenseEvent(machine, new ItemStack(Material.DIAMOND), new Vector()))
+                .isCancelled())
+        .isFalse();
+    assertThat(
+            call(new CrafterCraftEvent(crafter, recipe, new ItemStack(Material.DIAMOND)))
+                .isCancelled())
+        .isFalse();
+
+    plugin.know(CAROL, "Carol");
+    alice.teleport(new Location(world, CLAIM_X + 3, Y, Z));
+    assertThat(server.dispatchCommand(alice, "claim trust Carol")).isTrue();
+    awaitLine(alice, "Carol may now build");
+
+    assertThat(
+            call(new BlockDispenseEvent(machine, new ItemStack(Material.DIAMOND), new Vector()))
+                .isCancelled())
+        .isTrue();
   }
 }

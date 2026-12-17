@@ -13,6 +13,7 @@ import java.util.List;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
@@ -30,10 +31,13 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.persistence.PersistentDataContainerMock;
 
 /**
  * The most critical listeners on MockBukkit with synthetic admin regions and a real SQLite store.
@@ -222,6 +226,13 @@ final class ProtectionListenersTest extends AegisServer {
    * it: only where it came from.
    */
   private Entity cartPlacedAt(int placedAt) {
+    return cartPlacedAt(placedAt, new PersistentDataContainerMock());
+  }
+
+  /**
+   * A cart put down at column {@code placedAt}, carrying {@code data} (who placed it, if anyone).
+   */
+  private Entity cartPlacedAt(int placedAt, PersistentDataContainer data) {
     var origin = new Location(world, placedAt, Y, Z);
     return (Entity)
         Proxy.newProxyInstance(
@@ -230,6 +241,7 @@ final class ProtectionListenersTest extends AegisServer {
             (proxy, method, arguments) ->
                 switch (method.getName()) {
                   case "getOrigin", "getLocation" -> origin.clone();
+                  case "getPersistentDataContainer" -> data;
                   default -> throw new UnsupportedOperationException(method.getName());
                 });
   }
@@ -245,6 +257,29 @@ final class ProtectionListenersTest extends AegisServer {
         .isTrue();
     assertThat(call(new InventoryMoveItemEvent(chest, item, townsCart, false)).isCancelled())
         .isFalse();
+  }
+
+  @Test
+  void aCartTheOwnerPutDownOutsideLoadsFromTheirTownsChest() {
+    var chest = container(CLAIM_X + 3);
+    var item = new ItemStack(Material.DIAMOND);
+    var alicesData = new PersistentDataContainerMock();
+    alicesData.set(
+        new NamespacedKey(plugin, "placed_by"),
+        PersistentDataType.STRING,
+        alice.getUniqueId().toString());
+    var bobsData = new PersistentDataContainerMock();
+    bobsData.set(
+        new NamespacedKey(plugin, "placed_by"),
+        PersistentDataType.STRING,
+        bob.getUniqueId().toString());
+    var alicesCart = container(CLAIM_X + 3, cartPlacedAt(WILD_X, alicesData));
+    var bobsCart = container(CLAIM_X + 3, cartPlacedAt(WILD_X, bobsData));
+
+    assertThat(call(new InventoryMoveItemEvent(chest, item, alicesCart, false)).isCancelled())
+        .isFalse();
+    assertThat(call(new InventoryMoveItemEvent(chest, item, bobsCart, false)).isCancelled())
+        .isTrue();
   }
 
   /** A double chest whose left half is at column {@code left} and right half at {@code right}. */

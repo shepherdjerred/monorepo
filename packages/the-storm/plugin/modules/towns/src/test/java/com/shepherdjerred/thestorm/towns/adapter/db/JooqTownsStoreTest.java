@@ -262,6 +262,15 @@ final class JooqTownsStoreTest {
   }
 
   @Test
+  void everyFlagRoundTrips() throws Exception {
+    await(store.createTown(Fixtures.townA()));
+    await(store.addClaim(claim(TOWN_A, 0, 0), CLAIMED));
+    await(store.saveClaim(claim(TOWN_A, 0, 0, ClaimFlag.values())));
+
+    assertThat(load().claims()).containsExactly(claim(TOWN_A, 0, 0, ClaimFlag.values()));
+  }
+
+  @Test
   void savingClaimsRollsBackTheBatchWhenAClaimIsMissing() throws Exception {
     await(store.createTown(Fixtures.townA()));
     await(store.addClaim(claim(TOWN_A, 0, 0), CLAIMED));

@@ -46,9 +46,11 @@ import org.bukkit.event.vehicle.VehicleEnterEvent;
 final class EntityListener implements Listener {
 
   private final Guard guard;
+  private final Drops drops;
 
-  EntityListener(Guard guard) {
+  EntityListener(Guard guard, Drops drops) {
     this.guard = guard;
+    this.drops = drops;
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -250,11 +252,12 @@ final class EntityListener implements Listener {
 
   /** Reeling in an item lying on someone's land is picking it up (see ContactListener). */
   private boolean mayReel(Player player, Item item) {
-    if (player.getUniqueId().equals(item.getThrower())) {
+    if (Drops.ownedBy(player.getUniqueId(), item)) {
       return true;
     }
     var land = guard.land(item);
-    return land instanceof Land.Wilderness || guard.permits(player, ContactListener.TAKE, land);
+    return land instanceof Land.Wilderness
+        || guard.permitsPickup(player, land, drops.keptFrom(player.getUniqueId(), item));
   }
 
   /**

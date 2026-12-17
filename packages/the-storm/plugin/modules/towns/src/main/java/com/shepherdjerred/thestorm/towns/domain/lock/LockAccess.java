@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.domain.lock;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -18,9 +19,10 @@ import java.util.UUID;
  *       with the town never lets anyone break it;
  *   <li>unlock: its owner, those claim managers, and staff;
  *   <li>items move by hopper, dropper, crafter, cart or golem when every locked end has the same
- *       owner and every unlocked block was placed by that owner. An unlocked block nobody placed,
- *       one someone else placed, a second lock owner, or a minecart (it cannot record a placer)
- *       stops the move.
+ *       owner, or every locked end is shared with the one town all their owners belong to, and
+ *       every unlocked end (a block or a hopper or chest minecart) was placed by one of those
+ *       owners. An unlocked end nobody placed, one someone else placed, or a second lock owner
+ *       outside that shared town stops the move.
  * </ul>
  */
 public final class LockAccess {
@@ -214,38 +216,77 @@ public final class LockAccess {
   }
 
   /**
-   * True when a claim lets nobody but {@code owner} work its switches: {@code owner} is its town's
-   * only member, nobody else is trusted on it, and neither its switches nor its building are public
-   * and it is not open to friends. A locked machine there may run from redstone without its owner
-   * allowing it, since every lever and button around it is theirs to use alone.
+   * True when everyone who may work the switches on {@code claim} may open {@code lock} anyway, so
+   * a locked machine there may run from redstone without its owner allowing it: working its
+   * controls gives nobody more than opening it would. That holds when the claim's switches and
+   * building are not public; every player trusted on the chunk may open the lock; friends work it
+   * only when the lock is shared with the friends of the chunk's host; and the players who hold the
+   * chunk (its resident, else every member of {@code townMembers}) may open the lock, as its
+   * owners, by trust, or by a town share among members. A claim private to the lock's owner always
+   * qualifies.
+   *
+   * @param host whose friends {@link ClaimFlag#FRIENDS} lets in: the resident, else the town owner
    */
-  public static boolean privateTo(UUID owner, Claim claim, Set<UUID> townMembers) {
-    return townMembers.equals(Set.of(owner))
-        && claim.trusted().isEmpty()
-        && claim.resident().map(owner::equals).orElse(true)
-        && !claim.flags().has(ClaimFlag.PUBLIC_SWITCHES)
-        && !claim.flags().has(ClaimFlag.PUBLIC_BUILD)
-        && !claim.flags().has(ClaimFlag.FRIENDS);
+  public static boolean controlsOpenTo(Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
+    var flags = claim.flags();
+    if (flags.has(ClaimFlag.PUBLIC_SWITCHES) || flags.has(ClaimFlag.PUBLIC_BUILD)) {
+      return false;
+    }
+    if (flags.has(ClaimFlag.FRIENDS)
+        && !(lock.options().sharedWithFriends() && lock.ownedByPlayer(host))) {
+      return false;
+    }
+    var resident = claim.resident();
+    if (!claim.trusted().stream()
+        .allMatch(player -> opensByRight(lock, player, townMembers, resident))) {
+      return false;
+    }
+    var holders = resident.map(Set::of).orElse(townMembers);
+    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers, resident));
   }
 
   /**
-   * One end of an item move. {@code lockOwner} is empty when nobody locked that block. {@code
-   * placedBy} is who placed an unlocked block, empty for a generated block or a minecart.
+   * True when {@code player} opens {@code lock} by a lasting right, as {@link #open} grants it:
+   * they own it, it trusts them, or it is shared with the town while they and its primary owner are
+   * both in {@code townMembers}. On a personal chunk the town share opens it for the resident only,
+   * and a historical owner never stands in for the primary owner's town.
    */
-  public record TransferEnd(Optional<UUID> lockOwner, Optional<UUID> placedBy) {
+  private static boolean opensByRight(
+      Lock lock, UUID player, Set<UUID> townMembers, Optional<UUID> resident) {
+    return lock.ownedByPlayer(player)
+        || lock.trusted().containsKey(player)
+        || (lock.options().sharedWithTown()
+            && townMembers.contains(player)
+            && townMembers.contains(lock.owner())
+            && resident.map(player::equals).orElse(true));
+  }
+
+  /**
+   * One end of an item move. {@code lockOwner} is empty when nobody locked that end. {@code
+   * placedBy} is who placed an unlocked block or minecart, empty for a generated block or a cart
+   * nobody placed by hand. {@code sharedTown} is the town a locked end is shared with: its owner's
+   * town, when the owner shares the lock with it.
+   */
+  public record TransferEnd(
+      Optional<UUID> lockOwner, Optional<UUID> placedBy, Optional<UUID> sharedTown) {
 
     public static TransferEnd locked(UUID owner) {
-      return new TransferEnd(Optional.of(owner), Optional.empty());
+      return new TransferEnd(Optional.of(owner), Optional.empty(), Optional.empty());
     }
 
-    /** An unlocked block {@code player} placed. */
+    /** A lock {@code owner} shares with {@code town}, the town they belong to. */
+    public static TransferEnd lockedSharedWith(UUID owner, UUID town) {
+      return new TransferEnd(Optional.of(owner), Optional.empty(), Optional.of(town));
+    }
+
+    /** An unlocked block or minecart {@code player} placed. */
     public static TransferEnd placedBy(UUID player) {
-      return new TransferEnd(Optional.empty(), Optional.of(player));
+      return new TransferEnd(Optional.empty(), Optional.of(player), Optional.empty());
     }
 
-    /** An unlocked end with no recorded placer, including a hopper minecart. */
+    /** An unlocked end with no recorded placer. */
     public static TransferEnd unplaced() {
-      return new TransferEnd(Optional.empty(), Optional.empty());
+      return new TransferEnd(Optional.empty(), Optional.empty(), Optional.empty());
     }
   }
 
@@ -258,19 +299,19 @@ public final class LockAccess {
 
   /**
    * Why items may not move between {@code ends}, or empty when they may. Nobody locking any end
-   * allows the move. Otherwise every lock must belong to one owner, and every unlocked block must
-   * have been placed by that owner.
+   * allows the move. Otherwise every lock must belong to one owner, or every lock must be shared
+   * with the one town its owner belongs to, and every unlocked end must have been placed by one of
+   * those owners.
    */
   public static Optional<TransferRefusal> blocked(Collection<TransferEnd> ends) {
-    var owners =
-        ends.stream().map(TransferEnd::lockOwner).flatMap(Optional::stream).distinct().toList();
-    if (owners.isEmpty()) {
+    var locked = ends.stream().filter(end -> end.lockOwner().isPresent()).toList();
+    if (locked.isEmpty()) {
       return Optional.empty();
     }
-    if (owners.size() != 1) {
+    var owners = locked.stream().map(end -> end.lockOwner().orElseThrow()).distinct().toList();
+    if (owners.size() != 1 && !sharedWithOneTown(locked)) {
       return Optional.of(TransferRefusal.OTHER_OWNER);
     }
-    var owner = owners.getFirst();
     TransferRefusal otherPlacer = null;
     for (var end : ends) {
       if (end.lockOwner().isPresent()) {
@@ -280,11 +321,16 @@ public final class LockAccess {
       if (placed == null) {
         return Optional.of(TransferRefusal.NO_PLACER);
       }
-      if (!owner.equals(placed)) {
+      if (!owners.contains(placed)) {
         otherPlacer = TransferRefusal.OTHER_PLACER;
       }
     }
     return Optional.ofNullable(otherPlacer);
+  }
+
+  private static boolean sharedWithOneTown(List<TransferEnd> locked) {
+    var towns = locked.stream().map(TransferEnd::sharedTown).distinct().toList();
+    return towns.size() == 1 && towns.getFirst().isPresent();
   }
 
   /** True when {@link #blocked} allows {@code ends}. */

@@ -6,14 +6,16 @@ import java.util.UUID;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.TileState;
+import org.bukkit.entity.Entity;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Who placed a lockable block, so only they may lock it and nobody can lock someone else's unlocked
  * block out from under them. A container keeps the placer on itself. A door, trapdoor or fence gate
- * has no tile data, so the chunk keeps those. Blocks placed before locks existed, and generated
- * ones, have no placer.
+ * has no tile data, so the chunk keeps those. A hopper or chest minecart (or chest boat) keeps the
+ * player who put it down, so it can carry items between that player's locks. Blocks placed before
+ * locks existed, generated ones, and carts a dispenser put down have no placer.
  */
 final class Placers {
 
@@ -38,6 +40,17 @@ final class Placers {
       return stored == null ? null : UUID.fromString(stored);
     }
     return marks(block).at(block);
+  }
+
+  /** Remembers that {@code player} put {@code entity} (a cart or boat with an inventory) down. */
+  void record(Entity entity, UUID player) {
+    entity.getPersistentDataContainer().set(key, PersistentDataType.STRING, player.toString());
+  }
+
+  /** Who put {@code entity} down by hand, or null when nobody did. */
+  @Nullable UUID placedBy(Entity entity) {
+    var stored = entity.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+    return stored == null ? null : UUID.fromString(stored);
   }
 
   /** Drops a door, trapdoor or gate's placer when the block is gone. */

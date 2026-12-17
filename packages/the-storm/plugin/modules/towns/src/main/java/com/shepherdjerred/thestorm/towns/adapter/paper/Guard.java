@@ -200,6 +200,25 @@ final class Guard {
   }
 
   /**
+   * True when {@code player} may pick up an item lying on {@code land} (see {@link
+   * ProtectionEngine#decidePickup}). A claim that keeps its items private tells them so, naming
+   * whose items they are; someone else's death drop or gift is refused quietly, as before.
+   */
+  boolean permitsPickup(Player player, Land land, boolean kept) {
+    var verdict = engine.decidePickup(actor(player), land, kept);
+    if (verdict instanceof Verdict.Deny(Denial.PrivatePickup denial)) {
+      notices.denied(player, denial);
+      return false;
+    }
+    return verdict.isAllowed();
+  }
+
+  /** As {@link #permitsPickup}, for a mob's controller, telling nobody. */
+  boolean permitsPickupQuietly(Culprit culprit, Land land, boolean kept) {
+    return engine.decidePickup(culprit.actor(), land, kept).isAllowed();
+  }
+
+  /**
    * True when {@code attacker} may hurt, push or pull {@code victim} (see {@link
    * ProtectionEngine#decideHarm}). Tells the attacker when refused if {@code tell}.
    */
