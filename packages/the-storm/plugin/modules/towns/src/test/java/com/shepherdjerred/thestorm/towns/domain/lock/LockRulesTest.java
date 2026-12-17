@@ -482,6 +482,42 @@ final class LockRulesTest {
         .isTrue();
   }
 
+  @Test
+  void aTownShareCountsOnlyThroughThePrimaryOwnersTown() {
+    var chunk = new ChunkPos("world", 0, 0);
+    var town = UUID.randomUUID();
+    var members = Set.of(OWNER, MEMBER);
+    var shared = new Claim(chunk, town, ClaimFlags.none());
+    // Restored: the primary owner left the town, a historical owner is still in it.
+    var restored =
+        new Lock(
+            NEW_ID,
+            NOMAD,
+            Set.of(LEFT),
+            Map.of(),
+            Lock.Options.TOWN_SHARED,
+            new Lock.Restoration(
+                UUID.randomUUID(), "heritage:town", Map.of(NOMAD, "Nomad", OWNER, "Owner")));
+
+    assertThat(LockAccess.controlsOpenTo(restored, shared, members, OWNER)).isFalse();
+  }
+
+  @Test
+  void onAPersonalChunkATownShareOpensForTheResidentOnly() {
+    var chunk = new ChunkPos("world", 0, 0);
+    var town = UUID.randomUUID();
+    var mate = UUID.randomUUID();
+    var members = Set.of(OWNER, MEMBER, mate);
+    var townShared = machine(OWNER, Lock.Options.TOWN_SHARED);
+    var trustsAMate = new Claim(chunk, town, ClaimFlags.none(), Set.of(mate), Optional.of(MEMBER));
+
+    assertThat(LockAccess.controlsOpenTo(townShared, trustsAMate, members, MEMBER)).isFalse();
+    assertThat(
+            LockAccess.controlsOpenTo(
+                townShared.withTrust(mate, LockGrant.USE), trustsAMate, members, MEMBER))
+        .isTrue();
+  }
+
   private static Lock machine(UUID owner, Lock.Options options) {
     return Lock.of(NEW_ID, owner, Set.of(LEFT), options);
   }

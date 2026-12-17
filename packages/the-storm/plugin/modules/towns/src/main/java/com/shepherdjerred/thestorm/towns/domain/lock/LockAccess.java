@@ -236,23 +236,29 @@ public final class LockAccess {
         && !(lock.options().sharedWithFriends() && lock.ownedByPlayer(host))) {
       return false;
     }
-    if (!claim.trusted().stream().allMatch(player -> opensByRight(lock, player, townMembers))) {
+    var resident = claim.resident();
+    if (!claim.trusted().stream()
+        .allMatch(player -> opensByRight(lock, player, townMembers, resident))) {
       return false;
     }
-    var holders = claim.resident().map(Set::of).orElse(townMembers);
-    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers));
+    var holders = resident.map(Set::of).orElse(townMembers);
+    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers, resident));
   }
 
   /**
-   * True when {@code player} opens {@code lock} by a lasting right: they own it, it trusts them, or
-   * it is shared with the town and they and an owner are both in {@code townMembers}.
+   * True when {@code player} opens {@code lock} by a lasting right, as {@link #open} grants it:
+   * they own it, it trusts them, or it is shared with the town while they and its primary owner are
+   * both in {@code townMembers}. On a personal chunk the town share opens it for the resident only,
+   * and a historical owner never stands in for the primary owner's town.
    */
-  private static boolean opensByRight(Lock lock, UUID player, Set<UUID> townMembers) {
+  private static boolean opensByRight(
+      Lock lock, UUID player, Set<UUID> townMembers, Optional<UUID> resident) {
     return lock.ownedByPlayer(player)
         || lock.trusted().containsKey(player)
         || (lock.options().sharedWithTown()
             && townMembers.contains(player)
-            && lock.owners().stream().anyMatch(townMembers::contains));
+            && townMembers.contains(lock.owner())
+            && resident.map(player::equals).orElse(true));
   }
 
   /**
