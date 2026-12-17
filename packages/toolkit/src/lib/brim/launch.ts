@@ -117,6 +117,7 @@ const defaultSpawner: Spawner = async (argv) => {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return proc.exited;
 };

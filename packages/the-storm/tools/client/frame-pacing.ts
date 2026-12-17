@@ -96,6 +96,7 @@ export async function collectFramePacing(
     const command = Bun.spawn(["sysctl", "-n", "hw.model"], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [output, error, status] = await Promise.all([
       new Response(command.stdout).text(),

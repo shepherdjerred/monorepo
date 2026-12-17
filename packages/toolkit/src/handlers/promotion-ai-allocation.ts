@@ -49,6 +49,7 @@ const defaultRuntime: Runtime = {
       stdin: new Blob([input]),
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     }).exited,
 };
 

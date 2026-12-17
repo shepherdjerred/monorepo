@@ -76,6 +76,7 @@ export async function bunGitDiffRunner(
         cwd: repoRoot,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [stdout, stderr, exitCode] = await Promise.all([
@@ -120,6 +121,7 @@ export async function resolveGitRepoRoot(
       cwd,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, exitCode] = await Promise.all([
       new Response(proc.stdout).text(),

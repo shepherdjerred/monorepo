@@ -45,6 +45,7 @@ export function findRepoRoot(startDir: string = process.cwd()): string | null {
     {
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     },
   );
   if (result.exitCode !== 0) {

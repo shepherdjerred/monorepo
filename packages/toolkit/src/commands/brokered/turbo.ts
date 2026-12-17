@@ -462,6 +462,7 @@ export async function runTurbo(
   const child = Bun.spawn([invocation.executable, ...invocation.args], {
     env: invocation.env,
     stdio: ["inherit", "inherit", "inherit"],
+    windowsHide: true,
   });
   return child.exited;
 }

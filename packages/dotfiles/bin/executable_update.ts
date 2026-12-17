@@ -15,6 +15,7 @@ export async function run({ executable, args }: Command): Promise<void> {
   const proc = Bun.spawn([executable, ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
 
   await Promise.all([
@@ -75,6 +76,7 @@ export async function chezmoiProfile(): Promise<string> {
   const proc = Bun.spawn(["chezmoi", "execute-template", "{{ .profile }}"], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

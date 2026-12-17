@@ -140,6 +140,7 @@ async function hasSession(pid: number, bootstrap: string): Promise<boolean> {
   const ps = Bun.spawn(["ps", "-p", pid.toString(), "-o", "command="], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const command = await new Response(ps.stdout).text();
   return (await ps.exited) === 0 && command.includes(argument);

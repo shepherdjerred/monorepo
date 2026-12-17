@@ -52,6 +52,7 @@ describe("rebase continue isolation across worktrees (AI-154)", () => {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     expect(rebaseStart.exitCode).not.toBe(0);
 

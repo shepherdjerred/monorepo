@@ -67,6 +67,7 @@ try {
       {
         stdout: Bun.file(path.join(output, `${entry.name}.log`)),
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     if ((await child.exited) !== 0)

@@ -178,6 +178,7 @@ async function defaultCopyToClipboard(text: string): Promise<boolean> {
       stdin: new TextEncoder().encode(text),
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     });
     return (await child.exited) === 0;
   } catch {
@@ -191,6 +192,7 @@ const defaultTakeoverSpawner: TakeoverSpawner = async (argv, cwd) => {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return child.exited;
 };

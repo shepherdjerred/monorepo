@@ -42,6 +42,7 @@ export async function runBuildCli(
           },
         }
       : {}),
+    windowsHide: true,
   });
   return new Promise((resolve, reject) => {
     child.on("error", reject);

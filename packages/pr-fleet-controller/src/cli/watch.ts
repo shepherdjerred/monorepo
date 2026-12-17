@@ -49,7 +49,11 @@ async function resolveTarget(
 
 function openBrowser(url: string): void {
   try {
-    Bun.spawn(["open", url], { stdout: "inherit", stderr: "inherit" });
+    Bun.spawn(["open", url], {
+      stdout: "inherit",
+      stderr: "inherit",
+      windowsHide: true,
+    });
   } catch (error) {
     process.stderr.write(
       `Could not open a browser automatically (${error instanceof Error ? error.message : String(error)}). Open ${url} manually.\n`,

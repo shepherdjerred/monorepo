@@ -210,7 +210,7 @@ function herdrFields(
 async function gitToplevel(cwd: string): Promise<string | undefined> {
   const result = Bun.spawnSync(
     ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
-    { stdout: "pipe", stderr: "ignore" },
+    { stdout: "pipe", stderr: "ignore", windowsHide: true },
   );
   if (result.exitCode !== 0) return undefined;
   const text = result.stdout.toString().trim();

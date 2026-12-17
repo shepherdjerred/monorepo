@@ -92,6 +92,7 @@ async function runSuite(
         env: target.env,
         stdio: ["ignore", "inherit", "inherit"],
         detached: true,
+        windowsHide: true,
       },
     );
     const pid = child.pid;

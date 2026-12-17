@@ -29,6 +29,7 @@ async function run(argv: string[], log: string) {
     cwd: root,
     stdout: Bun.file(log),
     stderr: "pipe",
+    windowsHide: true,
   });
   const stderr = await new Response(child.stderr).text();
   await Bun.write(`${log}.stderr`, stderr);

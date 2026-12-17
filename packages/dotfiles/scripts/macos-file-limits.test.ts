@@ -215,6 +215,7 @@ async function runHelper(scenario: Scenario = {}) {
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [limits, kernelMaximum, kernelPerProcess, calls] = await Promise.all([
     Bun.file(path.join(directory, "limits")).text(),
@@ -392,6 +393,7 @@ async function runInstaller(exitCode = "0", validationExitCode = "0") {
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: result.exitCode,

@@ -150,6 +150,7 @@ async function readWindowsDpapiSecret(service: string): Promise<string | null> {
       stdin: new TextEncoder().encode(encoded),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, code] = await Promise.all([
@@ -177,7 +178,7 @@ export async function readWorkstationSecret(
   if (process.platform === "darwin") {
     const child = Bun.spawn(
       ["security", "find-generic-password", "-s", service, "-w"],
-      { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+      { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [stdout, stderr, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -210,11 +211,12 @@ export async function captureWorkerCommand(
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
-    const [stdout, stderr, code] = await Promise.all([
+    const [code, stdout, stderr] = await Promise.all([
+      child.exited,
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
-      child.exited,
     ]);
     return { code, stdout, stderr };
   } catch (error) {

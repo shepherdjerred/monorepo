@@ -68,6 +68,7 @@ export const prismLauncher: ClientLauncher = async (spec) => {
   const awake = Bun.spawn(caffeinateArgs(process.pid), {
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
   try {
     const build = Bun.spawn(
@@ -93,6 +94,7 @@ export const prismLauncher: ClientLauncher = async (spec) => {
           OP_SERVICE_ACCOUNT_TOKEN: undefined,
           MC_BRIDGE_TOKEN: undefined,
         },
+        windowsHide: true,
       },
     );
     if ((await build.exited) !== 0)
@@ -149,6 +151,7 @@ export const prismLauncher: ClientLauncher = async (spec) => {
           OP_SERVICE_ACCOUNT_TOKEN: undefined,
           MC_BRIDGE_TOKEN: undefined,
         },
+        windowsHide: true,
       },
     );
     return ownPrismGame(

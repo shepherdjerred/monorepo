@@ -43,7 +43,7 @@ const child = Bun.spawn(
     image,
     "scripts/cross-build.sh",
   ],
-  { stdin: "inherit", stdout: "inherit", stderr: "inherit" },
+  { stdin: "inherit", stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 const exitCode = await child.exited;
 if (exitCode !== 0) {

@@ -92,7 +92,12 @@ type Spawned = {
 export type Spawn = (argv: string[]) => Spawned;
 
 const spawnPiped: Spawn = (argv) =>
-  Bun.spawn(argv, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  Bun.spawn(argv, {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
 
 /** DataFiles over an exec prefix (`docker exec <id>` or `kubectl … exec`). */
 export class ExecDataFiles implements DataFiles {

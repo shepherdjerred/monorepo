@@ -47,6 +47,7 @@ function probeProcessStartCommand(pid: number): string | undefined {
       env: { ...Bun.env, TZ: "UTC", LC_ALL: "C" },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     if (result.exitCode !== 0) {
       return undefined;

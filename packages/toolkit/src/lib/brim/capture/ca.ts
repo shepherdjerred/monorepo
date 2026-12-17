@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { spawnCapture } from "#lib/spawn-capture.ts";
 import type { BrimCapturePaths } from "./paths.ts";
 
 /**
@@ -33,15 +34,7 @@ export type CommandRunner = (
   argv: readonly string[],
 ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
-export const runCommand: CommandRunner = async (argv) => {
-  const child = Bun.spawn([...argv], { stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { exitCode, stdout, stderr };
-};
+export const runCommand: CommandRunner = (argv) => spawnCapture(argv);
 
 async function mustRun(run: CommandRunner, argv: readonly string[]) {
   const result = await run(argv);

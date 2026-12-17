@@ -21,7 +21,7 @@ export async function buildCaptureInputs(): Promise<void> {
         ...tasks,
         "--console=plain",
       ],
-      { stdout: "inherit", stderr: "inherit" },
+      { stdout: "inherit", stderr: "inherit", windowsHide: true },
     );
     if ((await build.exited) !== 0)
       throw new Error(`Native capture build failed: ${directory}`);

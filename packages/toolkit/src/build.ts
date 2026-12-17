@@ -40,6 +40,7 @@ async function runCommand(command: Command, cwd: string): Promise<void> {
     cwd,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await subprocess.exited;
   if (exitCode !== 0) {

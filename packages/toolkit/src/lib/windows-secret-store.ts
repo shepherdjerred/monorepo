@@ -109,6 +109,7 @@ async function runPowerShellCodec(
       stdin: new TextEncoder().encode(stdinText),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exit] = await Promise.all([

@@ -64,7 +64,7 @@ export async function physicalOffsets(
 
 /** Run a system tool a test needs for setup; fail loudly if it fails. */
 export function system(...argv: string[]): string {
-  const res = Bun.spawnSync(argv);
+  const res = Bun.spawnSync(argv, { windowsHide: true });
   if (res.exitCode !== 0) {
     throw new Error(`${argv.join(" ")} failed: ${res.stderr.toString()}`);
   }

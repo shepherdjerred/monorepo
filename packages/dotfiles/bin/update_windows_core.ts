@@ -333,6 +333,7 @@ export async function run({
     stdout: "pipe",
     stderr: "pipe",
     ...(cwd === undefined ? {} : { cwd }),
+    windowsHide: true,
   });
   await Promise.all([
     pipeThrough(prefix, proc.stdout, Bun.stdout),
@@ -351,6 +352,7 @@ export async function capture({
   const proc = Bun.spawn([executable, ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

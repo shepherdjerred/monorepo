@@ -41,8 +41,16 @@ const { verifyPackagedNative, verifyPackagedLicense } = createPackageVerifier(
   captureDeveloper,
 );
 
-function capture(command: Command): string {
-  const result = Bun.spawnSync(command, { stdout: "pipe", stderr: "inherit" });
+function capture(
+  command: Command,
+  env?: Record<string, string | undefined>,
+): string {
+  const result = Bun.spawnSync(command, {
+    ...(env === undefined ? {} : { env }),
+    stdout: "pipe",
+    stderr: "inherit",
+    windowsHide: true,
+  });
   if (result.exitCode !== 0) {
     throw new Error(
       `${command[0]} exited with status ${String(result.exitCode)}`,
@@ -52,17 +60,7 @@ function capture(command: Command): string {
 }
 
 function captureDeveloper(command: Command): string {
-  const result = Bun.spawnSync(command, {
-    env: developerEnvironment(),
-    stdout: "pipe",
-    stderr: "inherit",
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `${command[0]} exited with status ${String(result.exitCode)}`,
-    );
-  }
-  return new TextDecoder().decode(result.stdout).trim();
+  return capture(command, developerEnvironment());
 }
 
 async function spawn(
@@ -77,6 +75,7 @@ async function spawn(
     stdin: nonInteractive ? "ignore" : "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0) {
@@ -112,7 +111,7 @@ function developerEnvironment(): Record<string, string | undefined> {
       "/c",
       "call VsDevCmd.bat -arch=x64 -host_arch=x64 >nul && set",
     ],
-    { cwd: devTools, stdout: "pipe", stderr: "inherit" },
+    { cwd: devTools, stdout: "pipe", stderr: "inherit", windowsHide: true },
   );
   if (result.exitCode !== 0) {
     throw new Error(
@@ -358,7 +357,7 @@ async function requireDevelopmentSigning(
     }
     const trusted = Bun.spawnSync(
       ["certutil.exe", "-store", "TrustedPeople", thumbprint],
-      { stdout: "ignore", stderr: "ignore" },
+      { stdout: "ignore", stderr: "ignore", windowsHide: true },
     );
     if (trusted.exitCode !== 0) {
       throw new Error(

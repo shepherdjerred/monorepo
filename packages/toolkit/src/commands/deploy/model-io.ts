@@ -58,6 +58,7 @@ async function runGitText(
     cwd,
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

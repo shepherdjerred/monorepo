@@ -282,6 +282,7 @@ async function runToolkit(
     env: { ...Bun.env, HOME: home, OPS_DASHBOARD_URL: baseUrl() },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

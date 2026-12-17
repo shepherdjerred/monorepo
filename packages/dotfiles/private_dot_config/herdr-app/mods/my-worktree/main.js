@@ -118,7 +118,7 @@ async function sendPng(path, machine, userHome) {
     "-e",
     `const [, file, on, dest] = Bun.argv;
      const r = Bun.spawnSync(["hc", "file", "write", "--on", on, dest],
-       { stdin: Bun.file(file), stderr: "inherit" });
+       { stdin: Bun.file(file), stderr: "inherit", windowsHide: true });
      process.exit(r.exitCode);`,
     "--",
     path,
@@ -971,10 +971,11 @@ export default class Worktree extends View {
     // running. Results: ~/.local/state/herdr-worktree/events.jsonl, the unified
     // log (macOS), and a notification when it fails.
     if (window()?.platform === "windows") {
-      // Start-Process does not quote arguments, so the request travels in a
-      // variable, single-quoted for PowerShell.
+      // ProcessStartInfo with UseShellExecute = $false and CreateNoWindow = $true
+      // starts bun without opening a Windows Terminal / conhost window.
+      // Pass the request via environment variable to avoid quoting JSON in Arguments.
       const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
-      // Closing the overlay can cancel this await while Start-Process keeps
+      // Closing the overlay can cancel this await while the child keeps
       // running. Protect local inputs before handing them to the worker.
       this.launchedPngs = localPngs;
       let result;
@@ -985,7 +986,13 @@ export default class Worktree extends View {
           "-Command",
           [
             `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(request))}`,
-            `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-new-worktree.ts"`)}, '--request-env'`,
+            `$psi = New-Object System.Diagnostics.ProcessStartInfo`,
+            `$psi.FileName = 'bun'`,
+            `$psi.Arguments = ${quoted(`"${home()}/bin/herdr-new-worktree.ts" --request-env`)}`,
+            `$psi.WorkingDirectory = ${quoted(home())}`,
+            `$psi.UseShellExecute = $false`,
+            `$psi.CreateNoWindow = $true`,
+            `[System.Diagnostics.Process]::Start($psi) | Out-Null`,
           ].join("; "),
         ]);
       } finally {

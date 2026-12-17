@@ -13,6 +13,7 @@ it("follows the native game after Prism forwards launch and refuses to signal a 
     stdin: "pipe",
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
   const spec: LaunchSpec = {
     repoRoot: directory,

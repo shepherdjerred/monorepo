@@ -79,6 +79,7 @@ export function runGitSync(args: readonly string[], cwd: string): string {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (res.exitCode !== 0) {
     throw new Error(

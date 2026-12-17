@@ -23,6 +23,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
     cwd,
     stderr: "pipe",
     stdout: "pipe",
+    windowsHide: true,
   });
   const [code, out, error] = await Promise.all([
     child.exited,

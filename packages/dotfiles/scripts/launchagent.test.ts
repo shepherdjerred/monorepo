@@ -101,6 +101,7 @@ printf '%s\n' "$*" >> "$LAUNCHAGENT_TEST_DIR/calls"
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: result.exitCode,

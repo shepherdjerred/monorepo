@@ -109,6 +109,7 @@ export async function runCommand(
     stderr: "pipe",
     env: request.env ?? Bun.env,
     detached: true,
+    windowsHide: true,
   });
   let termination: CommandResult["termination"] = "exit";
   const terminationFailure = Promise.withResolvers<never>();

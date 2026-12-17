@@ -123,6 +123,7 @@ async function main(): Promise<void> {
         stdin: "ignore",
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     const started = Date.now();

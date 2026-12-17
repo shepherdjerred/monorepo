@@ -95,6 +95,7 @@ export const defaultDetachedHerdrAppRunner: HerdrDetachedExecRunner = async (
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
   child.unref();
   await Promise.resolve();

@@ -204,7 +204,7 @@ async function runRunner(command: string[], signalShellAfterMs?: number) {
       directory,
       ...command,
     ],
-    { stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+    { stdin: "ignore", stdout: "ignore", stderr: "ignore", windowsHide: true },
   );
   if (signalShellAfterMs !== undefined) {
     // As `launchctl kill` does: the signal goes to the job's shell alone.

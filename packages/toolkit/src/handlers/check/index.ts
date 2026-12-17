@@ -31,6 +31,7 @@ async function defaultRunScript(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return proc.exited;
 }

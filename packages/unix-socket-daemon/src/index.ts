@@ -110,6 +110,7 @@ export async function processCommand(pid: number): Promise<string | null> {
   const ps = Bun.spawn(["ps", "-o", "command=", "-p", String(pid)], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const [out, code] = await Promise.all([
     new Response(ps.stdout).text(),

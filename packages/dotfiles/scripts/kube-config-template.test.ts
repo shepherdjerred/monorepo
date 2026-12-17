@@ -93,6 +93,7 @@ function resolveGoExecutable(): string {
   const fromMise = Bun.spawnSync(["mise", "which", "go"], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (fromMise.exitCode === 0) {
     const candidate = new TextDecoder().decode(fromMise.stdout).trim();
@@ -124,6 +125,7 @@ beforeAll(async () => {
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   if (build.exitCode !== 0) {
@@ -201,6 +203,7 @@ async function renderKubeconfig(options: {
       stdout: "pipe",
       stderr: "pipe",
       env: { ...Bun.env, HOME: home, TEST_CALLS: callsFile },
+      windowsHide: true,
     },
   );
 

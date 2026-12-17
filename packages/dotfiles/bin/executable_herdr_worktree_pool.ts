@@ -81,6 +81,7 @@ async function refillInBackground(): Promise<void> {
       {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [code, output, error] = await Promise.all([

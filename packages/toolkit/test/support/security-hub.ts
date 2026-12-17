@@ -65,6 +65,7 @@ export async function runGit(cwd: string, args: string[]): Promise<string> {
       GIT_COMMITTER_NAME: "Security Tester",
       GIT_COMMITTER_EMAIL: "tester@example.com",
     },
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),

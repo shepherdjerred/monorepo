@@ -1162,7 +1162,13 @@ export default class Takeover extends View {
         "-Command",
         [
           `$env:HERDR_TAKEOVER_REQUEST = ${quoted(JSON.stringify(request))}`,
-          `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-takeover.ts"`)}, '--request-env'`,
+          `$psi = New-Object System.Diagnostics.ProcessStartInfo`,
+          `$psi.FileName = 'bun'`,
+          `$psi.Arguments = ${quoted(`"${home()}/bin/herdr-takeover.ts" --request-env`)}`,
+          `$psi.WorkingDirectory = ${quoted(home())}`,
+          `$psi.UseShellExecute = $false`,
+          `$psi.CreateNoWindow = $true`,
+          `[System.Diagnostics.Process]::Start($psi) | Out-Null`,
         ].join("; "),
       ]);
     } else

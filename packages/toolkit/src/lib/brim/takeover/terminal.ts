@@ -413,6 +413,7 @@ export async function spawnCapturedCommand(
   const child = Bun.spawn([binary, ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

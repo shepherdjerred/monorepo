@@ -438,6 +438,7 @@ if (values.upload || (Bun.env["TEST_ENGINE_INGEST_URL"]?.trim() ?? "") !== "") {
       stdin: new Blob([JSON.stringify(evalPayload)]),
       stdout: "ignore",
       stderr: "inherit",
+      windowsHide: true,
     },
   ).exited.catch(() => null);
 }

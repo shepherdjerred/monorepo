@@ -87,6 +87,7 @@ async function verify(folder: string, id: string) {
         cwd: root,
         stdout: Bun.file(path.join(output, `${id}-${action}.log`)),
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const stderr = await new Response(child.stderr).text();

@@ -97,6 +97,7 @@ async function output(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,

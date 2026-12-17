@@ -81,7 +81,7 @@ function requireToken(): string {
   if (fromEnvironment !== undefined && fromEnvironment.trim() !== "") {
     return fromEnvironment.trim();
   }
-  const result = Bun.spawnSync(["gh", "auth", "token"]);
+  const result = Bun.spawnSync(["gh", "auth", "token"], { windowsHide: true });
   const token = result.stdout.toString().trim();
   if (token === "" || result.exitCode !== 0) {
     throw new Error("No GitHub token: run `gh auth login`, or set GH_TOKEN.");

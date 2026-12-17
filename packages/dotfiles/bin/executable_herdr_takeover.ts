@@ -97,13 +97,14 @@ async function capture(
         : new TextEncoder().encode(options.stdin),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  return { code, stdout, stderr };
+  return { stdout, stderr, code };
 }
 
 async function hcExec(

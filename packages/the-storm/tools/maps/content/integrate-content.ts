@@ -37,6 +37,7 @@ async function tool(action: string, directory: string) {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

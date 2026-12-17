@@ -157,6 +157,7 @@ async function runGitRebaseContinue(
       options.stdoutToStderr === true ? 2 : "inherit",
       "inherit",
     ],
+    windowsHide: true,
   });
   return child.exited;
 }

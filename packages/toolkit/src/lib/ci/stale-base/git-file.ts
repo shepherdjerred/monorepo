@@ -21,6 +21,7 @@ function readLocalGitFile(
     cwd: repoRoot,
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     return null;

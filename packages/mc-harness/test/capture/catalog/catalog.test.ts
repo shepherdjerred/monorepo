@@ -132,6 +132,7 @@ it("keeps the CLI JSON contract and rejects invalid selectors/options", async ()
     const child = Bun.spawn(["bun", cli, "suite", "audit", "tsmc", ...args], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),

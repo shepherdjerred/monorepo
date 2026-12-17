@@ -24,6 +24,7 @@ function run(
       ...(env === undefined ? {} : { env }),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
   } catch (error) {
     failures.push(

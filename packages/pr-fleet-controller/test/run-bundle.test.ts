@@ -123,6 +123,7 @@ async function runCliWithImplicitCheckout(): Promise<{
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   return readCliResult(subprocess.exited, subprocess.stderr, stateDirectory);
@@ -140,7 +141,9 @@ async function runCliInterruptedDuringCheckout(): Promise<{
     );
   const readyFifo = path.join(parent, "ready.fifo");
   const releaseFifo = path.join(parent, "release.fifo");
-  const fifoResult = Bun.spawnSync(["mkfifo", readyFifo, releaseFifo]);
+  const fifoResult = Bun.spawnSync(["mkfifo", readyFifo, releaseFifo], {
+    windowsHide: true,
+  });
   if (fifoResult.exitCode !== 0) {
     throw new Error(
       `mkfifo failed: ${new TextDecoder().decode(fifoResult.stderr)}`,
@@ -168,6 +171,7 @@ async function runCliInterruptedDuringCheckout(): Promise<{
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   expect(await readFile(readyFifo, "utf8")).toBe("ready\n");
@@ -563,6 +567,7 @@ describe("local run bundle integrity", () => {
         env: { ...Bun.env, PATH: "" },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [exitCode, stderr] = await Promise.all([
@@ -619,6 +624,7 @@ describe("CLI command capture", () => {
         env: { ...Bun.env, XDG_STATE_HOME: stateBase },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [exitCode, stderr] = await Promise.all([

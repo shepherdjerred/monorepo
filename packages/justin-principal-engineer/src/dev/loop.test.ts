@@ -65,6 +65,7 @@ describe("foreground development", () => {
         const child = Bun.spawn([process.execPath, file], {
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         });
         outputs.push(await new Response(child.stdout).text());
         return await child.exited;
@@ -137,6 +138,7 @@ describe("foreground development", () => {
         const child = Bun.spawn([process.execPath, file], {
           stdout: "ignore",
           stderr: "ignore",
+          windowsHide: true,
         });
         const exit = await child.exited;
         exits.push(exit);

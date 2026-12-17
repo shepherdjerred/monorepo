@@ -18,6 +18,7 @@ export async function command(
       OP_SERVICE_ACCOUNT_TOKEN: undefined,
       MC_BRIDGE_TOKEN: undefined,
     },
+    windowsHide: true,
   });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -40,6 +41,7 @@ export async function commandBytes(argv: string[]): Promise<Uint8Array> {
       OP_SERVICE_ACCOUNT_TOKEN: undefined,
       MC_BRIDGE_TOKEN: undefined,
     },
+    windowsHide: true,
   });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).arrayBuffer(),

@@ -111,7 +111,7 @@ describe.skipIf(process.platform === "win32")(
 
 test("repo location follows the Herdr dialog: main checkout and ~/.herdr/worktrees/<repo>", async () => {
   const repo = await tempDir();
-  Bun.spawnSync(["git", "init", "-q", repo]);
+  Bun.spawnSync(["git", "init", "-q", repo], { windowsHide: true });
 
   expect(repoLocation(repo, "/home/agent")).toEqual({
     repoMain: repo,
@@ -376,27 +376,21 @@ test("chooseIncidentBranch suffixes colliding worktree paths and branch refs", a
 test("defaultWorktreeCollisionCheck detects real worktree directories and git branch refs", async () => {
   const repoMain = await tempDir();
   const root = await tempDir();
-  Bun.spawnSync(["git", "init", "-q", repoMain]);
-  Bun.spawnSync([
-    "git",
-    "-C",
-    repoMain,
-    "config",
-    "user.email",
-    "t@example.com",
-  ]);
-  Bun.spawnSync(["git", "-C", repoMain, "config", "user.name", "Test"]);
-  Bun.spawnSync([
-    "git",
-    "-C",
-    repoMain,
-    "commit",
-    "--allow-empty",
-    "-q",
-    "-m",
-    "init",
-  ]);
-  Bun.spawnSync(["git", "-C", repoMain, "branch", "incident/inc-50-2"]);
+  Bun.spawnSync(["git", "init", "-q", repoMain], { windowsHide: true });
+  Bun.spawnSync(
+    ["git", "-C", repoMain, "config", "user.email", "t@example.com"],
+    { windowsHide: true },
+  );
+  Bun.spawnSync(["git", "-C", repoMain, "config", "user.name", "Test"], {
+    windowsHide: true,
+  });
+  Bun.spawnSync(
+    ["git", "-C", repoMain, "commit", "--allow-empty", "-q", "-m", "init"],
+    { windowsHide: true },
+  );
+  Bun.spawnSync(["git", "-C", repoMain, "branch", "incident/inc-50-2"], {
+    windowsHide: true,
+  });
   await mkdir(path.join(root, "incident-inc-50"), { recursive: true });
 
   const repo = { repoMain, repoTop: repoMain, root };

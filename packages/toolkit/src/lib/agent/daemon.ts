@@ -107,6 +107,7 @@ export const defaultGitWorktreeProbe: GitWorktreeProbe = (cwd) => {
       cwd,
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     return res.exitCode === 0
       ? res.stdout.toString().trim() || undefined

@@ -24,6 +24,7 @@ export async function live(): Promise<void> {
       stdout: "pipe",
       stderr: "inherit",
       env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
+      windowsHide: true,
     },
   );
   const output = await new Response(child.stdout).text();

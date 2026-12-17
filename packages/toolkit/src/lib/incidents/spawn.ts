@@ -73,7 +73,12 @@ export function defaultWorktreeCollisionCheck(
       try {
         const result = Bun.spawnSync(
           ["git", "show-ref", "--verify", "--quiet", `refs/heads/${branch}`],
-          { cwd: repo.repoMain, stdout: "ignore", stderr: "ignore" },
+          {
+            cwd: repo.repoMain,
+            stdout: "ignore",
+            stderr: "ignore",
+            windowsHide: true,
+          },
         );
         return result.exitCode === 0;
       } catch {
@@ -119,6 +124,7 @@ function git(args: string[], cwd: string): string {
     cwd,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const out = result.stdout.toString().trim();
   if (out === "" || result.exitCode !== 0)
@@ -313,6 +319,7 @@ function startSpawner(executable: string, json: string) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
 }
 

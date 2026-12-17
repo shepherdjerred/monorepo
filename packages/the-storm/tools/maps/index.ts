@@ -53,6 +53,7 @@ async function command(argv: string[], log: string) {
     cwd: root,
     stdout: Bun.file(log),
     stderr: "pipe",
+    windowsHide: true,
   });
   const stderr = await new Response(process.stderr).text();
   if ((await process.exited) !== 0)
@@ -117,7 +118,7 @@ for (const [index, archive] of archives.entries()) {
         "--output",
         directory,
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [stdout, stderr, exit] = await Promise.all([
       new Response(inspect.stdout).text(),

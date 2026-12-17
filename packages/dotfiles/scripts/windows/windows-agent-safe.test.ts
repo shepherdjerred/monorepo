@@ -43,6 +43,7 @@ async function safeFlags(name: string, args: readonly string[]) {
   const result = Bun.spawnSync(["pwsh", "-NoProfile", "-Command", script], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     code: result.exitCode,
@@ -119,7 +120,7 @@ test.skipIf(!hasWindowsFish)(
       );
       const compiled = Bun.spawnSync(
         [cscPath, "/nologo", `/out:${stubExe}`, stubCs],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       expect(compiled.exitCode, new TextDecoder().decode(compiled.stderr)).toBe(0);
 
@@ -155,6 +156,7 @@ test.skipIf(!hasWindowsFish)(
             },
             stdout: "pipe",
             stderr: "pipe",
+            windowsHide: true,
           },
         );
         return {

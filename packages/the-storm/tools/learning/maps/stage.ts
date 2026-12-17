@@ -136,6 +136,7 @@ export async function stageMap(
         {
           stdout: Bun.file(log),
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const stderr = await new Response(child.stderr).text();

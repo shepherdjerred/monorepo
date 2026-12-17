@@ -212,7 +212,7 @@ it("the real CLI rejects diagnostic pilots before creating output", async () => 
       pilot,
       ...args,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

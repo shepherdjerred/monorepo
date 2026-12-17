@@ -34,7 +34,9 @@ export async function getPullRequest(
 export async function getPullRequestForBranch(
   repo?: string,
 ): Promise<PullRequest | null> {
-  const branchResult = Bun.spawnSync(["git", "branch", "--show-current"]);
+  const branchResult = Bun.spawnSync(["git", "branch", "--show-current"], {
+    windowsHide: true,
+  });
   const branch =
     branchResult.exitCode === 0 ? branchResult.stdout.toString().trim() : "";
   const args = ["pr", "view"];

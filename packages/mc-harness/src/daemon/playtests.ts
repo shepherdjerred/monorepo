@@ -58,7 +58,7 @@ async function runChild(
       path.join(repoRoot, PLAYTEST_CHILD_ENTRY),
       ...args,
     ],
-    { cwd: repoRoot, stdout: "pipe", stderr: "pipe" },
+    { cwd: repoRoot, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   let killed = false;
   const timer = setTimeout(() => {

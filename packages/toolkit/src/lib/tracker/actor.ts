@@ -96,6 +96,7 @@ function gitValue(args: string[], cwd: string): string | undefined {
     cwd,
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   return result.exitCode === 0
     ? result.stdout.toString().trim() || undefined

@@ -325,6 +325,7 @@ async function runToolkit(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   await child.stdin.write(stdin);
   await child.stdin.end();
@@ -478,6 +479,7 @@ setInterval(() => {}, 1000);
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       const reader = child.stdout.getReader();
       const decoder = new TextDecoder();
@@ -577,6 +579,7 @@ console.log("library returned:" + code);
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -807,6 +810,7 @@ process.stdin.once("data", (input) => {
         },
         terminal,
         timeout: 5000,
+        windowsHide: true,
       },
     );
     try {
@@ -917,6 +921,7 @@ printf 'args:%s\npath:%s\n' "$*" "$PATH"
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       expect(proc.exitCode).toBe(0);

@@ -24,6 +24,7 @@ export async function exec(
       options.stdoutFile === undefined ? "pipe" : Bun.file(options.stdoutFile),
     stderr:
       options.stderrFile === undefined ? "pipe" : Bun.file(options.stderrFile),
+    windowsHide: true,
   });
   let timedOut = false;
   const timer =

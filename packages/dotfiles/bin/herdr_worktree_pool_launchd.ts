@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { captureWorkerCommand } from "./herdr_worker_cli.ts";
 
 const prefix = "com.jerred.herdr-worktree.job.";
 /** A finished job that is still loaded after this long was killed before it could remove itself. */
@@ -57,18 +58,8 @@ export type Launchd = {
   readonly logError: (message: string) => void;
 };
 
-async function launchctl(args: readonly string[]): Promise<LaunchctlResult> {
-  const child = Bun.spawn(["/bin/launchctl", ...args], {
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { code, stdout, stderr };
+function launchctl(args: readonly string[]): Promise<LaunchctlResult> {
+  return captureWorkerCommand(["/bin/launchctl", ...args]);
 }
 
 function logError(message: string): void {
@@ -76,6 +67,7 @@ function logError(message: string): void {
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
 }
 

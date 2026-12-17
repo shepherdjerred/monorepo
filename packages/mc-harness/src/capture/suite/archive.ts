@@ -208,6 +208,7 @@ function defaultSessionAlive(bootstrapPath: string): boolean {
   const result = Bun.spawnSync(["pgrep", "-f", bootstrapPath], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) return false;
   const pids = result.stdout
@@ -220,6 +221,7 @@ function defaultSessionAlive(bootstrapPath: string): boolean {
     const info = Bun.spawnSync(["ps", "-p", String(pid), "-o", "command="], {
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     return info.exitCode === 0 && info.stdout.toString().includes(marker);
   });

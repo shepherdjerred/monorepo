@@ -64,15 +64,13 @@ export function samePath(a: string, b: string): boolean {
 
 async function git(cwd: string, args: readonly string[]): Promise<Result> {
   // Staged paths add a pool and slot prefix before repository filenames.
-  const longPaths =
-    process.platform === "win32" ? ["-c", "core.longpaths=true"] : [];
   const child = Bun.spawn(
     [
       "git",
       "--no-optional-locks",
       "-c",
       "submodule.recurse=false",
-      ...longPaths,
+      ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
       ...args,
     ],
     {
@@ -82,6 +80,7 @@ async function git(cwd: string, args: readonly string[]): Promise<Result> {
       stdout: "pipe",
       stderr: "pipe",
       timeout: 240_000,
+      windowsHide: true,
     },
   );
   const [code, stdout, stderr] = await Promise.all([

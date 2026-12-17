@@ -388,6 +388,7 @@ async function runBuildStep(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -467,6 +468,7 @@ export async function ensureDevServer(
     stdout: "pipe",
     stderr: "pipe",
     detached: true,
+    windowsHide: true,
   });
 
   // Drain stdout/stderr purely for diagnostics so pipes cannot fill and stall.

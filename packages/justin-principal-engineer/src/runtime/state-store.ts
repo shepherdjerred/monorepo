@@ -31,6 +31,7 @@ async function acquireLock(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stderr = new Response(child.stderr).text();
   let acquired: boolean;

@@ -60,6 +60,7 @@ export async function defaultMiseWhich(options: {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

@@ -31,6 +31,7 @@ it.each(["finish", "kill"])(
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     try {
       const reader = child.stdout.getReader();

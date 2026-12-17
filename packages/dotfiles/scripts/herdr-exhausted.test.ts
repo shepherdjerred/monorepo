@@ -528,7 +528,7 @@ test("Windows first-message paste keeps live image tokens through Enter and send
         if (options.on) throw Error('Clipboard read was not local');
         return { code: 0, stdout: files.shift() ? 'saved' : '' };
       } else {
-        const payload = args.at(-1).split(" = '")[1].split("'; Start-Process")[0];
+        const payload = args.at(-1).split(" = '")[1].split("'; $psi = ")[0];
         requests.push(JSON.parse(payload.replaceAll("''", "'")));
       }
       return { code: 0, stdout: '' };

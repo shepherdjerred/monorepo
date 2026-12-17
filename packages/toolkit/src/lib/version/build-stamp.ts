@@ -31,6 +31,7 @@ export function defaultGitSyncRunner(
       ...(cwd === undefined ? {} : { cwd }),
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     return { exitCode: proc.exitCode, stdout: proc.stdout.toString() };
   } catch {

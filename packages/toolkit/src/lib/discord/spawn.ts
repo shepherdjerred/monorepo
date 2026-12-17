@@ -224,6 +224,7 @@ export function ensureDiscordDaemon(
         detached: true,
         stdio: "ignore",
         env,
+        windowsHide: true,
       });
 
       try {

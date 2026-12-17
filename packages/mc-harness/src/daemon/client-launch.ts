@@ -76,6 +76,7 @@ export const gradleLauncher: ClientLauncher = (spec) => {
       OP_SERVICE_ACCOUNT_TOKEN: undefined,
       MC_BRIDGE_TOKEN: undefined,
     },
+    windowsHide: true,
   });
   const terminateLeftoverJvms = (signal: NodeJS.Signals): void => {
     for (const pid of findSessionPids(spec.bootstrapPath)) {

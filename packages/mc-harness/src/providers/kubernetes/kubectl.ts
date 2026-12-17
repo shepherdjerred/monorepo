@@ -43,6 +43,7 @@ export const spawnKubectl: KubectlRunner = async (args, options) => {
     stdin: options?.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(subprocess.stdout).text(),

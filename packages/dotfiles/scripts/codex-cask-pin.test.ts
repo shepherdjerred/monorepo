@@ -152,6 +152,7 @@ describe.skipIf(process.platform === "win32")(
         env: baseEnv,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       expect(first.exitCode).toBe(0);
       const firstReport = ReportSchema.parse(
@@ -173,6 +174,7 @@ describe.skipIf(process.platform === "win32")(
         env: { ...baseEnv, HOLD_OPEN_MS: "30000" },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       backgroundProcesses.push(held0169);
 
@@ -209,6 +211,7 @@ describe.skipIf(process.platform === "win32")(
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       expect(upgraded.exitCode).toBe(0);
@@ -239,6 +242,7 @@ describe.skipIf(process.platform === "win32")(
         env: baseEnv,
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       expect(cleanupRun.exitCode).toBe(0);
       expect(

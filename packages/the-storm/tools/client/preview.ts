@@ -46,6 +46,7 @@ async function build(directory: string, tasks: string[]): Promise<void> {
     {
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await child.exited) !== 0) throw new Error(`Build failed: ${directory}`);

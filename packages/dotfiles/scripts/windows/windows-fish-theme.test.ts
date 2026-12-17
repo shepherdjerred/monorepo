@@ -149,7 +149,7 @@ test.skipIf(process.platform !== "win32")(
       );
       const compileVivid = Bun.spawnSync(
         [cscPath, "/nologo", `/out:${vividExe}`, vividCs],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       expect(
         compileVivid.exitCode,
@@ -185,6 +185,7 @@ test.skipIf(process.platform !== "win32")(
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
 

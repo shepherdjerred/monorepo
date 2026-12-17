@@ -45,6 +45,7 @@ export async function spawnForwardingSignals(
       "inherit",
       ...extraFiles.map(() => "pipe" as const),
     ],
+    windowsHide: true,
   });
   const descriptors = child.stdio.slice(3);
   for (const [index, payload] of extraFiles.entries()) {

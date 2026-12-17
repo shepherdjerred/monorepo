@@ -85,6 +85,7 @@ function runGit(args: string[], errorMessage: string): string {
     cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (res.exitCode !== 0) {
     throw new Error(
@@ -445,6 +446,7 @@ async function main(): Promise<void> {
       cwd: repositoryRoot,
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     }).exitCode === 0
   ) {
     const prev = BaselineSchema.parse(
