@@ -24,6 +24,7 @@ function usage(): never {
       "  TEMPORAL_NAMESPACE=prod bun run discord-archive:operate canary --guild=<key> --channel-id=<id> [--seed-prefix=<prefix>] [--max-pages=<n>]",
       "  TEMPORAL_NAMESPACE=prod bun run discord-archive:operate backfill --guild=<key> --inventory-key=<key> --inventory-sha=<sha256> [--seed-prefix=<prefix>] [--max-pages=<n>] [--wait=true]",
       "  TEMPORAL_NAMESPACE=prod bun run discord-archive:operate daily --guild=<key> [--wait=true]",
+      "  TEMPORAL_NAMESPACE=prod bun run discord-archive:operate publish-stats --guild=<key> --snapshot-id=<id> [--wait=true]",
     ].join("\n"),
   );
   process.exit(2);
@@ -177,6 +178,30 @@ async function runDaily(
   }
 }
 
+/** Republishes a finalized snapshot's stats, e.g. after a guild's first backfill. */
+async function runPublishStats(
+  client: Client,
+  argv: readonly string[],
+): Promise<void> {
+  const parsed = z
+    .object({
+      ...GuildFlagSchema,
+      "snapshot-id": z.uuid(),
+      wait: z.enum(["true", "false"]).default("false"),
+    })
+    .strict()
+    .parse(flags(argv));
+  const handle = await startOperatorWorkflow({
+    client,
+    workflowType: "runDiscordArchivePublishStats",
+    workflowId: `discord-archive-publish-stats-${parsed.guild}-${parsed["snapshot-id"]}-${crypto.randomUUID()}`,
+    args: [{ guild: parsed.guild, snapshotId: parsed["snapshot-id"] }],
+  });
+  if (parsed.wait === "true") {
+    console.warn(JSON.stringify(await handle.result(), null, 2));
+  }
+}
+
 async function main(): Promise<void> {
   const [command, ...argv] = process.argv.slice(2);
   if (command === undefined) {
@@ -201,6 +226,11 @@ async function main(): Promise<void> {
     }
     case "daily": {
       await runDaily(client, argv);
+
+      break;
+    }
+    case "publish-stats": {
+      await runPublishStats(client, argv);
 
       break;
     }

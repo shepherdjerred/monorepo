@@ -120,6 +120,8 @@ describe("Discord archive schedules", () => {
       "DISCORD_ARCHIVE_S3_ENDPOINT",
       "DISCORD_ARCHIVE_S3_ACCESS_KEY_ID",
       "DISCORD_ARCHIVE_S3_SECRET_ACCESS_KEY",
+      "ANALYTICS_URL",
+      "ANALYTICS_INTERNAL_TOKEN",
     ]);
     expect(
       buildScheduleState(schedule, configuredEnvironment(schedule)),

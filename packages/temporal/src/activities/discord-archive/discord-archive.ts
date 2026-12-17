@@ -61,6 +61,7 @@ import {
   validateApprovedDiscordSeed,
 } from "./discord-archive-approval.ts";
 import { createArchiveStore } from "./discord-archive-store.ts";
+import { publishDiscordArchiveStats } from "./stats/discord-archive-stats-publish.ts";
 import { putImmutableObject } from "./discord-archive-storage.ts";
 import {
   persistProjectionState,
@@ -432,4 +433,5 @@ export const discordArchiveActivities = {
   applyDiscordArchiveOverlap,
   finalizeDiscordArchiveSnapshot,
   loadDiscordArchiveDailyBaseline,
+  publishDiscordArchiveStats,
 };

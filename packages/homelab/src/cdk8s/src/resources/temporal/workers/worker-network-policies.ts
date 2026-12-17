@@ -443,5 +443,22 @@ export function createTemporalWorkerNetworkPolicies(
     },
   });
 
+  // The daily Discord Archive posts its TSMC stats and member list to
+  // Analytics' internal ingest after the snapshot is finalized. The matching
+  // ingress rule is in `resources/analytics`.
+  new KubeNetworkPolicy(chart, "temporal-discord-archive-analytics-netpol", {
+    metadata: { name: "temporal-discord-archive-analytics-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "discord-archive-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [ANALYTICS_ADMIN_ENDPOINT.peer()],
+          ports: [ANALYTICS_ADMIN_ENDPOINT.tcp()],
+        },
+      ],
+    },
+  });
+
   createTemporalScoutBetaNetworkPolicy(chart);
 }

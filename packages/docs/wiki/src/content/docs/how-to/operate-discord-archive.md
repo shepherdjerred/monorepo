@@ -128,6 +128,40 @@ inventory action reports the missing intent first. The per-guild gauges
 `discord_archive_structure_members`, `_roles` and `_channels` and the
 `discord_archive_structure_captures_total` counter track each capture.
 
+## Publish stats to Analytics
+
+A profile with `publishAnalytics: true` (`tsmc`) posts statistics to Analytics
+as the last step of each daily run, after the snapshot is finalized.
+`publishDiscordArchiveStats` recomputes the whole history from the verified
+snapshot (channel projections and structure), so any run repairs earlier ones.
+It sends daily guild, channel and author rows in consecutive chunks of at most
+31 days (fewer if a chunk would pass the row limits), then the member list in
+chunks of 1,000, with `final: true` only on the last. Every request is
+idempotent. Deleted messages are left out of every count and show up as
+`deletedMessages` on the UTC day their deletion was detected. A channel that is
+in no inventory (a deleted channel) is named by its channel ID.
+
+Discord only shows who is in the guild now, so joins, leaves and the member
+count come from a **member ledger** at
+`guilds/<guild-id>/derived/analytics/member-ledger.json`. It keeps each
+member's join and leave intervals plus the member count by UTC day, and is
+updated from the snapshot's `members.ndjson` with a compare-and-swap write. It
+never moves backward: publishing an older snapshot than the ledger's fails
+loudly. Members who left before the first ledger snapshot are invisible, so
+early history shows only the joins of members still present, and member counts
+are `null` on days with no snapshot.
+
+A publish failure fails that day's run after the snapshot is already
+finalized and valid. After a guild's first backfill, or to repair a failed run,
+republish the snapshot (the snapshot ID is in the backfill result):
+
+```bash
+TEMPORAL_NAMESPACE=prod bun run discord-archive:operate publish-stats --guild=tsmc --snapshot-id=<id> --wait=true
+```
+
+The worker needs `ANALYTICS_URL` and `ANALYTICS_INTERNAL_TOKEN`; the schedule
+lists them as required environment for profiles that publish.
+
 ## Add The Storm (`tsmc`)
 
 The `tsmc` profile reads The Storm's guild with its existing Server Bridge bot
@@ -145,6 +179,8 @@ The `tsmc` profile reads The Storm's guild with its existing Server Bridge bot
 4. Run `discord-archive:verify --guild=tsmc`, then unpause the schedule and set
    `firstSnapshotApproved: true`. Size `fullRefreshBudgetPerRun` from the
    inventory if eight channels a night is too few or too many.
+5. Publish the first snapshot's stats with `publish-stats` (see above) so
+   Analytics has the full history before the first daily run.
 
 ## 5. Verify the latest snapshot
 

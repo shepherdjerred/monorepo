@@ -104,7 +104,7 @@ async function captureJsonArtifact<T>(
   };
 }
 
-function parseMembersNdjson(bytes: Uint8Array) {
+export function parseMembersNdjson(bytes: Uint8Array) {
   return decoder
     .decode(bytes)
     .split("\n")

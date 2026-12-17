@@ -12,6 +12,11 @@ export type DiscordArchiveDailyInput = {
   guild: GuildKey;
 };
 
+export type DiscordArchivePublishStatsInput = {
+  guild: GuildKey;
+  snapshotId: string;
+};
+
 export type DiscordArchiveBackfillInput = {
   guild: GuildKey;
   inventoryKey: string;

@@ -7,7 +7,7 @@ import { register } from "./metrics.ts";
 
 export const temporalAnalyticsRunsTotal = new Counter({
   name: "temporal_analytics_runs_total",
-  help: "Analytics scheduled activity runs by job (pinterest-sync | maintenance | storm-discord-invites-sync) and outcome (succeeded | skipped | failed)",
+  help: "Analytics scheduled activity runs by job (pinterest-sync | maintenance | storm-discord-invites-sync | discord-archive-stats-sync) and outcome (succeeded | skipped | failed)",
   labelNames: ["job", "outcome"] as const,
   registers: [register],
 });
@@ -48,7 +48,8 @@ export const temporalStormDiscordInviteUses = new Gauge({
 export type AnalyticsJobName =
   | "pinterest-sync"
   | "maintenance"
-  | "storm-discord-invites-sync";
+  | "storm-discord-invites-sync"
+  | "discord-archive-stats-sync";
 export type AnalyticsJobOutcome = "succeeded" | "skipped" | "failed";
 
 export function recordAnalyticsJobOutcome(

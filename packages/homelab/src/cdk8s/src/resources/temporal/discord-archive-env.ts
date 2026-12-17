@@ -1,4 +1,5 @@
 import { EnvValue, type ISecret } from "cdk8s-plus-31";
+import { ANALYTICS_ADMIN_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 /**
@@ -30,12 +31,15 @@ function discordArchiveSharedStorageEnv(
 /**
  * Archive worker environment: shared storage, both buckets, and one bot token
  * per archived guild (`tokenEnv` in the guild profiles): Starlight for Glitter
- * Boys and The Storm's Server Bridge for TSMC.
+ * Boys and The Storm's Server Bridge for TSMC. Guilds with `publishAnalytics`
+ * post their daily stats to Analytics' internal ingest, so the worker also
+ * carries the Analytics URL and its internal bearer token.
  */
 export function discordArchiveEnv(
   workerSecret: ISecret,
   starlightBotSecret: ISecret,
   stormDiscordBotSecret: ISecret,
+  analyticsAuthSecret: ISecret,
 ): Record<string, EnvValue> {
   return {
     ...discordArchiveSharedStorageEnv(workerSecret),
@@ -49,6 +53,11 @@ export function discordArchiveEnv(
     STORM_DISCORD_BOT_TOKEN: EnvValue.fromSecretValue({
       secret: stormDiscordBotSecret,
       key: "DISCORD_BOT_TOKEN",
+    }),
+    ANALYTICS_URL: EnvValue.fromValue(ANALYTICS_ADMIN_ENDPOINT.url),
+    ANALYTICS_INTERNAL_TOKEN: EnvValue.fromSecretValue({
+      secret: analyticsAuthSecret,
+      key: "ANALYTICS_INTERNAL_TOKEN",
     }),
   };
 }

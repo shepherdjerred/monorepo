@@ -42,6 +42,7 @@ export const DiscordStructureMemberSchema = z.looseObject({
   user: z.looseObject({
     id: DiscordSnowflakeSchema,
     username: z.string(),
+    global_name: z.string().nullable().optional(),
     bot: z.boolean().optional(),
   }),
   roles: z.array(DiscordSnowflakeSchema),

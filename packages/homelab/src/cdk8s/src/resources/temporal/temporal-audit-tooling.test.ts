@@ -452,6 +452,23 @@ describe("Temporal domain worker isolation", () => {
       )?.valueFrom?.secretKeyRef,
     ).toEqual({ key: "DISCORD_BOT_TOKEN", name: "storm-discord-bot" });
     expect(contextEnv).not.toContain("STORM_DISCORD_BOT_TOKEN");
+    // Daily TSMC stats go to Analytics' internal ingest with its bearer token;
+    // the Glitter context worker publishes nothing.
+    const corpusContainerEnv = corpus.spec.template.spec.containers[0]?.env;
+    expect(
+      corpusContainerEnv?.find((variable) => variable.name === "ANALYTICS_URL")
+        ?.value,
+    ).toBe("http://analytics.analytics.svc.cluster.local:7460");
+    expect(
+      corpusContainerEnv?.find(
+        (variable) => variable.name === "ANALYTICS_INTERNAL_TOKEN",
+      )?.valueFrom?.secretKeyRef,
+    ).toEqual({
+      key: "ANALYTICS_INTERNAL_TOKEN",
+      name: "analytics-internal-auth",
+    });
+    expect(contextEnv).not.toContain("ANALYTICS_URL");
+    expect(contextEnv).not.toContain("ANALYTICS_INTERNAL_TOKEN");
     expect(corpusEnv).toContain("DISCORD_ARCHIVE_S3_BUCKET");
     expect(corpusEnv).toContain("GLITTER_CORPUS_S3_BUCKET");
     // The context worker reads the Glitter bucket only; it has no archive

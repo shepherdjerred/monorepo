@@ -123,6 +123,7 @@ import { pollWorkflowFailuresWorkflow as _pollWorkflowFailuresWorkflow } from ".
 import type { PollWorkflowFailuresResult } from "#activities/maintenance/workflow-failure/workflow-failure-watch.ts";
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
 import * as discordArchive from "./discord-archive/discord-archive.ts";
+import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
 import { runGlitterContextRefresh as _runGlitterContextRefresh } from "./glitter/glitter-context-refresh.ts";
 import type {
   GlitterContextRefreshInput,
@@ -353,7 +354,8 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-} = { ...discordArchive };
+  runDiscordArchivePublishStats,
+} = { ...discordArchive, ...discordArchivePublishStats };
 
 export async function runGlitterContextRefresh(
   input: GlitterContextRefreshInput = {},
