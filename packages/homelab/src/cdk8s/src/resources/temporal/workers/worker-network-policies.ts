@@ -15,6 +15,7 @@ import {
   blackboxProbeIngressRule,
   flagsEgress,
   flagsManagementEgress,
+  llmGatewayEgress,
   lokiOtlpEgress,
   otlpEgress,
   prometheusIngressRule,
@@ -150,11 +151,41 @@ function createTemporalWorkersSeaweedfsEgressPolicy(chart: Chart): void {
   });
 }
 
+const LLM_GATEWAY_CONSUMER_COMPONENTS = [
+  "infra-worker",
+  "repo-worker",
+  "scout-worker",
+  "glitter-context-worker",
+  "agent-worker",
+  "promotion-worker",
+  "renovate-proposal-worker",
+] as const;
+
+function createTemporalWorkersLlmGatewayEgressPolicy(chart: Chart): void {
+  new KubeNetworkPolicy(chart, "temporal-workers-llm-gateway-egress", {
+    metadata: { name: "temporal-workers-llm-gateway-egress" },
+    spec: {
+      podSelector: {
+        matchExpressions: [
+          {
+            key: "component",
+            operator: "In",
+            values: [...LLM_GATEWAY_CONSUMER_COMPONENTS],
+          },
+        ],
+      },
+      policyTypes: ["Egress"],
+      egress: [llmGatewayEgress()],
+    },
+  });
+}
+
 export function createTemporalWorkerNetworkPolicies(
   chart: Chart,
   agentsEnabled = AGENTS_ACTIVE,
 ): void {
   createTemporalWorkersFlagsEgressPolicy(chart);
+  createTemporalWorkersLlmGatewayEgressPolicy(chart);
   createTemporalWorkersSeaweedfsEgressPolicy(chart);
 
   new KubeNetworkPolicy(chart, "temporal-errors-egress", {

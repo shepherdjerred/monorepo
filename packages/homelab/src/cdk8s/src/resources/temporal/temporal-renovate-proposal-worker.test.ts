@@ -14,6 +14,15 @@ function resources() {
   return synthesizeTemporalResources(".test-synth-temporal-renovate-proposal");
 }
 
+function workerSecretEnv(name: string, key: string) {
+  return {
+    name,
+    valueFrom: {
+      secretKeyRef: { name: "temporal-temporal-worker-1p", key },
+    },
+  };
+}
+
 describe("Renovate proposal worker", () => {
   test("uses the reviewed profile and provides only the model credentials to the poller", () => {
     const rendered = resources();
@@ -87,7 +96,7 @@ describe("Renovate proposal worker", () => {
     });
     const podSpec = JSON.stringify(deployment.spec);
     expect(podSpec).toContain("--uid-owner 1001");
-    expect(podSpec).toContain("for port in 7233 8080 7371 7361 4318");
+    expect(podSpec).toContain("for port in 7233 8080 7371 7361 7480 4318");
     expect(podSpec).not.toContain("projected");
     expect(container.env).toEqual(
       expect.arrayContaining([
@@ -101,24 +110,9 @@ describe("Renovate proposal worker", () => {
     expect(
       container.env.filter((variable) => variable.valueFrom !== undefined),
     ).toEqual([
-      {
-        name: "OPENAI_API_KEY",
-        valueFrom: {
-          secretKeyRef: {
-            name: "temporal-temporal-worker-1p",
-            key: "OPENAI_API_KEY",
-          },
-        },
-      },
-      {
-        name: "OPENAI_API_KEY_RENOVATE_PROPOSAL",
-        valueFrom: {
-          secretKeyRef: {
-            name: "temporal-temporal-worker-1p",
-            key: "OPENAI_API_KEY",
-          },
-        },
-      },
+      workerSecretEnv("OPENAI_API_KEY", "OPENAI_API_KEY"),
+      workerSecretEnv("LLM_GATEWAY_API_KEY", "LLM_GATEWAY_API_KEY"),
+      workerSecretEnv("OPENAI_API_KEY_RENOVATE_PROPOSAL", "OPENAI_API_KEY"),
     ]);
     expect(
       rendered

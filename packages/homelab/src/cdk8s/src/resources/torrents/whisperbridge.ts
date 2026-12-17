@@ -10,9 +10,10 @@ import {
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   dnsEgressRule,
-  externalHttpsEgressRule,
+  llmGatewayEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import {
   withCommonProps,
@@ -24,11 +25,12 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 export function createWhisperbridgeDeployment(chart: Chart) {
-  // OnePassword item for Groq API key
-  const groqSecrets = onePasswordSecret(
+  // OnePassword item holding the Whisperbridge virtual key for llm-gateway (Groq upstream).
+  const gatewaySecrets = onePasswordSecret(
     chart,
-    "groq-secrets",
-    "uaem4aeb4divtzkgtn3azu2wna",
+    "whisperbridge-llm-gateway-1p",
+    "y4r7c4cvxmkcejp3stnz6phzl4",
+    { name: "whisperbridge-llm-gateway" },
   );
 
   const deployment = new Deployment(chart, "whisperbridge", {
@@ -59,12 +61,14 @@ export function createWhisperbridgeDeployment(chart: Chart) {
         OPENAI_API_KEY: EnvValue.fromSecretValue({
           secret: Secret.fromSecretName(
             chart,
-            "groq-api-key",
-            groqSecrets.name,
+            "whisperbridge-llm-gateway-key",
+            gatewaySecrets.name,
           ),
-          key: "credential",
+          key: "LLM_GATEWAY_API_KEY",
         }),
-        OPENAI_BASE_URL: EnvValue.fromValue("https://api.groq.com/openai/v1"),
+        OPENAI_BASE_URL: EnvValue.fromValue(
+          `${LLM_GATEWAY_ENDPOINT.url}/groq/openai/v1`,
+        ),
       },
       resources: {
         cpu: {
@@ -86,14 +90,14 @@ export function createWhisperbridgeDeployment(chart: Chart) {
     ports: [{ port: 9000 }],
   });
 
-  // Bazarr sends it audio in-namespace; its one outbound call is Groq's
-  // OpenAI-compatible API (`OPENAI_BASE_URL`).
+  // Bazarr sends it audio in-namespace; its one outbound call is the in-cluster
+  // llm-gateway Groq reverse-proxy route (`OPENAI_BASE_URL`).
   new KubeNetworkPolicy(chart, "whisperbridge-egress-policy", {
     metadata: { name: "whisperbridge-egress-policy" },
     spec: {
       podSelector: { matchLabels: deployment.matchLabels },
       policyTypes: ["Egress"],
-      egress: [dnsEgressRule(), externalHttpsEgressRule()],
+      egress: [dnsEgressRule(), llmGatewayEgress()],
     },
   });
 }

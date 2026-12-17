@@ -3,10 +3,14 @@ import { EnvValue, ServiceAccount, type ISecret } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   FLAGS_EVALUATION_ENDPOINT,
+  LLM_GATEWAY_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  codexApiKeyEnvVars,
+  llmGatewayEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   dnsEgressRule,
   flagsEgress,
@@ -43,6 +47,7 @@ export function createTemporalRenovateProposalWorker(
     mountKubernetesAuditAccess: false,
     additionalProviderBlockedTcpPorts: [
       FLAGS_EVALUATION_ENDPOINT.port,
+      LLM_GATEWAY_ENDPOINT.port,
       OTLP_GATEWAY_ENDPOINT.port,
     ],
     serviceAccount,
@@ -52,6 +57,10 @@ export function createTemporalRenovateProposalWorker(
       ...temporalMetricsAddressEnv(),
       ...telemetryEnv({ serviceName: WORKER_NAME }),
       ...codexApiKeyEnvVars(props.temporalSecret),
+      ...llmGatewayEnvVars(
+        props.temporalSecret,
+        "temporal-renovate-proposal-worker",
+      ),
       ...temporalWorkloadOpenAiEnv(props.temporalSecret, ["renovate-proposal"]),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("renovate-proposal"),

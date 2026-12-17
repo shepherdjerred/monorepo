@@ -24,6 +24,7 @@ import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-ar
 import {
   addAnthropicFederation,
   createAnthropicFederationServiceAccount,
+  llmGatewayEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
@@ -311,6 +312,14 @@ export function createScoutDeployment(
       ),
       key: "OPENAI_API_KEY",
     }),
+    ...llmGatewayEnvVars(
+      Secret.fromSecretName(
+        chart,
+        "scout-llm-gateway-api-key-secret",
+        onePasswordItem.name,
+      ),
+      `scout-${stage}`,
+    ),
   };
 
   // Beta keeps its operator-managed Explore preview allowlist. Production

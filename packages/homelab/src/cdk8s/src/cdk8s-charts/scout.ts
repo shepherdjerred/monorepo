@@ -14,6 +14,7 @@ import {
   prometheusServerPeer,
   tcp,
   flagsEgress,
+  llmGatewayEgress,
   otlpEgress,
   seaweedfsEgress,
   prometheusIngressRule,
@@ -48,6 +49,8 @@ function scoutRuntimeEgressRules(stage: Stage) {
     seaweedfsEgress(),
     // First-party Flags evaluation (flags.flags.svc.cluster.local:7361)
     flagsEgress(),
+    // First-party LLM Gateway (llm-gateway.llm-gateway.svc.cluster.local:7480)
+    llmGatewayEgress(),
     // First-party analytics ingest (analytics-ingest.analytics.svc.cluster.local:7461)
     {
       to: [ANALYTICS_INGEST_ENDPOINT.peer()],
