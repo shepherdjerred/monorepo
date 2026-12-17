@@ -133,7 +133,7 @@ export function createTailscaleNetworkPolicies(chart: Chart): void {
           // Direct WireGuard / DISCO UDP NAT traversal (41641 + ephemeral
           // peer/NAT ports) to remote public peers, home LAN devices (macbook,
           // karpathy, jobs, desktop, cluster nodes), tailnet CGNAT, and node
-          // Flannel bridge/VTEP interfaces (`torvalds` dials `10.244.0.1`).
+          // Flannel bridge/VTEP interfaces (`torvalds` dials `10.244.2.1`).
           to: [
             publicAddressPeer(),
             homeLanPeer(),

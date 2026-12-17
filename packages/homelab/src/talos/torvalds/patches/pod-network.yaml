@@ -1,0 +1,9 @@
+# Give each node a /23 from the 10.244.0.0/16 pod range (510 pod IPs)
+# instead of the default /24 (254). A /24 ran out on torvalds in
+# INC-135: max-pods is 300, so the IPv4 mask, not the kubelet pod cap,
+# was the limit. Only the IPv4 flag is set; the generic flag conflicts
+# with the family-specific flags Talos renders.
+apiVersion: v1alpha1
+kind: KubeControllerManagerConfig
+extraArgs:
+  node-cidr-mask-size-ipv4: "23"

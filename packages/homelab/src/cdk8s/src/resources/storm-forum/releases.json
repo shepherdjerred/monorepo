@@ -5,7 +5,7 @@
       "stage": "prod",
       "secretItemId": "xdstbl5gobpao35rjprlp3hzgi",
       "observationItemId": "es5ddbihz4qeylhjt2x2iemvzi",
-      "trustedConnectorCidr": "10.244.0.0/24"
+      "trustedConnectorCidr": "10.244.2.0/23"
     }
   ]
 }

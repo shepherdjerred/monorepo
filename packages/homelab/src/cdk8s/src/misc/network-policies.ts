@@ -477,16 +477,16 @@ export function prometheusIngressRule(ports: readonly number[]) {
 }
 
 /** Flannel pod-bridge and VTEP host addresses on `torvalds`. */
-const CONTROL_PLANE_BRIDGE_CIDRS = ["10.244.0.1/32", "10.244.0.0/32"] as const;
+const CONTROL_PLANE_BRIDGE_CIDRS = ["10.244.2.1/32", "10.244.2.0/32"] as const;
 
 /** Flannel pod-bridge and VTEP host addresses on `liskov`. */
-const CI_NODE_BRIDGE_CIDRS = ["10.244.1.1/32", "10.244.1.0/32"] as const;
+const CI_NODE_BRIDGE_CIDRS = ["10.244.4.1/32", "10.244.4.0/32"] as const;
 
 /**
  * The control-plane node (`torvalds`) addresses that host-network processes
  * such as `kube-apiserver` use when calling pod-network webhooks and
- * aggregated APIServices: the local pod bridge (`10.244.0.1`), the flannel
- * VTEP (`10.244.0.0`), the node's Tailscale InternalIP, and its LAN address.
+ * aggregated APIServices: the local pod bridge (`10.244.2.1`), the flannel
+ * VTEP (`10.244.2.0`), the node's Tailscale InternalIP, and its LAN address.
  */
 const CONTROL_PLANE_HOST_CIDRS = [
   ...CONTROL_PLANE_BRIDGE_CIDRS,
@@ -508,7 +508,7 @@ const CLUSTER_NODE_HOST_CIDRS = [
 /**
  * Flannel pod-bridge and VTEP addresses on every cluster node (`torvalds` and
  * `liskov`), used by Tailscale proxy pods for direct WireGuard tunnels to node
- * daemons that advertise their local bridge address (`10.244.0.1`, etc.).
+ * daemons that advertise their local bridge address (`10.244.2.1`, etc.).
  */
 export function clusterNodeBridgePeers() {
   return [...CONTROL_PLANE_BRIDGE_CIDRS, ...CI_NODE_BRIDGE_CIDRS].map(

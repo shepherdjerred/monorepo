@@ -110,6 +110,12 @@ The live `torvalds` configuration keeps the legacy `cluster.network` section, wh
 
 The enforcer serves metrics on port 9080 of every node address. No `NetworkRuleConfig` restricts it: the first such rule also creates the Talos host ingress chain, which drops conntrack-invalid packets on every port.
 
+### pod-network.yaml
+
+**Purpose**: Give each node a /23 pod block (510 IPs) from 10.244.0.0/16 instead of the default /24 (254).
+
+**Current settings**: `cluster.controllerManager.extraArgs.node-cidr-mask-size-ipv4: "23"`. Only the IPv4 flag is set, because the generic mask flag conflicts with the family flags Talos renders. Applied live in INC-135 after torvalds reached 250/254 pod IPs: nodes re-registered and now hold torvalds 10.244.2.0/23 and liskov 10.244.4.0/23, and the cni0 bridges moved to 10.244.2.1 and 10.244.4.1. A mask change only affects new node allocations; existing nodes keep their block until they re-register.
+
 ### dns.yaml and the CoreDNS Corefile
 
 **Purpose**: Set the torvalds host resolvers to `100.100.100.100` (Tailscale MagicDNS) and then `192.168.1.1` (the LAN router), with the search domain `tailnet-1a49.ts.net`. liskov keeps its DHCP resolver and has no search domain.
