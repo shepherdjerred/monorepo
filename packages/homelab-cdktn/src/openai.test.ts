@@ -151,12 +151,12 @@ describe("openai", () => {
     ).toEqual([["openai_project_service_account", "openaikeys"]]);
   });
 
-  test("imports projects with an id and every declared group, certificate and user", () => {
+  test("imports only the Misc spend limit and the declared projects, groups, certificates and users", () => {
     const { import: imports } = openai();
     expect(imports).toEqual([
       {
         for_each:
-          '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly", "birmel-monthly"], key) }}',
+          '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly"], key) }}',
         to: "openai_project_spend_limit.managed[each.key]",
         id: "${var.openai_projects[each.value.project_key].project_id}",
       },

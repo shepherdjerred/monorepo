@@ -1,7 +1,7 @@
 {
   "import": [
     {
-      "for_each": "${{ for key, value in var.openai_project_spend_limits : key => value if contains([\"misc-monthly\", \"birmel-monthly\"], key) }}",
+      "for_each": "${{ for key, value in var.openai_project_spend_limits : key => value if contains([\"misc-monthly\"], key) }}",
       "id": "${var.openai_projects[each.value.project_key].project_id}",
       "to": "openai_project_spend_limit.managed[each.key]"
     },

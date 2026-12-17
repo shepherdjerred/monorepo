@@ -3,10 +3,10 @@ import { TerraformIterator, TerraformVariable, Token, ref } from "cdktn";
 import { ProjectApiKeySpendLimit } from "#generated/providers/openai/project-api-key-spend-limit/index.ts";
 import type { ProjectSpendLimit } from "#generated/providers/openai/project-spend-limit/index.ts";
 
-/** Imports existing limits before adopting those projects into managed state. */
+/** Adopts the existing Misc limit into managed state. */
 export const openAiLegacySpendLimitImport = {
   for_each:
-    '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly", "birmel-monthly"], key) }}',
+    '${{ for key, value in var.openai_project_spend_limits : key => value if contains(["misc-monthly"], key) }}',
   to: "openai_project_spend_limit.managed[each.key]",
   id: "${var.openai_projects[each.value.project_key].project_id}",
 };
