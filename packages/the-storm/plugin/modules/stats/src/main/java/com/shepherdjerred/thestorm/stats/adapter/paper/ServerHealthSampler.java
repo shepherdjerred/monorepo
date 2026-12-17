@@ -113,8 +113,13 @@ public final class ServerHealthSampler {
       var tickTimes = server.getTickTimes();
       return computeTickPercentiles(tickTimes, avg);
     } catch (RuntimeException ignored) {
-      return new MsptStats(avg, avg, avg);
+      return new MsptStats(avg, avg, avg, avg);
     }
+  }
+
+  /** Tick times over the last 100 ticks, with the median, for the metrics endpoint. */
+  MsptStats tickTimes() {
+    return readMspt();
   }
 
   static MsptStats computeTickPercentiles(long[] tickTimesNanos, double avgMs) {
@@ -126,11 +131,16 @@ public final class ServerHealthSampler {
       }
     }
     if (count == 0) {
-      return new MsptStats(avgMs, avgMs, avgMs);
+      return new MsptStats(avgMs, avgMs, avgMs, avgMs);
     }
     Arrays.sort(positiveMs, 0, count);
+    int p50Index = Math.min(count - 1, Math.max(0, (int) Math.ceil(0.5 * count) - 1));
     int p95Index = Math.min(count - 1, Math.max(0, (int) Math.ceil(0.95 * count) - 1));
-    return new MsptStats(avgMs, clampMs(positiveMs[p95Index]), clampMs(positiveMs[count - 1]));
+    return new MsptStats(
+        avgMs,
+        clampMs(positiveMs[p50Index]),
+        clampMs(positiveMs[p95Index]),
+        clampMs(positiveMs[count - 1]));
   }
 
   private int countActiveBots() {
@@ -223,5 +233,5 @@ public final class ServerHealthSampler {
     return (int) Math.min(Integer.MAX_VALUE, bytes / BYTES_PER_MIB);
   }
 
-  record MsptStats(double avg, double p95, double max) {}
+  record MsptStats(double avg, double p50, double p95, double max) {}
 }

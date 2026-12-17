@@ -30,6 +30,10 @@ import {
   createStormStatsSecurityHeaders,
 } from "./static.ts";
 import type { StormStatsStore } from "./store.ts";
+import {
+  registerTravelReadRoutes,
+  registerTravelStaffRoutes,
+} from "./travel-routes.ts";
 
 const MAX_LOGGED_INGEST_ISSUES = 20;
 const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
@@ -226,6 +230,8 @@ function registerV1ReadRoutes(
     const window = parsedWindow.success ? parsedWindow.data : "24h";
     return c.json(deps.store.getServerHealth(window, nowFn()), 200);
   });
+
+  registerTravelReadRoutes(app, deps.store, nowFn);
 }
 
 /**
@@ -303,6 +309,8 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
       ? c.json({ error: "Player not found" }, 404)
       : c.json(result, 200);
   });
+
+  registerTravelStaffRoutes(app, deps.store, nowFn);
 
   app.get("/api/staff/network", (c) =>
     c.json(deps.store.getStaffNetwork(nowFn()), 200),

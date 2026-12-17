@@ -194,6 +194,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "llm"],
   ["prometheus", "ops-snapshot"],
   ["prometheus", "storm-brain"],
+  ["prometheus", "minecraft-tsmc"],
   ["prometheus", "external-accounts"],
   // Release-expiry alerts exist only while a launcher release is published.
   ...(parsePublicationRecord(launcherPublication).release === null
@@ -219,6 +220,7 @@ const grafanaDashboards = [
   "discord-plays-dashboard",
   "feature-flags-dashboard",
   "justin-dashboard",
+  "minecraft-tsmc-dashboard",
   "network-policy-enforcement-dashboard",
   "scout-for-lol-dashboard",
   "scout-for-lol-durable-dashboard",

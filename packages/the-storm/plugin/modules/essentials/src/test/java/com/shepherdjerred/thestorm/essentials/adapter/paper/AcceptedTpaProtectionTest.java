@@ -100,7 +100,9 @@ final class AcceptedTpaProtectionTest {
                     "unused", 0, 64, 0, 0, 0),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
-                visits),
+                visits,
+                new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system())),
             Duration.ZERO,
             (player, destination) -> {
               armed.set(visits.consumePluginTeleport(player.getUniqueId()));

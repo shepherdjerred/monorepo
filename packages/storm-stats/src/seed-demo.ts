@@ -14,6 +14,7 @@ import {
 } from "./server/demo/journey.ts";
 import { createDeterministicPrng } from "./server/demo/prng.ts";
 import { buildDemoDomainEvents } from "./server/demo/domains-events.ts";
+import { buildDemoTravelEvents } from "./server/demo/travel.ts";
 import {
   buildDemoDomainSnapshots,
   buildDemoEconomySummary,
@@ -425,6 +426,12 @@ export function seedDemoData(
     }),
   );
   batchesIngested += flushEventChunks(store, allEvents, nowIso, nextBatchId);
+  batchesIngested += flushEventChunks(
+    store,
+    buildDemoTravelEvents({ nowMs, players: playerRefs, nextEventId }),
+    nowIso,
+    nextBatchId,
+  );
 
   const onlineNowPlayers: OnlinePlayerSummary[] = DEMO_PLAYERS.filter(
     (p) => p.onlineNow,

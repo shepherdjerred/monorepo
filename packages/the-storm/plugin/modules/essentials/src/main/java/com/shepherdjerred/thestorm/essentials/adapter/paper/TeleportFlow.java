@@ -10,6 +10,8 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
+import com.shepherdjerred.thestorm.core.world.TravelIntents;
+import com.shepherdjerred.thestorm.core.world.TravelRoute;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
@@ -95,6 +97,7 @@ final class TeleportFlow implements TeleportTravel {
    * @param spawn the essentials spawn; nearby departures also skip warmup
    * @param newcomerSpawn the first-join arrival plaza; nearby departures also skip warmup
    * @param visits one accepted tpa or shared-home landing, so the move is not refused at the claim
+   * @param travel the route telemetry reads when this move changes the player's world
    */
   record Services(
       TeleportPayments payments,
@@ -106,7 +109,8 @@ final class TeleportFlow implements TeleportTravel {
       SpawnArrivals arrivals,
       Position spawn,
       Position newcomerSpawn,
-      VisitPass visits) {}
+      VisitPass visits,
+      TravelIntents travel) {}
 
   private record Pending(Ticket ticket, Position start, Cancellable task) {}
 
@@ -616,6 +620,7 @@ final class TeleportFlow implements TeleportTravel {
     }
     var mover = ticket.mover();
     var left = Positions.of(mover);
+    services.travel().markIfAbsent(mover.getUniqueId(), route(ticket.kind()));
     if (ticket.entersClaims()) {
       services.visits().allowNextPluginTeleport(mover.getUniqueId());
     }
@@ -954,5 +959,16 @@ final class TeleportFlow implements TeleportTravel {
     return new Exemptions(
         payer.hasPermission(EssentialsPermissions.TELEPORT_FREE),
         payer.hasPermission(EssentialsPermissions.TELEPORT_NO_COOLDOWN));
+  }
+
+  private static TravelRoute route(TeleportKind kind) {
+    return switch (kind) {
+      case SPAWN -> TravelRoute.SPAWN;
+      case HOME -> TravelRoute.HOME;
+      case TPA -> TravelRoute.TPA;
+      case BACK -> TravelRoute.BACK;
+      case WARP -> TravelRoute.WARP;
+      case RTP -> TravelRoute.RTP;
+    };
   }
 }

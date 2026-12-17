@@ -46,6 +46,7 @@ import {
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { KpiCard } from "./domain-shared.tsx";
+import { TravelPanels } from "./travel-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 const WINDOW_LABELS: Readonly<Record<ServerHealthWindow, string>> = {
@@ -117,7 +118,8 @@ export function ServerHealthView({
           </h1>
           <p className="page-subtitle">
             Paper tick rate (TPS/MSPT), JVM heap, loaded chunks, entities,
-            active bots, per-world status, and Windmill Altar weather.
+            active bots, per-world status, Windmill Altar weather, world travel,
+            and protection refusals.
           </p>
         </div>
 
@@ -154,6 +156,8 @@ export function ServerHealthView({
           </div>
         ),
       )}
+
+      <TravelPanels window={window} windowLabel={WINDOW_LABELS[window]} />
     </div>
   );
 }

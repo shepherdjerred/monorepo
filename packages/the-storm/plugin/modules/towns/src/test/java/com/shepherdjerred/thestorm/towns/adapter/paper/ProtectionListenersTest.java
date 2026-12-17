@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.HarmTarget;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -58,6 +59,19 @@ final class ProtectionListenersTest extends AegisServer {
         .contains(
             "[Towns]: Aegis owns this land; you can't break things here.",
             "[Protection]: Spawn is protected; you can't break things here.");
+    assertThat(plugin.denials.totals())
+        .containsEntry(
+            new ProtectionDenials.Key(
+                ProtectionDenials.Act.BREAK,
+                ProtectionDenials.Reason.CLAIM,
+                ProtectionDenials.Land.TOWN),
+            1L)
+        .containsEntry(
+            new ProtectionDenials.Key(
+                ProtectionDenials.Act.BREAK,
+                ProtectionDenials.Reason.REGION,
+                ProtectionDenials.Land.REGION),
+            1L);
   }
 
   @Test

@@ -57,6 +57,10 @@ final class StargateTravel {
       player.sendMessage(Component.text("Dismount before using this Stargate."));
       return;
     }
+    com.shepherdjerred.thestorm.core.world.TravelIntents.mark(
+        context.services(),
+        player.getUniqueId(),
+        com.shepherdjerred.thestorm.core.world.TravelRoute.STARGATE);
     travel.complimentary(player, target.name(), () -> prepare(player, source, target, mount));
   }
 

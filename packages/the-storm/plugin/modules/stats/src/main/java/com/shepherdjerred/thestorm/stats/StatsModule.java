@@ -1,11 +1,14 @@
 package com.shepherdjerred.thestorm.stats;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.world.TravelIntents;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
@@ -14,14 +17,18 @@ import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.grim.MoveAnomalyListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
+import com.shepherdjerred.thestorm.stats.adapter.http.MetricsServer;
 import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
+import com.shepherdjerred.thestorm.stats.adapter.paper.KickCounter;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickEvidenceTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.LiveMapPrivacy;
+import com.shepherdjerred.thestorm.stats.adapter.paper.MetricsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
+import com.shepherdjerred.thestorm.stats.adapter.paper.RefusalObserver;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartureTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
@@ -30,7 +37,11 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.StatsPaperPorts;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSessionListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSignalListener;
+import com.shepherdjerred.thestorm.stats.adapter.paper.WorldChangeListener;
+import com.shepherdjerred.thestorm.stats.app.DenialWindows;
+import com.shepherdjerred.thestorm.stats.app.PingHistogram;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
+import com.shepherdjerred.thestorm.stats.app.PrometheusText;
 import com.shepherdjerred.thestorm.stats.app.SkinBackfill;
 import com.shepherdjerred.thestorm.stats.app.StatsBackfillCoordinator;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
@@ -39,6 +50,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.domain.ConnectionFunnel;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
@@ -68,6 +80,8 @@ public final class StatsModule implements StormModule {
   private static final Duration BACKFILL_STARTUP_DELAY = Duration.ofSeconds(30);
   private static final Duration BACKFILL_INTERVAL = Duration.ofHours(6);
   private static final Duration DEPARTURE_CHECK_INTERVAL = Duration.ofSeconds(5);
+  private static final Duration METRICS_INTERVAL = Duration.ofSeconds(15);
+  private static final Duration DENIAL_WINDOW = Duration.ofMinutes(5);
 
   private final Function<String, Optional<String>> environment;
   private final Supplier<GeoIpDatabase> geoIpSupplier;
@@ -150,7 +164,8 @@ public final class StatsModule implements StormModule {
             LifecycleEvents.COMMANDS,
             event -> command.register(context.commands(event.registrar())));
 
-    var bootstrap = new Bootstrap(context, config, endpoint, service, privacy);
+    var metricsBind = MetricsServer.bindAddress(environment);
+    var bootstrap = new Bootstrap(context, config, endpoint, service, privacy, metricsBind);
     var _ =
         context
             .compute()
@@ -173,6 +188,7 @@ public final class StatsModule implements StormModule {
       current.backfill().stop();
       current.samplerTask().cancel();
       current.departures().stop().run();
+      current.telemetry().stop().run();
       current.healthTask().cancel();
       current.domainTask().cancel();
       current.backfillTask().cancel();
@@ -400,6 +416,7 @@ public final class StatsModule implements StormModule {
                           });
                 });
     var departures = startSpawnDepartures(context, ports, stateReader, service);
+    var telemetry = startTelemetry(bootstrap, healthSampler);
     return new Running(
         sessionListener,
         combatListener,
@@ -418,7 +435,81 @@ public final class StatsModule implements StormModule {
         presence.task(),
         presence.close(),
         departures,
+        telemetry,
         skinResolver::close);
+  }
+
+  /**
+   * Gameplay telemetry: world changes, kicks and refused pickups and transfers as they happen; a
+   * health and ping sample every {@link #METRICS_INTERVAL}; protection refusals sent to storm-stats
+   * once per {@link #DENIAL_WINDOW}; and, when {@link MetricsServer#BIND_ENV} is set, the
+   * Prometheus endpoint that reads them all.
+   */
+  private static TelemetryHandle startTelemetry(
+      Bootstrap bootstrap, ServerHealthSampler healthSampler) {
+    var context = bootstrap.context();
+    var service = bootstrap.service();
+    var server = context.plugin().getServer();
+    var metrics = context.services().require(GameMetrics.class);
+    var denials = context.services().require(ProtectionDenials.class);
+    var worldChanges =
+        new WorldChangeListener(
+            new WorldChangeListener.Sinks(
+                service,
+                context.analytics(),
+                metrics,
+                context.services().require(TravelIntents.class),
+                context.logger()));
+    var kicks = new KickCounter(metrics);
+    var refusals = new RefusalObserver(denials);
+    server.getPluginManager().registerEvents(worldChanges, context.plugin());
+    server.getPluginManager().registerEvents(kicks, context.plugin());
+    server.getPluginManager().registerEvents(refusals, context.plugin());
+
+    var pings = new PingHistogram();
+    var sampler = new MetricsSampler(server, healthSampler, context.time(), pings);
+    sampler.sample();
+    var sampleTask =
+        context.scheduler().repeatOnMainThread(METRICS_INTERVAL, METRICS_INTERVAL, sampler::sample);
+    var windows = new DenialWindows(context.time().instant());
+    var denialTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(
+                DENIAL_WINDOW,
+                DENIAL_WINDOW,
+                () -> {
+                  var now = context.time().instant();
+                  var eventId = service.nextId();
+                  windows
+                      .close(now, denials.totals(), eventId)
+                      .ifPresent(event -> service.recordEvent(eventId, now, event));
+                  refusals.nextWindow();
+                });
+    var endpoint =
+        bootstrap
+            .metricsBind()
+            .map(address -> {
+              var started =
+                  MetricsServer.start(
+                      address,
+                      PrometheusText.CONTENT_TYPE,
+                      () ->
+                          PrometheusText.render(
+                              new PrometheusText.Sources(
+                                  sampler.latest(), pings.snapshot(), metrics),
+                              context.time().instant()));
+              context.logger().info("Prometheus metrics served on {}", address);
+              return started;
+            });
+    return new TelemetryHandle(() -> {
+      endpoint.ifPresent(MetricsServer::close);
+      sampleTask.cancel();
+      denialTask.cancel();
+      HandlerList.unregisterAll(worldChanges);
+      HandlerList.unregisterAll(kicks);
+      HandlerList.unregisterAll(refusals);
+    });
   }
 
   /**
@@ -574,9 +665,12 @@ public final class StatsModule implements StormModule {
       StatsConfig config,
       Optional<StatsEndpoint> endpoint,
       StatsService service,
-      LiveMapPrivacy privacy) {}
+      LiveMapPrivacy privacy,
+      Optional<InetSocketAddress> metricsBind) {}
 
   private record DeparturesHandle(Runnable stop) {}
+
+  private record TelemetryHandle(Runnable stop) {}
 
   private record LiveMapPresenceHandle(
       Consumer<@Nullable UUID> publish, Cancellable task, Runnable close) {}
@@ -599,5 +693,6 @@ public final class StatsModule implements StormModule {
       Cancellable presenceTask,
       Runnable presenceClose,
       DeparturesHandle departures,
+      TelemetryHandle telemetry,
       Runnable skinResolverClose) {}
 }

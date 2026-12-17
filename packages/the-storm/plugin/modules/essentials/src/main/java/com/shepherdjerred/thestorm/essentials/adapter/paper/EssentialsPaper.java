@@ -149,7 +149,10 @@ public final class EssentialsPaper {
                 config.newcomerSpawn(),
                 context
                     .services()
-                    .require(com.shepherdjerred.thestorm.core.players.VisitPass.class)),
+                    .require(com.shepherdjerred.thestorm.core.players.VisitPass.class),
+                context
+                    .services()
+                    .require(com.shepherdjerred.thestorm.core.world.TravelIntents.class)),
             teleports.warmup());
     context
         .services()

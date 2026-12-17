@@ -9,6 +9,11 @@ import {
   createFlagMetricSet,
   createFlagMetricsRecorder,
 } from "@shepherdjerred/feature-flags/observability.ts";
+import {
+  PROTECTION_DENIALS_API_PATH,
+  STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH,
+  WORLD_CHANGES_API_PATH,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export type ListenerLabel = "public" | "staff" | "ingest";
 export type IngestBatchOutcome =
@@ -32,12 +37,15 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/economy",
   "/api/v1/minigames",
   "/api/v1/server-health",
+  WORLD_CHANGES_API_PATH,
+  PROTECTION_DENIALS_API_PATH,
   "/api/v1/ingest",
   "/api/v1/livemap-presence",
   "/api/v1/livemap/locate-me",
   "/api/staff/network",
   "/api/staff/bounces",
   "/api/staff/query",
+  STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH,
 ]);
 
 export function classifyMetricRoute(pathname: string): string {

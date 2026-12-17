@@ -96,7 +96,9 @@ final class SharedTravelTest {
                     "unused", 0, 64, 0, 0, 0),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
-                new com.shepherdjerred.thestorm.core.players.VisitPasses()),
+                new com.shepherdjerred.thestorm.core.players.VisitPasses(),
+                new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system())),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
     shared.configureRtp(player -> CompletableFuture.completedFuture(firstSeen), recovery);
@@ -118,7 +120,9 @@ final class SharedTravelTest {
                 "unused", 0, 64, 0, 0, 0),
             new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                 "unused", 0, 64, 0, 0, 0),
-            new com.shepherdjerred.thestorm.core.players.VisitPasses()),
+            new com.shepherdjerred.thestorm.core.players.VisitPasses(),
+            new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                java.time.InstantSource.system())),
         Duration.ofSeconds(3),
         (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
   }
@@ -296,7 +300,9 @@ final class SharedTravelTest {
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
                 newcomerPlaza,
-                new com.shepherdjerred.thestorm.core.players.VisitPasses()),
+                new com.shepherdjerred.thestorm.core.players.VisitPasses(),
+                new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system())),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
     plazaFlow.configureRtp(

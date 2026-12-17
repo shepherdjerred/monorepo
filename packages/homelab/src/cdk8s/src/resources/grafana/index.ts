@@ -20,6 +20,7 @@ import { exportWebInsightsDashboardJson } from "@shepherdjerred/homelab/cdk8s/gr
 import { exportDiscordPlaysDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/discord-plays-dashboard.ts";
 import { exportAlertDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/alert-dashboard.ts";
 import { exportNetworkPolicyEnforcementDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/network-policy-enforcement-dashboard.ts";
+import { exportMinecraftTsmcDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/minecraft-tsmc-dashboard.ts";
 
 /**
  * Dashboard configuration for creating Grafana dashboard ConfigMaps
@@ -197,6 +198,12 @@ export const ALL_DASHBOARDS: DashboardConfig[] = [
     name: "justin-dashboard",
     jsonFilename: "justin.json",
     exportFn: exportJustinDashboardJson,
+  },
+  {
+    id: "minecraft-tsmc-dashboard-configmap",
+    name: "minecraft-tsmc-dashboard",
+    jsonFilename: "minecraft-tsmc.json",
+    exportFn: exportMinecraftTsmcDashboardJson,
   },
   {
     id: "network-policy-enforcement-dashboard-configmap",

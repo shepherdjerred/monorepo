@@ -79,7 +79,9 @@ public interface ProductAnalytics {
     /** A random teleport landed a player in wilderness. */
     RTP_COMPLETED("rtp_completed"),
     /** A random teleport search failed before landing. */
-    RTP_FAILED("rtp_failed");
+    RTP_FAILED("rtp_failed"),
+    /** A human changed worlds, with the world buckets, cause, declared route and any anomaly. */
+    WORLD_CHANGED("world_changed");
 
     private final String eventName;
 

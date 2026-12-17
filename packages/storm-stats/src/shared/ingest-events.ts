@@ -39,6 +39,10 @@ import {
   ShardOutcomeSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
+import {
+  ProtectionDenialsEventSchema,
+  WorldChangeEventSchema,
+} from "./travel-contract.ts";
 
 export const SessionStartedEventSchema = z.strictObject({
   type: z.literal("session_started"),
@@ -335,6 +339,8 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   StaffStandingResetEventSchema,
   StaffEvidenceChunkEventSchema,
   StaffModerationChunkEventSchema,
+  WorldChangeEventSchema,
+  ProtectionDenialsEventSchema,
 ]);
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
 

@@ -3632,7 +3632,7 @@
       "automatic": true,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
       "recipeRevisionId": "minecraft-tsmc/12",
-      "configurationRevisionId": "minecraft-tsmc/20"
+      "configurationRevisionId": "minecraft-tsmc/21"
     },
     {
       "id": "mc-router/prod",
@@ -5292,6 +5292,11 @@
     {
       "dependent": "minecraft/tsmc",
       "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "minecraft/tsmc",
+      "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
     {

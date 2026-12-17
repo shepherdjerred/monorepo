@@ -109,7 +109,9 @@ final class HomeVisitTest {
                 nowhere(),
                 unused,
                 unused,
-                visits),
+                visits,
+                new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system())),
             Duration.ZERO,
             (player, destination) -> arrival.move(player, destination));
   }

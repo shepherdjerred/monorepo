@@ -99,6 +99,9 @@ public final class PaperHarness implements AutoCloseable {
     services.provide(
         com.shepherdjerred.thestorm.core.players.VisitPass.class,
         new com.shepherdjerred.thestorm.core.players.VisitPasses());
+    services.provide(
+        com.shepherdjerred.thestorm.core.world.TravelIntents.class,
+        new com.shepherdjerred.thestorm.core.world.TravelIntents(java.time.InstantSource.system()));
     services.provide(SealedWorlds.class, harness.sealed);
     services.provide(WorldExits.class, harness.exits);
     services.provide(
