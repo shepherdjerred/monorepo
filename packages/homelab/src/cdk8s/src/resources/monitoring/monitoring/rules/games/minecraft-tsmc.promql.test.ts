@@ -62,9 +62,49 @@ function expectations(firing: boolean) {
   }));
 }
 
+/** The `/metrics` scrape target, ready replicas and desired replicas. */
+function targetSeries(input: {
+  up: string | undefined;
+  ready: number;
+  replicas: number;
+}) {
+  const series = [
+    {
+      series: `kube_statefulset_replicas{${SCOPE},statefulset="minecraft-tsmc"}`,
+      values: `${String(input.replicas)}+0x30`,
+    },
+    {
+      series: `kube_statefulset_status_replicas_ready{${SCOPE},statefulset="minecraft-tsmc"}`,
+      values: `${String(input.ready)}+0x30`,
+    },
+  ];
+  return input.up === undefined
+    ? series
+    : [
+        ...series,
+        {
+          series: `up{${SCOPE},service="minecraft-tsmc",pod="minecraft-tsmc-0"}`,
+          values: input.up,
+        },
+      ];
+}
+
+function targetDownFires(firing: boolean) {
+  return [
+    {
+      expr: `count(${alertExpression(rules, "TsmcMetricsTargetDown")})`,
+      eval_time: "20m",
+      exp_samples: firing ? [{ labels: "{}", value: 1 }] : [],
+    },
+  ];
+}
+
 describe("minecraft-tsmc game health alerts", () => {
-  test("ships the four game-health alerts as warnings with copy", () => {
-    expect(rules.map((rule) => rule.alert)).toEqual([...ALERTS]);
+  test("ships the game-health alerts as warnings with copy", () => {
+    expect(rules.map((rule) => rule.alert)).toEqual([
+      ...ALERTS,
+      "TsmcMetricsTargetDown",
+    ]);
     for (const rule of rules) {
       expect(rule.labels, rule.alert).toEqual({ severity: "warning" });
       expect(rule.annotations?.["summary"], rule.alert).toMatch(/\S/u);
@@ -76,6 +116,9 @@ describe("minecraft-tsmc game health alerts", () => {
     expect(
       rules.find((rule) => rule.alert === "TsmcMainThreadStalled")?.for,
     ).toBe("2m");
+    expect(
+      rules.find((rule) => rule.alert === "TsmcMetricsTargetDown")?.for,
+    ).toBe("5m");
   });
 
   test("fires on a lagging server, stays quiet when healthy or scaled to zero", async () => {
@@ -108,6 +151,43 @@ describe("minecraft-tsmc game health alerts", () => {
           interval: "1m",
           input_series: gameSeries({ lagging: true, replicas: 0 }),
           promql_expr_test: expectations(false),
+        },
+      ],
+    });
+  });
+
+  test("target down fires only while a ready pod is not scraped", async () => {
+    await runPromtoolFixture({
+      evaluation_interval: "1m",
+      tests: [
+        {
+          // The scrape fails against a ready pod.
+          interval: "1m",
+          input_series: targetSeries({ up: "0+0x30", ready: 1, replicas: 1 }),
+          promql_expr_test: targetDownFires(true),
+        },
+        {
+          // No target at all, as when the ServiceMonitor or Service port is gone.
+          interval: "1m",
+          input_series: targetSeries({ up: undefined, ready: 1, replicas: 1 }),
+          promql_expr_test: targetDownFires(true),
+        },
+        {
+          interval: "1m",
+          input_series: targetSeries({ up: "1+0x30", ready: 1, replicas: 1 }),
+          promql_expr_test: targetDownFires(false),
+        },
+        {
+          // Paper still loading worlds: the pod is not ready yet.
+          interval: "1m",
+          input_series: targetSeries({ up: "0+0x30", ready: 0, replicas: 1 }),
+          promql_expr_test: targetDownFires(false),
+        },
+        {
+          // Scaled to zero for maintenance, with a ready pod still terminating.
+          interval: "1m",
+          input_series: targetSeries({ up: undefined, ready: 1, replicas: 0 }),
+          promql_expr_test: targetDownFires(false),
         },
       ],
     });

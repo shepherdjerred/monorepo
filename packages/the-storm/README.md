@@ -5086,11 +5086,14 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   unexpected one writes a `world-change-unexpected` console line with both positions for Loki.
   Plugin teleports that declare no route, such as staff commands and Multiverse, read as
   `plugin` with no route.
-- Protection refusals are counted, never logged per event, in `core.protection.ProtectionDenials`.
-  Towns counts every refusal it tells a player about (`Notices.denied`); `RefusalObserver` counts
-  cancelled item pickups and container transfers once per player and item, or container pair, per
-  window, with reason `cancelled`. Every 5 minutes the gained counts go to storm-stats as one
-  `protection_denials` event.
+- Protection refusals are counted, never logged per event, in `core.protection.ProtectionDenials`,
+  once each and by the rule that fired. Towns' `DenialCounts` counts every refusal it tells a player
+  about (`Notices.denied`). A refused pickup (a claim's `private_pickup` flag, or someone else's
+  kept drop) counts once per denial cooldown for each player and item block. A stopped item move
+  (a claim `border`, or a lock's `other_owner`, `no_placer` or `other_placer`) counts once per 5
+  minutes for each container pair and reason. Every 5 minutes the gained counts go to storm-stats as
+  one `protection_denials` event. Reason `cancelled` is no longer recorded; storm-stats keeps it so
+  earlier builds' batches and rows stay valid.
 
 ### Game health metrics
 
@@ -5103,4 +5106,7 @@ the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, keepalive timeouts
 and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
 register with; every registered counter is exported. Production sets the variable in
 `packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts`; local
-servers and tests leave it unset, so several servers can share a host.
+servers and tests leave it unset, so several servers can share a host. The game-health alerts
+(`rules/games/minecraft-tsmc.ts` under the homelab monitoring rules) cover tick time, TPS,
+keepalive-timeout spikes, a stalled main thread, and `TsmcMetricsTargetDown` when a ready server's
+`/metrics` scrape fails or is missing; all stay quiet while the StatefulSet is scaled to zero.

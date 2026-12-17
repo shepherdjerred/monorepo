@@ -200,17 +200,27 @@ final class Guard {
   }
 
   /**
-   * True when {@code player} may pick up an item lying on {@code land} (see {@link
+   * True when {@code player} may pick up {@code item}, lying on {@code land} (see {@link
    * ProtectionEngine#decidePickup}). A claim that keeps its items private tells them so, naming
-   * whose items they are; someone else's death drop or gift is refused quietly, as before.
+   * whose items they are; someone else's death drop or gift is refused quietly, as before. Either
+   * refusal counts once per pickup window for that player and block, not every tick it repeats.
    */
-  boolean permitsPickup(Player player, Land land, boolean kept) {
-    var verdict = engine.decidePickup(actor(player), land, kept);
-    if (verdict instanceof Verdict.Deny(Denial.PrivatePickup denial)) {
-      notices.denied(player, denial);
-      return false;
-    }
-    return verdict.isAllowed();
+  boolean permitsPickup(Player player, Entity item, Land land, boolean kept) {
+    return switch (engine.decidePickup(actor(player), land, kept)) {
+      case Verdict.Allow _ -> true;
+      case Verdict.Deny(var denial) -> {
+        notices.counts().pickupRefused(player.getUniqueId(), item, denial);
+        if (denial instanceof Denial.PrivatePickup) {
+          notices.tell(player, denial);
+        }
+        yield false;
+      }
+    };
+  }
+
+  /** Where the towns module counts its refusals. */
+  DenialCounts counts() {
+    return notices.counts();
   }
 
   /** As {@link #permitsPickup}, for a mob's controller, telling nobody. */

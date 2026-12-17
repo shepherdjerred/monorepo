@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -119,9 +120,7 @@ final class WorldListener implements Listener {
     var source = event.getSource();
     var destination = event.getDestination();
     if (source instanceof DoubleChestInventory || destination instanceof DoubleChestInventory) {
-      if (!halvesMayTrade(source, destination)) {
-        event.setCancelled(true);
-      }
+      refusedHalves(source, destination).ifPresent(land -> refuse(event, land));
       return;
     }
     // The common case, a hopper and a single container: two land lookups, no collections.
@@ -132,13 +131,27 @@ final class WorldListener implements Listener {
       return;
     }
     var fromLand = guard.land(from);
-    if (!Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, guard.land(to))) {
-      event.setCancelled(true);
+    var toLand = guard.land(to);
+    if (!Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, toLand)) {
+      refuse(event, guarded(fromLand, toLand));
       return;
     }
     if (!(fromLand instanceof Land.Wilderness) && !cartMayLoad(destination, fromLand)) {
-      event.setCancelled(true);
+      refuse(event, fromLand);
     }
+  }
+
+  /** Stops the move and counts it against {@code guarded}, the land the border rule kept. */
+  private void refuse(InventoryMoveItemEvent event, Land guarded) {
+    event.setCancelled(true);
+    guard
+        .counts()
+        .borderMoveRefused(DenialCounts.site(event.getSource(), event.getDestination()), guarded);
+  }
+
+  /** The land a border refusal protects: where the items came from, unless that is wilderness. */
+  private static Land guarded(Land from, Land to) {
+    return from instanceof Land.Wilderness ? to : from;
   }
 
   /**
@@ -158,19 +171,21 @@ final class WorldListener implements Listener {
     return placer != null && guard.permitsQuietly(Actor.player(placer), OPEN, fromLand);
   }
 
-  private boolean halvesMayTrade(Inventory source, Inventory destination) {
+  /** The land a double chest's move would cross out of or into, or empty when it may move. */
+  private Optional<Land> refusedHalves(Inventory source, Inventory destination) {
     for (var from : Chests.locations(source)) {
       var fromLand = guard.land(from);
       if (!(fromLand instanceof Land.Wilderness) && !cartMayLoad(destination, fromLand)) {
-        return false;
+        return Optional.of(fromLand);
       }
       for (var to : Chests.locations(destination)) {
-        if (!Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, guard.land(to))) {
-          return false;
+        var toLand = guard.land(to);
+        if (!Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, toLand)) {
+          return Optional.of(guarded(fromLand, toLand));
         }
       }
     }
-    return true;
+    return Optional.empty();
   }
 
   @EventHandler(priority = EventPriority.LOW)

@@ -28,7 +28,6 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.MetricsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
-import com.shepherdjerred.thestorm.stats.adapter.paper.RefusalObserver;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartureTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
@@ -440,8 +439,8 @@ public final class StatsModule implements StormModule {
   }
 
   /**
-   * Gameplay telemetry: world changes, kicks and refused pickups and transfers as they happen; a
-   * health and ping sample every {@link #METRICS_INTERVAL}; protection refusals sent to storm-stats
+   * Gameplay telemetry: world changes and kicks as they happen; a health and ping sample every
+   * {@link #METRICS_INTERVAL}; the protection refusals other modules count, sent to storm-stats
    * once per {@link #DENIAL_WINDOW}; and, when {@link MetricsServer#BIND_ENV} is set, the
    * Prometheus endpoint that reads them all.
    */
@@ -461,10 +460,8 @@ public final class StatsModule implements StormModule {
                 context.services().require(TravelIntents.class),
                 context.logger()));
     var kicks = new KickCounter(metrics);
-    var refusals = new RefusalObserver(denials);
     server.getPluginManager().registerEvents(worldChanges, context.plugin());
     server.getPluginManager().registerEvents(kicks, context.plugin());
-    server.getPluginManager().registerEvents(refusals, context.plugin());
 
     var pings = new PingHistogram();
     var sampler = new MetricsSampler(server, healthSampler, context.time(), pings);
@@ -484,7 +481,6 @@ public final class StatsModule implements StormModule {
                   windows
                       .close(now, denials.totals(), eventId)
                       .ifPresent(event -> service.recordEvent(eventId, now, event));
-                  refusals.nextWindow();
                 });
     var endpoint =
         bootstrap
@@ -508,7 +504,6 @@ public final class StatsModule implements StormModule {
       denialTask.cancel();
       HandlerList.unregisterAll(worldChanges);
       HandlerList.unregisterAll(kicks);
-      HandlerList.unregisterAll(refusals);
     });
   }
 

@@ -32,6 +32,8 @@ When the main thread stalls, the endpoint keeps answering and the age climbs, wh
 The exporter has no dependency beyond the JDK.
 It writes the text format directly rather than shading a metrics client into the plugin jar.
 The endpoint is off unless the deployment sets its bind address, because sandboxes and tests run several servers on one host.
+Every game-health alert depends on that scrape, so one more alert fires when a ready server's `/metrics` target is down or missing.
+Like the others, it stays quiet while the server is starting or scaled to zero.
 
 ## Server lag and network lag look different
 
@@ -75,9 +77,15 @@ Storing each refusal would bury the signal and record where players stand.
 Instead, core keeps one counter keyed by action, reason and land kind ([`ProtectionDenials`](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/protection/ProtectionDenials.java)).
 Prometheus reads it live, and storm-stats receives the gain every five minutes.
 
-Towns counts at the one place it tells a player they were refused.
-Item pickups and hopper transfers are refused silently every tick, so the stats module counts each pickup or container pair once per window.
-Those observed refusals carry reason `cancelled` because the observer cannot see which rule fired.
+Each refusal is counted once, by the module whose rule made it, with that rule as its reason.
+Towns counts a refusal a player acts out once, such as a block they could not break, each time it happens.
+Item pickups and hopper transfers are different: the server retries them every tick.
+Towns therefore counts a refused pickup once per message cooldown for each player and block the item lies on.
+It counts a stopped item move once per five minutes for each pair of containers and reason.
+The reason names the rule, such as a claim's `private_pickup` flag, a claim `border`, or a lock's `no_placer`, `other_placer` or `other_owner`.
+Earlier builds also counted every cancelled pickup and transfer in the stats module, under reason `cancelled`.
+That counted each towns refusal twice and labelled other modules' item guards as protection.
+Storm-stats still accepts `cancelled` so those builds' batches and stored rows stay valid.
 
 ## Public aggregates, private rows
 

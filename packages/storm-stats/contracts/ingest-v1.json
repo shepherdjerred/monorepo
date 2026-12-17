@@ -100,6 +100,11 @@
     "victim_pvp_off",
     "others_pet",
     "locked",
+    "private_pickup",
+    "border",
+    "other_owner",
+    "no_placer",
+    "other_placer",
     "cancelled"
   ],
   "protectionLands": ["town", "camp", "region", "none", "unknown"],

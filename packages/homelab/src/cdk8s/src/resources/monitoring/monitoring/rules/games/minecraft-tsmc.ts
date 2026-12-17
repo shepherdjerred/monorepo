@@ -23,6 +23,19 @@ const SCOPE = 'namespace="minecraft-tsmc"';
  */
 const UNLESS_STOPPED = `unless on(namespace) (kube_statefulset_replicas{${SCOPE},statefulset="minecraft-tsmc"} == 0)`;
 
+/**
+ * The scrape of the plugin's `/metrics`: the ServiceMonitor targets only the
+ * main Service's `metrics` port, so this is the one game-health target.
+ */
+const TSMC_METRICS_TARGET = `up{${SCOPE},service="minecraft-tsmc"}`;
+/**
+ * A ready game pod. A pod still starting (Paper loads worlds before the plugin
+ * binds `/metrics`) or a stopped server has none, so a missing scrape then is
+ * expected.
+ */
+const TSMC_READY = `kube_statefulset_status_replicas_ready{${SCOPE},statefulset="minecraft-tsmc"} > 0`;
+
+const TSMC_METRICS_TARGET_DOWN_EXPR = `((${TSMC_METRICS_TARGET} == 0) or absent(${TSMC_METRICS_TARGET})) and on(namespace) (${TSMC_READY}) ${UNLESS_STOPPED}`;
 const TSMC_MSPT_HIGH_EXPR = `avg_over_time(thestorm_mspt_milliseconds{${SCOPE},stat="avg"}[10m]) > ${TSMC_MSPT_BUDGET_MILLISECONDS.toString()} ${UNLESS_STOPPED}`;
 const TSMC_TPS_LOW_EXPR = `thestorm_tps{${SCOPE},window="5m"} < ${TSMC_TPS_FLOOR.toString()} ${UNLESS_STOPPED}`;
 const TSMC_KEEPALIVE_SPIKE_EXPR = `sum by (namespace) (increase(thestorm_keepalive_timeouts_total{${SCOPE}}[15m])) >= ${TSMC_KEEPALIVE_TIMEOUT_SPIKE.toString()} ${UNLESS_STOPPED}`;
@@ -84,6 +97,19 @@ export function getMinecraftTsmcRuleGroups(): PrometheusRuleSpecGroups[] {
             description: escapePrometheusTemplate(
               "The Storm's last main-thread health sample is {{ $value | humanizeDuration }} old, so the server tick has stopped and players are frozen or disconnecting. Capture a thread dump of minecraft-tsmc-0 with spark or jstack before restarting it.",
             ),
+          },
+        },
+        {
+          alert: "TsmcMetricsTargetDown",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            TSMC_METRICS_TARGET_DOWN_EXPR,
+          ),
+          for: "5m",
+          labels: { severity: "warning" },
+          annotations: {
+            summary: "Prometheus cannot scrape The Storm's game-health metrics",
+            description:
+              'minecraft-tsmc-0 is ready but its /metrics scrape on port 9225 has failed or been missing for 5 minutes, so the other TSMC game-health alerts cannot fire. Check that THESTORM_METRICS_BIND is set, that the plugin logged "Prometheus metrics served on" at startup, and the minecraft-tsmc-metrics NetworkPolicy and ServiceMonitor targets in Prometheus.',
           },
         },
       ],

@@ -623,6 +623,7 @@ final class LockListener implements Listener {
       return;
     }
     event.setCancelled(true);
+    locks.counts().lockMoveRefused(site, refusal.orElseThrow());
     var reason = LockTrace.reason(refusal.orElseThrow());
     var line =
         LockTrace.move(

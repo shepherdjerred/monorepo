@@ -81,6 +81,12 @@ export const PROTECTION_REASONS = [
   "victim_pvp_off",
   "others_pet",
   "locked",
+  "private_pickup",
+  "border",
+  "other_owner",
+  "no_placer",
+  "other_placer",
+  /** Recorded only by builds before towns counted its own pickup and transfer refusals. */
   "cancelled",
 ] as const;
 export type ProtectionReason = (typeof PROTECTION_REASONS)[number];
