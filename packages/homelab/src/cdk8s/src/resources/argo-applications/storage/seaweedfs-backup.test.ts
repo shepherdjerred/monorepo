@@ -182,6 +182,7 @@ describe("SeaweedFS backup to Backblaze", () => {
     for (const bucket of [
       "artifacts-blobs",
       "delivery-artifacts",
+      "discord-archive",
       "glitter-discord-corpus",
       "homelab-tofu-state",
       "private-sjer-red",

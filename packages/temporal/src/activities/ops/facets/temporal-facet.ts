@@ -25,7 +25,7 @@ const ROLE_TO_TASK_QUEUE: Readonly<Record<string, string>> = {
   streambot: "streambot",
   promotion: "storm-promotion",
   agent: "agent-task",
-  "glitter-corpus": "glitter-corpus",
+  "discord-archive": "discord-archive",
   "glitter-context": "glitter-context",
 };
 

@@ -58,7 +58,7 @@ describe("Temporal feature-flag boundary", () => {
       "infra-worker",
       "repo-worker",
       "scout-worker",
-      "glitter-corpus-worker",
+      "discord-archive-worker",
       "glitter-context-worker",
       "agent-worker",
       // The credentialless central-workflows track resolves the flag itself
@@ -146,7 +146,7 @@ describe("Temporal feature-flag boundary", () => {
           "reports-worker",
           "infra-worker",
           "scout-worker",
-          "glitter-corpus-worker",
+          "discord-archive-worker",
           "glitter-context-worker",
           "agent-worker",
           "promotion-worker",

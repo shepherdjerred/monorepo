@@ -104,7 +104,7 @@ describe("Temporal repo worker Codex remediation sandbox", () => {
       "temporal-temporal-home-worker",
       "temporal-temporal-reports-worker",
       "temporal-temporal-gateway",
-      "temporal-temporal-glitter-corpus-worker",
+      "temporal-temporal-discord-archive-worker",
       "temporal-temporal-glitter-context-worker",
     ]) {
       const other = DeploymentSpecSchema.parse(

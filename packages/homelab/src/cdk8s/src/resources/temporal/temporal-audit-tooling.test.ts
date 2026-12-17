@@ -202,16 +202,30 @@ describe("temporal homelab audit tooling configuration", () => {
     expect(yaml).not.toContain("name: HOMELAB_AUDIT_ARCHIVE_BUCKET");
   });
 
-  it("wires Starlight and SeaweedFS for the Glitter corpus", async () => {
+  it("wires Starlight and SeaweedFS for the Discord archive", async () => {
     const yaml = await synthesizeApp();
 
     expect(yaml).toContain(
       "itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/cmp6si6n5syhr4smxew3qfcmfi",
     );
     expect(yaml).toContain("name: GLITTER_DISCORD_TOKEN");
-    expect(yaml).toContain("name: GLITTER_DISCORD_GUILD_ID");
-    expect(yaml).toContain('value: "208425771172102144"');
-    expect(yaml).toContain("name: GLITTER_CORPUS_S3_ENDPOINT");
+    // Guild IDs, slugs and denylists are committed profile configuration.
+    for (const retired of [
+      "GLITTER_DISCORD_GUILD_ID",
+      "GLITTER_DISCORD_GUILD_SLUG",
+      "GLITTER_DISCORD_DENYLIST_CHANNEL_IDS",
+      "GLITTER_CORPUS_S3_ENDPOINT",
+      "GLITTER_CORPUS_S3_ACCESS_KEY_ID",
+      "GLITTER_CORPUS_S3_SECRET_ACCESS_KEY",
+      "GLITTER_CORPUS_S3_REGION",
+    ]) {
+      expect(yaml).not.toContain(`name: ${retired}`);
+    }
+    expect(yaml).toContain("name: DISCORD_ARCHIVE_S3_ENDPOINT");
+    expect(yaml).toContain("name: DISCORD_ARCHIVE_S3_ACCESS_KEY_ID");
+    expect(yaml).toContain("name: DISCORD_ARCHIVE_S3_SECRET_ACCESS_KEY");
+    expect(yaml).toContain("name: DISCORD_ARCHIVE_S3_BUCKET");
+    expect(yaml).toContain("value: discord-archive");
     expect(yaml).toContain("name: GLITTER_CORPUS_S3_BUCKET");
     expect(yaml).toContain("value: glitter-discord-corpus");
     expect(yaml).not.toContain("name: GLITTER_CORPUS_R2_");
@@ -278,7 +292,7 @@ describe("temporal homelab audit tooling worker topology", () => {
     );
     const glitterCorpus = requireDeployment(
       deployments,
-      "temporal-temporal-glitter-corpus-worker",
+      "temporal-temporal-discord-archive-worker",
     );
     const glitterContext = requireDeployment(
       deployments,
@@ -300,7 +314,7 @@ describe("temporal homelab audit tooling worker topology", () => {
     expect(envValue(reports, "TEMPORAL_WORKER_ROLE")).toBe("reports");
     expect(envValue(agent, "TEMPORAL_WORKER_ROLE")).toBe("agent");
     expect(envValue(glitterCorpus, "TEMPORAL_WORKER_ROLE")).toBe(
-      "glitter-corpus",
+      "discord-archive",
     );
     expect(envValue(glitterContext, "TEMPORAL_WORKER_ROLE")).toBe(
       "glitter-context",
@@ -388,7 +402,7 @@ describe("Temporal domain worker isolation", () => {
     const deployments = parseDeployments(await synthesizeApp());
     const corpus = requireDeployment(
       deployments,
-      "temporal-temporal-glitter-corpus-worker",
+      "temporal-temporal-discord-archive-worker",
     );
     const context = requireDeployment(
       deployments,
@@ -405,14 +419,14 @@ describe("Temporal domain worker isolation", () => {
     });
     expect(corpus.spec.template.spec).toMatchObject({
       automountServiceAccountToken: false,
-      serviceAccountName: "temporal-glitter-corpus-worker",
+      serviceAccountName: "temporal-discord-archive-worker",
     });
     expect(context.spec.template.spec).toMatchObject({
       automountServiceAccountToken: false,
       serviceAccountName: "temporal-glitter-context-worker",
     });
     expect(corpus.spec.template.metadata.labels["component"]).toBe(
-      "glitter-corpus-worker",
+      "discord-archive-worker",
     );
     expect(context.spec.template.metadata.labels["component"]).toBe(
       "glitter-context-worker",
@@ -428,13 +442,21 @@ describe("Temporal domain worker isolation", () => {
 
     const corpusEnv = envNames(corpus);
     const contextEnv = envNames(context);
-    for (const required of [
-      "GLITTER_DISCORD_TOKEN",
+    expect(corpusEnv).toContain("GLITTER_DISCORD_TOKEN");
+    expect(contextEnv).not.toContain("GLITTER_DISCORD_TOKEN");
+    expect(corpusEnv).toContain("DISCORD_ARCHIVE_S3_BUCKET");
+    expect(corpusEnv).toContain("GLITTER_CORPUS_S3_BUCKET");
+    // The context worker reads the Glitter bucket only; it has no archive
+    // bucket and no Discord credential.
+    expect(contextEnv).toContain("GLITTER_CORPUS_S3_BUCKET");
+    expect(contextEnv).not.toContain("DISCORD_ARCHIVE_S3_BUCKET");
+    for (const retired of [
+      "GLITTER_DISCORD_GUILD_ID",
       "GLITTER_DISCORD_GUILD_SLUG",
       "GLITTER_DISCORD_DENYLIST_CHANNEL_IDS",
     ]) {
-      expect(corpusEnv).toContain(required);
-      expect(contextEnv).not.toContain(required);
+      expect(corpusEnv).not.toContain(retired);
+      expect(contextEnv).not.toContain(retired);
     }
     for (const required of [
       "OPENAI_API_KEY",

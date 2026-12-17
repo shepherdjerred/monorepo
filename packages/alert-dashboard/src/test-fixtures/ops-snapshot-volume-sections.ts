@@ -259,7 +259,7 @@ const PAUSED_SCHEDULES =
   `streambot-lol-playback vacuum-9am vacuum-12pm vacuum-5pm
   good-morning-weekday-preheat good-morning-weekday-wake good-morning-weekday-up
   good-morning-weekend-preheat good-morning-weekend-wake good-morning-weekend-up
-  kometa-daily glitter-corpus-daily glitter-context-refresh-weekly
+  kometa-daily discord-archive-daily-glitter-boys glitter-context-refresh-weekly
   dpp-pokeemerald-data-daily deps-summary-weekly fetcher-skill-capped`.split(
     /\s+/u,
   );

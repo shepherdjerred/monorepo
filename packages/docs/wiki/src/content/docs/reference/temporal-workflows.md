@@ -125,19 +125,28 @@ Schedule defaults: [Scout schedule definitions](https://github.com/shepherdjerre
 | report-AI edit             | one user edit                                    | LLM with durable guard | persisted report revision       |
 | queue canary               | operator before/after rollout                    | deterministic          | four queue-routing results      |
 
+## Discord archive
+
+One daily schedule per guild profile, `discord-archive-daily-<key>`. Every
+workflow takes `{ guild: <key> }`; operator actions run through
+`discord-archive:operate --guild=<key>`.
+
+| Workflow                  | Trigger                              | Brain         | Output               |
+| ------------------------- | ------------------------------------ | ------------- | -------------------- |
+| archive capture           | daily 04:15 (`glitter-boys`)         | deterministic | immutable S3 archive |
+| archive inventory         | operator (`discord-archive:operate`) | deterministic | channel-scope object |
+| archive backfill          | operator (`discord-archive:operate`) | deterministic | immutable S3 archive |
+| channel backfill (canary) | operator (`discord-archive:operate`) | deterministic | immutable S3 archive |
+| channel overlap           | child of daily capture               | deterministic | drift re-backfill    |
+
 ## Glitter
 
-| Workflow                  | Trigger                      | Brain             | Output               |
-| ------------------------- | ---------------------------- | ----------------- | -------------------- |
-| corpus capture            | daily 04:15                  | deterministic     | immutable S3 corpus  |
-| context-refresh           | Mon 11:00                    | LLM (cost-capped) | PR                   |
-| context cache audit       | operator (`glitter:operate`) | deterministic     | cache report         |
-| corpus inventory          | operator (`glitter:operate`) | deterministic     | channel-scope object |
-| corpus backfill           | operator (`glitter:operate`) | deterministic     | immutable S3 corpus  |
-| channel backfill (canary) | operator (`glitter:operate`) | deterministic     | immutable S3 corpus  |
-| channel overlap           | child of daily capture       | deterministic     | drift re-backfill    |
+| Workflow            | Trigger                      | Brain             | Output       |
+| ------------------- | ---------------------------- | ----------------- | ------------ |
+| context-refresh     | Mon 11:00                    | LLM (cost-capped) | PR           |
+| context cache audit | operator (`glitter:operate`) | deterministic     | cache report |
 
-Only corpus capture and context-refresh are scheduled.
+Only archive capture and context-refresh are scheduled.
 
 ## Homelab maintenance
 

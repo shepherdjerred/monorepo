@@ -67,7 +67,7 @@ Because requests run close to allocatable by design, the share of memory reserve
 The standing Minecraft server runs continuously with its full reservation instead of waking from zero.
 Alerts therefore watch actual available memory and stuck Pending pods rather than unreserved request percentage.
 
-Interactive games and Plex can reclaim reservations from the two background Glitter workers.
+Interactive games and Plex can reclaim reservations from the two background Discord archive and Glitter workers.
 They cannot preempt equal-priority normal services, including databases.
 The existing global service default remains non-preempting.
 The [priority classes](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/misc/priority-classes.ts) define that boundary.
@@ -176,7 +176,7 @@ plaintext nor the key crosses the Backblaze link. Server-side encryption with a
 customer key would not help: it sends the key over that same link.
 
 Object storage is SeaweedFS, which backs S3 buckets for Scout images, Glitter's
-corpus, LLM observability archives, and public PR artifacts.
+corpus, the shared Discord archive, LLM observability archives, and public PR artifacts.
 [`filer.backup`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/storage/seaweedfs-backup.ts)
 follows the filer's change stream and copies each object to Backblaze as it
 changes. It writes through an rclone `crypt` sidecar on loopback, so each copy

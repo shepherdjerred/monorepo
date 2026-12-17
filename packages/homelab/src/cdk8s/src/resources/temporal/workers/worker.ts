@@ -16,8 +16,8 @@ import { createTemporalWorkerCiWorkspaceReaperRbac } from "@shepherdjerred/homel
 import { createTemporalWorkerCiWorkspaceGoldenRbac } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ci-workspace-golden-rbac.ts";
 import {
   glitterContextEnv,
-  glitterCorpusEnv,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/glitter-corpus-env.ts";
+  discordArchiveEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/discord-archive-env.ts";
 import { createTemporalGlitterWorkers } from "./glitter-worker.ts";
 import { createTemporalIngressWorkers } from "./ingress-workers.ts";
 import { homelabAuditEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/homelab-audit-env.ts";
@@ -400,16 +400,16 @@ export function createTemporalWorkerDeployment(
     ...telemetryEnv(),
     ...bugsinkEnv(secret),
   };
-  const { corpusDeployment, contextDeployment } = createTemporalGlitterWorkers(
+  const { archiveDeployment, contextDeployment } = createTemporalGlitterWorkers(
     chart,
     {
-      corpusEnvVariables: {
+      archiveEnvVariables: {
         ...glitterCommonEnv,
-        TEMPORAL_WORKER_ROLE: EnvValue.fromValue("glitter-corpus"),
+        TEMPORAL_WORKER_ROLE: EnvValue.fromValue("discord-archive"),
         TELEMETRY_SERVICE_NAME: EnvValue.fromValue(
-          "temporal-glitter-corpus-worker",
+          "temporal-discord-archive-worker",
         ),
-        ...glitterCorpusEnv(secret, starlightBotSecret),
+        ...discordArchiveEnv(secret, starlightBotSecret),
       },
       contextEnvVariables: {
         ...glitterCommonEnv,
@@ -491,7 +491,7 @@ export function createTemporalWorkerDeployment(
     repoDeployment,
     scoutDeployment,
     billingDeployment,
-    glitterCorpusDeployment: corpusDeployment,
+    discordArchiveDeployment: archiveDeployment,
     glitterContextDeployment: contextDeployment,
   };
 }

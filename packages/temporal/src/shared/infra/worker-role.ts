@@ -10,7 +10,7 @@ export const WorkerRoleSchema = z.enum([
   "delivery-workflows",
   "glitter",
   "glitter-context",
-  "glitter-corpus",
+  "discord-archive",
   "home",
   "infra",
   "maintenance",

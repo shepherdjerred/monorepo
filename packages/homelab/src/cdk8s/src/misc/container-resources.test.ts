@@ -198,7 +198,7 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
     },
   ],
   [
-    "temporal-temporal-glitter-corpus-worker/temporal-glitter-corpus-worker",
+    "temporal-temporal-discord-archive-worker/temporal-discord-archive-worker",
     {
       requests: { cpu: "250m", memory: "352Mi" },
       limits: { cpu: "1", memory: "4096Mi" },
@@ -319,7 +319,7 @@ describe("Burst-memory sharing policy", () => {
     const expected = new Map([
       ["media-plex", BURST_SERVICE_PRIORITY],
       ["arcade", BURST_SERVICE_PRIORITY],
-      ["temporal-temporal-glitter-corpus-worker", BATCH_PRIORITY],
+      ["temporal-temporal-discord-archive-worker", BATCH_PRIORITY],
       ["temporal-temporal-glitter-context-worker", BATCH_PRIORITY],
     ]);
     for (const [name, priority] of expected) {

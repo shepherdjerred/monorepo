@@ -176,7 +176,7 @@ describe("Temporal internal service boundary", () => {
       "reports-worker",
       "repo-worker",
       "scout-worker",
-      "glitter-corpus-worker",
+      "discord-archive-worker",
       "glitter-context-worker",
       "infra-worker",
     ];
@@ -187,9 +187,11 @@ describe("Temporal internal service boundary", () => {
         synthesized,
         `temporal-temporal-${component}`,
       );
-      const endpointKey = component.startsWith("glitter-")
-        ? "GLITTER_CORPUS_S3_ENDPOINT"
-        : "S3_ENDPOINT";
+      const endpointKey =
+        component.startsWith("glitter-") ||
+        component.startsWith("discord-archive-")
+          ? "DISCORD_ARCHIVE_S3_ENDPOINT"
+          : "S3_ENDPOINT";
       expect(
         container.env.find((variable) => variable.name === endpointKey)?.value,
       ).toMatch(/:8333$/u);

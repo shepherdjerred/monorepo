@@ -6,19 +6,20 @@ import { z } from "zod/v4";
 import {
   CorpusObservationSchema,
   type CorpusObservation,
-} from "#shared/glitter/glitter-corpus.ts";
+} from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
   SeedImportManifestSchema,
   type SeedImportManifest,
-} from "#shared/glitter/glitter-corpus-seed.ts";
+} from "#shared/discord-archive/discord-archive-seed-manifest.ts";
 import {
   buildCurrentProjection,
   projectionChecksum,
   serializeProjection,
   sha256,
-} from "#shared/glitter/glitter-corpus-projection.ts";
-import { createCorpusStoreFromEnv } from "./glitter-corpus-store.ts";
-import { putImmutableObject } from "./glitter-corpus-storage.ts";
+} from "#shared/discord-archive/discord-archive-projection.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
+import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
+import { putImmutableObject } from "#activities/discord-archive/discord-archive-storage.ts";
 
 const EXPECTED_SEED_MESSAGES = 76_762;
 // Independent acceptance pins for the ONE trusted archive. The
@@ -340,6 +341,12 @@ export async function runSeedImporter(argv: readonly string[]): Promise<void> {
   ) {
     throw new Error("seed importer arguments unexpectedly missing");
   }
+  const profile = glitterGuildProfile();
+  if (guildId !== profile.guildId || guildSlug !== profile.key) {
+    throw new Error(
+      `the trusted seed belongs to ${profile.key} (${profile.guildId}); received ${guildSlug} (${guildId})`,
+    );
+  }
   const archiveBytes = new Uint8Array(
     await Bun.file(archivePath).arrayBuffer(),
   );
@@ -400,7 +407,7 @@ export async function runSeedImporter(argv: readonly string[]): Promise<void> {
         `refusing to upload untrusted seed: projection SHA-256 ${result.manifest.projectionSha256} does not match the pinned trusted projection ${TRUSTED_SEED_PROJECTION_SHA256}`,
       );
     }
-    const store = createCorpusStoreFromEnv();
+    const store = createArchiveStore(profile);
     const prefix = `seed/${result.manifest.archiveSha256}`;
     await putImmutableObject({
       store,

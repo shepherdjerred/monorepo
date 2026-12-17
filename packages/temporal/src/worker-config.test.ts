@@ -62,7 +62,7 @@ describe("Temporal worker role contracts", () => {
       ],
       runsGateway: false,
       runsEventBridge: false,
-      restoresGlitterCorpusMetrics: false,
+      restoresDiscordArchiveMetrics: false,
     });
     expect(
       getWorkerRoleContract("workflows").workers.map(
@@ -176,7 +176,7 @@ describe("Temporal worker role contracts", () => {
       getWorkerRoleContract("glitter").workers.map(
         (definition) => definition.taskQueue,
       ),
-    ).toEqual([TASK_QUEUES.GLITTER_CORPUS, TASK_QUEUES.GLITTER_CONTEXT]);
+    ).toEqual([TASK_QUEUES.DISCORD_ARCHIVE, TASK_QUEUES.GLITTER_CONTEXT]);
   });
 
   it("keeps embedded Scout Workflow queues out of central workers", () => {
@@ -217,7 +217,7 @@ describe("Temporal worker role contracts", () => {
     expect(contract.runsGateway).toBe(true);
     expect(contract.validatesScheduleEnvironmentLocally).toBe(true);
     expect(contract.runsEventBridge).toBe(true);
-    expect(contract.restoresGlitterCorpusMetrics).toBe(true);
+    expect(contract.restoresDiscordArchiveMetrics).toBe(true);
   });
 
   it("applies the planned activity concurrency by domain", () => {
@@ -239,7 +239,7 @@ describe("Temporal worker role contracts", () => {
       "agent",
       "billing",
       "glitter-context",
-      "glitter-corpus",
+      "discord-archive",
       "infra",
       "maintenance",
       "repo",
@@ -265,7 +265,7 @@ describe("Renovate proposal activity isolation", () => {
       ],
       runsGateway: false,
       runsEventBridge: false,
-      restoresGlitterCorpusMetrics: false,
+      restoresDiscordArchiveMetrics: false,
     });
     expect(activityNamesFor(role)).toEqual(["proposeRenovateBundle"]);
     const owners = QUEUE_WORKER_DEFINITIONS.filter(

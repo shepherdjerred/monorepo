@@ -138,13 +138,16 @@ keeps the warning escalating.
 exemption manifest fails to fetch, after a run without it deleted 60% of the
 showcase's source images.
 
-## Glitter
+## Discord archive and Glitter
 
 The most guardrailed workflows in the fleet, on dedicated queues so Discord rate
-limits and long LLM runs cannot starve other work. Both schedules were **created
-paused** and required explicit approval before their first real run.
+limits and long LLM runs cannot starve other work. The archive is generic: each
+guild is a committed profile, and each profile gets its own daily schedule,
+metrics label and rate-limit lease. Glitter is the first profile and also owns
+the context refresh. New schedules are **created paused** and require explicit
+approval before their first real run.
 
-Corpus capture is content-addressed and immutable — every page written once
+Archive capture is content-addressed and immutable — every page written once
 under its sha256, so retries re-read rather than corrupt.
 
 The context refresh is the fleet's most budget-conscious job: a hard

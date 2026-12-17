@@ -57,7 +57,8 @@ import type {
   StyleChunkSummary,
   StyleSynthesis,
 } from "#activities/glitter/context/refresh/style/glitter-context-refresh-style-schemas.ts";
-import { createCorpusStoreFromEnv } from "#activities/glitter/corpus/glitter-corpus-store.ts";
+import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
 import {
   GlitterContextAuditInputSchema,
   GlitterContextAuditResultSchema,
@@ -406,7 +407,7 @@ export const glitterContextAuditActivities = {
         generationState,
         existingCards,
         artifactReader: createCorpusGenerationArtifactReader(
-          createCorpusStoreFromEnv(),
+          createArchiveStore(glitterGuildProfile()),
         ),
         now,
       });

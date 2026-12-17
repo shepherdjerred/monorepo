@@ -1,0 +1,24 @@
+import type { GuildProfile } from "#shared/discord-archive/guild-profile-registry.ts";
+
+/** Endpoint and credentials shared by every guild's archive storage. */
+export const DISCORD_ARCHIVE_SHARED_STORAGE_ENV = [
+  "DISCORD_ARCHIVE_S3_ENDPOINT",
+  "DISCORD_ARCHIVE_S3_ACCESS_KEY_ID",
+  "DISCORD_ARCHIVE_S3_SECRET_ACCESS_KEY",
+] as const;
+
+/**
+ * Environment a guild's daily capture needs: the guild's token and bucket,
+ * the shared storage credentials, and the shared `discord-archive` bucket
+ * that holds the cross-guild rate-limit lease.
+ */
+export function discordArchiveRequiredEnvironment(
+  profile: GuildProfile,
+): string[] {
+  return [
+    profile.tokenEnv,
+    profile.bucketEnv,
+    ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,
+    "DISCORD_ARCHIVE_S3_BUCKET",
+  ];
+}

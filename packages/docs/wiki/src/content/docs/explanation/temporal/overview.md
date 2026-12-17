@@ -27,7 +27,7 @@ flowchart LR
   T --> P[Repo worker]
   T --> C[Scout worker]
   T --> A[Agent worker]
-  T --> D[Glitter corpus worker]
+  T --> D[Discord archive worker]
   T --> X[Glitter context worker]
   T --> M[Maintenance worker]
 ```
@@ -105,7 +105,7 @@ HTTP surfaces but does not poll a task queue or receive a Kubernetes token. A
 second credentialless process runs all deterministic central Workflow code.
 Every new central start, schedule, and child goes to `monorepo-workflows`. Nine
 Activity-only roles own `home`, `reports`, `infra`,
-`repo-automation`, `scout`, `agent-task`, `glitter-corpus`, `glitter-context`,
+`repo-automation`, `scout`, `agent-task`, `discord-archive`, `glitter-context`,
 and `maintenance`.
 
 Temporal executions cannot move to another Workflow task queue after they
@@ -116,11 +116,11 @@ Workflow bundles before routing changes.
 The split is about authorization and failure isolation, not capacity. Queues
 isolate concurrency; **processes** isolate runtime failures, credentials, and
 Kubernetes identities. Home and reports can each run four activities. Infra,
-repo, Scout, agent, both Glitter domains, and maintenance remain serial.
+repo, Scout, agent, the Discord archive and Glitter context domains, and maintenance remain serial.
 
 Infra receives the broad audit and pod-exec roles. Agent receives read-only audit
 access but cannot exec into pods. Gateway,
-the Workflow worker, home, reports, repo, Scout, and both Glitter workers
+the Workflow worker, home, reports, repo, Scout, and the Discord archive and Glitter context workers
 disable service-account token mounting. Each Deployment receives an allowlisted
 environment. Network policies, Services, and ServiceMonitors select the unique
 `component` label rather than the shared image label. Each process serves

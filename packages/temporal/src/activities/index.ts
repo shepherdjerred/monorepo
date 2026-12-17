@@ -27,7 +27,7 @@ import { pokeemeraldDataRefreshActivities } from "./dpp-pokeemerald-data-refresh
 import { scoutShowcaseRefreshActivities } from "./scout/scout-showcase-refresh.ts";
 import { scheduleRehearsalActivities } from "./scout/schedule-rehearsal.ts";
 import { scoutQueueWindowsActivities } from "./scout/scout-queue-windows.ts";
-import { glitterCorpusActivities } from "./glitter/corpus/glitter-corpus.ts";
+import { discordArchiveActivities } from "./discord-archive/discord-archive.ts";
 import { glitterContextRefreshActivities } from "./glitter/context/refresh/glitter-context-refresh.ts";
 import { glitterContextAuditActivities } from "./glitter/context/audit/glitter-context-audit.ts";
 import { weatherActivities } from "./weather.ts";
@@ -190,8 +190,8 @@ export const agentActivities = {
   ...agentChatActivities,
 };
 
-export const glitterCorpusWorkerActivities = {
-  ...glitterCorpusActivities,
+export const discordArchiveWorkerActivities = {
+  ...discordArchiveActivities,
 };
 
 export const glitterContextWorkerActivities = {

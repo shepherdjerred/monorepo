@@ -30,7 +30,7 @@ test("Temporal workers receive only their staged workload credentials", () => {
     "renovate-proposal": ["RENOVATE_PROPOSAL"],
     agent: ["AGENT_TASK"],
     "glitter-context": ["GLITTER_CONTEXT"],
-    "glitter-corpus": [],
+    "discord-archive": [],
     billing: [],
   };
   for (const [role, workloads] of Object.entries(assignments)) {

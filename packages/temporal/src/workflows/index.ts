@@ -122,11 +122,7 @@ import { checkPrMergeConflictsWorkflow as _checkPrMergeConflictsWorkflow } from 
 import { pollWorkflowFailuresWorkflow as _pollWorkflowFailuresWorkflow } from "./workflow-failure-watch.ts";
 import type { PollWorkflowFailuresResult } from "#activities/maintenance/workflow-failure/workflow-failure-watch.ts";
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
-import * as glitterCorpus from "./glitter/glitter-corpus.ts";
-import type {
-  ChannelStateResult,
-  InventoryResult,
-} from "#shared/glitter/glitter-corpus-activity-types.ts";
+import * as discordArchive from "./discord-archive/discord-archive.ts";
 import { runGlitterContextRefresh as _runGlitterContextRefresh } from "./glitter/glitter-context-refresh.ts";
 import type {
   GlitterContextRefreshInput,
@@ -350,9 +346,13 @@ export async function pollWorkflowFailuresWorkflow(): Promise<PollWorkflowFailur
   return _pollWorkflowFailuresWorkflow();
 }
 
-export async function runGlitterCorpusInventory(): Promise<InventoryResult> {
-  return glitterCorpus.runGlitterCorpusInventory();
-}
+export const {
+  runDiscordArchiveInventory,
+  runDiscordArchiveBackfill,
+  runDiscordArchiveChannelBackfill,
+  runDiscordArchiveChannelOverlap,
+  runDiscordArchiveDaily,
+} = { ...discordArchive };
 
 export async function runGlitterContextRefresh(
   input: GlitterContextRefreshInput = {},
@@ -365,25 +365,6 @@ export async function runGlitterContextAudit(
 ): Promise<GlitterContextAuditResult> {
   return _runGlitterContextAudit(input);
 }
-
-export async function runGlitterCorpusBackfill(
-  input: glitterCorpus.GlitterCorpusBackfillInput,
-): Promise<glitterCorpus.GlitterCorpusSnapshotResult> {
-  return glitterCorpus.runGlitterCorpusBackfill(input);
-}
-
-export async function runGlitterCorpusChannelBackfill(
-  input: glitterCorpus.GlitterCorpusChannelBackfillInput,
-): Promise<ChannelStateResult> {
-  return glitterCorpus.runGlitterCorpusChannelBackfill(input);
-}
-export async function runGlitterCorpusChannelOverlap(
-  input: glitterCorpus.GlitterCorpusChannelOverlapInput,
-): Promise<ChannelStateResult> {
-  return glitterCorpus.runGlitterCorpusChannelOverlap(input);
-}
-export const runGlitterCorpusDaily = () =>
-  glitterCorpus.runGlitterCorpusDaily();
 
 export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();

@@ -289,11 +289,19 @@ export class SeaweedfsStack extends HomelabStack {
       { protected: true },
     );
 
-    // Private, loss-intolerant raw Discord corpus. Immutable response pages,
-    // manifests, and projections are mirrored to R2 before a snapshot pointer
-    // is advanced. No expiry: Discord history and captured deletions are not
-    // reliably reconstructible.
+    // Private, loss-intolerant raw Discord corpus for Glitter Boys. Immutable
+    // response pages, manifests, and projections are written and re-read
+    // (checksum-verified) before a snapshot pointer is advanced, and the bucket
+    // is replicated to Backblaze B2 by filer.backup like every bucket not
+    // listed as excluded. No expiry: Discord history and captured deletions
+    // are not reliably reconstructible.
     this.consumed({ env: "GLITTER_CORPUS_S3_BUCKET" }, { protected: true });
+
+    // Private, loss-intolerant Discord Archive storage for every guild whose
+    // profile does not name its own bucket, plus the per-application REST
+    // rate-limit leases under `coordination/`. Same write, verify and B2
+    // replication guarantees as the Glitter corpus bucket. No expiry.
+    this.consumed({ env: "DISCORD_ARCHIVE_S3_BUCKET" }, { protected: true });
 
     // Private. Archived Red Warfare match recordings (pseudonymous, for
     // review and bot training). The Temporal archive confirms each copy here

@@ -96,7 +96,7 @@ const FLAGS_CONSUMER_COMPONENTS = [
   "reports-worker",
   "infra-worker",
   "scout-worker",
-  "glitter-corpus-worker",
+  "discord-archive-worker",
   "glitter-context-worker",
   "agent-worker",
   "promotion-worker",
@@ -134,9 +134,9 @@ function createTemporalWorkersSeaweedfsEgressPolicy(chart: Chart): void {
               "reports-worker",
               "repo-worker",
               "scout-worker",
-              "glitter-corpus-worker",
-              // Reads the corpus the corpus worker writes
-              // (`GLITTER_CORPUS_S3_ENDPOINT`).
+              "discord-archive-worker",
+              // Reads the Glitter corpus the archive worker writes
+              // (`DISCORD_ARCHIVE_S3_ENDPOINT`).
               "glitter-context-worker",
               // The Red Warfare recording archive on the mining-reset queue.
               "infra-worker",
@@ -201,7 +201,7 @@ export function createTemporalWorkerNetworkPolicies(
     "infra-worker",
     "repo-worker",
     "scout-worker",
-    "glitter-corpus-worker",
+    "discord-archive-worker",
     "glitter-context-worker",
     "billing-worker",
   ]) {

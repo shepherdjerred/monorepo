@@ -17,6 +17,7 @@ export const wikiRedirects = {
   "/explanation/homelab/scout-evals-trust-boundary/":
     "/explanation/homelab/overview/",
   "/explanation/homelab/tracker-tracker/": "/explanation/homelab/overview/",
+  "/how-to/operate-glitter-corpus/": "/how-to/operate-discord-archive/",
   "/how-to/operate-scout-evals/": "/explanation/homelab/overview/",
   "/how-this-wiki-works": "/explanation/how-this-wiki-works/",
   "/pr-fleet-controller": "/explanation/pr-fleet-authority-boundary/",

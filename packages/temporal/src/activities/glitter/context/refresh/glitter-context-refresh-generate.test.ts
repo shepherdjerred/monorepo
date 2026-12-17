@@ -3,7 +3,7 @@ import {
   PersonSchema,
   StyleCardSchema,
 } from "@shepherdjerred/glitter-context/schema";
-import { CurrentMessageSchema } from "#shared/glitter/glitter-corpus.ts";
+import { CurrentMessageSchema } from "#shared/discord-archive/discord-archive-schemas.ts";
 import { GlitterEvidenceError } from "./glitter-context-refresh-evidence-error.ts";
 import { finalizeStyleSynthesis } from "./style/glitter-context-refresh-style-finalize.ts";
 import {

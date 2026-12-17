@@ -20,7 +20,7 @@ import {
   RELATIONSHIP_MAX_OUTPUT_TOKENS,
   RELATIONSHIP_MODEL,
 } from "./glitter-context-refresh-requests.ts";
-import { CurrentMessageSchema } from "#shared/glitter/glitter-corpus.ts";
+import { CurrentMessageSchema } from "#shared/discord-archive/discord-archive-schemas.ts";
 
 describe("Glitter generation budget", () => {
   test("reserves every semantic attempt a single generation may bill", () => {

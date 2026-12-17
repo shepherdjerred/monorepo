@@ -1,6 +1,8 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { GLITTER_CORPUS_STORAGE_ENV } from "./glitter-schedule-environment.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
+import { DISCORD_ARCHIVE_SCHEDULES } from "./discord-archive/discord-archive-schedule-definitions.ts";
+import { DISCORD_ARCHIVE_SHARED_STORAGE_ENV } from "./discord-archive/discord-archive-schedule-environment.ts";
 import { EARLY_SCHEDULES } from "./schedule-definitions-early.ts";
 import {
   SCOUT_CHAMPION_META_REFRESH_CONFIG,
@@ -88,6 +90,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   },
   ...EARLY_SCHEDULES,
   ...SCOUT_SCHEDULES,
+  ...DISCORD_ARCHIVE_SCHEDULES,
   ...MINECRAFT_SCHEDULES,
   ...STORM_FORUM_SCHEDULES,
   ...AGENT_CHAT_SCHEDULES,
@@ -380,31 +383,6 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     memo: "Daily GC of Scout images: delete .png/.svg older than 30d under games/ & prematch/ in scout-prod + scout-beta (SeaweedFS), keeping JSON.",
   },
   {
-    id: "glitter-corpus-daily",
-    workflowType: "runGlitterCorpusDaily",
-    args: [],
-    // 04:15 PT — after the maintenance window starts and before the other
-    // data-refresh jobs. The dedicated queue enforces one Discord request at
-    // a time regardless of other Temporal activity traffic.
-    timing: {
-      kind: "cron",
-      expression: "15 4 * * *",
-      timezone: "America/Los_Angeles",
-    },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "6 hours",
-    memo: "Daily Discord REST capture with seven-day overlap and a full historical refresh after six overlaps",
-    initialPauseNote: "Awaiting operator approval of first complete snapshot",
-    requiredEnvironment: [
-      "GLITTER_DISCORD_TOKEN",
-      "GLITTER_DISCORD_GUILD_ID",
-      "GLITTER_DISCORD_GUILD_SLUG",
-      ...GLITTER_CORPUS_STORAGE_ENV,
-    ],
-    requiredPresentEnvironment: ["GLITTER_DISCORD_DENYLIST_CHANNEL_IDS"],
-  },
-  {
     id: "glitter-context-refresh-weekly",
     workflowType: "runGlitterContextRefresh",
     args: [{ maxEstimatedCostUsd: 10 }],
@@ -424,8 +402,8 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     initialPauseNote:
       "Awaiting credentialed dry-run against the first approved complete snapshot",
     requiredEnvironment: [
-      "GLITTER_DISCORD_GUILD_ID",
-      ...GLITTER_CORPUS_STORAGE_ENV,
+      glitterGuildProfile().bucketEnv,
+      ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,
       "OPENAI_API_KEY",
       "GITHUB_APP_ID",
       "GITHUB_APP_INSTALLATION_ID",

@@ -1,5 +1,5 @@
 import type { StyleCard } from "@shepherdjerred/glitter-context/schema";
-import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
+import type { CurrentMessage } from "#shared/discord-archive/discord-archive-schemas.ts";
 import type { StyleRefreshCandidate } from "#activities/glitter/context/refresh/glitter-context-refresh-selection.ts";
 import type { SummarizedChunk } from "#activities/glitter/context/refresh/style/glitter-context-refresh-style-generation-cost.ts";
 import { priorFieldValues } from "#activities/glitter/context/refresh/style/glitter-context-refresh-style-finalize.ts";

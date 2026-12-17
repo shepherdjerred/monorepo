@@ -88,9 +88,9 @@ describe("IncidentsSignalDeliveryFailing", () => {
 
 describe("TemporalScheduledCurrentFailure", () => {
   const schedule =
-    'temporal_namespace="prod",schedule_id="glitter-corpus-daily",workflow_type="runGlitterCorpusDaily"';
+    'temporal_namespace="prod",schedule_id="discord-archive-daily-glitter-boys",workflow_type="runDiscordArchiveDaily"';
   const outputLabels =
-    'exported_namespace="prod",schedule_id="glitter-corpus-daily",temporal_namespace="prod"';
+    'exported_namespace="prod",schedule_id="discord-archive-daily-glitter-boys",temporal_namespace="prod"';
 
   // Evaluated at 40m, so time() is 2400 and a fresh observation is newer
   // than 600 (time() - 1800).

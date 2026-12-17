@@ -131,7 +131,7 @@ describe("Scout competition Temporal boundary", () => {
       "temporal-temporal-gateway",
       "temporal-temporal-home-worker",
       "temporal-temporal-reports-worker",
-      "temporal-temporal-glitter-corpus-worker",
+      "temporal-temporal-discord-archive-worker",
       "temporal-temporal-glitter-context-worker",
       "temporal-temporal-infra-worker",
       "temporal-temporal-repo-worker",

@@ -474,12 +474,12 @@ describe("Temporal domain poller scoping", () => {
           rule.labels?.["task_queue"] === "maintenance",
       )?.expr.value;
     const glitterRule = groups
-      .find((group) => group.name === "glitter-discord-corpus")
+      .find((group) => group.name === "discord-archive")
       ?.rules?.find(
-        (rule) => rule.alert === "GlitterCorpusInventoryScopeChanged",
+        (rule) => rule.alert === "DiscordArchiveInventoryScopeChanged",
       );
     expect(glitterRule?.expr.value).toBe(
-      'sum(glitter_corpus_inventory_scope_changes{change=~"removed|scope-decision-changed"}) > 0',
+      'sum by (guild) (discord_archive_inventory_scope_changes{change=~"removed|scope-decision-changed"}) > 0',
     );
     expect(glitterRule?.annotations?.["description"]).toContain(
       "removed or newly excluded channels or threads",
@@ -502,7 +502,8 @@ describe("Temporal domain poller scoping", () => {
               values: "1x10",
             },
             {
-              series: 'glitter_corpus_inventory_scope_changes{change="added"}',
+              series:
+                'discord_archive_inventory_scope_changes{guild="glitter-boys",change="added"}',
               values: "4x10",
             },
             {
@@ -545,7 +546,7 @@ describe("Temporal domain poller scoping", () => {
             },
             {
               series:
-                'glitter_corpus_inventory_scope_changes{change="removed"}',
+                'discord_archive_inventory_scope_changes{guild="glitter-boys",change="removed"}',
               values: "1x10",
             },
           ],
@@ -558,12 +559,42 @@ describe("Temporal domain poller scoping", () => {
             {
               expr: glitterRule?.expr.value,
               eval_time: "9m",
-              exp_samples: [{ labels: "{}", value: 1 }],
+              exp_samples: [{ labels: '{guild="glitter-boys"}', value: 1 }],
             },
           ],
         },
       ],
     });
+  });
+});
+
+const archiveRules = () =>
+  getTemporalRuleGroups().find((group) => group.name === "discord-archive")
+    ?.rules ?? [];
+
+describe("Discord archive alerts are per guild", () => {
+  test("every archive alert aggregates by guild and none still uses the Glitter corpus names", () => {
+    const rules = archiveRules();
+    expect(rules.map((rule) => rule.alert)).toEqual([
+      "DiscordArchiveStorageIntegrityFailure",
+      "DiscordArchiveDiscordAuthorizationFailed",
+      "DiscordArchiveRateLimitPressure",
+      "DiscordArchiveSnapshotStale",
+      "DiscordArchiveInventoryScopeChanged",
+    ]);
+    for (const rule of rules) {
+      expect(rule.expr.value).toContain("by (guild)");
+      expect(rule.expr.value).not.toContain("glitter_corpus");
+    }
+  });
+
+  test("staleness is evaluated per guild instead of across the maximum", () => {
+    const stale = archiveRules().find(
+      (rule) => rule.alert === "DiscordArchiveSnapshotStale",
+    );
+    expect(stale?.expr.value).toBe(
+      "(time() - max by (guild) (discord_archive_last_snapshot_timestamp_seconds) > 108000) or (max by (guild) (discord_archive_snapshot_metrics_configured) == 1 unless on (guild) discord_archive_last_snapshot_timestamp_seconds)",
+    );
   });
 });
 

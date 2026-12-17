@@ -8,7 +8,7 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "infra-worker",
   "repo-worker",
   "scout-worker",
-  "glitter-corpus-worker",
+  "discord-archive-worker",
   "glitter-context-worker",
   "billing-worker",
   "central-workflows-candidate",
