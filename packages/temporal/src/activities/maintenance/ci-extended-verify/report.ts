@@ -65,19 +65,26 @@ export async function reportNightToTracker(
   if (report.verdict === "green") {
     if (open.length === 0)
       return { action: "none", detail: "no open streak issue" };
+    const closed: string[] = [];
     for (const issue of open) {
       const nights = await nightsOn(tracker, issue);
+      // A retry for an older green run must not end a streak that a later
+      // night recorded on this issue is still extending.
+      if ([...nights.keys()].some((recorded) => recorded > pipeline)) continue;
       if (!nights.has(pipeline))
         await tracker.comment(
           issue.identifier,
           streakClosingBody(report, nights),
         );
       await tracker.complete(issue.identifier);
+      closed.push(issue.identifier);
     }
-    return {
-      action: "closed",
-      issue: open.map((issue) => issue.identifier).join(", "),
-    };
+    return closed.length === 0
+      ? {
+          action: "none",
+          detail: `a later night is recorded on ${open.map((issue) => issue.identifier).join(", ")}; pipeline ${pipeline.toString()} does not end that streak`,
+        }
+      : { action: "closed", issue: closed.join(", ") };
   }
   const [issue, ...others] = open;
   if (issue === undefined)

@@ -212,6 +212,24 @@ describe("one issue per red streak", () => {
   });
 });
 
+test("a green report for an older night does not close a streak a later night extended", async () => {
+  const fake = fakeStreakTracker();
+  await reportNightToTracker(fake.tracker, red());
+  await reportNightToTracker(fake.tracker, red(nextNight(26_900)));
+  const olderGreen: ExtendedVerifyNightReport = {
+    verdict: "green",
+    deadline: null,
+    evidence: nextNight(26_800, "success"),
+  };
+  expect(await reportNightToTracker(fake.tracker, olderGreen)).toEqual({
+    action: "none",
+    detail:
+      "a later night is recorded on AI-5001; pipeline 26800 does not end that streak",
+  });
+  expect(fake.issues[0]).toMatchObject({ open: true });
+  expect(fake.issues[0]?.comments).toHaveLength(1);
+});
+
 const trackerError = (message: string, code: string, status: number) =>
   Response.json(
     { error: { message, code: -32_003, data: { code, httpStatus: status } } },
