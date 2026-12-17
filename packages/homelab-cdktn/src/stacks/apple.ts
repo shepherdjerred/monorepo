@@ -1,21 +1,22 @@
 import type { Construct } from "constructs";
 import { TerraformOutput, TerraformVariable } from "cdktn";
 import { APPLE_APPS, type AppleAppsRegistry } from "homelab/src/apple-apps.ts";
-import { AppMetadata } from "#generated/providers/apple/app-metadata/index.ts";
-import { BetaAppLocalization } from "#generated/providers/apple/beta-app-localization/index.ts";
-import { BetaGroup } from "#generated/providers/apple/beta-group/index.ts";
 import { BundleIdCapability } from "#generated/providers/apple/bundle-id-capability/index.ts";
 import { BundleId } from "#generated/providers/apple/bundle-id/index.ts";
 import { DataAppleCertificates } from "#generated/providers/apple/data-apple-certificates/index.ts";
 import { DataAppleDevices } from "#generated/providers/apple/data-apple-devices/index.ts";
 import { DataAppleProfiles } from "#generated/providers/apple/data-apple-profiles/index.ts";
 import { AppleProvider } from "#generated/providers/apple/provider/index.ts";
+import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { adopt, protect } from "#src/state-migrations.ts";
+import {
+  addOfficialAppResources,
+  addOfficialTeamResources,
+} from "#src/stacks/apple-official-helpers.ts";
 
 type BundleEntry = AppleAppsRegistry["bundleIds"][number];
-type AppEntry = AppleAppsRegistry["apps"][number];
 
 /**
  * Unattended official App Store Connect API (.p8 key, zero 2FA) resources for
@@ -30,6 +31,9 @@ export class AppleStack extends HomelabStack {
         apple: pinnedProviderVersion(
           "registry.opentofu.org/shepherdjerred/apple",
         ),
+        onepassword: pinnedProviderVersion(
+          "registry.opentofu.org/1password/onepassword",
+        ),
       },
     });
 
@@ -40,17 +44,24 @@ export class AppleStack extends HomelabStack {
         "tofu_state_encryption_passphrase must be at least 16 characters.",
     });
 
-    this.configureProvider();
+    this.configureProviders();
+
+    const bundleIds = new Map<string, BundleId>();
     for (const bundle of APPLE_APPS.bundleIds) {
-      this.addBundleId(bundle);
+      bundleIds.set(bundle.key, this.addBundleId(bundle));
     }
+
+    addOfficialTeamResources(this, APPLE_APPS, bundleIds);
+
+    const secretVars = new Map<string, TerraformVariable>();
     for (const app of APPLE_APPS.apps) {
-      this.addApp(app);
+      addOfficialAppResources(this, app, secretVars);
     }
+
     this.addSigningInventoryAndChecks();
   }
 
-  private configureProvider(): void {
+  private configureProviders(): void {
     const issuerId = new TerraformVariable(this, "asc_issuer_id", {
       description:
         "App Store Connect API Key Issuer ID. Set via TF_VAR_asc_issuer_id.",
@@ -74,9 +85,12 @@ export class AppleStack extends HomelabStack {
       keyId: keyId.stringValue,
       privateKey: privateKey.stringValue,
     });
+
+    // Supplied via OP_SERVICE_ACCOUNT_TOKEN when minting certificates into 1Password.
+    new OnepasswordProvider(this, "onepassword");
   }
 
-  private addBundleId(bundle: BundleEntry): void {
+  private addBundleId(bundle: BundleEntry): BundleId {
     const resource = new BundleId(this, bundle.key, {
       identifier: bundle.identifier,
       name: bundle.name,
@@ -104,57 +118,7 @@ export class AppleStack extends HomelabStack {
         capResource.importFrom(capability.importId);
       }
     }
-  }
-
-  private addApp(app: AppEntry): void {
-    const metadata = new AppMetadata(this, `${app.key}_metadata`, {
-      appId: app.appId,
-      locale: app.primaryLocale,
-      primaryLocale: app.primaryLocale,
-    });
-    adopt(metadata, `${app.appId}/${app.primaryLocale}`);
-
-    for (const group of app.betaGroups) {
-      const betaGroup = new BetaGroup(this, `${app.key}_${group.key}`, {
-        appId: app.appId,
-        name: group.name,
-        isInternalGroup: group.isInternalGroup,
-        hasAccessToAllBuilds: group.hasAccessToAllBuilds,
-        publicLinkEnabled: group.publicLinkEnabled,
-        publicLinkLimitEnabled: group.publicLinkLimitEnabled,
-        publicLinkLimit: group.publicLinkLimit,
-        feedbackEnabled: group.feedbackEnabled,
-      });
-      if (group.importId !== undefined) {
-        adopt(betaGroup, group.importId);
-      }
-    }
-
-    for (const loc of app.betaAppLocalizations) {
-      const localization = new BetaAppLocalization(
-        this,
-        `${app.key}_beta_loc_${loc.key}`,
-        {
-          appId: app.appId,
-          locale: loc.locale,
-          ...(loc.description === undefined
-            ? {}
-            : { description: loc.description }),
-          ...(loc.feedbackEmail === undefined
-            ? {}
-            : { feedbackEmail: loc.feedbackEmail }),
-          ...(loc.marketingUrl === undefined
-            ? {}
-            : { marketingUrl: loc.marketingUrl }),
-          ...(loc.privacyPolicyUrl === undefined
-            ? {}
-            : { privacyPolicyUrl: loc.privacyPolicyUrl }),
-        },
-      );
-      if (loc.importId !== undefined) {
-        localization.importFrom(loc.importId);
-      }
-    }
+    return resource;
   }
 
   private addSigningInventoryAndChecks(): void {
@@ -190,6 +154,14 @@ export class AppleStack extends HomelabStack {
             '${length([for p in data.apple_profiles.profiles.profiles : p if p.profile_state != "ACTIVE"]) == 0}',
           error_message:
             "One or more Apple provisioning profiles are INVALID or expired. Regenerate affected profiles before the next signed build.",
+        },
+      },
+      no_legacy_g1_developer_id_certificates: {
+        assert: {
+          condition:
+            '${length([for c in data.apple_certificates.certificates.certificates : c if c.certificate_type == "DEVELOPER_ID_APPLICATION"]) == 0}',
+          error_message:
+            "One or more Apple signing certificates use the legacy G1 DEVELOPER_ID_APPLICATION Sub-CA (expiring Feb 1, 2027). Replace them with DEVELOPER_ID_APPLICATION_G2 certificates.",
         },
       },
     });

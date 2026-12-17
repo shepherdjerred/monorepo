@@ -33,7 +33,8 @@
         "cloudkit_management_token": "${var.cloudkit_management_token}",
         "team_id": "63ZAG7X889"
       }
-    ]
+    ],
+    "onepassword": [{}]
   },
   "resource": {
     "apple_app_group": {
@@ -108,7 +109,8 @@
       "state": { "enforced": true, "method": "method.aes_gcm.encrypted" }
     },
     "required_providers": {
-      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" }
+      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" },
+      "onepassword": { "source": "1password/onepassword", "version": "3.4.1" }
     },
     "required_version": ">= 1.11.0"
   },

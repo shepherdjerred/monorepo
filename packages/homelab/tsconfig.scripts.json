@@ -18,6 +18,7 @@
     "scripts/minecraft/capture-resources.ts",
     "scripts/minecraft/capture-resources.test.ts",
     "src/apple-apps.ts",
+    "src/apple-apps-schemas.ts",
     "src/application-release-contract.ts",
     "src/domain-registry.ts",
     "src/platform-model.ts",

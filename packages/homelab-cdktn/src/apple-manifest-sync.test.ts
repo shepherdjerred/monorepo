@@ -1,11 +1,13 @@
 /**
  * Both-sides consistency gate for Apple infrastructure as code:
  * parses every first-party Apple package's XcodeGen `project.yml`, `Info.plist`,
- * and `*.entitlements` plus `packages/homelab/src/platform-model.json`, and
- * fails CI if any Bundle ID, Team ID, App Group, iCloud container, capability
- * entitlement, or Xcode Cloud webhook hostname disagrees with
+ * `*.entitlements`, and desktop packaging manifests plus
+ * `packages/homelab/src/platform-model.json`, and fails CI if any Bundle ID,
+ * Team ID, App Group, iCloud container, capability entitlement, Xcode Cloud
+ * workflow path/scheme, or Xcode Cloud webhook hostname disagrees with
  * `packages/homelab/src/apple-apps.json`.
  */
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
@@ -47,6 +49,22 @@ const XcodeGenProjectSchema = z.looseObject({
     })
     .optional(),
   targets: z.record(z.string(), XcodeGenTargetSchema),
+  schemes: z.record(z.string(), z.unknown()).optional(),
+});
+
+const DesktopPackagingSchema = z.looseObject({
+  identifier: z.string().min(1),
+});
+
+const WorkflowPayloadSchema = z.looseObject({
+  containerFilePath: z.string().min(1).optional(),
+  actions: z
+    .array(
+      z.looseObject({
+        scheme: z.string().min(1).optional(),
+      }),
+    )
+    .optional(),
 });
 
 type DiscoveredTarget = {
@@ -170,6 +188,29 @@ async function discoverXcodeGenTargets(
   };
 }
 
+async function discoverScoutDesktopTargets(): Promise<DiscoveredTarget[]> {
+  const packagePath = "packages/scout-for-lol/packages/desktop";
+  const channels: readonly (readonly [string, string])[] = [
+    ["ScoutDesktopStable", "packaging/stable.json"],
+    ["ScoutDesktopBeta", "packaging/beta.json"],
+  ];
+  const targets: DiscoveredTarget[] = [];
+  for (const [target, relPath] of channels) {
+    const parsed = DesktopPackagingSchema.parse(
+      await Bun.file(path.join(REPO_ROOT, packagePath, relPath)).json(),
+    );
+    targets.push({
+      package: packagePath,
+      target,
+      identifier: parsed.identifier,
+      appGroups: [],
+      icloudContainers: [],
+      capabilities: [],
+    });
+  }
+  return targets;
+}
+
 describe("Apple manifest cross-repo sync", () => {
   test("every shipped target Bundle ID, App Group, iCloud container, and capability matches apple-apps.json", async () => {
     const discovered: DiscoveredTarget[] = [];
@@ -213,6 +254,8 @@ describe("Apple manifest cross-repo sync", () => {
       });
     }
 
+    discovered.push(...(await discoverScoutDesktopTargets()));
+
     const declaredByIdentifier = new Map(
       APPLE_APPS.bundleIds.map((entry) => [entry.identifier, entry]),
     );
@@ -241,6 +284,51 @@ describe("Apple manifest cross-repo sync", () => {
           declaredCaps.has(requiredCap),
           `${actual.identifier} missing capability ${requiredCap}`,
         ).toBe(true);
+      }
+    }
+  });
+
+  test("every Xcode Cloud workflow containerFilePath and action scheme exists in the repository", async () => {
+    const projectSpec = XcodeGenProjectSchema.parse(
+      Bun.YAML.parse(
+        await Bun.file(
+          path.join(REPO_ROOT, "packages/tasks-for-obsidian/ios/project.yml"),
+        ).text(),
+      ),
+    );
+    const validSchemes = new Set([
+      ...Object.keys(projectSpec.targets),
+      ...Object.keys(projectSpec.schemes ?? {}),
+    ]);
+
+    const workflows = APPLE_APPS.apps.flatMap(
+      (app) => app.xcodeCloud?.workflows ?? [],
+    );
+    expect(workflows.length).toBeGreaterThan(0);
+
+    for (const workflow of workflows) {
+      const parsed = WorkflowPayloadSchema.parse(workflow.payload);
+      expect(
+        parsed.containerFilePath,
+        `workflow ${workflow.key} containerFilePath`,
+      ).toBeDefined();
+      if (parsed.containerFilePath !== undefined) {
+        const containerStat = await stat(
+          path.join(REPO_ROOT, parsed.containerFilePath),
+        );
+        expect(
+          containerStat.isDirectory(),
+          `${parsed.containerFilePath} must exist as a workspace/project directory`,
+        ).toBe(true);
+      }
+
+      for (const action of parsed.actions ?? []) {
+        if (action.scheme !== undefined) {
+          expect(
+            validSchemes.has(action.scheme),
+            `workflow ${workflow.key} references unknown scheme ${action.scheme}`,
+          ).toBe(true);
+        }
       }
     }
   });

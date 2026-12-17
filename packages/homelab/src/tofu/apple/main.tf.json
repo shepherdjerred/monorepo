@@ -1,5 +1,11 @@
 {
   "check": {
+    "no_legacy_g1_developer_id_certificates": {
+      "assert": {
+        "condition": "${length([for c in data.apple_certificates.certificates.certificates : c if c.certificate_type == \"DEVELOPER_ID_APPLICATION\"]) == 0}",
+        "error_message": "One or more Apple signing certificates use the legacy G1 DEVELOPER_ID_APPLICATION Sub-CA (expiring Feb 1, 2027). Replace them with DEVELOPER_ID_APPLICATION_G2 certificates."
+      }
+    },
     "provisioning_profiles_active": {
       "assert": {
         "condition": "${length([for p in data.apple_profiles.profiles.profiles : p if p.profile_state != \"ACTIVE\"]) == 0}",
@@ -49,10 +55,25 @@
       "id": "CU5U2GN3KC/HOMEKIT",
       "to": "apple_bundle_id_capability.hkctl_homekit"
     },
+    { "id": "8K57R294P5", "to": "apple_device.jerred_ipad_pro" },
+    { "id": "B9WJY8Z6GB", "to": "apple_device.jerred_macbook_pro" },
+    { "id": "STB5YKG68G", "to": "apple_device.jerred_iphone" },
     { "id": "6761585663/en-US", "to": "apple_app_metadata.facet_ios_metadata" },
     {
       "id": "6761585663/2396b443-4959-429a-afa9-3536dc7c0280",
       "to": "apple_beta_group.facet_ios_development"
+    },
+    {
+      "id": "6761585663/a8fcad37-9caa-4f08-baab-7e4854d68720",
+      "to": "apple_beta_tester.facet_ios_tester_jerred"
+    },
+    {
+      "id": "6761585663",
+      "to": "apple_age_rating_declaration.facet_ios_age_rating"
+    },
+    {
+      "id": "E1C14A17-84D6-4212-B52F-A68B7888DD3E",
+      "to": "apple_xcode_cloud_workflow.facet_ios_xc_workflow_archive_ios"
     }
   ],
   "output": {
@@ -78,9 +99,13 @@
         "private_key": "${var.asc_private_key}",
         "team_id": "63ZAG7X889"
       }
-    ]
+    ],
+    "onepassword": [{}]
   },
   "resource": {
+    "apple_age_rating_declaration": {
+      "facet_ios_age_rating": { "app_id": "6761585663" }
+    },
     "apple_app_metadata": {
       "facet_ios_metadata": {
         "app_id": "6761585663",
@@ -100,6 +125,16 @@
         "public_link_enabled": false,
         "public_link_limit": 0,
         "public_link_limit_enabled": false
+      }
+    },
+    "apple_beta_tester": {
+      "facet_ios_tester_jerred": {
+        "app_id": "6761585663",
+        "email": "apple@sjer.red",
+        "first_name": "Jerred",
+        "global_delete": false,
+        "group_ids": ["${apple_beta_group.facet_ios_development.id}"],
+        "last_name": "Shepherd"
       }
     },
     "apple_bundle_id": {
@@ -156,6 +191,18 @@
         "lifecycle": { "prevent_destroy": true },
         "name": "Machine Vitals",
         "platform": "UNIVERSAL"
+      },
+      "scout_desktop_beta": {
+        "identifier": "com.scout-for-lol.client.beta",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Scout Desktop Beta",
+        "platform": "UNIVERSAL"
+      },
+      "scout_desktop_stable": {
+        "identifier": "com.scout-for-lol.client",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Scout Desktop",
+        "platform": "UNIVERSAL"
       }
     },
     "apple_bundle_id_capability": {
@@ -182,6 +229,34 @@
       "hkctl_homekit": {
         "bundle_id": "${apple_bundle_id.hkctl.id}",
         "capability_type": "HOMEKIT"
+      }
+    },
+    "apple_device": {
+      "jerred_ipad_pro": {
+        "lifecycle": { "prevent_destroy": true },
+        "name": "iPad (2)",
+        "platform": "IOS",
+        "status": "ENABLED",
+        "udid": "00008132-001C79512283001C"
+      },
+      "jerred_iphone": {
+        "lifecycle": { "prevent_destroy": true },
+        "name": "jerred-iphone",
+        "platform": "IOS",
+        "status": "ENABLED",
+        "udid": "00008150-000103943C87801C"
+      },
+      "jerred_macbook_pro": {
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Jerred’s MacBook Pro",
+        "platform": "MAC_OS",
+        "status": "ENABLED",
+        "udid": "00006050-001B28361E31401C"
+      }
+    },
+    "apple_xcode_cloud_workflow": {
+      "facet_ios_xc_workflow_archive_ios": {
+        "payload_json": "{\"actions\":[{\"actionType\":\"ARCHIVE\",\"buildDistributionAudience\":\"INTERNAL_ONLY\",\"destination\":null,\"isRequiredToPass\":true,\"name\":\"Archive - iOS\",\"platform\":\"IOS\",\"scheme\":\"TasksForObsidian\",\"testConfiguration\":null}],\"branchStartCondition\":{\"autoCancel\":true,\"filesAndFoldersRule\":{\"matchers\":[{\"directory\":\"packages/tasks-for-obsidian\",\"fileExtension\":null,\"fileName\":null}],\"mode\":\"START_IF_ANY_FILE_MATCHES\"},\"source\":{\"isAllMatch\":false,\"patterns\":[{\"isPrefix\":false,\"pattern\":\"main\"}]}},\"clean\":true,\"containerFilePath\":\"packages/tasks-for-obsidian/ios/TasksForObsidian.xcworkspace\",\"description\":\"\",\"isEnabled\":true,\"isLockedForEditing\":false,\"lastModifiedDate\":\"2026-11-09T04:12:41.471Z\",\"manualBranchStartCondition\":null,\"manualPullRequestStartCondition\":null,\"manualTagStartCondition\":null,\"name\":\"Tasks for Obsidian\",\"pullRequestStartCondition\":null,\"scheduledStartCondition\":null,\"tagStartCondition\":null}"
       }
     }
   },
@@ -214,7 +289,8 @@
       "state": { "enforced": true, "method": "method.aes_gcm.encrypted" }
     },
     "required_providers": {
-      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" }
+      "apple": { "source": "shepherdjerred/apple", "version": "0.1.0" },
+      "onepassword": { "source": "1password/onepassword", "version": "3.4.1" }
     },
     "required_version": ">= 1.11.0"
   },
