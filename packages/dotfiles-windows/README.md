@@ -215,6 +215,47 @@ a background refill with the same task. Results go to
 `~/.local/state/herdr-worktree/pool.log`. Run
 `bun ~/bin/herdr-worktree-pool.ts --seed` to fill the pool manually.
 
+## Herdr core daemon
+
+On Windows, `herdr-core` disables OSC 7577 program auto-resume whenever the
+daemon runs elevated (`OSC 7577 resume disabled: core must run as an unelevated
+user`). When a remote peer reconnects over Windows OpenSSH (`sshd.exe`) before
+a desktop core is running, `herdr-core.exe connect` spawns `herdr-core.exe
+serve` and its terminal holder elevated in Session 0. That elevated core sets
+its named pipe to High Integrity (`NO_READ_UP | NO_WRITE_UP`), blocking
+unelevated desktop clients (`herdr-app`, `hc`) and leaving every terminal
+without `OSC7577_TOKEN` or interactive desktop access.
+
+The `HerdrCoreEnsure` task (`run_onchange_after_herdr-core-ensure-task.ps1.tmpl`)
+runs `~/.local/bin/herdr-core-ensure.ps1` through `run-hidden-powershell.wsf`
+at logon and every minute with an explicit `LogonType: Interactive` and
+`RunLevel: Limited` principal:
+
+- If no core is running (`hc server status` reports `os error 2` and no default
+  pipe exists), it starts `herdr-core` unelevated in the interactive desktop
+  session (`hc server start --json`).
+- If an unelevated core is running in the wrong session (for example Session 0),
+  it runs `hc server restart --fresh --json` to move the core into the desktop
+  session without ending running terminals, and stops any idle unelevated
+  wrong-session holder after confirming it has zero child processes.
+- If an elevated core or elevated/live wrong-session holder is running, an
+  unelevated task cannot RPC-restart or terminate it (and never kills live
+  terminals). It logs once to `~/.local/state/herdr-core-ensure/ensure.log` and
+  posts a one-time Windows toast keyed on the core or holder instance.
+
+When everything is healthy in the interactive desktop session, the script exits
+quietly and writes nothing to the log. To replace an elevated core once it is
+safe to end its terminals, run from an Administrator terminal (and reopen
+`herdr-app` unelevated):
+
+```powershell
+hc server stop
+Start-ScheduledTask HerdrCoreEnsure
+```
+
+Inspect or remove the task with `Get-ScheduledTask HerdrCoreEnsure` and
+`Unregister-ScheduledTask HerdrCoreEnsure`.
+
 ## Changing a managed file
 
 Edit the source here, then preview and apply only that target:

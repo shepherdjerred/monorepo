@@ -76,7 +76,11 @@ Its identity hook supplies Toolkit with session and transcript bindings. On macO
 core owned by launchd and restarts one started from SSH. A core restart keeps
 the existing holder, so an SSH-born holder with live terminals stays until it is
 replaced, which ends them; the agent only reports it. Inside such a holder the
-login Keychain is invisible. The dotfiles README explains this. Use
+login Keychain is invisible. On Windows, the `HerdrCoreEnsure` scheduled task
+(`~/.local/bin/herdr-core-ensure.ps1`, `RunLevel: Limited`, `LogonType:
+Interactive`) keeps `herdr-core` unelevated in the desktop session so OSC 7577
+resume stays enabled, and alerts once if an elevated SSH-started core took the
+pipe before logon. The dotfiles and dotfiles-windows READMEs explain both. Use
 `chezmoi-helper` for deployment.
 
 ## Docs
