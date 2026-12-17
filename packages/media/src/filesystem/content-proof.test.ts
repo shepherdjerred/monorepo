@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { ContentProof } from "./content-proof.ts";
+import { rewriteObservably } from "./fixtures/rewrite-observably.ts";
 import { sha256File } from "./operations-io.ts";
 import { FileOperations } from "./operations.ts";
 
@@ -57,7 +58,7 @@ test("one invocation hashes a staged file and its same-inode alias once", async 
 
 test("same-size writes after verification are never blessed by a later hardlink", async () => {
   const { source, target, proof } = await fixture();
-  await writeFile(source, "altered! source");
+  await rewriteObservably(source, "altered! source");
   await expect(proof.link(source, target)).rejects.toThrow("identity changed");
 });
 

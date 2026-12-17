@@ -11,6 +11,7 @@ import {
   lstat,
 } from "node:fs/promises";
 import path from "node:path";
+import { rewriteObservably } from "./fixtures/rewrite-observably.ts";
 import { createTempMediaRoots } from "./fixtures/temp-roots.ts";
 import { captureContentMeasurement } from "./content-measurement.ts";
 import {
@@ -238,7 +239,7 @@ test.each(["bytes", "absence", "parent"] as const)(
       f.references,
       f.clock,
     );
-    if (changed === "bytes") await writeFile(f.file, "replaced bytes");
+    if (changed === "bytes") await rewriteObservably(f.file, "replaced bytes");
     if (changed === "absence")
       await writeFile(path.join(f.roots.library, "absent.mkv"), "foreign");
     if (changed === "parent") {
