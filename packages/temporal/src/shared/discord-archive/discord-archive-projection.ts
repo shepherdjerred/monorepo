@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
+import { z } from "zod/v4";
 import {
   CorpusObservationSchema,
   CurrentMessageSchema,
+  CurrentMessageV1Schema,
+  CurrentMessageV2Schema,
   type CorpusObservation,
   type CurrentMessage,
   type DiscordAttachment,
+  type ProjectionSchemaVersion,
 } from "./discord-archive-schemas.ts";
 
 export function sha256(value: string | Uint8Array): string {
@@ -334,7 +338,7 @@ export function toCurrentMessage(
   observation: CorpusObservation,
 ): CurrentMessage {
   return CurrentMessageSchema.parse({
-    schemaVersion: observation.schemaVersion,
+    schemaVersion: 2,
     source: observation.source,
     selectedObservationKey: observation.sourceKey,
     selectedObservedAt: observation.observedAt,
@@ -353,6 +357,7 @@ export function toCurrentMessage(
     attachments: observation.attachments,
     referencedMessageId: observation.referencedMessageId,
     rawSha256: rawChecksum(observation),
+    deletion: null,
   });
 }
 
@@ -377,21 +382,72 @@ export function buildCurrentProjection(
     );
 }
 
+function serializeMessage(
+  message: CurrentMessage,
+  schemaVersion: ProjectionSchemaVersion,
+): string {
+  if (schemaVersion === 2) {
+    return JSON.stringify(CurrentMessageV2Schema.parse(message));
+  }
+  const { deletion, ...rest } = message;
+  if (deletion !== null) {
+    throw new Error(
+      `message ${message.messageId} is deleted and cannot be written to a v1 projection`,
+    );
+  }
+  return JSON.stringify(
+    CurrentMessageV1Schema.parse({ ...rest, schemaVersion: 1 }),
+  );
+}
+
+/**
+ * Serializes a projection as NDJSON rows of the given schema version. Stored
+ * v1 projections stay byte-identical, so their checksums keep verifying; new
+ * projections are written as v2.
+ */
 export function serializeProjection(
   projection: readonly CurrentMessage[],
+  schemaVersion: ProjectionSchemaVersion,
 ): string {
   const parsed = projection
     .map((message) => CurrentMessageSchema.parse(message))
     .toSorted((left, right) =>
       compareSnowflakes(left.messageId, right.messageId),
     );
-  return `${parsed.map((message) => JSON.stringify(message)).join("\n")}\n`;
+  return `${parsed.map((message) => serializeMessage(message, schemaVersion)).join("\n")}\n`;
 }
 
 export function projectionChecksum(
   projection: readonly CurrentMessage[],
+  schemaVersion: ProjectionSchemaVersion,
 ): string {
-  return sha256(serializeProjection(projection));
+  return sha256(serializeProjection(projection, schemaVersion));
+}
+
+const RowVersionSchema = z.looseObject({ schemaVersion: z.number() });
+
+/**
+ * Parses stored projection NDJSON. Every row must carry the schema version the
+ * owning state manifest declares; v1 rows are mapped to `deletion: null`.
+ */
+export function parseProjectionNdjson(
+  bytes: Uint8Array,
+  schemaVersion: ProjectionSchemaVersion,
+): CurrentMessage[] {
+  return new TextDecoder()
+    .decode(bytes)
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const row: unknown = JSON.parse(line);
+      const { schemaVersion: rowVersion } = RowVersionSchema.parse(row);
+      if (rowVersion !== schemaVersion) {
+        throw new Error(
+          `projection row has schema version ${String(rowVersion)}, expected ${String(schemaVersion)}`,
+        );
+      }
+      return CurrentMessageSchema.parse(row);
+    });
 }
 
 function currentMessagePreference(
@@ -430,6 +486,11 @@ export function mergeCurrentProjection(
     byId.set(message.messageId, message);
   }
 
+  const discordObservedIds = new Set(
+    observations
+      .filter((observation) => observation.source === "discord-rest")
+      .map((observation) => observation.messageId),
+  );
   for (const message of buildCurrentProjection(observations)) {
     const existing = byId.get(message.messageId);
     if (existing === undefined) {
@@ -444,14 +505,27 @@ export function mergeCurrentProjection(
         `projection identity conflict for message ${message.messageId}`,
       );
     }
-    byId.set(
-      message.messageId,
-      choosePreferredVersion(message, existing, {
+    if (
+      existing.deletion !== null &&
+      discordObservedIds.has(message.messageId)
+    ) {
+      // Discord does not restore deleted messages. A tombstoned message that
+      // Discord returns again means the tombstone or the traversal is wrong,
+      // so fail rather than silently clear it.
+      throw new Error(
+        `message ${message.messageId} was marked deleted in ${existing.deletion.detectedInSnapshotId} but Discord returned it again`,
+      );
+    }
+    byId.set(message.messageId, {
+      ...choosePreferredVersion(message, existing, {
         observedAt: (entry) => entry.selectedObservedAt,
         preference: currentMessagePreference,
         conflictMessage: `projection has conflicting payloads for message ${message.messageId} at ${message.editedTimestamp ?? message.timestamp}`,
       }),
-    );
+      // Tombstones are sticky: a later (seed) observation of the same message
+      // refreshes the payload but never clears the deletion mark.
+      deletion: existing.deletion,
+    });
   }
 
   return [...byId.values()].toSorted((left, right) =>

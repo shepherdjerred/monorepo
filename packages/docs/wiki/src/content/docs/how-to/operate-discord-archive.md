@@ -94,6 +94,21 @@ channel with no baseline always backfills and uses budget first, then due
 channels follow deepest lineage first. Due channels over budget keep running
 overlap and move up the queue the next day.
 
+### Deleted messages
+
+The archive keeps a message after it is deleted in Discord and marks it with a
+`deletion` tombstone (`detectedAt` and the snapshot that detected it) instead of
+removing it. A daily overlap marks a stored message deleted when Discord no
+longer returns it and its ID is newer than the oldest message the overlap
+walked past (an overlap that reaches an empty page covers the whole channel). A
+full re-backfill marks every stored message the complete traversal did not
+return, so deletions older than 7 days surface within one re-backfill cycle.
+Tombstones are permanent: later captures never clear them, and a run fails
+loudly if Discord returns a tombstoned message again. Tombstoned rows still count
+toward a snapshot's `uniqueMessageCount`, but the Glitter context refresh and
+audit skip them. The `discord_archive_deleted_messages_detected_total{guild}`
+counter records new detections.
+
 ## 5. Verify the latest snapshot
 
 ```bash

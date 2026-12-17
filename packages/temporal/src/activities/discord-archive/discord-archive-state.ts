@@ -1,6 +1,7 @@
-import type {
-  ChannelStateManifest,
-  CurrentMessage,
+import {
+  CURRENT_PROJECTION_SCHEMA_VERSION,
+  type ChannelStateManifest,
+  type CurrentMessage,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
 import { projectionChecksum } from "#shared/discord-archive/discord-archive-projection.ts";
 import type { ChannelStateResult } from "#shared/discord-archive/discord-archive-activity-types.ts";
@@ -23,7 +24,10 @@ export function projectionStateFields(input: {
     oldestMessageId: input.projection[0]?.messageId ?? null,
     newestMessageId: input.projection.at(-1)?.messageId ?? null,
     projectionObjectKey: input.projectionObjectKey,
-    projectionSha256: projectionChecksum(input.projection),
+    projectionSha256: projectionChecksum(
+      input.projection,
+      CURRENT_PROJECTION_SCHEMA_VERSION,
+    ),
     complete: true,
   };
 }

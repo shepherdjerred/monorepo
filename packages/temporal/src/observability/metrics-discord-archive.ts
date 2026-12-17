@@ -33,6 +33,13 @@ export const discordArchiveMessagesObservedTotal = new Counter({
   registers: [register],
 });
 
+export const discordArchiveDeletedMessagesDetectedTotal = new Counter({
+  name: "discord_archive_deleted_messages_detected_total",
+  help: "Stored messages newly marked deleted because Discord no longer returns them, by guild",
+  labelNames: ["guild"] as const,
+  registers: [register],
+});
+
 export const discordArchiveInventoryEntries = new Gauge({
   name: "discord_archive_inventory_entries",
   help: "Latest discovered Discord channel/thread inventory by guild and scope decision",

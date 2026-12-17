@@ -54,7 +54,7 @@ export const CorpusObservationSchema = z
   })
   .strict();
 export type CorpusObservation = z.infer<typeof CorpusObservationSchema>;
-export const CurrentMessageSchema = CorpusObservationSchema.omit({
+const CurrentMessageFieldsSchema = CorpusObservationSchema.omit({
   sourceKey: true,
   observedAt: true,
   raw: true,
@@ -63,7 +63,42 @@ export const CurrentMessageSchema = CorpusObservationSchema.omit({
   selectedObservedAt: IsoTimestampSchema,
   rawSha256: Sha256Schema,
 });
-export type CurrentMessage = z.infer<typeof CurrentMessageSchema>;
+/** Projection rows written before deletion tombstones existed. */
+export const CurrentMessageV1Schema = CurrentMessageFieldsSchema;
+/**
+ * Set once Discord stops returning a stored message. The row is kept (a
+ * tombstone) but excluded from statistics and AI context.
+ */
+const MessageDeletionSchema = z
+  .object({
+    detectedAt: IsoTimestampSchema,
+    detectedInSnapshotId: z.uuid(),
+  })
+  .strict();
+export const CurrentMessageV2Schema = CurrentMessageFieldsSchema.extend({
+  schemaVersion: z.literal(2),
+  deletion: MessageDeletionSchema.nullable(),
+});
+export const PROJECTION_SCHEMA_VERSIONS = [1, 2] as const;
+export type ProjectionSchemaVersion =
+  (typeof PROJECTION_SCHEMA_VERSIONS)[number];
+export const CURRENT_PROJECTION_SCHEMA_VERSION =
+  2 satisfies ProjectionSchemaVersion;
+/**
+ * Versioned projection-row reader: v1 rows map to `deletion: null`, v2 rows
+ * parse as written, any other version is rejected. Output is always v2.
+ */
+export const CurrentMessageSchema = z
+  .discriminatedUnion("schemaVersion", [
+    CurrentMessageV1Schema,
+    CurrentMessageV2Schema,
+  ])
+  .transform((row): z.infer<typeof CurrentMessageV2Schema> =>
+    row.schemaVersion === 1
+      ? { ...row, schemaVersion: 2, deletion: null }
+      : row,
+  );
+export type CurrentMessage = z.output<typeof CurrentMessageSchema>;
 export const DiscordChannelTypeSchema = z.union([
   z.literal(0),
   z.literal(2),
@@ -250,7 +285,9 @@ function validateProjectionBounds(
 }
 
 const ChannelStateBaseSchema = z.object({
-  schemaVersion: z.literal(1),
+  // Also the schema version of the projection object this state points at:
+  // 1 = rows without deletion tombstones, 2 = rows with `deletion`.
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   snapshotId: z.uuid(),
   guildId: DiscordSnowflakeSchema,
   channelId: DiscordSnowflakeSchema,

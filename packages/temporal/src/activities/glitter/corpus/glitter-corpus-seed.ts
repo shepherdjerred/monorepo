@@ -284,7 +284,7 @@ export function importSeedArchive(input: {
     throw new Error("seed import produced no timestamps");
   }
 
-  const projectionNdjson = serializeProjection(projection);
+  const projectionNdjson = serializeProjection(projection, 1);
   const importedAt = input.importedAt ?? lastTimestamp;
   const manifest = SeedImportManifestSchema.parse({
     schemaVersion: 2,
@@ -308,7 +308,7 @@ export function importSeedArchive(input: {
     authorIds: [
       ...new Set(observations.map((observation) => observation.author.id)),
     ].toSorted(),
-    projectionSha256: projectionChecksum(projection),
+    projectionSha256: projectionChecksum(projection, 1),
   });
   return { observations, projectionNdjson, manifest };
 }

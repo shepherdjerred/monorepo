@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 import {
   ChannelStateManifestSchema,
-  CurrentMessageSchema,
   GuildSnapshotSchema,
   Sha256Schema,
   type CurrentMessage,
@@ -13,6 +12,7 @@ import {
   readVerifiedObject,
 } from "#activities/discord-archive/discord-archive-storage.ts";
 import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
+import { parseProjectionNdjson } from "#shared/discord-archive/discord-archive-projection.ts";
 import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
 
 export const GlitterCorpusSnapshotPinSchema = z
@@ -29,14 +29,6 @@ function parseJson(bytes: Uint8Array): unknown {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function parseProjection(bytes: Uint8Array): CurrentMessage[] {
-  return new TextDecoder()
-    .decode(bytes)
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => CurrentMessageSchema.parse(JSON.parse(line)));
-}
-
 export type VerifiedGlitterCorpus = {
   reference: {
     snapshotId: string;
@@ -44,6 +36,7 @@ export type VerifiedGlitterCorpus = {
     snapshotSha256: string;
   };
   snapshot: GuildSnapshot;
+  /** Messages still present in Discord; deleted tombstones are excluded. */
   messages: CurrentMessage[];
 };
 
@@ -94,11 +87,12 @@ async function loadVerifiedChannelProjection(input: {
       ),
     ),
   );
-  const projection = parseProjection(
+  const projection = parseProjectionNdjson(
     await input.reader.readVerified(
       manifest.projectionObjectKey,
       manifest.projectionSha256,
     ),
+    manifest.schemaVersion,
   );
   if (projection.length !== manifest.uniqueMessageCount) {
     throw new Error(
@@ -176,7 +170,13 @@ export async function loadVerifiedGlitterCorpusWithReader(input: {
       `snapshot count mismatch: expected ${String(snapshot.uniqueMessageCount)}, verified ${String(messages.length)}`,
     );
   }
-  return { reference, snapshot, messages };
+  // The stored count includes tombstones, so verify against it before
+  // excluding deleted messages from statistics and AI context.
+  return {
+    reference,
+    snapshot,
+    messages: messages.filter((message) => message.deletion === null),
+  };
 }
 
 export async function loadVerifiedGlitterCorpus(
