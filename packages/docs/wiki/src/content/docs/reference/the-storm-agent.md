@@ -76,7 +76,7 @@ The source of truth is the [Storm server configuration](https://github.com/sheph
 
 | Boundary                                      | Behavior                                                                                                                                                        |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Screening rollout                             | `the-storm-content-safety-enabled`, deployment `minecraft/tsmc` (catalog `the-storm`); production and beta on, provider-outage fallback off                     |
+| Screening rollout                             | `the-storm-content-safety-enabled`, deployment `minecraft/tsmc` (catalog `the-storm`); on; outage keeps last answer in production, off in beta                  |
 | Async chat rollout                            | `the-storm-async-chat-moderation-enabled`, deployment `minecraft/tsmc` (catalog `the-storm`); production and beta on, provider-outage fallback on               |
 | Correction rollout                            | `the-storm-anticheat-corrections-enabled`; default off in both environments                                                                                     |
 | Live chat and whispers                        | Synchronous Stage-1 block on credentials, egregious abuse, link spam, and bursts; 0 ms delivery; async Stage-2 `deleteMessage` and `#server` Discord retraction |
@@ -86,7 +86,8 @@ The source of truth is the [Storm server configuration](https://github.com/sheph
 | Ordinary length                               | Filter accepts 2,000 code points; command transport 4,096 characters; vanilla chat UI 256                                                                       |
 | Explicit slur or identical repeated-link spam | Block plus ten-minute mute; another clear offense within seven days gets one hour                                                                               |
 | Cold advertising                              | First confirmed offense blocked with explanation; repeat after a recorded warning within 24 hours may get the short mute                                        |
-| Ambiguous or model-only offense               | Publication withheld for review; no automatic mute                                                                                                              |
+| Ambiguous or model-only offense               | Gated text withheld; delivered live chat stays visible and goes to staff review; no mute                                                                        |
+| Profanity, banter, venting, quotes            | Allowed unless clearly hostile toward a person or group; only a `block` verdict removes delivered chat                                                          |
 | Bans                                          | Human decision                                                                                                                                                  |
 | Saved-content snapshots                       | Loaded signs, container metadata and entity names; creator unknown, no observer offense                                                                         |
 | Anticheat scope                               | Grim records Java findings and game context; Floodgate players are exempt                                                                                       |

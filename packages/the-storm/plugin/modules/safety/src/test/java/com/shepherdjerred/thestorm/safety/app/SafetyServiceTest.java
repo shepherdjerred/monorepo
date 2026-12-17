@@ -65,6 +65,49 @@ final class SafetyServiceTest {
   }
 
   @Test
+  void aReviewWindowSurvivesLaterCleanWindowsButABlockWindowStillWins() {
+    try (var db = database()) {
+      var verdicts = new java.util.ArrayDeque<String>();
+      var calls = new AtomicInteger();
+      var service =
+          new SafetyService(
+              new JooqEvidenceStore(db),
+              (submission, text, context) -> {
+                calls.incrementAndGet();
+                var decision = verdicts.remove();
+                return CompletableFuture.completedFuture(
+                    decision.equals("allow")
+                        ? allow()
+                        : new ContentReview(
+                            decision,
+                            "harassment",
+                            0.7,
+                            decision + " window",
+                            "fixture",
+                            0,
+                            0,
+                            java.util.Map.of(),
+                            true));
+              },
+              new SafetyService.Policy(
+                  InstantSource.fixed(NOW),
+                  CONFIG,
+                  player -> CompletableFuture.completedFuture(true)));
+      var twoWindows = "a".repeat(5000);
+
+      verdicts.addAll(java.util.List.of("review", "allow"));
+      var reviewed = service.checkDelivered(submission(twoWindows)).join();
+      assertThat(reviewed.decision()).isEqualTo("review");
+      assertThat(reviewed.reason()).isEqualTo("review window");
+
+      verdicts.addAll(java.util.List.of("review", "block"));
+      var blocked = service.checkDelivered(submission(twoWindows)).join();
+      assertThat(blocked.blocked()).isTrue();
+      assertThat(calls.get()).isEqualTo(4);
+    }
+  }
+
+  @Test
   void batchedActivityUsesTheSameCredentialRedactionAsAdmission() {
     try (var db = database()) {
       var store = new JooqEvidenceStore(db);

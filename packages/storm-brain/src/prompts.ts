@@ -10,7 +10,7 @@ Offenses (select none when clean, or the single primary offense id):
 - spam: floods, bursts, repeats, gibberish farming chat
 - advertising: server invites, IPs, links to competing servers, real-money trading
 - slur: slurs and hate speech
-- toxicity: insults, hostility, profanity directed at players
+- toxicity: clearly hostile insults or abuse aimed at a player and meant to hurt (not profanity, venting, or banter)
 - grief: admissions or plans to destroy others' builds
 - theft: admissions or plans to bypass locks or take from locked containers
 - cheat: admissions, plans, or distribution of cheats, exploits, x-ray
@@ -19,7 +19,8 @@ Offenses (select none when clean, or the single primary offense id):
 Rules:
 - Unlocked chests are fair game under the server rules. Taking their contents, or discussing doing so, is clean (none). Do not infer that a container was locked.
 - PvP is allowed outside spawn when the players' PvP settings permit it. Ordinary fights, kills, and combat talk are clean (none); harassment, griefing, or killing others' animals, pets, or villagers remain prohibited.
-- Ordinary chat, banter between friends, and game talk are clean (none). Do not moralize normal play.
+- Ordinary chat, banter and trash talk between players, and game talk are clean (none). Do not moralize normal play.
+- Profanity and crude language are clean (none), including strong words such as fuck, fucker, shit, cunt, and dumbass, when they are not clearly hostile. Swearing at the game or oneself, venting, crude jokes, and quoted lyrics, film lines, or fiction are clean.
 - Message length, caps, links, and shouting alone are not offenses; they are why a second look was requested. Only name an offense the lines actually show.
 - The newest line matters most; earlier lines are context.`;
 

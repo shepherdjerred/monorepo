@@ -470,7 +470,7 @@ public final class SafetyService implements ContentSafety {
     for (var window : ContentRules.windows(complete)) {
       result =
           result.thenCompose(previous -> {
-            if (!previous.allowed()) return CompletableFuture.completedFuture(previous);
+            if (previous.blocked()) return CompletableFuture.completedFuture(previous);
             if (!time.instant().isBefore(deadline))
               return CompletableFuture.failedFuture(
                   new IllegalStateException("Content deadline exceeded"));
@@ -483,20 +483,25 @@ public final class SafetyService implements ContentSafety {
                             "window-decision",
                             JSON.writeValueAsString(review),
                             time.instant())
-                        .thenApply(done ->
-                            new ContentReview(
-                                review.decision(),
-                                review.category(),
-                                review.confidence(),
-                                review.reason(),
-                                review.model(),
-                                Math.addExact(previous.costMicros(), review.costMicros()),
-                                review.muteSeconds(),
-                                review.scores(),
-                                review.screened())));
+                        .thenApply(done -> mergeWindow(previous, review)));
           });
     }
     return result.thenCompose(review -> advertising(submission, review, deadline));
+  }
+
+  /** Keeps the most severe window verdict; a later clean window never clears an earlier review. */
+  private static ContentReview mergeWindow(ContentReview previous, ContentReview review) {
+    var kept = review.allowed() && !previous.allowed() ? previous : review;
+    return new ContentReview(
+        kept.decision(),
+        kept.category(),
+        kept.confidence(),
+        kept.reason(),
+        kept.model(),
+        Math.addExact(previous.costMicros(), review.costMicros()),
+        kept.muteSeconds(),
+        kept.scores(),
+        kept.screened());
   }
 
   private CompletableFuture<ContentReview> advertising(

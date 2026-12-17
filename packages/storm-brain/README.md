@@ -26,7 +26,14 @@ unknown keys fail with 400 so plugin/brain version skew surfaces loudly.
   screening preserves the complete allowed message body. Responses include
   the publication decision, category scores, model identifiers and actual contextual
   cost. Provider errors never become approvals. Native gameplay violence is judged
-  in context, and a link alone is not advertising. Raw prompts are not logged.
+  in context, and a link alone is not advertising. Profanity, banter, venting,
+  quotes and fiction are allowed; only clearly hostile content (slurs, abuse meant
+  to hurt a person, "kys", real-world threats, doxxing, sexual content involving
+  minors, cold promotion, floods) is blocked, and `review` means "leave visible,
+  ask staff". A message reaches the contextual decision only when a provider
+  score reaches its own threshold (`CONTEXT_REVIEW_THRESHOLDS` in
+  `src/moderation-policy.ts`), when it looks promotional, or when it is a ticket.
+  Raw prompts are not logged.
 - `POST /v1/triage` — `{ ticket, comments, reporterHistory, reporterBanned,
   reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
   draftReply, resolve, resolutionNote, model, costMicros }`. The triage prompt

@@ -7,11 +7,13 @@ import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.safety.ApprovedChatEvent;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
 import com.shepherdjerred.thestorm.core.safety.ContentReview;
+import com.shepherdjerred.thestorm.core.safety.StageTwoOutcomes;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.safety.adapter.db.JooqEvidenceStore;
 import com.shepherdjerred.thestorm.safety.app.SafetyConfig;
@@ -72,6 +74,8 @@ final class TextGateTest {
   private final List<SignedMessage> deleted = new ArrayList<>();
   private final List<UUID> retracted = new ArrayList<>();
   private final List<Integer> penalties = new ArrayList<>();
+  private final List<String> staffReviews = new ArrayList<>();
+  private final GameMetrics metrics = new GameMetrics();
   private SafetyService safety;
 
   @BeforeEach
@@ -95,6 +99,7 @@ final class TextGateTest {
     commands = CatalogCommands.load(getClass().getClassLoader());
     var services = new Services();
     services.provide(CatalogCommands.class, commands);
+    services.provide(GameMetrics.class, metrics);
     var context =
         new ModuleContext(
             plugin,
@@ -125,6 +130,12 @@ final class TextGateTest {
       return CompletableFuture.completedFuture(null);
     });
     safety.retractions(retracted::add);
+    safety.reviews((submission, review) -> {
+      synchronized (staffReviews) {
+        staffReviews.add(review.decision() + "/" + review.category());
+      }
+      return CompletableFuture.completedFuture(null);
+    });
 
     server
         .getPluginManager()
@@ -294,8 +305,67 @@ final class TextGateTest {
         .singleElement()
         .asString()
         .isEqualTo(
-            "Your recent message was removed (harassment). Targeted harassment. Reference %s",
+            "Your recent message was removed (harassment). Targeted harassment. If this was a"
+                + " mistake, open a /ticket with reference %s.",
             submissionId);
+    assertThat(stageTwo("block", "harassment")).isEqualTo(1L);
+  }
+
+  private Long stageTwo(String decision, String category) {
+    return StageTwoOutcomes.counter(metrics).values().get(List.of(decision, category));
+  }
+
+  @Test
+  void stageTwoReviewLeavesAQuotedLineDeliveredAndQueuesStaffWithoutPenalty() {
+    var alice = server.addPlayer("Alice");
+    classifierResponse.set(
+        CompletableFuture.completedFuture(
+            new ContentReview(
+                "review",
+                "harassment",
+                0.6,
+                "Left visible and flagged for staff review.",
+                "fixture",
+                0,
+                0,
+                Map.of(),
+                true)));
+
+    var event =
+        fireChat(
+            alice,
+            "I killed them... they're like animals and I slaughtered them like animals, I HATE THEM",
+            true);
+    flush();
+
+    assertThat(event.isCancelled()).isFalse();
+    assertThat(deleted).isEmpty();
+    assertThat(retracted).isEmpty();
+    assertThat(penalties).isEmpty();
+    assertThat(drainedMessages(alice)).as("the author is not told or warned").isEmpty();
+    assertThat(staffReviews).containsExactly("review/harassment");
+    assertThat(
+            store
+                .strikes(alice.getUniqueId(), "delivered-pending-review", NOW.minusSeconds(1))
+                .join())
+        .isEqualTo(1);
+    assertThat(stageTwo("review", "harassment")).isEqualTo(1L);
+  }
+
+  @Test
+  void stageTwoAllowsProfaneVentingAndCountsTheOutcome() {
+    var alice = server.addPlayer("Alice");
+
+    for (var text : List.of("fucker", "lol you dumbass", "go kick your self in the B.a.l.l.s")) {
+      var event = fireChat(alice, text, true);
+      assertThat(event.isCancelled()).as(text).isFalse();
+    }
+    flush();
+
+    assertThat(deleted).isEmpty();
+    assertThat(retracted).isEmpty();
+    assertThat(drainedMessages(alice)).isEmpty();
+    assertThat(stageTwo("allow", "none")).isEqualTo(3L);
   }
 
   @Test
@@ -313,7 +383,8 @@ final class TextGateTest {
     assertThat(drainedMessages(alice))
         .singleElement()
         .asString()
-        .contains("Your recent message was removed (advertising). Cold promotion.");
+        .contains("Your recent message was removed (advertising). Cold promotion.")
+        .contains("If this was a mistake, open a /ticket with reference ");
     assertThat(
             store
                 .advertisingWarnings(alice.getUniqueId(), NOW.minusSeconds(1), NOW.plusSeconds(1))

@@ -1,38 +1,84 @@
 package com.shepherdjerred.thestorm.core.flags;
 
 import com.shepherdjerred.thestorm.core.expansion.FlagProviderUnavailableException;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Shared credentialless HTTP client for {@code POST /v1/evaluate}. */
+/**
+ * Shared credentialless HTTP client for {@code POST /v1/evaluate}. A transport failure, HTTP 429 or
+ * 5xx is retried once after a short jittered delay before it surfaces as {@link
+ * FlagProviderUnavailableException}; every failed attempt is counted.
+ */
 public final class FlagsClient implements AutoCloseable {
+  /**
+   * Failed evaluation attempts by {@code reason} and {@code attempt} ({@code first}/{@code retry}).
+   */
+  public static final String FAILURES = "thestorm_flags_evaluation_failures_total";
+
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(3);
+  private static final long RETRY_DELAY_MILLIS = 150;
+  private static final long RETRY_JITTER_MILLIS = 250;
 
   private final HttpClient client;
   private final URI endpoint;
   private final String deployment;
   private final String stage;
+  private final GameMetrics.Counter failures;
+  private final LongSupplier retryJitterMillis;
 
   public FlagsClient(URI base, String deployment) {
+    this(base, deployment, new GameMetrics());
+  }
+
+  public FlagsClient(URI base, String deployment, GameMetrics metrics) {
+    this(
+        base,
+        deployment,
+        metrics,
+        () -> ThreadLocalRandom.current().nextLong(RETRY_JITTER_MILLIS + 1));
+  }
+
+  FlagsClient(URI base, String deployment, GameMetrics metrics, LongSupplier retryJitterMillis) {
     this.endpoint = validateBase(base).resolve("/v1/evaluate");
     this.deployment = validateDeployment(deployment);
     this.stage = deploymentStage(this.deployment);
+    this.failures = failures(metrics);
+    this.retryJitterMillis = retryJitterMillis;
     this.client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
   }
 
   public static FlagsClient open(String url, String deployment) {
     return new FlagsClient(URI.create(url), deployment);
+  }
+
+  public static FlagsClient open(String url, String deployment, GameMetrics metrics) {
+    return new FlagsClient(URI.create(url), deployment, metrics);
+  }
+
+  /** The failure counter, registered in {@code metrics} on first use. */
+  public static GameMetrics.Counter failures(GameMetrics metrics) {
+    return metrics.counter(
+        FAILURES,
+        "Failed Flags evaluation attempts by reason and attempt (first or retry).",
+        List.of("reason", "attempt"));
   }
 
   public static URI validateBase(URI base) {
@@ -99,14 +145,37 @@ public final class FlagsClient implements AutoCloseable {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build();
-    return client
-        .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+    return attempt(request, "first")
         .exceptionallyCompose(failure -> {
           var cause = FlagProviderUnavailableException.unwrap(failure);
-          return CompletableFuture.failedFuture(
-              cause instanceof IOException ? new FlagProviderUnavailableException(cause) : cause);
-        })
-        .thenApply(FlagsClient::parseResponse);
+          if (!(cause instanceof FlagProviderUnavailableException))
+            return CompletableFuture.failedFuture(cause);
+          var delay = RETRY_DELAY_MILLIS + retryJitterMillis.getAsLong();
+          return CompletableFuture.runAsync(
+                  () -> {}, CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS))
+              .thenCompose(ignored -> attempt(request, "retry"));
+        });
+  }
+
+  private CompletableFuture<Boolean> attempt(HttpRequest request, String attempt) {
+    return client
+        .sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        .handle((response, failure) -> {
+          if (failure != null) {
+            var cause = FlagProviderUnavailableException.unwrap(failure);
+            if (!(cause instanceof IOException)) throw new CompletionException(cause);
+            countFailure(cause instanceof HttpTimeoutException ? "timeout" : "io", attempt);
+            throw new FlagProviderUnavailableException(cause);
+          }
+          var status = response.statusCode();
+          if (status == 429) countFailure("http_429", attempt);
+          else if (status >= 500 && status < 600) countFailure("http_5xx", attempt);
+          return parseResponse(response);
+        });
+  }
+
+  private void countFailure(String reason, String attempt) {
+    failures.increment(reason, attempt);
   }
 
   /** Preserve existing targeting until the old key has been explicitly retired. */

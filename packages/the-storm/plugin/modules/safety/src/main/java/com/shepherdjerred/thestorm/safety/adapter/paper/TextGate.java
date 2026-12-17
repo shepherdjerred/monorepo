@@ -6,11 +6,13 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ApprovedChatEvent;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
 import com.shepherdjerred.thestorm.core.safety.ContentReview;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
+import com.shepherdjerred.thestorm.core.safety.StageTwoOutcomes;
 import com.shepherdjerred.thestorm.safety.app.SafetyService;
 import com.shepherdjerred.thestorm.safety.domain.CommandContent;
 import com.shepherdjerred.thestorm.safety.domain.ContentRules;
@@ -51,6 +53,7 @@ public final class TextGate implements Listener {
   private final CatalogCommands commands;
   private final SafetyService safety;
   private final ManagedGameplay flags;
+  private final GameMetrics.Counter stageTwo;
   private final java.util.function.Consumer<SignedMessage> deleteSignedMessage;
   private final ContentAdmission admission;
   private final Set<UUID> replay = new HashSet<>();
@@ -72,6 +75,7 @@ public final class TextGate implements Listener {
     this.commands = context.services().require(CatalogCommands.class);
     this.safety = safety;
     this.flags = flags;
+    this.stageTwo = StageTwoOutcomes.counter(context.services().require(GameMetrics.class));
     this.deleteSignedMessage = deleteSignedMessage;
     this.admission = new ContentAdmission(context, safety);
   }
@@ -344,14 +348,20 @@ public final class TextGate implements Listener {
                             "Post-publication content screening failed for {}",
                             submission.id(),
                             failure);
+                    countStageTwo("unavailable", "none");
                     admission.record(submission.id(), "post-check-unavailable");
                     return;
                   }
-                  if (review.allowed()) {
-                    admission.record(submission.id(), "delivered-optimistic");
+                  countStageTwo(review.decision(), review.category());
+                  if (review.blocked()) {
+                    retractDelivered(player, submission, review, signedMessage);
                     return;
                   }
-                  retractDelivered(player, submission, review, signedMessage);
+                  // A review verdict is already persisted and queued for staff by SafetyService;
+                  // the message stays delivered and the author is not told or penalized.
+                  admission.record(
+                      submission.id(),
+                      review.allowed() ? "delivered-optimistic" : "delivered-pending-review");
                 },
                 context.scheduler().mainThread());
   }
@@ -378,8 +388,9 @@ public final class TextGate implements Listener {
                   + review.category()
                   + "). "
                   + review.reason()
-                  + " Reference "
-                  + submission.id()));
+                  + " If this was a mistake, open a /ticket with reference "
+                  + submission.id()
+                  + "."));
     }
     if (review.category().equals("advertising")
         && review.decision().equals("block")
@@ -389,6 +400,10 @@ public final class TextGate implements Listener {
     admission.record(
         submission.id(),
         deletedSigned ? "deleted-retroactively" : "flagged-unsigned-retroactively");
+  }
+
+  private void countStageTwo(String decision, String category) {
+    stageTwo.increment(decision, category);
   }
 
   private boolean asyncChatEnabled(UUID player) {

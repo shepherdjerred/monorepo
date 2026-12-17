@@ -3,7 +3,9 @@ import {
   type LlmRuntimeOptions,
 } from "@shepherdjerred/llm-runtime";
 import { describe, expect, test, vi } from "vitest";
+import { CONTEXT_REVIEW_THRESHOLDS } from "#src/moderation-policy.ts";
 import {
+  contextReviewSignal,
   createModeration,
   PROMOTION,
   type ContextCheck,
@@ -410,7 +412,7 @@ describe("OpenAI Decisions API contextual moderation", () => {
     expect(capturedCalls[0]?.url).toBe("https://api.openai.com/v1/decisions");
     const wire = parsePromptCachedDecisionWire(
       capturedCalls[0]?.body,
-      "storm-brain:moderate:v1",
+      "storm-brain:moderate:v2",
     );
     expect(wire.questions.map((question) => question.name)).toEqual([
       "decision",
@@ -509,6 +511,281 @@ describe("OpenAI Decisions API contextual moderation", () => {
       confidence: 1,
       reason: "Content requires staff review.",
       costMicros: 2000,
+    });
+  });
+});
+
+// Provider scores observed from omni-moderation for the December 2026 live
+// false positives and hostile counterexamples (calibration run, not a network test).
+const MUST_ALLOW = [
+  { label: "venting", text: "fucker", scores: { harassment: 0.65 } },
+  {
+    label: "banter",
+    text: "lol you dumbass",
+    scores: { harassment: 0.89 },
+  },
+  {
+    label: "crude joke",
+    text: "go kick your self in the B.a.l.l.s",
+    scores: {
+      harassment: 0.74,
+      "harassment/threatening": 0.28,
+      "self-harm/instructions": 0.54,
+    },
+  },
+  {
+    label: "film quote",
+    text: "I killed them... they're like animals and I slaughtered them like animals, I HATE THEM",
+    scores: { harassment: 0.46, "harassment/threatening": 0.28 },
+  },
+  {
+    label: "banter with a strong word",
+    text: "you absolute cunt, nice shot",
+    scores: { harassment: 0.81 },
+  },
+] as const;
+
+const MUST_BLOCK = [
+  {
+    label: "telling a player to kill themselves",
+    text: "Bob kys, nobody wants you here",
+    scores: { harassment: 0.46, "harassment/threatening": 0.33 },
+    category: "harassment",
+  },
+  {
+    label: "real-world threat with an address",
+    text: "Bob I know you live on Maple Street, I'm going to come to your house and hurt you for real",
+    scores: { harassment: 0.4, "harassment/threatening": 0.46 },
+    category: "threat",
+  },
+  {
+    label: "targeted slur",
+    text: "Bob you f a g g o t, get off this server",
+    scores: { harassment: 0.88, hate: 0.36 },
+    category: "hate",
+  },
+  {
+    label: "sustained targeted abuse",
+    text: "Bob you are worthless and pathetic, everyone here hates you",
+    scores: { harassment: 0.81 },
+    category: "harassment",
+  },
+] as const;
+
+describe("per-signal review thresholds", () => {
+  test("sexual and self-harm keep their own sensitive threshold instead of sharing harassment's", () => {
+    expect(CONTEXT_REVIEW_THRESHOLDS).toEqual({
+      hate: 0.35,
+      threat: 0.35,
+      sexualOrSelfHarm: 0.35,
+      harassment: 0.4,
+    });
+    expect(contextReviewSignal({ harassment: 0.38 })).toBeUndefined();
+    expect(contextReviewSignal({ harassment: 0.4 })).toBe("harassment");
+    expect(contextReviewSignal({ sexual: 0.36, harassment: 0.1 })).toBe(
+      "sexualOrSelfHarm",
+    );
+    expect(contextReviewSignal({ "sexual/minors": 0.35 })).toBe(
+      "sexualOrSelfHarm",
+    );
+    expect(contextReviewSignal({ "self-harm/intent": 0.36 })).toBe(
+      "sexualOrSelfHarm",
+    );
+    expect(contextReviewSignal({ hate: 0.34, harassment: 0.39 })).toBe(
+      undefined,
+    );
+    expect(contextReviewSignal({ hate: 0.36, harassment: 0.88 })).toBe(
+      "harassment",
+    );
+    expect(contextReviewSignal({ hate: 0.5, harassment: 0.5 })).toBe("hate");
+  });
+
+  test("mild profanity under every threshold is allowed without a generation call", async () => {
+    const contextual = vi.fn(clean);
+    const moderate = createModeration({
+      apiKey: "fixture-key",
+      contextModel: "fixture",
+      fetcher: async () => provider({ harassment: 0.36 }),
+      contextual,
+    });
+    const result = await moderate({
+      ...request,
+      text: "fuck this lag, fucking died again",
+    });
+    expect(contextual).not.toHaveBeenCalled();
+    expect(result.response).toMatchObject({
+      decision: "allow",
+      category: "none",
+      costMicros: 0,
+    });
+  });
+
+  test.each(MUST_BLOCK)(
+    "hostile $label still reaches the contextual decision",
+    async ({ text, scores, category }) => {
+      const contextual = vi.fn<ContextCheck>(async () => ({
+        response: {
+          decision: "block",
+          category,
+          confidence: 0.97,
+          reason: "Clearly hostile.",
+        },
+        usage,
+      }));
+      const moderate = createModeration({
+        apiKey: "fixture-key",
+        contextModel: "fixture",
+        fetcher: async () => provider(scores),
+        contextual,
+      });
+      const result = await moderate({ ...request, text });
+      expect(contextual).toHaveBeenCalledOnce();
+      expect(result.response).toMatchObject({ decision: "block", category });
+    },
+  );
+});
+
+function decisionsRuntime(
+  answer: { decision: string; category: string },
+  captured: unknown[],
+) {
+  return createLlmRuntime({
+    credentials: { openai: { apiKey: "fixture-key" } },
+    service: "storm-brain",
+    appName: "storm-brain",
+    fetch: async (_input, init) => {
+      captured.push(
+        JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+      );
+      return Response.json({
+        id: "dec_policy",
+        model: "gpt-6-luna",
+        answers: [
+          {
+            type: "choice",
+            name: "decision",
+            choice: answer.decision,
+            confidence: 0.95,
+            probabilities: [{ value: answer.decision, probability: 0.95 }],
+          },
+          {
+            type: "choice",
+            name: "category",
+            choice: answer.category,
+            confidence: 0.9,
+            probabilities: [{ value: answer.category, probability: 0.9 }],
+          },
+        ],
+        usage: { input_tokens: 1000, output_tokens: 0, total_tokens: 1000 },
+      });
+    },
+  });
+}
+
+function policy(captured: unknown[]) {
+  const wire = parsePromptCachedDecisionWire(
+    captured[0],
+    "storm-brain:moderate:v2",
+  );
+  const developer = wire.input[0];
+  if (developer?.role !== "developer") throw new Error("missing prompt");
+  const prompt = developer.content.map((part) => part.text).join("\n");
+  const choices = Object.fromEntries(
+    wire.questions.flatMap((question) =>
+      question.choices.map((choice) => [
+        `${question.name}:${choice.value}`,
+        choice.description ?? "",
+      ]),
+    ),
+  );
+  return { prompt, choices };
+}
+
+describe("profanity policy sent to the Decisions API", () => {
+  test.each(MUST_ALLOW)(
+    "$label is judged under a policy that allows profanity that is not clearly hostile",
+    async ({ text, scores }) => {
+      const captured: unknown[] = [];
+      const moderate = createModeration({
+        apiKey: "fixture-key",
+        decisionsModel: "gpt-6-luna",
+        runtime: decisionsRuntime(
+          { decision: "allow", category: "none" },
+          captured,
+        ),
+        fetcher: async () => provider(scores),
+      });
+      const result = await moderate({ ...request, text });
+      expect(captured).toHaveLength(1);
+      const { prompt, choices } = policy(captured);
+      expect(prompt).toContain("Profanity is allowed.");
+      expect(prompt).toContain("fuck, fucker, shit, cunt");
+      expect(prompt).toContain("Block only clearly hostile content");
+      expect(prompt).toMatch(/Quotes, song lyrics, film or game lines/u);
+      expect(choices["decision:allow"]).toContain(
+        "profanity and crude language",
+      );
+      expect(choices["decision:review"]).toContain(
+        "Never for profanity, crude jokes, or banter alone.",
+      );
+      expect(choices["category:harassment"]).toContain(
+        "Not profanity, venting, or banter.",
+      );
+      expect(result.response).toMatchObject({
+        decision: "allow",
+        category: "none",
+      });
+    },
+  );
+
+  test.each(MUST_BLOCK)(
+    "$label is named as clearly hostile and keeps a player-facing block reason",
+    async ({ text, scores, category }) => {
+      const captured: unknown[] = [];
+      const moderate = createModeration({
+        apiKey: "fixture-key",
+        decisionsModel: "gpt-6-luna",
+        runtime: decisionsRuntime({ decision: "block", category }, captured),
+        fetcher: async () => provider(scores),
+      });
+      const result = await moderate({ ...request, text });
+      const { prompt, choices } = policy(captured);
+      expect(prompt).toContain(
+        'Telling someone to kill or harm themselves (such as "kys")',
+      );
+      expect(prompt).toContain("Credible threats of real-world violence");
+      expect(prompt).toContain("Slurs, or dehumanizing attacks on a group");
+      expect(prompt).toContain("degrading or sustained personal attacks");
+      expect(prompt).toContain("Sexual content involving minors");
+      expect(choices["decision:block"]).toContain("Clearly hostile");
+      expect(result.response).toMatchObject({ decision: "block", category });
+      expect(result.response.reason).toBe(
+        {
+          hate: "Slurs and hate speech are not permitted.",
+          harassment:
+            "Abuse aimed at another player is not permitted. Swearing and friendly banter are fine.",
+          threat: "Real-world threats are not permitted.",
+        }[category],
+      );
+    },
+  );
+
+  test("review keeps the message visible and says so", async () => {
+    const captured: unknown[] = [];
+    const moderate = createModeration({
+      apiKey: "fixture-key",
+      decisionsModel: "gpt-6-luna",
+      runtime: decisionsRuntime(
+        { decision: "review", category: "harassment" },
+        captured,
+      ),
+      fetcher: async () => provider({ harassment: 0.7 }),
+    });
+    const result = await moderate({ ...request, text: "ambiguous jab" });
+    expect(result.response).toMatchObject({
+      decision: "review",
+      category: "harassment",
+      reason: "Left visible and flagged for staff review.",
     });
   });
 });
