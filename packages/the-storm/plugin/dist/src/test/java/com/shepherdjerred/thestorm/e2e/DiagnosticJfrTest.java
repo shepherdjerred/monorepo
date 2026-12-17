@@ -71,9 +71,11 @@ final class DiagnosticJfrTest {
       assertEquals(64, complete.detail().export().sha256().length());
       assertEquals("false", complete.detail().settings().get("jdk.ObjectCount#enabled"));
       assertEquals("true", complete.detail().settings().get("storm.BotThink#enabled"));
-      assertEquals(
-          PosixFilePermissions.fromString("rw-------"),
-          Files.getPosixFilePermissions(root().resolve(complete.detail().relativeFile())));
+      if (root().getFileSystem().supportedFileAttributeViews().contains("posix")) {
+        assertEquals(
+            PosixFilePermissions.fromString("rw-------"),
+            Files.getPosixFilePermissions(root().resolve(complete.detail().relativeFile())));
+      }
       assertEquals(
           XML, Files.readString(root().resolve(binding.attempt().toString()).resolve("paper.jfc")));
       assertThrows(IllegalStateException.class, () -> controller.start(binding));
@@ -266,8 +268,13 @@ final class DiagnosticJfrTest {
 
   @Test
   void exclusiveAttemptDirectoryCannotBeReused() throws Exception {
-    Files.createDirectory(
-        root(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+    if (root().getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      Files.createDirectory(
+          root(),
+          PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+    } else {
+      Files.createDirectory(root());
+    }
     Files.createDirectory(root().resolve(binding.attempt().toString()));
     try (var controller = controller()) {
       controller.start(binding);

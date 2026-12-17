@@ -23,28 +23,45 @@ final class DiagnosticJfrFiles {
 
   static Path prepare(Path root, UUID attempt, DiagnosticJfrSettings.Settings settings)
       throws IOException {
+    var posix = root.getFileSystem().supportedFileAttributeViews().contains("posix");
     var directoryMode = PosixFilePermissions.fromString("rwx------");
-    Files.createDirectories(root, PosixFilePermissions.asFileAttribute(directoryMode));
-    if (Files.isSymbolicLink(root)
-        || !Files.getPosixFilePermissions(root, LinkOption.NOFOLLOW_LINKS).equals(directoryMode))
-      throw new IOException("diagnostic root must be a private real directory");
+    if (posix) {
+      Files.createDirectories(root, PosixFilePermissions.asFileAttribute(directoryMode));
+      if (Files.isSymbolicLink(root)
+          || !Files.getPosixFilePermissions(root, LinkOption.NOFOLLOW_LINKS).equals(directoryMode))
+        throw new IOException("diagnostic root must be a private real directory");
+    } else {
+      Files.createDirectories(root);
+      if (Files.isSymbolicLink(root))
+        throw new IOException("diagnostic root must be a private real directory");
+    }
     var directory = root.resolve(attempt.toString());
-    Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(directoryMode));
-    writePrivate(directory.resolve("paper.jfc"), settings.originalXml());
+    if (posix) {
+      Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(directoryMode));
+    } else {
+      Files.createDirectory(directory);
+    }
+    writePrivate(directory.resolve("paper.jfc"), settings.originalXml(), posix);
     var encoded = new StringBuilder();
     new TreeMap<>(settings.values())
         .forEach((key, value) -> encoded.append(key).append('=').append(value).append('\n'));
-    writePrivate(directory.resolve("applied-settings.txt"), encoded.toString());
+    writePrivate(directory.resolve("applied-settings.txt"), encoded.toString(), posix);
     var destination = directory.resolve("capture.jfr");
-    Files.createFile(
-        destination,
-        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    createPrivateFile(destination, posix);
     return destination;
   }
 
-  private static void writePrivate(Path path, String text) throws IOException {
-    Files.createFile(
-        path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+  private static void createPrivateFile(Path path, boolean posix) throws IOException {
+    if (posix) {
+      Files.createFile(
+          path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    } else {
+      Files.createFile(path);
+    }
+  }
+
+  private static void writePrivate(Path path, String text, boolean posix) throws IOException {
+    createPrivateFile(path, posix);
     Files.writeString(path, text, StandardCharsets.UTF_8, StandardOpenOption.WRITE);
   }
 

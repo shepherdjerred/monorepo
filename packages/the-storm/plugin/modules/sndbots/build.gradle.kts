@@ -91,6 +91,8 @@ val prepareActorParity = tasks.register<Exec>("prepareActorParity") {
     val generated = output.get().asFile
     check(!generated.exists() || generated.deleteRecursively()) { "Could not clear generated actor parity fixture" }
   }
+  environment("PYTHONUTF8", "1")
+  environment("PYTHONIOENCODING", "utf-8")
   commandLine("uv", "run", "--project", learning, "--locked", "python", learning.resolve("java_parity.py"), "--output", output.get().asFile)
 }
 

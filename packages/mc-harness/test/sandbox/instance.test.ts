@@ -41,7 +41,7 @@ describe("isolated harness instances", () => {
       const worktreeB = path.join(tempRoot, "worktree-beta");
       const symlinkToA = path.join(tempRoot, "alias-alpha");
       const outsideRepo = path.join(
-        "/tmp",
+        os.tmpdir(),
         `mc-no-git-${Date.now().toString()}`,
       );
       await mkdir(worktreeA, { recursive: true });
@@ -54,7 +54,11 @@ describe("isolated harness instances", () => {
         recursive: true,
       });
       await mkdir(outsideRepo, { recursive: true });
-      await symlink(worktreeA, symlinkToA);
+      await symlink(
+        worktreeA,
+        symlinkToA,
+        process.platform === "win32" ? "junction" : "dir",
+      );
 
       try {
         const canonicalA = await realpath(worktreeA);
@@ -93,7 +97,7 @@ describe("isolated harness instances", () => {
     } finally {
       await rm(tempRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it("gives concurrent tasks disjoint state without changing the shared root", () => {
     const first = instanceDirectory("/private/mc", "skylands");

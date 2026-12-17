@@ -26,6 +26,18 @@ describe("basePaperEnv", () => {
       expect(env["ONLINE_MODE"]).toBe("FALSE");
       expect(env["SKIP_DOWNLOAD_DEFAULTS"]).toBe("true");
       expect(env["MEMORY"]).toBe("2G");
+      expect(env["LEVEL_TYPE"]).toBe("minecraft:flat");
+      expect(JSON.parse(env["GENERATOR_SETTINGS"] ?? "{}")).toEqual({
+        layers: [
+          { block: "minecraft:bedrock", height: 1 },
+          { block: "minecraft:dirt", height: 2 },
+          { block: "minecraft:grass_block", height: 1 },
+        ],
+        biome: "minecraft:plains",
+        features: false,
+        lakes: false,
+        structure_overrides: [],
+      });
     }
   });
 

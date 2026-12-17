@@ -128,7 +128,12 @@ export async function waitForLog(
   deadline: number,
 ): Promise<void> {
   for (;;) {
-    const { stdout, stderr } = await docker(["logs", containerId]);
+    const { stdout, stderr } = await docker([
+      "logs",
+      "--tail",
+      "200",
+      containerId,
+    ]);
     if (pattern.test(stdout) || pattern.test(stderr)) {
       return;
     }

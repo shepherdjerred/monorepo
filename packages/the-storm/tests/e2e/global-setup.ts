@@ -15,6 +15,7 @@ import { parseExternalServer } from "#e2e/harness/external/inputs.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { waitUntil } from "./harness/bot.ts";
+import { BOOT_TIMEOUT_MS } from "@shepherdjerred/mc-harness/sandbox/boot.ts";
 import { startServer, type ServerInfo } from "./harness/server.ts";
 import {
   configureCapacityFeatures,
@@ -207,7 +208,7 @@ export default async function setup(project: TestProject) {
       "e2e",
       ...(profile === "e2e" ? [] : [profile]),
     ),
-    bootTimeoutMs: 180_000,
+    bootTimeoutMs: BOOT_TIMEOUT_MS,
     warmCache: Bun.env["STORM_E2E_COLD"] !== "1",
     stormJar,
     ...(await gameplayFixtures(packageRoot, profile)),

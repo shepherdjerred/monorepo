@@ -150,7 +150,7 @@ function serverEnv(
   world: SandboxCreateRequest["world"],
   secrets: Secrets,
 ): Record<string, string> {
-  return {
+  const env: Record<string, string> = {
     ...basePaperEnv("seeded"),
     ...(world === "real-map"
       ? { LEVEL_TYPE: "minecraft:normal", VIEW_DISTANCE: "12", MEMORY: "3G" }
@@ -158,6 +158,10 @@ function serverEnv(
     ...(world === "void" ? { GENERATOR_SETTINGS: VOID_GENERATOR } : {}),
     ...bridgeAndRconEnv(secrets),
   };
+  if (world === "real-map") {
+    delete env["GENERATOR_SETTINGS"];
+  }
+  return env;
 }
 
 const PAPER_MEMORY = { request: "1536Mi", limit: "2Gi" } as const;
