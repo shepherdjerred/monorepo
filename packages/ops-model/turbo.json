@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The image-owner tests read the registration exemptions
+    // (pendingPrivateImages), which live outside the package.
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/scripts/checks/service-registration-exemptions.json"
+      ]
+    }
+  }
+}
