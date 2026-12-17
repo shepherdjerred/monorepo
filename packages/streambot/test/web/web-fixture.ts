@@ -386,6 +386,12 @@ export function webFixture(
     created.token +
     "; streambot_csrf=" +
     created.csrfToken;
+  const signedIn = {
+    cookie: "streambot_session=" + created.token,
+    origin,
+    "x-csrf-token": created.csrfToken,
+    "content-type": "application/json",
+  };
   return {
     store,
     actor,
@@ -404,12 +410,7 @@ export function webFixture(
     command: (action: Record<string, unknown>) =>
       new Request(origin + "/api/commands", {
         method: "POST",
-        headers: {
-          cookie: "streambot_session=" + created.token,
-          origin,
-          "x-csrf-token": created.csrfToken,
-          "content-type": "application/json",
-        },
+        headers: signedIn,
         // A play without a transport is a Watch, the remote's primary play button.
         body: JSON.stringify({
           guildId: GUILD,
@@ -420,6 +421,14 @@ export function webFixture(
           ...action,
         }),
       }),
+    playlist: (payload: object) =>
+      handler(
+        new Request(origin + "/api/playlists", {
+          method: "POST",
+          headers: signedIn,
+          body: JSON.stringify({ ...payload, guildId: GUILD }),
+        }),
+      ),
     seed: async () => {
       allocated = true;
       allocatedChannel = selected();

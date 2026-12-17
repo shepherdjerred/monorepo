@@ -184,6 +184,11 @@ Episodes use their series poster. Lookups are lazy and shared per title, so artw
 does not delay browsing or playback. YouTube search results carry their provider thumbnails.
 Only supported public image CDNs can reach the browser; local paths and credentials stay on the server.
 TMDB attribution appears in the remote's artwork credits.
+Music never asks TMDB. A song-like YouTube or local title ("Artist - Title") is looked up as a
+MusicBrainz release group, and that album cover replaces the video thumbnail; hits and misses are
+cached in SQLite so repeats do not reach MusicBrainz. An AI cover ("… (Plankton Cover)") shows the
+original song's cover with a text badge naming the singer, so no character image is stored.
+A missing image is a cacheable 404, so browsers stop asking for the same absent poster.
 
 The Live page combines StreamEast, TVSportsLive, and official LoL Esports listings.
 Its event selections are short-lived and bound to the viewer.
@@ -256,7 +261,7 @@ Saved sources retain catalog identity alongside the selected video, so [voice re
 can resolve a fresh audio URL. The [artwork resolver](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/music/artwork.ts)
 keeps album artwork with saved playlists, queues, recovery, and player cards.
 MusicBrainz covers come from the Cover Art Archive, YouTube Music covers from a short list of YouTube image hosts, and [Spotify links](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/music/spotify.ts)
-retain their public album cover. Saved playlist covers represent their first track.
+retain their public album cover. A saved playlist's cover is the item its owner picked, or else the first item with any artwork.
 
 `/play` and `!play` accept a title or supported link and share playback routing and playlist loading.
 The [message shortcut](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/discord/quick-play.ts)
@@ -273,6 +278,10 @@ Saved playlists keep a separate lifetime in the
 and [history database](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/history/media-history.ts).
 Private ownership and server sharing keep personal collections separate from a room's active queue.
 Sharing grants playback and copying while keeping edits with the owner.
+A playlist is Music or Video from the moment it is made, because a playlist is something you either listen to or watch, and a destination that changed per item would make "play this playlist" ambiguous.
+The kind decides the one destination its play buttons offer and which items it accepts; a plain link fits either.
+Its page reads like an album until the owner chooses Edit, so adding, reordering and removing never sit between a viewer and the play buttons.
+Shuffle reorders only the playlist's own items before they join the queue, leaving what was already queued in place.
 The [web playlist API](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/web/server/music-playlists.ts)
 rechecks server membership and playlist access when a saved selection is used.
 Making a playlist private revokes its previously issued selection tokens.

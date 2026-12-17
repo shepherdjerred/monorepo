@@ -18,6 +18,7 @@ import {
   type RequestBudget,
 } from "./search/request-budget.ts";
 import { WebError, requestInput } from "./errors.ts";
+import { SongArtwork } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import { historyResponse } from "./history.ts";
 import { MusicError } from "@shepherdjerred/streambot/music/errors.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
@@ -95,6 +96,17 @@ export function createWebHandler(deps: {
     applicationId: deps.applicationId,
     store: deps.store,
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+  });
+  deps.playback.deps.catalog.artwork.connect({
+    secret: deps.bootstrap.clientSecret,
+    songs: new SongArtwork(deps.store.songArtwork, {
+      releaseGroups: async (artist, title, signal) => {
+        const catalog = deps.playback.deps.music?.catalog;
+        return catalog === undefined
+          ? []
+          : await catalog.songReleaseGroups(artist, title, signal);
+      },
+    }),
   });
   const actions = new WebActions(deps.playback);
   const music = new WebMusic(deps.playback);
@@ -248,6 +260,10 @@ export function createWebHandler(deps: {
       (url.pathname === "/api/artwork" || url.pathname === "/api/library") &&
       ((await deps.plexPostersEnabled?.(guildId, session.identity.userId)) ??
         false);
+    if (url.pathname === "/api/artwork/song")
+      return await deps.playback.deps.catalog.artwork.resolveSong(
+        url.searchParams,
+      );
     if (url.pathname === "/api/artwork")
       return await deps.playback.deps.catalog.artwork.resolve(
         url.searchParams.get("id") ?? "",

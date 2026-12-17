@@ -40,23 +40,37 @@ function latestPlayer(
 /**
  * A control on one player card, built when it runs (not when it was clicked) so a Retry uses the
  * latest revision and current item. The rail redraws from the room stream, so success needs no
- * words unless `confirm` asks for the server's. Queue edits name positions and use `queueTask`.
+ * words unless `options.confirm` asks for the server's. Queue edits name positions and use
+ * `queueTask`. `options.pinned` fixes the current item the control is aimed at, for a control that follows another
+ * edit and must still refer to the item playing when it was clicked.
  */
 export function playerTask(
   remote: Remote,
   slot: number,
   action: Exclude<PlayerAction, QueueEdit>,
-  confirm = false,
+  options: {
+    readonly confirm?: boolean;
+    readonly pinned?: { readonly current: WebRoomPlayer["current"] };
+  } = {},
 ): (signal: AbortSignal) => Promise<Outcome> {
   return async (signal) => {
     const latest = latestPlayer(remote, slot);
     if (!latest.ok) return latest;
     const result = await remote.send(
-      playerCommand(latest.target, latest.player, action),
+      playerCommand(
+        latest.target,
+        options.pinned === undefined
+          ? latest.player
+          : { ...latest.player, current: options.pinned.current },
+        action,
+      ),
       signal,
     );
     if (!result.ok) return { ok: false, failure: result.failure };
-    return { ok: true, message: confirm ? result.data.message : "" };
+    return {
+      ok: true,
+      message: options.confirm === true ? result.data.message : "",
+    };
   };
 }
 

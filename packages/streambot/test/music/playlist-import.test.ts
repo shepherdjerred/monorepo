@@ -292,7 +292,8 @@ describe("web /api/playlists import and permissions", () => {
     expect(createdSpotify.status).toBe(200);
     expect(createdSpotify.body.name).toBe("Discovery");
     expect(createdSpotify.body.count).toBe(2);
-    expect(createdSpotify.body.cover?.artworkUrl).toBe(ALBUM_COVER);
+    expect(createdSpotify.body.artworkUrl).toBe(ALBUM_COVER);
+    expect(createdSpotify.body.kind).toBe("music");
     expect(createdSpotify.body.notice).toBe(
       "Imported 2 item(s). Spotify exposes public metadata only; collections may be incomplete (up to 100 tracks).",
     );

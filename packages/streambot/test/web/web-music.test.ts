@@ -1,7 +1,10 @@
 import type { z } from "zod";
 import { afterEach, expect, test } from "vitest";
 import { MediaHistoryStore } from "@shepherdjerred/streambot/history/media-history.ts";
-import { PlaylistPageSchema } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
+import {
+  PlaylistListSchema,
+  PlaylistPageSchema,
+} from "@shepherdjerred/streambot/music/playlist-contracts.ts";
 import { MusicMatchesSchema } from "@shepherdjerred/streambot/music/contracts.ts";
 import { musicSource } from "@shepherdjerred/streambot/music/service.ts";
 import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
@@ -103,7 +106,7 @@ test("playlist API is CSRF protected and never exposes source paths", async () =
   );
   expect(denied.status).toBe(403);
   const created = await json(
-    mutate(f, { action: "create", name: "Evening" }),
+    mutate(f, { action: "create", name: "Evening", kind: "music" }),
     PlaylistPageSchema,
   );
   expect(created.guildId).toBeNull();
@@ -256,17 +259,22 @@ test("playlist cover metadata survives save, copy, pagination, and queue present
     get("/api/playlists?id=" + original.id + "&offset=50", f),
     PlaylistPageSchema,
   );
-  expect(page.cover?.artworkId).toBe(ALBUM);
+  expect(page.artworkUrl).toBe(musicArtworkUrl(SONG, GUILD));
   expect(page.items[0]?.music?.artworkId).toBe(ALBUM);
-  expect(
-    history.playlists.list({ userId: USER, guildId: GUILD }, "mine")[0]?.cover
-      ?.artworkId,
-  ).toBe(ALBUM);
+  expect(page.items[0]?.artworkUrl).toBe(musicArtworkUrl(SONG, GUILD));
+  const listed = await json(
+    get("/api/playlists?scope=mine", f),
+    PlaylistListSchema,
+  );
+  expect(listed.find((item) => item.id === original.id)?.artworkUrl).toBe(
+    musicArtworkUrl(SONG, GUILD),
+  );
   const copy = await json(
     mutate(f, { action: "copy", id: original.id }),
     PlaylistPageSchema,
   );
-  expect(copy.cover).toEqual(page.cover);
+  expect(copy.artworkUrl).toEqual(page.artworkUrl);
+  expect(copy.kind).toBe("music");
   await f.seed();
   await f.handler(
     f.command({

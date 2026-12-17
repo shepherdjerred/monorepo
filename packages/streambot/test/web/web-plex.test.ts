@@ -152,9 +152,9 @@ describe("Plex Library web browsing", () => {
       "http://fixture.test",
     );
     const id = url.searchParams.get("id") ?? "";
-    await expect(artwork.resolve(id, true)).rejects.toMatchObject({
-      status: 404,
-    });
+    const missing = await artwork.resolve(id, true);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("private, max-age=86400");
     provider.image.mockRejectedValueOnce(new PlexArtworkUnavailableError());
     await expect(artwork.resolve(id, true)).rejects.toMatchObject({
       status: 502,

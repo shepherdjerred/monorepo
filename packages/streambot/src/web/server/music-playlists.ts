@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { PlaylistMutationSchema } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
+import {
+  PlaylistMutationSchema,
+  type PlaylistKind,
+} from "@shepherdjerred/streambot/music/playlist-contracts.ts";
 import { isAudioPath } from "@shepherdjerred/streambot/sources/library.ts";
 import {
   disambiguatePlaylistName,
@@ -11,6 +14,8 @@ import type {
   PlaylistViewer,
   PlaylistContent,
 } from "@shepherdjerred/streambot/music/playlists.ts";
+import type { Source } from "@shepherdjerred/streambot/sources/source.ts";
+import { extractYoutubeVideoId } from "@shepherdjerred/streambot/station/youtube-mix.ts";
 import { usageAnalytics } from "@shepherdjerred/streambot/observability/product-analytics.ts";
 import { MusicError } from "@shepherdjerred/streambot/music/errors.ts";
 import { CommandSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
@@ -38,12 +43,48 @@ export class WebPlaylists {
       );
     return playlist.items.map((item) => item.source);
   }
+  /** An item's picture: its music cover, library poster, song art, or video thumbnail. */
+  private artwork(item: PlaylistContent, guildId: string): string | undefined {
+    return this.music.playback.deps.catalog.artwork.forSource(
+      item.source,
+      guildId,
+      youtubeThumbnail(item.source),
+      item.title,
+    );
+  }
+  /** The owner's pick when it has artwork, else the first item that has any. */
+  private cover(
+    items: readonly PlaylistContent[],
+    guildId: string,
+  ): string | undefined {
+    let found: string | undefined;
+    for (const item of items) {
+      found = this.artwork(item, guildId);
+      if (found !== undefined) break;
+    }
+    return found;
+  }
+  private summaries(viewer: PlaylistViewer, scope: "mine" | "server") {
+    return this.store()
+      .list(viewer, scope)
+      .map(({ coverCandidates, ...summary }) => {
+        const artworkUrl = this.cover(coverCandidates, viewer.guildId);
+        return artworkUrl === undefined ? summary : { ...summary, artworkUrl };
+      });
+  }
   private present(
     playlist: Playlist,
     session: WebSession,
     guildId: string,
     offset = 0,
   ) {
+    const picked = playlist.items.find(
+      (item) => item.id === playlist.cover_item_id,
+    );
+    const artworkUrl = this.cover(
+      [...(picked === undefined ? [] : [picked]), ...playlist.items],
+      guildId,
+    );
     return {
       id: playlist.id,
       name: playlist.name,
@@ -52,9 +93,12 @@ export class WebPlaylists {
       revision: playlist.revision,
       count: playlist.items.length,
       owned: playlist.user_id === session.identity.userId,
-      cover: playlist.items[0]?.source.music,
+      kind: playlist.kind,
+      coverItemId: playlist.cover_item_id,
+      ...(artworkUrl === undefined ? {} : { artworkUrl }),
       offset,
       items: playlist.items.slice(offset, offset + 50).map((item) => ({
+        ...this.itemArtwork(item, guildId),
         id: item.id,
         title: item.title,
         matched: item.source.kind === "url" && item.source.music !== undefined,
@@ -70,6 +114,10 @@ export class WebPlaylists {
           : { music: item.source.music }),
       })),
     };
+  }
+  private itemArtwork(item: PlaylistContent, guildId: string) {
+    const artworkUrl = this.artwork(item, guildId);
+    return artworkUrl === undefined ? {} : { artworkUrl };
   }
   private async playbackView(
     command: z.infer<typeof CommandSchema>,
@@ -97,7 +145,7 @@ export class WebPlaylists {
     const viewer = this.viewer(session, guildId);
     return Response.json(
       id === null
-        ? this.store().list(
+        ? this.summaries(
             viewer,
             requestInput(
               z.enum(["mine", "server"]),
@@ -145,6 +193,7 @@ export class WebPlaylists {
           viewer,
           requestInput(z.string().min(1), input.name),
           content,
+          input.kind,
         ),
         session,
         input.guildId,
@@ -258,6 +307,7 @@ export class WebPlaylists {
                 imported.title,
               ),
             imported.items,
+            input.kind,
           )
         : store.edit(
             existingTarget.id,
@@ -302,6 +352,8 @@ export class WebPlaylists {
           this.store().create(
             viewer,
             requestInput(z.string().min(1), input.name),
+            [],
+            requireKind(input.kind),
           ),
           session,
           input.guildId,
@@ -319,6 +371,7 @@ export class WebPlaylists {
             viewer,
             input.name ?? original.name + " copy",
             original.items,
+            original.kind,
           ),
           session,
           input.guildId,
@@ -387,6 +440,19 @@ export class WebPlaylists {
           );
           break;
         }
+        case "cover": {
+          if (
+            input.itemId !== undefined &&
+            !value.items.some((item) => item.id === input.itemId)
+          )
+            throw new MusicError(
+              409,
+              "playlist_changed",
+              "This playlist item is no longer available.",
+            );
+          value.cover_item_id = input.itemId ?? null;
+          break;
+        }
         case "remove":
         case "move":
         case "match": {
@@ -403,4 +469,22 @@ export class WebPlaylists {
     });
     return Response.json(this.present(playlist, session, input.guildId));
   }
+}
+
+/** A saved YouTube link stores no thumbnail; its video id names the public one. */
+function youtubeThumbnail(source: Source): string | undefined {
+  if (source.kind !== "url") return;
+  const videoId = extractYoutubeVideoId(source.url);
+  if (videoId === null) return;
+  return "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
+}
+
+function requireKind(kind: PlaylistKind | undefined): PlaylistKind {
+  if (kind === undefined)
+    throw new WebError(
+      400,
+      "playlist_kind_required",
+      "Choose Music or Video for the new playlist.",
+    );
+  return kind;
 }

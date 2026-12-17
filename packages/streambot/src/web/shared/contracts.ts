@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlaylistOrderSchema } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
 import { isRemoteArtworkUrl } from "@shepherdjerred/streambot/metadata/public-artwork.ts";
 import { SportsArtworkSchema } from "@shepherdjerred/streambot/sports/artwork.ts";
 import { HistoryProviderSchema } from "@shepherdjerred/streambot/history/provider.ts";
@@ -8,6 +9,7 @@ export const ArtworkUrlSchema = z
   .refine(
     (value) =>
       value.startsWith("/api/artwork?") ||
+      value.startsWith("/api/artwork/song?") ||
       value.startsWith("/api/music/artwork?") ||
       isRemoteArtworkUrl(value),
   );
@@ -93,6 +95,11 @@ export const MediaSelectionSchema = z.discriminatedUnion("kind", [
     url: z.url().refine((value) => /^https?:\/\//u.test(value)),
   }),
 ]);
+/** A corner label on artwork: an AI cover names the voice it imitates. */
+export const ArtworkBadgeSchema = z.strictObject({
+  kind: z.literal("ai-cover"),
+  label: z.string().min(1).max(60),
+});
 export const PlayerItemSchema = z.strictObject({
   music: z.boolean().optional(),
   requester: z.strictObject({ id: z.string(), name: z.string() }).optional(),
@@ -102,6 +109,7 @@ export const PlayerItemSchema = z.strictObject({
   durationSeconds: z.number().nullable(),
   mediaKind: z.enum(["music", "video"]).nullable(),
   artworkUrl: ArtworkUrlSchema.optional(),
+  badge: ArtworkBadgeSchema.optional(),
   /** Opaque identity of this queue entry; send it back as `expectCurrent` once it is playing. */
   token: z.string().optional(),
 });
@@ -160,6 +168,8 @@ export const CommandSchema = z.union([
     placement: z.enum(["queue", "next", "now"]),
     /** The destination: Listen plays voice audio on slot 1, Watch streams on slot 2 or higher. */
     transport: TransportSchema,
+    /** A whole playlist plays in its saved order unless it asks to shuffle its own items. */
+    order: PlaylistOrderSchema.optional(),
   }),
   z.strictObject({
     ...commandBase,

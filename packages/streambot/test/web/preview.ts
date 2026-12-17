@@ -201,8 +201,46 @@ if (import.meta.main) {
   history.playlists.create(
     { userId: USER, guildId: GUILD },
     "Evening favorites",
-    [{ title: "Daft Punk — Get Lucky", source: musicSource(SONG) }],
+    [
+      { title: "Daft Punk — Get Lucky", source: musicSource(SONG) },
+      {
+        title: "Daft Punk — Instant Crush",
+        source: musicSource({
+          ...SONG,
+          id: "2cGxRwrM-instant-crush",
+          title: "Instant Crush",
+          durationSeconds: 337,
+        }),
+      },
+      {
+        title: "Daft Punk — Giorgio by Moroder",
+        source: musicSource({
+          ...SONG,
+          id: "0dEIca2n-giorgio",
+          title: "Giorgio by Moroder",
+          durationSeconds: 544,
+        }),
+      },
+    ],
   );
+  history.playlists.create({ userId: USER, guildId: GUILD }, "Movie marathon", [
+    {
+      title: "Arrival",
+      source: {
+        kind: "file",
+        path: "/media/movies/arrival.mkv",
+        title: "Arrival",
+      },
+    },
+    {
+      title: "Whiplash",
+      source: {
+        kind: "file",
+        path: "/media/movies/whiplash.mkv",
+        title: "Whiplash",
+      },
+    },
+  ]);
   const shared = history.playlists.create(
     { userId: OTHER, guildId: GUILD },
     "Friday listening",
@@ -309,6 +347,16 @@ if (import.meta.main) {
   const event = FIXTURE_EVENTS[0];
   if (event === undefined) throw new Error("Missing sports fixture");
   const recent: RecordMedia[] = [
+    {
+      title: "Mariah Carey - All I Want for Christmas Is You (Plankton Cover)",
+      provider: "youtube",
+      source: {
+        kind: "url",
+        url: "https://www.youtube.com/watch?v=yXQViqx6GMY",
+      },
+      thumbnailUrl: "https://i.ytimg.com/vi/yXQViqx6GMY/hqdefault.jpg",
+      durationSeconds: 241,
+    },
     {
       title: "Arrival",
       provider: "local",

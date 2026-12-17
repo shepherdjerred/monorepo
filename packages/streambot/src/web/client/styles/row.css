@@ -134,6 +134,48 @@
   object-fit: contain;
 }
 
+/* Artwork with a corner badge: the picture fills the box and the badge sits on its corner. */
+.artwork-badged {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.artwork-fill {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.artwork-badge {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-end: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-inline-size: calc(100% - 6px);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #000000c7;
+  color: #ffffff;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.artwork-thumb .artwork-badge {
+  padding: 2px;
+}
+
+.artwork-badge-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Loading placeholders */
 .row-skeleton .artwork,
 .skeleton-line {

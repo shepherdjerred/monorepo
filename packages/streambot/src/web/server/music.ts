@@ -11,6 +11,7 @@ import type { WebPlayback } from "./playback.ts";
 import type { WebSession } from "./session-store.ts";
 import { Selections } from "./selections.ts";
 import { WebError, requestInput } from "./errors.ts";
+import { artworkMissing } from "./artwork.ts";
 import { musicFeatureFlags } from "./room/capabilities.ts";
 import { WebPlaylists } from "./music-playlists.ts";
 import { ExternalMusicQueue } from "./music-links.ts";
@@ -142,7 +143,7 @@ export class WebMusic {
       receipt,
     });
     try {
-      const sources =
+      const saved =
         selection.kind === "music"
           ? this.get(session, input.guildId, selection.id).sources
           : this.playlists.sources(
@@ -151,6 +152,11 @@ export class WebMusic {
               selection.id,
               selection.revision,
             );
+      // Shuffle reorders only this playlist's items; the room's queue keeps its order.
+      const sources =
+        selection.kind === "playlist" && input.order === "shuffle"
+          ? shuffled(saved)
+          : saved;
       await assertPlaylistFilesExist(sources);
       const result = await queueBatch({
         deps: context.commandDeps,
@@ -177,6 +183,23 @@ export class WebMusic {
         command.playbackChannel ?? undefined,
       );
   }
+}
+
+/** A uniformly shuffled copy (Fisher–Yates); the input is left in its saved order. */
+export function shuffled<T>(
+  items: readonly T[],
+  random: () => number = Math.random,
+): T[] {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    const value = copy[index];
+    const swap = copy[other];
+    if (value === undefined || swap === undefined) continue;
+    copy[index] = swap;
+    copy[other] = value;
+  }
+  return copy;
 }
 
 /** Identifiers, not arbitrary remote URLs, cross the artwork endpoint. */
@@ -208,7 +231,10 @@ async function musicArtwork(
       url = new URL(location, url);
       continue;
     }
-    if (response.status === 404) return new Response(null, { status: 404 });
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return artworkMissing();
+    }
     if (!response.ok)
       throw new MusicError(
         503,

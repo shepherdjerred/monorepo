@@ -54,10 +54,10 @@ function commands(): Call[] {
   return calls.filter((call) => call.url === "/api/commands");
 }
 
-async function removeCAndLoseTheNetwork() {
-  await click(button(view.container, "Remove c from the queue"));
+async function moveCUpAndLoseTheNetwork() {
+  await click(button(view.container, "Move c up"));
   expect(commands().map((call) => call.body)).toMatchObject([
-    { action: "remove", position: 3, revision: "r1" },
+    { action: "move", from: 3, to: 2, revision: "r1" },
   ]);
   commands()[0]?.failNetwork();
   await settle();
@@ -65,7 +65,7 @@ async function removeCAndLoseTheNetwork() {
 
 describe("queue edits are pinned to the list they were clicked in", () => {
   test("Retry after the queue changed refuses locally and sends nothing", async () => {
-    await removeCAndLoseTheNetwork();
+    await moveCUpAndLoseTheNetwork();
     expect(view.container.textContent).toContain("could not be reached");
 
     await view.rerender(show(THREE));
@@ -77,17 +77,17 @@ describe("queue edits are pinned to the list they were clicked in", () => {
   });
 
   test("Retry on an unchanged queue resends the clicked position and revision", async () => {
-    await removeCAndLoseTheNetwork();
+    await moveCUpAndLoseTheNetwork();
     await click(button(view.container, "Retry"));
 
     expect(commands().map((call) => call.body)).toMatchObject([
-      { action: "remove", position: 3, revision: "r1" },
-      { action: "remove", position: 3, revision: "r1" },
+      { action: "move", from: 3, to: 2, revision: "r1" },
+      { action: "move", from: 3, to: 2, revision: "r1" },
     ]);
   });
 
   test("Retry keeps the clicked revision even when the item is still in place", async () => {
-    await removeCAndLoseTheNetwork();
+    await moveCUpAndLoseTheNetwork();
     // Something was appended: "c" is still #3 but the revision moved on.
     await view.rerender(
       show(
@@ -100,15 +100,15 @@ describe("queue edits are pinned to the list they were clicked in", () => {
       ),
     );
     await click(button(view.container, "Retry"));
-    expect(commands()[1]?.body).toMatchObject({ position: 3, revision: "r1" });
+    expect(commands()[1]?.body).toMatchObject({ from: 3, revision: "r1" });
   });
 
   test("the server's playback_changed is shown as a changed queue without Retry", async () => {
-    await click(button(view.container, "Move c up"));
+    await click(button(view.container, "Move c down"));
     expect(commands()[0]?.body).toMatchObject({
       action: "move",
       from: 3,
-      to: 2,
+      to: 4,
       revision: "r1",
     });
     commands()[0]?.answer(409, {

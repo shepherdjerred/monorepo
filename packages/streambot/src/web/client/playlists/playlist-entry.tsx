@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MusicMatchesSchema } from "@shepherdjerred/streambot/music/contracts.ts";
+import type { PlaylistKind } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
 import type { MusicMatch } from "@shepherdjerred/streambot/music/contracts.ts";
 import {
   apiRequest,
@@ -67,15 +68,17 @@ function MatchPicker(props: {
 }
 
 /**
- * One saved item: the shared row with its play buttons, and for the owner Move up, Move down and
- * Remove beside them, with Choose video in its `⋯` menu. Each has its own pending state, and the
+ * One saved item: the shared row with its play button, and while the owner edits, Move up, Move
+ * down and Remove beside it, with Choose video in its `⋯` menu. Each has its own pending state, and the
  * edits share one status line under the row.
  */
 export function PlaylistEntryRow(props: {
   entry: PlaylistEntry;
+  kind: PlaylistKind;
   index: number;
   count: number;
-  owned: boolean;
+  /** The owner chose Edit: move, remove and Choose video show. */
+  editing: boolean;
   playlist: PlaylistHandle;
   onRemoved: () => void;
 }) {
@@ -92,7 +95,7 @@ export function PlaylistEntryRow(props: {
   const [last, setLast] = useState<Key | null>(null);
   const [matches, setMatches] = useState<readonly MusicMatch[] | null>(null);
   const listen = remote.room?.capabilities.listen === true;
-  const item = entryItem(entry, remote.guildId, listen);
+  const item = entryItem(entry, props.kind, listen);
   const move = (key: "up" | "down") => {
     const position = movePosition(index, key, count);
     if (position === null || controls[key].pending) return;
@@ -130,7 +133,9 @@ export function PlaylistEntryRow(props: {
     );
   };
   const chooseVideo: readonly MenuItem[] =
-    props.owned && entry.music !== undefined && entry.selectionId !== undefined
+    props.editing &&
+    entry.music !== undefined &&
+    entry.selectionId !== undefined
       ? [
           {
             key: "choose-video",
@@ -139,7 +144,7 @@ export function PlaylistEntryRow(props: {
           },
         ]
       : [];
-  const edits = props.owned ? (
+  const edits = props.editing ? (
     <>
       <button
         type="button"

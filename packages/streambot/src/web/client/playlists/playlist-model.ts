@@ -1,9 +1,9 @@
 import type {
+  PlaylistKind,
   PlaylistMutationSchema,
   PlaylistPageSchema,
   PlaylistSummary,
 } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
-import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
 import { playlistItem } from "@shepherdjerred/streambot/web/client/media/media-items.ts";
 import type { MediaItem } from "@shepherdjerred/streambot/web/client/media/row-model.ts";
 import type { RowAction } from "@shepherdjerred/streambot/web/shared/search-contracts.ts";
@@ -29,26 +29,26 @@ export function playlistPath(id: string): string {
 export function playlistListItem(
   playlist: PlaylistSummary,
   listenAllowed: boolean,
-  guildId: string,
 ): MediaItem {
-  const cover = musicArtworkUrl(playlist.cover, guildId);
   return {
     ...playlistItem(playlist, listenAllowed),
-    ...(cover === undefined ? {} : { artworkUrl: cover }),
     href: playlistPath(playlist.id),
   };
 }
 
-/** A music item plays as Listen (its video is one menu item away); other saved media can do both. */
+/**
+ * An item plays the way its playlist does: Listen in a Music playlist, Watch in a Video one. Where
+ * Listen is not allowed, songs fall back to Watch (they have videos), but a local audio file has
+ * no video to watch and stays quiet.
+ */
 function entryActions(
   entry: PlaylistEntry,
+  kind: PlaylistKind,
   listenAllowed: boolean,
 ): readonly RowAction[] {
   if (entry.selectionId === undefined) return [];
-  if (!listenAllowed) return ["watch"];
-  if (entry.local === "video") return ["watch"];
-  if (entry.local === "audio") return ["listen"];
-  return entry.music === undefined ? ["listen", "watch"] : ["listen"];
+  if (!listenAllowed && entry.local === "audio") return [];
+  return !listenAllowed || kind === "video" ? ["watch"] : ["listen"];
 }
 
 /** Local files get the library icon and no artwork; music and other saved media keep theirs. */
@@ -61,11 +61,11 @@ function entryKind(entry: PlaylistEntry): MediaItem["kind"] {
 /** One saved item as a row. Items the server gave no selection stay quiet. */
 export function entryItem(
   entry: PlaylistEntry,
-  guildId: string,
+  kind: PlaylistKind,
   listenAllowed: boolean,
 ): MediaItem {
   const music = entry.music;
-  const cover = musicArtworkUrl(music, guildId);
+  const cover = entry.artworkUrl;
   return {
     key: "playlist-item:" + entry.id,
     kind: entryKind(entry),
@@ -78,7 +78,7 @@ export function entryItem(
       ? {}
       : { durationSeconds: music.durationSeconds }),
     ...(cover === undefined ? {} : { artworkUrl: cover }),
-    actions: entryActions(entry, listenAllowed),
+    actions: entryActions(entry, kind, listenAllowed),
     selection:
       entry.selectionId === undefined
         ? null
@@ -202,7 +202,8 @@ export function isSpotifyLink(value: string): boolean {
 }
 
 export function playlistDetail(page: PlaylistPage): string {
-  const count = `${String(page.count)} item${page.count === 1 ? "" : "s"}`;
+  const noun = page.kind === "music" ? "song" : "video";
+  const count = `${String(page.count)} ${noun}${page.count === 1 ? "" : "s"}`;
   if (page.guildId === null) return count + " · Private";
   return count + (page.owned ? " · Shared with this server" : " · Shared");
 }

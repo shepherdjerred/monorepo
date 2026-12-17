@@ -55,8 +55,9 @@ export function HistoryPage() {
           label="Filter by title"
           placeholder="Something played before"
           value={filters.query}
-          onApply={(value) => {
-            update({ q: value });
+          auto
+          onApply={(value, options) => {
+            update({ q: value }, options);
           }}
         />
         <SelectFilter

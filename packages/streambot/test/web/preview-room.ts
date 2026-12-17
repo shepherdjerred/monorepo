@@ -41,6 +41,12 @@ export const PREVIEW_LIBRARY: LibraryEntry[] = [
     title: "Daft Punk Unchained",
     year: 2015,
   },
+  {
+    path: "/media/music/Daft Punk/Random Access Memories/08 Get Lucky.flac",
+    relativePath: "Daft Punk/Random Access Memories/08 Get Lucky.flac",
+    library: "music",
+    title: "Get Lucky",
+  },
 ];
 
 function track(id: string, title: string, seconds: number): MusicTrack {

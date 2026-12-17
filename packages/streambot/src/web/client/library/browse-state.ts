@@ -7,8 +7,14 @@ export function useParamState() {
   const [params, setParams] = useSearchParams();
   return {
     params,
-    update: (changes: Readonly<Record<string, string>>) => {
-      setParams(applyChanges(params, changes));
+    /** `replace` swaps the current history entry, for changes made while typing. */
+    update: (
+      changes: Readonly<Record<string, string>>,
+      options: { readonly replace?: boolean } = {},
+    ) => {
+      setParams(applyChanges(params, changes), {
+        replace: options.replace === true,
+      });
     },
     /** The address that a change would lead to, for a link. */
     href: (changes: Readonly<Record<string, string>>) =>

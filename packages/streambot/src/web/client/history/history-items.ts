@@ -57,6 +57,7 @@ export function historyItem(entry: HistoryEntry): MediaItem {
       ? {}
       : { durationSeconds: entry.durationSeconds }),
     ...(entry.artworkUrl === undefined ? {} : { artworkUrl: entry.artworkUrl }),
+    ...(entry.badge === undefined ? {} : { badge: entry.badge }),
     ...(entry.sportsArtwork === undefined
       ? {}
       : { sportsArtwork: entry.sportsArtwork }),

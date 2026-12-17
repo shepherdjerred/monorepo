@@ -38,11 +38,12 @@ export function destinationActive(
   );
 }
 
-type ControlKey = RowAction | "menu";
+type ControlKey = RowAction | "menu" | "shuffle";
 type PlayRequest = {
   transport: RowAction;
   placement: Placement;
   anotherStream?: boolean;
+  order?: "inOrder" | "shuffle";
 };
 
 function playTask(
@@ -137,6 +138,11 @@ export function PlayActions(props: {
   extraMenuItems?: readonly MenuItem[];
   /** Controls placed after the play buttons and before the `⋯` menu. */
   trailing?: ReactNode;
+  /**
+   * A whole playlist: its button reads "Play in order" and a Shuffle button beside it plays the
+   * playlist's own items shuffled, both on the playlist's one destination.
+   */
+  playlistOrder?: boolean;
 }) {
   const { item } = props;
   const remote = useRemote();
@@ -144,6 +150,7 @@ export function PlayActions(props: {
     listen: useControl(),
     watch: useControl(),
     menu: useControl(),
+    shuffle: useControl(),
   };
   const [last, setLast] = useState<ControlKey | null>(null);
   const extras = props.extraMenuItems ?? [];
@@ -205,11 +212,40 @@ export function PlayActions(props: {
               <span className="glyph" aria-hidden="true">
                 {GLYPH[transport]}
               </span>
-              {control.pending ? "Sending…" : TRANSPORT_NAME[transport]}
+              {control.pending
+                ? "Sending…"
+                : props.playlistOrder === true
+                  ? "Play in order"
+                  : TRANSPORT_NAME[transport]}
               <span className="visually-hidden">: {item.title}</span>
             </button>
           );
         })}
+        {props.playlistOrder === true &&
+          item.actions.map((transport) => (
+            <button
+              key={"shuffle-" + transport}
+              type="button"
+              data-action="shuffle"
+              className="btn"
+              aria-disabled={noVoice || controls.shuffle.pending}
+              aria-busy={controls.shuffle.pending}
+              aria-describedby={noVoice ? "voice-legend" : undefined}
+              onClick={() => {
+                run("shuffle", {
+                  transport,
+                  placement: "queue",
+                  order: "shuffle",
+                });
+              }}
+            >
+              <span className="glyph" aria-hidden="true">
+                ⤮
+              </span>
+              {controls.shuffle.pending ? "Sending…" : "Shuffle"}
+              <span className="visually-hidden">: {item.title}</span>
+            </button>
+          ))}
         {props.trailing}
         {items.length > 0 && (
           <RowMenu

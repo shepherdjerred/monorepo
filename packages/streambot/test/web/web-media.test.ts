@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { Database } from "bun:sqlite";
+import { createHmac } from "node:crypto";
 import { WebArtwork } from "@shepherdjerred/streambot/web/server/artwork.ts";
+import {
+  SongArtwork,
+  SongArtworkCache,
+  songKey,
+} from "@shepherdjerred/streambot/music/song-artwork.ts";
+import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
+import { ALBUM } from "#music-fixture";
 import {
   LibraryPageSchema,
   SportsResultsSchema,
@@ -11,6 +20,12 @@ import { fixtureSports } from "./web-fixture-media.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 
 let fixture: ReturnType<typeof webFixture>;
+const SONG_FILE: LibraryEntry = {
+  path: "/media/music/Daft Punk/Random Access Memories/08 Get Lucky.flac",
+  relativePath: "Daft Punk/Random Access Memories/08 Get Lucky.flac",
+  library: "music",
+  title: "08 Get Lucky",
+};
 afterEach(() => {
   fixture.close();
   vi.restoreAllMocks();
@@ -119,14 +134,158 @@ describe("web media artwork", () => {
       missing.forEntry(entry, GUILD) ?? "",
       "http://127.0.0.1:8080",
     );
-    await expect(
-      missing.resolve(url.searchParams.get("id") ?? ""),
-    ).rejects.toThrow("Artwork is unavailable");
-    await expect(missing.resolve("unknown")).rejects.toThrow(
-      "Artwork is unavailable",
-    );
+    for (const id of [url.searchParams.get("id") ?? "", "unknown"]) {
+      const response = await missing.resolve(id);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe(
+        "private, max-age=86400",
+      );
+      expect(await response.json()).toEqual({
+        code: "artwork_unavailable",
+        message: "Artwork is unavailable for this title.",
+      });
+    }
     const disabled = new WebArtwork(() => LIBRARY, undefined);
     expect(disabled.forEntry(entry, GUILD)).toBeUndefined();
+  });
+});
+
+describe("cacheable artwork and song art", () => {
+  test("a missing poster stays a cacheable 404 through the API instead of no-store", async () => {
+    fixture = webFixture();
+    const response = await fixture.handler(
+      get(
+        "/api/artwork?" +
+          new URLSearchParams({ guildId: GUILD, id: "x" }).toString(),
+      ),
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe(
+      "private, max-age=86400",
+    );
+  });
+
+  test("music files never ask TMDB; they use song art from MusicBrainz", async () => {
+    fixture = webFixture();
+    const lookup = vi.fn(() => Promise.resolve(null));
+    const songs = new SongArtwork(
+      new SongArtworkCache(new Database(":memory:")),
+      { releaseGroups: () => Promise.resolve([]) },
+    );
+    songs.cache.write(
+      songKey({ artist: "Daft Punk", title: "Get Lucky" }),
+      ALBUM,
+    );
+    const artwork = new WebArtwork(() => [SONG_FILE], lookup);
+    expect(artwork.forEntry(SONG_FILE, GUILD)).toBeUndefined();
+    artwork.connect({ secret: "fixture-secret", songs });
+    expect(artwork.forEntry(SONG_FILE, GUILD)).toBe(
+      "/api/music/artwork?" +
+        new URLSearchParams({ guildId: GUILD, id: ALBUM }).toString(),
+    );
+    expect(
+      artwork.forSource(
+        { kind: "file", path: SONG_FILE.path, title: SONG_FILE.title },
+        GUILD,
+      ),
+    ).toContain(ALBUM);
+    const id = createHmac(
+      "sha256",
+      createHmac("sha256", "fixture-secret")
+        .update("streambot-artwork-v1")
+        .digest(),
+    )
+      .update(SONG_FILE.path)
+      .digest("hex");
+    const response = await artwork.resolve(id);
+    expect(response.status).toBe(404);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  test("artwork URLs are signed with the deployment secret, so they survive a restart", () => {
+    fixture = webFixture();
+    const urls = ["fixture-secret", "fixture-secret", "other-secret"].map(
+      (secret) => {
+        const artwork = new WebArtwork(
+          () => LIBRARY,
+          () => Promise.resolve(null),
+        );
+        artwork.connect({
+          secret,
+          songs: new SongArtwork(
+            new SongArtworkCache(new Database(":memory:")),
+            { releaseGroups: () => Promise.resolve([]) },
+          ),
+        });
+        const entry = LIBRARY[0];
+        if (entry === undefined) throw new Error("Expected a library entry");
+        return artwork.forEntry(entry, GUILD);
+      },
+    );
+    expect(urls[0]).toBe(urls[1]);
+    expect(urls[0]).not.toBe(urls[2]);
+  });
+
+  test("a YouTube song looks up its album art lazily and falls back to the thumbnail", async () => {
+    fixture = webFixture();
+    const releaseGroups = vi.fn(() => Promise.resolve([ALBUM]));
+    const songs = new SongArtwork(
+      new SongArtworkCache(new Database(":memory:")),
+      {
+        releaseGroups,
+        fetch: vi
+          .fn<typeof fetch>()
+          .mockImplementation(() =>
+            Promise.resolve(new Response(null, { status: 307 })),
+          ),
+      },
+    );
+    const artwork = new WebArtwork(() => [], undefined);
+    artwork.connect({ secret: "fixture-secret", songs });
+    const source = {
+      kind: "url" as const,
+      url: "https://www.youtube.com/watch?v=yXQViqx6GMY",
+    };
+    const thumbnail = "https://i.ytimg.com/vi/yXQViqx6GMY/hqdefault.jpg";
+    const title =
+      "Mariah Carey - All I Want for Christmas Is You (Plankton Cover";
+    // Search results never pay for a lookup.
+    expect(artwork.forSource(source, GUILD, thumbnail)).toBe(thumbnail);
+    const lazy = artwork.forSource(source, GUILD, thumbnail, title) ?? "";
+    expect(lazy).toMatch(/^\/api\/artwork\/song\?/u);
+    const params = new URL(lazy, "http://127.0.0.1").searchParams;
+    expect(params.get("artist")).toBe("Mariah Carey");
+    expect(params.get("title")).toBe("All I Want for Christmas Is You");
+    const tampered = new URLSearchParams(params);
+    tampered.set("title", "Something else");
+    const refused = await artwork.resolveSong(tampered);
+    expect(refused.status).toBe(404);
+    expect(releaseGroups).not.toHaveBeenCalled();
+    const found = await artwork.resolveSong(params);
+    expect(found.status).toBe(302);
+    expect(found.headers.get("location")).toBe(
+      "/api/music/artwork?" +
+        new URLSearchParams({ guildId: GUILD, id: ALBUM }).toString(),
+    );
+    expect(found.headers.get("cache-control")).toBe("private, max-age=86400");
+    // Now cached: the page links the album art directly.
+    expect(artwork.forSource(source, GUILD, thumbnail, title)).toBe(
+      found.headers.get("location"),
+    );
+    const unknown = artwork.forSource(
+      source,
+      GUILD,
+      thumbnail,
+      "Nobody - Nothing",
+    );
+    releaseGroups.mockResolvedValueOnce([]);
+    const fallback = await artwork.resolveSong(
+      new URL(unknown ?? "", "http://127.0.0.1").searchParams,
+    );
+    expect(fallback.headers.get("location")).toBe(thumbnail);
+    expect(
+      artwork.forSource(source, GUILD, thumbnail, "Nobody - Nothing"),
+    ).toBe(thumbnail);
   });
 });
 
