@@ -18,11 +18,10 @@ import {
 const packageRoot = path.resolve(import.meta.dir, "../..");
 const args = new Set(Bun.argv.slice(2));
 const databaseUrl = Bun.env["DATABASE_URL"]?.trim();
-const useFixture =
-  args.has("--fixture") ||
-  Bun.env["ERRORS_FIXTURE"] === "1" ||
-  databaseUrl === undefined ||
-  databaseUrl === "";
+const useFixture = args.has("--fixture");
+if (!useFixture && (databaseUrl === undefined || databaseUrl === "")) {
+  throw new Error("Set DATABASE_URL for local storage or pass --fixture");
+}
 
 const host = Bun.env["HOST"]?.trim() ?? "127.0.0.1";
 const portRaw = Bun.env["PORT"]?.trim();
@@ -41,7 +40,7 @@ const consolePublicOrigin =
 
 const repo = useFixture
   ? createInMemoryErrorsRepository({ publicIngestOrigin, consolePublicOrigin })
-  : createPrismaErrorsRepository(createDatabase(databaseUrl), {
+  : createPrismaErrorsRepository(createDatabase(databaseUrl ?? ""), {
       publicIngestOrigin,
       consolePublicOrigin,
     });
