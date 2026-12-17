@@ -11,6 +11,15 @@ const herdrDir = path.join(
 );
 const modsDir = path.join(herdrDir, "mods");
 
+async function writeRegistrySubagents(tempDir: string): Promise<void> {
+  await Bun.write(
+    path.join(tempDir, "registry-subagents.js"),
+    await Bun.file(
+      path.join(modsDir, "my-agents/registry-subagents.js"),
+    ).text(),
+  );
+}
+
 const WINDOWS_KNOWN_AGENTS = [
   { key: "claude", name: "Claude Code", installed: true, run: ["claude"] },
   {
@@ -156,6 +165,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
       ].join("\n"),
     );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
+    await writeRegistrySubagents(tempDir);
 
     const runnerPath = path.join(tempDir, "runner.js");
     await Bun.write(
@@ -803,6 +813,7 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       ].join("\n"),
     );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
+    await writeRegistrySubagents(tempDir);
 
     const runnerPath = path.join(tempDir, "runner.js");
     await Bun.write(
