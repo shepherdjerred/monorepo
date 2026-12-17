@@ -93,8 +93,8 @@ describe("cloudflare-operator-system NetworkPolicies", () => {
       ingress: [
         {
           from: [
-            { ipBlock: { cidr: "10.244.0.1/32" } },
-            { ipBlock: { cidr: "10.244.0.0/32" } },
+            { ipBlock: { cidr: "10.244.2.1/32" } },
+            { ipBlock: { cidr: "10.244.2.0/32" } },
             { ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } },
             { ipBlock: { cidr: `${PROD_NODE_LAN_IP}/32` } },
           ],

@@ -107,6 +107,7 @@ export const TORVALDS_SOURCE_PATCHES = [
   "apiserver",
   "etcd-metrics",
   "flannel-network-policies",
+  "pod-network",
   "image",
   "dns",
   "kubelet",

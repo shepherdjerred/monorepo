@@ -14,7 +14,7 @@ const release = {
   bundleSha256: "b".repeat(64),
   bundleKey: "releases/legacy.zip",
   releaseId: "c".repeat(12),
-  trustedConnectorCidr: "10.244.0.0/24",
+  trustedConnectorCidr: "10.244.2.0/23",
 };
 
 async function render(values: Record<string, unknown>) {
