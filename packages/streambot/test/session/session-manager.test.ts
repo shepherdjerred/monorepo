@@ -493,6 +493,35 @@ describe("SessionManager", () => {
     await manager.destroyAll();
   });
 
+  test("activeRoomCount counts rooms with playback under way, not idle or paused ones", async () => {
+    const { manager } = await sessionHarness(2);
+    // A session that has not been given anything to play holds no stream.
+    manager.ensureForPlay({
+      guildId: GUILD,
+      voiceChannelId: CHANNEL_B,
+      statusChannelId: STATUS,
+    });
+    expect(manager.activeRoomCount()).toBe(0);
+
+    const handle = addFile(manager);
+    await waitUntil(() => handle?.view().state === "streaming");
+    expect(manager.activeRoomCount()).toBe(1);
+
+    handle?.dispatch({ type: "PAUSE", positionSeconds: 5 });
+    await waitUntil(() => handle?.view().state === "paused");
+    expect(manager.activeRoomCount()).toBe(0);
+
+    handle?.dispatch({ type: "RESUME" });
+    await waitUntil(() => handle?.view().state === "streaming");
+    expect(manager.activeRoomCount()).toBe(1);
+
+    handle?.dispatch({ type: "STOP" });
+    await waitUntil(() => manager.getExisting(GUILD, CHANNEL_A) === null);
+    expect(manager.activeRoomCount()).toBe(0);
+
+    await manager.destroyAll();
+  });
+
   test("resumeAll drops a persisted session no userbot can serve", async () => {
     // no member userbot exists for this guild
     expect(await resumeWithUnavailablePool(false)).toBe(false);

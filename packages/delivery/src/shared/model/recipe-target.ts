@@ -22,3 +22,17 @@ export const stepFields = {
   instance: TargetInstanceSchema,
   pointOfNoReturn: z.boolean().default(false),
 };
+
+/**
+ * A read-only gate that holds the restarting sync while streams play, for at
+ * most `holdLimitMinutes`; an interrupted stream resumes after the restart.
+ */
+export const StreamIdleStepSchema = z.strictObject({
+  kind: z.literal("stream-idle"),
+  ...stepFields,
+  holdLimitMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60),
+});

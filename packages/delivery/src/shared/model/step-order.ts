@@ -18,42 +18,51 @@ export function hasOrderedTofuPlan(steps: readonly { kind: string }[]) {
   return kinds === "plan,apply" || kinds === "plan,approve,apply";
 }
 
+/** Read-only gates that hold a release's restarting sync until nobody is disturbed by it. */
+const PRE_SYNC_GATES: Readonly<Record<string, string>> = {
+  "players-offline":
+    "A players-offline gate runs before sync, which restarts the server",
+  "stream-idle":
+    "A stream-idle gate runs before sync, which restarts the streamer",
+};
+
 /**
  * A minecraft-upgrade reads the retained volume back after sync. Historical
- * `verified-restore` rows take that same path. A players-offline gate holds
- * the restart until the server is empty, so it comes before sync, and only
- * once.
+ * `verified-restore` rows take that same path. A players-offline or
+ * stream-idle gate holds the restart until nobody is disturbed by it, so it
+ * comes before sync, and each kind only once.
  */
 export function misplacedUpgrades(
   steps: readonly { kind: string; releaseMode?: string }[],
 ) {
   const sync = steps.findIndex((step) => step.kind === "sync");
-  const gates = steps.filter((step) => step.kind === "players-offline");
   return [
-    ...steps.flatMap((step, index) =>
-      (step.kind === "minecraft-upgrade" && index < sync) ||
-      (step.kind === "players-offline" && index > sync)
+    ...steps.flatMap((step, index) => {
+      const gate = PRE_SYNC_GATES[step.kind];
+      if (step.kind === "minecraft-upgrade" && index < sync)
+        return [
+          {
+            code: "custom" as const,
+            path: ["steps", index],
+            message:
+              "A minecraft-upgrade runs after sync and reads back the retained volume",
+          },
+        ];
+      return gate !== undefined && index > sync
+        ? [{ code: "custom" as const, path: ["steps", index], message: gate }]
+        : [];
+    }),
+    ...Object.keys(PRE_SYNC_GATES).flatMap((kind) =>
+      steps.filter((step) => step.kind === kind).length > 1
         ? [
             {
               code: "custom" as const,
-              path: ["steps", index],
-              message:
-                step.kind === "minecraft-upgrade"
-                  ? "A minecraft-upgrade runs after sync and reads back the retained volume"
-                  : "A players-offline gate runs before sync, which restarts the server",
+              path: ["steps"],
+              message: `A recipe holds at most one ${kind} gate`,
             },
           ]
         : [],
     ),
-    ...(gates.length > 1
-      ? [
-          {
-            code: "custom" as const,
-            path: ["steps"],
-            message: "A recipe holds at most one players-offline gate",
-          },
-        ]
-      : []),
   ];
 }
 

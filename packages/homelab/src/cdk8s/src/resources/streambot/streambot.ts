@@ -33,6 +33,10 @@ import {
   PINCHTAB_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
+  STREAMBOT_BUSY_INGRESS_POLICY,
+  STREAMBOT_METRICS_SERVICE,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/streambot/busy-gate.ts";
+import {
   discordVoiceRtpEgressRule,
   dnsEgressRule,
   flagsEgress,
@@ -365,20 +369,12 @@ export function createStreambotDeployment(
         },
       };
     },
-    // Internal-only metrics Service + ServiceMonitor so Prometheus scrapes the streambot `/metrics`
-    // endpoint on :9466. The separate web Service never exposes this port.
-    metrics: {
-      serviceId: "streambot-metrics-service",
-      serviceName: "streambot-metrics",
-      app: "streambot-metrics",
-      port: 9466,
-      targetPort: 9466,
-      monitorName: "streambot-metrics",
-    },
+    metrics: STREAMBOT_METRICS_SERVICE,
     // The media chart owns namespace-wide ingress; this explicit Egress policy
     // covers every dependency Streambot dials while keeping RFC 1918 and
     // tailnet ranges closed to public web and Discord voice RTP traffic.
     policies: [
+      STREAMBOT_BUSY_INGRESS_POLICY,
       {
         name: "streambot-egress-policy",
         selects: "app",

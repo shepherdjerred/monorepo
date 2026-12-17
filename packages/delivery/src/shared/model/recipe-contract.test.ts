@@ -302,45 +302,6 @@ describe("recipeFromPipeline", () => {
     ]);
   });
 
-  test("a players-offline gate holds the restarting sync, once", async () => {
-    const tsmc = await registered("specialized/minecraft-tsmc/pipeline.json");
-    const recipe = recipeFromPipeline(tsmc);
-    if (recipe.kind !== "kubernetes-application")
-      throw new Error("TSMC maps onto an Application recipe");
-    const gate = {
-      kind: "players-offline" as const,
-      instance: recipe.steps[0]?.instance ?? "",
-      pointOfNoReturn: false,
-    };
-    expect(
-      RecipeDefinitionSchema.safeParse({
-        ...recipe,
-        steps: [gate, ...recipe.steps],
-      }).success,
-    ).toBe(true);
-    expect(
-      RecipeDefinitionSchema.safeParse({
-        ...recipe,
-        steps: [...recipe.steps, gate],
-      }).error?.issues,
-    ).toEqual([
-      expect.objectContaining({
-        message:
-          "A players-offline gate runs before sync, which restarts the server",
-      }),
-    ]);
-    expect(
-      RecipeDefinitionSchema.safeParse({
-        ...recipe,
-        steps: [gate, gate, ...recipe.steps],
-      }).error?.issues,
-    ).toEqual([
-      expect.objectContaining({
-        message: "A recipe holds at most one players-offline gate",
-      }),
-    ]);
-  });
-
   test("maps Tofu stacks by their reviewed policy mode", () => {
     expect(tofu("github")).toMatchObject({
       kind: "tofu",
@@ -909,4 +870,65 @@ test("only a Kubernetes Application has a removal adapter (4.10)", () => {
   expect(targetWithoutRemoval(host)).toBe("operator-run host");
   // A compound is removable only when every sub-recipe is.
   expect(targetWithoutRemoval(withChannel)).toBe("channel");
+});
+
+describe("pre-sync gates", () => {
+  test.each([
+    {
+      kind: "players-offline" as const,
+      fields: {},
+      misplaced:
+        "A players-offline gate runs before sync, which restarts the server",
+    },
+    {
+      kind: "stream-idle" as const,
+      fields: { holdLimitMinutes: 180 },
+      misplaced:
+        "A stream-idle gate runs before sync, which restarts the streamer",
+    },
+  ])(
+    "a $kind gate holds the restarting sync, once",
+    async ({ kind, fields, misplaced }) => {
+      const tsmc = await registered("specialized/minecraft-tsmc/pipeline.json");
+      const recipe = recipeFromPipeline(tsmc);
+      if (recipe.kind !== "kubernetes-application")
+        throw new Error("TSMC maps onto an Application recipe");
+      const gate = {
+        kind,
+        instance: recipe.steps[0]?.instance ?? "",
+        pointOfNoReturn: false,
+        ...fields,
+      };
+      const issues = (steps: unknown[]) =>
+        RecipeDefinitionSchema.safeParse({ ...recipe, steps }).error?.issues;
+      expect(issues([gate, ...recipe.steps])).toBeUndefined();
+      expect(issues([...recipe.steps, gate])).toEqual([
+        expect.objectContaining({ message: misplaced }),
+      ]);
+      expect(issues([gate, gate, ...recipe.steps])).toEqual([
+        expect.objectContaining({
+          message: `A recipe holds at most one ${kind} gate`,
+        }),
+      ]);
+    },
+  );
+
+  test("a stream-idle gate requires a bounded hold", async () => {
+    const recipe = recipeFromPipeline(
+      await registered("specialized/minecraft-tsmc/pipeline.json"),
+    );
+    if (recipe.kind !== "kubernetes-application")
+      throw new Error("TSMC maps onto an Application recipe");
+    const instance = recipe.steps[0]?.instance ?? "";
+    for (const holdLimitMinutes of [undefined, 0, 24 * 60 + 1])
+      expect(
+        RecipeDefinitionSchema.safeParse({
+          ...recipe,
+          steps: [
+            { kind: "stream-idle", instance, holdLimitMinutes },
+            ...recipe.steps,
+          ],
+        }).success,
+      ).toBe(false);
+  });
 });

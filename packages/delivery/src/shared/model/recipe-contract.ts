@@ -21,8 +21,13 @@ import {
   misplacedUpgrades,
   sharedArchiveRelease,
 } from "./step-order.ts";
+import { stepInstanceExpectation } from "./recipe-steps.ts";
 import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
-import { RunnerReferenceSchema, stepFields } from "./recipe-target.ts";
+import {
+  RunnerReferenceSchema,
+  StreamIdleStepSchema,
+  stepFields,
+} from "./recipe-target.ts";
 
 /**
  * Recipe (model 4.7): an immutable, target-typed description of how one
@@ -250,6 +255,7 @@ export const KubernetesStepSchema = z.discriminatedUnion("kind", [
     releaseMode: MinecraftReleaseModeSchema,
   }),
   z.strictObject({ kind: z.literal("players-offline"), ...stepFields }),
+  StreamIdleStepSchema,
 ]);
 export type KubernetesStep = z.infer<typeof KubernetesStepSchema>;
 
@@ -270,43 +276,6 @@ export const OracleSchema = z.strictObject({
     .default([]),
   monitor: MonitorSchema.optional(),
 });
-
-function stepInstanceExpectation(
-  step: KubernetesStep,
-  application: string,
-): string {
-  switch (step.kind) {
-    case "worker-rollout":
-      return `worker-pool:${step.target}`;
-    case "static-site":
-      return `bucket:${step.policy.bucket}`;
-    case "apply-safety":
-    case "sync":
-    case "archive":
-    case "forum-bundle":
-    case "minecraft-upgrade":
-    case "players-offline":
-      return application;
-  }
-}
-
-export function stepComponents(step: KubernetesStep): string[] {
-  switch (step.kind) {
-    case "worker-rollout":
-    case "minecraft-upgrade":
-      return [step.imageComponent];
-    case "static-site":
-      return [step.policy.archiveComponent];
-    case "archive":
-      return [step.archiveComponent];
-    case "forum-bundle":
-      return [step.imageComponent, step.bundleComponent];
-    case "apply-safety":
-    case "sync":
-    case "players-offline":
-      return [];
-  }
-}
 
 /** Parameter paths a Git source refuses: anything but a Kustomize image override bound as a complete reference. */
 function gitSourceParameterRefusals(recipe: {

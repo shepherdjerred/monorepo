@@ -1,5 +1,40 @@
 import { gzipSync } from "node:zlib";
-import { DeploymentDetailSchema } from "@shepherdjerred/delivery/contract";
+import {
+  DeploymentDetailSchema,
+  EvidenceInputSchema,
+  type DeploymentDetail,
+  type EvidenceInput,
+} from "@shepherdjerred/delivery/contract";
+
+/**
+ * A stage writer for step tests: each write becomes one line in `calls`
+ * (`record <key> <status> | <message> | <evidence summaries>`), and every
+ * evidence item must survive the wire as `EvidenceInput`.
+ */
+export function stageRecorder(calls: string[]) {
+  return async (
+    _current: DeploymentDetail,
+    key: string,
+    status: "running" | "succeeded" | "failed",
+    receipt: {
+      operationId: string;
+      evidence?: EvidenceInput[];
+      message?: string;
+    },
+  ) => {
+    for (const item of receipt.evidence ?? [])
+      EvidenceInputSchema.parse(await Response.json(item).json());
+    calls.push(
+      [
+        `record ${key} ${status}`,
+        receipt.message ?? "",
+        ...(receipt.evidence ?? []).map((item) => item.summary),
+      ]
+        .filter((part) => part !== "")
+        .join(" | "),
+    );
+  };
+}
 
 /** Build a minimal POSIX ustar `.tgz` archive in memory for chart template tests. */
 export function buildChartTgz(

@@ -21,6 +21,7 @@ import { awaitAttestations } from "./operator-run.ts";
 import { runWorkerRolloutStep } from "./worker-rollout.ts";
 import { runMinecraftUpgradeStep } from "./minecraft-upgrade.ts";
 import { runPlayersOfflineStep } from "./players-offline.ts";
+import { runStreamIdleStep } from "./stream-idle.ts";
 import { runChannelStep } from "./channel.ts";
 import { stepLease, withLeaseRenewal } from "./lease.ts";
 import { runStaticSiteStep } from "./static-site.ts";
@@ -94,6 +95,9 @@ async function runKubernetesStep(
     case "players-offline":
       requireSettledBefore(steps, current.stages, key);
       return await runPlayersOfflineStep(current, key);
+    case "stream-idle":
+      requireSettledBefore(steps, current.stages, key);
+      return await runStreamIdleStep(current, key, step.holdLimitMinutes);
     case "static-site":
       requireSyncedBefore(steps, key, step.kind);
       requireSettledBefore(steps, current.stages, key);

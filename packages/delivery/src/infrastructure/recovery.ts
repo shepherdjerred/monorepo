@@ -91,6 +91,7 @@ function requireSettled(
 /** Pre-sync Application steps that read live state without mutating external targets. */
 const READ_ONLY_PRE_SYNC_STEPS: ReadonlySet<KubernetesStep["kind"]> = new Set([
   "players-offline",
+  "stream-idle",
 ]);
 
 function modelSyncTarget(

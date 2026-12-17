@@ -387,6 +387,18 @@ console even if the Pod is unready. While anyone is connected, or the console
 does not answer, the step waits and asks again each tick. An unknown reply fails
 it.
 
+`streambot/prod`'s `stream-idle` step reads
+`http://streambot-metrics.media.svc.cluster.local:9466/busy`, which a
+NetworkPolicy admits from the Delivery worker alone. Streambot answers
+`{ active }`, its voice rooms with playback under way. A name that does not
+resolve or a refused connection means no Pod can be streaming, so the gate
+passes. While rooms play, or `/busy` times out or answers a non-200 status, the
+step waits and asks again each tick. A 200 with any other body fails it. The
+hold is bounded by the recipe step's `holdLimitMinutes`: the Delivery API
+records the gate stage's `startedAt` once, so the elapsed hold survives worker
+restarts and replays, and once it reaches the limit the step succeeds and the
+sync restarts Streambot, which resumes its sessions.
+
 Rollbacks of TSMC stay refused.
 
 A `channel` recipe freezes two steps, and only the npm store has an adapter

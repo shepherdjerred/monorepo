@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { EvidenceInputSchema } from "@shepherdjerred/delivery/contract";
-import { artifact, detail, recipe } from "#lib/delivery/model/testing.ts";
+import {
+  artifact,
+  detail,
+  recipe,
+  stageRecorder,
+} from "#lib/delivery/model/testing.ts";
 import type { CommandResult } from "#activities/homelab/mining-reset-kubectl.ts";
 import {
   parsePlayerList,
@@ -54,21 +58,7 @@ const EMPTY = listed("There are 0 of a max of 20 players online: \n");
 function effects(pods: unknown[], reply: CommandResult) {
   const calls: string[] = [];
   const recorded: PlayersOfflineEffects = {
-    record: async (_current, key, status, receipt) => {
-      for (const item of receipt.evidence ?? []) {
-        const wire: unknown = await Response.json(item).json();
-        EvidenceInputSchema.parse(wire);
-      }
-      calls.push(
-        [
-          `record ${key} ${status}`,
-          receipt.message ?? "",
-          ...(receipt.evidence ?? []).map((item) => item.summary),
-        ]
-          .filter((part) => part !== "")
-          .join(" | "),
-      );
-    },
+    record: stageRecorder(calls),
     pods: async () => {
       calls.push("pods");
       return pods;

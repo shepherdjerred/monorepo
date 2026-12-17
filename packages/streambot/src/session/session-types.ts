@@ -254,3 +254,24 @@ export type SessionManagerDeps = {
     channelId: ChannelId,
   ) => readonly UserId[];
 };
+
+/** Playback machine states between a play and the end of its queue. */
+const PLAYBACK_IN_PROGRESS: ReadonlySet<string> = new Set([
+  "joining",
+  "advance",
+  "skipped",
+  "resolving",
+  "streaming",
+  "failed",
+]);
+
+/** Distinct voice rooms in which at least one session's playback is under way. */
+export function countPlayingRooms(sessions: Iterable<Session>): number {
+  const rooms = new Set<string>();
+  for (const session of sessions) {
+    const state = session.actor.getSnapshot().value;
+    if (typeof state === "string" && PLAYBACK_IN_PROGRESS.has(state))
+      rooms.add(keyOf(session.guildId, session.voiceChannelId));
+  }
+  return rooms.size;
+}

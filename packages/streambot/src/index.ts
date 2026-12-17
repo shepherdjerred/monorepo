@@ -25,6 +25,7 @@ import {
   stopMetricsServer,
   featureFlagMetrics,
 } from "@shepherdjerred/streambot/observability/metrics.ts";
+import { setActiveRoomSource } from "@shepherdjerred/streambot/observability/metrics-http.ts";
 import { startGpuCollector } from "@shepherdjerred/streambot/observability/gpu-collector.ts";
 import { initializeBugsink } from "@shepherdjerred/streambot/observability/bugsink.ts";
 import { assertIncomingAudioSupported } from "@shepherdjerred/discord-video-stream";
@@ -83,9 +84,7 @@ async function main(): Promise<void> {
   await initializeDynamicConfig({
     seed: dynamicConfigSeed(config),
     config,
-    log: (message) => {
-      logger.warn(message);
-    },
+    log: logger.warn,
     metrics: featureFlagMetrics,
   });
   // Manual voice spans and correlated logs must be active before model initialization emits its
@@ -270,6 +269,7 @@ async function main(): Promise<void> {
     },
   });
   refs.sessions = sessions;
+  setActiveRoomSource(() => sessions.activeRoomCount());
 
   await Promise.all([commandBot.login(), commandBot.ready]);
   // Resume after login so the back-online announcements can be posted (and the pool is up).
