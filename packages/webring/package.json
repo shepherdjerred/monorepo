@@ -17,7 +17,7 @@
     "url": "https://github.com/shepherdjerred/monorepo/issues"
   },
   "type": "module",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "scripts": {
     "lint": "oxlint-run src",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
