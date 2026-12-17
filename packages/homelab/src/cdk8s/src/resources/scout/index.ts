@@ -37,6 +37,7 @@ import {
   SCOUT_DUCKDB_SCRATCH,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/gateway.ts";
 import { createScoutActivityWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/activity-worker.ts";
+import { scoutPostgreSQLServerName } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/scout-db.ts";
 import { scoutRuntimeProbes } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/probes.ts";
 import {
   riotRsoEnv,
@@ -150,7 +151,7 @@ export function createScoutDeployment(
       key: "password",
     }),
     DATABASE_URL: EnvValue.fromValue(
-      `postgresql://$(DB_USER):$(DB_PASSWORD)@scout-${stage}-postgresql.scout-${stage}.svc.cluster.local:5432/scout`,
+      `postgresql://$(DB_USER):$(DB_PASSWORD)@${scoutPostgreSQLServerName(stage)}:5432/scout`,
     ),
   };
 

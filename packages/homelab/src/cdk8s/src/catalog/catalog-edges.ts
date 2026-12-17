@@ -65,6 +65,9 @@ const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   // Alertmanager and Temporal mount the CA bundle from cluster-platform.
   ["prometheus/prod", PLATFORM],
   ["temporal/prod", PLATFORM],
+  // Scout PostgreSQL certificates are issued by cluster-platform's ClusterIssuer.
+  ["scout-for-lol/beta", PLATFORM],
+  ["scout-for-lol/prod", PLATFORM],
   // CI and Delivery's stage Jobs run under the queues Kueue's service declares.
   ["woodpecker/prod", "kueue/prod"],
   ["delivery-control-plane/prod", "kueue/prod"],
