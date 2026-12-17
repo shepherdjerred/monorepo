@@ -2845,7 +2845,7 @@ toolkit audit https://sjer.red/ --skip-site-health [--json]
 
 ```bash
 toolkit llm proxy sync-ca [--url https://llm-gateway.tailnet-1a49.ts.net] [--json]
-toolkit llm proxy enable [--proxy-url http://llm-gateway.tailnet-1a49.ts.net:8080] [--admin-url https://llm-gateway.tailnet-1a49.ts.net] [--json]
+toolkit llm proxy enable [--proxy-url http://llm-proxy.tailnet-1a49.ts.net:8080] [--admin-url https://llm-gateway.tailnet-1a49.ts.net] [--json]
 toolkit llm proxy disable [--json]
 toolkit llm proxy status [--json]
 toolkit llm proxy env <cli> [--format sh|fish|powershell|json]
