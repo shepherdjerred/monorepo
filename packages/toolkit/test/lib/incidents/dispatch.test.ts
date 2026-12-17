@@ -10,7 +10,7 @@ import {
   type UsageSnapshot,
   type UsageWindow,
 } from "#lib/brim/cache.ts";
-import { BrimServiceUnavailableError } from "#lib/brim/shared.ts";
+import { BrimServiceUnavailableError } from "#lib/brim/errors.ts";
 import {
   AUTO_PROVIDER_FALLBACK,
   dispatchCommander,

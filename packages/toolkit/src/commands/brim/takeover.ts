@@ -9,10 +9,8 @@ import {
   SnapshotCacheMissingError,
   type UsageSnapshot,
 } from "#lib/brim/cache.ts";
-import {
-  BrimServiceUnavailableError,
-  loadBrimRankingSnapshots,
-} from "#lib/brim/shared.ts";
+import { BrimServiceUnavailableError } from "#lib/brim/errors.ts";
+import { loadBrimRankingSnapshots } from "#lib/brim/shared.ts";
 import {
   formatLaunch,
   LaunchError,

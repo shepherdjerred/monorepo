@@ -239,4 +239,40 @@ describe("module and proxy environment settings", () => {
       }),
     ).toThrow(/AGENTS_HUB_TOKEN/u);
   });
+
+  test("requires complete LLM_GATEWAY_* configuration when any LLM_GATEWAY_* variable is set", () => {
+    const full = readConfig({
+      ...base,
+      LLM_GATEWAY_URL: "http://llm-gateway.llm.svc:7490",
+      LLM_GATEWAY_ADMIN_TOKEN: "c".repeat(32),
+      LLM_GATEWAY_INGRESS_IDENTITY_DIR: "/var/run/llm",
+      LLM_GATEWAY_OPERATOR_LOGINS: "jerred@example.com",
+    });
+    expect(full.LLM_GATEWAY_URL).toBe("http://llm-gateway.llm.svc:7490");
+
+    const fallback = readConfig({
+      ...base,
+      LLM_GATEWAY_URL: "http://llm-gateway.llm.svc:7490",
+      LLM_GATEWAY_ADMIN_TOKEN: "c".repeat(32),
+      BRIM_API_URL: "http://brim.agents.svc:7460",
+      BRIM_HUB_TOKEN: "d".repeat(32),
+      BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
+      BRIM_OPERATOR_LOGINS: "jerred@example.com",
+    });
+    expect(fallback.LLM_GATEWAY_URL).toBe("http://llm-gateway.llm.svc:7490");
+
+    expect(() =>
+      readConfig({
+        ...base,
+        LLM_GATEWAY_INGRESS_IDENTITY_DIR: "/var/run/llm",
+      }),
+    ).toThrow(/LLM_GATEWAY_URL/u);
+
+    expect(() =>
+      readConfig({
+        ...base,
+        LLM_GATEWAY_OPERATOR_LOGINS: "jerred@example.com",
+      }),
+    ).toThrow(/LLM_GATEWAY_URL/u);
+  });
 });

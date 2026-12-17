@@ -59,6 +59,7 @@ import { BrimPrioritiesPage } from "#modules/brim/priorities.tsx";
 import { BrimRequestPage } from "#modules/brim/request.tsx";
 import { BrimSessionPage, BrimSessionsPage } from "#modules/brim/sessions.tsx";
 import { BrimUsagePage } from "#modules/brim/usage.tsx";
+import { createLlmRoutes } from "#modules/llm/client.tsx";
 import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
 
@@ -408,6 +409,10 @@ const brimPrioritiesRoute = createRoute({
   component: BrimPrioritiesPage,
 });
 
+// LLM Console.
+// LLM Gateway console: unified overview, traces, policies, and spend.
+const llmRoutes = createLlmRoutes(() => rootRoute);
+
 // Security: pages from `@shepherdjerred/security`.
 const securityRoutes = createSecurityRoutes(() => rootRoute);
 
@@ -486,6 +491,7 @@ export const routeTree = rootRoute.addChildren([
   brimSessionRoute,
   brimRequestRoute,
   brimPrioritiesRoute,
+  ...llmRoutes,
   ...securityRoutes,
   experimentsRoute,
   newExperimentRoute,

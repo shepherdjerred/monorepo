@@ -24,6 +24,11 @@ import {
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
 import { createIncidentsServerModule } from "../modules/incidents/server.ts";
+import {
+  createLlmGatewayOperatorCheck,
+  createLlmGatewayServerModule,
+  resolveLlmGatewayUpstreamConfig,
+} from "../modules/llm/server.ts";
 import { createSecurityServerModule } from "../modules/security/server.ts";
 import { createTracesServerModule } from "../modules/traces/server.ts";
 import { createTrackerServerModule } from "../modules/tracker/server.ts";
@@ -107,6 +112,7 @@ export function createServerModules(
   const experiments = configuredExperiments(config, verifyOperator);
   const agentsUpstream = resolveAgentsUpstreamConfig(config);
   const brimUpstream = resolveBrimUpstreamConfig(config);
+  const llmGatewayUpstream = resolveLlmGatewayUpstreamConfig(config);
   return [
     // Flags come from the module's default reader: Hub's process-wide flag
     // client (`alert-dashboard/prod`), initialised before this runs.
@@ -161,6 +167,22 @@ export function createServerModules(
               operatorLogins: brimUpstream.operatorLogins,
               peerAddress,
             }),
+          },
+    ),
+    createLlmGatewayServerModule(
+      llmGatewayUpstream === null
+        ? null
+        : {
+            origin: llmGatewayUpstream.origin,
+            token: llmGatewayUpstream.token,
+            authorize: createLlmGatewayOperatorCheck({
+              identityDirectory: llmGatewayUpstream.identityDirectory,
+              operatorLogins: llmGatewayUpstream.operatorLogins,
+              peerAddress,
+            }),
+            archive,
+            archiveReader: readArchiveObject,
+            tempo,
           },
     ),
   ];

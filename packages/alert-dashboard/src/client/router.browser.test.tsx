@@ -87,6 +87,10 @@ describe("Hub's route tree", () => {
         "/brim/sessions/$sessionId",
         "/brim/sessions/$sessionId/requests/$captureId",
         "/brim/priorities",
+        "/llm",
+        "/llm/traces",
+        "/llm/policies",
+        "/llm/spend",
         "/security",
         "/security/findings",
         "/security/$project",
@@ -152,6 +156,18 @@ describe("Hub's route tree", () => {
     await expect(resolve("/security/monorepo/scans")).resolves.toMatchObject({
       routeId: "/security/$project/scans",
       params: { project: "monorepo" },
+    });
+    await expect(resolve("/llm")).resolves.toMatchObject({
+      routeId: "/llm",
+    });
+    await expect(resolve("/llm/traces")).resolves.toMatchObject({
+      routeId: "/llm/traces",
+    });
+    await expect(resolve("/llm/policies")).resolves.toMatchObject({
+      routeId: "/llm/policies",
+    });
+    await expect(resolve("/llm/spend")).resolves.toMatchObject({
+      routeId: "/llm/spend",
     });
   });
 
