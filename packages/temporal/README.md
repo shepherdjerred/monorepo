@@ -957,7 +957,7 @@ schedule reconciliation.
 | `scout`           | `scout`                                                                                |                                   1 |
 | `agent`           | `agent-task`                                                                           |                                   1 |
 | `promotion`       | `storm-promotion`, `storm-promotion-control`                                           |                         1 per queue |
-| `glitter-corpus`  | `glitter-corpus`                                                                       |                                   1 |
+| `discord-archive` | `discord-archive`                                                                      |                                   1 |
 | `glitter-context` | `glitter-context`                                                                      |                                   1 |
 | `maintenance`     | `maintenance`                                                                          |                                   1 |
 | `media-network`   | `media-network`                                                                        |                                   4 |

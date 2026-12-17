@@ -10,7 +10,7 @@ import {
   GuildSnapshotSchema,
   StoredObjectSchema,
   type CurrentMessage,
-} from "#shared/glitter/glitter-corpus.ts";
+} from "#shared/discord-archive/discord-archive-schemas.ts";
 import { generationRequestSha256 } from "#activities/glitter/context/refresh/glitter-context-refresh-cache.ts";
 import { auditGlitterContextGenerationCache } from "./glitter-context-audit.ts";
 import * as glitterLlm from "#activities/glitter/context/refresh/glitter-context-refresh-llm.ts";

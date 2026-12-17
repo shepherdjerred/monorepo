@@ -180,7 +180,7 @@ export function createTemporalChart(app: App) {
                       RENOVATE_PROPOSAL_COMPONENT,
                       "streambot-worker",
                       "scout-worker",
-                      "glitter-corpus-worker",
+                      "discord-archive-worker",
                       "glitter-context-worker",
                       "billing-worker",
                       "central-workflows",

@@ -8,7 +8,7 @@
  * digest, not by run, so a local run reuses everything a production run already
  * paid for.
  *
- * Requires GLITTER_DISCORD_GUILD_ID, the GLITTER_CORPUS_S3_* credentials, and
+ * Requires the DISCORD_ARCHIVE_S3_* credentials, GLITTER_CORPUS_S3_BUCKET, and
  * the provider key its models route to (OPENAI_API_KEY for the catalog
  * defaults). A non-dry run additionally opens a pull request and needs
  * the GITHUB_APP_* credentials.

@@ -128,10 +128,10 @@ export const TEMPORAL_DOMAIN_QUEUES: readonly TemporalDomainQueueDefinition[] =
       servedNamespaces: ["prod"],
     },
     {
-      queue: "glitter-corpus",
+      queue: "discord-archive",
       metricsNamespace: "temporal",
-      deploymentPattern: "temporal-temporal-glitter-corpus-worker",
-      servicePattern: ".*temporal-glitter-corpus-worker.*metrics.*",
+      deploymentPattern: "temporal-temporal-discord-archive-worker",
+      servicePattern: ".*temporal-discord-archive-worker.*metrics.*",
       activityPoller: true,
       servedNamespaces: ["prod"],
     },

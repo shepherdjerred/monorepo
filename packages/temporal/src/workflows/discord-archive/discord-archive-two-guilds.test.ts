@@ -1,0 +1,360 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TestWorkflowEnvironment } from "@temporalio/testing";
+import {
+  bundleWorkflowCode,
+  Worker,
+  type WorkflowBundleOption,
+} from "@temporalio/worker";
+import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { z } from "zod/v4";
+import { GuildSnapshotSchema } from "#shared/discord-archive/discord-archive-schemas.ts";
+
+/**
+ * Runs the real daily workflow against a bundle whose guild-profile module is
+ * replaced by a two-guild fixture (see the fixture header). Fake activities
+ * record every input, proving that nothing a workflow derives for one guild
+ * (activity inputs, snapshot keys, child workflow work, budget) leaks into the
+ * other.
+ */
+
+const CREATED_AT = "2026-07-26T12:00:00.000Z";
+const SHA256 = "b".repeat(64);
+const GLITTER = { key: "glitter-boys", guildId: "208425771172102144" } as const;
+const SECOND = { key: "second-guild", guildId: "900000000000000001" } as const;
+
+const FIXTURE_PATH = fileURLToPath(
+  new URL("../testing/discord-archive-two-guild-profiles.ts", import.meta.url),
+);
+const REAL_PROFILES_SPECIFIER = "#shared/discord-archive/guild-profiles.ts";
+const INDEX_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "index.ts",
+);
+
+const SnapshotResultSchema = z.object({
+  snapshot: GuildSnapshotSchema,
+  snapshotKey: z.string(),
+});
+
+type Call = { activity: string; guild: string; channelId?: string };
+
+let testEnvironment: TestWorkflowEnvironment;
+
+beforeAll(async () => {
+  testEnvironment = await TestWorkflowEnvironment.createTimeSkipping();
+}, 60_000);
+
+afterAll(async () => {
+  await testEnvironment.teardown();
+});
+
+function stored(key: string) {
+  return {
+    key,
+    sha256: SHA256,
+    receipt: {
+      store: "seaweedfs",
+      bucket: "test",
+      key,
+      sha256: SHA256,
+      etag: "etag",
+      writtenAt: CREATED_AT,
+    },
+  };
+}
+
+function inventoryFor(guild: { key: string; guildId: string }) {
+  return {
+    schemaVersion: 1,
+    guildId: guild.guildId,
+    guildSlug: guild.key,
+    guildName: guild.key,
+    discoveredAt: CREATED_AT,
+    denylistedChannelIds: [],
+    entries: ["10", "20"].map((channelId) => ({
+      guildId: guild.guildId,
+      channelId,
+      parentId: null,
+      name: `channel-${channelId}`,
+      type: 0,
+      archived: false,
+      locked: false,
+      scopeDecision: "include",
+      discoveredAt: CREATED_AT,
+    })),
+    sha256: SHA256,
+  };
+}
+
+const guildIdByKey: Record<string, string> = {
+  [GLITTER.key]: GLITTER.guildId,
+  [SECOND.key]: SECOND.guildId,
+};
+
+function guildIdFor(guild: string): string {
+  const guildId = guildIdByKey[guild];
+  if (guildId === undefined) throw new Error(`unexpected guild ${guild}`);
+  return guildId;
+}
+
+function fakeActivities(calls: Call[]) {
+  const record = (
+    activity: string,
+    input: { guild: string },
+    channelId?: string,
+  ) => {
+    calls.push({
+      activity,
+      guild: input.guild,
+      ...(channelId === undefined ? {} : { channelId }),
+    });
+  };
+  return {
+    loadDiscordArchiveDailyBaseline: (input: { guild: string }) => {
+      record("loadDiscordArchiveDailyBaseline", input);
+      const guild = { key: input.guild, guildId: guildIdFor(input.guild) };
+      const state = (channelId: string, lineageDepth: number) => ({
+        manifestKey: `guilds/${guild.guildId}/states/${channelId}.json`,
+        manifestObject: stored(
+          `guilds/${guild.guildId}/states/${channelId}.json`,
+        ),
+        uniqueMessageCount: 1,
+        newestMessageId: "5",
+        lineageDepth,
+        seedPrefix: null,
+      });
+      return Promise.resolve({
+        inventory: inventoryFor(guild),
+        inventoryObject: stored(`guilds/${guild.guildId}/inventory.json`),
+        states: { "10": state("10", 6), "20": state("20", 7) },
+      });
+    },
+    inventoryDiscordGuild: (input: { guild: string }) => {
+      record("inventoryDiscordGuild", input);
+      const guild = { key: input.guild, guildId: guildIdFor(input.guild) };
+      return Promise.resolve({
+        inventory: inventoryFor(guild),
+        inventoryKey: `guilds/${guild.guildId}/inventory-current.json`,
+        inventoryObject: stored(
+          `guilds/${guild.guildId}/inventory-current.json`,
+        ),
+      });
+    },
+    captureDiscordArchivePage: (input: {
+      guild: string;
+      channelId: string;
+      requestId: string;
+      direction: string;
+      before?: string;
+      after?: string;
+    }) => {
+      record("captureDiscordArchivePage", input, input.channelId);
+      const guildId = guildIdFor(input.guild);
+      const manifestKey = `guilds/${guildId}/channels/${input.channelId}/pages/${input.direction}/${input.requestId}.json`;
+      return Promise.resolve({
+        manifestKey,
+        manifestObject: stored(manifestKey),
+        page: {
+          schemaVersion: 1,
+          requestId: input.requestId,
+          guildId,
+          channelId: input.channelId,
+          direction: input.direction,
+          before: input.before ?? null,
+          after: input.after ?? null,
+          requestedAt: CREATED_AT,
+          completedAt: CREATED_AT,
+          responseCount: 0,
+          firstMessageId: null,
+          lastMessageId: null,
+          rawObjectKey: `${manifestKey}.raw`,
+          rawSha256: SHA256,
+          retryCount: 0,
+          rateLimit: {
+            limit: 100,
+            remaining: 99,
+            resetAfterSeconds: 1,
+            bucket: "test",
+          },
+        },
+        messageIds: [],
+        messageTimestamps: [],
+      });
+    },
+    verifyDiscordArchiveChannel: (input: {
+      guild: string;
+      channelId: string;
+      snapshotId: string;
+    }) => {
+      record("verifyDiscordArchiveChannel", input, input.channelId);
+      const key = `guilds/${guildIdFor(input.guild)}/states/${input.snapshotId}-${input.channelId}.json`;
+      return Promise.resolve({
+        channelId: input.channelId,
+        manifestKey: key,
+        manifestObject: stored(key),
+        uniqueMessageCount: 1,
+      });
+    },
+    applyDiscordArchiveOverlap: (input: {
+      guild: string;
+      channelId: string;
+      snapshotId: string;
+    }) => {
+      record("applyDiscordArchiveOverlap", input, input.channelId);
+      const key = `guilds/${guildIdFor(input.guild)}/states/${input.snapshotId}-${input.channelId}.json`;
+      return Promise.resolve({
+        channelId: input.channelId,
+        manifestKey: key,
+        manifestObject: stored(key),
+        uniqueMessageCount: 1,
+      });
+    },
+    finalizeDiscordArchiveSnapshot: (input: {
+      guild: string;
+      snapshotId: string;
+      inventoryObject: unknown;
+      expectedChannelIds: string[];
+      channelStates: {
+        channelId: string;
+        manifestObject: unknown;
+        uniqueMessageCount: number;
+      }[];
+    }) => {
+      record("finalizeDiscordArchiveSnapshot", input);
+      const guildId = guildIdFor(input.guild);
+      const snapshotKey = `guilds/${guildId}/snapshots/${input.snapshotId}.json`;
+      return Promise.resolve({
+        snapshot: {
+          schemaVersion: 1,
+          snapshotId: input.snapshotId,
+          guildId,
+          createdAt: CREATED_AT,
+          inventoryObject: input.inventoryObject,
+          channelManifestObjects: input.channelStates.map(
+            (state) => state.manifestObject,
+          ),
+          expectedChannelIds: input.expectedChannelIds,
+          completeChannelIds: input.channelStates.map(
+            (state) => state.channelId,
+          ),
+          uniqueMessageCount: input.channelStates.length,
+          complete: true,
+        },
+        snapshotKey,
+        snapshotObject: stored(snapshotKey),
+      });
+    },
+  };
+}
+
+let bundlePromise: Promise<WorkflowBundleOption> | undefined;
+
+/** One webpack bundle with the fixture profiles, shared by every run. */
+function twoGuildBundle(): Promise<WorkflowBundleOption> {
+  bundlePromise ??= (async () => {
+    return await bundleWorkflowCode({
+      workflowsPath: INDEX_PATH,
+      webpackConfigHook: (config) => {
+        // Temporal registers its own object-form aliases (with `$` exact
+        // match keys); keep the object form so they stay intact.
+        const alias = config.resolve?.alias;
+        return {
+          ...config,
+          resolve: {
+            ...config.resolve,
+            alias: Array.isArray(alias)
+              ? [
+                  ...alias,
+                  { name: REAL_PROFILES_SPECIFIER, alias: FIXTURE_PATH },
+                ]
+              : { ...alias, [REAL_PROFILES_SPECIFIER]: FIXTURE_PATH },
+          },
+        };
+      },
+    });
+  })();
+  return bundlePromise;
+}
+
+async function runDaily(guild: string, calls: Call[]) {
+  const workflowBundle = await twoGuildBundle();
+  const workflowWorker = await Worker.create({
+    connection: testEnvironment.nativeConnection,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    workflowBundle,
+  });
+  const activityWorker = await Worker.create({
+    connection: testEnvironment.nativeConnection,
+    taskQueue: TASK_QUEUES.DISCORD_ARCHIVE,
+    activities: fakeActivities(calls),
+  });
+  const activityRun = activityWorker.run();
+  try {
+    // Started by name: the real GuildKey type only knows the committed
+    // profiles, while the bundled fixture knows both.
+    const result: unknown = await workflowWorker.runUntil(
+      testEnvironment.client.workflow.execute("runDiscordArchiveDaily", {
+        args: [{ guild }],
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+        workflowId: `discord-archive-two-guilds-${guild}-${crypto.randomUUID()}`,
+      }),
+    );
+    return SnapshotResultSchema.parse(result);
+  } finally {
+    activityWorker.shutdown();
+    await activityRun;
+  }
+}
+
+function channelsFor(calls: readonly Call[], activity: string): string[] {
+  return calls
+    .filter((call) => call.activity === activity)
+    .map((call) => call.channelId ?? "")
+    .toSorted();
+}
+
+describe("Discord archive daily workflow with two guild profiles", () => {
+  it("keeps each guild's activity inputs, snapshot keys and refresh budget separate", async () => {
+    const glitterCalls: Call[] = [];
+    const secondCalls: Call[] = [];
+
+    const glitter = await runDaily(GLITTER.key, glitterCalls);
+    const second = await runDaily(SECOND.key, secondCalls);
+
+    // Every activity input carries only the guild the run was started for.
+    expect(new Set(glitterCalls.map((call) => call.guild))).toEqual(
+      new Set([GLITTER.key]),
+    );
+    expect(new Set(secondCalls.map((call) => call.guild))).toEqual(
+      new Set([SECOND.key]),
+    );
+
+    // Snapshot identity and keys are scoped to the guild.
+    expect(glitter.snapshot.guildId).toBe(GLITTER.guildId);
+    expect(glitter.snapshotKey.startsWith(`guilds/${GLITTER.guildId}/`)).toBe(
+      true,
+    );
+    expect(second.snapshot.guildId).toBe(SECOND.guildId);
+    expect(second.snapshotKey.startsWith(`guilds/${SECOND.guildId}/`)).toBe(
+      true,
+    );
+    expect(second.snapshotKey).not.toBe(glitter.snapshotKey);
+
+    // Glitter's large budget refreshes both due channels; the second guild's
+    // budget of one refreshes the deepest lineage (20) and defers 10.
+    expect(channelsFor(glitterCalls, "verifyDiscordArchiveChannel")).toEqual([
+      "10",
+      "20",
+    ]);
+    expect(channelsFor(glitterCalls, "applyDiscordArchiveOverlap")).toEqual([]);
+    expect(channelsFor(secondCalls, "verifyDiscordArchiveChannel")).toEqual([
+      "20",
+    ]);
+    expect(channelsFor(secondCalls, "applyDiscordArchiveOverlap")).toEqual([
+      "10",
+    ]);
+  }, 120_000);
+});

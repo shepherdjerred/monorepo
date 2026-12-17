@@ -1,5 +1,5 @@
 import type { StyleCard } from "@shepherdjerred/glitter-context/schema";
-import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
+import type { CurrentMessage } from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
   inputTokenUpperBound,
   worstCaseGenerationCostUsd,

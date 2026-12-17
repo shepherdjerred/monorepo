@@ -60,7 +60,7 @@ import {
   type ScheduleReconciliationMode,
 } from "./shared/schedule-reconciliation.ts";
 import { createQueueWorker } from "./worker-factory.ts";
-import { restoreGlitterCorpusMetricsAfterWorkerStart } from "./observability/restore-startup-metrics.ts";
+import { restoreDiscordArchiveMetricsAfterWorkerStart } from "./observability/restore-startup-metrics.ts";
 import { prepareAgentChatRuntimeRoot } from "./activities/agent/chat/runtime-root.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
 import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
@@ -483,8 +483,8 @@ async function main(): Promise<void> {
     void shutdown("SIGINT");
   });
 
-  if (roleContract.restoresGlitterCorpusMetrics) {
-    void restoreGlitterCorpusMetricsAfterWorkerStart(() => shutdownStarted);
+  if (roleContract.restoresDiscordArchiveMetrics) {
+    void restoreDiscordArchiveMetricsAfterWorkerStart(() => shutdownStarted);
   }
   if (workerRuns.length === 0) {
     await controlLifecycle;

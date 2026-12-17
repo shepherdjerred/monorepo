@@ -50,7 +50,7 @@ const EXECUTION_DOMAINS_BY_TASK_QUEUE: Readonly<
   [TASK_QUEUES.SCOUT_BETA]: "scout",
   [TASK_QUEUES.SCOUT_PROD]: "scout",
   [TASK_QUEUES.AGENT_TASK]: "agent",
-  [TASK_QUEUES.GLITTER_CORPUS]: "glitter",
+  [TASK_QUEUES.DISCORD_ARCHIVE]: "glitter",
   [TASK_QUEUES.GLITTER_CONTEXT]: "glitter",
 };
 
@@ -182,12 +182,12 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   sleepMusic: "home",
   sleepAc: "home",
 
-  // TASK_QUEUES.GLITTER_CORPUS / GLITTER_CONTEXT
-  runGlitterCorpusDaily: "glitter",
-  runGlitterCorpusBackfill: "glitter",
-  runGlitterCorpusChannelBackfill: "glitter",
-  runGlitterCorpusChannelOverlap: "glitter",
-  runGlitterCorpusInventory: "glitter",
+  // TASK_QUEUES.DISCORD_ARCHIVE / GLITTER_CONTEXT
+  runDiscordArchiveDaily: "glitter",
+  runDiscordArchiveBackfill: "glitter",
+  runDiscordArchiveChannelBackfill: "glitter",
+  runDiscordArchiveChannelOverlap: "glitter",
+  runDiscordArchiveInventory: "glitter",
   runGlitterContextRefresh: "glitter",
 
   // TASK_QUEUES.AGENT_TASK

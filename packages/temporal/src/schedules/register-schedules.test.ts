@@ -770,7 +770,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // One bounded signalWithStart Activity; durable coordination is separate.
   "runCiMaintenanceTick",
   "syncGolinks",
-  "runGlitterCorpusDaily",
+  "runDiscordArchiveDaily",
   "runGlitterContextRefresh",
   // Awaits a single pollWorkflowFailures activity (visibility list + per-
   // execution result() calls + one Alertmanager POST). No workflow-level
@@ -1030,6 +1030,11 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "syncGolinks" AND ExecutionStatus = "Running"',
     'WorkflowType = "reconcileStormCompanionsWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runTasknotesCanary" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runGlitterCorpusDaily" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runGlitterCorpusInventory" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runGlitterCorpusBackfill" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runGlitterCorpusChannelBackfill" AND ExecutionStatus = "Running"',
+    'WorkflowType = "runGlitterCorpusChannelOverlap" AND ExecutionStatus = "Running"',
   ]);
 });
 
@@ -1041,86 +1046,6 @@ test("retired Scout MVP tally refresh schedules have no active producer in eithe
     expect(SCHEDULES.some((schedule) => schedule.id === id)).toBe(false);
     expect(DELETED_SCHEDULES).toContainEqual({ id, namespace });
   }
-});
-
-describe("Glitter corpus schedule", () => {
-  test("uses the Workflow queue and pauses until every credential is present", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    expect(schedule.taskQueue).toBe(TASK_QUEUES.WORKFLOWS);
-    expect(schedule.timing).toEqual({
-      kind: "cron",
-      expression: "15 4 * * *",
-      timezone: "America/Los_Angeles",
-    });
-    const paused = buildScheduleState(schedule, {});
-    expect(paused.paused).toBe(true);
-    expect(paused.note).toContain("GLITTER_DISCORD_TOKEN");
-
-    const configured = configuredEnvironment(schedule);
-    expect(buildScheduleState(schedule, configured)).toEqual({
-      paused: true,
-      note: "Awaiting operator approval of first complete snapshot",
-    });
-  });
-
-  test("accepts an explicitly blank denylist but rejects an absent denylist", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    const configured = configuredEnvironment(schedule);
-    expect(configured["GLITTER_DISCORD_DENYLIST_CHANNEL_IDS"]).toBe("");
-    expect(buildScheduleState(schedule, configured)).toEqual({
-      paused: true,
-      note: "Awaiting operator approval of first complete snapshot",
-    });
-
-    delete configured["GLITTER_DISCORD_DENYLIST_CHANNEL_IDS"];
-    expect(buildScheduleState(schedule, configured)).toEqual({
-      paused: true,
-      note: "Paused automatically until required Glitter corpus credentials are configured: GLITTER_DISCORD_DENYLIST_CHANNEL_IDS",
-    });
-  });
-
-  test("lets the gateway preserve remote-worker approval state without credentials", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    expect(buildScheduleState(schedule, {}, undefined, false)).toEqual({
-      paused: true,
-      note: "Awaiting operator approval of first complete snapshot",
-    });
-  });
-
-  test("preserves an operator pause after configuration", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    const configured = configuredEnvironment(schedule);
-    expect(
-      buildScheduleState(schedule, configured, {
-        paused: true,
-        note: "manual safety hold",
-      }),
-    ).toEqual({ paused: true, note: "manual safety hold" });
-  });
-
-  test("moves the configuration pause to the explicit approval hold", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    const configured = configuredEnvironment(schedule);
-    expect(
-      buildScheduleState(schedule, configured, {
-        paused: true,
-        note: "Paused automatically until required Glitter corpus credentials are configured: GLITTER_DISCORD_TOKEN",
-      }),
-    ).toEqual({
-      paused: true,
-      note: "Awaiting operator approval of first complete snapshot",
-    });
-  });
-
-  test("preserves an operator unpause after the first snapshot", () => {
-    const schedule = findScheduleById("glitter-corpus-daily");
-    const configured = configuredEnvironment(schedule);
-    expect(
-      buildScheduleState(schedule, configured, {
-        paused: false,
-      }),
-    ).toEqual({ paused: false });
-  });
 });
 
 describe("Glitter context refresh schedule", () => {

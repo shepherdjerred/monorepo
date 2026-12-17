@@ -3,7 +3,7 @@ import type {
   StyleCard,
   StyleCardV2,
 } from "@shepherdjerred/glitter-context/schema";
-import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
+import type { CurrentMessage } from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
   type GenerationBudget,
   inputTokenUpperBound,

@@ -7,7 +7,7 @@ import {
   agentChatIngressActivities,
   photonAgentChatActivities,
   glitterContextWorkerActivities,
-  glitterCorpusWorkerActivities,
+  discordArchiveWorkerActivities,
   homeActivities,
   infraActivities,
   opsWorkerActivities,
@@ -64,7 +64,7 @@ export type QueueWorkerRole =
   | "delivery-workflows"
   | "billing"
   | "glitter-context"
-  | "glitter-corpus"
+  | "discord-archive"
   | "home"
   | "infra"
   | "maintenance"
@@ -283,9 +283,9 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
   },
   {
     kind: "activity",
-    role: "glitter-corpus",
-    taskQueue: TASK_QUEUES.GLITTER_CORPUS,
-    activities: glitterCorpusWorkerActivities,
+    role: "discord-archive",
+    taskQueue: TASK_QUEUES.DISCORD_ARCHIVE,
+    activities: discordArchiveWorkerActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {
@@ -339,7 +339,7 @@ function roleOwnsDefinition(
     return role === definition.role;
   }
   return role === "glitter"
-    ? definition.role === "glitter-corpus" ||
+    ? definition.role === "discord-archive" ||
         definition.role === "glitter-context"
     : role === definition.role;
 }
@@ -349,7 +349,7 @@ export type WorkerRoleContract = {
   runsGateway: boolean;
   validatesScheduleEnvironmentLocally: boolean;
   runsEventBridge: boolean;
-  restoresGlitterCorpusMetrics: boolean;
+  restoresDiscordArchiveMetrics: boolean;
 };
 
 export function getWorkerRoleContract(role: WorkerRole): WorkerRoleContract {
@@ -360,7 +360,7 @@ export function getWorkerRoleContract(role: WorkerRole): WorkerRoleContract {
     runsGateway: role === "all" || role === "control",
     validatesScheduleEnvironmentLocally: role === "all",
     runsEventBridge: role === "all" || role === "home",
-    restoresGlitterCorpusMetrics:
-      role === "all" || role === "glitter" || role === "glitter-corpus",
+    restoresDiscordArchiveMetrics:
+      role === "all" || role === "glitter" || role === "discord-archive",
   };
 }

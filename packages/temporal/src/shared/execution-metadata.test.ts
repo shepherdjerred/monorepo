@@ -35,7 +35,7 @@ describe("central Temporal execution metadata", () => {
     expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_DELIVERY)).toBe(
       "platform",
     );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.GLITTER_CORPUS)).toBe(
+    expect(executionDomainForTaskQueue(TASK_QUEUES.DISCORD_ARCHIVE)).toBe(
       "glitter",
     );
     expect(executionDomainForTaskQueue(TASK_QUEUES.MAINTENANCE)).toBe(

@@ -66,10 +66,10 @@ export const TASK_QUEUES = {
    */
   AGENT_TASK: "agent-task",
   /**
-   * Rate-limited Discord corpus capture. One activity at a time is a safety
-   * invariant for the initial multi-year backfill and steady-state overlap.
+   * Rate-limited multi-guild Discord archive capture. One activity at a time is a safety
+   * invariant for multi-year backfills and steady-state overlap.
    */
-  GLITTER_CORPUS: "glitter-corpus",
+  DISCORD_ARCHIVE: "discord-archive",
   /**
    * Weekly GPT-5.6 Sol context generation is isolated from the latency-sensitive
    * Discord capture queue. One run at a time bounds clone, model, and disk use.
@@ -111,7 +111,7 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.SCOUT_BETA,
   TASK_QUEUES.SCOUT_PROD,
   TASK_QUEUES.AGENT_TASK,
-  TASK_QUEUES.GLITTER_CORPUS,
+  TASK_QUEUES.DISCORD_ARCHIVE,
   TASK_QUEUES.GLITTER_CONTEXT,
 ]);
 export const WORKFLOW_TASK_QUEUES = [TASK_QUEUES.WORKFLOWS] as const;

@@ -20,7 +20,7 @@ describe("Temporal worker role", () => {
     "delivery-platform",
     "glitter",
     "glitter-context",
-    "glitter-corpus",
+    "discord-archive",
     "home",
     "infra",
     "maintenance",

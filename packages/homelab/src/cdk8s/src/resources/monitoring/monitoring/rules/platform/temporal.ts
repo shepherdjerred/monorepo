@@ -273,7 +273,7 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
           // the long Glitter Service names at 63 characters, so the prefix
           // must remain wildcarded rather than assuming the untruncated name.
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'absent(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|glitter-corpus-worker|glitter-context-worker)-metrics-service"}) or count(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|glitter-corpus-worker|glitter-context-worker)-metrics-service"}) < 9 or min(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|glitter-corpus-worker|glitter-context-worker)-metrics-service"}) == 0',
+            'absent(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|discord-archive-worker|glitter-context-worker)-metrics-service"}) or count(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|discord-archive-worker|glitter-context-worker)-metrics-service"}) < 9 or min(up{namespace="temporal",service=~".*temporal-(gateway|home-worker|reports-worker|infra-worker|repo-worker|scout-worker|agent-worker|discord-archive-worker|glitter-context-worker)-metrics-service"}) == 0',
           ),
           for: "5m",
           labels: {
@@ -422,48 +422,52 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
       rules: buildCheckAndSkipOutcomeRules(),
     },
     {
-      name: "glitter-discord-corpus",
+      name: "discord-archive",
+      // Every series carries the guild profile key as `guild`, so each alert
+      // fires per guild and names the guild that needs attention.
       rules: [
         {
-          alert: "GlitterCorpusStorageIntegrityFailure",
+          alert: "DiscordArchiveStorageIntegrityFailure",
           annotations: {
-            summary: "Glitter Discord corpus storage integrity failed",
-            description:
-              "SeaweedFS returned a missing, collided, or checksum-invalid corpus object, blocking snapshot publication. Inspect the failed Glitter corpus activity and SeaweedFS object storage before retrying.",
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "increase(glitter_corpus_storage_integrity_failures_total[15m]) > 0",
-          ),
-          for: "1m",
-          labels: {
-            severity: "critical",
-          },
-        },
-        {
-          alert: "GlitterCorpusDiscordAuthorizationFailed",
-          annotations: {
-            summary: "Glitter Discord archival bot lost authorization",
-            description:
-              "The Glitter corpus archiver received a 401 or 403 response from Discord and stopped capture because archive completeness can no longer be guaranteed. Verify the Discord bot token and channel permissions, then resume the archival workflow.",
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'increase(glitter_corpus_discord_requests_total{outcome="auth-failure"}[15m]) > 0',
-          ),
-          for: "1m",
-          labels: {
-            severity: "critical",
-          },
-        },
-        {
-          alert: "GlitterCorpusRateLimitPressure",
-          annotations: {
-            summary: "Glitter Discord archiver is repeatedly rate limited",
+            summary: "Discord archive storage integrity failed",
             description: escapePrometheusTemplate(
-              "The Glitter Discord archiver received {{ $value }} HTTP 429 rate-limit responses in the last hour, slowing message capture. Check Discord rate-limit headers in worker logs and pause any active backfill if pressure persists.",
+              "SeaweedFS returned a missing, collided, or checksum-invalid archive object for guild {{ $labels.guild }}, blocking snapshot publication. Inspect the failed Discord archive activity and SeaweedFS object storage before retrying.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'increase(glitter_corpus_discord_requests_total{outcome="rate-limited"}[1h]) > 10',
+            "sum by (guild) (increase(discord_archive_storage_integrity_failures_total[15m])) > 0",
+          ),
+          for: "1m",
+          labels: {
+            severity: "critical",
+          },
+        },
+        {
+          alert: "DiscordArchiveDiscordAuthorizationFailed",
+          annotations: {
+            summary: "Discord archival bot lost authorization",
+            description: escapePrometheusTemplate(
+              "The Discord archiver received a 401 or 403 response from Discord for guild {{ $labels.guild }} and stopped capture because archive completeness can no longer be guaranteed. Verify the Discord bot token and channel permissions, then resume the archival workflow.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            'sum by (guild) (increase(discord_archive_discord_requests_total{outcome="auth-failure"}[15m])) > 0',
+          ),
+          for: "1m",
+          labels: {
+            severity: "critical",
+          },
+        },
+        {
+          alert: "DiscordArchiveRateLimitPressure",
+          annotations: {
+            summary: "Discord archiver is repeatedly rate limited",
+            description: escapePrometheusTemplate(
+              "The Discord archiver received {{ $value }} HTTP 429 rate-limit responses for guild {{ $labels.guild }} in the last hour, slowing message capture. Check Discord rate-limit headers in worker logs and pause any active backfill if pressure persists.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            'sum by (guild) (increase(discord_archive_discord_requests_total{outcome="rate-limited"}[1h])) > 10',
           ),
           for: "10m",
           labels: {
@@ -471,14 +475,15 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
-          alert: "GlitterCorpusSnapshotStale",
+          alert: "DiscordArchiveSnapshotStale",
           annotations: {
-            summary: "Glitter Discord corpus snapshot is stale",
-            description:
-              "No verified Glitter Discord corpus snapshot has been published in over 30 hours, leaving the archive behind recent Discord activity. Check the glitter-corpus-daily schedule and its latest workflow run in the Temporal UI.",
+            summary: "Discord archive snapshot is stale",
+            description: escapePrometheusTemplate(
+              "No verified Discord archive snapshot has been published for guild {{ $labels.guild }} in over 30 hours, leaving the archive behind recent Discord activity. Check the discord-archive-daily-{{ $labels.guild }} schedule and its latest workflow run in the Temporal UI.",
+            ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "(time() - max(glitter_corpus_last_snapshot_timestamp_seconds) > 108000) or (max(glitter_corpus_snapshot_metrics_configured) == 1 unless on() glitter_corpus_last_snapshot_timestamp_seconds)",
+            "(time() - max by (guild) (discord_archive_last_snapshot_timestamp_seconds) > 108000) or (max by (guild) (discord_archive_snapshot_metrics_configured) == 1 unless on (guild) discord_archive_last_snapshot_timestamp_seconds)",
           ),
           for: "30m",
           labels: {
@@ -486,15 +491,15 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
-          alert: "GlitterCorpusInventoryScopeChanged",
+          alert: "DiscordArchiveInventoryScopeChanged",
           annotations: {
-            summary: "Glitter Discord corpus inventory scope changed",
+            summary: "Discord archive inventory scope changed",
             description: escapePrometheusTemplate(
-              "The latest Discord inventory detected {{ $value }} removed or newly excluded channels or threads compared with the published baseline, blocking automatic scope changes. Review the channel inventory diff in the Glitter corpus workflow before accepting the new baseline.",
+              "The latest Discord inventory for guild {{ $labels.guild }} detected {{ $value }} removed or newly excluded channels or threads compared with the published baseline, blocking automatic scope changes. Review the channel inventory diff in the Discord archive workflow before accepting the new baseline.",
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'sum(glitter_corpus_inventory_scope_changes{change=~"removed|scope-decision-changed"}) > 0',
+            'sum by (guild) (discord_archive_inventory_scope_changes{change=~"removed|scope-decision-changed"}) > 0',
           ),
           for: "15m",
           labels: {

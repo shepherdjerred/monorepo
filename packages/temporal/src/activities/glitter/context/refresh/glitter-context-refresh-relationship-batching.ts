@@ -3,7 +3,7 @@ import type {
   PeopleDocument,
   RelationshipsDocument,
 } from "@shepherdjerred/glitter-context/schema";
-import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
+import type { CurrentMessage } from "#shared/discord-archive/discord-archive-schemas.ts";
 import { buildBoundedRelationshipInput } from "./glitter-context-refresh-requests.ts";
 import { selectRelationshipEvidenceBatch } from "./glitter-context-refresh-relationships.ts";
 

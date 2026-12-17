@@ -1,12 +1,13 @@
 import { z } from "zod/v4";
 import { ApplicationFailure } from "@temporalio/common";
-import { sha256 } from "#shared/glitter/glitter-corpus-projection.ts";
+import { sha256 } from "#shared/discord-archive/discord-archive-projection.ts";
 import {
   getObjectBytes,
   isPreconditionFailedError,
   putMutableJson,
   type CorpusStore,
-} from "#activities/glitter/corpus/glitter-corpus-store.ts";
+} from "#activities/discord-archive/discord-archive-store.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
 
 const GENERATION_ARTIFACT_SCHEMA_VERSION = 3;
 const GENERATION_SPEND_RECEIPT_SCHEMA_VERSION = 1;
@@ -440,10 +441,7 @@ export function createCorpusGenerationArtifactStore(
   ownerRunId: string,
 ): GenerationArtifactStore {
   const parsedOwnerRunId = z.uuid().parse(ownerRunId);
-  const guildId = z
-    .string()
-    .regex(/^\d+$/u)
-    .parse(Bun.env["GLITTER_DISCORD_GUILD_ID"]);
+  const guildId = glitterGuildProfile().guildId;
   const scopedKey = (key: string) => `guilds/${guildId}/${key}`;
   return {
     ownerRunId: parsedOwnerRunId,
@@ -468,10 +466,7 @@ export function createCorpusGenerationArtifactStore(
 export function createCorpusGenerationArtifactReader(
   store: CorpusStore,
 ): GenerationArtifactReader {
-  const guildId = z
-    .string()
-    .regex(/^\d+$/u)
-    .parse(Bun.env["GLITTER_DISCORD_GUILD_ID"]);
+  const guildId = glitterGuildProfile().guildId;
   return {
     read: async (key) => {
       const bytes = await getObjectBytes(store, `guilds/${guildId}/${key}`);

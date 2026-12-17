@@ -48,6 +48,9 @@ export const DELETED_SCHEDULE_IDS = [
   // Monday and had no operator action when healthy. The workflow type is
   // gone from the bundle, so delete the live schedule on startup.
   "tasknotes-skipped-files-canary",
+  // Generalized into one `discord-archive-daily-<guild>` schedule per guild
+  // profile; the corpus workflow types were renamed to `runDiscordArchive*`.
+  "glitter-corpus-daily",
 ] as const;
 
 /**
@@ -78,6 +81,14 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   // Drain the retired TaskNotes skipped-files canary. A run can start after
   // the pre-deploy query but before reconciliation removes its schedule.
   { workflowType: "runTasknotesCanary", namespace: "prod" },
+  // Drain the retired single-guild Glitter corpus capture. These types were
+  // renamed to runDiscordArchive*; an execution started under the old names
+  // has no handler in the new bundle and must not outlive the deploy.
+  { workflowType: "runGlitterCorpusDaily", namespace: "prod" },
+  { workflowType: "runGlitterCorpusInventory", namespace: "prod" },
+  { workflowType: "runGlitterCorpusBackfill", namespace: "prod" },
+  { workflowType: "runGlitterCorpusChannelBackfill", namespace: "prod" },
+  { workflowType: "runGlitterCorpusChannelOverlap", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

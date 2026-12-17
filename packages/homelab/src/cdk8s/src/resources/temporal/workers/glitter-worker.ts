@@ -23,8 +23,8 @@ import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
 import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 
 type GlitterWorkerDefinition = {
-  name: "temporal-glitter-context-worker" | "temporal-glitter-corpus-worker";
-  component: "glitter-context-worker" | "glitter-corpus-worker";
+  name: "temporal-glitter-context-worker" | "temporal-discord-archive-worker";
+  component: "glitter-context-worker" | "discord-archive-worker";
   envVariables: Record<string, EnvValue>;
   cpuRequest: Cpu;
   cpuLimit: Cpu;
@@ -144,21 +144,21 @@ function createGlitterWorker(
 export function createTemporalGlitterWorkers(
   chart: Chart,
   props: {
-    corpusEnvVariables: Record<string, EnvValue>;
+    archiveEnvVariables: Record<string, EnvValue>;
     contextEnvVariables: Record<string, EnvValue>;
   },
 ): {
-  corpusDeployment: Deployment;
+  archiveDeployment: Deployment;
   contextDeployment: Deployment;
 } {
   return {
-    corpusDeployment: createGlitterWorker(chart, {
-      name: "temporal-glitter-corpus-worker",
-      component: "glitter-corpus-worker",
-      envVariables: props.corpusEnvVariables,
+    archiveDeployment: createGlitterWorker(chart, {
+      name: "temporal-discord-archive-worker",
+      component: "discord-archive-worker",
+      envVariables: props.archiveEnvVariables,
       cpuRequest: Cpu.millis(250),
       cpuLimit: Cpu.units(1),
-      // Measured p95 working set (7d, 2026-10-31) is 326Mi; corpus runs
+      // Measured p95 working set (7d, 2026-10-31) is 326Mi; archive runs
       // burst toward 2.7Gi within the limit.
       memoryRequest: Size.mebibytes(352),
       memoryLimit: Size.gibibytes(4),

@@ -42,9 +42,10 @@
     "preview:report-emails": "bun run scripts/scout/render-report-email-previews.ts",
     "check:rehearsal": "bun run scripts/check-schedule-rehearsal.ts",
     "glitter:import-seed": "bun run scripts/glitter/import-glitter-seed.ts",
-    "glitter:operate": "bun run scripts/glitter/operate-glitter-corpus.ts",
+    "discord-archive:operate": "bun run scripts/discord-archive/operate-discord-archive.ts",
+    "discord-archive:verify": "bun run scripts/discord-archive/verify-discord-archive.ts",
+    "glitter:operate": "bun run scripts/glitter/operate-glitter-context.ts",
     "glitter:refresh-local": "bun run scripts/glitter/run-glitter-context-refresh-local.ts",
-    "glitter:verify-corpus": "bun run scripts/glitter/verify-glitter-corpus.ts",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
   },

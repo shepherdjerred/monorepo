@@ -54,7 +54,8 @@ import {
   shouldPersistRelationshipEvaluation,
   updateGenerationState,
 } from "./glitter-context-refresh-state.ts";
-import { createCorpusStoreFromEnv } from "#activities/glitter/corpus/glitter-corpus-store.ts";
+import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
 import { openSeasonRefreshPr } from "#activities/scout/scout-season-refresh-git.ts";
 import {
   glitterContextProposalChecksum,
@@ -256,7 +257,7 @@ export const glitterContextRefreshActivities = {
     try {
       const corpus = await loadVerifiedGlitterCorpus(input.snapshot);
       const generationArtifactStore = createCorpusGenerationArtifactStore(
-        createCorpusStoreFromEnv(),
+        createArchiveStore(glitterGuildProfile()),
         runId,
       );
       await mkdir(tempDir, { recursive: true });

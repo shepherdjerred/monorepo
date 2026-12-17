@@ -62,6 +62,10 @@
         "bucket": "delivery-artifacts",
         "lifecycle": { "prevent_destroy": true }
       },
+      "discord_archive": {
+        "bucket": "discord-archive",
+        "lifecycle": { "prevent_destroy": true }
+      },
       "git_backups": {
         "bucket": "git-backups",
         "lifecycle": { "prevent_destroy": true }

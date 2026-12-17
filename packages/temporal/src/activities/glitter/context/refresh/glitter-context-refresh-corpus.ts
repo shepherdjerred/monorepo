@@ -6,13 +6,14 @@ import {
   Sha256Schema,
   type CurrentMessage,
   type GuildSnapshot,
-} from "#shared/glitter/glitter-corpus.ts";
+} from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
   LatestSnapshotPointerSchema,
   readRequiredObject,
   readVerifiedObject,
-} from "#activities/glitter/corpus/glitter-corpus-storage.ts";
-import { createCorpusStoreFromEnv } from "#activities/glitter/corpus/glitter-corpus-store.ts";
+} from "#activities/discord-archive/discord-archive-storage.ts";
+import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
+import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
 
 export const GlitterCorpusSnapshotPinSchema = z
   .object({
@@ -181,11 +182,9 @@ export async function loadVerifiedGlitterCorpusWithReader(input: {
 export async function loadVerifiedGlitterCorpus(
   snapshot?: GlitterCorpusSnapshotPin,
 ): Promise<VerifiedGlitterCorpus> {
-  const guildId = z
-    .string()
-    .regex(/^\d+$/u)
-    .parse(Bun.env["GLITTER_DISCORD_GUILD_ID"]);
-  const store = createCorpusStoreFromEnv();
+  const profile = glitterGuildProfile();
+  const guildId = profile.guildId;
+  const store = createArchiveStore(profile);
   return await loadVerifiedGlitterCorpusWithReader({
     guildId,
     ...(snapshot === undefined ? {} : { snapshot }),
