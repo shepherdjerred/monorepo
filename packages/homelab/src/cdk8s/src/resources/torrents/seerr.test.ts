@@ -24,6 +24,11 @@ describe("createSeerrDeployment", () => {
       expect.arrayContaining([
         expect.objectContaining({
           kind: "Deployment",
+          metadata: expect.objectContaining({
+            annotations: expect.objectContaining({
+              "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
+            }),
+          }),
           spec: expect.objectContaining({
             template: expect.objectContaining({
               spec: expect.objectContaining({

@@ -44,6 +44,14 @@ const SEERR_LIVENESS = `cmp -s ${SEERR_SMTP_CA_FILE} ${SEERR_LOADED_CA_FILE} && 
 
 export function createSeerrDeployment(chart: Chart) {
   const deployment = new Deployment(chart, "seerr", {
+    metadata: {
+      annotations: {
+        // Switching livenessProbe from httpGet to exec changes the probe
+        // handler union in place, which Server-Side Apply cannot patch without
+        // a resource-scoped replace.
+        "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
+      },
+    },
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     securityContext: {
