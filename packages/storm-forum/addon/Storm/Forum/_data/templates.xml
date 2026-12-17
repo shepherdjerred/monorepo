@@ -147,11 +147,15 @@
 <div class="stormJoinPlayers" data-minecraft-players aria-label="Online players"><xf:if is="$status.players !== null"><xf:foreach loop="$status.players.identities" value="$player"><span class="stormJoinPlayer" title="{$player.name}"><img src="https://mc-heads.net/avatar/{$player.uuid}/24" alt="{$player.name}" width="24" height="24" loading="lazy" /><span class="stormJoinPlayerName">{$player.name}</span></span></xf:foreach></xf:if></div>
 <div class="stormJoinGames" data-minecraft-games><xf:if is="$status.games !== null"><xf:foreach loop="$status.games" value="$game"><div class="stormJoinGame"><strong><xf:if is="$game.kind == 'ARENA'">Arena<xf:else />RWF</xf:if></strong><span>{$game.name}</span><span><xf:if is="$game.phase == 'WAITING'">Waiting<xf:elseif is="$game.phase == 'STARTING'" />Starting<xf:else />Live</xf:if></span><xf:if is="$game.progress"><span>{$game.progress}</span></xf:if><span>{$game.players} playing</span></div></xf:foreach></xf:if></div>
   ]]></template>
-  <template type="public" title="storm_tracking_privacy" version_id="4010770" version_string="4.1.7"><![CDATA[
+  <template type="public" title="storm_tracking_privacy" version_id="4011670" version_string="4.1.16"><![CDATA[
 <section aria-labelledby="storm-tracking-privacy-heading">
 <h2 id="storm-tracking-privacy-heading">Website analytics and Pinterest ads</h2>
 <p>On our homepage, we use our own self-hosted website analytics and Pinterest's tag to measure visits and interest in joining after people see our ads. These tools can receive page URLs, referral and campaign information, browser and device details, IP addresses, and cookie identifiers. A successful server-address copy is recorded as interest in joining; it does not tell us that you connected to Minecraft.</p>
 <p>Our website analytics do not record session replays or page text. Our address-copy conversion code sends the edition, event type, and a random event identifier, without an email address or player name. Both our website analytics and Pinterest's tag are skipped when your browser sends Do Not Track or Global Privacy Control. You can also use browser privacy settings and content blockers to limit this tracking.</p>
+</section>
+<section aria-labelledby="storm-discord-archive-heading">
+<h2 id="storm-discord-archive-heading">Discord server archive</h2>
+<p>The Storm's Discord server messages and member list are archived daily for backups, moderation history and community statistics.</p>
 </section>
   ]]></template>
   <template type="public" title="storm_forum.less" version_id="4011370" version_string="4.1.13"><![CDATA[

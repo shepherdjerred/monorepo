@@ -1,24 +1,13 @@
-import path from "node:path";
 import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
-import {
-  createEmptyTestDatabase,
-  ensureSharedPostgres,
-  envWithPostgresBin,
-  runCommandAsync,
-  type OwnedTestDatabaseHandle,
-} from "@shepherdjerred/test-postgres";
+import type { OwnedTestDatabaseHandle } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normalizeNativeEvent } from "#domain/normalize.ts";
-import {
-  createDatabaseHandle,
-  createPrismaAnalyticsRepository,
-  type PrismaDatabaseHandle,
-} from "#infrastructure/prisma/prisma-repository.ts";
+import type { PrismaDatabaseHandle } from "#infrastructure/prisma/prisma-repository.ts";
+import { createMigratedTestDatabase } from "./postgres-test-database.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { makeFixtureEvent } from "#infrastructure/memory/fixture-web-events.ts";
 
-const packageRoot = path.resolve(import.meta.dir, "../..");
 const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
 
 let dbHandle: OwnedTestDatabaseHandle | undefined;
@@ -26,25 +15,10 @@ let pgHandle: PrismaDatabaseHandle | undefined;
 let repo: AnalyticsRepository | undefined;
 
 beforeAll(async () => {
-  const shared = ensureSharedPostgres();
-  dbHandle = await createEmptyTestDatabase({
-    prefix: "tracker",
-    kind: "test",
-    adminUrl: shared.superUrl,
-  });
-
-  const migrate = await runCommandAsync(["bun", "run", "migrate:deploy"], {
-    cwd: packageRoot,
-    env: envWithPostgresBin({ DATABASE_URL: dbHandle.url }),
-  });
-  if (migrate.exitCode !== 0) {
-    throw new Error(
-      `analytics prisma migrate deploy failed: ${migrate.stderr || migrate.stdout}`,
-    );
-  }
-
-  pgHandle = createDatabaseHandle(dbHandle.url);
-  repo = createPrismaAnalyticsRepository(pgHandle);
+  const migrated = await createMigratedTestDatabase();
+  dbHandle = migrated.dbHandle;
+  pgHandle = migrated.pgHandle;
+  repo = migrated.repo;
 });
 
 afterAll(async () => {

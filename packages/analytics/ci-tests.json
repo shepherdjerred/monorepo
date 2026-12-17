@@ -28,6 +28,18 @@
         "--hookTimeout",
         "60000"
       ]
+    },
+    {
+      "runner": "vitest",
+      "name": "postgres-discord-archive",
+      "tier": "extended",
+      "args": [
+        "src/infrastructure/postgres-discord-archive.integration.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
     }
   ]
 }

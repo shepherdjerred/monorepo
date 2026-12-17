@@ -6,6 +6,11 @@ import {
   inMemoryRetention,
   inMemoryTrends,
 } from "./in-memory-analytics.ts";
+import {
+  inMemoryDiscordArchiveStats,
+  inMemoryReplaceDiscordArchiveDailyStats,
+  inMemoryUpsertDiscordArchiveMembers,
+} from "./in-memory-discord-archive.ts";
 import { inMemoryStormStats } from "./in-memory-storm.ts";
 import {
   inMemoryFriction,
@@ -161,6 +166,18 @@ export function createInMemoryAnalyticsRepository(
         metricsUpserted: payload.dailyMetrics.length,
       });
     },
+    replaceDiscordArchiveDailyStats: (payload) =>
+      Promise.resolve(
+        inMemoryReplaceDiscordArchiveDailyStats(store.discordArchive, payload),
+      ),
+    upsertDiscordArchiveMembers: (payload) =>
+      Promise.resolve(
+        inMemoryUpsertDiscordArchiveMembers(store.discordArchive, payload),
+      ),
+    getDiscordArchiveStats: (guildKey) =>
+      Promise.resolve(
+        inMemoryDiscordArchiveStats(store.discordArchive, guildKey),
+      ),
     ensurePartitions: () => Promise.resolve(0),
     dropExpiredPartitions: () => Promise.resolve([]),
     refreshDailyRollups: () => Promise.resolve(0),
