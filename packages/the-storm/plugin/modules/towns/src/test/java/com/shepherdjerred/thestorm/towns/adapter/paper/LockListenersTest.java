@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqLocksStore;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
@@ -325,6 +326,25 @@ final class LockListenersTest extends AegisServer {
     assertThat(moved(chest, davesHopper)).isFalse();
     assertThat(moved(chest, cart)).isFalse();
     assertThat(moved(openChest, openHopper)).isTrue();
+  }
+
+  @Test
+  void aStuckMachineCountsOnceByTheLockRuleThatStopsIt() {
+    var chest = container(CHEST_X, Y, null);
+    var openHopper = container(CHEST_X - 1, Y - 1, null);
+
+    for (var tick = 0; tick < 20; tick++) {
+      assertThat(moved(chest, openHopper)).isFalse();
+    }
+
+    assertThat(plugin.denials.totals())
+        .containsExactly(
+            java.util.Map.entry(
+                new ProtectionDenials.Key(
+                    ProtectionDenials.Act.ITEM_TRANSFER,
+                    ProtectionDenials.Reason.NO_PLACER,
+                    ProtectionDenials.Land.NONE),
+                1L));
   }
 
   private boolean moved(Inventory from, Inventory to) {

@@ -211,6 +211,17 @@ final class ProtectionListenersTest extends AegisServer {
         .isTrue();
     assertThat(call(new InventoryMoveItemEvent(claimChest, item, claimHopper, true)).isCancelled())
         .isFalse();
+    assertThat(call(new InventoryMoveItemEvent(claimChest, item, wildHopper, true)).isCancelled())
+        .isTrue();
+    assertThat(plugin.denials.totals())
+        .as("two refused routes count once each; retrying one inside the window adds nothing")
+        .containsExactly(
+            java.util.Map.entry(
+                new ProtectionDenials.Key(
+                    ProtectionDenials.Act.ITEM_TRANSFER,
+                    ProtectionDenials.Reason.BORDER,
+                    ProtectionDenials.Land.TOWN),
+                2L));
   }
 
   /**

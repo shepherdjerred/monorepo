@@ -55,7 +55,7 @@ final class ClaimPickupTest extends AegisServer {
         .containsEntry(
             new ProtectionDenials.Key(
                 ProtectionDenials.Act.PICKUP,
-                ProtectionDenials.Reason.CLAIM,
+                ProtectionDenials.Reason.PRIVATE_PICKUP,
                 ProtectionDenials.Land.TOWN),
             1L);
   }
@@ -73,6 +73,15 @@ final class ClaimPickupTest extends AegisServer {
     }
 
     assertThat(bob.nextComponentMessage()).isNull();
+    assertThat(plugin.denials.totals())
+        .as("21 refused attempts on one item spot inside the pickup window count once")
+        .containsExactly(
+            java.util.Map.entry(
+                new ProtectionDenials.Key(
+                    ProtectionDenials.Act.PICKUP,
+                    ProtectionDenials.Reason.PRIVATE_PICKUP,
+                    ProtectionDenials.Land.TOWN),
+                1L));
   }
 
   @Test
@@ -91,7 +100,17 @@ final class ClaimPickupTest extends AegisServer {
     drops.markDeath(item, alice.getUniqueId());
 
     assertThat(pickedUp(bob, item)).isFalse();
+    assertThat(pickedUp(bob, item)).isFalse();
     assertThat(pickedUp(alice, item)).isTrue();
+    assertThat(plugin.denials.totals())
+        .as("a quiet refusal counts by the claim rule that kept the drop, once per spot")
+        .containsExactly(
+            java.util.Map.entry(
+                new ProtectionDenials.Key(
+                    ProtectionDenials.Act.PICKUP,
+                    ProtectionDenials.Reason.CLAIM,
+                    ProtectionDenials.Land.TOWN),
+                1L));
 
     var wild = world.dropItem(new Location(world, WILD_X, Y, Z), ItemStack.of(Material.BREAD));
     drops.markDeath(wild, alice.getUniqueId());

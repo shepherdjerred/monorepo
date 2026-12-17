@@ -21,6 +21,11 @@ public final class DenialThrottle {
     this.cooldownMillis = cooldownMillis;
   }
 
+  /** How long a player hears nothing more about the same denial. */
+  public long cooldownMillis() {
+    return cooldownMillis;
+  }
+
   /** True when {@code player} should be told about {@code denial} at {@code nowMillis}. */
   public boolean shouldTell(UUID player, Denial denial, long nowMillis) {
     var previous = last.get(player);

@@ -257,7 +257,7 @@ final class EntityListener implements Listener {
     }
     var land = guard.land(item);
     return land instanceof Land.Wilderness
-        || guard.permitsPickup(player, land, drops.keptFrom(player.getUniqueId(), item));
+        || guard.permitsPickup(player, item, land, drops.keptFrom(player.getUniqueId(), item));
   }
 
   /**

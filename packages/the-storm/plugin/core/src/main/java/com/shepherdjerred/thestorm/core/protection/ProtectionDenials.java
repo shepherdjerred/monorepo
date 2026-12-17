@@ -10,11 +10,11 @@ import java.util.Map;
 /**
  * Counts protection refusals by what was refused, why and on what kind of land, so staff can see
  * how often claims stop players without asking them. Counts only: no player, place or time. The
- * towns module records each refusal it tells a player about; the stats module records refused
- * pickups and item transfers it observes, and exports the totals to Prometheus and storm-stats.
- * Published by the plugin as a core service; safe from any thread. Wire ids are part of the
- * storm-stats ingest contract ({@code protectionActions}, {@code protectionReasons}, {@code
- * protectionLands}).
+ * towns module records every refusal its rules make, once each: each one it tells a player about,
+ * and each refused pickup or item transfer once per window, since the server retries those every
+ * tick. The stats module exports the totals to Prometheus and storm-stats. Published by the plugin
+ * as a core service; safe from any thread. Wire ids are part of the storm-stats ingest contract
+ * ({@code protectionActions}, {@code protectionReasons}, {@code protectionLands}).
  */
 public final class ProtectionDenials {
 
@@ -42,7 +42,14 @@ public final class ProtectionDenials {
     }
   }
 
-  /** Why it was refused. {@code CANCELLED} is a refusal observed without its rule. */
+  /**
+   * Why it was refused: the rule that fired. {@code PRIVATE_PICKUP} is a claim keeping its dropped
+   * items for its own players; {@code BORDER} is items kept from crossing a claim or region border;
+   * {@code OTHER_OWNER}, {@code NO_PLACER} and {@code OTHER_PLACER} are a lock stopping an item
+   * move (two lock owners, an end nobody placed, an end someone else placed). {@code CANCELLED} was
+   * a refusal observed without its rule; nothing records it any more, and the contract keeps it so
+   * batches from earlier builds and the rows they stored stay valid.
+   */
   public enum Reason {
     CLAIM,
     REGION,
@@ -51,6 +58,11 @@ public final class ProtectionDenials {
     VICTIM_PVP_OFF,
     OTHERS_PET,
     LOCKED,
+    PRIVATE_PICKUP,
+    BORDER,
+    OTHER_OWNER,
+    NO_PLACER,
+    OTHER_PLACER,
     CANCELLED;
 
     public String wire() {

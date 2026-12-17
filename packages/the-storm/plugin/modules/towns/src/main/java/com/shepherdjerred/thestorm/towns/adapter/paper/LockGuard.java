@@ -528,4 +528,9 @@ final class LockGuard {
     }
     return found;
   }
+
+  /** Where the towns module counts its refusals. */
+  DenialCounts counts() {
+    return notices.counts();
+  }
 }

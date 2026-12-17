@@ -158,7 +158,7 @@ final class ContactListener implements Listener {
     }
     var land = guard.land(item);
     if (!(land instanceof Land.Wilderness)
-        && !guard.permitsPickup(player, land, drops.keptFrom(player.getUniqueId(), item))) {
+        && !guard.permitsPickup(player, item, land, drops.keptFrom(player.getUniqueId(), item))) {
       event.setCancelled(true);
       event.setFlyAtPlayer(false);
     }

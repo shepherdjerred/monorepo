@@ -38,6 +38,7 @@ final class Notices {
       Server server, PlayerDirectory directory, Services services, ComponentLogger logger) {}
 
   private final TownsState state;
+  private final DenialCounts counts;
   private final DenialThrottle throttle;
   private final OwnerAlerts owners;
   private final InstantSource time;
@@ -49,6 +50,9 @@ final class Notices {
 
   Notices(TownsState state, Rates rates, Clock clock, Delivery delivery) {
     this.state = state;
+    this.counts =
+        new DenialCounts(
+            delivery.services(), state, clock.time(), rates.visitors().cooldownMillis());
     this.throttle = rates.visitors();
     this.owners = rates.owners();
     this.time = clock.time();
@@ -89,7 +93,15 @@ final class Notices {
    * after the listener has cancelled the event.
    */
   void denied(Player player, Denial denial) {
-    DenialCounts.record(services, state, denial);
+    counts.denied(denial);
+    tell(player, denial);
+  }
+
+  /**
+   * As {@link #denied}, without counting: for a refusal the caller counts itself, such as a pickup
+   * the server retries every tick.
+   */
+  void tell(Player player, Denial denial) {
     if (!throttle.shouldTell(player.getUniqueId(), denial, time.millis())) {
       return;
     }
@@ -106,6 +118,11 @@ final class Notices {
     }
     var message = render(denial);
     scheduler.runOnMainThread(() -> player.sendMessage(message));
+  }
+
+  /** Where refusals the towns module makes are counted. */
+  DenialCounts counts() {
+    return counts;
   }
 
   void forget(Player player) {
