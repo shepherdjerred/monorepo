@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.GameEvent;
+import com.shepherdjerred.thestorm.snd.app.BotCheats;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
@@ -33,6 +34,7 @@ final class SndAnalytics {
   private Optional<MatchSnapshot> lastLive = Optional.empty();
   private List<Combatant> lastParticipants = List.of();
   private Optional<BotDifficulty> botTier = Optional.empty();
+  private BotCheats botCheats = BotCheats.NONE;
 
   SndAnalytics(ProductAnalytics analytics) {
     this.analytics = analytics;
@@ -79,10 +81,12 @@ final class SndAnalytics {
 
   /**
    * The round's bots were drafted at {@code tier}, or empty when no host tier applied (host
-   * settings off, or a showcase). Holds until the next draft.
+   * settings off, or a showcase), with {@code cheats}, none unless the bot-cheats flag was on.
+   * Holds until the next draft.
    */
-  void botsDrafted(Optional<BotDifficulty> tier) {
+  void botsDrafted(Optional<BotDifficulty> tier, BotCheats cheats) {
     botTier = tier;
+    botCheats = cheats;
   }
 
   /** A human used a killstreak reward; the killstreaks call this. */
@@ -119,6 +123,8 @@ final class SndAnalytics {
       properties.put("bots", participants.size() - humans);
       properties.put("duration_s", seconds);
       properties.put("bot_difficulty", botTier.map(BotDifficulty::key).orElse("none"));
+      // Product analytics properties are scalars, so the sorted cheat keys travel comma-joined.
+      properties.put("bot_cheats", botCheats.keys());
       analytics.game(human.uuid(), GameEvent.RWF_MATCH_COMPLETED, properties);
     }
     liveAt = Optional.empty();

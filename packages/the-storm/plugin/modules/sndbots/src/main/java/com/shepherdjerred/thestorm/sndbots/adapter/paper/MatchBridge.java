@@ -7,20 +7,27 @@ import com.shepherdjerred.thestorm.snd.app.view.MatchState;
 import com.shepherdjerred.thestorm.snd.app.view.Transition;
 import com.shepherdjerred.thestorm.sndbots.adapter.record.GzipTraceFiles;
 import com.shepherdjerred.thestorm.sndbots.app.BotProfile;
+import com.shepherdjerred.thestorm.sndbots.app.CheatPlan;
 import com.shepherdjerred.thestorm.sndbots.app.MatchSettlement;
 import com.shepherdjerred.thestorm.sndbots.app.NavCatalog;
 import com.shepherdjerred.thestorm.sndbots.app.PersonalityStats;
 import com.shepherdjerred.thestorm.sndbots.app.PersonalityStatsStore;
 import com.shepherdjerred.thestorm.sndbots.app.StatsCache;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
+import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -40,6 +47,8 @@ public final class MatchBridge implements Consumer<MatchNotification> {
   private final Parts parts;
   private MatchEvents.@Nullable Subscription subscription;
   private boolean live;
+  private CheatPlan cheating = CheatPlan.NONE;
+  private Map<UUID, TeamId> humanTeams = Map.of();
 
   /**
    * What the bridge works with.
@@ -56,6 +65,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
    * @param time the clock
    * @param logger the module logger
    * @param lobby plans each bot's kits in the lobby
+   * @param cheats the cheating bots' stat buffs
    */
   public record Parts(
       Roster roster,
@@ -75,7 +85,8 @@ public final class MatchBridge implements Consumer<MatchNotification> {
       com.shepherdjerred.thestorm.snd.app.MatchSummons summons,
       com.shepherdjerred.thestorm.snd.app.NameTags nameTags,
       com.shepherdjerred.thestorm.snd.app.MatchCrates crates,
-      BondRuntime bonds) {}
+      BondRuntime bonds,
+      CheatRuntime cheats) {}
 
   public MatchBridge(Parts parts) {
     this.parts = parts;
@@ -295,6 +306,9 @@ public final class MatchBridge implements Consumer<MatchNotification> {
         .roster()
         .session(new MatchSession(after.matchId(), seed, nav.orElseThrow(), ids, capture));
     parts.loop().beginMatch(seed, nav.orElseThrow());
+    cheating = plan(after);
+    parts.loop().unhelped(cheating.unhelped());
+    var buffed = new HashSet<UUID>();
     var slot = 0;
     for (var bot : ours) {
       var fighter = after.combatant(bot.uuid());
@@ -304,8 +318,10 @@ public final class MatchBridge implements Consumer<MatchNotification> {
       var profile = profile(bot, fighter.orElseThrow(), ids, slot++);
       bot.profile(profile, ThinkLoop.seed(seed, profile.id().value(), 0));
       parts.loop().register(profile);
+      if (cheating.buffed(profile.team())) buffed.add(bot.uuid());
     }
-    parts.bonds().beginMatch(after, ids);
+    parts.cheats().beginMatch(buffed);
+    parts.bonds().beginMatch(after, ids, cheating.helpersOff());
     if (!parts.roster().harness().active(after.matchId()))
       parts
           .learning()
@@ -319,29 +335,67 @@ public final class MatchBridge implements Consumer<MatchNotification> {
   }
 
   /**
+   * Who cheats this match, from the cheats frozen with the draft and who is on which team; keeps
+   * the humans' teams for the wallhacks.
+   */
+  private CheatPlan plan(MatchState after) {
+    var teams = new HashSet<TeamId>();
+    var humans = new HashMap<UUID, TeamId>();
+    for (var fighter : after.combatants()) {
+      if (fighter.team().isEmpty()) continue;
+      var team = IdMap.team(fighter.team().orElseThrow());
+      teams.add(team);
+      if (!fighter.bot()) humans.put(fighter.uuid(), team);
+    }
+    humanTeams = Map.copyOf(humans);
+    return CheatPlan.of(parts.roster().cheats(after.matchId()), teams, Set.copyOf(humans.values()));
+  }
+
+  /**
    * A drafted bot plays a kit from the draft, which names known kits only; an operator may still
-   * put a bot on a kit bots do not know, which {@code kit} reads from what its body shows.
+   * put a bot on a kit bots do not know, which {@code kit} reads from what its body shows. A
+   * cheating bot's levers pass the human-like range, and its wallhacks reveal the enemy humans.
    */
   private BotProfile profile(BotBody bot, MatchState.Fighter fighter, IdMap ids, int slot) {
     var kit = SnapshotCapture.kitOf(fighter, parts.roster().bodies().entity(bot.uuid()));
+    var team = IdMap.team(fighter.team().orElseThrow());
+    var levers = bot.drafted().levers();
     return new BotProfile(
         ids.combatant(bot.uuid()),
         slot,
         bot.personalityId(),
-        IdMap.team(fighter.team().orElseThrow()),
+        team,
         kit,
-        bot.drafted().levers(),
+        cheating.superhuman(team) ? LeverCurves.cheating(levers) : levers,
         bot.drafted().style(),
         bot.drafted().personality().roles(),
         bot.drafted().personality().archetype(),
-        bot.drafted().personality().quirks());
+        bot.drafted().personality().quirks(),
+        cheating.wallhacks(team) ? enemyHumans(team, ids) : Set.of());
+  }
+
+  /** The humans who went live on a team other than {@code team}. */
+  private Set<CombatantId> enemyHumans(TeamId team, IdMap ids) {
+    var out = new HashSet<CombatantId>();
+    humanTeams.forEach((uuid, theirs) -> {
+      if (!theirs.equals(team)) out.add(ids.combatant(uuid));
+    });
+    return out;
   }
 
   private void ended(MatchState after) {
+    // A match won or lost with bot cheats says nothing about the personalities' fair skill.
     var shouldSettle =
         after.phase() == MatchState.Phase.ENDED
+            && !parts.roster().harness().controlled(after.matchId())
+            && cheating.cheating().isEmpty();
+    var bonded =
+        after.phase() == MatchState.Phase.ENDED
             && !parts.roster().harness().controlled(after.matchId());
-    parts.bonds().endMatch(after, shouldSettle);
+    cheating = CheatPlan.NONE;
+    humanTeams = Map.of();
+    parts.cheats().endMatch();
+    parts.bonds().endMatch(after, bonded);
     parts.learning().end();
     parts.loop().endMatch();
     parts.roster().session(null);

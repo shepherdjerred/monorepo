@@ -93,6 +93,7 @@ public final class ThinkLoop {
       new ConcurrentHashMap<>();
   private final ConcurrentLinkedQueue<Callout> callouts = new ConcurrentLinkedQueue<>();
   private volatile boolean composedCommunication;
+  private volatile Set<TeamId> unhelped = Set.of();
   private final ConcurrentHashMap<TeamId, SensorEnvelope> sensors = new ConcurrentHashMap<>();
   private final ThinkStats stats = new ThinkStats();
   private final Worker worker;
@@ -156,7 +157,13 @@ public final class ThinkLoop {
     failure.set(null);
     inbox.set(null);
     outbox.set(DecisionBoard.EMPTY);
+    unhelped = Set.of();
     match = new Match(generation.incrementAndGet(), seed, 0, nav, List.of());
+  }
+
+  /** The teams whose bots neither support nor escort their humans this match (a bot cheat). */
+  public void unhelped(Set<TeamId> teams) {
+    unhelped = Set.copyOf(teams);
   }
 
   /** Publishes fresh door occlusion, preserving plans, memory, life epochs and random seeds. */
@@ -197,6 +204,7 @@ public final class ThinkLoop {
     deliveredReports.clear();
     callouts.clear();
     match = null;
+    unhelped = Set.of();
     profiles.clear();
     buddyAffinities.clear();
     epochs.clear();
@@ -434,7 +442,12 @@ public final class ThinkLoop {
       this.perception =
           new Perception(
               new SenseContext(
-                  nav.grid(), nav.graph(), nav.regions(), profile.levers(), match.clouds()));
+                  nav.grid(),
+                  nav.graph(),
+                  nav.regions(),
+                  profile.levers(),
+                  match.clouds(),
+                  profile.revealed()));
       this.tacticsContext =
           new TacticsContext(
               nav,
@@ -456,7 +469,12 @@ public final class ThinkLoop {
       perception =
           new Perception(
               new SenseContext(
-                  nav.grid(), nav.graph(), nav.regions(), profile.levers(), match.clouds()));
+                  nav.grid(),
+                  nav.graph(),
+                  nav.regions(),
+                  profile.levers(),
+                  match.clouds(),
+                  profile.revealed()));
       tacticsContext =
           new TacticsContext(
               nav,
@@ -1007,7 +1025,12 @@ public final class ThinkLoop {
               TeamBrain.prepare(
                   team.board,
                   new TeamBrain.TeamSituation(
-                      current.nav(), snapshot, views, members, affinities))));
+                      current.nav(),
+                      snapshot,
+                      views,
+                      members,
+                      affinities,
+                      !unhelped.contains(team.board.team())))));
     }
 
     private boolean retakeInvalidated(Team team, WorldSnapshot snapshot) {

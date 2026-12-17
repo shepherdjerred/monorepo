@@ -34,22 +34,61 @@ governor:
   level2DraftReduction: 2
 
 # The lever curves: each lever's range and the exponent shaping how it
-# responds to skill (0 weakest, 1 strongest). Pinned: the module refuses to
-# start if a value here disagrees with domain/difficulty/Lever.java, so this
-# file always documents the curves in force.
+# responds to skill (0 weakest, 1 strongest), and the cheat limit a bot with
+# the superhuman reflexes cheat reaches past the strong end. Pinned: the module
+# refuses to start if a value here disagrees with domain/difficulty/Lever.java,
+# so this file always documents the curves in force.
 levers:
-  reactionMs: { min: 150.0, max: 450.0, exponent: 0.85, lowerIsBetter: true }
-  aimErrorDeg: { min: 0.5, max: 6.0, exponent: 1.3, lowerIsBetter: true }
+  reactionMs:
+    {
+      min: 150.0,
+      max: 450.0,
+      exponent: 0.85,
+      lowerIsBetter: true,
+      cheatLimit: 50.0,
+    }
+  aimErrorDeg:
+    { min: 0.5, max: 6.0, exponent: 1.3, lowerIsBetter: true, cheatLimit: 0.05 }
   turnRateDegPerTick:
-    { min: 8.0, max: 45.0, exponent: 1.0, lowerIsBetter: false }
-  cps: { min: 5.0, max: 12.0, exponent: 1.0, lowerIsBetter: false }
-  predictionQuality: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
+    {
+      min: 8.0,
+      max: 45.0,
+      exponent: 1.0,
+      lowerIsBetter: false,
+      cheatLimit: 180.0,
+    }
+  cps:
+    {
+      min: 5.0,
+      max: 12.0,
+      exponent: 1.0,
+      lowerIsBetter: false,
+      cheatLimit: 20.0,
+    }
+  predictionQuality:
+    { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false, cheatLimit: 1.0 }
   decisionTemperature:
-    { min: 0.05, max: 1.0, exponent: 1.0, lowerIsBetter: true }
-  awarenessRadius: { min: 24.0, max: 64.0, exponent: 1.0, lowerIsBetter: false }
-  coordination: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
-  technique: { min: 0.0, max: 1.0, exponent: 1.2, lowerIsBetter: false }
-  aggression: { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false }
+    {
+      min: 0.05,
+      max: 1.0,
+      exponent: 1.0,
+      lowerIsBetter: true,
+      cheatLimit: 0.01,
+    }
+  awarenessRadius:
+    {
+      min: 24.0,
+      max: 64.0,
+      exponent: 1.0,
+      lowerIsBetter: false,
+      cheatLimit: 96.0,
+    }
+  coordination:
+    { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false, cheatLimit: 1.0 }
+  technique:
+    { min: 0.0, max: 1.0, exponent: 1.2, lowerIsBetter: false, cheatLimit: 1.0 }
+  aggression:
+    { min: 0.0, max: 1.0, exponent: 1.0, lowerIsBetter: false, cheatLimit: 1.0 }
 
 # The kits rwf ships that bots may be given (snd/kits.yml): all of them, since
 # bots own nothing and the shop and the weekly rotation never limit them. A
@@ -196,3 +235,18 @@ bonding:
   saveHealthThreshold: 6.0
   maxReturningSlots: 2
   maxMemoriesPerPair: 5
+
+# The bot cheats a lobby host may turn on, behind the managed flag
+# the-storm-snd-bot-cheats-enabled (catalog the-storm) and host settings. Bots
+# on teams without a human cheat; when every team has a human, every bot does.
+# Superhuman reflexes use the levers' cheatLimit above. The stat buffs:
+# damageDealtMultiplier (1..2) scales a buffed bot's weapon hits,
+# damageTakenMultiplier (0.5..1) the damage it takes, speedAmplifier (0..4)
+# moves it as fast as that Speed level moves a player, and bowFullDrawTicks
+# (1..20) is how soon its bow reaches full draw instead of vanilla's 20 ticks.
+cheats:
+  statBuffs:
+    damageDealtMultiplier: 1.5
+    damageTakenMultiplier: 0.6
+    speedAmplifier: 0
+    bowFullDrawTicks: 14

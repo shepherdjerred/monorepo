@@ -25,6 +25,7 @@ import java.util.Set;
  * @param roleWeights its role preferences
  * @param archetype its personality's archetype, which shapes its slots and utilities
  * @param quirks its personality's habits, some of which show in play
+ * @param revealed the enemy humans its wallhacks reveal, none for a fair bot
  */
 public record BotProfile(
     CombatantId id,
@@ -36,7 +37,8 @@ public record BotProfile(
     Style style,
     Map<Role, Double> roleWeights,
     Archetype archetype,
-    Set<Quirk> quirks) {
+    Set<Quirk> quirks,
+    Set<CombatantId> revealed) {
 
   public BotProfile {
     if (slot < 0) {
@@ -47,6 +49,7 @@ public record BotProfile(
     }
     roleWeights = Map.copyOf(roleWeights);
     quirks = Set.copyOf(quirks);
+    revealed = Set.copyOf(revealed);
     if (roleWeights.isEmpty()) {
       throw new IllegalArgumentException("a bot needs at least one role weight");
     }

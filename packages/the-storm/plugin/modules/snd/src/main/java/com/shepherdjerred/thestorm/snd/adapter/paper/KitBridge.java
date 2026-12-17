@@ -21,10 +21,12 @@ final class KitBridge {
 
   private final MatchRunner runner;
   private final KitPowers powers;
+  private final Bots bots;
 
-  KitBridge(MatchRunner runner, KitPowers powers) {
+  KitBridge(MatchRunner runner, KitPowers powers, Bots bots) {
     this.runner = runner;
     this.powers = powers;
+    this.bots = bots;
   }
 
   /** {@code entity}'s kit and ability state, while they fight in a live match. */
@@ -43,7 +45,7 @@ final class KitBridge {
 
   /**
    * The damage {@code attacker}'s hit on {@code victim} deals: the combat rules' formula with both
-   * kits' abilities applied, before the hit window.
+   * kits' abilities and any outgoing and incoming combat modifiers applied, before the hit window.
    */
   double damage(AttackType type, Player attacker, Player victim, double raw) {
     if (type.has(AttackType.Flag.MELEE)) powers.expansion().meleeFacts(attacker, victim);
@@ -56,8 +58,18 @@ final class KitBridge {
     return runner.incomingDamage(
         victim,
         KitCombat.damage(
-            base, attackerSide, victimSide.orElseThrow(), runner.match().random(runner.now())),
+                base, attackerSide, victimSide.orElseThrow(), runner.match().random(runner.now()))
+            * outgoing(attacker),
         type);
+  }
+
+  /**
+   * The factor {@code attacker}'s weapon hits deal their damage at: an optional combat modifier,
+   * such as a cheating bot's stat buffs, clamped to {@code [1.0, 2.0]}.
+   */
+  private double outgoing(Player attacker) {
+    return Math.clamp(
+        bots.combatModifiers().outgoingDamageMultiplier(attacker.getUniqueId()), 1.0, 2.0);
   }
 
   /** {@code attacker}'s hit on {@code victim} landed {@code damage}: their kits hear of it. */

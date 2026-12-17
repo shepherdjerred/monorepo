@@ -33,6 +33,7 @@ function effective() {
         coordination: 0.7,
         technique: 0.7,
         aggression: 0.7,
+        superhuman: false,
       },
       style: { aggression: 0.7, patience: 0.4, teamplay: 0.6, risk: 0.5 },
     },

@@ -325,6 +325,14 @@ final class BodyDriverTest {
   }
 
   @Test
+  void aShorterFullDrawCompressesVanillasCurve() {
+    assertThat(BodyDriver.force(7, 14)).isEqualTo(BodyDriver.force(10));
+    assertThat(BodyDriver.force(14, 14)).isEqualTo(1);
+    assertThat(BodyDriver.force(13, 14)).isLessThan(1);
+    assertThat(BodyDriver.force(20, BodyDriver.FULL_DRAW_TICKS)).isEqualTo(BodyDriver.force(20));
+  }
+
+  @Test
   void typingStopsVoluntaryActionsAndFuseWorkCancelsItImmediately() {
     var activity =
         new BodyActivity() {

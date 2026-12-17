@@ -11,14 +11,22 @@ final class BondLeversTest {
 
   @Test
   void strangerAndFamiliarLeaveLeversUnchanged() {
-    var base = new Levers(300, 3.0, 20, 8, 0.5, 0.4, 40, 0.5, 0.5, 0.5);
+    var base = new Levers(300, 3.0, 20, 8, 0.5, 0.4, 40, 0.5, 0.5, 0.5, false);
     assertThat(BondLevers.boosted(base, BondLevel.STRANGER)).isEqualTo(base);
     assertThat(BondLevers.boosted(base, BondLevel.FAMILIAR)).isEqualTo(base);
   }
 
   @Test
+  void superhumanLeversAreAlreadyPastEveryBoost() {
+    var superhuman =
+        com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves.cheating(
+            new Levers(300, 4.0, 20, 8, 0.5, 0.4, 40, 0.5, 0.5, 0.5, false));
+    assertThat(BondLevers.boosted(superhuman, BondLevel.SWORN_SHIELD)).isEqualTo(superhuman);
+  }
+
+  @Test
   void higherLevelsBoostReactionAimAndCoordinationWithoutTouchingOtherLevers() {
-    var base = new Levers(300, 4.0, 20, 8, 0.5, 0.4, 40, 0.5, 0.5, 0.5);
+    var base = new Levers(300, 4.0, 20, 8, 0.5, 0.4, 40, 0.5, 0.5, 0.5, false);
     var boosted = BondLevers.boosted(base, BondLevel.SWORN_SHIELD);
 
     assertThat(boosted.reactionMs()).isEqualTo(255.0);
@@ -42,7 +50,8 @@ final class BondLeversTest {
             40,
             0.95,
             0.5,
-            0.5);
+            0.5,
+            false);
     var boosted = BondLevers.boosted(maxed, BondLevel.SWORN_SHIELD);
 
     assertThat(boosted.reactionMs()).isEqualTo(Lever.REACTION_MS.min());

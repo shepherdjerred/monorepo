@@ -61,6 +61,29 @@ public final class LeverCurves {
   }
 
   /**
+   * {@code levers} played with superhuman reflexes: each competence lever moves past its human-like
+   * best toward its {@link Lever#cheatLimit()} by the bot's standing on that lever, so the weakest
+   * fair value plays the human-like best, the strongest plays the cheat limit, and a stronger fair
+   * bot stays the stronger cheater. Aggression is a style, not competence, and is kept as it is.
+   */
+  public static Levers cheating(Levers levers) {
+    if (levers.superhuman()) {
+      throw new IllegalArgumentException("levers already play with superhuman reflexes");
+    }
+    var values = new EnumMap<Lever, Double>(Lever.class);
+    for (var lever : Lever.values()) {
+      var value = levers.get(lever);
+      if (lever != Lever.AGGRESSION) {
+        var standing = (value - lever.worst()) / (lever.best() - lever.worst());
+        // Weighted so the endpoints are exact: standing 1 is the cheat limit itself.
+        value = lever.best() * (1 - standing) + lever.cheatLimit() * standing;
+      }
+      values.put(lever, value);
+    }
+    return Levers.of(values, true);
+  }
+
+  /**
    * The levers a bot of base {@code skill} and {@code offsets} plays with when the director shifts
    * every bot's skill by {@code matchShift}.
    */

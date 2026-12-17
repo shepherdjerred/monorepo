@@ -35,6 +35,7 @@ public final class BotBody {
   private SplittableRandom random = new SplittableRandom(0);
   private PersonalityStats.Tally tally = PersonalityStats.Tally.NONE;
   private long drawStart = -1;
+  private int fullDrawTicks = BodyDriver.FULL_DRAW_TICKS;
   private Optional<ActionRefusal> lastRefusal = Optional.empty();
   private int refusals;
   private String planLabel = "-";
@@ -178,6 +179,7 @@ public final class BotBody {
 
   void leaveMatch() {
     profile = null;
+    fullDrawTicks = BodyDriver.FULL_DRAW_TICKS;
     shieldUntil = 0;
     brace = Optional.empty();
     clearCrateWatch();
@@ -290,6 +292,15 @@ public final class BotBody {
 
   long drawStart() {
     return drawStart;
+  }
+
+  /** The ticks this bot's bow takes to reach full draw: vanilla's, or fewer with stat buffs. */
+  public int fullDrawTicks() {
+    return fullDrawTicks;
+  }
+
+  void fullDrawTicks(int ticks) {
+    fullDrawTicks = ticks;
   }
 
   void drawStart(long tick) {

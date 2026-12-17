@@ -146,7 +146,7 @@ final class TeamBrainBondAffinityTest {
         TeamBrain.tick(
                 Blackboard.open(RED, Strategy.RUSH),
                 new TeamBrain.TeamSituation(
-                    NAV, world, bots, members, Map.of(botA, Map.of(HUMAN, 0.30))),
+                    NAV, world, bots, members, Map.of(botA, Map.of(HUMAN, 0.30)), true),
                 new SplittableRandom(1))
             .plan();
     assertThat(holders(planForA, HUMAN)).containsExactly(botA);
@@ -155,7 +155,7 @@ final class TeamBrainBondAffinityTest {
         TeamBrain.tick(
                 Blackboard.open(RED, Strategy.RUSH),
                 new TeamBrain.TeamSituation(
-                    NAV, world, bots, members, Map.of(botB, Map.of(HUMAN, 0.30))),
+                    NAV, world, bots, members, Map.of(botB, Map.of(HUMAN, 0.30)), true),
                 new SplittableRandom(1))
             .plan();
     assertThat(holders(planForB, HUMAN)).containsExactly(botB);
@@ -168,7 +168,8 @@ final class TeamBrainBondAffinityTest {
                     world,
                     bots,
                     members,
-                    Map.of(botA, Map.of(HUMAN, 0.30), botB, Map.of(HUMAN, 0.90))),
+                    Map.of(botA, Map.of(HUMAN, 0.30), botB, Map.of(HUMAN, 0.90)),
+                    true),
                 new SplittableRandom(1))
             .plan();
     assertThat(holders(planStrongerB, HUMAN)).containsExactly(botB);
@@ -194,7 +195,8 @@ final class TeamBrainBondAffinityTest {
                     world,
                     bots,
                     members(bots),
-                    Map.of(botFour, Map.of(HUMAN, 0.50), botSix, Map.of(HUMAN, 0.75))),
+                    Map.of(botFour, Map.of(HUMAN, 0.50), botSix, Map.of(HUMAN, 0.75)),
+                    true),
                 new SplittableRandom(1))
             .plan();
 
@@ -219,7 +221,7 @@ final class TeamBrainBondAffinityTest {
     var empty =
         TeamBrain.tick(
             Blackboard.open(RED, Strategy.RUSH),
-            new TeamBrain.TeamSituation(NAV, world, bots, members, Map.of()),
+            new TeamBrain.TeamSituation(NAV, world, bots, members, Map.of(), true),
             new SplittableRandom(7));
 
     assertThat(empty).isEqualTo(legacy);
@@ -245,7 +247,7 @@ final class TeamBrainBondAffinityTest {
         new TeamBrain.Dealing(
             TeamPlan.NONE,
             new TeamBrain.TeamSituation(
-                NAV, world, bots, members, Map.of(bot.id(), Map.of(HUMAN, 0.60))),
+                NAV, world, bots, members, Map.of(bot.id(), Map.of(HUMAN, 0.60)), true),
             bots,
             false,
             Set.of(),
@@ -311,7 +313,7 @@ final class TeamBrainBondAffinityTest {
     var outer = new HashMap<CombatantId, Map<CombatantId, Double>>();
     outer.put(botId, inner);
 
-    var situation = new TeamBrain.TeamSituation(NAV, world, bots, members, outer);
+    var situation = new TeamBrain.TeamSituation(NAV, world, bots, members, outer, true);
     inner.put(HUMAN, 0.99);
     outer.clear();
 
@@ -320,15 +322,20 @@ final class TeamBrainBondAffinityTest {
 
     assertThatThrownBy(() ->
             new TeamBrain.TeamSituation(
-                NAV, world, bots, members, Map.of(botId, Map.of(HUMAN, -0.1))))
+                NAV, world, bots, members, Map.of(botId, Map.of(HUMAN, -0.1)), true))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new TeamBrain.TeamSituation(
-                NAV, world, bots, members, Map.of(botId, Map.of(HUMAN, Double.NaN))))
+                NAV, world, bots, members, Map.of(botId, Map.of(HUMAN, Double.NaN)), true))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new TeamBrain.TeamSituation(
-                NAV, world, bots, members, Map.of(botId, Map.of(HUMAN, Double.POSITIVE_INFINITY))))
+                NAV,
+                world,
+                bots,
+                members,
+                Map.of(botId, Map.of(HUMAN, Double.POSITIVE_INFINITY)),
+                true))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

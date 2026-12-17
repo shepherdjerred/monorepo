@@ -49,6 +49,12 @@ public interface Bodies {
   /** Walks or sprints towards {@code target} this tick. */
   void moveToward(UUID bot, Location target, boolean sprint);
 
+  /**
+   * Moves the body at {@code pace} times a player's speed from now on, 1 for a fair bot; the stat
+   * buffs cheat raises it. Bodies without production movement ignore it.
+   */
+  default void pace(UUID bot, double pace) {}
+
   /** Final motion intent; authored traversal is explicit and bounded by the active arena. */
   record MotionTarget(
       Location at,

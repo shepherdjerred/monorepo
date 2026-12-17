@@ -54,7 +54,7 @@ final class ContactFightTest {
     }
   }
 
-  private static final NavArtifact FIELD =
+  static final NavArtifact FIELD =
       MapBaker.bake("field", new Field(), new NavSites(List.of(), List.of()));
 
   private static final double CONTACT = 3.5;

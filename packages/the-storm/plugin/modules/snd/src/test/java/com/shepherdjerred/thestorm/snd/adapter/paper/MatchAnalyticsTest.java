@@ -129,6 +129,7 @@ final class MatchAnalyticsTest {
         .containsEntry("kit", "longbow")
         .containsEntry("survived", true)
         .containsEntry("bot_difficulty", "none")
+        .containsEntry("bot_cheats", "")
         .containsKeys("kills", "assists", "duration_s", "map", "kit");
   }
 
@@ -139,7 +140,7 @@ final class MatchAnalyticsTest {
       com.shepherdjerred.thestorm.snd.app.BotDifficulty tier) {
     var recording = new Recording();
     var events = new SndAnalytics(recording);
-    events.botsDrafted(Optional.of(tier));
+    events.botsDrafted(Optional.of(tier), com.shepherdjerred.thestorm.snd.app.BotCheats.NONE);
     var match = start(events);
     accept(events, match, new MatchEvent.Stop(), Samples.T0.plusSeconds(75));
 
@@ -149,6 +150,24 @@ final class MatchAnalyticsTest {
         .satisfies(entry ->
             assertThat(entry.getValue())
                 .containsEntry("bot_difficulty", tier.name().toLowerCase(java.util.Locale.ROOT)));
+  }
+
+  @Test
+  void aFinishedMatchReportsItsBotCheatsSortedByName() {
+    var recording = new Recording();
+    var events = new SndAnalytics(recording);
+    events.botsDrafted(
+        Optional.of(com.shepherdjerred.thestorm.snd.app.BotDifficulty.HARD),
+        new com.shepherdjerred.thestorm.snd.app.BotCheats(true, true, true, false));
+    var match = start(events);
+    accept(events, match, new MatchEvent.Stop(), Samples.T0.plusSeconds(75));
+
+    assertThat(recording.games)
+        .filteredOn(entry -> entry.getKey() == ProductAnalytics.GameEvent.RWF_MATCH_COMPLETED)
+        .singleElement()
+        .satisfies(entry ->
+            assertThat(entry.getValue())
+                .containsEntry("bot_cheats", "stat_buffs,superhuman_reflexes,wallhacks"));
   }
 
   @Test

@@ -77,6 +77,7 @@ export function capacityBehaviorFixture(
         coordination: 0.5,
         technique: 0.5,
         aggression: 0.5,
+        superhuman: false,
       },
       style: { aggression: 0.5, patience: 0.5, teamplay: 0.5, risk: 0.5 },
     })),

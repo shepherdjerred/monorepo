@@ -35,7 +35,8 @@
       "awarenessRadius",
       "coordination",
       "technique",
-      "aggression"
+      "aggression",
+      "superhuman"
     ],
     "Style": ["aggression", "patience", "teamplay", "risk"]
   }

@@ -9,7 +9,7 @@ import java.util.UUID;
  */
 public interface CombatModifiers {
 
-  /** Identity modifiers: full incoming damage and no bonus seconds off bomb fuses. */
+  /** Identity modifiers: full incoming and outgoing damage and no bonus seconds off bomb fuses. */
   CombatModifiers NONE =
       new CombatModifiers() {
         @Override
@@ -28,6 +28,14 @@ public interface CombatModifiers {
    * 10% damage reduction). Callers clamp the returned factor to {@code [0.5, 1.0]}.
    */
   double incomingDamageMultiplier(UUID victim);
+
+  /**
+   * Multiplier applied to the damage {@code attacker}'s weapon hits deal (e.g. {@code 1.5} for a
+   * bot's stat buffs). Callers clamp the returned factor to {@code [1.0, 2.0]}.
+   */
+  default double outgoingDamageMultiplier(UUID attacker) {
+    return 1.0;
+  }
 
   /**
    * Extra seconds shaved off a bomb arm or defuse attempt when {@code combatant} joins work on

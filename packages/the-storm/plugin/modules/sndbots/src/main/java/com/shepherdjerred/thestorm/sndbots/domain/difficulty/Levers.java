@@ -4,18 +4,21 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * A full set of lever values for one bot in one match. Every value is inside its lever's range.
+ * A full set of lever values for one bot in one match. A fair bot's values are inside each lever's
+ * human-like range; a bot with superhuman reflexes may play any value up to the lever's {@link
+ * Lever#cheatLimit()}.
  *
- * @param reactionMs reaction delay in milliseconds, 150..450
- * @param aimErrorDeg aim error standard deviation in degrees, 0.5..6
- * @param turnRateDegPerTick the most the view turns per tick, 8..45
- * @param cps melee clicks per second, 5..12
+ * @param reactionMs reaction delay in milliseconds, 150..450 (50 cheating)
+ * @param aimErrorDeg aim error standard deviation in degrees, 0.5..6 (0.05 cheating)
+ * @param turnRateDegPerTick the most the view turns per tick, 8..45 (180 cheating)
+ * @param cps melee clicks per second, 5..12 (20 cheating)
  * @param predictionQuality motion prediction, 0..1
- * @param decisionTemperature softmax temperature, 0.05..1
- * @param awarenessRadius notice distance in blocks, 24..64
+ * @param decisionTemperature softmax temperature, 0.05..1 (0.01 cheating)
+ * @param awarenessRadius notice distance in blocks, 24..64 (96 cheating)
  * @param coordination teammate information sharing, 0..1
  * @param technique mechanical polish, 0..1
  * @param aggression willingness to fight, 0..1
+ * @param superhuman whether the values may pass the human-like range up to the cheat limits
  */
 public record Levers(
     double reactionMs,
@@ -27,26 +30,40 @@ public record Levers(
     double awarenessRadius,
     double coordination,
     double technique,
-    double aggression) {
+    double aggression,
+    boolean superhuman) {
 
   /** Milliseconds per server tick. */
   public static final double MS_PER_TICK = 50;
 
   public Levers {
-    Lever.REACTION_MS.check(reactionMs);
-    Lever.AIM_ERROR_DEG.check(aimErrorDeg);
-    Lever.TURN_RATE_DEG_PER_TICK.check(turnRateDegPerTick);
-    Lever.CPS.check(cps);
-    Lever.PREDICTION_QUALITY.check(predictionQuality);
-    Lever.DECISION_TEMPERATURE.check(decisionTemperature);
-    Lever.AWARENESS_RADIUS.check(awarenessRadius);
-    Lever.COORDINATION.check(coordination);
-    Lever.TECHNIQUE.check(technique);
-    Lever.AGGRESSION.check(aggression);
+    check(Lever.REACTION_MS, reactionMs, superhuman);
+    check(Lever.AIM_ERROR_DEG, aimErrorDeg, superhuman);
+    check(Lever.TURN_RATE_DEG_PER_TICK, turnRateDegPerTick, superhuman);
+    check(Lever.CPS, cps, superhuman);
+    check(Lever.PREDICTION_QUALITY, predictionQuality, superhuman);
+    check(Lever.DECISION_TEMPERATURE, decisionTemperature, superhuman);
+    check(Lever.AWARENESS_RADIUS, awarenessRadius, superhuman);
+    check(Lever.COORDINATION, coordination, superhuman);
+    check(Lever.TECHNIQUE, technique, superhuman);
+    check(Lever.AGGRESSION, aggression, superhuman);
   }
 
-  /** Levers from a complete map; a missing lever is an error. */
+  private static void check(Lever lever, double value, boolean superhuman) {
+    if (superhuman) {
+      lever.checkCheating(value);
+    } else {
+      lever.check(value);
+    }
+  }
+
+  /** A fair bot's levers from a complete map; a missing lever is an error. */
   public static Levers of(Map<Lever, Double> values) {
+    return of(values, false);
+  }
+
+  /** Levers from a complete map, superhuman or fair; a missing lever is an error. */
+  public static Levers of(Map<Lever, Double> values, boolean superhuman) {
     return new Levers(
         require(values, Lever.REACTION_MS),
         require(values, Lever.AIM_ERROR_DEG),
@@ -57,7 +74,8 @@ public record Levers(
         require(values, Lever.AWARENESS_RADIUS),
         require(values, Lever.COORDINATION),
         require(values, Lever.TECHNIQUE),
-        require(values, Lever.AGGRESSION));
+        require(values, Lever.AGGRESSION),
+        superhuman);
   }
 
   private static double require(Map<Lever, Double> values, Lever lever) {
@@ -101,9 +119,10 @@ public record Levers(
     return 20.0 / cps;
   }
 
+  /** These levers with {@code lever} at {@code value}, which must be legal for them. */
   public Levers with(Lever lever, double value) {
     var map = asMap();
-    map.put(lever, lever.check(value));
-    return of(map);
+    map.put(lever, value);
+    return of(map, superhuman);
   }
 }

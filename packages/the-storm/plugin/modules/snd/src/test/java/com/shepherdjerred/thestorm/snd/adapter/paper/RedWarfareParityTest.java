@@ -159,7 +159,8 @@ final class RedWarfareParityTest {
     var counting =
         new LobbyStatus(
                 LobbyStatus.Stage.COUNTDOWN, Optional.empty(), 1, 0, 0, 80, 0.1, Optional.empty())
-            .withBotStatus("Bots join after voting closes in 12s" + BotPopulation.TIER_SEPARATOR + "Master");
+            .withBotStatus(
+                "Bots join after voting closes in 12s" + BotPopulation.TIER_SEPARATOR + "Master");
 
     var lines = Scoreboards.lobbyLines(counting);
 
@@ -174,9 +175,9 @@ final class RedWarfareParityTest {
             "Game starting in 80");
     // Each sidebar entry carries a colour code and a line code: four characters of the 40.
     assertThat(lines)
-        .allSatisfy(line -> assertThat(
-                LegacyComponentSerializer.legacySection().serialize(line).length() + 2)
-            .isLessThanOrEqualTo(40));
+        .allSatisfy(line ->
+            assertThat(LegacyComponentSerializer.legacySection().serialize(line).length() + 2)
+                .isLessThanOrEqualTo(40));
   }
 
   @Test

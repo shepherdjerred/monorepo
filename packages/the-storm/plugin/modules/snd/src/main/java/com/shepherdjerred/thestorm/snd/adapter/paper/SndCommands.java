@@ -1028,6 +1028,15 @@ final class SndCommands {
             + ", host selected: "
             + session.selected().difficulty().key()
             + (session.locked() ? " (next round)" : ""));
+    if (runner.features().botCheats()) {
+      Texts.info(
+          sender,
+          "Bot cheats: "
+              + Texts.cheatList(runner.population().cheats())
+              + ", host selected: "
+              + Texts.cheatList(session.selected().cheats())
+              + (session.locked() ? " (next round)" : ""));
+    }
     Texts.info(
         sender,
         "Watchers: "

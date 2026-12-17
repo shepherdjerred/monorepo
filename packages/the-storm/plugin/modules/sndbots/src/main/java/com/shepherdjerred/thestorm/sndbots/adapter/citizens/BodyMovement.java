@@ -56,13 +56,18 @@ final class BodyMovement {
   private record Flight(Vec3 origin, Vec3 target, Hop hop, int started) {}
 
   private record Steering(
-      Vec3 heading, boolean sprint, boolean leavingWater, Hop hop, boolean hopping) {
+      Vec3 heading, boolean sprint, boolean leavingWater, Hop hop, boolean hopping, double pace) {
     Steering(Vec3 heading, boolean sprint, boolean leavingWater, Hop hop) {
-      this(heading, sprint, leavingWater, hop, false);
+      this(heading, sprint, leavingWater, hop, false, 1);
     }
   }
 
   MovementSafety.Reason move(Player player, Bodies.MotionTarget target) {
+    return move(player, target, 1);
+  }
+
+  /** {@link #move(Player, Bodies.MotionTarget)} at {@code pace} times a player's speed. */
+  MovementSafety.Reason move(Player player, Bodies.MotionTarget target, double pace) {
     var position = feet(player);
     var destination = target.at();
     var goal = new Vec3(destination.getX(), destination.getY(), destination.getZ());
@@ -84,7 +89,7 @@ final class BodyMovement {
     doors.accept(player, new Vector(goal.x() - position.x(), 0, goal.z() - position.z()));
     var checked =
         target.runUp().isPresent()
-            ? runUp(player, target, terrain)
+            ? runUp(player, target, terrain, pace)
             : MovementSafety.choose(
                 terrain,
                 new MovementSafety.Request(
@@ -119,18 +124,20 @@ final class BodyMovement {
             target.sprint(),
             bank.isPresent() && checked.destination().isPresent(),
             hop,
-            hopping),
+            hopping,
+            pace),
         terrain);
     return checked.reason();
   }
 
   private static MovementSafety.Result runUp(
-      Player player, Bodies.MotionTarget target, MovementTerrain terrain) {
+      Player player, Bodies.MotionTarget target, MovementTerrain terrain, double pace) {
     var position = feet(player);
     var destination = target.at();
     var heading =
         new Vec3(destination.getX(), destination.getY(), destination.getZ()).minus(position);
-    var next = accelerated(player, new Steering(heading, target.sprint(), false, Hop.WALK));
+    var next =
+        accelerated(player, new Steering(heading, target.sprint(), false, Hop.WALK, false, pace));
     var projected = position.plus(next.horizontal());
     var safe =
         target.hop() == Hop.WALK
@@ -278,7 +285,11 @@ final class BodyMovement {
     var slowdown = player.hasActiveItem() ? 0.2 : player.isSneaking() ? 0.3 : 1.0;
     var control =
         new MovementMotor.Control(
-            steering.heading(), steering.sprint(), SnapshotCapture.onGround(player), slowdown);
+            steering.heading(),
+            steering.sprint(),
+            SnapshotCapture.onGround(player),
+            slowdown,
+            steering.pace());
     var current = new Vec3(velocity.getX(), velocity.getY(), velocity.getZ());
     if (BodyFluids.inWater(player)) return MovementMotor.swim(current, control);
     return steering.hopping() && !control.onGround()

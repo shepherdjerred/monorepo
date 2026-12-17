@@ -84,6 +84,7 @@ final class ItemGuard implements Listener {
           && !(event.getInventory().getHolder() instanceof KitPurchaseMenu)
           && !(event.getInventory().getHolder() instanceof KitLayoutMenu)
           && !(event.getInventory().getHolder() instanceof SettingsMenu)
+          && !(event.getInventory().getHolder() instanceof CheatsMenu)
           && !(event.getInventory().getHolder() instanceof CandidateMenu)
           && !(event.getInventory().getHolder() instanceof StreakMenu)
           && !TeleporterMenus.isMenu(event.getInventory().getHolder())

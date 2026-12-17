@@ -23,10 +23,20 @@ final class SettingsMenu implements InventoryHolder {
   static final int COUNT = 13;
   static final int MORE = 14;
   static final int DIFFICULTY = 15;
+  static final int CHEATS = 16;
 
   private final Inventory inventory;
 
-  record View(BotSettings options, String host, boolean editable, boolean locked) {}
+  /**
+   * One menu's contents.
+   *
+   * @param options the host's selected settings
+   * @param host the host's name
+   * @param editable whether the viewer is the host
+   * @param locked whether the round's settings are frozen, so changes apply next round
+   * @param cheats whether bot cheats are offered (their flag is on)
+   */
+  record View(BotSettings options, String host, boolean editable, boolean locked, boolean cheats) {}
 
   private SettingsMenu(Server server, View view) {
     var options = view.options();
@@ -64,6 +74,15 @@ final class SettingsMenu implements InventoryHolder {
             Texts.describe(options.difficulty()),
             "Click to cycle " + Texts.difficultyCycle(),
             "Bots keep their individual personalities"));
+    if (view.cheats()) {
+      inventory.setItem(
+          CHEATS,
+          item(
+              Material.ENDER_EYE,
+              "Bot cheats: " + Texts.cheatList(options.cheats()),
+              "Bots on teams without a human cheat",
+              "Click to choose cheats"));
+    }
     if (locked) {
       inventory.setItem(
           22,

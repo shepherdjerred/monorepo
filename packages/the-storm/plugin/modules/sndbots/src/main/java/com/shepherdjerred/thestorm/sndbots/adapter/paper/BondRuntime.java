@@ -221,14 +221,18 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     }
   }
 
-  /** Initializes per-match bond tracking, buddy-slot affinities and match-start reunions. */
-  public void beginMatch(MatchState after, IdMap ids) {
+  /**
+   * Initializes per-match bond tracking, buddy-slot affinities and match-start reunions; under the
+   * no-human-helpers cheat ({@code helpersOff}) the match has none of them, so bonded bots give no
+   * lever boost and no perks.
+   */
+  public void beginMatch(MatchState after, IdMap ids, boolean helpersOff) {
     tracker = null;
     activeMatchId = null;
     bombClickers.clear();
     lastAuraNotice.clear();
     lastTick = 0;
-    if (!active() || parts.roster().harness().controlled(after.matchId())) {
+    if (!active() || helpersOff || parts.roster().harness().controlled(after.matchId())) {
       parts.loop().buddyAffinities(Map.of());
       lobbyReunited.clear();
       return;

@@ -23,6 +23,8 @@ const Levers = z.strictObject({
   coordination: z.number().min(0).max(1),
   technique: z.number().min(0).max(1),
   aggression: z.number().min(0).max(1),
+  // Authored combat proves fair bots: superhuman levers (a host cheat) never reach it.
+  superhuman: z.literal(false),
 });
 const Style = z.strictObject({
   aggression: z.number().min(0).max(1),

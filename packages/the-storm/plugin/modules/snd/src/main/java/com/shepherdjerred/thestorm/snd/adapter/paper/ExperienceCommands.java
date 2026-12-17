@@ -3,12 +3,14 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.shepherdjerred.thestorm.snd.app.BotCheats;
 import com.shepherdjerred.thestorm.snd.app.ExperienceSettings;
 import com.shepherdjerred.thestorm.snd.domain.kit.KitPool;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -42,7 +44,42 @@ final class ExperienceCommands {
         poolSetting(
             "maps", () -> runner.rotation().playable().stream().map(MapWorld::id).toList()));
     command.then(poolSetting("kits", kits::kitIds));
+    command.then(cheatSettings());
     return command;
+  }
+
+  /** {@code cheats <cheat> on|off}: the lobby's bot cheats, as the host's menu sets them. */
+  private LiteralArgumentBuilder<CommandSourceStack> cheatSettings() {
+    var command = Commands.literal("cheats");
+    for (var cheat : BotCheats.Cheat.values()) {
+      var setting = Commands.literal(cheat.key());
+      for (var on : List.of(true, false)) {
+        setting.then(
+            Commands.literal(on ? "on" : "off")
+                .executes(ctx -> setCheat(ctx.getSource().getSender(), cheat, on)));
+      }
+      command.then(setting);
+    }
+    return command;
+  }
+
+  private int setCheat(CommandSender sender, BotCheats.Cheat cheat, boolean on) {
+    if (!runner.features().hostSettings() || !runner.features().botCheats()) {
+      Texts.error(sender, "Bot cheats need host settings and the bot cheats flag on.");
+      return 0;
+    }
+    var session = runner.session();
+    var selected = session.selected();
+    session.override(selected.withCheats(selected.cheats().with(cheat, on)));
+    Texts.info(
+        sender,
+        cheat.displayName()
+            + (on ? " on" : " off")
+            + (session.locked() ? " from the next round" : " this round")
+            + "; resets when the lobby empties. Bot cheats: "
+            + Texts.cheatList(session.selected().cheats())
+            + ".");
+    return Command.SINGLE_SUCCESS;
   }
 
   private <E extends Enum<E>> void addSetting(

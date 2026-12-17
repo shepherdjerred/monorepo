@@ -174,6 +174,7 @@ public final class SndBotsPaper {
                 module.hud().actionBars()));
     roster.bonding(bonds);
     bonds.start();
+    var cheats = new CheatRuntime(bonds, app.config().cheats().statBuffs(), roster);
     var stimuli =
         new StimulusCollector(
             services.require(com.shepherdjerred.thestorm.snd.app.BattleSounds.class),
@@ -212,7 +213,8 @@ public final class SndBotsPaper {
                 services.require(com.shepherdjerred.thestorm.snd.app.MatchSummons.class),
                 services.require(com.shepherdjerred.thestorm.snd.app.NameTags.class),
                 services.require(com.shepherdjerred.thestorm.snd.app.MatchCrates.class),
-                bonds));
+                bonds,
+                cheats));
     var driver =
         new BodyDriver(
             new BodyDriver.Parts(
@@ -300,7 +302,8 @@ public final class SndBotsPaper {
                 .require(com.shepherdjerred.thestorm.chat.app.ChannelRegistry.class)
                 .registerTap(new HeardLines(talk, module.scheduler())));
     services.provide(BotRoster.class, BotRoster.of(roster));
-    services.provide(CombatModifiers.class, bonds);
+    // The cheats' stat buffs wrap bonding's perks: one modifier for rwf to look up.
+    services.provide(CombatModifiers.class, cheats);
     services.provide(BotBondView.class, bonds);
     services.provide(com.shepherdjerred.thestorm.sndbots.app.CombatHarness.class, roster.harness());
     services.provide(com.shepherdjerred.thestorm.snd.app.ObservationSource.class, observations);
