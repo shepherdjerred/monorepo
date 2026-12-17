@@ -25,6 +25,7 @@ const DeploymentManifest = z.looseObject({
     strategy: z.looseObject({ type: z.string() }),
     template: z.object({
       spec: z.looseObject({
+        hostUsers: z.boolean().optional(),
         containers: z.array(Container),
         initContainers: z.array(Container).optional(),
         priorityClassName: z.string().optional(),
@@ -200,6 +201,13 @@ describe("FirstPartyWorker workload", () => {
       "Service/gadgets-gadget-metrics-service",
       "ServiceMonitor/gadget-service-monitor",
     ]);
+  });
+
+  test("opts into Linux user namespaces only when hostUsers is false", () => {
+    expect(render({}).deployment.spec.template.spec.hostUsers).toBeUndefined();
+    expect(
+      render({ hostUsers: false }).deployment.spec.template.spec.hostUsers,
+    ).toBe(false);
   });
 });
 

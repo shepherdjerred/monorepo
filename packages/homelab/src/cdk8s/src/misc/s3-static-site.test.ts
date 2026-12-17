@@ -66,6 +66,7 @@ describe("S3StaticSites probes", () => {
             spec: z.object({
               template: z.object({
                 spec: z.object({
+                  hostUsers: z.literal(false),
                   containers: z.array(
                     z.object({
                       name: z.string(),
