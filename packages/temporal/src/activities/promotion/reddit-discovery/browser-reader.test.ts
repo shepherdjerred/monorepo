@@ -31,22 +31,25 @@ function read(
   url: string,
   {
     signedIn = true,
-    authorId = "t2_storm",
+    authorId = "t2_2oycbt47sw",
     widget = "absent",
     missingDrafts = false,
-    accountId = "t2_storm",
+    accountId = "t2_2oycbt47sw",
     missingFlair = false,
     posterUsername = "the_storm_mc",
+    script = mcserversModernBrowserAccessScript,
+    title = "Reddit fixture",
+    bodyText = "",
   } = {},
 ) {
   const ownAccount = { "logged-in-user-id": accountId };
-  return runInNewContext(mcserversModernBrowserAccessScript, {
+  return runInNewContext(script, {
     location: new URL(url),
     performance: { getEntriesByType: () => [] },
     getComputedStyle: () => ({ display: "inline", visibility: widget }),
     document: {
-      title: "Reddit fixture",
-      body: { innerText: "" },
+      title,
+      body: { innerText: bodyText },
       querySelectorAll: (selector: string) =>
         widget !== "absent" && selector.startsWith(".g-recaptcha")
           ? [{ getBoundingClientRect: () => ({ width: 256, height: 60 }) }]
@@ -56,13 +59,13 @@ function read(
         if (signedIn && selector.startsWith("shreddit-app")) attrs = ownAccount;
         if (
           !missingDrafts &&
-          url.endsWith("/submit/") &&
+          /\/submit\/?$/i.test(new URL(url).pathname) &&
           selector.startsWith("drafts-modal")
         )
           attrs = { "prefixed-name": "u/the_storm_mc" };
         if (
           !missingFlair &&
-          url.endsWith("/submit/") &&
+          /\/submit\/?$/i.test(new URL(url).pathname) &&
           selector.startsWith("community-author-flair")
         )
           attrs = { username: posterUsername };
@@ -82,13 +85,22 @@ function read(
 describe("scoped modern Reddit access", () => {
   const composer = "https://www.reddit.com/r/mcservers/submit/";
   const post = "https://www.reddit.com/r/mcservers/comments/abc123/storm/";
-  it("requires both the Storm account ID and drafts owner when Finder omits author flair", () => {
-    const finder = "https://www.reddit.com/r/MinecraftServerFinder/submit/";
+  it("requires both the Storm account ID and drafts owner when any standalone composer omits author flair", () => {
     const account = { accountId: "t2_2oycbt47sw", missingFlair: true };
-    expect(read(finder, account)).toMatchObject({
-      loggedInUsername: "the_storm_mc",
-      composerIdentityPending: false,
-    });
+    for (const community of [
+      "mcservers",
+      "MinecraftServer",
+      "MinecraftServerFinder",
+      "MinecraftServers",
+      "MinecraftSMPs",
+    ]) {
+      const targetComposer = `https://www.reddit.com/r/${community}/submit/`;
+      expect(read(targetComposer, account)).toMatchObject({
+        loggedInUsername: "the_storm_mc",
+        composerIdentityPending: false,
+      });
+    }
+    const finder = "https://www.reddit.com/r/MinecraftServerFinder/submit/";
     for (const observation of [
       read(finder, { ...account, signedIn: false }),
       read(finder, { ...account, accountId: "t2_other" }),
@@ -98,7 +110,7 @@ describe("scoped modern Reddit access", () => {
         missingFlair: false,
         posterUsername: "other",
       }),
-      read(composer, account),
+      read(composer, { ...account, accountId: "t2_other" }),
     ])
       expect(observation).toMatchObject({ loggedInUsername: null });
   });
@@ -132,7 +144,7 @@ describe("scoped modern Reddit access", () => {
         stopComposer: vi.fn(),
       },
     };
-    for (const path of ["submit/", "comments/abc123/storm/"]) {
+    for (const path of ["submit/", "submit", "comments/abc123/storm/"]) {
       const url = `https://www.reddit.com/r/${name}/${path}`;
       const evaluate = vi.fn(async () => read(url));
       await checkRedditAccountRead({
@@ -145,6 +157,17 @@ describe("scoped modern Reddit access", () => {
         mcserversModernBrowserAccessScript,
       );
     }
+    const lowerUrl = `https://www.reddit.com/r/${name.toLowerCase()}/submit`;
+    const evaluateLower = vi.fn(async () => read(lowerUrl));
+    await checkRedditAccountRead({
+      options,
+      targetId,
+      url: lowerUrl,
+      evaluate: evaluateLower,
+    });
+    expect(evaluateLower).toHaveBeenLastCalledWith(
+      mcserversModernBrowserAccessScript,
+    );
     const foreign = "https://www.reddit.com/r/OtherCommunity/submit/";
     const evaluate = vi.fn(async () => read(foreign));
     await expect(
@@ -210,6 +233,69 @@ describe("scoped modern Reddit access", () => {
     });
     expect(options.redditAccount.success).toHaveBeenCalledOnce();
     expect(options.redditAccount.stopComposer).not.toHaveBeenCalled();
+  });
+});
+
+describe("modern Reddit non-composer fallback", () => {
+  const composer = "https://www.reddit.com/r/mcservers/submit/";
+
+  it("never raises an account-wide challenge from a hidden or non-interstitial widget on www.reddit.com", async () => {
+    const options = {
+      signal: new AbortController().signal,
+      redditAccount: {
+        success: vi.fn(),
+        failure: vi.fn(),
+        stopComposer: vi.fn(),
+      },
+    };
+    const modernFeed = "https://www.reddit.com/r/MinecraftServer/";
+    const hiddenProbe = read(modernFeed, {
+      widget: "hidden",
+      script: redditBrowserAccessScript,
+    });
+    expect(hiddenProbe).toMatchObject({
+      oldReddit: false,
+      siteChallenge: false,
+      widgetChallenge: false,
+      challenge: false,
+    });
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId: "reddit-minecraftserver",
+        url: modernFeed,
+        evaluate: async () => hiddenProbe,
+      }),
+    ).rejects.toMatchObject({ kind: "page" });
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId: "reddit-minecraftserver",
+        url: modernFeed,
+        evaluate: async () =>
+          read(modernFeed, {
+            widget: "visible",
+            script: redditBrowserAccessScript,
+          }),
+      }),
+    ).rejects.toMatchObject({ kind: "page" });
+    expect(options.redditAccount.failure).not.toHaveBeenCalled();
+
+    const blockedProbe = read(modernFeed, {
+      widget: "hidden",
+      script: redditBrowserAccessScript,
+      title: "Blocked by network security",
+      bodyText: "You have been blocked by network security.",
+    });
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId: "reddit-minecraftserver",
+        url: modernFeed,
+        evaluate: async () => blockedProbe,
+      }),
+    ).rejects.toMatchObject({ kind: "challenge", signal: "site-challenge" });
+    expect(options.redditAccount.failure).toHaveBeenCalledOnce();
   });
 
   it.each([

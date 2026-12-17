@@ -1,5 +1,6 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import {
+  isRedditStandaloneComposerUrl,
   redditCreatedPostUrl,
   redditStandaloneComposer,
 } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
@@ -93,6 +94,8 @@ function isMcserversFlairButton(node: AccessibleNode) {
 
 /** Read the actual focused control, including focus retargeted to a shadow host. */
 export function redditFlairFocusScript(composer: string) {
+  const expected = new URL(composer);
+  const expectedPath = expected.pathname.toLowerCase().replace(/\/$/, "");
   return String.raw`(() => {
   let focused = document.activeElement;
   let inFlairModal = false;
@@ -100,8 +103,12 @@ export function redditFlairFocusScript(composer: string) {
     inFlairModal ||= focused.localName === "r-post-flairs-modal";
     focused = focused.shadowRoot.activeElement;
   }
+  const currentPath = location.pathname.toLowerCase().replace(/\/$/, "");
   if (
-    location.href !== ${JSON.stringify(composer)} ||
+    location.origin !== ${JSON.stringify(expected.origin)} ||
+    currentPath !== ${JSON.stringify(expectedPath)} ||
+    location.search !== "" ||
+    location.hash !== "" ||
     focused?.localName !== "button" ||
     focused.getAttribute("type") !== "button" ||
     focused.disabled ||
@@ -162,7 +169,7 @@ export function createMcserversFlairOpener(input: {
       body.submit === true ||
       body.waitNav === true ||
       body.credential !== undefined ||
-      (await browser.currentUrl()) !== composer ||
+      !isRedditStandaloneComposerUrl(targetId, await browser.currentUrl()) ||
       !isMcserversFlairButton(await browser.accessibleControl(ref))
     )
       return false;
@@ -182,7 +189,7 @@ export function createMcserversFlairOpener(input: {
       );
     activated = true;
     await browser.action({ kind: "press", key: "Enter" });
-    if ((await browser.currentUrl()) !== composer)
+    if (!isRedditStandaloneComposerUrl(targetId, await browser.currentUrl()))
       throw new Error("The Reddit flair picker changed the composer route");
     return true;
   };

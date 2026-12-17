@@ -9,10 +9,11 @@ import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { assertPromotionOwnership } from "#activities/promotion/store.ts";
 import { checkRedditAccountRead } from "#activities/promotion/access/reddit-account.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+import { readRedditAccountHoldDetail } from "./account-hold.ts";
 import {
   readRedditPromotionAccount,
   RedditAccountStateSchema,
-  recheckLoggedOutRedditAccount,
+  recheckRedditAccountHold,
   reconcileClosedRedditOwner,
   recordRedditAccountFailure,
   recordRedditAccountSuccess,
@@ -396,14 +397,36 @@ describe("shared Reddit account availability", () => {
       withRedditPromotionAccount(store, "outreach", async () => "ready"),
     ).resolves.toBe("ready");
   });
+});
 
+describe("automatic Reddit account hold rechecks", () => {
   it("lets a scheduled signed-in read clear a cooled-down login hold", async () => {
     const store = memoryPromotionStore();
     const at = Date.parse("2026-12-03T04:00:00Z");
-    await recordRedditAccountFailure(store, { kind: "logged-out" }, at);
+    await recordRedditAccountFailure(
+      store,
+      {
+        kind: "logged-out",
+        detail: {
+          source: "reddit-discovery-minecraftserver",
+          occurrenceId: "sweep-1",
+          url: "https://old.reddit.com/r/MinecraftServer/new/?secret=ignore",
+          signal: "logged-out",
+          message: "Reddit browser is not signed in",
+        },
+      },
+      at,
+    );
+    const heldAccount = await readRedditPromotionAccount(store);
+    expect(await readRedditAccountHoldDetail(store, heldAccount)).toEqual({
+      source: "reddit-discovery-minecraftserver",
+      url: "https://old.reddit.com/r/MinecraftServer/new/",
+      signal: "logged-out",
+      message: "Reddit browser is not signed in",
+    });
     const verify = vi.fn(() => Promise.resolve());
     const recheck = (sinceFailure: number) =>
-      recheckLoggedOutRedditAccount({
+      recheckRedditAccountHold({
         store,
         owner: "scheduled-sweep",
         reason: "Verify the signed-in feed",
@@ -414,20 +437,128 @@ describe("shared Reddit account availability", () => {
     expect(verify).not.toHaveBeenCalled();
     await recheck(30 * 60_000);
     expect(verify).toHaveBeenCalledOnce();
-    expect(await readRedditPromotionAccount(store)).toMatchObject({
+    const restored = await readRedditPromotionAccount(store);
+    expect(restored).toMatchObject({
       hold: null,
       owner: null,
     });
+    expect(await readRedditAccountHoldDetail(store, restored)).toBeNull();
   });
 
-  it("keeps a failed read on hold and accounts for the probe cooldown", async () => {
+  it("caps automatic challenge rechecks at 1h, 2h, and 6h while preserving original hold provenance", async () => {
+    const store = memoryPromotionStore();
+    const at = Date.parse("2026-12-03T04:00:00Z");
+    await recordRedditAccountFailure(
+      store,
+      {
+        kind: "challenge",
+        detail: {
+          source: "reddit-minecraftserver",
+          occurrenceId: "storm-promotion/reddit-minecraftserver/run-1",
+          url: "https://www.reddit.com/r/MinecraftServer/?token=redacted",
+          signal: "site-challenge",
+          message: "Reddit requires a browser security challenge",
+        },
+      },
+      at,
+    );
+    const verify = vi.fn(async ({ preserveHoldSince }) => {
+      await recordRedditAccountFailure(
+        store,
+        {
+          kind: "challenge",
+          preserveHoldSince,
+          detail: {
+            source: "reddit-account-restore",
+            url: "https://old.reddit.com/r/MinecraftServer/new/",
+            signal: "site-challenge",
+            message: "Probe still challenged",
+          },
+        },
+        nowMs,
+      );
+      throw new RedditBrowserReadError(
+        "challenge",
+        "Probe still challenged",
+        null,
+        "site-challenge",
+      );
+    });
+    let nowMs = at;
+    const recheck = (offsetMinutes: number) => {
+      nowMs = at + offsetMinutes * 60_000;
+      return recheckRedditAccountHold({
+        store,
+        owner: `scheduled-sweep-${String(offsetMinutes)}`,
+        reason: "Verify the held Reddit feed",
+        verify,
+        now: () => nowMs,
+      });
+    };
+    await recheck(59);
+    expect(verify).not.toHaveBeenCalled();
+    await expect(recheck(60)).rejects.toThrow("Probe still challenged");
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(verify).toHaveBeenLastCalledWith({ preserveHoldSince: true });
+    // Original hold timestamp and provenance must remain anchored after a failed probe.
+    const afterFirst = await readRedditPromotionAccount(store);
+    expect(afterFirst).toMatchObject({
+      hold: "challenge",
+      lastFailureAt: new Date(at).toISOString(),
+    });
+    expect(await readRedditAccountHoldDetail(store, afterFirst)).toEqual({
+      source: "reddit-minecraftserver",
+      url: "https://www.reddit.com/r/MinecraftServer/",
+      signal: "site-challenge",
+      message: "Reddit requires a browser security challenge",
+    });
+
+    // Second probe waits 2h after the first probe (60 + 120 = 180m).
+    await recheck(179);
+    expect(verify).toHaveBeenCalledTimes(1);
+    await expect(recheck(180)).rejects.toThrow("Probe still challenged");
+    expect(verify).toHaveBeenCalledTimes(2);
+
+    // Third probe waits 6h after the second probe (180 + 360 = 540m).
+    await recheck(539);
+    expect(verify).toHaveBeenCalledTimes(2);
+    await expect(recheck(540)).rejects.toThrow("Probe still challenged");
+    expect(verify).toHaveBeenCalledTimes(3);
+
+    // After 3 failed probes, stay operator-only indefinitely.
+    await recheck(540 + 24 * 60);
+    expect(verify).toHaveBeenCalledTimes(3);
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      hold: "challenge",
+    });
+  });
+
+  it("clears a transient challenge hold automatically once a cooled-down probe passes", async () => {
+    const store = memoryPromotionStore();
+    const at = Date.parse("2026-12-03T04:00:00Z");
+    await recordRedditAccountFailure(store, { kind: "challenge" }, at);
+    const verify = vi.fn(() => Promise.resolve());
+    await recheckRedditAccountHold({
+      store,
+      owner: "scheduled-sweep-clear",
+      reason: "Verify the held Reddit feed",
+      verify,
+      now: () => at + 60 * 60_000,
+    });
+    expect(verify).toHaveBeenCalledOnce();
+    const restored = await readRedditPromotionAccount(store);
+    expect(restored).toMatchObject({ hold: null, owner: null });
+    expect(await readRedditAccountHoldDetail(store, restored)).toBeNull();
+  });
+
+  it("keeps a failed login probe on hold and enforces its 30-minute cooldown", async () => {
     const store = memoryPromotionStore();
     const at = Date.parse("2026-12-03T04:00:00Z");
     const verify = vi.fn(() =>
       Promise.reject(new Error("Browser unreachable")),
     );
     const recheck = (sinceFailure: number) =>
-      recheckLoggedOutRedditAccount({
+      recheckRedditAccountHold({
         store,
         owner: "scheduled-sweep",
         reason: "Verify the signed-in feed",
@@ -441,16 +572,6 @@ describe("shared Reddit account availability", () => {
     expect(await readRedditPromotionAccount(store)).toMatchObject({
       hold: "logged-out",
       owner: null,
-    });
-    await recordRedditAccountFailure(
-      store,
-      { kind: "challenge" },
-      at + 60 * 60_000,
-    );
-    await recheck(2 * 60 * 60_000);
-    expect(verify).toHaveBeenCalledOnce();
-    expect(await readRedditPromotionAccount(store)).toMatchObject({
-      hold: "challenge",
     });
   });
 });

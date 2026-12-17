@@ -1,9 +1,14 @@
-import type { PromotionBrowserOptions } from "./browser-profile.ts";
+import type {
+  PromotionBrowserOptions,
+  RedditAccountFailureDetail,
+} from "./browser-profile.ts";
+import { promotionPublicUrl } from "#activities/promotion/redaction.ts";
 import {
   assertRedditBrowserAccess,
   RedditBrowserReadError,
 } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
+  isRedditStandaloneComposerUrl,
   mcserversModernBrowserAccessScript,
   redditStandaloneComposer,
   redditBrowserAccessScript,
@@ -50,6 +55,7 @@ export class RedditBrowserAccount {
 export async function reportRedditBrowserFailure(
   options: PromotionBrowserOptions,
   error: RedditBrowserReadError,
+  detail?: RedditAccountFailureDetail,
 ) {
   const account = options.redditAccount;
   if (account === undefined || error.kind === "page" || error.kind === "cursor")
@@ -61,6 +67,11 @@ export async function reportRedditBrowserFailure(
   await account.failure({
     kind: error.kind === "identity" ? "logged-out" : error.kind,
     retryAt: error.retryAt,
+    detail: {
+      ...detail,
+      signal: detail?.signal ?? error.signal,
+      message: detail?.message ?? error.message,
+    },
   });
   markRedditAccountFailureRecorded(error);
 }
@@ -78,11 +89,12 @@ export async function checkRedditAccountRead(input: {
     composer === undefined
       ? undefined
       : new URL(composer).pathname.replace(/submit\/$/, "");
+  const isComposer = isRedditStandaloneComposerUrl(input.targetId, url);
   const modernMcservers =
     composer !== undefined &&
     communityPath !== undefined &&
     url.origin === "https://www.reddit.com" &&
-    (url.href === composer ||
+    (isComposer ||
       (url.pathname.toLowerCase().startsWith(communityPath.toLowerCase()) &&
         /^\/r\/\w+\/comments\/[a-z0-9]+(?:\/[^/]+)?\/?$/i.test(url.pathname)));
   try {
@@ -98,12 +110,15 @@ export async function checkRedditAccountRead(input: {
     );
   } catch (error) {
     if (error instanceof RedditBrowserReadError) {
-      if (modernMcservers && url.href !== composer && error.kind === "identity")
+      if (modernMcservers && !isComposer && error.kind === "identity")
         throw new RedditBrowserReadError(
           "page",
           "The modern Reddit post did not prove the current account owns it",
         );
-      await reportRedditBrowserFailure(input.options, error);
+      await reportRedditBrowserFailure(input.options, error, {
+        source: input.targetId,
+        url: promotionPublicUrl(input.url),
+      });
     }
     throw error;
   }

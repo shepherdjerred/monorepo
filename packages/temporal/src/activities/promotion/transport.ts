@@ -95,7 +95,14 @@ export function promotionTransport(input: {
                     failure: async (
                       failure: Parameters<typeof recordRedditAccountFailure>[1],
                     ) => {
-                      await recordRedditAccountFailure(input.store, failure);
+                      await recordRedditAccountFailure(input.store, {
+                        ...failure,
+                        detail: {
+                          ...failure.detail,
+                          source: failure.detail?.source ?? input.target.id,
+                          occurrenceId: input.occurrenceId,
+                        },
+                      });
                     },
                     success: async () => {
                       await recordRedditAccountSuccess(input.store);

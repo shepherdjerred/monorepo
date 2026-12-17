@@ -32,7 +32,7 @@ import { PromotionLoginsSchema, PromotionToolSchema } from "./tools.ts";
 import type { PromotionEmailCodeReader } from "./access/credential-input.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import type { PromotionStore } from "./store.ts";
-import { promotionSecretTokens } from "./redaction.ts";
+import { promotionPublicUrl, promotionSecretTokens } from "./redaction.ts";
 import { jsonLog } from "#activities/agent/agent-task-runtime.ts";
 import { PromotionDiscordToolSchema } from "./discord-preview.ts";
 import {
@@ -53,6 +53,9 @@ const PromotionAgentToolSchema = z.union([
   PromotionToolSchema,
   PromotionDiscordToolSchema,
 ]);
+const SnapshotResultUrlSchema = z.object({
+  untrustedPageContent: z.object({ url: z.string() }),
+});
 
 export async function cleanupPromotionResources(
   steps: readonly (readonly [string, () => Promise<void>])[],
@@ -224,11 +227,13 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     endpoint: string;
     action: string | null;
     ref: string | null;
+    url?: string | null;
     error: string | null;
     code?: string;
     dispatchState?: "not_started" | "unknown";
     retryable?: boolean;
   }[] = [];
+  let lastNavigatedUrl: string | null = null;
   const server = Bun.serve({
     unix: socket,
     fetch: async (request) => {
@@ -240,15 +245,29 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       let step: (typeof browserTrace)[number] | undefined;
       try {
         const body = PromotionAgentToolSchema.parse(await request.json());
+        if (body.endpoint === "navigate") {
+          lastNavigatedUrl = promotionPublicUrl(body.body.url);
+        }
         step = {
           endpoint: body.endpoint,
           action: body.endpoint === "action" ? body.body.kind : null,
           ref: body.endpoint === "action" ? (body.body.ref ?? null) : null,
+          ...(body.endpoint === "navigate" || body.endpoint === "snapshot"
+            ? { url: lastNavigatedUrl }
+            : {}),
           error: null,
         };
         browserTrace.push(step);
+        const handled = await transport.handle(body);
+        if (body.endpoint === "snapshot") {
+          const parsed = SnapshotResultUrlSchema.safeParse(handled);
+          if (parsed.success) {
+            step.url = parsed.data.untrustedPageContent.url;
+            lastNavigatedUrl = step.url;
+          }
+        }
         return Response.json(
-          redactAgentTaskPayloadStrings(await transport.handle(body), (text) =>
+          redactAgentTaskPayloadStrings(handled, (text) =>
             redactSecrets(text, redact),
           ),
         );

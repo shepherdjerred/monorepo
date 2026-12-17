@@ -15,7 +15,11 @@ import {
 export async function verifyRedditPromotionFeed(
   store: PromotionStore,
   signal: AbortSignal,
-  beforeRedditNavigation?: () => Promise<void>,
+  options?: {
+    beforeRedditNavigation?: () => Promise<void>;
+    preserveHoldSince?: boolean;
+    occurrenceId?: string;
+  },
 ) {
   const browser = new PromotionBrowser(
     promotionTarget("reddit-minecraftserver"),
@@ -24,12 +28,20 @@ export async function verifyRedditPromotionFeed(
     {
       signal,
       captureChallenges: false,
-      ...(beforeRedditNavigation === undefined
+      ...(options?.beforeRedditNavigation === undefined
         ? {}
-        : { beforeRedditNavigation }),
+        : { beforeRedditNavigation: options.beforeRedditNavigation }),
       redditAccount: {
         failure: async (failure) => {
-          await recordRedditAccountFailure(store, failure);
+          await recordRedditAccountFailure(store, {
+            ...failure,
+            preserveHoldSince: options?.preserveHoldSince,
+            detail: {
+              ...failure.detail,
+              source: "reddit-account-restore",
+              occurrenceId: options?.occurrenceId ?? null,
+            },
+          });
         },
         success: () => Promise.resolve(),
       },
@@ -58,11 +70,16 @@ export async function restoreRedditPromotionAccountActivity(input: {
       "Reddit account restoration requires a production Workflow",
     );
   const store = promotionStore();
+  const owner = `${execution.workflowId}/${execution.runId}`;
   await restoreRedditPromotionAccount({
     store,
-    owner: `${execution.workflowId}/${execution.runId}`,
+    owner,
     reason: input.reason,
-    verify: () => verifyRedditPromotionFeed(store, context.cancellationSignal),
+    verify: ({ preserveHoldSince }) =>
+      verifyRedditPromotionFeed(store, context.cancellationSignal, {
+        preserveHoldSince,
+        occurrenceId: owner,
+      }),
   });
   return await readRedditPromotionAccount(store);
 }

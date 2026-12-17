@@ -64,7 +64,14 @@ export function createRedditOutreachBrowser(input: {
           beforeRedditNavigation,
           redditAccount: {
             failure: async (failure) => {
-              await recordRedditAccountFailure(input.store, failure);
+              await recordRedditAccountFailure(input.store, {
+                ...failure,
+                detail: {
+                  ...failure.detail,
+                  source: failure.detail?.source ?? target.id,
+                  occurrenceId: input.occurrenceId,
+                },
+              });
             },
             success: () => Promise.resolve(),
           },
