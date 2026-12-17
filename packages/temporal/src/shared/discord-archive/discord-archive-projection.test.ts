@@ -445,8 +445,8 @@ describe("Discord archive observation metadata", () => {
       }),
     ]);
     const second = first.toReversed();
-    expect(serializeProjection(first)).toBe(serializeProjection(second));
-    expect(projectionChecksum(first)).toBe(projectionChecksum(second));
+    expect(serializeProjection(first, 2)).toBe(serializeProjection(second, 2));
+    expect(projectionChecksum(first, 2)).toBe(projectionChecksum(second, 2));
   });
 });
 

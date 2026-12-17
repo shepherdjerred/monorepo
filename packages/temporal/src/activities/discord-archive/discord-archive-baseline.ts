@@ -1,4 +1,4 @@
-import { CurrentMessageSchema } from "#shared/discord-archive/discord-archive-schemas.ts";
+import { parseProjectionNdjson } from "#shared/discord-archive/discord-archive-projection.ts";
 import { loadStateManifest } from "./discord-archive-io.ts";
 import type { CorpusStore } from "./discord-archive-store.ts";
 import { readVerifiedObject } from "./discord-archive-storage.ts";
@@ -21,10 +21,6 @@ export async function readBaselineProjection(input: {
     key: baseline.projectionObjectKey,
     expectedSha256: baseline.projectionSha256,
   });
-  const messages = new TextDecoder()
-    .decode(bytes)
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => CurrentMessageSchema.parse(JSON.parse(line)));
+  const messages = parseProjectionNdjson(bytes, baseline.schemaVersion);
   return { baseline, messages };
 }

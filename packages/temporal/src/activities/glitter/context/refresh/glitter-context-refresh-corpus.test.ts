@@ -1,5 +1,16 @@
 import { describe, expect, test } from "vitest";
-import { sha256 } from "#shared/discord-archive/discord-archive-projection.ts";
+import {
+  freshCompletenessFields,
+  testObservation,
+} from "#shared/discord-archive/testing/discord-archive-fixtures.ts";
+import { markDeletedMessages } from "#shared/discord-archive/discord-archive-deletion.ts";
+import {
+  mergeCurrentProjection,
+  projectionChecksum,
+  serializeProjection,
+  sha256,
+} from "#shared/discord-archive/discord-archive-projection.ts";
+import type { ProjectionSchemaVersion } from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
   loadVerifiedGlitterCorpusWithReader,
   type GlitterCorpusObjectReader,
@@ -189,6 +200,137 @@ describe("verified Glitter context corpus snapshot selection", () => {
       }),
     ).rejects.toThrow(
       `snapshot object ${pinnedKey} contains snapshot ${LATEST_SNAPSHOT_ID}`,
+    );
+  });
+});
+
+function archivedMessage(channelId: string, messageId: string) {
+  return testObservation({
+    guildId: GUILD_ID,
+    channelId,
+    messageId,
+    observedAt: CREATED_AT,
+  });
+}
+
+function storedObject(key: string, bytes: Uint8Array) {
+  const digest = sha256(bytes);
+  return {
+    key,
+    sha256: digest,
+    receipt: {
+      store: "seaweedfs",
+      bucket: "glitter-corpus",
+      key,
+      sha256: digest,
+      etag: '"object"',
+      writtenAt: CREATED_AT,
+    },
+  };
+}
+
+function channelObjects(input: {
+  channelId: string;
+  schemaVersion: ProjectionSchemaVersion;
+  deleteMessageId?: string;
+}) {
+  const snapshotId = `00000000-0000-4000-8001-${input.channelId.padStart(12, "0")}`;
+  const merged = mergeCurrentProjection(
+    [],
+    ["10", "20"].map((suffix) =>
+      archivedMessage(input.channelId, `${input.channelId}${suffix}`),
+    ),
+  );
+  const projection =
+    input.deleteMessageId === undefined
+      ? merged
+      : markDeletedMessages(merged, {
+          observedMessageIds: new Set(
+            merged
+              .map((message) => message.messageId)
+              .filter((id) => id !== input.deleteMessageId),
+          ),
+          provenContiguousFrom: null,
+          detectedAt: CREATED_AT,
+          detectedInSnapshotId: snapshotId,
+        }).projection;
+  const projectionBytes = new TextEncoder().encode(
+    serializeProjection(projection, input.schemaVersion),
+  );
+  const projectionKey = `projections/${input.channelId}.ndjson`;
+  const manifestBytes = jsonBytes({
+    schemaVersion: input.schemaVersion,
+    snapshotId,
+    ...freshCompletenessFields({
+      guildId: GUILD_ID,
+      channelId: input.channelId,
+      verifiedAt: CREATED_AT,
+      upperBoundMessageId: `${input.channelId}20`,
+    }),
+    seedObservationCount: 0,
+    duplicateObservationCount: 0,
+    observationCount: 2,
+    uniqueMessageCount: 2,
+    oldestMessageId: `${input.channelId}10`,
+    newestMessageId: `${input.channelId}20`,
+    projectionObjectKey: projectionKey,
+    projectionSha256: projectionChecksum(projection, input.schemaVersion),
+    complete: true,
+  });
+  const manifestKey = `states/${input.channelId}.json`;
+  return {
+    manifestObject: storedObject(manifestKey, manifestBytes),
+    objects: [
+      [manifestKey, manifestBytes],
+      [projectionKey, projectionBytes],
+    ] as const,
+  };
+}
+
+describe("verified Glitter context corpus deleted messages", () => {
+  test("verifies tombstones against the stored count but excludes them from the corpus", async () => {
+    const legacy = channelObjects({ channelId: "1", schemaVersion: 1 });
+    const current = channelObjects({
+      channelId: "2",
+      schemaVersion: 2,
+      deleteMessageId: "210",
+    });
+    const snapshotKey = `guilds/${GUILD_ID}/snapshots/${PINNED_SNAPSHOT_ID}.json`;
+    const pinnedBytes = jsonBytes({
+      // Reuse the empty-snapshot shape and fill in the channels.
+      ...JSON.parse(
+        new TextDecoder().decode(snapshotBytes(PINNED_SNAPSHOT_ID)),
+      ),
+      channelManifestObjects: [legacy.manifestObject, current.manifestObject],
+      expectedChannelIds: ["1", "2"],
+      completeChannelIds: ["1", "2"],
+      uniqueMessageCount: 4,
+    });
+    const { reader } = memoryReader(
+      new Map([
+        [snapshotKey, pinnedBytes],
+        ...legacy.objects,
+        ...current.objects,
+      ]),
+    );
+
+    const result = await loadVerifiedGlitterCorpusWithReader({
+      guildId: GUILD_ID,
+      snapshot: {
+        snapshotId: PINNED_SNAPSHOT_ID,
+        snapshotSha256: sha256(pinnedBytes),
+      },
+      reader,
+    });
+
+    expect(result.snapshot.uniqueMessageCount).toBe(4);
+    expect(result.messages.map((message) => message.messageId)).toEqual([
+      "110",
+      "120",
+      "220",
+    ]);
+    expect(result.messages.every((message) => message.deletion === null)).toBe(
+      true,
     );
   });
 });

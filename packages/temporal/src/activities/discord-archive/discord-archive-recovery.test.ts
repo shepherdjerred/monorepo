@@ -1,9 +1,12 @@
 import { S3Client } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  freshCompletenessFields,
+  testObservation,
+} from "#shared/discord-archive/testing/discord-archive-fixtures.ts";
+import {
   ChannelCompletenessManifestSchema,
   ChannelOverlapManifestSchema,
-  CorpusObservationSchema,
   GuildSnapshotSchema,
   PageManifestSchema,
   StoredObjectSchema,
@@ -11,6 +14,7 @@ import {
   type CorpusObservation,
   type CurrentMessage,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import { markDeletedMessages } from "#shared/discord-archive/discord-archive-deletion.ts";
 import {
   mergeCurrentProjection,
   projectionChecksum,
@@ -44,33 +48,11 @@ const GUILD_ID = "1000";
 const SHA256 = "a".repeat(64);
 
 function observation(channelId: string, messageId: string): CorpusObservation {
-  return CorpusObservationSchema.parse({
-    schemaVersion: 1,
-    source: "discord-rest",
-    sourceKey: `raw/${channelId}/${messageId}`,
-    observedAt: CREATED_AT,
+  return testObservation({
     guildId: GUILD_ID,
-    guildSlug: "glitter-boys",
     channelId,
     messageId,
-    author: {
-      id: "2000",
-      username: "tester",
-      globalName: "Tester",
-      discriminator: "0",
-      bot: false,
-      avatar: null,
-    },
-    content: `message-${messageId}`,
-    timestamp: CREATED_AT,
-    editedTimestamp: null,
-    type: 0,
-    flags: "0",
-    pinned: false,
-    tts: false,
-    attachments: [],
-    referencedMessageId: null,
-    raw: { id: messageId },
+    observedAt: CREATED_AT,
   });
 }
 
@@ -127,34 +109,15 @@ function completeManifest(input: {
   projection: readonly CurrentMessage[];
   mismatch?: "count" | "checksum";
 }): ChannelStateManifest {
-  const backwardKey = `pages/${input.channelId}/backward`;
-  const forwardKey = `pages/${input.channelId}/forward`;
   return ChannelCompletenessManifestSchema.parse({
     schemaVersion: 1,
     snapshotId: `00000000-0000-4000-8001-${input.channelId.padStart(12, "0")}`,
-    guildId: GUILD_ID,
-    channelId: input.channelId,
-    verifiedAt: CREATED_AT,
-    lineageDepth: 0,
-    seedPrefix: null,
-    retainedBaselineManifestKey: null,
-    retainedBaselineMessageCount: 0,
-    backwardProof: {
-      direction: "backward",
-      pageManifestKeys: [backwardKey],
-      terminalPageManifestKey: backwardKey,
-      terminalResponseCount: 0,
-      terminalReason: "empty-channel",
-      upperBoundMessageId: null,
-    },
-    forwardProof: {
-      direction: "forward",
-      pageManifestKeys: [forwardKey],
-      terminalPageManifestKey: forwardKey,
-      terminalResponseCount: 1,
-      terminalReason: "reached-upper-bound",
+    ...freshCompletenessFields({
+      guildId: GUILD_ID,
+      channelId: input.channelId,
+      verifiedAt: CREATED_AT,
       upperBoundMessageId: input.messageId,
-    },
+    }),
     observationCount: 2,
     seedObservationCount: 0,
     duplicateObservationCount: 1,
@@ -166,7 +129,7 @@ function completeManifest(input: {
     projectionSha256:
       input.mismatch === "checksum"
         ? "b".repeat(64)
-        : projectionChecksum(input.projection),
+        : projectionChecksum(input.projection, 1),
     complete: true,
   });
 }
@@ -197,7 +160,7 @@ function overlapManifest(input: {
     oldestMessageId: input.messageId,
     newestMessageId: input.messageId,
     projectionObjectKey: `projections/${input.channelId}/overlap.ndjson`,
-    projectionSha256: projectionChecksum(input.projection),
+    projectionSha256: projectionChecksum(input.projection, 1),
     complete: true,
   });
 }
@@ -345,9 +308,117 @@ function installRecoveryReaderMocks(input: {
     const projection =
       channelId === undefined ? undefined : input.projections.get(channelId);
     return new TextEncoder().encode(
-      projection === undefined ? "" : serializeProjection(projection),
+      projection === undefined ? "" : serializeProjection(projection, 1),
     );
   });
+}
+
+/** A v1 baseline holding message 110 and a v2 overlap that sees only 220. */
+function v2OverlapFixture() {
+  const baselineMessage = observation("10", "110");
+  const newMessage = observation("10", "220");
+  const baselineProjection = mergeCurrentProjection([], [baselineMessage]);
+  const snapshotId = "00000000-0000-4000-8002-000000000010";
+  const expectedProjection = markDeletedMessages(
+    mergeCurrentProjection(baselineProjection, [newMessage]),
+    {
+      observedMessageIds: new Set([newMessage.messageId]),
+      provenContiguousFrom: null,
+      detectedAt: CREATED_AT,
+      detectedInSnapshotId: snapshotId,
+    },
+  ).projection;
+  expect(expectedProjection.map((message) => message.deletion)).toEqual([
+    { detectedAt: CREATED_AT, detectedInSnapshotId: snapshotId },
+    null,
+  ]);
+  const baselineKey = "states/10/base.json";
+  return {
+    baselineMessage,
+    newMessage,
+    baselineProjection,
+    expectedProjection,
+    baselineKey,
+    baselineManifest: completeManifest({
+      channelId: "10",
+      messageId: baselineMessage.messageId,
+      projection: baselineProjection,
+    }),
+    overlap: (projectionSha256: string) =>
+      ChannelOverlapManifestSchema.parse({
+        schemaVersion: 2,
+        snapshotId,
+        guildId: GUILD_ID,
+        channelId: "10",
+        verifiedAt: CREATED_AT,
+        lineageDepth: 1,
+        seedPrefix: null,
+        baselineManifestKey: baselineKey,
+        overlapPageManifestKeys: ["pages/10/overlap"],
+        overlapCutoff: CREATED_AT,
+        baselineNewestMessageId: baselineMessage.messageId,
+        oldestObservedTimestamp: newMessage.timestamp,
+        oldestObservedMessageId: newMessage.messageId,
+        stoppedBecause: "empty-channel",
+        observationCount: 1,
+        uniqueMessageCount: 2,
+        oldestMessageId: baselineMessage.messageId,
+        newestMessageId: newMessage.messageId,
+        projectionObjectKey: "projections/10/overlap.ndjson",
+        projectionSha256,
+        complete: true,
+      }),
+  };
+}
+
+function installV2OverlapMocks(
+  fixture: ReturnType<typeof v2OverlapFixture>,
+): void {
+  const { baselineMessage, newMessage } = fixture;
+  vi.mocked(readOverlapTraversal).mockResolvedValue({
+    observations: [newMessage],
+    messageIds: [newMessage.messageId],
+    timestamps: [newMessage.timestamp],
+    terminal: terminalPage({
+      channelId: "10",
+      direction: "daily-overlap",
+      responseCount: 0,
+      messageId: newMessage.messageId,
+    }),
+  });
+  vi.mocked(readTraversal).mockImplementation(async (input) =>
+    input.direction === "backward"
+      ? {
+          observations: [baselineMessage],
+          messageIds: [baselineMessage.messageId],
+          terminal: terminalPage({
+            channelId: "10",
+            direction: "backward",
+            responseCount: 0,
+            messageId: baselineMessage.messageId,
+          }),
+          terminalReason: "empty-channel" as const,
+        }
+      : {
+          observations: [baselineMessage],
+          messageIds: [baselineMessage.messageId],
+          terminal: terminalPage({
+            channelId: "10",
+            direction: "forward",
+            responseCount: 1,
+            messageId: baselineMessage.messageId,
+          }),
+          terminalReason: "reached-upper-bound" as const,
+        },
+  );
+  vi.mocked(readSeedChannelObservations).mockResolvedValue([]);
+  vi.mocked(readVerifiedObject).mockImplementation(async (input) =>
+    new TextEncoder().encode(
+      input.key === "projections/10/base.ndjson"
+        ? serializeProjection(fixture.baselineProjection, 1)
+        : serializeProjection(fixture.expectedProjection, 2),
+    ),
+  );
 }
 
 describe("Discord archive snapshot recovery", () => {
@@ -440,7 +511,7 @@ describe("Discord archive snapshot recovery", () => {
       );
       vi.mocked(readSeedChannelObservations).mockResolvedValue([]);
       vi.mocked(readVerifiedObject).mockResolvedValue(
-        new TextEncoder().encode(serializeProjection(projection)),
+        new TextEncoder().encode(serializeProjection(projection, 1)),
       );
 
       await expect(
@@ -453,4 +524,41 @@ describe("Discord archive snapshot recovery", () => {
       store.client.destroy();
     },
   );
+
+  it("replays deletion detection for a v2 overlap state on a v1 baseline", async () => {
+    const store = testStore();
+    const fixture = v2OverlapFixture();
+    installV2OverlapMocks(fixture);
+    const verify = async () =>
+      await verifyDiscordArchiveSnapshotGraph({
+        snapshot: snapshot(["10"], 2),
+        guildSlug: "glitter-boys",
+        store,
+      });
+
+    // A v2 manifest whose checksum ignores the tombstone must not verify.
+    vi.mocked(loadStateManifest).mockImplementation(async (_store, key) =>
+      key === fixture.baselineKey
+        ? fixture.baselineManifest
+        : fixture.overlap(
+            projectionChecksum(
+              mergeCurrentProjection(fixture.baselineProjection, [
+                fixture.newMessage,
+              ]),
+              2,
+            ),
+          ),
+    );
+    await expect(verify()).rejects.toThrow(
+      "rebuilt projection does not match state",
+    );
+
+    vi.mocked(loadStateManifest).mockImplementation(async (_store, key) =>
+      key === fixture.baselineKey
+        ? fixture.baselineManifest
+        : fixture.overlap(projectionChecksum(fixture.expectedProjection, 2)),
+    );
+    await expect(verify()).resolves.toBe(2);
+    store.client.destroy();
+  });
 });

@@ -1,12 +1,16 @@
-import {
-  CurrentMessageSchema,
-  type ChannelStateManifest,
-  type CurrentMessage,
-  type GuildSnapshot,
+import type {
+  ChannelStateManifest,
+  CurrentMessage,
+  GuildSnapshot,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import {
+  markDeletedMessages,
+  overlapProvenContiguousFrom,
+} from "#shared/discord-archive/discord-archive-deletion.ts";
 import {
   compareSnowflakes,
   mergeCurrentProjection,
+  parseProjectionNdjson,
   projectionChecksum,
 } from "#shared/discord-archive/discord-archive-projection.ts";
 import {
@@ -62,7 +66,8 @@ function assertProjectionMatchesManifest(
     projection.length !== manifest.uniqueMessageCount ||
     oldestMessageId !== manifest.oldestMessageId ||
     newestMessageId !== manifest.newestMessageId ||
-    projectionChecksum(projection) !== manifest.projectionSha256
+    projectionChecksum(projection, manifest.schemaVersion) !==
+      manifest.projectionSha256
   ) {
     throw new Error(
       `rebuilt projection does not match state ${manifest.snapshotId}:${manifest.channelId}`,
@@ -90,11 +95,7 @@ async function readRetainedBaselineProjection(input: {
     key: manifest.projectionObjectKey,
     expectedSha256: manifest.projectionSha256,
   });
-  const projection = new TextDecoder()
-    .decode(bytes)
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => CurrentMessageSchema.parse(JSON.parse(line)));
+  const projection = parseProjectionNdjson(bytes, manifest.schemaVersion);
   assertProjectionMatchesManifest(manifest, projection);
   return projection;
 }
@@ -186,7 +187,17 @@ async function rebuildCompleteState(
       `recovery retained baseline count mismatch for channel ${manifest.channelId}`,
     );
   }
-  const projection = mergeCurrentProjection(retainedBaseline, observations);
+  const merged = mergeCurrentProjection(retainedBaseline, observations);
+  // Legacy v1 states predate deletion tombstones and were stored without them.
+  const projection =
+    manifest.schemaVersion === 1
+      ? merged
+      : markDeletedMessages(merged, {
+          observedMessageIds: new Set(backwardIds),
+          provenContiguousFrom: null,
+          detectedAt: manifest.verifiedAt,
+          detectedInSnapshotId: manifest.snapshotId,
+        }).projection;
   if (
     observations.length !== manifest.observationCount ||
     retainedBaseline.length + observations.length - projection.length !==
@@ -275,7 +286,20 @@ async function rebuildOverlapState(
       `recovery overlap observation count differs for ${manifest.channelId}`,
     );
   }
-  return mergeCurrentProjection(baseline, observations);
+  const merged = mergeCurrentProjection(baseline, observations);
+  // Legacy v1 states predate deletion tombstones and were stored without them.
+  return manifest.schemaVersion === 1
+    ? merged
+    : markDeletedMessages(merged, {
+        observedMessageIds: new Set(messageIds),
+        provenContiguousFrom: overlapProvenContiguousFrom({
+          stoppedBecause: manifest.stoppedBecause,
+          oldestObservedMessageId,
+          channelId: manifest.channelId,
+        }),
+        detectedAt: manifest.verifiedAt,
+        detectedInSnapshotId: manifest.snapshotId,
+      }).projection;
 }
 
 async function rebuildState(

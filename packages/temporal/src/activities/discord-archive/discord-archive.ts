@@ -5,6 +5,7 @@ import {
   ChannelOverlapManifestSchema,
   GuildInventorySchema,
   PageManifestSchema,
+  CURRENT_PROJECTION_SCHEMA_VERSION,
   type CurrentMessage,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
 import {
@@ -17,6 +18,7 @@ import {
   discordArchiveMessagesObservedTotal,
   discordArchivePagesTotal,
 } from "#observability/metrics-discord-archive.ts";
+import { overlapProvenContiguousFrom } from "#shared/discord-archive/discord-archive-deletion.ts";
 import {
   resolveGuildProfile,
   type GuildKey,
@@ -33,6 +35,7 @@ import {
   type InventoryResult,
 } from "#shared/discord-archive/discord-archive-activity-types.ts";
 import { recordInventoryMetrics } from "./discord-archive-inventory-metrics.ts";
+import { detectDeletedMessages } from "./discord-archive-deletions.ts";
 import { readBaselineProjection } from "./discord-archive-baseline.ts";
 import { discoverGuildInventory } from "./discord-archive-discord.ts";
 import {
@@ -333,17 +336,31 @@ async function verifyDiscordArchiveChannel(
     });
     retainedBaseline = retainedState.messages;
   }
-  const projection = mergeCurrentProjection(retainedBaseline, observations);
+  // The complete traversal covers the whole channel, so any stored message it
+  // did not return (retained baseline or seed) no longer exists in Discord.
+  const projection = detectDeletedMessages(
+    profile.key,
+    mergeCurrentProjection(retainedBaseline, observations),
+    {
+      observedMessageIds: new Set(backwardIds),
+      provenContiguousFrom: null,
+      detectedAt: input.verifiedAt,
+      detectedInSnapshotId: input.snapshotId,
+    },
+  );
   const projectionObject = await writeChannelProjection({
     store,
     guildId: profile.guildId,
     channelId: input.channelId,
     snapshotId: input.snapshotId,
-    projectionNdjson: serializeProjection(projection),
+    projectionNdjson: serializeProjection(
+      projection,
+      CURRENT_PROJECTION_SCHEMA_VERSION,
+    ),
     writtenAt: input.verifiedAt,
   });
   const manifest = ChannelCompletenessManifestSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: CURRENT_PROJECTION_SCHEMA_VERSION,
     snapshotId: input.snapshotId,
     guildId: profile.guildId,
     channelId: input.channelId,
@@ -423,17 +440,33 @@ async function applyDiscordArchiveOverlap(
   }
   const oldestObservedMessageId =
     messageIds.toSorted(compareSnowflakes)[0] ?? null;
-  const projection = mergeCurrentProjection(existing, observations);
+  const projection = detectDeletedMessages(
+    profile.key,
+    mergeCurrentProjection(existing, observations),
+    {
+      observedMessageIds: new Set(messageIds),
+      provenContiguousFrom: overlapProvenContiguousFrom({
+        stoppedBecause: input.stoppedBecause,
+        oldestObservedMessageId,
+        channelId: input.channelId,
+      }),
+      detectedAt: input.verifiedAt,
+      detectedInSnapshotId: input.snapshotId,
+    },
+  );
   const projectionObject = await writeChannelProjection({
     store,
     guildId: profile.guildId,
     channelId: input.channelId,
     snapshotId: input.snapshotId,
-    projectionNdjson: serializeProjection(projection),
+    projectionNdjson: serializeProjection(
+      projection,
+      CURRENT_PROJECTION_SCHEMA_VERSION,
+    ),
     writtenAt: input.verifiedAt,
   });
   const manifest = ChannelOverlapManifestSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: CURRENT_PROJECTION_SCHEMA_VERSION,
     snapshotId: input.snapshotId,
     guildId: profile.guildId,
     channelId: input.channelId,
