@@ -5,7 +5,8 @@ type HttpProbes = Pick<ContainerProps, "startup" | "liveness" | "readiness">;
 
 /**
  * The kubelet probes of an HTTP service that exposes health endpoints on one
- * port.
+ * port. `readyPort` moves the readiness probe to another listener, for a
+ * service whose consumers use a port other than its health port.
  *
  * Liveness is checked every 30 seconds and readiness every 10, each failing
  * after three misses. A startup probe is added only when `startup` is given:
@@ -19,6 +20,7 @@ export function httpProbes(
   paths: {
     live: string;
     ready: string;
+    readyPort?: number;
     timeoutSeconds?: number;
     startup?: {
       failureThreshold: number;
@@ -49,7 +51,7 @@ export function httpProbes(
       ...timeout,
     }),
     readiness: Probe.fromHttpGet(paths.ready, {
-      port,
+      port: paths.readyPort ?? port,
       periodSeconds: Duration.seconds(10),
       failureThreshold: 3,
       ...timeout,

@@ -47,7 +47,7 @@ export type FlagsUsageTracker = {
 
 /**
  * In-memory liveness of consumer reads. It lives for one process, so a
- * Recreate release resets it; `since` says from when.
+ * release resets it; `since` says from when.
  */
 export function createFlagsUsageTracker(
   now: () => Date = () => new Date(),

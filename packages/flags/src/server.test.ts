@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { createFlagsApp } from "./app.test-support.ts";
+import { createFlagsDrain } from "./drain.ts";
 import { startServer } from "./server.ts";
 import { FlagStore } from "./store.ts";
 
@@ -88,6 +89,7 @@ const SERVER_ENV_KEYS = [
   "FLAGS_DATABASE_PATH",
   "FLAGS_TRUSTED_PROXIES",
   "FLAGS_INGRESS_IDENTITY_DIR",
+  "FLAGS_POD_NAME",
 ] as const;
 
 async function withServerEnvironment(
@@ -187,6 +189,61 @@ test("starts FLAGS_EVALUATION_PORT with credentialless evaluation only and stops
         expect(metricsText).toContain(
           'flags_http_requests_total{surface="evaluation",api="rest",route="evaluate",status="401",service="flags"} 1',
         );
+      } finally {
+        await started.stop();
+      }
+    },
+  );
+});
+
+test("shutdown keeps both listeners answering until routing has moved, then stops them", async () => {
+  await withServerEnvironment(
+    {
+      FLAGS_EVALUATION_PORT: "0",
+      FLAGS_DATABASE_PATH: ":memory:",
+      FLAGS_TRUSTED_PROXIES: "127.0.0.1",
+    },
+    async () => {
+      let moved = false;
+      const drain = createFlagsDrain({
+        unrouted: () => Promise.resolve(moved),
+        quietMs: 50,
+        pollMs: 10,
+      });
+      const started = await startServer(0, "127.0.0.1", {
+        handleSignals: false,
+        drain,
+      });
+      const evalBase = `http://127.0.0.1:${String(started.evaluationPort)}`;
+      const evaluate = async () =>
+        fetch(`${evalBase}/v1/evaluate`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            deployment: "scout/prod",
+            key: "dares_enabled",
+          }),
+        });
+      try {
+        const ready = await fetch(`${evalBase}/readyz`);
+        expect(ready.status).toBe(200);
+
+        const stopping = started.shutdown();
+        const draining = await fetch(`${evalBase}/readyz`);
+        expect(draining.status).toBe(503);
+        const answered = await evaluate();
+        expect(answered.status).toBe(200);
+        expect(await answered.json()).toEqual({ enabled: false });
+        expect(answered.headers.get("connection")).toBe("close");
+        const management = await fetch(
+          `http://127.0.0.1:${String(started.port)}/healthz`,
+        );
+        expect(management.status).toBe(200);
+        expect(management.headers.get("connection")).toBe("close");
+
+        moved = true;
+        await stopping;
+        await expect(evaluate()).rejects.toThrow();
       } finally {
         await started.stop();
       }
