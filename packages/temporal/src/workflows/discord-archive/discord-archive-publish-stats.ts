@@ -13,7 +13,10 @@ import {
 
 const { publishDiscordArchiveStats } = proxyActivities<
   typeof discordArchiveActivities
->(discordArchiveStatsActivityOptions);
+>({
+  ...discordArchiveStatsActivityOptions,
+  taskQueue: discordArchiveStatsActivityOptions.taskQueue,
+});
 
 /**
  * Publishes a finalized snapshot's statistics for guilds whose profile sets
