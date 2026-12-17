@@ -1,4 +1,8 @@
 import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import {
+  buildStormDiscordArchiveTiles,
+  STORM_DISCORD_GUILD_KEY,
+} from "./dashboard-storm-discord.ts";
 import type { AnalyticsRepository } from "./repository.ts";
 
 function round2(value: number): number {
@@ -12,8 +16,9 @@ export async function buildStormProductTiles(
   now: Date,
 ): Promise<DashboardTile[]> {
   const effectiveStage = stage === "all" ? "prod" : stage;
-  const [stats, retention] = await Promise.all([
+  const [stats, discordArchive, retention] = await Promise.all([
     repo.getStormProductStats(days, effectiveStage, now),
+    repo.getDiscordArchiveStats(STORM_DISCORD_GUILD_KEY),
     repo.getRetention(
       {
         days,
@@ -211,6 +216,7 @@ export async function buildStormProductTiles(
       kind: "retention",
       data: retention,
     },
+    ...buildStormDiscordArchiveTiles(discordArchive),
   ];
 }
 

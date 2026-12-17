@@ -424,7 +424,12 @@ export function createTemporalWorkerDeployment(
         TELEMETRY_SERVICE_NAME: EnvValue.fromValue(
           "temporal-discord-archive-worker",
         ),
-        ...discordArchiveEnv(secret, starlightBotSecret, stormDiscordSecret),
+        ...discordArchiveEnv(
+          secret,
+          starlightBotSecret,
+          stormDiscordSecret,
+          analyticsAuthSecret,
+        ),
       },
       contextEnvVariables: {
         ...glitterCommonEnv,

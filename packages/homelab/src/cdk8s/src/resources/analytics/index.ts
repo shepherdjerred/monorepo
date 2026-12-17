@@ -160,7 +160,18 @@ export function createAnalyticsDeployment(
               nsPeer("tailscale"),
               {
                 ...nsPeer("temporal"),
-                podSelector: { matchLabels: { component: "infra-worker" } },
+                podSelector: {
+                  matchExpressions: [
+                    {
+                      key: "component",
+                      operator: "In",
+                      // infra-worker: Pinterest and invites sync, ops
+                      // snapshot. discord-archive-worker: daily Discord
+                      // Archive stats for guilds with publishAnalytics.
+                      values: ["infra-worker", "discord-archive-worker"],
+                    },
+                  ],
+                },
               },
             ],
             ports: [ANALYTICS_ADMIN_ENDPOINT.tcp()],

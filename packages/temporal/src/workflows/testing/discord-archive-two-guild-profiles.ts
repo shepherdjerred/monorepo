@@ -7,9 +7,10 @@ import {
 /**
  * Test-only stand-in for `#shared/discord-archive/guild-profiles.ts`, swapped
  * into a workflow bundle with a webpack alias. It declares two guilds, the
- * second with a one-channel full-refresh budget and structure capture, so a
- * workflow test can prove that guild keys, workflow IDs, budgets and structure
- * capture never cross between profiles.
+ * second with a one-channel full-refresh budget, structure capture and
+ * analytics publishing, so a workflow test can prove that guild keys, workflow
+ * IDs, budgets, structure capture and stats publishing never cross between
+ * profiles.
  */
 const definitions = {
   "glitter-boys": {
@@ -33,7 +34,7 @@ const definitions = {
     bucketEnv: "SECOND_ARCHIVE_S3_BUCKET",
     denylistChannelIds: [],
     captureStructure: true,
-    publishAnalytics: false,
+    publishAnalytics: true,
     fullRefreshBudgetPerRun: 1,
     dailyCron: "45 4 * * *",
     firstSnapshotApproved: true,

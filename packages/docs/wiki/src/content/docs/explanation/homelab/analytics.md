@@ -35,7 +35,7 @@ instrumentation defines the properties and identifiers each event can carry.
 
 ## What the schedules do
 
-Three Temporal schedules keep the warehouse current. They are declared in
+Temporal keeps the warehouse current. Three schedules are declared in
 [`analytics.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/schedules/analytics.ts):
 
 - `analytics-maintenance` runs daily at 08:30 UTC and pre-creates partitions,
@@ -44,6 +44,13 @@ Three Temporal schedules keep the warehouse current. They are declared in
   metrics into analytics.
 - `analytics-storm-discord-invites-sync` runs hourly and records The Storm's
   per-surface Discord invite uses.
+
+The daily Discord archive for The Storm (`discord-archive-daily-tsmc`) is a
+fourth producer: after each snapshot it posts daily message, author, channel,
+join and leave statistics and the member list to Analytics' internal ingest
+(`discord_guild_daily`, `discord_channel_daily`, `discord_author_daily` and
+`discord_member`). See
+[Operate the Discord archive](/how-to/operate-discord-archive/#publish-stats-to-analytics).
 
 Hub's product page reads the latest analytics facet from the ops snapshot.
 Prometheus gauges `analytics_site_pageviews_24h`, `analytics_site_dau_24h`,

@@ -196,6 +196,233 @@ export type StormDiscordInvitesSyncResult = z.infer<
   typeof StormDiscordInvitesSyncResultSchema
 >;
 
+/**
+ * Discord guild archive aggregates posted by Temporal after the daily archive.
+ * Tables are keyed by `guildKey` (for example "tsmc"); days are UTC dates.
+ */
+export const DISCORD_ARCHIVE_MAX_RANGE_DAYS = 31;
+export const DISCORD_ARCHIVE_MAX_CHANNEL_DAYS = 10_000;
+export const DISCORD_ARCHIVE_MAX_AUTHOR_DAYS = 25_000;
+export const DISCORD_ARCHIVE_MAX_MEMBERS_PER_CHUNK = 1000;
+
+const DiscordSnowflakeSchema = z.string().regex(/^\d{17,20}$/u);
+const DiscordGuildKeySchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/u);
+const ArchiveCountSchema = z.number().int().nonnegative().max(2_147_483_647);
+const ArchiveDaySchema = z.iso.date();
+
+export const DiscordArchiveGuildDayInputSchema = z.strictObject({
+  day: ArchiveDaySchema,
+  messages: ArchiveCountSchema,
+  activeAuthors: ArchiveCountSchema,
+  newAuthors: ArchiveCountSchema,
+  joins: ArchiveCountSchema,
+  leaves: ArchiveCountSchema,
+  memberCount: ArchiveCountSchema.nullable(),
+  deletedMessages: ArchiveCountSchema,
+});
+export type DiscordArchiveGuildDayInput = z.infer<
+  typeof DiscordArchiveGuildDayInputSchema
+>;
+
+export const DiscordArchiveChannelDayInputSchema = z.strictObject({
+  day: ArchiveDaySchema,
+  channelId: DiscordSnowflakeSchema,
+  channelName: z.string().min(1).max(100),
+  parentId: DiscordSnowflakeSchema.nullable(),
+  messages: ArchiveCountSchema,
+  activeAuthors: ArchiveCountSchema,
+});
+export type DiscordArchiveChannelDayInput = z.infer<
+  typeof DiscordArchiveChannelDayInputSchema
+>;
+
+export const DiscordArchiveAuthorDayInputSchema = z.strictObject({
+  day: ArchiveDaySchema,
+  authorId: DiscordSnowflakeSchema,
+  messages: ArchiveCountSchema,
+});
+export type DiscordArchiveAuthorDayInput = z.infer<
+  typeof DiscordArchiveAuthorDayInputSchema
+>;
+
+function addDuplicateKeyIssues(
+  ctx: z.RefinementCtx,
+  path: string,
+  keys: readonly string[],
+): void {
+  const seen = new Set<string>();
+  keys.forEach((key, index) => {
+    if (seen.has(key)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${path}[${String(index)}] duplicates key ${key}`,
+        path: [path, index],
+      });
+    }
+    seen.add(key);
+  });
+}
+
+function addOutOfRangeDayIssues(
+  ctx: z.RefinementCtx,
+  path: string,
+  rows: readonly { readonly day: string }[],
+  range: { readonly start: string; readonly end: string },
+): void {
+  rows.forEach((row, index) => {
+    if (row.day < range.start || row.day > range.end) {
+      ctx.addIssue({
+        code: "custom",
+        message: `${path}[${String(index)}].day ${row.day} is outside ${range.start}..${range.end}`,
+        path: [path, index, "day"],
+      });
+    }
+  });
+}
+
+/** Inclusive number of UTC days between two YYYY-MM-DD strings. */
+export function discordArchiveRangeDays(
+  rangeStartDay: string,
+  rangeEndDay: string,
+): number {
+  const ms = Date.parse(rangeEndDay) - Date.parse(rangeStartDay);
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/**
+ * Replaces all guild/channel/author daily rows for `guildKey` inside
+ * `[rangeStartDay, rangeEndDay]` with the payload rows. Days with no activity
+ * are expressed by omission and cleared by the replace, so the producer chunks
+ * by day range (at most DISCORD_ARCHIVE_MAX_RANGE_DAYS days per request).
+ */
+export const DiscordArchiveDailyStatsSyncPayloadSchema = z
+  .strictObject({
+    guildKey: DiscordGuildKeySchema,
+    guildId: DiscordSnowflakeSchema,
+    snapshotId: z.uuid(),
+    rangeStartDay: ArchiveDaySchema,
+    rangeEndDay: ArchiveDaySchema,
+    guildDays: z
+      .array(DiscordArchiveGuildDayInputSchema)
+      .max(DISCORD_ARCHIVE_MAX_RANGE_DAYS),
+    channelDays: z
+      .array(DiscordArchiveChannelDayInputSchema)
+      .max(DISCORD_ARCHIVE_MAX_CHANNEL_DAYS),
+    authorDays: z
+      .array(DiscordArchiveAuthorDayInputSchema)
+      .max(DISCORD_ARCHIVE_MAX_AUTHOR_DAYS),
+  })
+  .superRefine((payload, ctx) => {
+    const { rangeStartDay, rangeEndDay } = payload;
+    if (rangeStartDay > rangeEndDay) {
+      ctx.addIssue({
+        code: "custom",
+        message: "rangeStartDay must not be after rangeEndDay",
+        path: ["rangeStartDay"],
+      });
+      return;
+    }
+    if (
+      discordArchiveRangeDays(rangeStartDay, rangeEndDay) >
+      DISCORD_ARCHIVE_MAX_RANGE_DAYS
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: `range exceeds ${String(DISCORD_ARCHIVE_MAX_RANGE_DAYS)} days`,
+        path: ["rangeEndDay"],
+      });
+    }
+    addOutOfRangeDayIssues(ctx, "guildDays", payload.guildDays, {
+      start: rangeStartDay,
+      end: rangeEndDay,
+    });
+    addOutOfRangeDayIssues(ctx, "channelDays", payload.channelDays, {
+      start: rangeStartDay,
+      end: rangeEndDay,
+    });
+    addOutOfRangeDayIssues(ctx, "authorDays", payload.authorDays, {
+      start: rangeStartDay,
+      end: rangeEndDay,
+    });
+    addDuplicateKeyIssues(
+      ctx,
+      "guildDays",
+      payload.guildDays.map((row) => row.day),
+    );
+    addDuplicateKeyIssues(
+      ctx,
+      "channelDays",
+      payload.channelDays.map((row) => `${row.day}/${row.channelId}`),
+    );
+    addDuplicateKeyIssues(
+      ctx,
+      "authorDays",
+      payload.authorDays.map((row) => `${row.day}/${row.authorId}`),
+    );
+  });
+export type DiscordArchiveDailyStatsSyncPayload = z.infer<
+  typeof DiscordArchiveDailyStatsSyncPayloadSchema
+>;
+
+export const DiscordArchiveDailyStatsSyncResultSchema = z.strictObject({
+  days: z.number().int().positive(),
+  guildRows: z.number().int().nonnegative(),
+  channelRows: z.number().int().nonnegative(),
+  authorRows: z.number().int().nonnegative(),
+});
+export type DiscordArchiveDailyStatsSyncResult = z.infer<
+  typeof DiscordArchiveDailyStatsSyncResultSchema
+>;
+
+export const DiscordArchiveMemberInputSchema = z.strictObject({
+  userId: DiscordSnowflakeSchema,
+  username: z.string().min(1).max(128),
+  globalName: z.string().max(128).nullable(),
+  bot: z.boolean(),
+  joinedAt: z.iso.datetime().nullable(),
+  roleIds: z.array(DiscordSnowflakeSchema).max(250),
+});
+export type DiscordArchiveMemberInput = z.infer<
+  typeof DiscordArchiveMemberInputSchema
+>;
+
+/**
+ * One chunk of a full member-list snapshot. Members present are upserted and
+ * marked as seen in `snapshotId` (clearing `left_at`). The producer sends
+ * `final: true` with the last chunk of the snapshot; members of the guild not
+ * seen in `snapshotId` and not yet marked as left are then marked left at
+ * `capturedAt`.
+ */
+export const DiscordArchiveMembersSyncPayloadSchema = z
+  .strictObject({
+    guildKey: DiscordGuildKeySchema,
+    guildId: DiscordSnowflakeSchema,
+    snapshotId: z.uuid(),
+    capturedAt: z.iso.datetime(),
+    members: z
+      .array(DiscordArchiveMemberInputSchema)
+      .max(DISCORD_ARCHIVE_MAX_MEMBERS_PER_CHUNK),
+    final: z.boolean(),
+  })
+  .superRefine((payload, ctx) => {
+    addDuplicateKeyIssues(
+      ctx,
+      "members",
+      payload.members.map((member) => member.userId),
+    );
+  });
+export type DiscordArchiveMembersSyncPayload = z.infer<
+  typeof DiscordArchiveMembersSyncPayloadSchema
+>;
+
+export const DiscordArchiveMembersSyncResultSchema = z.strictObject({
+  upserted: z.number().int().nonnegative(),
+  markedLeft: z.number().int().nonnegative(),
+});
+export type DiscordArchiveMembersSyncResult = z.infer<
+  typeof DiscordArchiveMembersSyncResultSchema
+>;
+
 /** Pinterest Ads attribution. */
 export const PinterestAttributionInputSchema = z
   .object({

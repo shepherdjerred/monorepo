@@ -16,6 +16,8 @@ import {
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import {
   DEFAULT_ADMIN_PORT,
+  DiscordArchiveDailyStatsSyncPayloadSchema,
+  DiscordArchiveMembersSyncPayloadSchema,
   MaintenanceRequestSchema,
   PinterestSyncPayloadSchema,
   StormDiscordInvitesSyncPayloadSchema,
@@ -254,6 +256,34 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
             inserted: result.inserted,
             duplicates: result.duplicates,
           },
+          200,
+        );
+      });
+
+      app.post("/api/v1/internal/discord-archive-daily-stats", async (c) => {
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          DiscordArchiveDailyStatsSyncPayloadSchema,
+        );
+        if (!body.ok) return body.response;
+
+        return c.json(
+          await deps.repo.replaceDiscordArchiveDailyStats(body.data),
+          200,
+        );
+      });
+
+      app.post("/api/v1/internal/discord-archive-members", async (c) => {
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          DiscordArchiveMembersSyncPayloadSchema,
+        );
+        if (!body.ok) return body.response;
+
+        return c.json(
+          await deps.repo.upsertDiscordArchiveMembers(body.data),
           200,
         );
       });

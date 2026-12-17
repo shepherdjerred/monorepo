@@ -189,6 +189,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runDiscordArchiveChannelBackfill: "glitter",
   runDiscordArchiveChannelOverlap: "glitter",
   runDiscordArchiveInventory: "glitter",
+  runDiscordArchivePublishStats: "glitter",
   runGlitterContextRefresh: "glitter",
 
   // TASK_QUEUES.AGENT_TASK

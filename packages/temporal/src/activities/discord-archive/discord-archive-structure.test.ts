@@ -1,11 +1,3 @@
-import { Readable } from "node:stream";
-import {
-  HeadObjectCommand,
-  PutObjectCommand,
-  S3Client,
-  S3ServiceException,
-  type GetObjectCommand,
-} from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { z } from "zod/v4";
 import {
@@ -22,6 +14,7 @@ import {
   resolveGuildProfile,
 } from "#shared/discord-archive/guild-profiles.ts";
 import type { CorpusStore } from "./discord-archive-store.ts";
+import { memoryStore } from "./testing/memory-store.ts";
 import { verifyBotApplication } from "./discord-archive-discord.ts";
 import { putImmutableObject } from "./discord-archive-storage.ts";
 import {
@@ -33,58 +26,6 @@ const SNAPSHOT_ID = "00000000-0000-4000-8000-000000000042";
 const CAPTURED_AT = "2026-12-16T13:15:00.000Z";
 const TSMC = resolveGuildProfile("tsmc");
 const PREFIX = `guilds/${TSMC.guildId}/structure/${SNAPSHOT_ID}`;
-
-function notFound(key: string): S3ServiceException {
-  return new S3ServiceException({
-    name: "NotFound",
-    $fault: "client",
-    $metadata: { httpStatusCode: 404 },
-    message: key,
-  });
-}
-
-/** An in-memory S3 that enforces nothing itself, so the helpers' own checks are under test. */
-function memoryStore() {
-  const objects = new Map<string, Uint8Array>();
-  const puts: string[] = [];
-  const client = new S3Client({ region: "us-east-1" });
-  Object.defineProperty(client, "send", {
-    value: vi.fn(
-      async (
-        command: GetObjectCommand | HeadObjectCommand | PutObjectCommand,
-      ) => {
-        const key = command.input.Key;
-        if (key === undefined) throw new Error("missing key");
-        if (command instanceof PutObjectCommand) {
-          if (!(command.input.Body instanceof Uint8Array)) {
-            throw new TypeError("expected a byte body");
-          }
-          puts.push(key);
-          objects.set(key, command.input.Body);
-          return { $metadata: {}, ETag: `"${sha256(command.input.Body)}"` };
-        }
-        const stored = objects.get(key);
-        if (stored === undefined) throw notFound(key);
-        if (command instanceof HeadObjectCommand) {
-          return { $metadata: {}, ETag: `"${sha256(stored)}"` };
-        }
-        return {
-          $metadata: {},
-          Body: Object.assign(Readable.from([stored]), {
-            transformToByteArray: async () => stored,
-          }),
-        };
-      },
-    ),
-  });
-  const store: CorpusStore = {
-    name: "seaweedfs",
-    guild: "tsmc",
-    bucket: "test",
-    client,
-  };
-  return { store, objects, puts };
-}
 
 function member(id: number) {
   return {

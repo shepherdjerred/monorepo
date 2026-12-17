@@ -42,6 +42,7 @@ const SnapshotResultSchema = z.object({
 type Call = {
   activity: string;
   guild: string;
+  snapshotId?: string;
   channelId?: string;
   order: number;
 };
@@ -110,12 +111,15 @@ function guildIdFor(guild: string): string {
 function fakeActivities(calls: Call[]) {
   const record = (
     activity: string,
-    input: { guild: string },
+    input: { guild: string; snapshotId?: string },
     channelId?: string,
   ) => {
     calls.push({
       activity,
       guild: input.guild,
+      ...(input.snapshotId === undefined
+        ? {}
+        : { snapshotId: input.snapshotId }),
       ...(channelId === undefined ? {} : { channelId }),
       order: (callOrder += 1),
     });
@@ -232,6 +236,24 @@ function fakeActivities(calls: Call[]) {
         uniqueMessageCount: 1,
       });
     },
+    publishDiscordArchiveStats: (input: {
+      guild: string;
+      snapshotId: string;
+    }) => {
+      record("publishDiscordArchiveStats", input);
+      return Promise.resolve({
+        guild: input.guild,
+        snapshotId: input.snapshotId,
+        startDay: "2026-07-26",
+        endDay: "2026-07-26",
+        statsChunks: 1,
+        memberChunks: 1,
+        members: 3,
+        channelRows: 0,
+        authorRows: 0,
+        unnamedChannelIds: [],
+      });
+    },
     finalizeDiscordArchiveSnapshot: (input: {
       guild: string;
       snapshotId: string;
@@ -302,7 +324,11 @@ function twoGuildBundle(): Promise<WorkflowBundleOption> {
   return bundlePromise;
 }
 
-async function runDaily(guild: string, calls: Call[]) {
+async function runWorkflow(
+  workflowType: string,
+  input: { guild: string; snapshotId?: string },
+  calls: Call[],
+): Promise<unknown> {
   const workflowBundle = await twoGuildBundle();
   const workflowWorker = await Worker.create({
     connection: testEnvironment.nativeConnection,
@@ -318,18 +344,23 @@ async function runDaily(guild: string, calls: Call[]) {
   try {
     // Started by name: the real GuildKey type only knows the committed
     // profiles, while the bundled fixture knows both.
-    const result: unknown = await workflowWorker.runUntil(
-      testEnvironment.client.workflow.execute("runDiscordArchiveDaily", {
-        args: [{ guild }],
+    return await workflowWorker.runUntil(
+      testEnvironment.client.workflow.execute(workflowType, {
+        args: [input],
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowId: `discord-archive-two-guilds-${guild}-${crypto.randomUUID()}`,
+        workflowId: `discord-archive-two-guilds-${input.guild}-${crypto.randomUUID()}`,
       }),
     );
-    return SnapshotResultSchema.parse(result);
   } finally {
     activityWorker.shutdown();
     await activityRun;
   }
+}
+
+async function runDaily(guild: string, calls: Call[]) {
+  return SnapshotResultSchema.parse(
+    await runWorkflow("runDiscordArchiveDaily", { guild }, calls),
+  );
 }
 
 function channelsFor(calls: readonly Call[], activity: string): string[] {
@@ -419,5 +450,56 @@ describe("Discord archive daily workflow with two guild profiles", () => {
     expect(second.snapshot.structureObject?.key).toBe(
       `guilds/${SECOND.guildId}/structure/${second.snapshot.snapshotId}/manifest.json`,
     );
+  }, 120_000);
+
+  it("publishes stats once, after finalize, only for the guild that enables analytics", async () => {
+    const glitterCalls: Call[] = [];
+    const secondCalls: Call[] = [];
+
+    const glitter = await runDaily(GLITTER.key, glitterCalls);
+    const second = await runDaily(SECOND.key, secondCalls);
+
+    // Glitter does not publish analytics: its command sequence ends at finalize.
+    expect(glitterCalls.at(-1)?.activity).toBe(
+      "finalizeDiscordArchiveSnapshot",
+    );
+    expect(
+      glitterCalls.some(
+        (call) => call.activity === "publishDiscordArchiveStats",
+      ),
+    ).toBe(false);
+    expect(glitter.snapshot.snapshotId).toBeDefined();
+
+    const publishCalls = secondCalls.filter(
+      (call) => call.activity === "publishDiscordArchiveStats",
+    );
+    expect(publishCalls).toHaveLength(1);
+    expect(publishCalls[0]).toMatchObject({
+      guild: SECOND.key,
+      snapshotId: second.snapshot.snapshotId,
+    });
+    const finalizeOrder =
+      secondCalls.find(
+        (call) => call.activity === "finalizeDiscordArchiveSnapshot",
+      )?.order ?? Number.NaN;
+    expect(publishCalls[0]?.order).toBeGreaterThan(finalizeOrder);
+    expect(secondCalls.at(-1)?.activity).toBe("publishDiscordArchiveStats");
+  }, 120_000);
+
+  it("republishes a finalized snapshot's stats on operator request", async () => {
+    const calls: Call[] = [];
+    const snapshotId = "00000000-0000-4000-8000-000000000042";
+
+    const result = await runWorkflow(
+      "runDiscordArchivePublishStats",
+      { guild: SECOND.key, snapshotId },
+      calls,
+    );
+
+    expect(calls.map((call) => call.activity)).toEqual([
+      "publishDiscordArchiveStats",
+    ]);
+    expect(calls[0]).toMatchObject({ guild: SECOND.key, snapshotId });
+    expect(result).toMatchObject({ guild: SECOND.key, snapshotId });
   }, 120_000);
 });

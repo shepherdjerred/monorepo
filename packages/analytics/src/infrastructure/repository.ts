@@ -27,7 +27,12 @@ import type {
   TrendsInput,
   TrendsOutput,
 } from "#shared/contract.ts";
+import type { DiscordArchiveStats } from "#infrastructure/discord-archive-stats.ts";
 import type {
+  DiscordArchiveDailyStatsSyncPayload,
+  DiscordArchiveDailyStatsSyncResult,
+  DiscordArchiveMembersSyncPayload,
+  DiscordArchiveMembersSyncResult,
   PinterestAttributionInput,
   PinterestAttributionOutput,
   PinterestSyncPayload,
@@ -164,6 +169,15 @@ export type AnalyticsRepository = {
   readonly upsertPinterestSync: (
     payload: PinterestSyncPayload,
   ) => Promise<PinterestSyncResult>;
+  readonly replaceDiscordArchiveDailyStats: (
+    payload: DiscordArchiveDailyStatsSyncPayload,
+  ) => Promise<DiscordArchiveDailyStatsSyncResult>;
+  readonly upsertDiscordArchiveMembers: (
+    payload: DiscordArchiveMembersSyncPayload,
+  ) => Promise<DiscordArchiveMembersSyncResult>;
+  readonly getDiscordArchiveStats: (
+    guildKey: string,
+  ) => Promise<DiscordArchiveStats>;
   readonly ensurePartitions: (monthsAhead: number) => Promise<number>;
   readonly dropExpiredPartitions: (
     retentionMonths: number,

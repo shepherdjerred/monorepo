@@ -268,6 +268,90 @@ function buildStreambotEvents(now: Date): NormalizedEvent[] {
   return events;
 }
 
+const FIXTURE_DISCORD_CHANNELS = [
+  { id: "100000000000000001", name: "general", weight: 5 },
+  { id: "100000000000000002", name: "minecraft-chat", weight: 8 },
+  { id: "100000000000000003", name: "trading", weight: 3 },
+  { id: "100000000000000004", name: "builds", weight: 2 },
+  { id: "100000000000000005", name: "support", weight: 1 },
+] as const;
+
+/** Deterministic 90-day Discord archive fixture for the `tsmc` guild. */
+async function seedDiscordArchiveFixture(
+  repo: AnalyticsRepository,
+  now: Date,
+): Promise<void> {
+  const totalDays = 90;
+  const lastDayMs =
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
+    DAY_MS;
+  const dayAt = (index: number): string =>
+    new Date(lastDayMs - (totalDays - 1 - index) * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+  const snapshotId = "00000000-0000-4000-8000-000000000001";
+  let memberCount = 640;
+  const days = Array.from({ length: totalDays }, (_, index) => {
+    const weekend = index % 7 === 5 || index % 7 === 6;
+    const messages = 260 + ((index * 37) % 90) + (weekend ? 120 : 0);
+    const joins = 2 + ((index * 5) % 6);
+    const leaves = 1 + ((index * 3) % 4);
+    memberCount += joins - leaves;
+    return {
+      day: dayAt(index),
+      messages,
+      joins,
+      leaves,
+      memberCount,
+      authors: 24 + ((index * 7) % 14),
+    };
+  });
+  for (let start = 0; start < totalDays; start += 31) {
+    const chunk = days.slice(start, start + 31);
+    const first = chunk[0];
+    const last = chunk.at(-1);
+    if (first === undefined || last === undefined) continue;
+    const weightTotal = FIXTURE_DISCORD_CHANNELS.reduce(
+      (acc, channel) => acc + channel.weight,
+      0,
+    );
+    await repo.replaceDiscordArchiveDailyStats({
+      guildKey: "tsmc",
+      guildId: "1043751242649829436",
+      snapshotId,
+      rangeStartDay: first.day,
+      rangeEndDay: last.day,
+      guildDays: chunk.map((row) => ({
+        day: row.day,
+        messages: row.messages,
+        activeAuthors: row.authors,
+        newAuthors: Math.max(0, row.joins - 2),
+        joins: row.joins,
+        leaves: row.leaves,
+        memberCount: row.memberCount,
+        deletedMessages: Math.floor(row.messages / 40),
+      })),
+      channelDays: chunk.flatMap((row) =>
+        FIXTURE_DISCORD_CHANNELS.map((channel) => ({
+          day: row.day,
+          channelId: channel.id,
+          channelName: channel.name,
+          parentId: null,
+          messages: Math.floor((row.messages * channel.weight) / weightTotal),
+          activeAuthors: Math.max(1, Math.floor(row.authors / channel.weight)),
+        })),
+      ),
+      authorDays: chunk.flatMap((row) =>
+        Array.from({ length: row.authors }, (_, author) => ({
+          day: row.day,
+          authorId: String(200_000_000_000_000_000n + BigInt(author)),
+          messages: 1 + ((author * 11) % 20),
+        })),
+      ),
+    });
+  }
+}
+
 export async function seedAnalyticsFixture(
   repo: AnalyticsRepository,
   options: {
@@ -332,6 +416,8 @@ export async function seedAnalyticsFixture(
       cpcMicros: 130_000,
     })),
   });
+
+  await seedDiscordArchiveFixture(repo, now);
 
   return { seededEvents: allEvents.length, seededSites };
 }

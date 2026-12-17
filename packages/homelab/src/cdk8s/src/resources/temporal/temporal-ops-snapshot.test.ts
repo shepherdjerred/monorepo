@@ -205,4 +205,28 @@ describe("Temporal ops snapshot collector", () => {
     expect(byPort.has(6443)).toBe(true);
     expect(byPort.has(7341)).toBe(true);
   });
+
+  test("lets the Discord Archive worker reach only Analytics' internal ingest", () => {
+    const policy = findTemporalResource(
+      resources(),
+      "NetworkPolicy",
+      "temporal-discord-archive-analytics-netpol",
+    );
+    expect(policy.spec).toMatchObject({
+      podSelector: { matchLabels: { component: "discord-archive-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "analytics" },
+              },
+            },
+          ],
+          ports: [{ port: 7460, protocol: "TCP" }],
+        },
+      ],
+    });
+  });
 });

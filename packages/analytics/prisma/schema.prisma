@@ -128,3 +128,64 @@ model PinterestDailyMetric {
   @@id([day, entityType, entityId])
   @@map("pinterest_daily_metrics")
 }
+
+model DiscordGuildDaily {
+  guildKey        String   @map("guild_key")
+  day             DateTime @db.Date
+  messages        Int      @default(0)
+  activeAuthors   Int      @default(0) @map("active_authors")
+  newAuthors      Int      @default(0) @map("new_authors")
+  joins           Int      @default(0)
+  leaves          Int      @default(0)
+  memberCount     Int?     @map("member_count")
+  deletedMessages Int      @default(0) @map("deleted_messages")
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([guildKey, day])
+  @@map("discord_guild_daily")
+}
+
+model DiscordChannelDaily {
+  guildKey      String   @map("guild_key")
+  day           DateTime @db.Date
+  channelId     String   @map("channel_id")
+  channelName   String   @map("channel_name")
+  parentId      String?  @map("parent_id")
+  messages      Int      @default(0)
+  activeAuthors Int      @default(0) @map("active_authors")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([guildKey, day, channelId])
+  @@index([guildKey, channelId, day])
+  @@map("discord_channel_daily")
+}
+
+model DiscordAuthorDaily {
+  guildKey  String   @map("guild_key")
+  day       DateTime @db.Date
+  authorId  String   @map("author_id")
+  messages  Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([guildKey, day, authorId])
+  @@index([guildKey, authorId, day])
+  @@map("discord_author_daily")
+}
+
+model DiscordMember {
+  guildKey           String    @map("guild_key")
+  userId             String    @map("user_id")
+  username           String
+  globalName         String?   @map("global_name")
+  bot                Boolean   @default(false)
+  joinedAt           DateTime? @map("joined_at") @db.Timestamptz(6)
+  leftAt             DateTime? @map("left_at") @db.Timestamptz(6)
+  roleIds            String[]  @default([]) @map("role_ids")
+  lastSeenSnapshotId String    @map("last_seen_snapshot_id") @db.Uuid
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([guildKey, userId])
+  @@index([guildKey, joinedAt])
+  @@index([guildKey, leftAt])
+  @@map("discord_member")
+}

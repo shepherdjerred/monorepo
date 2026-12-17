@@ -31,6 +31,11 @@ import {
   prismaGetWebsiteBreakdowns,
 } from "./prisma-overview.ts";
 import { prismaGetPinterestAttribution } from "./prisma-pinterest.ts";
+import {
+  prismaGetDiscordArchiveStats,
+  prismaReplaceDiscordArchiveDailyStats,
+  prismaUpsertDiscordArchiveMembers,
+} from "./prisma-discord-archive.ts";
 import { prismaGetStormProductStats } from "./prisma-storm.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 
@@ -91,6 +96,12 @@ export function createPrismaAnalyticsRepository(
       prismaGetPinterestAttribution(pool, input, now),
     getAiReferrals: (input, now) => prismaGetAiReferrals(pool, input, now),
     upsertPinterestSync: (payload) => prismaUpsertPinterestSync(pool, payload),
+    replaceDiscordArchiveDailyStats: (payload) =>
+      prismaReplaceDiscordArchiveDailyStats(pool, payload),
+    upsertDiscordArchiveMembers: (payload) =>
+      prismaUpsertDiscordArchiveMembers(pool, payload),
+    getDiscordArchiveStats: (guildKey) =>
+      prismaGetDiscordArchiveStats(pool, guildKey),
     ensurePartitions: (monthsAhead) =>
       prismaEnsurePartitions(pool, monthsAhead),
     dropExpiredPartitions: (retentionMonths, now) =>

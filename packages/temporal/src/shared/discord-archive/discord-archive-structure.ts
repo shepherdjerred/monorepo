@@ -42,11 +42,15 @@ export const DiscordStructureMemberSchema = z.looseObject({
   user: z.looseObject({
     id: DiscordSnowflakeSchema,
     username: z.string(),
+    global_name: z.string().nullable().optional(),
     bot: z.boolean().optional(),
   }),
   roles: z.array(DiscordSnowflakeSchema),
   joined_at: IsoTimestampSchema,
 });
+export type DiscordStructureMember = z.infer<
+  typeof DiscordStructureMemberSchema
+>;
 
 /** Discord's maximum page size for `GET /guilds/{id}/members`. */
 export const DISCORD_MEMBER_PAGE_SIZE = 1000;

@@ -5,6 +5,11 @@ import type {
   PinterestEntityInput,
 } from "#shared/ingest-contract.ts";
 
+import {
+  createInMemoryDiscordArchive,
+  type InMemoryDiscordArchive,
+} from "./in-memory-discord-archive.ts";
+
 export type StoredSite = {
   readonly siteKey: string;
   readonly hostname: string;
@@ -34,6 +39,7 @@ export type InMemoryStore = {
   readonly dedupeKeys: Set<string>;
   readonly pinterestEntities: Map<string, PinterestEntityInput>;
   readonly pinterestMetrics: Map<string, PinterestDailyMetricInput>;
+  readonly discordArchive: InMemoryDiscordArchive;
 };
 
 export function createInMemoryStore(): InMemoryStore {
@@ -45,6 +51,7 @@ export function createInMemoryStore(): InMemoryStore {
     dedupeKeys: new Set(),
     pinterestEntities: new Map(),
     pinterestMetrics: new Map(),
+    discordArchive: createInMemoryDiscordArchive(),
   };
 }
 

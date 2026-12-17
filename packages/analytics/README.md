@@ -10,7 +10,7 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 - `src/domain/` — Pure bot filtering, UA parsing, GeoIP extraction, event normalization, rate limiting, and read-only SQL validation.
 - `src/infrastructure/` — PostgreSQL (Prisma) and in-memory repositories, dashboard builders, Prometheus metrics, and fixture seeding.
 - `src/server/` — Dual-listener Hono/Bun servers:
-  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`).
+  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`, `/api/v1/internal/storm-discord-invites`, and the Discord archive routes below).
   - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture` and the tracker bundle `/t.js`).
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, TanStack Router (code-based, Zod-validated search params), TanStack Query + tRPC, TanStack Table, and `uPlot`. Imports `#shared/*` only.
 
@@ -66,6 +66,24 @@ Exposed at `/trpc` on the admin listener (`src/server/router.ts`):
 - `pinterestAttribution` — Pinterest-tagged production traffic and observed actions. Check `trafficAvailable` before interpreting traffic and `installAttributionAvailable` before interpreting install counts; unavailable numeric values are compatibility placeholders. Historical ad fields remain for existing clients; they are not a maintained feed and can be stale. `siteKey` filters traffic and observed install events, while the legacy ad scope is reported separately. `observedScoutPinterestInstalls` counts versioned events that claim to be Scout Pinterest installs. Public ingestion does not authenticate these properties, so counts are self-reported and unverified. Coverage is incomplete and cannot establish historical totals or CPI. The field is null when a campaign is selected or the server does not support it.
 - `sites` — Public site registry (omits write tokens)
 - `sql` (mutation) — Read-only sandboxed PostgreSQL query execution
+
+## Discord Archive Aggregates
+
+A Temporal workflow archives a Discord guild daily and posts aggregates here. They live in dedicated tables, not in `events`, so the 24-month event retention does not apply. Tables are generic across guilds, keyed by `guild_key` (The Storm is `tsmc`); days are UTC dates. `analytics_ro` can `SELECT` all four, so `toolkit analytics sql` can query them.
+
+| Table                   | Key                              | Contents                                                                                                                   |
+| ----------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `discord_guild_daily`   | `guild_key`, `day`               | `messages`, `active_authors`, `new_authors`, `joins`, `leaves`, `deleted_messages`, `member_count` (only on snapshot days) |
+| `discord_channel_daily` | `guild_key`, `day`, `channel_id` | `channel_name`, `parent_id`, `messages`, `active_authors`                                                                  |
+| `discord_author_daily`  | `guild_key`, `day`, `author_id`  | `messages`                                                                                                                 |
+| `discord_member`        | `guild_key`, `user_id`           | `username`, `global_name`, `bot`, `joined_at`, `left_at`, `role_ids`, `last_seen_snapshot_id`                              |
+
+Both routes use the `ANALYTICS_INTERNAL_TOKEN` bearer and return `400 validation_failed` for contract violations (schemas in `src/shared/ingest-contract.ts`, imported by Temporal as `@shepherdjerred/analytics/shared/ingest-contract.ts`):
+
+- `POST /api/v1/internal/discord-archive-daily-stats` (`DiscordArchiveDailyStatsSyncPayload`): one transaction deletes the guild's rows from the three daily tables inside `[rangeStartDay, rangeEndDay]`, then inserts the payload rows. Replays are idempotent and days that became empty are cleared by omission. A range is at most 31 days, so the producer chunks by day range. Returns `{ days, guildRows, channelRows, authorRows }`.
+- `POST /api/v1/internal/discord-archive-members` (`DiscordArchiveMembersSyncPayload`): upserts a chunk of at most 1000 members, marks them seen in `snapshotId`, and clears `left_at`. The producer sends `final: true` with the last chunk of a snapshot; members of the guild not seen in `snapshotId` and not already marked left then get `left_at = capturedAt`. Returns `{ upserted, markedLeft }`.
+
+The `storm-product` dashboard reads `tsmc` for its Discord tiles (members and active chatters, messages per day, joins and leaves per day, top channels). Windows are fixed UTC-day windows (90 days for trends, 30 for top channels, 7 and 30 for active members) ending at the latest archived day, independent of the dashboard window selector; the tiles render empty until the first daily sync has landed. `--fixture` mode seeds 90 days of archive data.
 
 ## Local Development (`--fixture` Mode)
 

@@ -25,6 +25,7 @@ import {
   type DiscordArchiveDailyInput,
   type DiscordArchiveInventoryInput,
 } from "./discord-archive-inputs.ts";
+import { publishStatsIfEnabled } from "./discord-archive-publish-stats.ts";
 import {
   planDailyChannels,
   type DailyChannelAction,
@@ -485,7 +486,7 @@ export async function runDiscordArchiveDaily(
     }
   }
 
-  return await finalizeDiscordArchiveSnapshot({
+  const result = await finalizeDiscordArchiveSnapshot({
     guild,
     snapshotId,
     createdAt,
@@ -494,4 +495,6 @@ export async function runDiscordArchiveDaily(
     expectedChannelIds: states.map((state) => state.channelId),
     channelStates: states,
   });
+  await publishStatsIfEnabled(guild, snapshotId);
+  return result;
 }
