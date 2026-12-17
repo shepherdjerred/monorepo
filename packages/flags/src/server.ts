@@ -1,6 +1,8 @@
 import { authFromEnv } from "./auth.ts";
 import { createFlagsEvaluationApp, createFlagsServer } from "./app.ts";
 import { createFlagsMetrics } from "./metrics.ts";
+import { PostgresFlagsStore } from "./postgres-store.ts";
+import { asyncFlagsRepository, type FlagsRepository } from "./repository.ts";
 import { FlagStore } from "./store.ts";
 import { createFlagsUsageTracker } from "./usage.ts";
 
@@ -31,6 +33,16 @@ export type FlagsServer = {
  * `FLAGS_EVALUATION_PORT` is set, the credentialless evaluation listener.
  * `SIGTERM`/`SIGINT` stop both when `handleSignals` is on (the process).
  */
+async function openConfiguredStore(): Promise<FlagsRepository> {
+  const databaseUrl =
+    Bun.env["FLAGS_DATABASE_URL"] ?? Bun.env["DATABASE_URL"] ?? "";
+  if (databaseUrl.length > 0) {
+    return PostgresFlagsStore.open(databaseUrl);
+  }
+  const databasePath = Bun.env["FLAGS_DATABASE_PATH"] ?? ":memory:";
+  return asyncFlagsRepository(FlagStore.open(databasePath));
+}
+
 export async function startServer(
   port: number,
   hostname: string,
@@ -38,13 +50,15 @@ export async function startServer(
 ): Promise<FlagsServer> {
   const evaluationPort = parseEvaluationPort(Bun.env["FLAGS_EVALUATION_PORT"]);
   const auth = authFromEnv();
-  const databasePath = Bun.env["FLAGS_DATABASE_PATH"] ?? ":memory:";
-  const store = FlagStore.open(databasePath);
+  const store = await openConfiguredStore();
   let evaluationServer: ReturnType<typeof Bun.serve> | undefined;
   // Once the management server exists, its `stop` closes the store.
   let stopManagement: (() => Promise<void>) | undefined;
   try {
-    const seeded = store.seedFromInventory({ kind: "system", id: "seed" });
+    const seeded = await store.seedFromInventory({
+      kind: "system",
+      id: "seed",
+    });
     console.warn(
       JSON.stringify({
         message: "flag inventory seed",
@@ -67,7 +81,7 @@ export async function startServer(
       ...(clientReady ? { clientRoot } : {}),
       onShutdown: async () => {
         await evaluationServer?.stop();
-        store.close();
+        await store.close();
       },
     });
     stopManagement = management.stop;
@@ -98,8 +112,7 @@ export async function startServer(
       stop: management.stop,
     };
   } catch (error) {
-    if (stopManagement === undefined) store.close();
-    else await stopManagement();
+    await (stopManagement === undefined ? store.close() : stopManagement());
     throw error;
   }
 }

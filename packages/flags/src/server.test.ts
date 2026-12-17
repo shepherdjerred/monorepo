@@ -84,6 +84,8 @@ test("serves the operator client without covering evaluation", async () => {
 });
 
 const SERVER_ENV_KEYS = [
+  "DATABASE_URL",
+  "FLAGS_DATABASE_URL",
   "FLAGS_EVALUATION_PORT",
   "FLAGS_DATABASE_PATH",
   "FLAGS_TRUSTED_PROXIES",

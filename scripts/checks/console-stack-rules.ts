@@ -352,8 +352,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
-  // Flags: raw SQLite.
-  ...entries("flags", "missing", PRISMA, DATABASE),
   // Feeds: a hand-rolled router and REST; it is on Prisma.
   ...entries(
     "feeds",
@@ -362,6 +360,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "hand-rolled router until Feeds' router PR",
   ),
   ...entries("feeds", "missing", TRPC, API),
-  // Artifacts, Go link, Charts, and CI cache are on the standard stack:
+  // Artifacts, Flags, Go link, Charts, and CI cache are on the standard stack:
   // nothing left to allowlist for them.
 ];

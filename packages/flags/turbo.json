@@ -13,8 +13,9 @@
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
     },
-    // `generate` has no script here, but dependents order after it (^generate),
-    // so its hash carries the same inputs as build.
+    // `generate` runs `prisma generate` (reads prisma/schema.prisma and
+    // prisma.config.ts, writes generated/**); dependents order after it
+    // (^generate), so keep the usage index excluded like build.
     "generate": {
       "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
     }

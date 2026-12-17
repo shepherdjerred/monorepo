@@ -38,7 +38,11 @@ import {
   type FlagsMetrics,
   type FlagsSurface,
 } from "./metrics.ts";
-import type { FlagStore } from "./store.ts";
+import {
+  toFlagsRepository,
+  type FlagsRepository,
+  type FlagsStoreInput,
+} from "./repository.ts";
 import { diffView, flagsRouter } from "./trpc-router.ts";
 import {
   createFlagsUsageTracker,
@@ -58,14 +62,14 @@ const CREDENTIALLESS_REJECTION = { error: CREDENTIALLESS_MESSAGE } as const;
 const ETAG = /^"(0|[1-9]\d*)"$/u;
 
 export type FlagsEvaluationAppDependencies = {
-  readonly store: FlagStore;
+  readonly store: FlagsStoreInput;
   readonly metrics?: FlagsMetrics;
   /** Records consumer snapshot fetches and evaluations; shared with management. */
   readonly usage?: FlagsUsageTracker;
 };
 
 export type FlagsAppDependencies = {
-  readonly store: FlagStore;
+  readonly store: FlagsStoreInput;
   readonly auth: FlagsAuthConfig;
   /** Built operator client. Absent in tests and before `vite build`. */
   readonly clientRoot?: string;
@@ -128,12 +132,12 @@ function attachErrorHandler<E extends Env>(app: Hono<E>): void {
  */
 function registerEvaluationRoutes<E extends Env>(
   app: Hono<E>,
-  store: FlagStore,
+  store: FlagsRepository,
   usage?: FlagsUsageTracker,
 ): void {
-  app.get("/v1/deployments/:catalog/:stage/snapshot", (c) => {
+  app.get("/v1/deployments/:catalog/:stage/snapshot", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const read = readSnapshot(
+    const read = await readSnapshot(
       store,
       id,
       knownRevisionOf(c.req.header("if-none-match")),
@@ -161,7 +165,7 @@ function registerEvaluationRoutes<E extends Env>(
   app.post("/v1/evaluate", async (c) => {
     // The same input schema as tRPC's `evaluation.evaluate`.
     const body = FlagsEvaluateInputSchema.parse(await readBody(c.req.raw));
-    const evaluated = readEvaluation(store, body, usage);
+    const evaluated = await readEvaluation(store, body, usage);
     switch (evaluated.kind) {
       case "unknown-deployment": {
         return c.json({ error: "unknown deployment" }, 404);
@@ -206,13 +210,15 @@ function attachRequestMetrics<E extends Env>(
  * static UI assets, and operator headers are not mounted here.
  */
 export function createFlagsEvaluationApp({
-  store,
-  metrics = createFlagsMetrics(store),
+  store: storeInput,
+  metrics,
   usage = createFlagsUsageTracker(),
 }: FlagsEvaluationAppDependencies) {
+  const store = toFlagsRepository(storeInput);
+  const resolvedMetrics = metrics ?? createFlagsMetrics(store);
   const app = new Hono();
   attachErrorHandler(app);
-  attachRequestMetrics(app, "*", metrics, "evaluation");
+  attachRequestMetrics(app, "*", resolvedMetrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
   app.use("/v1/*", async (c, next) =>
     c.req.header("authorization") === undefined
@@ -235,7 +241,7 @@ export function createFlagsEvaluationApp({
           store,
           request: c.req.raw,
           surface: "evaluation",
-          metrics,
+          metrics: resolvedMetrics,
           usage,
         }),
       }),
@@ -251,7 +257,7 @@ export function createFlagsEvaluationApp({
  * handler keeps the `{ error }` bodies and 400s callers parse.
  */
 function createRestApi(
-  store: FlagStore,
+  store: FlagsRepository,
   usage: FlagsUsageTracker,
   metrics: FlagsMetrics,
 ): Hono<FlagsManagementEnv> {
@@ -286,15 +292,17 @@ function createRestApi(
     return next();
   });
 
-  app.get("/v1/deployments", (c) => c.json({ deployments: store.list() }));
+  app.get("/v1/deployments", async (c) =>
+    c.json({ deployments: await store.list() }),
+  );
 
-  app.get("/v1/usage", (c) => c.json(usageView(usage, store)));
+  app.get("/v1/usage", async (c) => c.json(await usageView(usage, store)));
 
-  app.get("/v1/diff", (c) => c.json(diffView(store)));
+  app.get("/v1/diff", async (c) => c.json(await diffView(store)));
 
-  app.get("/v1/deployments/:catalog/:stage", (c) => {
+  app.get("/v1/deployments/:catalog/:stage", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const document = store.document(id);
+    const document = await store.document(id);
     return document === undefined
       ? c.json({ error: "unknown deployment" }, 404)
       : c.json(document);
@@ -302,12 +310,12 @@ function createRestApi(
 
   registerEvaluationRoutes(app, store);
 
-  app.get("/v1/deployments/:catalog/:stage/flags/:key", (c) => {
+  app.get("/v1/deployments/:catalog/:stage/flags/:key", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const found = store.flag(id, c.req.param("key"));
+    const found = await store.flag(id, c.req.param("key"));
     if (found === undefined) {
       return c.json(
-        store.revision(id) === undefined
+        (await store.revision(id)) === undefined
           ? { error: "unknown deployment" }
           : { error: "FLAG_NOT_FOUND" },
         404,
@@ -319,7 +327,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/apply", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = ApplyBodySchema.parse(await readBody(c.req.raw));
-    const result = store.apply(
+    const result = await store.apply(
       id,
       body.expectedRevision,
       body.flags,
@@ -333,7 +341,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/create-missing", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = CreateMissingBodySchema.parse(await readBody(c.req.raw));
-    const result = store.createMissing(id, body.flags, actorFor(c));
+    const result = await store.createMissing(id, body.flags, actorFor(c));
     return result.ok
       ? c.json({ revision: result.revision, created: result.created })
       : writeFailure(c, result.failure);
@@ -342,7 +350,7 @@ function createRestApi(
   app.post("/v1/deployments/:catalog/:stage/retire", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = RetireBodySchema.parse(await readBody(c.req.raw));
-    const result = store.retire(
+    const result = await store.retire(
       id,
       body.expectedRevision,
       body.keys,
@@ -373,7 +381,7 @@ export function createFlagsServer(
   if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
     parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
   }
-  const { store } = dependencies;
+  const store = toFlagsRepository(dependencies.store);
   const metrics = dependencies.metrics ?? createFlagsMetrics(store);
   const usage = dependencies.usage ?? createFlagsUsageTracker();
   const rest = createRestApi(store, usage, metrics);

@@ -3,6 +3,7 @@ import { App } from "cdk8s";
 import { z } from "zod";
 import { createFlagsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/flags.ts";
 import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { buildPostgresUrlExpr } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { KUBERNETES_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { FLAGS_TAILSCALE_INGRESS } from "@shepherdjerred/homelab/cdk8s/src/resources/flags/ingress.ts";
@@ -14,6 +15,68 @@ const Manifest = z.looseObject({
     namespace: z.string().optional(),
   }),
 });
+
+const EnvEntrySchema = z.looseObject({
+  name: z.string(),
+  value: z.string().optional(),
+  valueFrom: z
+    .looseObject({
+      secretKeyRef: z.looseObject({ name: z.string() }).optional(),
+    })
+    .optional(),
+});
+
+const FlagsContainerSchema = z.looseObject({
+  name: z.string(),
+  command: z.array(z.string()).optional(),
+  env: z.array(EnvEntrySchema),
+  volumeMounts: z
+    .array(
+      z.looseObject({
+        mountPath: z.string(),
+        readOnly: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+});
+
+const FlagsDeploymentSpecSchema = z.looseObject({
+  spec: z.looseObject({
+    template: z.looseObject({
+      spec: z.looseObject({
+        initContainers: z.array(FlagsContainerSchema),
+        containers: z.array(FlagsContainerSchema),
+      }),
+    }),
+  }),
+});
+
+function assertFlagsDatabaseWiring(
+  container: z.infer<typeof FlagsContainerSchema>,
+): void {
+  const envByName = new Map(container.env.map((entry) => [entry.name, entry]));
+  const orderedNames = container.env.map((entry) => entry.name);
+  const urlIndex = orderedNames.indexOf("DATABASE_URL");
+  expect(orderedNames.indexOf("DB_USER")).toBeGreaterThanOrEqual(0);
+  expect(orderedNames.indexOf("DB_USER")).toBeLessThan(urlIndex);
+  expect(orderedNames.indexOf("DB_PASSWORD")).toBeLessThan(urlIndex);
+  expect(envByName.get("DATABASE_URL")?.value).toBe(
+    buildPostgresUrlExpr("flags-postgresql:5432", "flags_db"),
+  );
+  const expectedSecret =
+    "flags.flags-postgresql.credentials.postgresql.acid.zalan.do";
+  expect(envByName.get("DB_USER")?.valueFrom?.secretKeyRef?.name).toBe(
+    expectedSecret,
+  );
+  expect(envByName.get("DB_PASSWORD")?.valueFrom?.secretKeyRef?.name).toBe(
+    expectedSecret,
+  );
+  expect(
+    container.volumeMounts?.find(
+      (mount) => mount.mountPath === "/var/lib/flags",
+    ),
+  ).toMatchObject({ mountPath: "/var/lib/flags", readOnly: true });
+}
 
 beforeEach(resetProbeRegistry);
 
@@ -43,6 +106,7 @@ test("an activated service renders its workload and evaluation port", () => {
       "RoleBinding",
       "Ingress",
       "PersistentVolumeClaim",
+      "postgresql",
     ]),
   );
 
@@ -132,6 +196,49 @@ test("an activated service renders its workload and evaluation port", () => {
     },
   });
   expect(JSON.stringify(deployment)).not.toContain("FLAGS_TRUSTED_PROXIES");
+  expect(JSON.stringify(deployment)).not.toContain("FLAGS_DATABASE_PATH");
+
+  const parsedDeployment = FlagsDeploymentSpecSchema.parse(deployment);
+  const pod = parsedDeployment.spec.template.spec;
+  expect(pod.initContainers.map((container) => container.name)).toEqual([
+    "prisma-migrate",
+    "sqlite-import",
+  ]);
+  expect(pod.initContainers[0]?.command).toEqual([
+    "bunx",
+    "--no-install",
+    "prisma",
+    "migrate",
+    "deploy",
+  ]);
+  expect(pod.initContainers[1]?.command).toEqual([
+    "bun",
+    "src/migration/import-sqlite.ts",
+    "--from",
+    "/var/lib/flags/flags.sqlite",
+    "--cutover",
+  ]);
+  for (const container of [...pod.initContainers, ...pod.containers]) {
+    assertFlagsDatabaseWiring(container);
+  }
+
+  const postgres = manifests.find(
+    (manifest) =>
+      manifest.kind === "postgresql" &&
+      manifest.metadata.name === "flags-postgresql",
+  );
+  expect(postgres).toMatchObject({
+    spec: {
+      volume: { size: "32Gi", storageClass: "zfs-ssd-lz4" },
+    },
+  });
+  expect(
+    manifests.some(
+      (manifest) =>
+        manifest.kind === "NetworkPolicy" &&
+        manifest.metadata.name === "flags-pg-netpol",
+    ),
+  ).toBe(true);
 
   const service = manifests.find((manifest) => manifest.kind === "Service");
   expect(service).toMatchObject({
@@ -181,6 +288,18 @@ test("an activated service scopes network policy ingress and egress", () => {
             ipBlock: { cidr },
           })),
           ports: [{ port: KUBERNETES_API_ENDPOINT.port, protocol: "TCP" }],
+        },
+        {
+          to: [
+            {
+              podSelector: {
+                matchLabels: {
+                  "cluster-name": "flags-postgresql",
+                },
+              },
+            },
+          ],
+          ports: [{ port: 5432, protocol: "TCP" }],
         },
         {
           to: [
