@@ -764,12 +764,33 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
         None,
     );
 
-    let target_uri: http::Uri = match path.parse() {
+    let target_uri_str = if negotiated_h2 {
+        let authority = if ctx.port == 443 {
+            if ctx.bare_host.contains(':') {
+                format!("[{}]", ctx.bare_host)
+            } else {
+                ctx.bare_host.clone()
+            }
+        } else if ctx.bare_host.contains(':') {
+            format!("[{}]:{}", ctx.bare_host, ctx.port)
+        } else {
+            format!("{}:{}", ctx.bare_host, ctx.port)
+        };
+        let normalized_path = if path.starts_with('/') {
+            path.clone()
+        } else {
+            format!("/{path}")
+        };
+        format!("https://{authority}{normalized_path}")
+    } else {
+        path.clone()
+    };
+    let target_uri: http::Uri = match target_uri_str.parse() {
         Ok(u) => u,
         Err(err) => {
             return error_response(
                 StatusCode::BAD_REQUEST,
-                &format!("invalid request URI '{path}': {err}"),
+                &format!("invalid request URI '{target_uri_str}': {err}"),
             );
         }
     };
@@ -887,7 +908,8 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
 
     let mut client_resp = Response::new(resp_tee.boxed());
     *client_resp.status_mut() = status;
-    copy_filtered_response_headers(&resp_headers, client_resp.headers_mut());
+    let client_h2 = ctx.client_alpn.as_deref() == Some(b"h2");
+    copy_filtered_response_headers(&resp_headers, client_resp.headers_mut(), client_h2);
     client_resp
 }
 
@@ -904,19 +926,21 @@ fn copy_filtered_request_headers(
         if lower == "proxy-connection" || lower == "proxy-authorization" {
             continue;
         }
-        if is_h2
-            && matches!(
+        if is_h2 {
+            if lower == "te" {
+                let is_trailers = val
+                    .to_str()
+                    .ok()
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("trailers"));
+                if !is_trailers {
+                    continue;
+                }
+            } else if matches!(
                 lower.as_str(),
-                "connection"
-                    | "keep-alive"
-                    | "transfer-encoding"
-                    | "te"
-                    | "trailer"
-                    | "upgrade"
-                    | "host"
-            )
-        {
-            continue;
+                "connection" | "keep-alive" | "transfer-encoding" | "trailer" | "upgrade" | "host"
+            ) {
+                continue;
+            }
         }
         if lower == "host" {
             has_host = true;
@@ -935,13 +959,16 @@ fn copy_filtered_request_headers(
     }
 }
 
-fn copy_filtered_response_headers(src: &HeaderMap, dst: &mut HeaderMap) {
+fn copy_filtered_response_headers(src: &HeaderMap, dst: &mut HeaderMap, client_h2: bool) {
     for (name, val) in src {
         let lower = name.as_str().to_ascii_lowercase();
         if matches!(
             lower.as_str(),
             "connection" | "keep-alive" | "transfer-encoding" | "proxy-connection"
         ) {
+            continue;
+        }
+        if client_h2 && lower == "upgrade" {
             continue;
         }
         dst.append(name.clone(), val.clone());
@@ -1547,6 +1574,134 @@ mod tests {
         let quotas = mock.quotas.lock().await;
         assert_eq!(quotas.len(), 1);
         assert_eq!(quotas[0].plan_tier.as_deref(), Some("pro"));
+
+        let _ = tx.send(true);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn intercepts_http2_requests_with_scheme_authority_and_grpc_te_trailers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let (_, _, upstream_ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
+        let upstream_srv_cfg = upstream_ca.server_config_for_host("chatgpt.com").await?;
+        let up_client_cfg = client_config_trusting_ca(&upstream_ca)?;
+
+        let seen_te = Arc::new(Mutex::new(None::<String>));
+        let seen_authority = Arc::new(Mutex::new(None::<String>));
+        let seen_te_srv = Arc::clone(&seen_te);
+        let seen_authority_srv = Arc::clone(&seen_authority);
+
+        let up_listener = TcpListener::bind("127.0.0.1:0").await?;
+        let up_addr = up_listener.local_addr()?;
+        tokio::spawn(async move {
+            let acceptor = TlsAcceptor::from(upstream_srv_cfg);
+            if let Ok((stream, _)) = up_listener.accept().await
+                && let Ok(tls) = acceptor.accept(stream).await
+            {
+                let svc = service_fn(move |req: Request<Incoming>| {
+                    let seen_te_inner = Arc::clone(&seen_te_srv);
+                    let seen_auth_inner = Arc::clone(&seen_authority_srv);
+                    async move {
+                        if let Some(te) = req.headers().get("te").and_then(|v| v.to_str().ok())
+                            && let Ok(mut guard) = seen_te_inner.lock()
+                        {
+                            *guard = Some(te.to_owned());
+                        }
+                        if let Some(auth) = req.uri().authority()
+                            && let Ok(mut guard) = seen_auth_inner.lock()
+                        {
+                            *guard = Some(auth.as_str().to_owned());
+                        }
+                        let resp = Response::builder()
+                            .status(StatusCode::OK)
+                            .header("content-type", "application/json")
+                            .body(
+                                Full::new(Bytes::from_static(br#"{"ok":true}"#))
+                                    .map_err(|never| match never {})
+                                    .boxed(),
+                            )
+                            .unwrap_or_else(|_| {
+                                Response::new(
+                                    Empty::<Bytes>::new()
+                                        .map_err(|never| match never {})
+                                        .boxed(),
+                                )
+                            });
+                        Ok::<_, Infallible>(resp)
+                    }
+                });
+                let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+                    .serve_connection(TokioIo::new(tls), svc)
+                    .await;
+            }
+        });
+
+        let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
+        let ca = Arc::new(ca);
+        let mut client_trust_proxy = (*client_config_trusting_ca(&ca)?).clone();
+        client_trust_proxy.alpn_protocols = vec![b"h2".to_vec()];
+        let client_trust_proxy = Arc::new(client_trust_proxy);
+
+        let mock = Arc::new(MockSinkAndStore::default());
+        let mut overrides = HashMap::new();
+        overrides.insert("chatgpt.com".to_owned(), up_addr);
+        let state = Arc::new(
+            ConnectProxyState::new(Arc::clone(&ca), mock.clone(), mock.clone())?
+                .with_upstream_overrides(overrides)
+                .with_upstream_client_config(up_client_cfg),
+        );
+
+        let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
+        let proxy_addr = proxy_listener.local_addr()?;
+        let (tx, rx) = watch::channel(false);
+        tokio::spawn(async move {
+            let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
+        });
+
+        let mut tcp = TcpStream::connect(proxy_addr).await?;
+        tcp.write_all(b"CONNECT chatgpt.com:443 HTTP/1.1\r\nHost: chatgpt.com:443\r\n\r\n")
+            .await?;
+        let mut resp_buf = [0_u8; 128];
+        let n = tcp.read(&mut resp_buf).await?;
+        assert!(
+            std::str::from_utf8(&resp_buf[..n])?.starts_with("HTTP/1.1 200 Connection Established")
+        );
+
+        let tls = TlsConnector::from(client_trust_proxy)
+            .connect(ServerName::try_from("chatgpt.com".to_owned())?, tcp)
+            .await?;
+        assert_eq!(tls.get_ref().1.alpn_protocol(), Some(b"h2".as_slice()));
+
+        let (mut sender, conn) =
+            hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(tls)).await?;
+        tokio::spawn(async move {
+            let _ = conn.await;
+        });
+
+        let req = Request::builder()
+            .method(Method::GET)
+            .uri("https://chatgpt.com/backend-api/codex/ping")
+            .version(Version::HTTP_2)
+            .header("te", "trailers")
+            .body(Empty::<Bytes>::new())?;
+        let resp = sender.send_request(req).await?;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = resp.into_body().collect().await?.to_bytes();
+        assert_eq!(&body[..], br#"{"ok":true}"#);
+
+        assert_eq!(
+            seen_te.lock().ok().and_then(|g| g.clone()).as_deref(),
+            Some("trailers")
+        );
+        assert_eq!(
+            seen_authority
+                .lock()
+                .ok()
+                .and_then(|g| g.clone())
+                .as_deref(),
+            Some("chatgpt.com")
+        );
 
         let _ = tx.send(true);
         Ok(())
