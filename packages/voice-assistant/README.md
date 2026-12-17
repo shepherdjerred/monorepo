@@ -13,14 +13,20 @@ voice channel says a wake phrase and gets one grounded spoken answer":
   loaded from a SHA-pinned `VoiceAssetManifest` and smoke-tested at startup.
   Verification is fatal on any mismatch; an explicit runtime never falls back.
 - **Audio lifecycle** (`audio-lifecycle.ts`): the per-session state machine —
-  per-speaker pre-roll, candidate provisioning, fragment-tail verification
-  windows, DTX silence injection, endpointing, single-flight turn delivery,
+  per-speaker pre-roll, per-speaker wake candidates (one speaker's pending
+  candidate never drops or resets another speaker's audio; a verified wake
+  takes the floor until its turn is delivered), fragment-anchored verification
+  windows (each cut at its own end from held audio, scored in order, first pass
+  wins), DTX silence injection, endpointing, single-flight turn delivery,
   and the erase-everything buffer hygiene.
 - **Realtime turn** (`realtime-turn.ts`): one fresh audio-only OpenAI Realtime
-  WebSocket per accepted wake — transcription, strict wake-prefix gate, audio
+  WebSocket per accepted wake — transcription, wake-prefix gate (strict, or
+  with an opt-in `WakeTranscriptTolerance` for near-miss transcriptions), audio
   item delete, optional pre-response verified-command routing, text item insert
   (privacy), tool-calling response, and paced reply drain, with abort/timeout
-  races and `historyStoreAudio: false`, `tracingDisabled: true` preserved.
+  races and `historyStoreAudio: false`, `tracingDisabled: true` preserved. A
+  failed input transcription rejects with `OpenAIInputTranscriptionError`,
+  which keeps only the provider's `type` and `code` identifiers.
 - **Reply path** (`assistant-sink.ts`, `spoken-feedback.ts`): the paced
   20 ms-per-packet sender and pre-rendered local feedback clips (rejected and
   bare wakes never bill a Realtime response).

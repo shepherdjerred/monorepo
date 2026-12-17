@@ -8,9 +8,17 @@ import {
 import {
   VOICE_DTX_GAP_MS,
   VOICE_DTX_TICK_MS,
-  VOICE_FRAGMENT_TAIL_MARGIN_MS,
-  VOICE_VERIFICATION_DELAY_MS,
 } from "@shepherdjerred/voice-assistant/constants.ts";
+import {
+  clearParts,
+  concatSamples,
+  defaultSilenceTicker,
+  endpointEvidence,
+  getErrorMessage,
+  initialPendingProgress,
+  primeVad,
+  verificationWindowEnds,
+} from "./lifecycle-support.ts";
 import { NOOP_VOICE_ATTEMPT_OBSERVER } from "@shepherdjerred/voice-assistant/realtime/attempt.ts";
 import type {
   CompletedVoiceTurn,
@@ -20,53 +28,25 @@ import type {
 } from "./audio-lifecycle-types.ts";
 
 const SAMPLE_RATE = 16_000;
-const VAD_PRIME_SAMPLES = SAMPLE_RATE / 2;
+/** The phrase verifier scores the last two seconds it is handed. */
+const VERIFIER_WINDOW_SAMPLES = SAMPLE_RATE * 2;
 const DEFAULT_POST_VERIFICATION_MS = 300;
 
-/** Normalize an unknown thrown value to a readable message (never throws). */
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
-}
-
-function defaultSilenceTicker(
-  onTick: () => void,
-  intervalMs: number,
-): () => void {
-  const timer = setInterval(onTick, intervalMs);
-  return () => {
-    clearInterval(timer);
-  };
-}
-
-function concatSamples(
-  parts: readonly Float32Array[],
-  length: number,
-): Float32Array {
-  const result = new Float32Array(length);
-  let offset = 0;
-  for (const part of parts) {
-    result.set(part, offset);
-    offset += part.length;
-  }
-  return result;
-}
-
-function clearParts(parts: Float32Array[]): void {
-  for (const part of parts) part.fill(0);
-  parts.length = 0;
-}
-
-/** Per-session cascaded local wake/VAD state machine. It never owns a network client. */
+/**
+ * Per-session cascaded local wake/VAD state machine. It never owns a network client.
+ *
+ * Wake candidates are per speaker: one speaker's unverified candidate never drops, blocks, or
+ * resets another speaker's audio or keyword stream, so a stream of false keyword matches from one
+ * person cannot deafen the room. A verified wake (or a follow-up) takes the floor: it supersedes
+ * every other speaker's unverified candidate and holds the room until its turn is delivered, so
+ * there is still only one assistant turn at a time.
+ */
 export class VoiceAudioLifecycle {
   private readonly options: VoiceAudioLifecycleOptions;
   private readonly speakers: SpeakerRegistry;
-  private pending: PendingVoiceTurn | null = null;
+  private readonly pendings = new Map<string, PendingVoiceTurn>();
+  /** The verified turn that holds the room until it is delivered or abandoned. */
+  private floor: PendingVoiceTurn | null = null;
   private transactionRunning = false;
   private closed = false;
 
@@ -90,7 +70,7 @@ export class VoiceAudioLifecycle {
       audio.opus.fill(0);
       return;
     }
-    if (this.pending !== null && this.pending.userId !== audio.userId) {
+    if (this.floor !== null && this.floor.userId !== audio.userId) {
       this.options.onInputDrop?.("other-speaker");
       audio.opus.fill(0);
       return;
@@ -112,13 +92,17 @@ export class VoiceAudioLifecycle {
     const samples = Float32Array.from(decoded);
     decoded.fill(0);
     this.options.onDecoded?.({ userId: audio.userId, pcm16k: samples });
-    if (this.pending === null) {
+    const pending = this.pendings.get(audio.userId);
+    if (pending === undefined) {
       this.speakers.pushRolling(
         speaker,
         samples,
         Math.ceil((this.options.preRollMs / 1000) * SAMPLE_RATE),
       );
-      if (this.options.isFollowUpAllowed?.(audio.userId) === true) {
+      if (
+        this.floor === null &&
+        this.options.isFollowUpAllowed?.(audio.userId) === true
+      ) {
         this.provision(
           audio.userId,
           speaker,
@@ -143,36 +127,68 @@ export class VoiceAudioLifecycle {
     }
     // Only real packets refresh the DTX clock; injected silence and finishInput padding must not,
     // or a silent stream would keep itself alive.
-    this.pending.lastPacketAtMs = this.options.now?.() ?? Date.now();
-    this.acceptPending(samples);
+    pending.lastPacketAtMs = this.options.now?.() ?? Date.now();
+    this.acceptPending(pending, samples);
   }
 
   /** Finalize a bounded non-Discord input source such as the local microphone probe. */
   finishInput(): void {
-    if (this.closed || this.transactionRunning || this.pending === null) return;
-    this.pending.inputEnded = true;
-    const missingSamples =
-      this.pending.verificationTargetSamples -
-      this.pending.postCandidateSamples;
-    if (missingSamples > 0) {
-      this.acceptPending(new Float32Array(missingSamples));
-      return;
+    if (this.closed || this.transactionRunning) return;
+    for (const pending of this.pendings.values()) {
+      this.finishPendingInput(pending);
     }
-    if (!this.pending.verificationRunning && !this.pending.localVerified) {
-      this.startVerification(this.pending);
-      return;
-    }
-    this.maybeFinish(this.pending, "input-ended");
   }
 
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    if (this.pending !== null) {
-      this.abandonPending(this.pending, "closed", "closed");
+    for (const pending of this.pendings.values()) {
+      this.abandonPending(pending, "closed", "closed");
       this.options.onAbandoned?.("closed");
     }
     this.speakers.clearAll();
+  }
+
+  private finishPendingInput(pending: PendingVoiceTurn): void {
+    pending.inputEnded = true;
+    const lastWindowEnd = pending.verificationWindowEnds.at(-1) ?? 0;
+    const missingSamples = lastWindowEnd - pending.sampleCount;
+    if (!pending.localVerified && missingSamples > 0) {
+      this.acceptPending(pending, new Float32Array(missingSamples));
+      return;
+    }
+    if (!pending.verificationRunning && !pending.localVerified) {
+      this.maybeStartVerification(pending);
+      return;
+    }
+    this.maybeFinish(pending, "input-ended");
+  }
+
+  private isCurrent(pending: PendingVoiceTurn): boolean {
+    return this.pendings.get(pending.userId) === pending;
+  }
+
+  /**
+   * A verified wake owns the room: every other speaker's unverified candidate is superseded and
+   * their per-speaker state reset, since their audio is dropped until this turn is delivered.
+   */
+  private takeFloor(pending: PendingVoiceTurn): void {
+    this.floor = pending;
+    for (const other of this.pendings.values()) {
+      if (other !== pending)
+        this.abandonPending(other, "superseded", "superseded");
+    }
+    this.speakers.retainOnly(pending.userId);
+  }
+
+  /** Release per-speaker state after a turn ends; a floor owner's end reopens the whole room. */
+  private releaseSpeakers(pending: PendingVoiceTurn): void {
+    if (this.floor === pending) {
+      this.floor = null;
+      this.speakers.clearAll();
+      return;
+    }
+    this.speakers.destroy(pending.userId);
   }
 
   private provision(
@@ -190,10 +206,17 @@ export class VoiceAudioLifecycle {
     if (!followUp) this.options.onCandidate?.(candidate);
     // Computed before anything below is allocated or mutated: it throws on a fragment missing
     // from the tail table, and throwing after the VAD exists or the timer is armed would leak
-    // both while `this.pending` stays unset.
-    const verificationTargetSamples = followUp
-      ? 0
-      : this.verificationTargetSamples(speaker, match);
+    // both while the speaker has no registered pending turn.
+    const windowEnds = followUp
+      ? []
+      : verificationWindowEnds({
+          heldSamples: speaker.rollingSamples,
+          keywordStreamSamples: speaker.keywordStreamSamples,
+          match,
+          fragmentTailMs: this.options.fragmentTailMs,
+          verificationDelayMs: this.options.verificationDelayMs,
+          offsetsMs: this.options.verificationWindowOffsetsMs,
+        });
     const attempt = followUp
       ? NOOP_VOICE_ATTEMPT_OBSERVER.begin()
       : (this.options.beginAttempt?.(candidate) ??
@@ -201,40 +224,20 @@ export class VoiceAudioLifecycle {
     const vad = this.options.models.createVad();
     const pcm = speaker.rolling;
     const sampleCount = speaker.rollingSamples;
-    if (followUp) {
-      const candidateBoundary = pcm.at(-1);
-      if (candidateBoundary !== undefined) vad.accept(candidateBoundary);
-    } else {
-      let skip = Math.max(0, sampleCount - VAD_PRIME_SAMPLES);
-      for (const part of pcm) {
-        // Walk from the beginning without copying or changing the retained verifier audio.
-        const offset = Math.min(skip, part.length);
-        skip -= offset;
-        if (offset < part.length) vad.accept(part.subarray(offset));
-      }
-    }
-    const sawSpeech = vad.isSpeechActive();
-    const vadCompleted = false;
+    primeVad(vad, pcm, sampleCount, followUp);
     speaker.rolling = [];
     speaker.rollingSamples = 0;
     const pending: PendingVoiceTurn = {
+      ...initialPendingProgress(windowEnds),
       userId,
       candidate,
       attempt,
       vad,
       pcm,
       sampleCount,
-      dtxSamples: 0,
-      postCandidateSamples: 0,
-      verificationTargetSamples,
-      verificationStartedAtSamples: 0,
-      postVerificationSamples: 0,
-      sawSpeech,
-      vadCompleted,
+      sawSpeech: vad.isSpeechActive(),
       localVerified: followUp,
-      verificationRunning: false,
-      inputEnded: false,
-      // The closure captures its own turn rather than re-reading this.pending, so a stray timer
+      // The closure captures its own turn rather than re-reading the pending map, so a stray timer
       // can never time out an unrelated later turn; finishPending's identity check then makes a
       // stale firing a no-op.
       timer: setTimeout(() => {
@@ -246,13 +249,16 @@ export class VoiceAudioLifecycle {
       },
       followUp,
     };
-    this.pending = pending;
+    this.pendings.set(userId, pending);
+    if (followUp) this.takeFloor(pending);
     const createTicker =
       this.options.createSilenceTicker ?? defaultSilenceTicker;
     pending.stopSilenceTicker = createTicker(() => {
       this.onSilenceTick(pending);
     }, this.options.dtxTickMs ?? VOICE_DTX_TICK_MS);
-    this.speakers.retainOnly(userId);
+    // A late sherpa emission can arrive after the first window already closed; score it now
+    // rather than waiting for audio the window does not use.
+    if (!followUp) this.maybeStartVerification(pending);
   }
 
   /**
@@ -264,20 +270,24 @@ export class VoiceAudioLifecycle {
    * cloud traffic that real speech would not have.
    */
   private onSilenceTick(pending: PendingVoiceTurn): void {
-    if (this.pending !== pending || this.closed) return;
+    if (!this.isCurrent(pending) || this.closed) return;
     const nowMs = this.options.now?.() ?? Date.now();
     const gapMs = this.options.dtxGapMs ?? VOICE_DTX_GAP_MS;
     if (nowMs - pending.lastPacketAtMs < gapMs) return;
     const tickMs = this.options.dtxTickMs ?? VOICE_DTX_TICK_MS;
     this.acceptPending(
+      pending,
       new Float32Array(Math.ceil((tickMs / 1000) * SAMPLE_RATE)),
       true,
     );
   }
 
-  private acceptPending(samples: Float32Array, dtx = false): void {
-    const pending = this.pending;
-    if (pending === null) {
+  private acceptPending(
+    pending: PendingVoiceTurn,
+    samples: Float32Array,
+    dtx = false,
+  ): void {
+    if (!this.isCurrent(pending)) {
       samples.fill(0);
       return;
     }
@@ -297,63 +307,35 @@ export class VoiceAudioLifecycle {
     if (pending.sawSpeech && pending.vad.hasCompletedSpeech()) {
       pending.vadCompleted = true;
     }
-    if (
-      !pending.localVerified &&
-      !pending.verificationRunning &&
-      pending.postCandidateSamples >= pending.verificationTargetSamples
-    ) {
-      this.startVerification(pending);
+    if (!pending.localVerified && !pending.verificationRunning) {
+      this.maybeStartVerification(pending);
     }
     this.maybeFinish(pending, "vad");
   }
 
-  /**
-   * How much more audio to collect before scoring the phrase verifier.
-   *
-   * Anchored to the fragment's own timestamp rather than to sherpa's emission: the decoder can
-   * report a match hundreds of milliseconds after the audio, by a margin that varies more than the
-   * verifier's whole tolerance. Each fragment also ends at a different point in the phrase, so the
-   * remaining tail is per-fragment. A runtime that reports no timestamp falls back to the fixed
-   * delay, which is set to the measured zero-false-accept point.
-   */
-  private verificationTargetSamples(
-    speaker: SpeakerState,
-    match: KeywordDetectionEvidence,
-  ): number {
-    if (match.fragmentEndSeconds === null) {
-      return Math.ceil(
-        ((this.options.verificationDelayMs ?? VOICE_VERIFICATION_DELAY_MS) /
-          1000) *
-          SAMPLE_RATE,
-      );
-    }
-    const tailMs = this.options.fragmentTailMs[match.phrase];
-    if (tailMs === undefined) {
-      // The keyword file and the tail table are one contract; a fragment in one and not the other
-      // is a packaging bug, not a runtime condition to paper over.
-      throw new Error(
-        `No verification tail is defined for fragment ${match.phrase}`,
-      );
-    }
-    const tailSamples = Math.ceil(
-      ((tailMs + VOICE_FRAGMENT_TAIL_MARGIN_MS) / 1000) * SAMPLE_RATE,
-    );
-    const fragmentEndSamples = Math.round(
-      match.fragmentEndSeconds * SAMPLE_RATE,
-    );
-    const alreadyCollected = Math.max(
-      0,
-      speaker.keywordStreamSamples - fragmentEndSamples,
-    );
-    return Math.max(0, tailSamples - alreadyCollected);
+  /** Score the next window once the audio it ends on has arrived. */
+  private maybeStartVerification(pending: PendingVoiceTurn): void {
+    const windowEnd =
+      pending.verificationWindowEnds[pending.nextVerificationWindow];
+    if (windowEnd === undefined || pending.sampleCount < windowEnd) return;
+    this.startVerification(pending, windowEnd);
   }
 
-  private startVerification(pending: PendingVoiceTurn): void {
-    if (this.pending !== pending || pending.verificationRunning) return;
+  private startVerification(
+    pending: PendingVoiceTurn,
+    windowEnd: number,
+  ): void {
+    if (!this.isCurrent(pending) || pending.verificationRunning) return;
     pending.verificationRunning = true;
     pending.verificationStartedAtSamples = pending.postCandidateSamples;
-    const verificationAudio = concatSamples(pending.pcm, pending.sampleCount);
+    const held = concatSamples(pending.pcm, pending.sampleCount);
+    const verificationAudio = held.slice(
+      Math.max(0, windowEnd - VERIFIER_WINDOW_SAMPLES),
+      windowEnd,
+    );
+    held.fill(0);
     const startedAtMs = this.options.now?.() ?? Date.now();
+    pending.firstVerificationStartedAtMs ??= startedAtMs;
     // `verify` handles its own failures, so this settles for every outcome — including a
     // superseded or closed turn, which reports nothing through the evidence callbacks.
     const settled = this.verify(pending, verificationAudio, startedAtMs);
@@ -369,32 +351,43 @@ export class VoiceAudioLifecycle {
     try {
       const result =
         await this.options.models.verifyWakePhrase(verificationAudio);
-      if (this.pending !== pending || this.closed) return;
+      if (!this.isCurrent(pending) || this.closed) return;
+      if (!result.accepted && this.tryNextWindow(pending, result.score)) {
+        return;
+      }
       const completedAtMs = this.options.now?.() ?? Date.now();
+      const decision = {
+        accepted: result.accepted,
+        score: result.accepted
+          ? result.score
+          : (pending.bestRejectedScore ?? result.score),
+        latencyMs: Math.max(
+          0,
+          completedAtMs - (pending.firstVerificationStartedAtMs ?? startedAtMs),
+        ),
+      };
       this.options.onLocalVerification?.({
-        ...result,
-        latencyMs: Math.max(0, completedAtMs - startedAtMs),
+        ...decision,
+        fragment: pending.candidate.phrase,
       });
-      pending.attempt.localVerification({
-        ...result,
-        latencyMs: Math.max(0, completedAtMs - startedAtMs),
-      });
+      pending.attempt.localVerification(decision);
       if (!result.accepted) {
         const pcm16k = concatSamples(pending.pcm, pending.sampleCount);
         this.recordEndpoint(pending, "local-rejected", pcm16k);
         pending.attempt.finish("local-rejected");
         pcm16k.fill(0);
         this.discardPending(pending);
-        this.speakers.clearAll();
+        this.releaseSpeakers(pending);
         return;
       }
       pending.localVerified = true;
+      this.takeFloor(pending);
       pending.postVerificationSamples =
         pending.postCandidateSamples - pending.verificationStartedAtSamples;
       this.options.onWake?.();
       this.maybeFinish(pending, pending.inputEnded ? "input-ended" : "vad");
     } catch (error) {
-      if (this.pending === pending && !this.closed) {
+      if (this.isCurrent(pending) && !this.closed) {
         this.options.onLocalVerificationError?.(error);
         const pcm16k = concatSamples(pending.pcm, pending.sampleCount);
         pending.attempt.recordStage(
@@ -407,18 +400,37 @@ export class VoiceAudioLifecycle {
         pending.attempt.finish("local-verification-error", error);
         pcm16k.fill(0);
         this.discardPending(pending);
-        this.speakers.clearAll();
+        this.releaseSpeakers(pending);
       }
     } finally {
       verificationAudio.fill(0);
     }
   }
 
+  /** Record a rejected window; true when another window is still to be scored. */
+  private tryNextWindow(pending: PendingVoiceTurn, score: number): boolean {
+    pending.bestRejectedScore = Math.max(
+      pending.bestRejectedScore ?? score,
+      score,
+    );
+    pending.nextVerificationWindow += 1;
+    if (
+      pending.nextVerificationWindow >= pending.verificationWindowEnds.length
+    ) {
+      return false;
+    }
+    // Only a rejected, non-final window frees the verifier; a decided turn keeps
+    // `verificationRunning` so post-verification audio stays measured from its start.
+    pending.verificationRunning = false;
+    this.maybeStartVerification(pending);
+    return true;
+  }
+
   private maybeFinish(
     pending: PendingVoiceTurn,
     reason: "vad" | "input-ended",
   ): void {
-    if (this.pending !== pending || !pending.localVerified) return;
+    if (!this.isCurrent(pending) || !pending.localVerified) return;
     const requiredSamples = Math.ceil(
       ((this.options.postVerificationMs ?? DEFAULT_POST_VERIFICATION_MS) /
         1000) *
@@ -450,8 +462,8 @@ export class VoiceAudioLifecycle {
     pending: PendingVoiceTurn,
     reason: "vad" | "timeout" | "input-ended",
   ): void {
-    if (this.pending !== pending) return;
-    this.pending = null;
+    if (!this.isCurrent(pending)) return;
+    this.pendings.delete(pending.userId);
     clearTimeout(pending.timer);
     pending.stopSilenceTicker();
     pending.vad.flush();
@@ -464,7 +476,7 @@ export class VoiceAudioLifecycle {
       pcm16k.fill(0);
       clearParts(pending.pcm);
       this.options.onAbandoned?.(abandoned);
-      this.speakers.clearAll();
+      this.releaseSpeakers(pending);
       return;
     }
     const pcm16k = concatSamples(pending.pcm, pending.sampleCount);
@@ -478,6 +490,7 @@ export class VoiceAudioLifecycle {
       followUp: pending.followUp,
     };
     this.transactionRunning = true;
+    this.floor = null;
     this.speakers.clearAll();
     void this.deliver(turn);
   }
@@ -505,7 +518,8 @@ export class VoiceAudioLifecycle {
   }
 
   private discardPending(pending: PendingVoiceTurn): void {
-    if (this.pending === pending) this.pending = null;
+    if (this.isCurrent(pending)) this.pendings.delete(pending.userId);
+    if (this.floor === pending) this.floor = null;
     clearTimeout(pending.timer);
     pending.stopSilenceTicker();
     pending.vad.close();
@@ -529,13 +543,7 @@ export class VoiceAudioLifecycle {
     reason: string,
     pcm16k: Float32Array,
   ): void {
-    const evidence = {
-      reason,
-      sampleCount: pending.sampleCount,
-      dtxSamples: pending.dtxSamples,
-      sawSpeech: pending.sawSpeech,
-      pcm16k,
-    };
+    const evidence = endpointEvidence(pending, reason, pcm16k);
     pending.attempt.endpoint(evidence);
     this.options.onEndpoint?.(evidence);
   }

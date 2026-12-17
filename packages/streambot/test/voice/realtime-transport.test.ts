@@ -350,7 +350,7 @@ describe("custom Realtime transport", () => {
     expect(() => sender.enqueue(new Uint8Array(1920))).not.toThrow();
   });
 
-  test("accepts only the three leading normalized wake-prefix variants", () => {
+  test("accepts the leading wake-prefix variants and their observed mistranscriptions", () => {
     expect(verifyWakeTranscript("Hey, Streambot! Skip.")?.command).toBe("skip");
     expect(verifyWakeTranscript("HEY STREAM BOT play local")?.command).toBe(
       "play local",
@@ -358,10 +358,21 @@ describe("custom Realtime transport", () => {
     expect(verifyWakeTranscript("hey streamboat volume 50")?.command).toBe(
       "volume 50",
     );
+    // Garbled-name and stray-leading-word shapes the cloud transcriber produces for real wakes.
+    expect(verifyWakeTranscript("Hey streamer, stop.")?.command).toBe("stop");
+    expect(verifyWakeTranscript("A streamer pause the movie")?.command).toBe(
+      "pause the movie",
+    );
+    expect(verifyWakeTranscript("Uh. Hey Streambot, skip")?.command).toBe(
+      "skip",
+    );
+    // Still addressed to someone else, or not the bot's name at all.
     expect(
-      verifyWakeTranscript("please tell hey streambot to stop"),
+      verifyWakeTranscript("could you please tell hey streambot to stop"),
     ).toBeNull();
-    expect(verifyWakeTranscript("hey streamer stop")).toBeNull();
+    expect(verifyWakeTranscript("Is Streambot working now")).toBeNull();
+    expect(verifyWakeTranscript("hey stream another one")).toBeNull();
+    expect(verifyWakeTranscript("hey sasha play something")).toBeNull();
   });
 
   for (const toolCall of REALTIME_TOOL_CASES) {

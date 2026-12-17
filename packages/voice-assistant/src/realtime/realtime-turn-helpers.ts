@@ -13,6 +13,7 @@ import {
   normalizeTranscript,
   verifyWakeTranscript,
   type VerifiedWakeTranscript,
+  type WakeTranscriptTolerance,
 } from "./realtime-transcript.ts";
 import type {
   RealtimeCommandTurnResult,
@@ -35,12 +36,13 @@ export function resolveTurnWake(
   transcript: string,
   wakePrefixes: readonly string[],
   wakeRequired: boolean | undefined,
+  tolerance?: WakeTranscriptTolerance,
 ): VerifiedWakeTranscript | null {
   if (wakeRequired === false) {
     const normalized = normalizeTranscript(transcript);
     return { normalized, command: normalized };
   }
-  return verifyWakeTranscript(transcript, wakePrefixes);
+  return verifyWakeTranscript(transcript, wakePrefixes, tolerance);
 }
 
 export function finishRealtimeResponseTurn(options: {

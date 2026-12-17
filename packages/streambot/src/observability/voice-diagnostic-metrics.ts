@@ -97,7 +97,7 @@ export const voiceInputDropsTotal = new Counter({
 
 export const voiceWakeScore = new Histogram({
   name: "streambot_voice_wake_score",
-  help: "Permissive wake detector score by finite model fragment",
+  help: "Local phrase-verifier score per wake candidate, by the finite keyword fragment that raised it",
   labelNames: ["fragment"] as const,
   buckets: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
   registers: [register],

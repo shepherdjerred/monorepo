@@ -40,8 +40,13 @@ phrase, and tools through `src/voice/` and
 `src/observability/voice-metrics-ports.ts` — keep metric series and trace names
 byte-identical through those ports. The two-second phrase-verifier window is
 end-aligned from token timestamps; do not replace it with a fixed
-post-detection delay. Missing required models, keys, or recognition smoke fails
-startup when voice is enabled. Assets are pinned in the image and never
+post-detection delay. sherpa emits 300-550 ms after the audio it matched, so
+cut each window at its anchored end from held audio, never at the newest
+sample. Wake candidates are per speaker: an unverified candidate must never
+drop or reset another speaker's audio; only a verified wake holds the room.
+Tune wake detection against labeled real captures (`voice:captures:evaluate`),
+not only the synthetic corpus. Missing required models, keys, or recognition
+smoke fails startup when voice is enabled. Assets are pinned in the image and never
 downloaded at runtime.
 
 After a verified wake, the native OpenAI Realtime path may perform at most one

@@ -36,4 +36,53 @@ describe("verifyWakeTranscript", () => {
     expect(verifyWakeTranscript("hey streambot skip", scout)).toBeNull();
     expect(verifyWakeTranscript("hey scout skip", PREFIXES)).toBeNull();
   });
+
+  test("tolerates near-miss names and short leading filler only when asked", () => {
+    const tolerance = {
+      maxLeadingWords: 2,
+      greetingVariants: ["a", "they"],
+      maxNameEditDistance: 3,
+    };
+    expect(verifyWakeTranscript("hey streamer stop", PREFIXES)).toBeNull();
+    expect(
+      verifyWakeTranscript("hey streamer stop", PREFIXES, tolerance)?.command,
+    ).toBe("stop");
+    expect(
+      verifyWakeTranscript(
+        "they stream by play the trailer",
+        PREFIXES,
+        tolerance,
+      )?.command,
+    ).toBe("play the trailer");
+    expect(
+      verifyWakeTranscript("okay hey streambot skip", PREFIXES, tolerance)
+        ?.command,
+    ).toBe("skip");
+    expect(
+      verifyWakeTranscript(
+        "i really like this hey streambot skip",
+        PREFIXES,
+        tolerance,
+      ),
+    ).toBeNull();
+    expect(
+      verifyWakeTranscript("hey stream another one", PREFIXES, tolerance),
+    ).toBeNull();
+    expect(
+      verifyWakeTranscript("hey there what is up", PREFIXES, tolerance),
+    ).toBeNull();
+  });
+
+  test("keeps an exact leading match ahead of the tolerant path", () => {
+    expect(
+      verifyWakeTranscript("hey streambot hey streamer", PREFIXES, {
+        maxLeadingWords: 2,
+        greetingVariants: [],
+        maxNameEditDistance: 3,
+      }),
+    ).toEqual({
+      normalized: "hey streambot hey streamer",
+      command: "hey streamer",
+    });
+  });
 });

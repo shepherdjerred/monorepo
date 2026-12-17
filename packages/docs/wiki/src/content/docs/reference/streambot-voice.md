@@ -184,33 +184,37 @@ series are removed at teardown. Counters and histograms use finite labels only.
 | Reply and state    | `streambot_voice_reply_duration_seconds`, `streambot_voice_reply_bytes_total`, `streambot_voice_reply_packets_total`, `streambot_voice_reply_send_failures_total`, `streambot_voice_duck_state`, `streambot_voice_duck_duration_seconds`, `streambot_voice_turn_age_seconds`                      |
 | Captures and OTLP  | `streambot_voice_capture_queue_depth`, `streambot_voice_capture_queue_bytes`, `streambot_voice_capture_upload_duration_seconds`, `streambot_voice_capture_uploads_total`, `streambot_voice_capture_drops_total`, `streambot_telemetry_exports_total`                                              |
 
+`streambot_voice_wake_score{fragment}` records each candidate's decisive local
+phrase-verifier score, labeled by the keyword fragment that raised it. sherpa
+exposes no keyword confidence of its own.
+
 Five minutes without packets emits one info log. The next packet emits one
 recovery log. There is intentionally no inactivity alert.
 
 ## Fixed limits
 
-| Limit                                    | Value                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------ |
-| Verification window close                | Per-fragment tail plus 150 ms; 1250 ms fallback without timestamps |
-| Audio retained after verifier acceptance | 300 ms                                                             |
-| Packet gap treated as DTX                | 120 ms                                                             |
-| Synthetic silence per DTX tick           | 100 ms                                                             |
-| Cloud verification burst per session     | 2                                                                  |
-| Cloud verifications per rolling minute   | 5                                                                  |
-| Rejected-transcript cooldown             | 3 seconds                                                          |
-| Quota-refusal backoff                    | 1 hour                                                             |
-| Mutating tools per wake                  | 1                                                                  |
-| Same-speaker no-wake follow-up           | 15 seconds; at most 2 follow-up turns                              |
-| Conversation candidate context           | 5 minutes; at most 5 candidates                                    |
-| Queue/playback history retention         | 1 year                                                             |
-| Go Live ducking during reply             | 20% volume                                                         |
-| Manual debug duration                    | 10–300 seconds; default 60                                         |
-| Concurrent manual debug windows          | 1 per process                                                      |
-| Speakers per manual window               | 8; the next speaker finalizes as truncated                         |
-| Manual decoded-audio buffer              | 96 MiB; crossing it finalizes as truncated                         |
-| Capture upload queue                     | 2 workers, 128 MiB retained                                        |
-| S3 attempts                              | 3 per request                                                      |
-| Capture retention                        | 90 days                                                            |
+| Limit                                    | Value                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Verification window ends                 | Fragment timestamp plus per-fragment tail plus 150 ms, then +80 ms and +160 ms; 1250 ms fallback without timestamps |
+| Audio retained after verifier acceptance | 300 ms                                                                                                              |
+| Packet gap treated as DTX                | 120 ms                                                                                                              |
+| Synthetic silence per DTX tick           | 100 ms                                                                                                              |
+| Cloud verification burst per session     | 2                                                                                                                   |
+| Cloud verifications per rolling minute   | 5                                                                                                                   |
+| Rejected-transcript cooldown             | 3 seconds                                                                                                           |
+| Quota-refusal backoff                    | 1 hour                                                                                                              |
+| Mutating tools per wake                  | 1                                                                                                                   |
+| Same-speaker no-wake follow-up           | 15 seconds; at most 2 follow-up turns                                                                               |
+| Conversation candidate context           | 5 minutes; at most 5 candidates                                                                                     |
+| Queue/playback history retention         | 1 year                                                                                                              |
+| Go Live ducking during reply             | 20% volume                                                                                                          |
+| Manual debug duration                    | 10–300 seconds; default 60                                                                                          |
+| Concurrent manual debug windows          | 1 per process                                                                                                       |
+| Speakers per manual window               | 8; the next speaker finalizes as truncated                                                                          |
+| Manual decoded-audio buffer              | 96 MiB; crossing it finalizes as truncated                                                                          |
+| Capture upload queue                     | 2 workers, 128 MiB retained                                                                                         |
+| S3 attempts                              | 3 per request                                                                                                       |
+| Capture retention                        | 90 days                                                                                                             |
 
 ## Model assets
 

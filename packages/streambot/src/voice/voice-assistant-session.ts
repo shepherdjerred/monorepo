@@ -108,14 +108,8 @@ export class VoiceAssistantSession {
       models: options.models,
       preRollMs: options.config.voice.preRollMs,
       maxUtteranceMs: options.config.voice.maxUtteranceMs,
-      onCandidate: (candidate) => {
+      onCandidate: () => {
         voiceWakeCandidatesTotal.inc();
-        if (candidate.score !== null) {
-          voiceWakeScore.observe(
-            { fragment: candidate.phrase },
-            candidate.score,
-          );
-        }
       },
       beginAttempt: (candidate): VoiceAttemptHandle =>
         options.captureManager?.begin({
@@ -131,6 +125,9 @@ export class VoiceAssistantSession {
         voiceLocalVerificationsTotal.inc({
           outcome: evidence.accepted ? "accepted" : "rejected",
         });
+        // sherpa's streaming KWS exposes no confidence, so the phrase verifier's score is the
+        // only per-candidate score the pipeline has; label it with the fragment that fired.
+        voiceWakeScore.observe({ fragment: evidence.fragment }, evidence.score);
         voiceActivationStageLatencySeconds.observe(
           { stage: "local-verifier" },
           evidence.latencyMs / 1000,

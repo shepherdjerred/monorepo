@@ -40,12 +40,12 @@ flowchart LR
   D[Discord normal voice<br/>identified Opus] --> L[Local decode and<br/>per-speaker pre-roll]
   L --> K{Permissive sherpa<br/>phrase or fragment?}
   K -->|no| L
-  K -->|candidate| S[Lock triggering speaker<br/>until the fragment tail elapses]
+  K -->|candidate| S[Hold this speaker's audio<br/>until the fragment tail elapses]
   S --> W{Phrase-specific<br/>local ONNX verifier}
   W -->|reject| L
   W -->|pass| V[Silero VAD from candidate<br/>ends command]
   V --> O[Commit audio to<br/>gpt-transcribe]
-  O --> C{Leading normalized<br/>Hey Streambot?}
+  O --> C{Hey Streambot near<br/>the start of the transcript?}
   C -->|reject| L
   C -->|pass| X[Delete audio item;<br/>classify via gpt-6-luna /v1/decisions]
   X -->|closed intent >= 0.80| P[One typed, permission-checked<br/>playback tool]
@@ -61,6 +61,12 @@ flowchart LR
 ```
 
 Once the transcript gate strips **Hey Streambot** and deletes the raw audio item, `voice-command-router.ts` classifies the normalized command with `gpt-6-luna` on OpenAI's `/v1/decisions` endpoint before requesting Realtime speech. Closed parameterless and fixed-enum controls (`pause`, `resume`, `skip`, `previous`, `restart`, `stop`, `clear`, `shuffle`, `subtitles_off`, loop modes, and numbered channel switches) update playback and the player card immediately, so synthesizing a spoken confirmation only adds latency, audio-token cost, and movie ducking. High-confidence `non_command` classifications close silently instead of babbling over accidental wakes. Requests with open arguments, status questions that need a spoken answer, refusals, and classifications below `0.80` confidence fall through to `gpt-realtime-2.1`. Fast-pathed intents invoke the same `VoiceMutationGate` and permission-checked tool wrapper in [`voice-tools.ts`](https://github.com/shepherdjerred/monorepo/blob/35c991ecd1665794e0f684f40de05b4ee69b78d4/packages/streambot/src/voice/voice-tools.ts) as Realtime tool calls.
+
+Candidates are per speaker. Bare fragments such as **hey** fire hundreds of times a day, so a
+pending candidate holds only its own speaker's audio while every other speaker keeps their own
+keyword stream; a rejection resets only that speaker. Only a verified wake takes the floor: it
+supersedes other speakers' unverified candidates and holds the room until its single assistant
+turn is delivered.
 
 Endpointing cannot be purely packet-driven: Discord clients negotiate DTX and stop sending RTP at
 the end of speech, so while a candidate is pending the lifecycle runs a wall-clock ticker and,
@@ -88,6 +94,10 @@ do with a slash command.
   Voice reuses the same
   [permission predicates](https://github.com/shepherdjerred/monorepo/blob/6b8aa36e58656850415e2a040160ad96937e4a67/packages/streambot/src/discord/permissions.ts)
   as the slash commands rather than defining its own.
+- The transcript gate runs only after the local verifier accepted the audio, so it checks that the
+  utterance is addressed to Streambot rather than re-verifying the acoustics. It accepts the greeting
+  within the first three words and a name within three edits of "streambot", because transcription
+  turns the invented name into "streamer" or "streamboat" on real wakes.
 - One wake permits at most one mutating tool, enforced by `VoiceMutationGate`. Ambiguity produces a
   short retry request and no change. Only the same speaker may answer without another wake phrase,
   for 15 seconds and at most twice.

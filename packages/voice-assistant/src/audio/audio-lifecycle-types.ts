@@ -19,6 +19,8 @@ export type LocalWakeVerificationEvidence = {
   readonly accepted: boolean;
   readonly score: number;
   readonly latencyMs: number;
+  /** The keyword fragment that raised the candidate; one of the finite keyword-file labels. */
+  readonly fragment: string;
 };
 
 export type PendingVoiceTurn = {
@@ -30,7 +32,18 @@ export type PendingVoiceTurn = {
   sampleCount: number;
   dtxSamples: number;
   postCandidateSamples: number;
-  readonly verificationTargetSamples: number;
+  /**
+   * Where each phrase-verifier window ends, as absolute sample offsets into `pcm`, ascending.
+   * Each window is scored on exactly the two seconds before its end — never on audio that
+   * arrived after it — and the first window that passes wakes the turn.
+   */
+  readonly verificationWindowEnds: readonly number[];
+  /** Index into `verificationWindowEnds` of the next window to score. */
+  nextVerificationWindow: number;
+  /** Highest score among rejected windows, reported when every window rejects. */
+  bestRejectedScore: number | null;
+  /** When the first window started scoring, for the decision's total latency. */
+  firstVerificationStartedAtMs: number | null;
   verificationStartedAtSamples: number;
   postVerificationSamples: number;
   sawSpeech: boolean;
@@ -65,6 +78,11 @@ export type VoiceAudioLifecycleOptions = {
   readonly metrics: VoiceLifecycleMetrics;
   readonly observability: VoiceObservability;
   readonly verificationDelayMs?: number;
+  /**
+   * Phrase-verifier window ends, in milliseconds relative to the fragment's anchored phrase end
+   * (fragment timestamp + tail + margin). Defaults to `VOICE_VERIFICATION_WINDOW_OFFSETS_MS`.
+   */
+  readonly verificationWindowOffsetsMs?: readonly number[];
   readonly postVerificationMs?: number;
   readonly onCandidate?: (evidence: WakeCandidateEvidence) => void;
   readonly beginAttempt?: (

@@ -15,14 +15,20 @@ import type {
   RealtimeTurnMetrics,
   VoiceObservability,
 } from "@shepherdjerred/voice-assistant/ports.ts";
-import { realtimeErrorToError } from "./realtime-errors.ts";
+import {
+  OpenAIInputTranscriptionError,
+  realtimeErrorToError,
+} from "./realtime-errors.ts";
 import {
   OutputAudioTranscriptEventSchema,
   TranscriptionCompletedEventSchema,
   TranscriptionFailedEventSchema,
   type CompletedTranscription,
 } from "./realtime-events.ts";
-import { buildRealtimeSessionConfig } from "./realtime-transcript.ts";
+import {
+  buildRealtimeSessionConfig,
+  type WakeTranscriptTolerance,
+} from "./realtime-transcript.ts";
 import {
   createVerifiedCommandItem,
   deleteInputAudioItem,
@@ -82,8 +88,10 @@ export type RealtimeTurnOptions = {
   /** Input transcription model; defaults to "gpt-transcribe". */
   readonly transcriptionModel?: string;
   readonly transactionTimeoutMs: number;
-  /** Normalized leading wake prefixes accepted by the strict transcript gate. */
+  /** Normalized leading wake prefixes accepted by the transcript gate. */
   readonly wakePrefixes: readonly string[];
+  /** Opt-in near-miss tolerance for the transcript gate; strict prefix matching when absent. */
+  readonly wakeTranscriptTolerance?: WakeTranscriptTolerance;
   readonly tools: (context: RealtimeTurnToolContext) => RealtimeTurnTools;
   /**
    * Optional pre-response hook invoked after wake verification and raw-audio item deletion,
@@ -232,11 +240,7 @@ export async function runRealtimeCommandTurn(
         }
         const failed = TranscriptionFailedEventSchema.safeParse(event);
         if (failed.success) {
-          reject(
-            new Error("OpenAI input transcription failed", {
-              cause: failed.data.error,
-            }),
-          );
+          reject(new OpenAIInputTranscriptionError(failed.data.error));
         }
       });
     },
@@ -341,6 +345,7 @@ export async function runRealtimeCommandTurn(
       transcriptionResult.transcript,
       options.wakePrefixes,
       input.wakeRequired,
+      options.wakeTranscriptTolerance,
     );
     if (verified === null) {
       return await finishRejectedWakeTurn({
