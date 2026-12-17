@@ -770,6 +770,7 @@ const EXPECTED_EXTENDED_CONFIGS = [
   ".woodpecker/paper-smoke-nightly.yaml",
   ".woodpecker/verify-coverage-nightly.yaml",
   ".woodpecker/verify-browser-coverage-nightly.yaml",
+  ".woodpecker/scout-design-audit-nightly.yaml",
 ];
 
 describe("signed extended verification routing", () => {
@@ -823,7 +824,7 @@ describe("signed extended verification routing", () => {
     expect(response.status).toBe(400);
     expect(imageFetcher).not.toHaveBeenCalled();
   });
-  test("a request for the tip emits verify-extended and the Paper smoke in the PR pool at draft priority", async () => {
+  test("a request for the tip emits the nightly workflows in the PR pool at draft priority", async () => {
     const { app, base, changedBase, cancelSupersededPr } = enabled();
     const response = await app.request(await request(manual));
     expect(response.status).toBe(200);

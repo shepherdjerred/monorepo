@@ -28,6 +28,7 @@ import {
 import { createLogger } from "#src/logger.ts";
 import configuration from "#src/configuration.ts";
 import { isDevGuildOverrideGuild } from "#src/lib/discord-rest.ts";
+import { designAuditDatabaseNameFromUrl } from "#src/lib/design-audit/storage.ts";
 
 const logger = createLogger("discord-postable-channels");
 
@@ -96,8 +97,7 @@ export async function readGuildChannelPostability(
   // obtain their channel permissions from Discord.
   if (
     isDevGuildOverrideGuild(guildId) &&
-    URL.canParse(configuration.databaseUrl) &&
-    new URL(configuration.databaseUrl).pathname === "/scout_design_audit"
+    designAuditDatabaseNameFromUrl(configuration.databaseUrl) !== undefined
   ) {
     const channels: DiscordGuildChannel[] = [
       {

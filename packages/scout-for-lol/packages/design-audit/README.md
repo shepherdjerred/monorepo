@@ -31,10 +31,11 @@ Local origins use Scout's loopback-only `/api/dev/login` route, so
 `SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS=true` boots the backend with
 `SCOUT_DESIGN_AUDIT_LOCAL_BOOT=true` (scripts/dev/dev-web.ts) and needs no real
 Discord bot token, Riot API key, or 1Password session — the audit never makes
-a live Discord or Riot call. Local audit boots always use the dedicated
-`packages/backend/.design-audit-report-lake` directory, even when
-`REPORT_LAKE_DIR` is set, so seeding the fixture never resets the normal
-developer report lake. Beta runs use a fresh Discord OAuth flow with
+a live Discord or Riot call. Each worktree and backend port gets a dedicated
+database on the local Scout PostgreSQL server and a fixture directory under
+`packages/backend/.design-audit-report-lake/`. The boot and seeder use those
+targets even when `DATABASE_URL` or `REPORT_LAKE_DIR` is set. Choose distinct
+backend and web ports when starting a second host boot. Beta runs use a fresh Discord OAuth flow with
 `SCOUT_DESIGN_AUDIT_DISCORD_EMAIL`, `SCOUT_DESIGN_AUDIT_DISCORD_PASSWORD`, and
 optionally `SCOUT_DESIGN_AUDIT_DISCORD_TOTP`. These values are runtime CI
 secrets and must never be committed.
@@ -49,17 +50,52 @@ bun run test:e2e
 Chromium and WebKit are the supported browser engines; Firefox is deliberately
 omitted.
 `SCOUT_DESIGN_AUDIT_MODE=nightly` selects the scheduled validation boundary but
-does not expand the browser matrix. When local servers are enabled, as they are
-in CI, nightly runs the 934 cases exactly once across 16 sequential shards so
-each Playwright process stays inside the 16 GiB pod limit and the complete run
-fits the cluster's 30-minute pod-readiness budget. It uses the same deterministic
+does not expand the browser matrix. `bun run test:e2e:ci` (`scripts/run-ci.ts`)
+boots the three surfaces and the seeded backend itself and runs the 934 cases
+exactly once across 16 sequential shards, one Playwright worker each, so each
+process stays inside the 16 GiB pod limit. It uses the same deterministic
 fixture and needs no external origins or Discord credentials. An explicitly
-external or Beta audit must
-provide either one base URL or all three surface URLs, plus dedicated read-only
-Discord credentials. `test:e2e:ci` pins one instant for the whole run
-(`SCOUT_DESIGN_AUDIT_NOW`): the seed dates its recent games from it and every
-page's clock is fixed to it, so "2 hours ago" and "6 minutes in" read the same
-however long the audit has been running. Visual snapshots are updated only
-through an explicit local Playwright update command after review; CI never
-updates them. The reviewed command is `bun --no-install --bun playwright test
---update-snapshots` from this package directory.
+external or Beta audit must provide either one base URL or all three surface
+URLs, plus dedicated read-only Discord credentials.
+
+`test:e2e:ci` pins one instant for the whole run (`SCOUT_DESIGN_AUDIT_NOW`).
+The seed dates recent games from it and the app server and browser use it, so
+relative timestamps stay consistent across shards.
+
+## CI
+
+Woodpecker runs the audit in the pinned `ci-playwright` image
+(`packages/woodpecker-config-extension/src/pipeline/lanes/scout-design-audit.ts`):
+
+- `scout-design-audit-nightly` runs `test:e2e:ci` for the whole matrix as a
+  workflow of the nightly extended request on main. A failure fails the request.
+- `scout-design-audit-public`, `-docs` and `-app` run on pull requests that
+  touch a surface or its shared dependencies. The seeded backend and its boot,
+  shared data, the design system, this package (including goldens), and the
+  Playwright image select all three. Each workflow checks its surface's
+  `@golden` routes on Chromium desktop and mobile. The public and docs
+  workflows proxy session requests to the seeded backend. The app workflow
+  also starts the SPA.
+
+`SCOUT_DESIGN_AUDIT_SURFACES`, `SCOUT_DESIGN_AUDIT_GOLDEN_ONLY`,
+`SCOUT_DESIGN_AUDIT_PROJECTS` and `SCOUT_DESIGN_AUDIT_SHARD_COUNT` narrow
+`test:e2e:ci` that way; `SCOUT_DESIGN_AUDIT_SHARDS=FIRST-LAST` runs only some of
+its shards, which is how to split a full run across machines or resume one.
+
+## Regenerate goldens
+
+From a clean repository checkout with Docker running, run:
+
+```bash
+SCOUT_DESIGN_AUDIT_SURFACES=public \
+SCOUT_DESIGN_AUDIT_PROJECTS=chromium-desktop \
+bun run e2e:affected -- --scout-goldens
+```
+
+Omit the selection values to regenerate all Scout goldens. The runner uses
+the repository's pinned `linux/amd64` Playwright image and persistent Bun
+package cache. It boots the same selected surfaces as CI and applies only
+changed screenshot PNGs to the host checkout after success. Review that
+diff before committing. A failed run keeps its scratch checkout for inspection.
+Ordinary audit invocations check existing snapshots. Explicit snapshot updates
+require the pinned Linux image.

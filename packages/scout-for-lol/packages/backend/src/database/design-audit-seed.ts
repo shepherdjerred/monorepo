@@ -1,5 +1,4 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
-import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "#generated/prisma/client/index.js";
 import {
@@ -23,6 +22,7 @@ import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixtu
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
 import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
 import { designAuditSeedNow } from "#src/database/design-audit/seed-now.ts";
+import { designAuditLakeDirectory } from "#src/lib/design-audit/storage.ts";
 import {
   concatTimelines,
   seedDesignAuditStory,
@@ -46,7 +46,6 @@ const DEFAULT_PLAYER_ALIAS = "Scout Classic";
 const DEFAULT_COMPETITION_ID = 1;
 const DEFAULT_PLAYER_ID = 7001;
 const DEFAULT_REPORT_ID = 1;
-const DEFAULT_DESIGN_AUDIT_LAKE_DIR = "./.design-audit-report-lake";
 const DESIGN_AUDIT_EXPLORE_CONVERSATION_ID =
   "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
 const DESIGN_AUDIT_EXPLORE_QUESTION_ID = "2c5f39cb-3fb2-52e3-994f-1127e4ddb538";
@@ -77,22 +76,6 @@ function requiredPositiveInteger(
   return parsed;
 }
 
-function databaseUrl(
-  environment: Readonly<Record<string, string | undefined>>,
-): string {
-  const configured = environment["DATABASE_URL"];
-  if (
-    configured === undefined ||
-    (!configured.startsWith("postgres://") &&
-      !configured.startsWith("postgresql://"))
-  ) {
-    throw new Error(
-      "Design-audit fixtures require DATABASE_URL to be a PostgreSQL URL",
-    );
-  }
-  return configured;
-}
-
 /** Seed only the read models exercised by the local design-audit routes. */
 export async function seedDesignAuditDatabase(
   backendCwd: string,
@@ -104,45 +87,44 @@ export async function seedDesignAuditDatabase(
     );
   }
   const seedNow = designAuditSeedNow(environment);
-  const configuredDatabaseUrl = databaseUrl(environment);
-  if (new URL(configuredDatabaseUrl).pathname !== "/scout_design_audit") {
-    throw new Error(
-      "Design-audit fixtures require a dedicated design-audit database",
-    );
+  const databaseUrl = environment["DATABASE_URL"];
+  if (databaseUrl === undefined) {
+    throw new Error("Design-audit fixtures require DATABASE_URL");
   }
+  const lakeDir = designAuditLakeDirectory(backendCwd, databaseUrl);
   for (const query of [STARTER_QUERY, EXPLORE_ANSWER_QUERY]) {
     compileScoutQl(query);
   }
   const guildId = DiscordGuildIdSchema.parse(
-    Bun.env["SCOUT_DESIGN_AUDIT_GUILD_ID"] ?? DEFAULT_GUILD_ID,
+    environment["SCOUT_DESIGN_AUDIT_GUILD_ID"] ?? DEFAULT_GUILD_ID,
   );
   const discordId = DiscordAccountIdSchema.parse(
-    Bun.env["SCOUT_DESIGN_AUDIT_DISCORD_ID"] ?? DEFAULT_DISCORD_ID,
+    environment["SCOUT_DESIGN_AUDIT_DISCORD_ID"] ?? DEFAULT_DISCORD_ID,
   );
   const channelId = DiscordChannelIdSchema.parse("1337623164146155594");
   const puuid = LeaguePuuidSchema.parse("d".repeat(78));
   const secondaryPuuid = LeaguePuuidSchema.parse("e".repeat(78));
   const region = RegionSchema.parse("AMERICA_NORTH");
   const playerAlias =
-    Bun.env["SCOUT_DESIGN_AUDIT_PLAYER_ALIAS"] ?? DEFAULT_PLAYER_ALIAS;
+    environment["SCOUT_DESIGN_AUDIT_PLAYER_ALIAS"] ?? DEFAULT_PLAYER_ALIAS;
   const playerId = PlayerIdSchema.parse(
     requiredPositiveInteger(
       "SCOUT_DESIGN_AUDIT_PLAYER_ID",
-      Bun.env["SCOUT_DESIGN_AUDIT_PLAYER_ID"],
+      environment["SCOUT_DESIGN_AUDIT_PLAYER_ID"],
       DEFAULT_PLAYER_ID,
     ),
   );
   const competitionId = CompetitionIdSchema.parse(
     requiredPositiveInteger(
       "SCOUT_DESIGN_AUDIT_COMPETITION_ID",
-      Bun.env["SCOUT_DESIGN_AUDIT_COMPETITION_ID"],
+      environment["SCOUT_DESIGN_AUDIT_COMPETITION_ID"],
       DEFAULT_COMPETITION_ID,
     ),
   );
   const reportId = ReportIdSchema.parse(
     requiredPositiveInteger(
       "SCOUT_DESIGN_AUDIT_REPORT_ID",
-      Bun.env["SCOUT_DESIGN_AUDIT_REPORT_ID"],
+      environment["SCOUT_DESIGN_AUDIT_REPORT_ID"],
       DEFAULT_REPORT_ID,
     ),
   );
@@ -154,11 +136,8 @@ export async function seedDesignAuditDatabase(
     DESIGN_AUDIT_EXPLORE_SHARE_TOKEN;
   const now = new Date("2026-01-01T00:00:00.000Z");
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: databaseUrl(environment) }),
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
   });
-  // The audit owns this disposable fixture lake. Never inherit REPORT_LAKE_DIR,
-  // which may point at a developer's normal working lake.
-  const lakeDir = path.resolve(backendCwd, DEFAULT_DESIGN_AUDIT_LAKE_DIR);
 
   try {
     await prisma.user.upsert({

@@ -70,6 +70,24 @@ test("derives an isolated database for a non-default backend port", () => {
   });
 });
 
+test.each([3000, 3001])(
+  "isolates the audit database on backend port %i",
+  (port) => {
+    const parsed = parseDevWebArgs(["--backend-port", port.toString()], {
+      SCOUT_DESIGN_AUDIT_LOCAL_BOOT: "true",
+      DATABASE_URL: "postgres://scout@127.0.0.1:5472/scout_dev_3000",
+    });
+    if (parsed.kind !== "options")
+      throw new Error("Expected resolved dev options");
+    const databaseUrl = new URL(parsed.options.databaseUrl);
+    expect(databaseUrl.host).toBe("127.0.0.1:5472");
+    expect(databaseUrl.pathname).toMatch(
+      /^\/scout_design_audit_[\da-f]{16}_\d+$/u,
+    );
+    expect(databaseUrl.pathname.endsWith(`_${port.toString()}`)).toBe(true);
+  },
+);
+
 test("rejects shared ports and sqlite databases", () => {
   expect(() =>
     parseDevWebArgs(["--backend-port", "3001", "--web-port", "3001"], {}),

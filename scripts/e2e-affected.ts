@@ -12,6 +12,7 @@
  *   bun run e2e:affected -- --base <ref>  # compare against another base instead
  *   bun run e2e:affected -- --all         # every Playwright project
  *   bun run e2e:affected -- --linux       # the same selection inside the pinned ci-playwright image
+ *   bun run e2e:affected -- --scout-goldens # regenerate Scout snapshots in that image
  *
  * This wraps `ci/scripts/selection/run-playwright.ts`, the same selector and
  * runner the main-branch lane executes, with the same environment: the changed
@@ -37,6 +38,9 @@ import {
 import { loadWorkspaces } from "../ci/scripts/selectors/select-image-targets-workspaces.ts";
 
 const RUNNER = "ci/scripts/selection/run-playwright.ts";
+const SCOUT_AUDIT = "packages/scout-for-lol/packages/design-audit";
+const SCOUT_SNAPSHOTS = `${SCOUT_AUDIT}/tests/__screenshots__`;
+const SCOUT_GOLDEN_PATHSPEC = `:(glob)${SCOUT_SNAPSHOTS}/**/*.png`;
 const REPO_ROOT = path.resolve(import.meta.dir, "..");
 const DIGEST_PATTERN = /^sha256:[\da-f]{64}$/u;
 const BUN_CACHE_VOLUME = "e2e-affected-bun-cache";
@@ -49,6 +53,7 @@ export type E2eAffectedOptions = {
   readonly all: boolean;
   /** Run inside the pinned ci-playwright image with Docker. */
   readonly linux: boolean;
+  readonly scoutGoldens: boolean;
 };
 
 export function parseE2eAffectedArgs(
@@ -57,6 +62,7 @@ export function parseE2eAffectedArgs(
   let base: string | undefined;
   let all = false;
   let linux = false;
+  let scoutGoldens = false;
   const args = argv.filter((argument) => argument !== "--");
   for (let index = 0; index < args.length; index++) {
     const argument = args[index] ?? "";
@@ -69,6 +75,11 @@ export function parseE2eAffectedArgs(
         linux = true;
         break;
       }
+      case "--scout-goldens": {
+        scoutGoldens = true;
+        linux = true;
+        break;
+      }
       case "--base": {
         const value = args[++index];
         if (value === undefined || value === "" || value.startsWith("--"))
@@ -78,14 +89,18 @@ export function parseE2eAffectedArgs(
       }
       default: {
         throw new Error(
-          `unknown argument ${argument}; use --base <ref>, --all or --linux`,
+          `unknown argument ${argument}; use --base <ref>, --all, --linux or --scout-goldens`,
         );
       }
     }
   }
   if (all && base !== undefined)
     throw new Error("--all and --base are mutually exclusive");
-  return { base, all, linux };
+  if (scoutGoldens && (all || base !== undefined))
+    throw new Error(
+      "--scout-goldens selects Scout only and cannot use --all or --base",
+    );
+  return { base, all, linux, scoutGoldens };
 }
 
 /**
@@ -151,16 +166,42 @@ export function pinnedPlaywrightImage(digestFileContents: string): string {
 
 const env = (name: string, value: string) => ["-e", `${name}=${value}`];
 
+function scoutGoldenEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+): string[] {
+  return [
+    ...env("TZ", "UTC"),
+    ...env("SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS", "changed"),
+    ...env("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY", "true"),
+    ...env(
+      "SCOUT_DESIGN_AUDIT_PROJECTS",
+      environment["SCOUT_DESIGN_AUDIT_PROJECTS"] ??
+        "chromium-desktop,chromium-laptop,chromium-tablet,chromium-mobile",
+    ),
+    ...[
+      "SCOUT_DESIGN_AUDIT_SURFACES",
+      "SCOUT_DESIGN_AUDIT_NOW",
+      "SCOUT_DESIGN_AUDIT_SHARD_COUNT",
+      "SCOUT_DESIGN_AUDIT_SHARDS",
+    ].flatMap((name) => env(name, environment[name] ?? "")),
+  ];
+}
+
 export function dockerRunArguments(options: {
   readonly image: string;
   readonly cloneDir: string;
   readonly changedBase: string;
   /** The host user, who must own what the container leaves in the clone. */
   readonly hostUser: { readonly uid: number; readonly gid: number };
+  readonly scoutGoldens?: Readonly<Record<string, string | undefined>>;
 }): string[] {
   const { uid, gid } = options.hostUser;
   if (!Number.isInteger(uid) || !Number.isInteger(gid) || uid < 0 || gid < 0)
     throw new Error("the host uid and gid must be non-negative integers");
+  const browserCommand =
+    options.scoutGoldens === undefined
+      ? `bun --no-install ${RUNNER}`
+      : `bun --no-install ${SCOUT_AUDIT}/scripts/prepare-ci.ts && bun --no-install run --cwd ${SCOUT_AUDIT} test:e2e:ci`;
   return [
     "run",
     "--rm",
@@ -180,6 +221,9 @@ export function dockerRunArguments(options: {
     ...env("CI_PLAYWRIGHT_IMAGE", options.image),
     ...env("BUN_INSTALL_LOCK_MODE", "local"),
     ...env("BUN_INSTALL_CACHE_DIR", "/bun-cache"),
+    ...(options.scoutGoldens === undefined
+      ? []
+      : scoutGoldenEnvironment(options.scoutGoldens)),
     // The container runs as root (the image is built for that), so the clone
     // would fill with root-owned files that the host user cannot delete; the
     // script below hands it back to the host user on every exit.
@@ -191,7 +235,7 @@ export function dockerRunArguments(options: {
     "-euo",
     "pipefail",
     "-c",
-    `trap 'chown -R ${uid.toString()}:${gid.toString()} /workspace' EXIT; MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh && bun --no-install ${RUNNER}`,
+    `trap 'chown -R ${uid.toString()}:${gid.toString()} /workspace' EXIT; MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh && ${browserCommand}`,
   ];
 }
 
@@ -316,7 +360,53 @@ async function warnAboutPlatformSnapshots(
   if (warning !== undefined) console.warn(warning);
 }
 
-async function runInLinuxImage(changedBase: string): Promise<number> {
+async function applyScoutGoldenChanges(
+  cloneDir: string,
+  head: string,
+): Promise<void> {
+  const current = await capture(["git", "rev-parse", "HEAD"]);
+  if (current.exitCode !== 0 || current.stdout.trim() !== head)
+    throw new Error(
+      `HEAD moved during the audit. The updated goldens are in ${cloneDir}`,
+    );
+
+  const stage = await capture(["git", "add", "--", SCOUT_SNAPSHOTS], cloneDir);
+  if (stage.exitCode !== 0)
+    throw new Error(
+      `Unable to collect audit goldens in ${cloneDir}: ${stage.stderr.trim()}`,
+    );
+  const patch = await capture(
+    ["git", "diff", "--cached", "--binary", "--", SCOUT_GOLDEN_PATHSPEC],
+    cloneDir,
+  );
+  if (patch.exitCode !== 0)
+    throw new Error(
+      `Unable to read audit goldens in ${cloneDir}: ${patch.stderr.trim()}`,
+    );
+  if (patch.stdout === "") {
+    console.log("Scout audit goldens are current.");
+    return;
+  }
+  const apply = Bun.spawn(["git", "apply", "-"], {
+    cwd: REPO_ROOT,
+    stdin: new Blob([patch.stdout]),
+    stdout: "inherit",
+    stderr: "inherit",
+    windowsHide: true,
+  });
+  if ((await apply.exited) !== 0)
+    throw new Error(
+      `Unable to apply the golden changes. The updated goldens are in ${cloneDir}`,
+    );
+  console.log(
+    "Updated Scout audit goldens. Review the screenshot diff before committing.",
+  );
+}
+
+async function runInLinuxImage(
+  changedBase: string,
+  scoutGoldens?: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
   let dockerFailure: string | null = null;
   try {
     const docker = await capture([
@@ -364,10 +454,13 @@ async function runInLinuxImage(changedBase: string): Promise<number> {
         cloneDir,
         changedBase,
         hostUser: { uid: getuid.call(process), gid: getgid.call(process) },
+        ...(scoutGoldens === undefined ? {} : { scoutGoldens }),
       }),
     ],
     Bun.env,
   );
+  if (container === 0 && scoutGoldens !== undefined)
+    await applyScoutGoldenChanges(cloneDir, head);
   const { status, messages } = await finishLinuxRun(container, cloneDir);
   for (const message of messages) console.error(message);
   return status;
@@ -387,6 +480,7 @@ export async function main(
     const dirty = dirtyTreeError(porcelain);
     if (dirty !== undefined) throw new Error(dirty);
   }
+  if (options.scoutGoldens) return runInLinuxImage("", environment);
   const changedBase = options.all
     ? ""
     : await mergeBase(options.base ?? "origin/main");

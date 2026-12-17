@@ -19,11 +19,13 @@ describe("e2e:affected", () => {
       base: undefined,
       all: false,
       linux: false,
+      scoutGoldens: false,
     });
     expect(parseE2eAffectedArgs(["--"])).toEqual({
       base: undefined,
       all: false,
       linux: false,
+      scoutGoldens: false,
     });
   });
 
@@ -32,6 +34,7 @@ describe("e2e:affected", () => {
       base: "origin/release",
       all: false,
       linux: false,
+      scoutGoldens: false,
     });
     expect(parseE2eAffectedArgs(["--all"])).toMatchObject({ all: true });
     expect(parseE2eAffectedArgs(["--linux", "--all"])).toMatchObject({
@@ -44,6 +47,16 @@ describe("e2e:affected", () => {
     expect(() => parseE2eAffectedArgs(["--base"])).toThrow("git ref");
     expect(() => parseE2eAffectedArgs(["--base", "--all"])).toThrow("git ref");
     expect(() => parseE2eAffectedArgs(["--bogus"])).toThrow("unknown argument");
+  });
+
+  test("runs Scout golden regeneration in Linux without selecting the affected lane", () => {
+    expect(parseE2eAffectedArgs(["--scout-goldens"])).toMatchObject({
+      linux: true,
+      scoutGoldens: true,
+    });
+    expect(() => parseE2eAffectedArgs(["--scout-goldens", "--all"])).toThrow(
+      "selects Scout only",
+    );
   });
 
   test("runs the lane under CI's reporter settings with a local install", () => {
@@ -178,6 +191,28 @@ describe("--linux", () => {
           hostUser,
         }),
       ).toThrow("non-negative integers");
+  });
+
+  test("passes only supported selection controls to the Scout snapshot runner", () => {
+    const project = "chromium-desktop";
+    const args = dockerRunArguments({
+      image: pinnedPlaywrightImage(digest),
+      cloneDir: "/clone",
+      changedBase: "",
+      hostUser: { uid: 1000, gid: 1001 },
+      scoutGoldens: {
+        SCOUT_DESIGN_AUDIT_SURFACES: "public",
+        SCOUT_DESIGN_AUDIT_PROJECTS: project,
+        SCOUT_DESIGN_AUDIT_DISCORD_EMAIL: "local-fixture@example.invalid",
+      },
+    });
+    expect(args).toContain("SCOUT_DESIGN_AUDIT_SURFACES=public");
+    expect(args).toContain(`SCOUT_DESIGN_AUDIT_PROJECTS=${project}`);
+    expect(args).toContain("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true");
+    expect(args).toContain("SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS=changed");
+    expect(args.join(" ")).not.toContain("SCOUT_DESIGN_AUDIT_DISCORD_EMAIL");
+    expect(args.at(-1)).toContain("scripts/prepare-ci.ts");
+    expect(args.at(-1)).toContain("test:e2e:ci");
   });
 
   describe("exit code", () => {

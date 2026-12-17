@@ -62,16 +62,16 @@ execute suites against servers Turbo cannot hash.
 
 ## Browser and Paper smoke lanes
 
-Two Woodpecker lanes are outside the ordinary pull-request graph. They are not
-test tiers (the `ci` and `extended` steps above are Turbo tasks); each is its
-own workflow.
+Woodpecker runs browser and Paper smoke checks in their own workflows.
 
-| Lane                                                   | Pull request                            | Main push | Nightly | Local command                                 |
-| ------------------------------------------------------ | --------------------------------------- | --------- | ------- | --------------------------------------------- |
-| `playwright-e2e` (browser E2E and Vitest browser mode) | Only when `ci/ci-playwright/**` changes | Yes       | No      | `bun run e2e:affected`                        |
-| `paper-smoke-nightly` (Paper smoke)                    | No                                      | No        | Yes     | `bun run --cwd packages/the-storm test:smoke` |
-| `verify-coverage-nightly` (unit coverage)              | No                                      | No        | Yes     | `bun run verify:coverage`                     |
-| `verify-browser-coverage-nightly` (browser coverage)   | No                                      | No        | Yes     | `bun scripts/verify-browser-coverage.ts`      |
+| Lane                                                   | Pull request                            | Main push | Nightly | Local command                                                                                               |
+| ------------------------------------------------------ | --------------------------------------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `playwright-e2e` (browser E2E and Vitest browser mode) | Only when `ci/ci-playwright/**` changes | Yes       | No      | `bun run e2e:affected`                                                                                      |
+| `paper-smoke-nightly` (Paper smoke)                    | No                                      | No        | Yes     | `bun run --cwd packages/the-storm test:smoke`                                                               |
+| `scout-design-audit-nightly` (Scout design audit)      | No                                      | No        | Yes     | `bun run --cwd packages/scout-for-lol/packages/design-audit test:e2e:ci`                                    |
+| `scout-design-audit-<surface>` (golden routes)         | When the PR touches that Scout surface  | No        | No      | `bun run --cwd packages/scout-for-lol/packages/design-audit test:e2e:ci` with `SCOUT_DESIGN_AUDIT_SURFACES` |
+| `verify-coverage-nightly` (unit coverage)              | No                                      | No        | Yes     | `bun run verify:coverage`                                                                                   |
+| `verify-browser-coverage-nightly` (browser coverage)   | No                                      | No        | Yes     | `bun scripts/verify-browser-coverage.ts`                                                                    |
 
 The browser lane's pull-request exception is the `ci-playwright` image
 promotion: every promotion rewrites `ci/ci-playwright/DIGEST` and `STATE.json`,
@@ -110,17 +110,17 @@ Docker daemon and fails otherwise. When to run it is in the
 
 ## Nightly schedule
 
-| Field               | Value                                                                                                                                                                                                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schedule            | `ci-extended-verify-nightly`                                                                                                                                                                                                                                               |
-| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                                                                                                                              |
-| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                                                                                                                          |
-| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                                                                                                                        |
-| Pipeline            | Manual Woodpecker pipeline on the newest verified main: `verify-extended` (with extended coverage), `verify-coverage-nightly` (unit coverage), `verify-browser-coverage-nightly` (browser coverage), and `paper-smoke-nightly`, `pr` pool at the lowest admission priority |
-| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                                                                                                                         |
-| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                                                                                                                              |
+| Field               | Value                                                                                                                                                                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schedule            | `ci-extended-verify-nightly`                                                                                                                                                                                                                                                                             |
+| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                                                                                                                                                            |
+| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                                                                                                                                                        |
+| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                                                                                                                                                      |
+| Pipeline            | Manual Woodpecker pipeline on the newest verified main: `verify-extended` (with extended coverage), `paper-smoke-nightly`, `verify-coverage-nightly` (unit coverage), `verify-browser-coverage-nightly` (browser coverage), and `scout-design-audit-nightly`, `pr` pool at the lowest admission priority |
+| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                                                                                                                                                       |
+| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                                                                                                                                                            |
 
-The pipeline is green only when all four workflows pass. The run is not a main verdict. Coverage collection never runs on pull requests or `main` pushes; `verify-coverage-nightly` and `verify-browser-coverage-nightly` run with read-only Turbo remote cache (`remote:r`) so coverage runs do not overwrite shared cache entries. See the
+The pipeline is green only when all five workflows pass. The run is not a main verdict. Coverage collection never runs on pull requests or `main` pushes; `verify-coverage-nightly` and `verify-browser-coverage-nightly` run with read-only Turbo remote cache (`remote:r`) so coverage runs do not overwrite shared cache entries. See the
 [workflow inventory](/reference/temporal-workflows/) and
 [schedule mechanics](/reference/temporal-schedules/).
 

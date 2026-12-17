@@ -21,6 +21,7 @@ import {
 } from "#src/pipeline/sccache-webdav.ts";
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import { stormE2eSteps } from "#src/pipeline/lanes/storm-e2e.ts";
+import { scoutDesignAuditNightlyStep } from "#src/pipeline/lanes/scout-design-audit.ts";
 import { requestedSourcePipeline } from "#src/pipeline/maintenance.ts";
 import { EXTENDED_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
 import { BROWSER_TIER, TURBO_VERIFY_TIER } from "#src/pipeline/tiers.ts";
@@ -171,7 +172,10 @@ function buildNightlyBaseStep(options: {
  *
  * The Paper smoke is a separate workflow with its own services and
  * concurrency group, so a game-server failure names itself in the receipt
- * (`paper-smoke-nightly=failure`) without waiting on the 90-minute tier.
+ * (`paper-smoke-nightly=failure`) without waiting on the 90-minute tier. The
+ * Scout design audit (`lanes/scout-design-audit.ts`) is the same: a third
+ * workflow in the `ci-playwright` image, because the extended tier's own image
+ * has no browsers.
  */
 export function extendedSteps(
   images: CiImages,
@@ -257,5 +261,8 @@ export function extendedSteps(
   const paper = stormE2eSteps(images).map((smoke) =>
     withSharedToolCaches(withSharedBunCache({ ...smoke, dependsOn: [] })),
   );
-  return [...verify, ...paper, ...coverage, ...browserCoverage];
+  const audit = withSharedToolCaches(
+    withSharedBunCache(scoutDesignAuditNightlyStep(images)),
+  );
+  return [...verify, ...paper, ...coverage, ...browserCoverage, audit];
 }

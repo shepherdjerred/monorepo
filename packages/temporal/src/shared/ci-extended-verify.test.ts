@@ -21,6 +21,7 @@ const receipt = (
     { name: "paper-smoke-nightly", state: "success" },
     { name: "verify-coverage-nightly", state: "success" },
     { name: "verify-browser-coverage-nightly", state: "success" },
+    { name: "scout-design-audit-nightly", state: "success" },
   ],
   ...extra,
 });
@@ -80,25 +81,25 @@ test("a green receipt ran verify-extended to success; a skipped lane is not gree
         workflows: [
           { name: "verify-extended", state: "skipped" },
           { name: "paper-smoke-nightly", state: "success" },
+          { name: "verify-coverage-nightly", state: "success" },
+          { name: "verify-browser-coverage-nightly", state: "success" },
+          { name: "scout-design-audit-nightly", state: "success" },
         ],
       }),
     ),
   ).toBe(false);
   // A pipeline missing any required workflow is never green, even when
   // everything it did run passed.
-  for (const missing of [
+  const required = [
     "verify-extended",
     "paper-smoke-nightly",
     "verify-coverage-nightly",
     "verify-browser-coverage-nightly",
-  ]) {
+    "scout-design-audit-nightly",
+  ];
+  for (const missing of required) {
     const partial = receipt({
-      workflows: [
-        "verify-extended",
-        "paper-smoke-nightly",
-        "verify-coverage-nightly",
-        "verify-browser-coverage-nightly",
-      ]
+      workflows: required
         .filter((name) => name !== missing)
         .map((name) => ({ name, state: "success" })),
     });
@@ -114,6 +115,10 @@ test("a green receipt ran verify-extended to success; a skipped lane is not gree
       receipt({
         workflows: [
           { name: "verify-extended", state: "success" },
+          { name: "paper-smoke-nightly", state: "success" },
+          { name: "verify-coverage-nightly", state: "success" },
+          { name: "verify-browser-coverage-nightly", state: "success" },
+          { name: "scout-design-audit-nightly", state: "success" },
           { name: "other", state: "failure" },
         ],
       }),
@@ -129,6 +134,19 @@ const withPaperSmoke = (smoke: string) =>
       { name: "paper-smoke-nightly", state: smoke },
       { name: "verify-coverage-nightly", state: "success" },
       { name: "verify-browser-coverage-nightly", state: "success" },
+      { name: "scout-design-audit-nightly", state: "success" },
+    ],
+  });
+
+const withDesignAudit = (audit: string) =>
+  receipt({
+    status: audit === "success" ? "success" : "failure",
+    workflows: [
+      { name: "verify-extended", state: "success" },
+      { name: "paper-smoke-nightly", state: "success" },
+      { name: "verify-coverage-nightly", state: "success" },
+      { name: "verify-browser-coverage-nightly", state: "success" },
+      { name: "scout-design-audit-nightly", state: audit },
     ],
   });
 
@@ -139,6 +157,14 @@ test("the nightly Paper smoke is a second workflow that must also pass", () => {
     "paper-smoke-nightly=failure",
   );
   expect(supersededReceipt(withPaperSmoke("success"))).toBe(false);
+});
+
+test("the nightly Scout design audit is a third workflow that must also pass", () => {
+  expect(extendedVerifySucceeded(withDesignAudit("success"))).toBe(true);
+  expect(extendedVerifySucceeded(withDesignAudit("failure"))).toBe(false);
+  expect(extendedVerifyFailureMessage(withDesignAudit("failure"))).toContain(
+    "scout-design-audit-nightly=failure",
+  );
 });
 
 test("the failure message names the pipeline, its URL, the selected source, and the red workflows", () => {
@@ -167,6 +193,6 @@ test("the failure message names the pipeline, its URL, the selected source, and 
       receipt({ commit: "b".repeat(40), status: "success", workflows: [] }),
     ),
   ).toContain(
-    `at ${"b".repeat(12)} (no verify-extended workflow ran, no paper-smoke-nightly workflow ran, no verify-coverage-nightly workflow ran, no verify-browser-coverage-nightly workflow ran)`,
+    `at ${"b".repeat(12)} (no verify-extended workflow ran, no paper-smoke-nightly workflow ran, no verify-coverage-nightly workflow ran, no verify-browser-coverage-nightly workflow ran, no scout-design-audit-nightly workflow ran)`,
   );
 });

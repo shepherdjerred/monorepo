@@ -24,12 +24,12 @@ register submitted stacks with GitHub's native stack feature itself).
    it on pull requests:
    `bun run verify:extended -- --filter='...[origin/main...HEAD]'` (or
    `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue`).
-   PRs skip the Playwright lane (unless they change `ci/ci-playwright/**`): run
-   `bun run e2e:affected` for the browser projects and Vitest browser-mode suites
-   the committed diff touches (commit first; `-- --base <ref>` or `-- --all`;
-   needs `bunx playwright install`), adding `-- --linux` for visual-snapshot
-   projects (sjer.red). The Paper smoke runs only nightly; for a The Storm diff
-   run `bun run --cwd packages/the-storm test:smoke`.
+   PRs skip the Playwright lane (unless `ci/ci-playwright/**` changes): run
+   `bun run e2e:affected` for touched browser suites (commit first; `-- --base
+   <ref>`/`-- --all`; needs `bunx playwright install`; add `-- --linux` for
+   `sjer.red` snapshots). Scout-surface PRs run `scout-design-audit-<surface>`
+   in check mode; the full Scout matrix and Paper smoke run nightly (for The
+   Storm, run `bun run --cwd packages/the-storm test:smoke`).
 4. Capture `Demo` material (`before` from `main` first when a prior state
    exists; see `references/demo-evidence.md`; mechanical chores write
    `None — <reason>`). Link the Hub Experiment URL in `## Why`/`## Demo` when

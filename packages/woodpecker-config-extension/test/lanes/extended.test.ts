@@ -11,6 +11,7 @@ import {
   extendedSteps,
   extendedSupersededStep,
 } from "#src/pipeline/extended.ts";
+import { SCOUT_DESIGN_AUDIT_NIGHTLY_KEY } from "#src/pipeline/lanes/scout-design-audit.ts";
 import { benchmarkRequest } from "#src/pipeline/benchmark.ts";
 import { maintenanceRequest } from "#src/pipeline/maintenance.ts";
 import {
@@ -161,6 +162,7 @@ describe("extended verification step", () => {
       "paper-smoke-nightly",
       COVERAGE_STEP_KEY,
       BROWSER_COVERAGE_STEP_KEY,
+      SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
     ]);
     expect(step.key).toBe(EXTENDED_STEP_KEY);
     expect(step.image).toBe(TEST_IMAGES.base);
@@ -358,6 +360,7 @@ describe("extended verification step", () => {
     expect(selected).not.toContain(COVERAGE_STEP_KEY);
     expect(selected).not.toContain(BROWSER_COVERAGE_STEP_KEY);
     expect(selected).not.toContain("paper-smoke-nightly");
+    expect(selected).not.toContain(SCOUT_DESIGN_AUDIT_NIGHTLY_KEY);
   });
 });
 

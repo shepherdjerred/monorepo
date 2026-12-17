@@ -15,6 +15,7 @@ import {
 } from "#src/page-checks.ts";
 import type { AuditRoute } from "#src/app-routes.ts";
 import { auditRoutes, routeBaseUrl } from "#src/routes.ts";
+import { parseAuditSelection, selectedAuditRoutes } from "#src/selection.ts";
 
 function routeUrl(route: AuditRoute): string {
   return new URL(route.path, routeBaseUrl(route.surface)).toString();
@@ -31,8 +32,11 @@ function isExpectedNavigationFailure(message: string): boolean {
   );
 }
 
+// The complete matrix unless a pull-request lane narrows it by surface.
+const routes = selectedAuditRoutes(auditRoutes(), parseAuditSelection(Bun.env));
+
 for (const theme of themes) {
-  for (const route of auditRoutes()) {
+  for (const route of routes) {
     test(
       `${route.surface}/${route.name} · ${theme.name}`,
       { tag: auditCaseTags(route, theme) },

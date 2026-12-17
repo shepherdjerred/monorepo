@@ -222,7 +222,8 @@ The extended tier runs in two places. The committer runs it locally for the
 workspaces a branch affects before marking the PR ready, and records the
 command and result in the PR body. A nightly Temporal schedule then dispatches
 a manual pipeline on main that emits `verify-extended`, `paper-smoke-nightly`,
-and `verify-coverage-nightly` workflows at the lowest admission priority, so
+`verify-coverage-nightly` and `scout-design-audit-nightly` workflows at the
+lowest admission priority, so
 they wait behind every pull request and main push, and run uncached (see the
 [workflow inventory](/reference/temporal-workflows/)). Coverage collection
 never runs on pull requests or `main` pushes; `verify-coverage-nightly` keeps
@@ -358,15 +359,21 @@ produces test and coverage evidence in one execution; the coverage thresholds
 remain unchanged.
 
 - **Browser E2E** covers the shipped Playwright consumers: `sjer.red`, the docs
-  wiki, the alert dashboard, Delivery, Tracker, Media, and Scout's
-  public/docs/app design audit. The
+  wiki, the alert dashboard, Delivery, Tracker, and Media. The
   [target list](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/selection/playwright-targets.ts)
   is the authority. The browser matrix comes from the pinned `ci-playwright` image, so the
   lane is about published sites and full-app server+DB flows rather than about
   Playwright as a tool. Scout tests its Storybook stories directly through
   Vitest browser mode (`test:browser`) rather than booting a static Storybook
-  preview server. The design audit uses a deterministic local boot and fixture;
-  see [Run the Scout design audit](/how-to/run-scout-design-audit/).
+  preview server.
+- **Scout design audit** (axe, contrast, 24px targets, layout, keyboard focus
+  and the screenshot goldens across the public, docs and app surfaces) is not a
+  target of that lane. It boots its own servers and a seeded backend, so it runs
+  in its own workflows in the same image: a nightly `scout-design-audit-nightly`
+  workflow of the extended request runs all 934 cases, and a pull request that
+  touches a surface runs that surface's golden routes through
+  `scout-design-audit-<surface>`. Neither updates goldens. See
+  [Run the Scout design audit](/how-to/run-scout-design-audit/).
 - **Vitest browser mode** runs in the same lane, so it follows the lane's
   placement: main pushes, not pull requests, with `bun run e2e:affected` before
   a pull request is marked ready. A target in the list with

@@ -3,10 +3,11 @@
 // that run-ci-test.ts adds to every manifest-driven report.
 //
 // The report basenames `playwright.xml`, `vitest-browser.xml`, and
-// `playwright-shard-*.xml` are unique to the browser lanes (no manifest step
-// uses them), so globbing them never double-namespaces an already-prefixed
-// manifest report. The manifest maps each report directory back to its package
-// name for the prefix; an unknown directory fails fast.
+// `playwright-shard-*.xml` (used by the sharded Scout design audit) are unique
+// to the browser lanes (no manifest step uses them), so globbing them never
+// double-namespaces an already-prefixed manifest report. The manifest maps each
+// report directory back to its package name for the prefix; an unknown
+// directory fails fast.
 import path from "node:path";
 import { mkdir } from "node:fs/promises";
 import { Glob } from "bun";
