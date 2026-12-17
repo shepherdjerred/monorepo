@@ -384,6 +384,7 @@ if (
       stdin: new Blob([JSON.stringify(evalPayload)]),
       stdout: "ignore",
       stderr: "inherit",
+      windowsHide: true,
     },
   ).exited.catch(() => null);
 }

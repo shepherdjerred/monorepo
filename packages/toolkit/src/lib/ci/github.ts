@@ -499,7 +499,9 @@ export async function resolvePrNumber(
     return z.coerce.number().int().positive().parse(number);
   const git = lookupExecutable("git", Bun.env["PATH"]);
   const branchResult =
-    git === null ? null : Bun.spawnSync([git, "branch", "--show-current"]);
+    git === null
+      ? null
+      : Bun.spawnSync([git, "branch", "--show-current"], { windowsHide: true });
   const branch =
     branchResult?.exitCode === 0 ? branchResult.stdout.toString().trim() : "";
   const args = ["gh", "pr", "view"];

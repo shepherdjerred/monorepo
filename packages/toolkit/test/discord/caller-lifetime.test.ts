@@ -16,6 +16,7 @@ console.log(server.port);`;
   const child = Bun.spawn([process.execPath, "-e", source], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   try {
     const reader = child.stdout.getReader();

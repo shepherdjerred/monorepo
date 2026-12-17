@@ -57,6 +57,7 @@ export async function docker(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
 
   const state: { timedOut: boolean; reaper?: Promise<void> } = {

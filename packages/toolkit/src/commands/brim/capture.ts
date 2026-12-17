@@ -294,6 +294,7 @@ async function runProxy(context: CaptureCommandContext): Promise<number> {
       stdio: ["ignore", "inherit", "inherit"],
       // Keep Python from writing a world-readable __pycache__ next to the addon.
       env: { ...Bun.env, PYTHONDONTWRITEBYTECODE: "1" },
+      windowsHide: true,
     },
   );
   const forward = (signal: NodeJS.Signals) => () => {

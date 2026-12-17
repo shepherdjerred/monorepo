@@ -171,6 +171,7 @@ export async function execInPodToFile(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   // Drained concurrently with stdout: a pod that fills the stderr pipe while
   // we are still reading the archive would otherwise deadlock.

@@ -135,5 +135,6 @@ const child = Bun.spawn([process.execPath, ...argumentsList], {
   stdin: "inherit",
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 process.exit(await child.exited);

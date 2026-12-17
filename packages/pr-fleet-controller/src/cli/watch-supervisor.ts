@@ -41,6 +41,7 @@ export function spawnWatcher(
               ...Bun.env,
               PR_FLEET_CONTROLLER_CONTROL_SOCKET: options.controlSocket,
             },
+      windowsHide: true,
     });
   } catch (error) {
     process.stderr.write(

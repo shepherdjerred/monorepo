@@ -18,6 +18,7 @@ export const spawnProcess: ProcessSpawner = (argv) => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   return {
     stdout: subprocess.stdout,

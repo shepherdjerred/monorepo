@@ -57,6 +57,7 @@ async function runCmd(
     ...(options.env === undefined ? {} : { env: options.env }),
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const code = await proc.exited;
   if (code !== 0) {

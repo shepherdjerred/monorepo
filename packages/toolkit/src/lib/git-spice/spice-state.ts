@@ -155,6 +155,7 @@ export async function readSpiceBranches(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   await child.stdin.write(`${entries.map((entry) => entry.oid).join("\n")}\n`);
   await child.stdin.end();

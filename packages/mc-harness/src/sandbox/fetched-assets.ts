@@ -73,6 +73,7 @@ export async function ensureAssets(options: {
       OP_SERVICE_ACCOUNT_TOKEN: undefined,
       MC_BRIDGE_TOKEN: undefined,
     },
+    windowsHide: true,
   });
   const [, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

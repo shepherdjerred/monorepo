@@ -22,6 +22,7 @@ const native: Runtime = {
       stdin: new Blob([input]),
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     }).exited,
   write: console.log,
 };

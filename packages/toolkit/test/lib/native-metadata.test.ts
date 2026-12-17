@@ -68,6 +68,7 @@ exit 23
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, code] = await Promise.all([

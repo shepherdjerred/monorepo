@@ -14,7 +14,11 @@ import { resolveAnnotations } from "./annotations.ts";
 import { verifyVideo } from "./video-validation.ts";
 
 async function execute(args: string[]): Promise<string> {
-  const child = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn(args, {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [out, error, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

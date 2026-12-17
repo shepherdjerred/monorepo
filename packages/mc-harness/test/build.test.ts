@@ -211,7 +211,7 @@ describe("compileBuild", () => {
         dir,
         "--json",
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(proc.stdout).text(),

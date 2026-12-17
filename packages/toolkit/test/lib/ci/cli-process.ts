@@ -9,6 +9,7 @@ export async function runCi(
   const child = Bun.spawn([process.execPath, "run", entry, "ci", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [output, error, code] = await Promise.all([
     new Response(child.stdout).text(),

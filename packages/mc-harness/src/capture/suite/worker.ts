@@ -69,6 +69,7 @@ export async function captureWorker(file: string): Promise<void> {
         OP_SERVICE_ACCOUNT_TOKEN: undefined,
         MC_BRIDGE_TOKEN: undefined,
       },
+      windowsHide: true,
     },
   );
   const control = new CaptureTransport("suite", "Own documentation daemon");

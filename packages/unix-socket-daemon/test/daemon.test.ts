@@ -131,7 +131,7 @@ describe("process identity", () => {
   });
 
   test("a dead PID is not the daemon", async () => {
-    const child = Bun.spawn(["true"]);
+    const child = Bun.spawn(["true"], { windowsHide: true });
     await child.exited;
     expect(await isDaemonPid(child.pid, { marker: "true" })).toBe(false);
   });
@@ -140,7 +140,7 @@ describe("process identity", () => {
 describe("stopDaemonPid", () => {
   test("never signals a live process that is not the daemon", async () => {
     // A stale state file whose PID now belongs to an unrelated process.
-    const sleeper = Bun.spawn(["sleep", "30"]);
+    const sleeper = Bun.spawn(["sleep", "30"], { windowsHide: true });
     try {
       expect(
         await stopDaemonPid(sleeper.pid, {
@@ -159,7 +159,7 @@ describe("stopDaemonPid", () => {
   });
 
   test("terminates the daemon when it ignores shutdown", async () => {
-    const daemon = Bun.spawn(["sleep", "30"]);
+    const daemon = Bun.spawn(["sleep", "30"], { windowsHide: true });
     try {
       // Linux can expose the PID before the child's command line is ready.
       await expect.poll(() => daemonRunning(daemon.pid, "sleep 30")).toBe(true);
@@ -180,7 +180,7 @@ describe("stopDaemonPid", () => {
     expect(await stopDaemonPid(null, { marker: "x", waitMs: 0 })).toBe(
       "not-running",
     );
-    const done = Bun.spawn(["true"]);
+    const done = Bun.spawn(["true"], { windowsHide: true });
     await done.exited;
     expect(await stopDaemonPid(done.pid, { marker: "true", waitMs: 0 })).toBe(
       "not-running",
@@ -329,7 +329,9 @@ describe("serveUnixDaemon", () => {
     dir = await mkdtemp(path.join(tmpdir(), "usd-"));
     const socketPath = path.join(dir, "d.sock");
     const statePath = path.join(dir, "state.json");
-    const liveMatchingDaemon = Bun.spawn(["sleep", "30"]);
+    const liveMatchingDaemon = Bun.spawn(["sleep", "30"], {
+      windowsHide: true,
+    });
     try {
       await expect
         .poll(() => daemonRunning(liveMatchingDaemon.pid, "sleep 30"))
@@ -432,7 +434,7 @@ describe("withDaemonStartLock concurrency", () => {
           const child = spawn(
             process.execPath,
             ["run", entryScript, socketPath, statePath, spawnsLog, "120"],
-            { detached: true, stdio: "ignore" },
+            { detached: true, stdio: "ignore", windowsHide: true },
           );
           trackPid(child.pid);
 
@@ -491,7 +493,7 @@ describe("withDaemonStartLock concurrency", () => {
     const dir = await createTempDir("usd-stale-lock-");
     const lockPath = path.join(dir, "daemon.sock.lock");
 
-    const exited = Bun.spawn(["true"]);
+    const exited = Bun.spawn(["true"], { windowsHide: true });
     await exited.exited;
     await mkdir(lockPath, { recursive: true, mode: 0o700 });
     await writeFile(
@@ -578,7 +580,7 @@ describe("daemon crash and timeout recovery", () => {
     const crashed = spawn(
       process.execPath,
       ["run", entryScript, socketPath, statePath, spawnsLog, "0"],
-      { detached: true, stdio: "ignore" },
+      { detached: true, stdio: "ignore", windowsHide: true },
     );
     const crashedPid = crashed.pid;
     expect(crashedPid).toBeDefined();
@@ -608,7 +610,7 @@ describe("daemon crash and timeout recovery", () => {
         const replacement = spawn(
           process.execPath,
           ["run", entryScript, socketPath, statePath, spawnsLog, "0"],
-          { detached: true, stdio: "ignore" },
+          { detached: true, stdio: "ignore", windowsHide: true },
         );
         trackPid(replacement.pid);
         replacement.unref();
@@ -643,6 +645,7 @@ describe("daemon crash and timeout recovery", () => {
         const child = spawn(process.execPath, ["run", wedgedScript], {
           detached: true,
           stdio: "ignore",
+          windowsHide: true,
         });
         spawnedPid = child.pid;
         trackPid(spawnedPid);

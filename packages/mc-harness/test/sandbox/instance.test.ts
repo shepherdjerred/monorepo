@@ -16,6 +16,7 @@ function runGit(cwd: string, args: string[]): void {
     cwd,
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     throw new Error(

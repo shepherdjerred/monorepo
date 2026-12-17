@@ -224,6 +224,7 @@ async function delegateToScaffolder(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return child.exited;
 }

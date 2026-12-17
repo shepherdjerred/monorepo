@@ -274,6 +274,7 @@ async function prepareNavigation(
       {
         stdout: Bun.file(path.join(directory, `${action}.log`)),
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const stderr = await new Response(child.stderr).text();

@@ -37,6 +37,7 @@ test("publishes only session metrics for the managed Herdr launch", async () => 
       ),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     expect(await Bun.file(file).json()).toEqual({
@@ -77,6 +78,7 @@ test("publishes only session metrics for the managed Herdr launch", async () => 
       ),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     expect(kimi.exitCode, kimi.stderr.toString()).toBe(0);
     expect(kimi.stdout.toString()).toBe("");
@@ -152,6 +154,7 @@ test.each([
       stdin: new TextEncoder().encode(JSON.stringify(payload)),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     expect(result.stdout.toString()).toBe(`${output}\n`);

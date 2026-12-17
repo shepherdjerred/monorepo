@@ -12,6 +12,7 @@ async function run(command: [string, ...string[]], cwd: string): Promise<void> {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0) {

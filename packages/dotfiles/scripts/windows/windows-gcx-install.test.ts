@@ -54,7 +54,7 @@ test.skipIf(process.platform !== "win32")(
       );
       const compile = Bun.spawnSync(
         [cscPath, "/nologo", `/out:${stubExe}`, stubCs],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       expect(compile.exitCode, new TextDecoder().decode(compile.stderr)).toBe(
         0,
@@ -71,7 +71,7 @@ test.skipIf(process.platform !== "win32")(
           "-Command",
           `Compress-Archive -LiteralPath '${stubExe.replaceAll("'", "''")}' -DestinationPath '${zipPath.replaceAll("'", "''")}' -Force`,
         ],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       expect(
         compress.exitCode,
@@ -115,6 +115,7 @@ test.skipIf(process.platform !== "win32")(
           stdin: new TextEncoder().encode(template),
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(
@@ -147,7 +148,7 @@ test.skipIf(process.platform !== "win32")(
             "-File",
             scriptPath,
           ],
-          { stdout: "pipe", stderr: "pipe" },
+          { stdout: "pipe", stderr: "pipe", windowsHide: true },
         );
         const [stdout, stderr, exitCode] = await Promise.all([
           new Response(proc.stdout).text(),
@@ -174,6 +175,7 @@ test.skipIf(process.platform !== "win32")(
       const versionRun = Bun.spawnSync([installedExe, "--version"], {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       expect(versionRun.exitCode).toBe(0);
       expect(new TextDecoder().decode(versionRun.stdout)).toContain("1.11.0");

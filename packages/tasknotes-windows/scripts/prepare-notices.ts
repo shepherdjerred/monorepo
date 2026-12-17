@@ -9,6 +9,7 @@ async function run(command: string[]): Promise<void> {
     cwd: repositoryRoot,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0)
     throw new Error("Facet notice generation failed.");

@@ -3,7 +3,11 @@ import { z } from "zod";
 import contract from "./contract.json";
 
 export async function run(argv: string[]) {
-  const child = Bun.spawn(argv, { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn(argv, {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const timer = setTimeout(() => {
     child.kill("SIGKILL");
   }, 60_000);

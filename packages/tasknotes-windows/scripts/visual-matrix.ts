@@ -25,6 +25,7 @@ const revisionProcess = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
   cwd: packageRoot,
   stdout: "pipe",
   stderr: "inherit",
+  windowsHide: true,
 });
 if (revisionProcess.exitCode !== 0) {
   throw new Error(

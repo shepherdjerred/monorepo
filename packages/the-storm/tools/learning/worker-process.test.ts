@@ -40,6 +40,7 @@ it("the watchdog terminates the private parent and its live descendant", async (
       detached: true,
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const reader = child.stdout.getReader();
@@ -77,6 +78,7 @@ it("manual cancellation stops an owned process and removes signal listeners", as
       detached: true,
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     },
   );
   const budget = new WorkerBudget(child, 60_000);

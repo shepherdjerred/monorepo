@@ -36,6 +36,7 @@ async function run(argv: string[], log: string) {
     cwd: root,
     stdout: Bun.file(log),
     stderr: Bun.file(`${log}.stderr`),
+    windowsHide: true,
   });
   if ((await child.exited) !== 0) throw new Error(`Command failed: ${log}`);
 }

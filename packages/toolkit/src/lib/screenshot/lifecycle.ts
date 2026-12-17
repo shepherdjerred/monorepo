@@ -46,7 +46,7 @@ export async function terminateProcessGroup(
     try {
       const killer = Bun.spawn(
         ["taskkill", "/T", "/F", "/PID", String(proc.pid)],
-        { stdout: "ignore", stderr: "ignore" },
+        { stdout: "ignore", stderr: "ignore", windowsHide: true },
       );
       await killer.exited;
     } catch {

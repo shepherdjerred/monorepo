@@ -591,6 +591,7 @@ function gitInit(dir: string): void {
   const result = Bun.spawnSync(["git", "init", "-q", dir], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   expect(result.exitCode, result.stderr.toString()).toBe(0);
 }

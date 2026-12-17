@@ -81,7 +81,7 @@ export function createPackageVerifier(
   async function verifyPackagedLicense(archivePath: string): Promise<void> {
     const result = Bun.spawnSync(
       ["tar.exe", "-xOf", archivePath, "Licenses/GPL-3.0.txt"],
-      { stdout: "pipe", stderr: "inherit" },
+      { stdout: "pipe", stderr: "inherit", windowsHide: true },
     );
     const expected = await Bun.file(
       path.resolve(packageRoot, "..", "..", "LICENSE"),
@@ -101,7 +101,7 @@ export function createPackageVerifier(
     ] as const) {
       const packaged = Bun.spawnSync(
         ["tar.exe", "-xOf", archivePath, `Licenses/${bundled}`],
-        { stdout: "pipe", stderr: "inherit" },
+        { stdout: "pipe", stderr: "inherit", windowsHide: true },
       );
       const generated = await Bun.file(
         path.join(packageRoot, "generated/notices", source),

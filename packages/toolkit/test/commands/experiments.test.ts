@@ -78,6 +78,7 @@ async function run(
       stdin: input === undefined ? "ignore" : new Blob([input]),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [code, stdout, stderr] = await Promise.all([

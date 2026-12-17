@@ -173,6 +173,7 @@ test.skipIf(process.platform !== "win32")(
             stdin: new TextEncoder().encode(rawTemplate),
             stdout: "pipe",
             stderr: "pipe",
+            windowsHide: true,
           },
         );
         expect(
@@ -192,7 +193,7 @@ test.skipIf(process.platform !== "win32")(
             "-File",
             scriptPath,
           ],
-          { stdout: "pipe", stderr: "pipe" },
+          { stdout: "pipe", stderr: "pipe", windowsHide: true },
         );
         expect(exec.exitCode, new TextDecoder().decode(exec.stderr)).toBe(0);
       };

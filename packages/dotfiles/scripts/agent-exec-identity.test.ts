@@ -161,6 +161,7 @@ async function createHarness(cliName: string, options: HarnessOptions = {}) {
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       if (result.exitCode !== 0) {
@@ -279,6 +280,7 @@ describe.skipIf(process.platform === "win32")(
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         });
         expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(
           0,

@@ -378,7 +378,7 @@ export async function stageAndLaunchPrism(options: {
       "--console=plain",
       "--no-daemon",
     ],
-    { cwd: options.repoRoot, env, stdout: log, stderr: log },
+    { cwd: options.repoRoot, env, stdout: log, stderr: log, windowsHide: true },
   );
   if ((await stage.exited) !== 0)
     throw new Error(
@@ -394,6 +394,7 @@ export async function stageAndLaunchPrism(options: {
     Bun.spawnSync(["pgrep", "-x", "prismlauncher"], {
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     }).exitCode === 0;
   const logInfo =
     running && (await exists(prismLog)) ? await stat(prismLog) : undefined;
@@ -403,6 +404,7 @@ export async function stageAndLaunchPrism(options: {
     {
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     },
   );
   const watchAbort = new AbortController();
@@ -453,6 +455,7 @@ export async function stageAndLaunchPrism(options: {
         env,
         stdout: "ignore",
         stderr: "ignore",
+        windowsHide: true,
       },
     );
     return {

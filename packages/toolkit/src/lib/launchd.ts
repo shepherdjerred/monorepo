@@ -163,6 +163,7 @@ async function launchctl(args: string[]): Promise<string> {
   const processHandle = Bun.spawn(["launchctl", ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(processHandle.stdout).text(),
@@ -192,7 +193,7 @@ export function assertDarwin(action: string): void {
 export async function launchAgentLoaded(label: string): Promise<boolean> {
   const processHandle = Bun.spawn(
     ["launchctl", "print", `${guiDomain()}/${label}`],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   return (await processHandle.exited) === 0;
 }

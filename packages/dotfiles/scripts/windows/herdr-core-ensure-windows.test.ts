@@ -85,6 +85,7 @@ ${driverBody}
     {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
 

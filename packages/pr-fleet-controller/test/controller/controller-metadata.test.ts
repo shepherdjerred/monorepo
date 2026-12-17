@@ -36,6 +36,7 @@ async function git(directory: string, args: readonly string[]): Promise<void> {
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stderr] = await Promise.all([
     subprocess.exited,

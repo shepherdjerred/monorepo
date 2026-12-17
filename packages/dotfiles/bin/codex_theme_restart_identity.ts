@@ -20,6 +20,7 @@ async function processStart(pid: number): Promise<string | undefined> {
     stdout: "pipe",
     stderr: "ignore",
     timeout: 1500,
+    windowsHide: true,
   });
   const [text, code] = await Promise.all([child.stdout.text(), child.exited]);
   return code === 0 && text.trim() !== "" ? text.trim() : undefined;
@@ -116,6 +117,7 @@ async function recordHook(): Promise<void> {
       stdout: "pipe",
       stderr: "ignore",
       timeout: 1500,
+      windowsHide: true,
     },
   );
   const [output, code] = await Promise.all([child.stdout.text(), child.exited]);

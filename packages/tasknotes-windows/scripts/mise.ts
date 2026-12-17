@@ -28,6 +28,7 @@ function defaultSpawnProbe(
     ...(cwd === undefined ? {} : { cwd }),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: result.exitCode,

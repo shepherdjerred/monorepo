@@ -35,7 +35,11 @@ sha256sum() { shasum -a 256 "$@"; }
 ${input}
 `,
     ],
-    { encoding: "utf8", env: { ...Bun.env, TEST_ARCH: architecture } },
+    {
+      encoding: "utf8",
+      env: { ...Bun.env, TEST_ARCH: architecture },
+      windowsHide: true,
+    },
   );
   expect(result.status, result.stderr).toBe(0);
   return result.stdout;
@@ -86,6 +90,7 @@ describe.skipIf(process.platform === "win32")("bootstrap downloads", () => {
       const result = spawnSync("bash", ["-c", script], {
         encoding: "utf8",
         env: { ...Bun.env, HOME: home },
+        windowsHide: true,
       });
       expect(result.status).not.toBe(0);
       expect(result.stderr).not.toContain("command not found");

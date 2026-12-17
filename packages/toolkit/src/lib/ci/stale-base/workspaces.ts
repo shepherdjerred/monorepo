@@ -293,6 +293,7 @@ export async function resolveMonorepoRoot(
       cwd,
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     if (gitTop.exitCode === 0) {
       const candidate = gitTop.stdout.toString().replace(/\r?\n$/u, "");

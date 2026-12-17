@@ -203,6 +203,7 @@ function spawnWorker(options: WorkerOptions) {
       stdin: "pipe",
       stdout: "pipe",
       stderr: Bun.file(path.join(output, "worker.log")),
+      windowsHide: true,
     },
   );
 }

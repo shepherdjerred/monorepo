@@ -137,6 +137,7 @@ async function run(state: Campaign) {
         },
         stdout: "pipe",
         stderr: "inherit",
+        windowsHide: true,
       });
       const [output, code] = await Promise.all([
         new Response(child.stdout).text(),

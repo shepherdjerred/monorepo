@@ -95,6 +95,7 @@ test.skipIf(process.platform !== "win32")(
         stdin: new TextEncoder().encode(template),
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);

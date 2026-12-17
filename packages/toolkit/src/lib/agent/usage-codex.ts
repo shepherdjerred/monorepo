@@ -72,6 +72,7 @@ async function readRestartBinding(
       stdout: "pipe",
       stderr: "ignore",
       timeout: 1000,
+      windowsHide: true,
     },
   );
   const [start, exit] = await Promise.all([child.stdout.text(), child.exited]);

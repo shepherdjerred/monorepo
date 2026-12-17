@@ -19,6 +19,7 @@ export async function simulationGradle(tasks: string[], log?: string) {
     {
       stdout: log === undefined ? "inherit" : Bun.file(log),
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await process.exited) !== 0)

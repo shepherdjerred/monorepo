@@ -58,6 +58,7 @@ function gitOut(cwd: string, args: readonly string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exit: proc.exitCode,
@@ -369,6 +370,7 @@ async function handleRebaseContinue(cwd: string): Promise<number> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (cont.exitCode !== 0) return cont.exitCode;
 

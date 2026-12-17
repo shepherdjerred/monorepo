@@ -107,6 +107,7 @@ export const defaultCommandRunner: CommandRunner = async (
           : new TextEncoder().encode(options.stdin),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

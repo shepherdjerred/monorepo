@@ -142,6 +142,7 @@ export async function withPostgresAdvisoryLock<T>(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stderrPromise = new Response(child.stderr).text();
 

@@ -45,6 +45,7 @@ export async function defaultCredentialRun(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exit] = await Promise.all([
     new Response(child.stdout).text(),

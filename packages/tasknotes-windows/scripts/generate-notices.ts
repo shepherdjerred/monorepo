@@ -19,6 +19,7 @@ for (const command of [
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0)
     throw new Error(

@@ -4,6 +4,7 @@ export function findSessionPids(bootstrapPath: string): number[] {
   const result = Bun.spawnSync(["pgrep", "-f", bootstrapPath], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (result.exitCode > 1) {
     throw new Error("Could not inspect controlled client session processes");
@@ -18,6 +19,7 @@ export function findSessionPids(bootstrapPath: string): number[] {
     const info = Bun.spawnSync(["ps", "-p", String(pid), "-o", "command="], {
       stdout: "pipe",
       stderr: "ignore",
+      windowsHide: true,
     });
     return info.exitCode === 0 && info.stdout.toString().includes(marker);
   });

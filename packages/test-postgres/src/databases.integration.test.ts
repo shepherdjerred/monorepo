@@ -129,6 +129,7 @@ describe("shared PostgreSQL template & empty database harness", () => {
       {
         stdout: "ignore",
         stderr: "ignore",
+        windowsHide: true,
       },
     );
     const processStart = hostProcessProbe.startTime(sleeper.pid);
@@ -247,6 +248,7 @@ describe("explicit drop ownership guard", () => {
       {
         stdout: "ignore",
         stderr: "ignore",
+        windowsHide: true,
       },
     );
     const sleeperStart = hostProcessProbe.startTime(sleeper.pid);

@@ -250,7 +250,7 @@ describe("prepared-notice production input verification", () => {
           "-target:VerifyPreparedFacetNotices",
           "-nologo",
         ],
-        { stdout: "pipe", stderr: "pipe" },
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
       const [stdout, stderr, exit] = await Promise.all([
         new Response(command.stdout).text(),

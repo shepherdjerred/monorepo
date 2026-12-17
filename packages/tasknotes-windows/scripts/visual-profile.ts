@@ -42,7 +42,7 @@ const profileProcess = Bun.spawnSync(
     "-Command",
     profileScript,
   ],
-  { cwd: packageRoot, stdout: "pipe", stderr: "inherit" },
+  { cwd: packageRoot, stdout: "pipe", stderr: "inherit", windowsHide: true },
 );
 if (profileProcess.exitCode !== 0) {
   throw new Error(
@@ -71,6 +71,7 @@ const e2e = Bun.spawn(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 const exitCode = await e2e.exited;
@@ -82,6 +83,7 @@ const revisionProcess = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
   cwd: packageRoot,
   stdout: "pipe",
   stderr: "inherit",
+  windowsHide: true,
 });
 if (revisionProcess.exitCode !== 0) {
   throw new Error("Unable to resolve the current commit for visual evidence.");

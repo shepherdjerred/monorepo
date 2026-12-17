@@ -289,6 +289,7 @@ async function seedRepoWithMissingAndMergedPrs(root: string): Promise<{
     cwd: repo,
     env: Bun.env,
     stdin: new TextEncoder().encode(`${refLines.join("\n")}\n`),
+    windowsHide: true,
   });
   expect(updateRes.exitCode).toBe(0);
   await seedSpiceDataRef(repo, { trunk: "main", remote: "origin" }, branches, {

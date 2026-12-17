@@ -431,6 +431,7 @@ test("inherited WIP keeps untracked contents out of evidence and bounds diffs", 
       cwd: directory,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [exitCode, stderr] = await Promise.all([
       process.exited,
@@ -503,6 +504,7 @@ test("restack lifecycle cleans startup failures and revalidates publication", as
       cwd: directory,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [exitCode, stdout, stderr] = await Promise.all([
       process.exited,

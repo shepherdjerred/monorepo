@@ -28,7 +28,7 @@ export async function openNativeObserver(options: {
       "assemble",
       "--console=plain",
     ],
-    { stdout: "inherit", stderr: "inherit" },
+    { stdout: "inherit", stderr: "inherit", windowsHide: true },
   );
   if ((await child.exited) !== 0)
     throw new Error("Native observer build failed");

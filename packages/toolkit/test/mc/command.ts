@@ -11,6 +11,7 @@ export async function runMcCommand(args: string[]) {
       HOME: "/nonexistent-toolkit-mc-test",
       TOOLKIT_MC_NO_AUTOSTART: "1",
     },
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

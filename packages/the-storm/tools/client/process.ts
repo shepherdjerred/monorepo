@@ -38,7 +38,12 @@ export async function startClient(options: {
       "--console=plain",
       "--no-daemon",
     ],
-    { stdout: log, stderr: log, detached: process.platform !== "win32" },
+    {
+      stdout: log,
+      stderr: log,
+      detached: process.platform !== "win32",
+      windowsHide: true,
+    },
   );
   const stop = async () => {
     if (child.exitCode !== null) return;

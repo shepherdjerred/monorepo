@@ -40,6 +40,7 @@ const build = Bun.spawn(
     cwd: root,
     stdout: Bun.file(path.join(output, "build.log")),
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 if ((await build.exited) !== 0)

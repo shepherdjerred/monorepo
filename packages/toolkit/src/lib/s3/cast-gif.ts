@@ -63,6 +63,7 @@ export async function renderCastGifWithAgg(
     stdin: "ignore",
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [exitCode, stderr] = await Promise.all([
     child.exited,

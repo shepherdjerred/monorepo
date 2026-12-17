@@ -467,6 +467,7 @@ export async function spawnPassthroughInvocation(
       options.stdoutToStderr === true ? 2 : "inherit",
       "inherit",
     ],
+    windowsHide: true,
   });
   return child.exited;
 }

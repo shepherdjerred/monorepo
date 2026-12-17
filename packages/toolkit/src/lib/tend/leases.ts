@@ -326,6 +326,7 @@ export async function wrapWithLease(options: {
     const child = Bun.spawn([...options.command], {
       stdio: ["inherit", "inherit", "inherit"],
       env: Bun.env,
+      windowsHide: true,
     });
     return await child.exited;
   } finally {

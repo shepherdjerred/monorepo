@@ -24,6 +24,7 @@ async function run(
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const result = await child.exited;
   if (result !== 0)
@@ -38,6 +39,7 @@ function powershell(script: string, environment: Record<string, string> = {}) {
       env: { ...Bun.env, ...environment },
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if (result.exitCode !== 0)

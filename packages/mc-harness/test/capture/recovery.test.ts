@@ -202,6 +202,7 @@ describe("capture recovery", () => {
           },
           stdout: "pipe",
           stderr: "pipe",
+          windowsHide: true,
         },
       );
       const [code, out] = await Promise.all([

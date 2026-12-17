@@ -140,6 +140,7 @@ async function runGitSpiceSubprocess(options: {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const abort = () => {
     child.kill();

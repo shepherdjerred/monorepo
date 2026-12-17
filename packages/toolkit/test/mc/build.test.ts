@@ -20,6 +20,7 @@ describe("toolkit mc build", () => {
         stdout: "pipe",
         stderr: "pipe",
         env: { ...Bun.env, HOME: "/nonexistent-toolkit-mc-test" },
+        windowsHide: true,
       },
     );
     const [stdout, exitCode] = await Promise.all([

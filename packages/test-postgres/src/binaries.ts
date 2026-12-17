@@ -38,6 +38,7 @@ export function runCommandSync(
     env: sanitizedEnv(options?.env),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: result.exitCode,
@@ -58,11 +59,12 @@ export async function runCommandAsync(
     env: sanitizedEnv(options?.env),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
-    child.exited,
   ]);
   return { exitCode, stdout, stderr };
 }

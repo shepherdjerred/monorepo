@@ -305,6 +305,7 @@ describe("UTC cluster timezone initialization and override", () => {
         },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     if (child.exitCode !== 0) {

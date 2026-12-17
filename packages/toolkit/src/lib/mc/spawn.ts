@@ -123,6 +123,7 @@ export function ensureMcDaemon(
           OP_SERVICE_ACCOUNT_TOKEN: undefined,
           TOOLKIT_MC_TTL_SECONDS: String(ttlSeconds),
         },
+        windowsHide: true,
       });
 
       let stderr = "";

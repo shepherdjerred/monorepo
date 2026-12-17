@@ -25,6 +25,7 @@ async function gitExitCode(
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
+    windowsHide: true,
   });
   return child.exited;
 }

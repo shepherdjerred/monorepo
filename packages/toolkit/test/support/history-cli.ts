@@ -18,6 +18,7 @@ export async function runHistoryCli(
       env: { ...Bun.env, ...env },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, stdout, stderr] = await Promise.all([

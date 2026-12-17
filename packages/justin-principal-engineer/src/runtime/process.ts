@@ -55,6 +55,7 @@ export const runCommand: CommandRunner = async (command, options = {}) => {
     stdin: options.stdin === undefined ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (options.stdin !== undefined && child.stdin !== undefined) {
     await child.stdin.write(options.stdin);

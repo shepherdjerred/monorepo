@@ -25,6 +25,7 @@ test.runIf(process.platform === "win32")(
     const child = Bun.spawn([process.execPath, "-e", program], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, status] = await Promise.all([
       new Response(child.stdout).text(),

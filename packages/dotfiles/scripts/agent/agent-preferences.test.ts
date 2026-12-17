@@ -24,6 +24,17 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+function renderChezmoiTemplate(args: string[], template: string): string {
+  const rendered = Bun.spawnSync(["chezmoi", ...args], {
+    stdin: new TextEncoder().encode(template),
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
+  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
+  return new TextDecoder().decode(rendered.stdout);
+}
+
 async function runModify(
   kind: "json" | "toml",
   values: Record<string, unknown>,
@@ -33,16 +44,10 @@ async function runModify(
   const template = await Bun.file(
     path.join(source, `.chezmoitemplates/modify-${kind}.${extension}.tmpl`),
   ).text();
-  const rendered = Bun.spawnSync(
-    ["chezmoi", "execute-template", "--override-data", JSON.stringify(values)],
-    {
-      stdin: new TextEncoder().encode(template),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+  const script = renderChezmoiTemplate(
+    ["execute-template", "--override-data", JSON.stringify(values)],
+    template,
   );
-  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
-  const script = new TextDecoder().decode(rendered.stdout);
   return runScript(kind, script, input);
 }
 
@@ -61,6 +66,7 @@ async function runScript(kind: "json" | "toml", script: string, input: string) {
     stdin: new TextEncoder().encode(input),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     status: result.exitCode,
@@ -322,16 +328,10 @@ test("Codex merges defaults into new and existing homes without replacing app or
         : "modify_private_config.toml.tmpl",
     ),
   ).text();
-  const rendered = Bun.spawnSync(
-    ["chezmoi", "--source", source, "execute-template"],
-    {
-      stdin: new TextEncoder().encode(template),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+  const script = renderChezmoiTemplate(
+    ["--source", source, "execute-template"],
+    template,
   );
-  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
-  const script = new TextDecoder().decode(rendered.stdout);
   const fresh = await runScript("toml", script, "");
   expect(fresh.status, fresh.error).toBe(0);
   const config = z
@@ -420,7 +420,12 @@ test("Windows Claude settings generate both the local identity and Herdr state h
   ).arrayBuffer();
   const rendered = Bun.spawnSync(
     ["chezmoi", "--source", windowsSource, "execute-template"],
-    { stdin: new Uint8Array(template), stdout: "pipe", stderr: "pipe" },
+    {
+      stdin: new Uint8Array(template),
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
   );
   expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
   const modifier = new TextDecoder().decode(rendered.stdout);
