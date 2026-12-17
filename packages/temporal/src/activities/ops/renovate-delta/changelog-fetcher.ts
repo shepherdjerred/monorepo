@@ -109,10 +109,13 @@ export function dedupeRenovateLinks(
 }
 
 function isDigestOnly(candidate: ResolvedRenovateCandidate): boolean {
+  if (candidate.currentDigest === candidate.targetDigest) return false;
+  const fromVersion = candidate.effectiveFromVersion ?? candidate.pinnedVersion;
+  if (fromVersion === null) return false;
   return (
-    candidate.currentDigest !== candidate.targetDigest &&
-    candidate.effectiveFromVersion !== null &&
-    sameVersion(candidate.effectiveFromVersion, candidate.targetVersion)
+    sameVersion(fromVersion, candidate.targetVersion) ||
+    fromVersion.trim().toLowerCase() ===
+      candidate.targetVersion.trim().toLowerCase()
   );
 }
 
