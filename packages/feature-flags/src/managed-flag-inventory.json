@@ -4906,6 +4906,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "scout-riot-budget-mode",
+          "type": "variant",
+          "default": "enforce",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "ci-workspace-seed-refresh-enabled",
           "type": "boolean",
           "default": false,

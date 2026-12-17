@@ -143,7 +143,7 @@ describe("Flags inventory reconciler activity", () => {
     expect(scoutProd?.extraFlags).toEqual(["manual-extra-flag"]);
     expect(scoutProd?.contractMismatches).toEqual([
       "dares_enabled: expected default false, got true",
-      'scout-riot-budget-mode: expected default "observe", got "block"',
+      'scout-riot-budget-mode: expected default "enforce", got "block"',
       'scout-riot-budget-mode: live value "block" fails its value schema (Invalid option: expected one of "observe"|"enforce")',
     ]);
 
