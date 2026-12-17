@@ -124,7 +124,9 @@ export function createKueueMetricsServiceMonitor(chart: Chart): void {
 /**
  * Kueue controller-manager serves validating/mutating admission webhooks on
  * 9443 and the visibility aggregated APIService on 8082 to kube-apiserver,
- * exposes metrics on 8443 to Prometheus, and reconciles via the Kubernetes API.
+ * exposes metrics on 8443 and visibility-server metrics on 8082 to Prometheus
+ * (both services match `kueue-controller-manager-metrics`), and reconciles via
+ * the Kubernetes API.
  */
 export function createKueueNetworkPolicy(chart: Chart): void {
   new KubeNetworkPolicy(chart, "kueue-system-netpol", {
@@ -137,7 +139,7 @@ export function createKueueNetworkPolicy(chart: Chart): void {
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         controlPlaneIngressRule([9443, 8082]),
-        prometheusIngressRule([8443]),
+        prometheusIngressRule([8443, 8082]),
       ],
       egress: [dnsEgressRule(), kubernetesApiEgressRule()],
     },
