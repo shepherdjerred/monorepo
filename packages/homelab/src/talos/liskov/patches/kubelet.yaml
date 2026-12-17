@@ -51,3 +51,9 @@ config:
     - pods
     - system-reserved
     - kube-reserved
+  # K8s v1.37 cgroup v2 MemoryQoS (Hub Experiment 77a04117-5c1c-4e4b-8b3e-f2cec1985b61):
+  # TieredReservation sets memory.min (Guaranteed) and memory.low (Burstable) from
+  # pod requests, and memoryThrottlingFactor sets memory.high at 90% of headroom to
+  # throttle memory bursts before abrupt OOM kills during CI load.
+  memoryReservationPolicy: TieredReservation
+  memoryThrottlingFactor: 0.9
