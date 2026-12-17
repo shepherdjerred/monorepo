@@ -294,6 +294,7 @@ export async function runProbe(options: ProbeOptions): Promise<ProbeReport> {
       stdin: new Blob([JSON.stringify(config)]),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
