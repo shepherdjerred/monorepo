@@ -927,7 +927,7 @@ instead of being cut off by Temporal.
 
 A finished night is reported to Tracker. `collectExtendedVerifyEvidence`
 (`repo-automation`) reads each unsuccessful required workflow's main-step log
-for turbo's ` Failed:` tasks, finds the previous night and the last green night
+for turbo's `Failed:` tasks, finds the previous night and the last green night
 among recent `ci-extended-verify/` pipelines, and lists the commits since each.
 `reportExtendedVerifyNight` (`infra`, the only workers with Tracker egress)
 keeps one open `AI` issue per red streak, keyed by the `nightly-extended-red`
