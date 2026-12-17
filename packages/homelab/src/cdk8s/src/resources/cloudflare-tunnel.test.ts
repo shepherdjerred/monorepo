@@ -17,11 +17,13 @@ const DeployPatchSchema = z.object({
         volumes: z.array(
           z.object({
             name: z.string(),
-            configMap: z.object({
-              name: z.string(),
-              items: z.array(z.object({ key: z.string(), path: z.string() })),
-              optional: z.boolean(),
-            }),
+            configMap: z
+              .object({
+                name: z.string(),
+                items: z.array(z.object({ key: z.string(), path: z.string() })),
+                optional: z.boolean(),
+              })
+              .optional(),
           }),
         ),
         containers: z.tuple([
@@ -65,15 +67,25 @@ test("pins the operator-rendered cloudflared to the catalog and keeps the edge o
     name: "TUNNEL_EDGE_IP_VERSION",
     value: "4",
   });
-  expect(volumes).toContainEqual({
+  expect(volumes.map((volume) => volume.name)).toEqual([
+    "creds",
+    "config",
+    "homelab-origin-ca",
+  ]);
+  expect(volumes[2]).toEqual({
     name: "homelab-origin-ca",
     configMap: {
       name: "homelab-ca-bundle",
-      items: [{ key: "ca.crt", path: "ca.crt" }],
+      items: [{ key: "ca.crt", path: "argocd-origin-ca.pem" }],
       optional: true,
     },
   });
-  expect(container.volumeMounts).toContainEqual({
+  expect(container.volumeMounts.map((mount) => mount.name)).toEqual([
+    "config",
+    "creds",
+    "homelab-origin-ca",
+  ]);
+  expect(container.volumeMounts[2]).toEqual({
     name: "homelab-origin-ca",
     mountPath: "/etc/cloudflared/certs",
     readOnly: true,
