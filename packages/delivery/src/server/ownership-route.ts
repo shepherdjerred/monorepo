@@ -7,16 +7,13 @@ import { requireScope } from "#infrastructure/auth.ts";
 import { ownershipHandoverContext } from "#infrastructure/ownership/context.ts";
 import { DeliveryError } from "#domain/error.ts";
 
-export function registerOwnershipRoute(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  options: {
-    delivery: Delivery;
-    config: RuntimeConfig;
-    sourceRevision?: string;
-  },
-) {
-  app.get("/api/v1/ownership-handover-context", async (c) => {
-    requireScope(c.get("principal"), "admin");
+export function createOwnershipHandler(options: {
+  delivery: Delivery;
+  config: RuntimeConfig;
+  sourceRevision?: string;
+}) {
+  return async (principal: Principal) => {
+    requireScope(principal, "admin");
     const writesEnabled = await options.config.writesEnabled();
     const context = await ownershipHandoverContext(
       options.delivery,
@@ -27,11 +24,19 @@ export function registerOwnershipRoute(
         "PAUSED",
         "Write admission changed during handover observation",
       );
-    return c.json(
-      OwnershipHandoverContextSchema.parse({
-        ...context,
-        writesEnabled,
-      }),
-    );
-  });
+    return OwnershipHandoverContextSchema.parse({
+      ...context,
+      writesEnabled,
+    });
+  };
+}
+export type OwnershipHandler = ReturnType<typeof createOwnershipHandler>;
+
+export function registerOwnershipRoute(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  readHandoverContext: OwnershipHandler,
+) {
+  app.get("/api/v1/ownership-handover-context", async (c) =>
+    c.json(await readHandoverContext(c.get("principal"))),
+  );
 }

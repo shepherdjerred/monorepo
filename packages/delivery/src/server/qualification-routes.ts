@@ -128,68 +128,86 @@ async function settleBuildVerdict(
   return settled.status;
 }
 
-export function registerQualificationRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+export function createQualificationHandlers(
   delivery: Delivery,
   qualifyBuild: (
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">,
 ) {
-  app.post("/api/v1/qualification/reconcile-references", async (c) => {
-    const principal = c.get("principal");
-    requireScope(principal, "execute");
-    if (principal.kind !== "machine")
-      throw new DeliveryError(
-        "FORBIDDEN",
-        "Reference reconciliation requires a machine executor",
-      );
-    return c.json(
-      await reconcileQualifiedReferences(
+  return {
+    async reconcileReferences(principal: Principal) {
+      requireScope(principal, "execute");
+      if (principal.kind !== "machine")
+        throw new DeliveryError(
+          "FORBIDDEN",
+          "Reference reconciliation requires a machine executor",
+        );
+      return await reconcileQualifiedReferences(
         delivery.database,
         delivery.repositoryId,
-      ),
-    );
-  });
-  app.get("/api/v1/qualification/pending", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    return c.json(await delivery.pendingQualification());
-  });
-  app.post("/api/v1/builds/:id/qualify", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const build = await delivery.build(c.req.param("id"));
-    if (
-      build.sourceKind !== "ci" ||
-      build.ciUrl === null ||
-      build.repositoryId === null ||
-      build.pipelineNumber === null
-    )
-      throw new DeliveryError(
-        "INVALID",
-        "External artifact qualification requires its independent source verifier",
       );
-    await delivery.markQualificationAttempt(build.id);
-    try {
-      const status = await qualifyBuild({
-        ciUrl: build.ciUrl,
-        sourceRevision: build.sourceRevision,
-        buildId: build.id,
-        actor: c.get("principal"),
-        requestId: c.get("requestId"),
-      });
-      return c.json(
-        await delivery.qualify(build.id, status, c.get("principal")),
-      );
-    } catch (error) {
-      if (error instanceof DeliveryError && error.code === "INVALID")
-        return c.json(
-          await delivery.qualify(
+    },
+    async pending(principal: Principal) {
+      requireScope(principal, "execute");
+      return await delivery.pendingQualification();
+    },
+    async qualifyBuild(principal: Principal, id: string, requestId: string) {
+      requireScope(principal, "execute");
+      const build = await delivery.build(id);
+      if (
+        build.sourceKind !== "ci" ||
+        build.ciUrl === null ||
+        build.repositoryId === null ||
+        build.pipelineNumber === null
+      )
+        throw new DeliveryError(
+          "INVALID",
+          "External artifact qualification requires its independent source verifier",
+        );
+      await delivery.markQualificationAttempt(build.id);
+      try {
+        const status = await qualifyBuild({
+          ciUrl: build.ciUrl,
+          sourceRevision: build.sourceRevision,
+          buildId: build.id,
+          actor: principal,
+          requestId,
+        });
+        return await delivery.qualify(build.id, status, principal);
+      } catch (error) {
+        if (error instanceof DeliveryError && error.code === "INVALID")
+          return await delivery.qualify(
             build.id,
             "failed",
-            c.get("principal"),
+            principal,
             error.message,
-          ),
-        );
-      throw error;
-    }
-  });
+          );
+        throw error;
+      }
+    },
+  };
+}
+export type QualificationHandlers = ReturnType<
+  typeof createQualificationHandlers
+>;
+
+export function registerQualificationRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: QualificationHandlers,
+) {
+  app.post("/api/v1/qualification/reconcile-references", async (c) =>
+    c.json(await handlers.reconcileReferences(c.get("principal"))),
+  );
+  app.get("/api/v1/qualification/pending", async (c) =>
+    c.json(await handlers.pending(c.get("principal"))),
+  );
+  app.post("/api/v1/builds/:id/qualify", async (c) =>
+    c.json(
+      await handlers.qualifyBuild(
+        c.get("principal"),
+        c.req.param("id"),
+        c.get("requestId"),
+      ),
+    ),
+  );
 }

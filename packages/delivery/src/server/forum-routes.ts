@@ -13,119 +13,195 @@ import type { VerifyForumBundle } from "#infrastructure/forum/bundles.ts";
 import type { InspectForumBaseline } from "#infrastructure/forum/baseline-settlement.ts";
 import { DeliveryError } from "#domain/error.ts";
 
-export function registerForumRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+import { SubmittedWorkflowSchema } from "./handlers/execution-handlers.ts";
+
+export function createForumHandlers(
   delivery: Delivery,
   options: {
     verifyBundle?: VerifyForumBundle;
     inspectBaseline?: InspectForumBaseline;
   },
 ) {
+  return {
+    qualifiedBundle(principal: Principal, rawQuery: unknown) {
+      return delivery.qualifiedForumBundle(
+        QualifiedForumBundleQuerySchema.parse(rawQuery),
+        principal,
+      );
+    },
+    async verifyDeploymentBaseline(
+      principal: Principal,
+      deploymentId: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      z.object({})
+        .strict()
+        .parse(await readBody());
+      if (options.inspectBaseline === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Independent authenticated forum runtime inspection is not provisioned",
+        );
+      return await delivery.verifyForumDeploymentBaseline(
+        deploymentId,
+        principal,
+        options.inspectBaseline,
+      );
+    },
+    async publishBundle(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.publishForumBundle(
+        PublishForumBundleSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    pendingBundles(principal: Principal) {
+      return delivery.pendingForumBundles(principal);
+    },
+    async qualifyBundle(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      z.object({})
+        .strict()
+        .parse(await readBody());
+      if (options.verifyBundle === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Independent private licensed bundle reader is not provisioned",
+        );
+      return await delivery.qualifyForumBundle(
+        id,
+        principal,
+        options.verifyBundle,
+      );
+    },
+    async requestBaseline(
+      principal: Principal,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.requestForumBaseline(
+        RequestForumBaselineSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    pendingBaselines(principal: Principal) {
+      return delivery.pendingForumBaselines(principal);
+    },
+    baseline(principal: Principal, id: string) {
+      return delivery.forumBaseline(id, principal);
+    },
+    async submittedBaseline(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const input = SubmittedWorkflowSchema.parse(await readBody());
+      return await delivery.submittedForumBaseline(
+        id,
+        input.workflowId,
+        principal,
+      );
+    },
+    async completeBaseline(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      if (options.inspectBaseline === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Independent authenticated forum runtime inspection is not provisioned",
+        );
+      return await delivery.completeForumBaseline(
+        id,
+        CompleteForumBaselineSchema.parse(await readBody()),
+        principal,
+        options.inspectBaseline,
+      );
+    },
+    async failBaseline(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const input = FailForumBaselineSchema.parse(await readBody());
+      return await delivery.failForumBaseline(id, input.message, principal);
+    },
+  };
+}
+export type ForumHandlers = ReturnType<typeof createForumHandlers>;
+
+export function registerForumRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: ForumHandlers,
+) {
   app.get("/api/v1/forum/bundles/qualified", async (c) =>
+    c.json(await handlers.qualifiedBundle(c.get("principal"), c.req.query())),
+  );
+  app.post("/api/v1/deployments/:id/forum-baseline-check", async (c) =>
     c.json(
-      await delivery.qualifiedForumBundle(
-        QualifiedForumBundleQuerySchema.parse(c.req.query()),
+      await handlers.verifyDeploymentBaseline(
         c.get("principal"),
+        c.req.param("id"),
+        () => c.req.json(),
       ),
     ),
   );
-  app.post("/api/v1/deployments/:id/forum-baseline-check", async (c) => {
-    z.object({})
-      .strict()
-      .parse(await c.req.json());
-    if (options.inspectBaseline === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Independent authenticated forum runtime inspection is not provisioned",
-      );
-    return c.json(
-      await delivery.verifyForumDeploymentBaseline(
-        c.req.param("id"),
-        c.get("principal"),
-        options.inspectBaseline,
-      ),
-    );
-  });
   app.post("/api/v1/forum/bundles", async (c) =>
     c.json(
-      await delivery.publishForumBundle(
-        PublishForumBundleSchema.parse(await c.req.json()),
-        c.get("principal"),
-      ),
+      await handlers.publishBundle(c.get("principal"), () => c.req.json()),
       201,
     ),
   );
   app.get("/api/v1/forum/bundles/pending", async (c) =>
-    c.json(await delivery.pendingForumBundles(c.get("principal"))),
+    c.json(await handlers.pendingBundles(c.get("principal"))),
   );
-  app.post("/api/v1/forum/bundles/:id/qualify", async (c) => {
-    z.object({})
-      .strict()
-      .parse(await c.req.json());
-    if (options.verifyBundle === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Independent private licensed bundle reader is not provisioned",
-      );
-    return c.json(
-      await delivery.qualifyForumBundle(
-        c.req.param("id"),
-        c.get("principal"),
-        options.verifyBundle,
+  app.post("/api/v1/forum/bundles/:id/qualify", async (c) =>
+    c.json(
+      await handlers.qualifyBundle(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
-    );
-  });
+    ),
+  );
   app.post("/api/v1/forum/baselines", async (c) =>
     c.json(
-      await delivery.requestForumBaseline(
-        RequestForumBaselineSchema.parse(await c.req.json()),
-        c.get("principal"),
-      ),
+      await handlers.requestBaseline(c.get("principal"), () => c.req.json()),
       201,
     ),
   );
   app.get("/api/v1/forum/baselines/pending", async (c) =>
-    c.json(await delivery.pendingForumBaselines(c.get("principal"))),
+    c.json(await handlers.pendingBaselines(c.get("principal"))),
   );
   app.get("/api/v1/forum/baselines/:id", async (c) =>
-    c.json(await delivery.forumBaseline(c.req.param("id"), c.get("principal"))),
+    c.json(await handlers.baseline(c.get("principal"), c.req.param("id"))),
   );
-  app.post("/api/v1/forum/baselines/:id/submitted", async (c) => {
-    const input = z
-      .object({ workflowId: z.string().min(1) })
-      .strict()
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.submittedForumBaseline(
-        c.req.param("id"),
-        input.workflowId,
+  app.post("/api/v1/forum/baselines/:id/submitted", async (c) =>
+    c.json(
+      await handlers.submittedBaseline(
         c.get("principal"),
-      ),
-    );
-  });
-  app.post("/api/v1/forum/baselines/:id/complete", async (c) => {
-    if (options.inspectBaseline === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Independent authenticated forum runtime inspection is not provisioned",
-      );
-    return c.json(
-      await delivery.completeForumBaseline(
         c.req.param("id"),
-        CompleteForumBaselineSchema.parse(await c.req.json()),
-        c.get("principal"),
-        options.inspectBaseline,
+        () => c.req.json(),
       ),
-    );
-  });
-  app.post("/api/v1/forum/baselines/:id/fail", async (c) => {
-    const input = FailForumBaselineSchema.parse(await c.req.json());
-    return c.json(
-      await delivery.failForumBaseline(
+    ),
+  );
+  app.post("/api/v1/forum/baselines/:id/complete", async (c) =>
+    c.json(
+      await handlers.completeBaseline(
+        c.get("principal"),
         c.req.param("id"),
-        input.message,
-        c.get("principal"),
+        () => c.req.json(),
       ),
-    );
-  });
+    ),
+  );
+  app.post("/api/v1/forum/baselines/:id/fail", async (c) =>
+    c.json(
+      await handlers.failBaseline(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
+      ),
+    ),
+  );
 }
