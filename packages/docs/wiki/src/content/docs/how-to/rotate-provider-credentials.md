@@ -1,37 +1,166 @@
 ---
 title: Rotate LLM provider credentials
-description: Mint, hand off, and cap one workload's OpenAI key, Gemini key, or Anthropic federation identity, and refresh federation when the cluster signing key changes.
+description: Rotate llm-gateway virtual keys, ADMIN_TOKEN, upstream provider keys, workstation proxy CA bundles, and direct OpenAI, Gemini, or Anthropic federation credentials without an outage.
 sidebar:
   order: 17
 ---
 
-Every workload and environment has its own provider credential and its own
-provider-side spend cap. This guide replaces one of them without an outage. For
-why the three providers differ, see [LLM stack](/explanation/llm-stack/).
+Replace one `llm-gateway` credential, workstation CA bundle, or direct provider
+key without interrupting live traffic. For the underlying architecture and
+spend-containment layers, see [LLM stack](/explanation/llm-stack/).
 
-Rotate one workload at a time. Keep the previous credential active until its
-consumer proves the replacement works, then revoke it.
+Rotate one credential at a time. Keep the previous credential active until its
+consumer proves the replacement works, then disable or revoke it.
 
-| Provider  | Stack                  | Applied by                    | Credential in 1Password                      |
-| --------- | ---------------------- | ----------------------------- | -------------------------------------------- |
-| OpenAI    | `openai`               | Delivery, on an approved plan | `OPENAI_API_KEY` field                       |
-| Google    | `google`               | Operator                      | Per-workload item, written by OpenTofu       |
-| Anthropic | `anthropic`            | Delivery, on an approved plan | `ANTHROPIC_API_KEY` field for a local client |
-| Anthropic | `anthropic-federation` | Operator                      | Per-workload ID item, written by OpenTofu    |
+| Surface                   | Stack / Owner            | Applied by                    | Credential in 1Password                      |
+| ------------------------- | ------------------------ | ----------------------------- | -------------------------------------------- |
+| `llm-gateway` virtual key | Hub `/llm/policies`      | Operator (API / UI)           | Consumer's `LLM_GATEWAY_API_KEY` field       |
+| `llm-gateway` admin & CA  | `llm-gateway` Deployment | Operator (1Password Connect)  | `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`) |
+| OpenAI                    | `openai`                 | Delivery, on an approved plan | `OPENAI_API_KEY` field                       |
+| Google                    | `google`                 | Operator                      | Per-workload item, written by OpenTofu       |
+| Anthropic (API key)       | `anthropic`              | Delivery, on an approved plan | `ANTHROPIC_API_KEY` field                    |
+| Anthropic (federation)    | `anthropic-federation`   | Operator                      | Per-workload ID item, written by OpenTofu    |
 
-Each workload's 1Password target is in its stack's `desired-state.json` under
+Each OpenTofu-managed workload's 1Password target lives in its stack's
+`desired-state.json` under
 [`packages/homelab/src/tofu/`](https://github.com/shepherdjerred/monorepo/tree/main/packages/homelab/src/tofu).
-The stack runner injects that file as variables, so the edits below need no
-re-synthesis. To change a stack's resources instead, see
-[Change an OpenTofu stack](/how-to/change-an-opentofu-stack/).
+To change a stack's resources rather than its desired state, see
+[Change an OpenTofu stack](/how-to/change-an-opentofu-stack/). Never place a
+key in a shell argument, file, command output, or chat, and do not pipe a
+template into `op item edit` over `Bun.spawn` stdin (`op` ignores socket-backed
+stdin on macOS).
+
+## 1. Rotate an `llm-gateway` virtual key
+
+1. Issue a replacement virtual key with the same `workload`, `owner`, provider
+   allowlist, model allowlist, and RPM/TPM limits, using either method:
+   - **Hub UI:** Open `https://hub.tailnet-1a49.ts.net/llm/policies`, fill out
+     **Create Virtual Key**, and click **Issue Virtual Key**.
+   - **Admin API:** Call `POST /admin/v1/keys` with the gateway `ADMIN_TOKEN`
+     resolved via 1Password:
+
+     ```bash
+     scripts/onepassword/with-service-account.sh op run -- sh -c '
+       curl -fsS -X POST https://llm-gateway.tailnet-1a49.ts.net/admin/v1/keys \
+         -H "Authorization: Bearer $ADMIN_TOKEN" \
+         -H "Content-Type: application/json" \
+         -d '\''{"name":"<workload>-<date>","workload":"<workload>","owner":"jerred","allowed_providers":["openai","anthropic"],"allowed_models":[],"rpm_limit":60,"tpm_limit":150000}'\''
+     '
+     ```
+
+2. Copy the one-time `gw_*` plaintext key immediately into the consumer's
+   1Password item as `LLM_GATEWAY_API_KEY` (the gateway stores only its SHA-256
+   hash and never displays it again).
+3. Recreate any `daily`, `weekly`, or `monthly` spend budgets for the new key
+   ID in Hub `/llm/policies` or via `POST /admin/v1/budgets`.
+4. Wait for 1Password Connect to refresh the consumer's Kubernetes Secret (or
+   update the workstation environment), restart the workload, and confirm a
+   live call succeeds under the new key in
+   `https://hub.tailnet-1a49.ts.net/llm/traces`.
+5. Disable the previous virtual key in Hub `/llm/policies` (**Disable**) or via
+   the Admin API:
+
+   ```bash
+   scripts/onepassword/with-service-account.sh op run -- sh -c '
+     curl -fsS -X POST "https://llm-gateway.tailnet-1a49.ts.net/admin/v1/keys/<old-key-uuid>/toggle" \
+       -H "Authorization: Bearer $ADMIN_TOKEN" \
+       -H "Content-Type: application/json" \
+       -d '\''{"enabled":false}'\''
+   '
+   ```
+
+## 2. Rotate `llm-gateway` `ADMIN_TOKEN` and upstream keys
+
+The `llm-gateway` Deployment mounts `ADMIN_TOKEN`, `ca.pem`, and `ca-key.pem`
+from 1Password item `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`), and mounts
+upstream provider keys from the dedicated OpenAI, Anthropic, and Groq 1Password
+items (`packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts`). Hub
+(`alert-dashboard`) reads `ADMIN_TOKEN` from the same `llm-gateway` item.
+
+### Rotate `ADMIN_TOKEN`
+
+1. Generate a high-entropy replacement bearer token and update `ADMIN_TOKEN` in
+   1Password item `llm-gateway` (`7kw3hhk64c5dwsmzgb2yf6usbi`).
+2. Wait for 1Password Connect to sync the Secret in both the `llm-gateway` and
+   `alert-dashboard` namespaces:
+
+   ```bash
+   kubectl get onepassworditem -n llm-gateway llm-gateway-1p
+   kubectl get onepassworditem -n alert-dashboard hub-llm-gateway-auth
+   ```
+
+3. Restart both Deployments so both sides pick up the new token:
+
+   ```bash
+   kubectl rollout restart deployment/llm-gateway -n llm-gateway
+   kubectl rollout restart deployment/alert-dashboard -n alert-dashboard
+   kubectl rollout status deployment/llm-gateway -n llm-gateway
+   kubectl rollout status deployment/alert-dashboard -n alert-dashboard
+   ```
+
+4. Open `https://hub.tailnet-1a49.ts.net/llm` and confirm the status chip shows
+   **Gateway live**.
+
+### Rotate an upstream provider key on `llm-gateway`
+
+1. Mint a replacement key at the provider using the matching provider procedure
+   below (OpenAI, Gemini, Anthropic, or Groq console) and keep the previous key
+   active.
+2. Update the gateway's upstream 1Password item field (`OPENAI_API_KEY`,
+   `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or Groq's `credential`).
+3. Wait for 1Password Connect to refresh the Secret in namespace `llm-gateway`
+   and roll the gateway:
+
+   ```bash
+   kubectl rollout restart deployment/llm-gateway -n llm-gateway
+   kubectl rollout status deployment/llm-gateway -n llm-gateway
+   ```
+
+4. Send a test call through `/openai/*`, `/anthropic/*`, `/google/*`, or
+   `/groq/*`, confirm HTTP `200` in Hub `/llm/traces`, then revoke the previous
+   upstream key.
+
+## 3. Re-sync workstation CA bundles after a gateway CA rotation
+
+When `ca.pem` and `ca-key.pem` in 1Password item `llm-gateway`
+(`7kw3hhk64c5dwsmzgb2yf6usbi`) are rotated, every workstation using the `:8080`
+forward proxy must refresh `~/.toolkit/llm-gateway/ca.pem` and `ca-bundle.pem`.
+
+1. Wait for `deployment/llm-gateway` in namespace `llm-gateway` to finish
+   rolling out the new mounted CA volume, then verify `/ca.pem` serves the new
+   certificate:
+
+   ```bash
+   curl -fsS https://llm-gateway.tailnet-1a49.ts.net/ca.pem | openssl x509 -noout -subject -dates -fingerprint
+   ```
+
+2. On each workstation (macOS, Linux, or Windows), refresh the local CA bundle
+   and verify proxy status:
+
+   ```bash
+   toolkit llm proxy sync-ca
+   toolkit llm proxy status
+   ```
+
+   `sync-ca` fetches `/ca.pem`, validates PEM certificate boundaries, writes
+   `~/.toolkit/llm-gateway/ca.pem`, and rebuilds
+   `~/.toolkit/llm-gateway/ca-bundle.pem` with the host OS root certificates.
+
+3. Restart any running coding-agent CLI session (`claude`, `codex`, `grok`,
+   `agy`, `muse`, `kimi`, or `cursor-agent`) so it loads the refreshed bundle,
+   then confirm a new subscription turn appears in Hub `/llm/traces`.
+
+:::caution
+Never install `ca.pem` into the OS system or login trust store. Keep trust
+scoped to `~/.toolkit/llm-gateway/` via `toolkit llm proxy`.
+:::
+
+## 4. Rotate an OpenAI project key
+
 For the OpenAI handoff, write values into 1Password with
 [`credential-handoff.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/scripts/tofu/credential-handoff.ts),
-which streams the item template over `/dev/fd/3` and checks an independent
-readback without printing values. Never place a key in a shell argument, file,
-command output, or chat, and do not pipe a template into `op item edit` over
-`Bun.spawn` stdin (`op` ignores socket-backed stdin on macOS).
-
-## 1. Rotate an OpenAI project key
+which streams the item template over `/dev/fd/3` and verifies an independent
+readback without printing values.
 
 1. Add a new `openai_service_accounts` entry for the workload in
    `openai/desired-state.json`, with a new dated name and the same
@@ -80,9 +209,9 @@ command output, or chat, and do not pipe a template into `op item edit` over
    dashboard. If the scope receipt says `update-acknowledged`, use a read-only
    request outside the allowed endpoints to confirm the provider denies access.
    Check the required operations for the workload before retiring the old key.
-   Remove the old service account entry and apply to revoke it. Then
-   remove its key-limit entry and apply again. Read back the remaining active
-   keys and their limits; removing a limit from an active key clears that cap.
+   Remove the old service account entry and apply to revoke it. Then remove its
+   key-limit entry and apply again. Read back the remaining active keys and
+   their limits; removing a limit from an active key clears that cap.
 
 The project's hard spend limit, spend alert, and model allowlist are in the same
 file. `openai_project_spend_limits` and `openai_project_spend_alerts`
@@ -105,9 +234,9 @@ traffic may be shared.
    snapshot after `verify` reports `matches`. Confirm the live project and
    key limits before switching the worker's required secret reference.
 4. Switch one workload at a time. Check that the next normal run reaches its
-   own project and that the provider cost appears in Hub **Ops → AI**.
-   Keep the existing shared key through the last cutover and retained worker
-   drain. Review the remaining consumers before retiring it.
+   own project and that the provider cost appears in Hub **Ops → AI**. Keep the
+   existing shared key through the last cutover and retained worker drain.
+   Review the remaining consumers before retiring it.
 
 ### Move recurring OpenAI desktop clients to their own projects
 
@@ -124,7 +253,7 @@ traffic may be shared.
    request and verify usage in the intended project before retiring its
    previous credentials.
 
-## 2. Mint or rotate a Gemini API key
+## 5. Mint or rotate a Gemini API key
 
 The `google` stack creates each workload's project, a role-less service
 account, and a Gemini API key bound to that account. It writes the key into
@@ -176,7 +305,7 @@ billing account and the `google_quota_project_id` project by hand, and record
 both in `google/desired-state.json`.
 :::
 
-## 3. Apply or change an Anthropic federation identity
+## 6. Apply or change an Anthropic federation identity
 
 Federated workloads hold no secret, so there is no key to rotate. Apply the
 stack when a workload, rule, service account, or workspace changes.
@@ -186,7 +315,6 @@ stack when a workload, rule, service account, or workspace changes.
    backend, gateway, and activity worker in `scout-beta` and `scout-prod` use
    `scout-llm` and still exchange tokens. The existing namespace-wide rules
    accept the new account during the rollout.
-
 2. Authenticate with an organization-admin OAuth token. The federation admin
    endpoints reject API keys:
 
@@ -246,7 +374,7 @@ manifests.
    replacement. If OpenTofu tracks the old key, mark it archived and remove its
    vault target from desired state.
 
-## 4. Refresh federation after a cluster signing-key rotation
+## 7. Refresh federation after a cluster signing-key rotation
 
 Anthropic trusts the cluster's service-account signing key through an inline
 JWKS copy. Rotating the Talos service-account key breaks every federated
@@ -265,9 +393,10 @@ workload until that copy is updated.
 
 ## Related
 
-- [LLM stack](/explanation/llm-stack/) — why each provider uses a different
-  credential model.
-- [Attribute LLM spend](/how-to/attribute-llm-spend/) — the live and billed
-  spend series, and rotating the billing worker's admin keys.
+- [LLM stack](/explanation/llm-stack/) — gateway virtual keys, CA constraints,
+  and why each provider uses a different credential model.
+- [Attribute LLM spend](/how-to/attribute-llm-spend/) — caller attribution,
+  billing modes, live and billed spend series, and rotating the billing worker's
+  admin keys.
 - [Rotate a CI credential](/how-to/rotate-ci-credentials/) — the
   release refiner's `OPENAI_API_KEY` grant.

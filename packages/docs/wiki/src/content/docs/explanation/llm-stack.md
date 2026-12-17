@@ -1,38 +1,130 @@
 ---
 title: LLM stack
-description: One shared runtime that calls OpenAI, Anthropic, and Google directly, two native coding-agent exceptions, per-workload credentials with provider-side spend caps, and an observability boundary that puts full content in Tempo and a 365-day SeaweedFS archive read directly by Hub.
+description: A unified first-party Rust gateway for API reverse proxying and subscription CLI observation, backed by PostgreSQL, SeaweedFS archive storage, Tempo, Prometheus, and Hub's /llm console.
 sidebar:
   order: 5
 ---
 
-Ordinary model inference in the monorepo goes through AI SDK 7 and the shared
-`@shepherdjerred/llm-runtime` package, which calls OpenAI, Anthropic, and
-Google directly. Text, structured output, tools, embeddings, images,
-model-controlled web search, and bounded decisions all use that runtime. Each
-catalog model names one first-party provider route per endpoint, so there is no
-upstream failover: a provider outage fails the call rather than silently serving
-a different model.
+Model inference across the monorepo routes through `@shepherdjerred/llm-runtime`
+and the first-party Rust `llm-gateway` service (`packages/llm-gateway`). Both
+paid API calls and opt-in workstation coding-agent sessions land in one policy,
+archive, and telemetry pipeline while keeping first-party provider contracts and
+catalog pricing.
 
-No aggregating gateway sits in front of the providers. A gateway buys one key
-and one bill. It also hides which provider served a call, puts a reseller
-between the repository and each provider's spend controls, and makes every cost
-figure a number someone else computed. Calling providers directly puts spend
-containment where the money is charged: each provider's own project or
-workspace caps. It also makes cost exact arithmetic on provider-reported tokens.
+Earlier versions of this stack rejected any gateway because third-party
+aggregators such as OpenRouter hide upstream routing, sit between the repository
+and provider spend limits, and bill opaque reseller margins. Owning the gateway
+keeps direct provider relationships and exact `@shepherdjerred/llm-models`
+catalog pricing while adding centralized virtual keys, budgets, kill switches,
+and uniform observability for both API and subscription traffic.
 
-Claude Agent SDK and Codex SDK are the two exceptions. They are reserved for
-general-purpose coding or computer-use agents where a model needs repository
-and command tools. They run in process through their native SDKs; active
-`claude` and `codex` subprocess integrations are forbidden.
+Claude Agent SDK and Codex SDK remain the two in-process exceptions for
+general-purpose coding and computer-use agents that need repository and command
+tools. Active `claude` and `codex` subprocess integrations remain forbidden.
+
+## Unified gateway architecture
+
+`packages/llm-gateway` runs as a two-replica Deployment in the `llm-gateway`
+namespace with no mounted Kubernetes service-account token
+(`packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts`). It exposes
+two distinct data planes in one binary (`packages/llm-gateway/src/main.rs`):
+
+```mermaid
+flowchart LR
+  accTitle: Unified LLM gateway architecture
+  accDescr: Workloads call the reverse proxy on port 7480 while opt-in workstation coding CLIs route through the name-constrained CONNECT proxy on port 8080; both write to PostgreSQL, SeaweedFS llm-archive, alloy-gateway OTLP, and Prometheus, managed from Hub /llm.
+
+  W[Workloads via llm-runtime] -->|HTTP/WS :7480| RP[llm-gateway Reverse Proxy]
+  CLI[Workstation CLIs via toolkit llm proxy] -->|CONNECT :8080| CP[llm-gateway MITM Proxy]
+
+  RP --> UP[OpenAI / Anthropic / Google / Groq]
+  CP --> SUB[5 Subscription Hosts]
+
+  RP --> PG[(PostgreSQL Policy & Trace Index)]
+  CP --> PG
+  RP --> S3[(SeaweedFS llm-archive)]
+  CP --> S3
+  RP --> OTLP[alloy-gateway :4318 -> Tempo]
+  CP --> OTLP
+  RP --> PROM[Prometheus /metrics]
+  CP --> PROM
+
+  HUB[Hub /llm Console] -->|Admin API :7480| RP
+  HUB --> S3
+  HUB --> OTLP
+```
+
+### Reverse proxy and admin API (`:7480`)
+
+The HTTP listener serves provider-shaped reverse proxy routes (`/openai/*`,
+including `/openai/v1/realtime` WebSockets, `/anthropic/*`, `/google/*`, and
+`/groq/*`), the bearer-authenticated `/admin/v1/*` control API, `/ca.pem`,
+`/metrics`, `/healthz`, and `/readyz`
+(`packages/llm-gateway/src/reverse_proxy.rs`,
+`packages/llm-gateway/src/admin.rs`).
+
+Workloads authenticate with SHA-256-hashed virtual keys (`gw_*`) rather than
+raw provider credentials. Before forwarding a request, the policy engine checks
+kill switches, resolves logical model aliases, verifies provider and model
+allowlists, evaluates daily/weekly/monthly USD budgets, and applies sliding
+RPM/TPM limits (`packages/llm-gateway/src/policy.rs`). Responses stream back
+to the caller while a bounded tee captures usage and payload metadata
+asynchronously.
+
+### Subscription CONNECT proxy (`:8080`)
+
+Workstation coding-agent CLIs authenticate against consumer subscriptions rather
+than API keys, so they cannot route through a standard reverse proxy. Port
+`:8080` runs a TLS-terminating HTTP `CONNECT` proxy exposed on the tailnet as
+`llm-proxy` (`packages/llm-gateway/src/connect.rs`).
+
+Its certificate authority carries an X.509 `NameConstraints` extension limited
+to five subscription hosts (`packages/llm-gateway/src/tls.rs`):
+
+| Host                                | Parser   | Traffic observed      |
+| ----------------------------------- | -------- | --------------------- |
+| `api.anthropic.com`                 | `claude` | HTTP / SSE            |
+| `chatgpt.com`                       | `codex`  | HTTP / SSE, WebSocket |
+| `daily-cloudcode-pa.googleapis.com` | `agy`    | HTTP / SSE            |
+| `cli-chat-proxy.grok.com`           | `grok`   | HTTP / SSE            |
+| `api.meta.ai`                       | `muse`   | HTTP / SSE            |
+
+Connections to any other host tunnel opaquely over raw TCP without TLS
+termination. Because the CA is name-constrained, a compromised CA key cannot
+forge certificates for unrelated sites. Dedicated parsers extract token usage,
+turns, and rolling subscription quota windows from each protocol
+(`packages/llm-gateway/src/parsers/mod.rs`).
+
+### Opt-in workstation routing
+
+Workstation interception is opt-in and never installs the gateway CA into the
+OS trust store. `toolkit llm proxy` (`packages/toolkit/README.md`) downloads
+`/ca.pem` into `~/.toolkit/llm-gateway/`, composes a scoped `ca-bundle.pem`
+with the host's root certificates, and injects proxy and CA environment
+variables only for supported CLI wrappers when explicitly enabled or overridden
+with `LLM_GATEWAY_PROXY_URL`.
+
+### Dedicated PostgreSQL store
+
+Following the [one PostgreSQL cluster per application](/explanation/homelab/one-postgresql-per-app/)
+boundary, `llm-gateway` owns a dedicated PostgreSQL database
+(`packages/llm-gateway/migrations/0001_init.sql`). It stores virtual keys,
+budgets, spend events, model aliases, kill switches, provider priorities,
+subscription quota snapshots, and the `trace_archive_index` table.
 
 ## Repository-owned contracts
 
 - `@shepherdjerred/llm-models` remains the language-neutral source of stable
-  model IDs, capabilities, routes, lifecycle state, and canonical pricing.
-- `@shepherdjerred/llm-runtime` resolves each model's native route, constructs
-  the provider client, adds application and trace attribution, enables AI SDK
-  telemetry, and accounts usage and catalog cost. It is the only place a
-  provider SDK is constructed or a provider credential is read.
+  model IDs, capabilities, native provider routes, lifecycle state, and
+  canonical pricing.
+- `@shepherdjerred/llm-runtime` constructs every provider client, propagates
+  trace context, enables AI SDK telemetry, and accounts usage and catalog cost.
+  When `LLM_GATEWAY_URL` and `LLM_GATEWAY_API_KEY` are set, it routes OpenAI
+  (`/openai/v1`), Anthropic (`/anthropic/v1`), and Google (`/google/v1beta`)
+  calls through `llm-gateway` and attaches `X-LLM-Caller` from
+  `LLM_GATEWAY_CALLER` (`packages/llm-runtime/src/gateway.ts`,
+  `packages/llm-runtime/src/credentials.ts`). When those variables are absent,
+  it calls providers directly.
 - `generateValidatedObject` is the shared generative structured-output
   primitive. It uses a strict Zod-backed object output, retries transport
   failures separately from bounded semantic repair, and never extracts JSON from
@@ -43,220 +135,175 @@ and command tools. They run in process through their native SDKs; active
   output-token pricing.
 - Scout and Discord Plays Pokemon keep their existing project-specific eval
   corpora and comparison processes. There is no generic eval framework.
-- A CI architecture check rejects agent frameworks (Mastra, VoltAgent), a
-  model gateway (OpenRouter), provider SDKs and endpoints outside the runtime,
-  provider credentials outside reviewed wiring paths, a deployed
-  `ANTHROPIC_API_KEY`, and agent CLI subprocesses.
+- A CI architecture check rejects agent frameworks (Mastra, VoltAgent),
+  third-party model resellers (OpenRouter), provider SDKs and endpoints outside
+  the runtime, provider credentials outside reviewed wiring paths, a deployed
+  `ANTHROPIC_API_KEY` on federated workloads, and agent CLI subprocesses.
 
 ## Credentials and spend containment
 
-Every workload and environment gets its own credential and its own provider
-project or workspace, so one runaway feature exhausts its own cap and nothing
-else. The three providers allow three different authentication models:
+Spend containment operates at two layers. First, workloads in gateway mode hold
+only a scoped virtual key with its own provider allowlist, model allowlist,
+RPM/TPM limits, USD budgets, and instant kill-switch target; they never receive
+raw upstream provider keys. Second, the gateway's own upstream keys and
+direct-mode workloads remain bounded by each provider's native project or
+workspace spend caps:
 
-| Provider  | Production credential                       | Hard cap                              | Managed by                                                  |
-| --------- | ------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
-| OpenAI    | Per-project service-account key             | Project spend limit, model allowlist  | OpenTofu (`openai`), applied by Delivery on a reviewed plan |
-| Anthropic | Workload identity federation, no stored key | Workspace spend limit (Console)       | OpenTofu (`anthropic-federation`), operator-applied         |
-| Google    | Service-account-bound Gemini API key        | AI Studio project spend cap (Console) | OpenTofu (`google`), operator-applied                       |
+| Provider  | Production credential                      | Hard cap                              | Managed by                                                  |
+| --------- | ------------------------------------------ | ------------------------------------- | ----------------------------------------------------------- |
+| OpenAI    | Per-project service-account key            | Project spend limit, model allowlist  | OpenTofu (`openai`), applied by Delivery on a reviewed plan |
+| Anthropic | Workload identity federation or scoped key | Workspace spend limit (Console)       | OpenTofu (`anthropic-federation` / `anthropic`)             |
+| Google    | Service-account-bound Gemini API key       | AI Studio project spend cap (Console) | OpenTofu (`google`), operator-applied                       |
 
-OpenAI has no federation, so production holds a static key there; OpenTofu
-mints it and an operator hands it to 1Password. The operator-applied Google
-and Anthropic stacks write their outputs into dedicated 1Password items
-themselves, so applying them needs no handoff or follow-up commit. Anthropic federates: a pod presents a
-projected Kubernetes service-account token, and the runtime exchanges it for a
-short-lived access token. Federated workloads hold no Anthropic secret at all.
-The runtime refuses to start a federated client when `ANTHROPIC_API_KEY` is
-also set, because that key would silently outrank federation — the one way this
-design could appear to work while not actually being federated.
+OpenAI has no federation, so production holds a static key minted by OpenTofu
+and handed off to 1Password. The operator-applied Google and Anthropic stacks
+write their outputs into dedicated 1Password items directly. Direct-mode
+Anthropic workloads federate by exchanging a projected Kubernetes
+service-account token for a short-lived access token and refuse to start if
+`ANTHROPIC_API_KEY` is also present, because a static key would silently
+outrank federation in the Anthropic SDK.
 
-Google was first planned on Vertex AI with federation, but Vertex has no
-per-project spend cap; its only hard limits are request quotas, and a dollar cap
-needs an enterprise subscription. The Gemini API has a per-project spend cap, at
-the cost of a static key, which OpenTofu mints and binds to a per-workload
-service account. A capped static key beat an uncapped federated identity.
-
-CI and local development cannot federate, so they use static keys from
-1Password for every provider. Provider-side caps are the backstop; the Prometheus
-alerts below are the early warning. Rotation and the manual steps are in
-[Rotate LLM provider credentials](/how-to/rotate-provider-credentials/).
+Google uses the Gemini API rather than Vertex AI because Vertex offers no
+per-project dollar cap without an enterprise contract; a capped static key beat
+an uncapped federated identity. CI and local development cannot federate, so
+they use static keys or gateway virtual keys from 1Password. Rotation
+procedures live in [Rotate LLM provider credentials](/how-to/rotate-provider-credentials/).
 
 ## Observability boundary
 
-Local OpenTelemetry is authoritative. Repository-owned `gen_ai.*` spans wrap
-AI SDK, `runtime.decide()`, and native SDK spans. Spans carry the complete
-prompt, question, response, and tool bodies.
-[`LlmArchiveSpanProcessor`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-span-processor.ts)
-writes a copy of those `gen_ai.*` bodies to the private SeaweedFS LLM archive,
-and each span carries its archive reference.
+Local OpenTelemetry is authoritative. Both `llm-gateway`
+(`packages/llm-gateway/src/otel.rs`) and `@shepherdjerred/llm-runtime` emit
+canonical `gen_ai.*` spans carrying complete prompt, response, and tool bodies
+after credential redaction.
 
-Content lives on the span because a trace without it cannot answer the
-questions LLM traces exist for. Agent failures are semantic rather than
-exceptional, so debugging one means reading the trajectory, and any downstream
-eval or observability consumer needs the same content. An earlier design
-stripped bodies from spans and kept them only in the archive; it made every
-transcript read a two-store join and was reversed. The archive remains because
-Tempo's retention is 30 days: it is the durable body record, not the only one.
-Tempo's distributor attribute-size cap matches its 50 MB trace-size cap so
-serialized messages and embedding vectors stay complete within accepted traces.
-Raising the trace-size cap alone leaves Tempo's default 2 KiB attribute truncation
-in place, which can cut a JSON body into an invalid string. The single-binary
-Helm chart exposes that distributor setting through its configuration template.
-After changing it, inspect a fresh trace and parse the complete body: existing
-truncated records are not repaired by a configuration rollout.
-Content is never redacted, including Discord data. Only credentials are
-masked before export — secret-shaped keys, known secret env values, `Bearer`
-tokens, and Discord webhook and invite URLs — by
-[`redact.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/redact.ts),
-so they stay out of every store.
+### Traces and body archival
 
-Traces enter storage through [`alloy-gateway`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/observability/alloy-gateway.ts), an unprivileged Grafana Alloy
-Deployment that receives OTLP/HTTP on port 4318 (`64 MiB` body cap) and batches
-every span unconditionally into Tempo. Producers speak to one cluster-internal
-gateway URL rather than holding storage endpoints directly. It is deliberately a
-second Alloy release: the `alloy` app is a privileged, hostPID eBPF profiler
-whose security boundary is having no ingress at all, and a trace gateway needs
-the opposite shape. The gateway carries no Kubernetes RBAC and mounts no
-service-account token: a network-facing pod that never calls the Kubernetes API
-gets nothing to escalate with.
+`llm-gateway` exports OTLP/HTTP JSON spans to `alloy-gateway:4318`
+(`/v1/traces`), preserving incoming W3C `traceparent` headers so gateway spans
+attach directly under caller traces. In parallel,
+`packages/llm-gateway/src/archive.rs` redacts secrets, gzips each full turn
+envelope to `s3://llm-archive`
+(`llm-archive/v1/YYYY/MM/DD/<trace_id>/<span_id>.json.gz`), and records its
+pointer in PostgreSQL `trace_archive_index`.
 
-[Hub's `/traces` module](https://github.com/shepherdjerred/monorepo/tree/main/packages/alert-dashboard/src/modules/traces)
-is the first-party trajectory viewer over Tempo and the SeaweedFS archive. It
-replaces an earlier self-hosted Arize Phoenix deployment and its dedicated
-PostgreSQL cluster. Phoenix required an explicit `alloy-gateway` tail-sampling
-allowlist to bound database growth, dropped unlisted workloads, lost root spans
-that finished more than two minutes before the first LLM call, and degraded
-`runtime.decide()`, Claude Agent SDK, and Codex SDK attributes to raw JSON.
-Reading Tempo directly for recent traces (`0–30` days) keeps complete
-distributed waterfalls for every service with zero sampling split.
-
-For traces older than Tempo's 30-day retention (`31–365` days), the
+Content lives on the span because agent failures are semantic rather than
+exceptional; debugging a bad turn requires reading the full trajectory without a
+mandatory two-store join. Tempo retains traces for 30 days with a 50 MB
+trace-size and attribute-size cap so serialized messages stay intact.
+SeaweedFS `llm-archive` holds the durable 365-day body record. For direct
+runtime spans, [`LlmArchiveSpanProcessor`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-span-processor.ts)
+writes envelopes to the same bucket and the
 [`llm-archive-index`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ops/llm-archive-index.ts)
-Temporal schedule scans new `.json.gz` envelopes in `s3://llm-archive` every 15
-minutes on `temporal-infra-worker` and pushes compact span metadata into Hub's
-[`LlmTraceArchiveStore`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/archive-index-store.ts)
-(`/data/llm-traces-index.db`). Gunzipping multi-megabyte historical envelopes on
-the 6 GiB worker keeps Hub's web pod lean; Hub hydrates individual S3 objects on
-demand only when a user opens an archived trace, normalizing all four repository
-span shapes through [`trajectory`](https://github.com/shepherdjerred/monorepo/tree/main/packages/llm-observability/src/trajectory).
+Temporal schedule indexes them every 15 minutes.
 
-Prometheus uses bounded service, workload, provider, model, outcome, token-type,
-and cost-type labels. Trace, generation, session, and user IDs are never
-labels. The direct providers, Claude Agent SDK, and Codex SDK share:
+Only credentials are masked before export — secret-shaped keys, configured
+secret values, `Bearer` tokens, and Discord webhook or invite URLs
+(`packages/llm-gateway/src/redact.rs`,
+[`redact.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/llm-observability/src/redact.ts)).
 
-- `llm_requests_total`
-- `llm_request_duration_seconds`
-- `llm_tokens_total`
+Traces enter storage through
+[`alloy-gateway`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/observability/alloy-gateway.ts),
+an unprivileged Grafana Alloy Deployment on port `4318` (`64 MiB` body cap)
+with no Kubernetes RBAC and no service-account token. It is separated from the
+privileged eBPF profiler `alloy` so a network-facing trace collector carries
+nothing to escalate with.
 
-The `provider` label and the `gen_ai.system` span attribute both name the
-provider that served the call, so the traces conform to the GenAI semantic
-conventions.
+### Hub `/llm` console
 
-`llm_cost_usd_total` is **not** shared. Both native SDKs bill against a
-subscription rather than per call, so any figure they report is an
-API-equivalent price rather than money that moved. They record tokens instead.
+[Hub](/explanation/homelab/hub/) hosts the first-party LLM control plane and
+trajectory viewer under `/llm` (`packages/alert-dashboard/src/modules/llm/`),
+talking to `llm-gateway`'s admin API, Tempo, and `s3://llm-archive`:
 
-Providers return tokens, never dollars, so spend has two series that measure the
-same money from opposite directions:
+- `/llm` — gateway status, live subscription quota windows, provider priority
+  ordering, and the Herdr Auto-Pick harness recommendation.
+- `/llm/traces` — split-pane trace and trajectory inspector filterable by
+  billing mode, provider, and caller/model/trace ID, hydrating span waterfalls,
+  `gen_ai.*` attributes, and redacted request/response payloads from Tempo and
+  SeaweedFS.
+- `/llm/policies` — virtual key issuance and revocation, soft/hard USD budgets,
+  model aliases, and scoped kill switches.
+- `/llm/spend` — API cash spend versus subscription equivalent value, daily UTC
+  reconciliation charts, and per-workload breakdowns.
 
-- **Live** — `llm_cost_usd_total{type="catalog"}`: the catalog price applied to
-  provider-reported usage, per request, including cache reads and writes,
-  service tier, and server-side tool calls. It moves within a scrape and carries
-  workload labels, but it cannot see uninstrumented traffic (Codex, voice) or
-  OpenAI's complimentary data-sharing tokens.
+### Prometheus metrics and spend reconciliation
+
+Prometheus metrics use strictly bounded labels (`provider`, `model`,
+`billing_mode`, `caller`, `status`, `token_type`, `host`, `window_id`,
+`reason`). Trace IDs, session IDs, user IDs, prompts, and responses never
+become labels.
+
+`llm-gateway` exposes seven families on `/metrics`
+(`packages/llm-gateway/src/metrics.rs`):
+
+- `gateway_llm_requests_total`
+- `gateway_llm_request_duration_seconds`
+- `gateway_llm_tokens_total`
+- `gateway_llm_cost_usd_total`
+- `gateway_subscription_quota_used_ratio`
+- `gateway_subscription_quota_reset_timestamp_seconds`
+- `gateway_budget_rejected_total`
+
+Runtime and native SDK callers also expose `llm_requests_total`,
+`llm_request_duration_seconds`, and `llm_tokens_total`. Cash spend is tracked
+from two complementary directions:
+
+- **Live** — `gateway_llm_cost_usd_total{billing_mode="api"}` and runtime
+  `llm_cost_usd_total{type="catalog"}`: catalog pricing applied immediately to
+  provider-reported usage, including cache reads/writes and service tier.
+  Subscription turns (`billing_mode="subscription"`) record tokens and
+  API-equivalent value separately rather than mixing with cash charges.
 - **Billed** — `llm_billed_cost_usd{provider,account,window}` (`today`, `7d`,
-  `mtd`) plus `llm_billed_key_cost_usd` and `llm_billed_key_tokens`: what
-  OpenAI's Costs API and Anthropic's Cost Report + Usage Report say they will
-  charge, per project/workspace and (for Anthropic) per API key, model, service
-  tier, and context window (`0-200k` vs `200k-1M`), reconciled hourly by the
-  `temporal-billing-worker`. It includes every org caller and is net of
-  complimentary tokens, catching uninstrumented or newly created keys within an
-  hour.
+  `mtd`) plus `llm_billed_key_cost_usd` and `llm_billed_key_tokens`: hourly
+  reconciliation from OpenAI's Costs/Usage APIs and Anthropic's Cost and Usage
+  Reports by `temporal-billing-worker`, catching uninstrumented org keys and
+  netting out OpenAI complimentary data-sharing tokens.
 - **External attributed** — `llm_external_cost_usd_total` and
-  `llm_external_tokens_total`: out-of-cluster paid API callers (Hermes sessions
-  on `jobs`, local monorepo batch/CLI scripts via `@shepherdjerred/llm-runtime`)
-  pushing workload-labeled counters to `alloy-gateway`'s tailnet metrics
-  receiver (`otlp-metrics:4319`), distinct from subscription estimates in
-  `ai_usage_*`. `LlmUnattributedBilledSpendHigh` alerts whenever 7-day
-  provider-billed spend exceeds `llm_cost_usd_total` plus
-  `llm_external_cost_usd_total` by more than `$25`, closing the attribution loop
-  without introducing an aggregating proxy.
+  `llm_external_tokens_total`: out-of-cluster paid API callers not yet routed
+  through `llm-gateway`, pushed to `alloy-gateway`'s tailnet metrics receiver
+  (`otlp-metrics:4319`).
 
-OpenAI's data-sharing program makes the two disagree on purpose: free tokens
-count in the live series and are absent from the billed one, so billed sitting
-below live is the program working. Billed above live means uninstrumented
-traffic or a stale catalog price. The dashboard shows both side by side rather
-than alerting on the gap, because the uninstrumented share makes any fixed
-tolerance meaningless. Both series have their own daily ceilings, and a
-staleness alert fires when the reconciliation stops succeeding. Google has no
-spend API short of a Cloud Billing export to BigQuery, so it has no billed
-series yet; its caps and Cloud Billing budget alerts cover it.
-
-The billing worker is a single-purpose Activity Worker: it holds the OpenAI and
-Anthropic organization admin keys and has Temporal, telemetry, and HTTPS egress,
-but no flag-service reachability or Kubernetes service-account token. The admin keys
-remain organization-wide at each provider despite that runtime isolation.
+OpenAI's data-sharing program makes live exceed billed on purpose; billed above
+live signals unrouted traffic or stale catalog pricing. Google has no spend API
+outside Cloud Billing exports, so AI Studio caps and Cloud Billing budgets
+cover it. The `temporal-billing-worker` stays isolated as a single-purpose
+Activity Worker with no Kubernetes service-account token.
 
 ## Attribution
 
-Spans carry who a call was made on behalf of, as a `(kind, id)` pair over
-`discord_user`, `guild`, `tracked_player`, and `system`. A bare user ID would
-not have fitted: match reviews are generated for a tracked player nobody asked
-on behalf of, and scheduled reports run across players tracked
-in different servers, so they belong to no single guild. Those workloads declare
-`system` rather than borrowing an arbitrary user, which keeps unattributed spend
-visible as unattributed rather than misfiled.
+Attribution answers two distinct questions: which workload made a call, and
+which person or entity the call served.
 
-The attribution span must be _active_, not merely created. The runtime reads the
-ambient span when it stamps a call's trace ID, so a call made outside one reaches
-the provider with no trace ID, and its cost log can never be joined back to the
-span naming the subject. This is why Scout's cost logs carried a null
-trace ID before the call sites were wrapped: its `gen_ai.chat` spans were trace
-roots with no enclosing application span.
+- **Workload and billing mode** travel with every gateway turn. Reverse-proxy
+  calls inherit their virtual key's `name`, `workload`, and `owner`, enriched
+  with `X-LLM-Caller` (from `LLM_GATEWAY_CALLER`), `x-llm-workload`,
+  `x-llm-host`, and `x-llm-session-id` headers, and record `billing_mode="api"`.
+  Intercepted CLI calls record `billing_mode="subscription"` with the CLI
+  parser name and `x-gateway-host` / proxy-auth host tag.
+- **Subject identity** stays a `(kind, id)` span attribute over `discord_user`,
+  `guild`, `tracked_player`, and `system`, propagated through OpenTelemetry
+  context and `x-llm-subject-kind` / `x-llm-subject-id` headers. Workloads
+  without a human requester declare `system` so background spend stays visibly
+  separated.
 
-The subject then travels through OpenTelemetry context onto each `gen_ai.*`
-span. Attributes are not inherited down a trace and usage is recorded on those
-spans rather than on the attribution span above them, so without that hop a
-query grouping by subject and summing tokens would be reading two different
-spans and would find nothing.
+Because subject IDs are unbounded they never become Prometheus labels. Store
+retention therefore defines the horizon for each query:
 
-Because subject IDs are unbounded they stay span attributes and never become
-metric labels. That choice sets the horizon on every per-subject question:
+| Store                                  | Retention | Answers                                                 |
+| -------------------------------------- | --------- | ------------------------------------------------------- |
+| Prometheus                             | 365 days  | per-caller and per-feature cost, latency, quota ratios  |
+| PostgreSQL (`llm-gateway`) + SeaweedFS | 365 days  | gateway spend ledger, trace index, full redacted bodies |
+| Loki                                   | 90 days   | per-call runtime cost logs, generation IDs              |
+| Tempo                                  | 30 days   | full distributed waterfalls, per-subject attribution    |
 
-| Store                         | Retention | Answers                                   |
-| ----------------------------- | --------- | ----------------------------------------- |
-| Prometheus                    | 365 days  | per-feature cost                          |
-| SeaweedFS + Hub archive index | 365 days  | prompt/response/tool bodies, trace lookup |
-| Loki                          | 90 days   | per-call cost, generation ID              |
-| Tempo                         | 30 days   | full traces, per-subject attribution      |
-
-Tempo is the binding constraint, and Tempo additionally caps a metrics query at
-a three-hour range. Per-subject spend is therefore a recent-window question
-answered by a join rather than a long-range aggregate; see
-[Attribute LLM spend](/how-to/attribute-llm-spend/). A durable per-user ledger
-would need its own store, which is deliberately not built until a chargeback or
-quota requirement justifies it.
-
-Structured-output attempts have their own counter. Billed cost, billed OpenAI
-tokens by service tier, and reconciliation freshness are gauges.
-[`llm-billing`](https://github.com/shepherdjerred/monorepo/tree/main/packages/temporal/src/shared/llm-billing)
-paginates `/v1/organization/usage/decisions` alongside
-`/v1/organization/usage/completions`, summing daily token rows when a project
-and model appear in both. Project IDs, generation IDs, user IDs, prompts, and
-responses never become labels. The `ai_provider_errors_total` and
-`ai_provider_issue_active` series predate the runtime and keep their names, so
-their history stays continuous.
+Tempo caps metrics queries at three hours, so multi-day per-subject spend uses
+a trace-ID join; see [Attribute LLM spend](/how-to/attribute-llm-spend/).
 
 ## Production acceptance
 
-Pods reference the 1Password items that hold their provider credentials. A
-workload whose OpenAI key has not been handed off, or whose `google` or
-`anthropic-federation` stack has not been applied, waits on its missing Secret.
-It never starts without a credential.
-
-Repository configuration or a healthy pod is not production acceptance. A
-provider path is accepted when the operator observes, for each provider and
-endpoint type, the application span, provider child spans, Loki log, live cost,
-body archive, and full-content Tempo record. Anthropic additionally needs the
-exchange in the Console's workload-identity history across several token
-rotations. That history is what proves federation rather than a stray key.
+Workloads referencing 1Password-backed credentials wait on missing Secrets
+rather than starting unconfigured. A healthy pod is not production acceptance:
+a path is accepted only when an operator observes virtual key or federation
+enforcement, the distributed `gen_ai.*` trace in Tempo and Hub `/llm/traces`,
+the archived `.json.gz` body in `s3://llm-archive`, and live Prometheus series.
+For federated Anthropic workloads, acceptance additionally requires verified
+token-exchange entries across rotations in the Claude Console.
