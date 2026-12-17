@@ -1007,6 +1007,20 @@ final class StatsPaperTest {
         new PlayerQuitEvent(
             erroredPlayer, Component.empty(), PlayerQuitEvent.QuitReason.ERRONEOUS_STATE));
 
+    // 4. A keep-alive timeout reaches the quit as KICKED; the kick cause makes it a timeout, and
+    // the bounce row keeps the cause and where the player was.
+    var keepAlivePlayer = addHumanPlayer("KeepAliveHero");
+    listener.onJoin(new PlayerJoinEvent(keepAlivePlayer, Component.empty()));
+    now.updateAndGet(t -> t.plusSeconds(20));
+    listener.onKick(
+        new PlayerKickEvent(
+            keepAlivePlayer,
+            Component.text("Timed out"),
+            Component.empty(),
+            PlayerKickEvent.Cause.TIMEOUT));
+    listener.onQuit(
+        new PlayerQuitEvent(keepAlivePlayer, Component.empty(), PlayerQuitEvent.QuitReason.KICKED));
+
     waitForAsyncDb(customService);
     customService.flush().get();
     customService.close();
@@ -1034,6 +1048,20 @@ final class StatsPaperTest {
                 .contains("\"type\":\"session_ended\"")
                 .contains("\"playerName\":\"ErroredHero\"")
                 .contains("\"endReason\":\"erroneous_state\""));
+    assertThat(allEvents)
+        .anySatisfy(json ->
+            assertThat(json)
+                .contains("\"type\":\"session_ended\"")
+                .contains("\"playerName\":\"KeepAliveHero\"")
+                .contains("\"endReason\":\"timeout\""));
+    assertThat(allEvents)
+        .anySatisfy(json ->
+            assertThat(json)
+                .contains("\"type\":\"connection_bounce\"")
+                .contains("\"playerName\":\"KeepAliveHero\"")
+                .contains("\"kickCause\":\"TIMEOUT\"")
+                .contains("\"context\":{\"platform\":\"java\"")
+                .contains("\"world\":\"world\""));
   }
 
   @Test

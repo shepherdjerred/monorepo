@@ -226,6 +226,7 @@ public final class QolPaper {
 
     paper.listeners.add(new GraveListener(deaths, opening, upkeep, safe));
     paper.listeners.add(new GraveShield());
+    paper.listeners.add(new BeaconRepair(runtime));
     paper.listeners.add(combat);
     paper.listeners.add(sleep);
     if (config.sort().sneakPunch()) {

@@ -136,7 +136,9 @@ final class HttpStatsTransportTest {
                 "Alice",
                 BounceCategory.FULL,
                 "Server full",
-                "ts-mc.net"));
+                "ts-mc.net",
+                null,
+                null));
         service.bufferSnapshots(
             new StatsWire.ServerSnapshot(
                 "2026-11-22T15:00:00Z", List.of(), 100, 0, List.of(), null, null),

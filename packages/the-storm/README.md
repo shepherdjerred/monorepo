@@ -2229,6 +2229,22 @@ most once a minute, when a grave event happens; turning it off removes every
 label. During a Flags outage, production keeps the last value it read, or
 the declared default (on), and other deployments leave labels as they are.
 
+## Beacon effect repair
+
+A vanilla client presets a beacon's screen with the effects the beacon has
+stored, and the server disconnects anyone who confirms effects the beacon's
+tier cannot power ("tried to set invalid beacon effects"). Beacons whose
+pyramid was removed keep their old effects, so confirming them kicked players.
+When a player opens a beacon, QoL computes the pyramid tier from the blocks
+beneath it, the way vanilla does, and drops stored effects that tier cannot
+power: it keeps the primary effect alone when that is still allowed, otherwise
+it clears both. It logs `beacon-effects-normalized` and tells the player. The
+tier comes from the blocks, not the beacon menu, so an intact pyramid keeps its
+effects even before its beacon ticks after a chunk load; if part of the pyramid
+is in an unloaded chunk the beacon is left alone. Vanilla still rejects
+effects during the few seconds before a freshly loaded beacon ticks, or while
+its beam is blocked, because the menu tier is 0 then.
+
 ## World signs and recovery
 
 Chest-shop definitions come from the current sign, its connected inventory and
@@ -4997,3 +5013,14 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   Authenticated configuration-phase drops (`CONFIGURATION_DROP`) are also recorded as
   `connection_bounce` events (`other` category) without duplicating `AsyncPlayerPreLoginEvent`
   bounces.
+- A kick's `connection_bounce` keeps Paper's kick cause (`kickCause`, such as
+  `INVALID_PLAYER_MOVEMENT`, `FLYING_PLAYER`, `SPAM` or `TIMEOUT`) and a `context`: platform,
+  client version and brand, ping, world and position, the last teleport, and recent evidence
+  (attack attempts, damage, respawn, rule-breaking move packets, and the namespaces of the
+  client's plugin channels, which name its mods). The `session-quit` log line repeats them, and a
+  `TIMEOUT` kick ends the session as `timeout` rather than `kick`. When `GrimAC` is enabled,
+  `MoveAnomalyListener` watches move packets through its PacketEvents and logs a `move-anomaly`
+  line (at most five per connection) for each packet that breaks one of the two rules behind
+  vanilla's "Invalid move player packet received" kick: a NaN position or non-finite rotation, or
+  a second position packet before the client's tick-end packet. The line names the rule, the
+  decoded values, and the client's brand and channels.

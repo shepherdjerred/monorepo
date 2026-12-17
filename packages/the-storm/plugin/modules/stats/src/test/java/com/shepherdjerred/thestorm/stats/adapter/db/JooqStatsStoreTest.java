@@ -393,6 +393,8 @@ final class JooqStatsStoreTest {
               "Player" + i,
               BounceCategory.MAINTENANCE.wire(),
               "reason-" + i,
+              null,
+              null,
               null);
       store
           .save(

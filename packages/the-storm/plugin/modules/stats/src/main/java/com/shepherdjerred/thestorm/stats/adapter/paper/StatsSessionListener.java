@@ -1,19 +1,21 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
+import static java.util.Objects.requireNonNull;
+
 import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.BounceCategory;
 import com.shepherdjerred.thestorm.stats.domain.BounceClassifier;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.JoinAddresses;
+import com.shepherdjerred.thestorm.stats.domain.Platform;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -49,16 +51,18 @@ public final class StatsSessionListener implements Listener {
   private final InstantSource time;
   private final Logger logger;
   private final boolean recordConfigDrops;
+  private final KickEvidenceTracker evidence;
   private final Map<UUID, PendingLogin> pendingLogins = new ConcurrentHashMap<>();
   private final Map<UUID, JoinSummary> activeJoins = new HashMap<>();
   private final Map<UUID, Runnable> pendingQuitEnrichments = new HashMap<>();
-  private final Set<UUID> kickedPlayers = new HashSet<>();
+  private final Map<UUID, KickRecord> kicks = new HashMap<>();
 
   public record Hooks(
       Function<Player, Runnable> quitSnapshotPreparer,
       Consumer<@Nullable UUID> presenceChanged,
       Logger logger,
-      boolean recordConfigDrops) {}
+      boolean recordConfigDrops,
+      KickEvidenceTracker evidence) {}
 
   public StatsSessionListener(StatsService service, PlayerStateReader stateReader) {
     this(
@@ -68,7 +72,8 @@ public final class StatsSessionListener implements Listener {
             ignored -> () -> {},
             ignored -> {},
             LoggerFactory.getLogger(StatsSessionListener.class),
-            true));
+            true,
+            new KickEvidenceTracker(stateReader.time())));
   }
 
   public StatsSessionListener(
@@ -82,7 +87,8 @@ public final class StatsSessionListener implements Listener {
             quitSnapshotPreparer,
             ignored -> {},
             LoggerFactory.getLogger(StatsSessionListener.class),
-            true));
+            true,
+            new KickEvidenceTracker(stateReader.time())));
   }
 
   public StatsSessionListener(
@@ -97,7 +103,8 @@ public final class StatsSessionListener implements Listener {
             quitSnapshotPreparer,
             presenceChanged,
             LoggerFactory.getLogger(StatsSessionListener.class),
-            true));
+            true,
+            new KickEvidenceTracker(stateReader.time())));
   }
 
   public StatsSessionListener(StatsService service, PlayerStateReader stateReader, Hooks hooks) {
@@ -108,6 +115,7 @@ public final class StatsSessionListener implements Listener {
     this.time = stateReader.time();
     this.logger = hooks.logger();
     this.recordConfigDrops = hooks.recordConfigDrops();
+    this.evidence = hooks.evidence();
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -126,7 +134,9 @@ public final class StatsSessionListener implements Listener {
             event.getName(),
             category,
             BounceClassifier.sanitizeReason(rawReason),
-            host));
+            host,
+            null,
+            null));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -148,7 +158,9 @@ public final class StatsSessionListener implements Listener {
             pending.playerName(),
             BounceCategory.CONFIG_DROP,
             "Disconnected during configuration phase before joining",
-            pending.joinAddress()));
+            pending.joinAddress(),
+            null,
+            null));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -157,7 +169,7 @@ public final class StatsSessionListener implements Listener {
     if (!Humans.isHuman(player)) {
       return;
     }
-    kickedPlayers.remove(player.getUniqueId());
+    kicks.remove(player.getUniqueId());
     var pending = pendingLogins.remove(player.getUniqueId());
     var host = pending == null ? null : pending.joinAddress();
     var joinInput = stateReader.joinInput(player, host);
@@ -203,7 +215,9 @@ public final class StatsSessionListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onGameModeChange(PlayerGameModeChangeEvent event) {
     var player = event.getPlayer();
-    if (!Humans.isHuman(player)) {
+    // Paper applies the saved game mode while loading a player, before ping exists; join samples
+    // it.
+    if (!Humans.isHuman(player) || !player.isOnline()) {
       return;
     }
     service.syncState(
@@ -216,16 +230,45 @@ public final class StatsSessionListener implements Listener {
     if (!Humans.isHuman(player)) {
       return;
     }
-    kickedPlayers.add(player.getUniqueId());
+    var uuid = player.getUniqueId();
+    var cause = event.getCause().name();
     var rawReason = plain(event.reason());
-    var category = BounceClassifier.classifyKick(event.getCause().name(), rawReason);
+    var reason = BounceClassifier.sanitizeReason(rawReason);
+    var context = kickContext(player);
+    kicks.put(uuid, new KickRecord(cause, reason, context));
     service.recordBounce(
         new StatsService.BounceInput(
-            player.getUniqueId(),
+            uuid,
             player.getName(),
-            category,
-            BounceClassifier.sanitizeReason(rawReason),
-            null));
+            BounceClassifier.classifyKick(cause, rawReason),
+            reason,
+            null,
+            cause,
+            context));
+  }
+
+  private StatsWire.BounceContext kickContext(Player player) {
+    var uuid = player.getUniqueId();
+    var join = activeJoins.get(uuid);
+    var now = time.instant();
+    var found = evidence.snapshot(uuid);
+    // A player being kicked is still in the world, so it always has a location.
+    var loc = requireNonNull(player.getLocation(), "kicked player location");
+    return new StatsWire.BounceContext(
+        join == null ? Platform.detect(uuid, player.getClientBrandName()).wire() : join.platform(),
+        join == null ? null : join.clientVersion(),
+        join == null ? player.getClientBrandName() : join.clientBrand(),
+        stateReader.pingOf(player),
+        player.getWorld().getName(),
+        round(loc.getX()),
+        round(loc.getY()),
+        round(loc.getZ()),
+        found.teleportSummary(now),
+        found.summary(now));
+  }
+
+  private static double round(double coordinate) {
+    return Math.round(coordinate * 100.0) / 100.0;
   }
 
   @EventHandler(priority = EventPriority.LOWEST)
@@ -249,7 +292,8 @@ public final class StatsSessionListener implements Listener {
     if (enrichQuitSnapshot != null) {
       enrichQuitSnapshot.run();
     }
-    var endReason = mapEndReason(kickedPlayers.remove(uuid), event.getReason());
+    var kick = kicks.remove(uuid);
+    var endReason = EndReason.ofQuit(kick == null ? null : kick.cause(), event.getReason().name());
     var ping = stateReader.pingOf(player);
     var join = activeJoins.remove(uuid);
     var durationMs =
@@ -265,31 +309,22 @@ public final class StatsSessionListener implements Listener {
                     && Math.hypot(loc.getX() - join.startX(), loc.getZ() - join.startZ())
                         >= SPAWN_MOVE_THRESHOLD_BLOCKS));
     logger.info(
-        "session-quit player={} uuid={} platform={} version={} quitReason={} endReason={} durationMs={} pingMs={} endWorld={} movedFromSpawn={}",
+        "session-quit player={} uuid={} platform={} version={} brand={} quitReason={} endReason={} durationMs={} pingMs={} endWorld={} movedFromSpawn={}{}",
         player.getName(),
         uuid,
         join == null ? "unknown" : join.platform(),
         join == null ? "unknown" : join.clientVersion(),
+        join == null || join.clientBrand() == null ? "unknown" : join.clientBrand(),
         event.getReason().name(),
         endReason.wire(),
         durationMs,
         ping == null ? -1 : ping,
         endWorld,
-        movedFromSpawn);
+        movedFromSpawn,
+        kick == null ? "" : kick.logSuffix());
     service.playerLeft(uuid, endReason, ping);
+    evidence.forget(uuid);
     presenceChanged.accept(uuid);
-  }
-
-  private static EndReason mapEndReason(boolean kickedEvent, PlayerQuitEvent.QuitReason reason) {
-    if (kickedEvent || reason == PlayerQuitEvent.QuitReason.KICKED) {
-      return EndReason.KICK;
-    }
-    return switch (reason) {
-      case TIMED_OUT -> EndReason.TIMEOUT;
-      case ERRONEOUS_STATE -> EndReason.ERRONEOUS_STATE;
-      case KICKED -> EndReason.KICK;
-      case DISCONNECTED -> EndReason.DISCONNECT;
-    };
   }
 
   private void rememberLogin(UUID playerUuid, String playerName, @Nullable String host) {
@@ -307,6 +342,30 @@ public final class StatsSessionListener implements Listener {
   }
 
   private record PendingLogin(String playerName, @Nullable String joinAddress, Instant allowedAt) {}
+
+  /** A kick waiting for its quit event, which reports it on the session-quit line. */
+  private record KickRecord(String cause, String reason, StatsWire.BounceContext context) {
+
+    String logSuffix() {
+      return " kickCause="
+          + cause
+          + " kickReason=\""
+          + reason
+          + "\" at="
+          + context.world()
+          + " "
+          + context.x()
+          + " "
+          + context.y()
+          + " "
+          + context.z()
+          + " lastTeleport=\""
+          + (context.lastTeleport() == null ? "none" : context.lastTeleport())
+          + "\" evidence=\""
+          + (context.evidence() == null ? "none" : context.evidence())
+          + "\"";
+    }
+  }
 
   private record JoinSummary(
       Instant joinedAt,

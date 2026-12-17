@@ -171,12 +171,15 @@ public final class StatsService implements AutoCloseable {
         "save combat event");
   }
 
+  /** A bounce; {@code kickCause} and {@code context} are null for login-stage bounces. */
   public record BounceInput(
       @Nullable UUID playerUuid,
       String playerName,
       BounceCategory category,
       String reason,
-      @Nullable String joinAddress) {}
+      @Nullable String joinAddress,
+      @Nullable String kickCause,
+      StatsWire.@Nullable BounceContext context) {}
 
   public void recordBounce(BounceInput bounce) {
     if (stopped) {
@@ -193,7 +196,9 @@ public final class StatsService implements AutoCloseable {
             CombatClassifier.boundName(bounce.playerName()),
             bounce.category().wire(),
             bounce.reason(),
-            bounce.joinAddress());
+            bounce.joinAddress(),
+            bounce.kickCause(),
+            bounce.context());
     observe(
         store.save(
             new StatsWrite(

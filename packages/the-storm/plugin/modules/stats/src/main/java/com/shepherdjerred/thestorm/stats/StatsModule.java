@@ -11,11 +11,13 @@ import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
+import com.shepherdjerred.thestorm.stats.adapter.grim.MoveAnomalyListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
+import com.shepherdjerred.thestorm.stats.adapter.paper.KickEvidenceTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.LiveMapPrivacy;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
@@ -259,6 +261,7 @@ public final class StatsModule implements StormModule {
             context.time(),
             context.logger());
     boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
+    var kickEvidence = new KickEvidenceTracker(context.time());
     var sessionListener =
         new StatsSessionListener(
             service,
@@ -267,7 +270,8 @@ public final class StatsModule implements StormModule {
                 sampler::prepareQuitSnapshot,
                 presence.publish(),
                 context.logger(),
-                !packetFunnelEnabled));
+                !packetFunnelEnabled,
+                kickEvidence));
     var combatListener = new StatsCombatListener(service, stateReader);
     var mining =
         new MiningSignals(
@@ -277,6 +281,7 @@ public final class StatsModule implements StormModule {
                 context.time(),
                 () -> randomUuid(context),
                 context.logger()));
+    server.getPluginManager().registerEvents(kickEvidence, context.plugin());
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
     server.getPluginManager().registerEvents(signalListener, context.plugin());
@@ -287,11 +292,22 @@ public final class StatsModule implements StormModule {
             .activityFeed()
             .map(feed -> feed.observe((playerUuid, active) -> service.syncAfk(playerUuid, !active)))
             .orElse(() -> {});
-    Runnable funnelUnsubscribe =
+    Runnable connectionFunnel =
         packetFunnelEnabled
             ? ConnectionFunnelListener.register(
                 new ConnectionFunnel(context.time()), service, context.logger())
             : () -> {};
+    Runnable moveDiagnostic =
+        packetFunnelEnabled
+            ? MoveAnomalyListener.register(
+                kickEvidence::fingerprint, kickEvidence::recordMoveAnomaly, context.logger())
+            : () -> {};
+    Runnable funnelUnsubscribe =
+        () -> {
+          connectionFunnel.run();
+          moveDiagnostic.run();
+          HandlerList.unregisterAll(kickEvidence);
+        };
 
     for (var online : server.getOnlinePlayers()) {
       if (Humans.isHuman(online)) {

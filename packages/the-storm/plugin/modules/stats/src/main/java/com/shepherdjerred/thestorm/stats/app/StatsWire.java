@@ -236,8 +236,49 @@ public final class StatsWire {
       String playerName,
       String category,
       String reason,
-      @Nullable String joinAddress)
+      @Nullable String joinAddress,
+      @Nullable String kickCause,
+      @Nullable BounceContext context)
       implements IngestEvent {}
+
+  /** Where a kicked player was and what preceded the kick; null for login-stage bounces. */
+  public record BounceContext(
+      String platform,
+      @Nullable String clientVersion,
+      @Nullable String clientBrand,
+      @Nullable Integer pingMs,
+      String world,
+      double x,
+      double y,
+      double z,
+      @Nullable String lastTeleport,
+      @Nullable String evidence) {
+    public static final int MAX_LABEL_LENGTH = 64;
+    public static final int MAX_TELEPORT_LENGTH = 160;
+    public static final int MAX_EVIDENCE_LENGTH = 480;
+
+    public BounceContext {
+      if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+        throw new IllegalArgumentException("bounce context position must be finite");
+      }
+      if (pingMs != null && pingMs < 0) {
+        throw new IllegalArgumentException("bounce context ping must be non-negative");
+      }
+      world = world.isBlank() ? "unknown" : bounded(world, MAX_LABEL_LENGTH);
+      clientVersion = optional(clientVersion, MAX_LABEL_LENGTH);
+      clientBrand = optional(clientBrand, MAX_LABEL_LENGTH);
+      lastTeleport = optional(lastTeleport, MAX_TELEPORT_LENGTH);
+      evidence = optional(evidence, MAX_EVIDENCE_LENGTH);
+    }
+
+    private static @Nullable String optional(@Nullable String value, int max) {
+      return value == null || value.isBlank() ? null : bounded(value, max);
+    }
+
+    private static String bounded(String value, int max) {
+      return value.length() <= max ? value : value.substring(0, max);
+    }
+  }
 
   public record RwfMatchPlayer(
       String uuid,

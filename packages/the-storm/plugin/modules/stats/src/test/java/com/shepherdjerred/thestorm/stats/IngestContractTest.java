@@ -114,6 +114,8 @@ final class IngestContractTest {
     assertRecordMatches(contract.required("rwfBotFields"), StatsWire.RwfBotSnapshot.class);
     assertRecordMatches(contract.required("rwfMapFields"), StatsWire.RwfMapSnapshot.class);
     assertRecordMatches(contract.required("rwfMatchPlayerFields"), StatsWire.RwfMatchPlayer.class);
+    assertRecordMatches(
+        contract.required("connectionBounceContextFields"), StatsWire.BounceContext.class);
     assertRecordMatches(contract.required("arenaRunPlayerFields"), StatsWire.ArenaRunPlayer.class);
 
     var eventFields = contract.required("eventFields");
@@ -226,7 +228,26 @@ final class IngestContractTest {
             null);
     var bounce =
         new StatsWire.ConnectionBounceEvent(
-            "connection_bounce", id, ts, id, "Alice", "maintenance", "Server restarting", null);
+            "connection_bounce",
+            id,
+            ts,
+            id,
+            "Alice",
+            "kicked",
+            "Invalid move player packet received",
+            null,
+            "INVALID_PLAYER_MOVEMENT",
+            new StatsWire.BounceContext(
+                "java",
+                "26.3",
+                "fabric",
+                92,
+                "frontier",
+                6780.5,
+                64.0,
+                -357.25,
+                "PLUGIN frontier 6780 64 -357 -> frontier 6760 64 -360 30000ms ago",
+                "attack=SHEEP cancelled 40ms ago; channels=fabric,voicechat"));
     var rwfPlayer =
         new StatsWire.RwfMatchPlayer(
             id, "Alice", "red", "trooper", "WIN", 5, 2, 1, 120, 80, 1, 0, 1, 1, 2, 15, 8, 2,
@@ -354,6 +375,9 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("session_ended"), ended);
     assertJsonKeysMatch(eventFields.required("combat_event"), combat);
     assertJsonKeysMatch(eventFields.required("connection_bounce"), bounce);
+    assertJsonKeysMatch(
+        contract.required("connectionBounceContextFields"),
+        java.util.Objects.requireNonNull(bounce.context()));
     assertJsonKeysMatch(eventFields.required("rwf_match_completed"), rwfMatch);
     assertJsonKeysMatch(eventFields.required("arena_run_completed"), arenaRun);
     assertJsonKeysMatch(eventFields.required("shard_upgrade"), shardUpgrade);
