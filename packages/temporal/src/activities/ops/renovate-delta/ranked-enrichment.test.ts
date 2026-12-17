@@ -669,6 +669,42 @@ describe("Digest-only updates", () => {
         },
       },
     });
-    expect(evidence).toMatchObject({ evidenceSource: "none", complete: false });
+    expect(evidence).toMatchObject({
+      evidenceSource: "none",
+      complete: false,
+      reason: "digest-only",
+    });
+  });
+
+  test("a floating non-semver Docker tag digest update (e.g. latest) is classified as digest-only", async () => {
+    const evidence = await fetchCandidateChangelogEvidence({
+      candidate: {
+        packageName: "library/alpine",
+        ecosystem: "docker",
+        currentDigest: "sha256:old",
+        targetDigest: "sha256:new",
+        updateType: "digest",
+        cacheKey: "alpine-latest-digest",
+        targetVersion: "latest",
+        runningVersion: null,
+        pinnedVersion: "latest",
+        effectiveFromVersion: null,
+        consumers: ["packages/version-catalog/src/catalog.json"],
+      },
+      enableOfficialNotesDiscovery: false,
+      github: {
+        releasesBetweenWithCoverage: async () => {
+          throw new Error("Digest-only changes have no tag release range");
+        },
+        compareCommits: async () => {
+          throw new Error("OCI digests are not Git refs");
+        },
+      },
+    });
+    expect(evidence).toMatchObject({
+      evidenceSource: "none",
+      complete: false,
+      reason: "digest-only",
+    });
   });
 });
