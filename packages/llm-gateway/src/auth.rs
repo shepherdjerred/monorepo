@@ -11,6 +11,7 @@ pub struct ExtractedAuthHeaders {
     pub trace_id: Option<String>,
     pub parent_span_id: Option<String>,
     pub subject: Option<LlmSubject>,
+    pub caller: Option<String>,
     pub workload: Option<String>,
     pub host: Option<String>,
     pub session_id: Option<String>,
@@ -42,6 +43,7 @@ impl ExtractedAuthHeaders {
             trace_id,
             parent_span_id,
             subject,
+            caller: header_str(headers, "x-llm-caller"),
             workload: header_str(headers, "x-llm-workload"),
             host: header_str(headers, "x-llm-host"),
             session_id: header_str(headers, "x-llm-session-id"),
@@ -54,7 +56,7 @@ impl ExtractedAuthHeaders {
     pub fn into_caller_context(&self, key: &VirtualKeyRecord) -> CallerContext {
         CallerContext {
             virtual_key_id: Some(key.id),
-            caller: key.name.clone(),
+            caller: self.caller.clone().unwrap_or_else(|| key.name.clone()),
             workload: self
                 .workload
                 .clone()
@@ -247,9 +249,11 @@ mod tests {
         headers.insert("x-llm-workload", HeaderValue::from_str("scout")?);
         headers.insert("x-llm-host", HeaderValue::from_str("karpathy")?);
         headers.insert("x-llm-session-id", HeaderValue::from_str("sess-42")?);
+        headers.insert("x-llm-caller", HeaderValue::from_str("storm-brain")?);
         headers.insert("x-agent-key", HeaderValue::from_str("agent-alpha")?);
 
         let extracted = ExtractedAuthHeaders::from_headers(&headers);
+        assert_eq!(extracted.caller.as_deref(), Some("storm-brain"));
         assert_eq!(
             extracted.virtual_key.as_deref(),
             Some("gw_12345678_abcdefabcdefabcdefabcdef")

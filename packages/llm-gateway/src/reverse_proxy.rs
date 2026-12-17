@@ -1120,8 +1120,19 @@ fn build_upstream_headers(
     upstream_key: &str,
 ) -> HeaderMap {
     let mut out = HeaderMap::new();
+    let mut client_accepts_gzip = false;
     for (name, value) in incoming {
         let lower = name.as_str().to_ascii_lowercase();
+        if lower == "accept-encoding" {
+            if value
+                .to_str()
+                .ok()
+                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
+            {
+                client_accepts_gzip = true;
+            }
+            continue;
+        }
         if is_hop_by_hop_header(&lower)
             || is_client_auth_or_attribution_header(&lower)
             || lower == "content-length"
@@ -1129,6 +1140,12 @@ fn build_upstream_headers(
             continue;
         }
         out.append(name.clone(), value.clone());
+    }
+    if client_accepts_gzip {
+        out.insert(
+            HeaderName::from_static("accept-encoding"),
+            HeaderValue::from_static("gzip"),
+        );
     }
 
     match provider {
@@ -1198,6 +1215,7 @@ fn is_client_auth_or_attribution_header(lower_name: &str) -> bool {
             | "x-goog-api-key"
             | "x-llm-subject-kind"
             | "x-llm-subject-id"
+            | "x-llm-caller"
             | "x-llm-workload"
             | "x-llm-host"
             | "x-llm-session-id"
@@ -1727,5 +1745,32 @@ mod tests {
         assert_eq!(turns[0].usage.input_tokens, 100);
         assert_eq!(turns[0].usage.output_tokens, 50);
         Ok(())
+    }
+
+    #[test]
+    fn normalizes_accept_encoding_and_strips_x_llm_caller() {
+        let mut incoming = HeaderMap::new();
+        incoming.insert(
+            HeaderName::from_static("accept-encoding"),
+            HeaderValue::from_static("gzip, deflate, br, zstd"),
+        );
+        incoming.insert(
+            HeaderName::from_static("x-llm-caller"),
+            HeaderValue::from_static("storm-brain"),
+        );
+        let out = build_upstream_headers(&incoming, Provider::Openai, "sk-test");
+        assert_eq!(
+            out.get("accept-encoding").and_then(|v| v.to_str().ok()),
+            Some("gzip")
+        );
+        assert!(out.get("x-llm-caller").is_none());
+
+        let mut br_only = HeaderMap::new();
+        br_only.insert(
+            HeaderName::from_static("accept-encoding"),
+            HeaderValue::from_static("br, zstd"),
+        );
+        let out_br = build_upstream_headers(&br_only, Provider::Openai, "sk-test");
+        assert!(out_br.get("accept-encoding").is_none());
     }
 }

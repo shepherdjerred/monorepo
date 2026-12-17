@@ -921,9 +921,20 @@ fn copy_filtered_request_headers(
     port: u16,
 ) {
     let mut has_host = false;
+    let mut client_accepts_gzip = false;
     for (name, val) in src {
         let lower = name.as_str().to_ascii_lowercase();
         if lower == "proxy-connection" || lower == "proxy-authorization" {
+            continue;
+        }
+        if lower == "accept-encoding" {
+            if val
+                .to_str()
+                .ok()
+                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
+            {
+                client_accepts_gzip = true;
+            }
             continue;
         }
         if is_h2 {
@@ -946,6 +957,12 @@ fn copy_filtered_request_headers(
             has_host = true;
         }
         dst.append(name.clone(), val.clone());
+    }
+    if client_accepts_gzip {
+        dst.insert(
+            header::ACCEPT_ENCODING,
+            http::HeaderValue::from_static("gzip"),
+        );
     }
     if !is_h2
         && !has_host
@@ -1705,5 +1722,30 @@ mod tests {
 
         let _ = tx.send(true);
         Ok(())
+    }
+
+    #[test]
+    fn normalizes_accept_encoding_for_mitm_requests() {
+        let mut src = HeaderMap::new();
+        src.insert(
+            header::ACCEPT_ENCODING,
+            http::HeaderValue::from_static("gzip, deflate, br, zstd"),
+        );
+        let mut dst = HeaderMap::new();
+        copy_filtered_request_headers(&src, &mut dst, true, "api.anthropic.com", 443);
+        assert_eq!(
+            dst.get(header::ACCEPT_ENCODING)
+                .and_then(|v| v.to_str().ok()),
+            Some("gzip")
+        );
+
+        let mut br_only = HeaderMap::new();
+        br_only.insert(
+            header::ACCEPT_ENCODING,
+            http::HeaderValue::from_static("br, zstd"),
+        );
+        let mut dst_br = HeaderMap::new();
+        copy_filtered_request_headers(&br_only, &mut dst_br, false, "api.anthropic.com", 443);
+        assert!(dst_br.get(header::ACCEPT_ENCODING).is_none());
     }
 }
