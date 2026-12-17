@@ -20,7 +20,7 @@ import {
 import type { InspectForumBaseline } from "./baseline-settlement.ts";
 import { Application, Metadata, nativeJob, nativePod } from "./native.ts";
 import { requireBundlePolicy } from "./source-policy.ts";
-import type { ForumPolicyReader } from "./source-policy.ts";
+import type { ForumPolicyReader } from "./policy-reader.ts";
 import { createOriginalForumPolicyReader } from "./legacy-policy.ts";
 import type { OriginalForumPolicy } from "./legacy-policy.ts";
 import { createNativeForumReader } from "./native-reader.ts";

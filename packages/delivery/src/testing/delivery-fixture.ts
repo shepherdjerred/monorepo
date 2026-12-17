@@ -9,7 +9,7 @@ import {
   testOperator,
   testPublisher,
 } from "./seed.ts";
-import type { ForumPolicyReader } from "#infrastructure/forum/source-policy.ts";
+import type { ForumPolicyReader } from "#infrastructure/forum/policy-reader.ts";
 import type { TestRegistration } from "./seed.ts";
 import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ForumBundlePolicySchema } from "@shepherdjerred/ops-model/forum-bundle-policy.ts";
-import type { ForumPolicyReader } from "./source-policy.ts";
+import type { ForumPolicyReader } from "./policy-reader.ts";
 import { createForumPolicyReader } from "./source-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
 

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { compareVersions } from "./version-diff.ts";
 import * as staticSites from "./static-site-contract.ts";
 import * as platform from "./platform-contract.ts";
 import * as workers from "./worker-contract.ts";
@@ -431,6 +430,19 @@ export const WorkerRolloutSnapshotSchema = z.object({
   versionSet: VersionSetRevisionSchema,
 });
 export type WorkerRolloutSnapshot = z.infer<typeof WorkerRolloutSnapshotSchema>;
-export function diffVersionSets(...args: Parameters<typeof compareVersions>) {
-  return compareVersions(...args);
+export function diffVersionSets(
+  from: VersionSetRevision | null,
+  to: VersionSetRevision,
+) {
+  const components = [
+    ...new Set([
+      ...Object.keys(from?.components ?? {}),
+      ...Object.keys(to.components),
+    ]),
+  ].sort();
+  return components.flatMap((component) => {
+    const before = from?.components[component] ?? null;
+    const after = to.components[component] ?? null;
+    return before?.id === after?.id ? [] : [{ component, before, after }];
+  });
 }

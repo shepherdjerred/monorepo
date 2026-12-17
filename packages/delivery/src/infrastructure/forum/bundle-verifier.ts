@@ -5,7 +5,7 @@ import type { VerifyForumBundle } from "./bundles.ts";
 import { MAX_FORUM_BUNDLE_BYTES } from "./zip-directory.ts";
 import { verifyForumBundleZip } from "./zip.ts";
 import { requireBundlePolicy } from "./source-policy.ts";
-import type { ForumPolicyReader } from "./source-policy.ts";
+import type { ForumPolicyReader } from "./policy-reader.ts";
 import { createOriginalForumPolicyReader } from "./legacy-policy.ts";
 
 export type ForumBundleReader = (key: string) => Promise<Uint8Array>;

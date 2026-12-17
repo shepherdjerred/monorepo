@@ -8,10 +8,8 @@ import { DeliveryError } from "#domain/error.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
 import { version, environment } from "#infrastructure/delivery-data.ts";
+import type { ForumPolicyReader } from "./policy-reader.ts";
 
-export type ForumPolicyReader = (
-  revision: string,
-) => Promise<typeof forumBundlePolicy>;
 type Transport = (
   input: string | URL | Request,
   init?: RequestInit,
