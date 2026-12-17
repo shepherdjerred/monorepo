@@ -1,0 +1,144 @@
+use crate::types::GatewayError;
+use std::env;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct UpstreamUrls {
+    pub openai: String,
+    pub anthropic: String,
+    pub google: String,
+    pub groq: String,
+}
+
+impl Default for UpstreamUrls {
+    fn default() -> Self {
+        Self {
+            openai: "https://api.openai.com".to_owned(),
+            anthropic: "https://api.anthropic.com".to_owned(),
+            google: "https://generativelanguage.googleapis.com".to_owned(),
+            groq: "https://api.groq.com".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UpstreamKeys {
+    pub openai: Option<String>,
+    pub anthropic: Option<String>,
+    pub google: Option<String>,
+    pub groq: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GatewayConfig {
+    pub host: String,
+    pub port: u16,
+    pub proxy_host: String,
+    pub proxy_port: u16,
+    pub database_url: Option<String>,
+    pub catalog_path: PathBuf,
+    pub admin_token: Option<String>,
+    pub otlp_endpoint: Option<String>,
+    pub seaweedfs_endpoint: Option<String>,
+    pub seaweedfs_bucket: String,
+    pub seaweedfs_access_key: Option<String>,
+    pub seaweedfs_secret_key: Option<String>,
+    pub seaweedfs_region: String,
+    pub ca_cert_path: Option<PathBuf>,
+    pub ca_key_path: Option<PathBuf>,
+    pub upstream_urls: UpstreamUrls,
+    pub upstream_keys: UpstreamKeys,
+    pub service_name: String,
+}
+
+impl GatewayConfig {
+    pub fn from_env() -> Result<Self, GatewayError> {
+        let port = parse_port("PORT", 7480)?;
+        let proxy_port = parse_port("PROXY_PORT", 8080)?;
+
+        let catalog_path = env::var("CATALOG_PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| default_catalog_path());
+
+        let defaults = UpstreamUrls::default();
+        let upstream_urls = UpstreamUrls {
+            openai: non_empty_env("UPSTREAM_OPENAI_URL").unwrap_or(defaults.openai),
+            anthropic: non_empty_env("UPSTREAM_ANTHROPIC_URL").unwrap_or(defaults.anthropic),
+            google: non_empty_env("UPSTREAM_GOOGLE_URL").unwrap_or(defaults.google),
+            groq: non_empty_env("UPSTREAM_GROQ_URL").unwrap_or(defaults.groq),
+        };
+
+        Ok(Self {
+            host: non_empty_env("HOST").unwrap_or_else(|| "0.0.0.0".to_owned()),
+            port,
+            proxy_host: non_empty_env("PROXY_HOST").unwrap_or_else(|| "0.0.0.0".to_owned()),
+            proxy_port,
+            database_url: non_empty_env("DATABASE_URL"),
+            catalog_path,
+            admin_token: non_empty_env("ADMIN_TOKEN"),
+            otlp_endpoint: non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT"),
+            seaweedfs_endpoint: non_empty_env("SEAWEEDFS_ENDPOINT"),
+            seaweedfs_bucket: non_empty_env("SEAWEEDFS_BUCKET")
+                .unwrap_or_else(|| "llm-archive".to_owned()),
+            seaweedfs_access_key: non_empty_env("SEAWEEDFS_ACCESS_KEY"),
+            seaweedfs_secret_key: non_empty_env("SEAWEEDFS_SECRET_KEY"),
+            seaweedfs_region: non_empty_env("SEAWEEDFS_REGION")
+                .unwrap_or_else(|| "us-east-1".to_owned()),
+            ca_cert_path: non_empty_env("CA_CERT_PATH").map(PathBuf::from),
+            ca_key_path: non_empty_env("CA_KEY_PATH").map(PathBuf::from),
+            upstream_urls,
+            upstream_keys: UpstreamKeys {
+                openai: non_empty_env("OPENAI_API_KEY"),
+                anthropic: non_empty_env("ANTHROPIC_API_KEY"),
+                google: non_empty_env("GEMINI_API_KEY")
+                    .or_else(|| non_empty_env("GOOGLE_GENERATIVE_AI_API_KEY")),
+                groq: non_empty_env("GROQ_API_KEY"),
+            },
+            service_name: non_empty_env("OTEL_SERVICE_NAME")
+                .unwrap_or_else(|| "llm-gateway".to_owned()),
+        })
+    }
+
+    #[must_use]
+    pub fn configured_secret_values(&self) -> Vec<String> {
+        [
+            self.admin_token.as_ref(),
+            self.seaweedfs_access_key.as_ref(),
+            self.seaweedfs_secret_key.as_ref(),
+            self.upstream_keys.openai.as_ref(),
+            self.upstream_keys.anthropic.as_ref(),
+            self.upstream_keys.google.as_ref(),
+            self.upstream_keys.groq.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|s| s.len() >= 8)
+        .cloned()
+        .collect()
+    }
+}
+
+fn non_empty_env(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+fn parse_port(name: &str, default: u16) -> Result<u16, GatewayError> {
+    match non_empty_env(name) {
+        None => Ok(default),
+        Some(raw) => raw
+            .parse::<u16>()
+            .map_err(|err| GatewayError::Config(format!("invalid {name} '{raw}': {err}"))),
+    }
+}
+
+fn default_catalog_path() -> PathBuf {
+    let repo_rel = PathBuf::from("../llm-models/src/catalog.json");
+    if repo_rel.exists() {
+        return repo_rel;
+    }
+    let root_rel = PathBuf::from("packages/llm-models/src/catalog.json");
+    if root_rel.exists() {
+        return root_rel;
+    }
+    PathBuf::from("/etc/llm-gateway/catalog.json")
+}

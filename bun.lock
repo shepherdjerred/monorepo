@@ -1601,6 +1601,10 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/llm-gateway": {
+      "name": "@shepherdjerred/llm-gateway",
+      "version": "0.1.0",
+    },
     "packages/llm-models": {
       "name": "@shepherdjerred/llm-models",
       "version": "1.0.0",
@@ -5038,6 +5042,8 @@
     "@shepherdjerred/landing-pages": ["@shepherdjerred/landing-pages@workspace:packages/landing-pages"],
 
     "@shepherdjerred/leetcode": ["@shepherdjerred/leetcode@workspace:packages/leetcode"],
+
+    "@shepherdjerred/llm-gateway": ["@shepherdjerred/llm-gateway@workspace:packages/llm-gateway"],
 
     "@shepherdjerred/llm-models": ["@shepherdjerred/llm-models@workspace:packages/llm-models"],
 

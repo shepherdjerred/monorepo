@@ -336,11 +336,14 @@ function underRoot(root: string): Exemption {
 }
 
 const inLlmRuntime = underRoot(LLM_RUNTIME_ROOT);
+const inLlmRuntimeOrGateway: Exemption = (filePath) =>
+  filePath.startsWith(LLM_RUNTIME_ROOT) ||
+  filePath.startsWith("packages/llm-gateway/");
 
 // Each rule's reviewed exceptions. A rule with no entry has none.
 const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
   "federation-shadowing-key": [
-    inLlmRuntime,
+    inLlmRuntimeOrGateway,
     isLocalBootstrapFile,
     isTestOrFixture,
     inSet(CREDENTIAL_SANITIZER_PATHS),
@@ -348,7 +351,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     isPath(PR_FLEET_CREDENTIAL_REDACTION_PATH),
   ],
   "provider-api-key": [
-    inLlmRuntime,
+    inLlmRuntimeOrGateway,
     isLocalBootstrapFile,
     isTestOrFixture,
     isProviderCredentialWiringLine,
@@ -374,7 +377,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     (filePath, source) =>
       filePath === BRIM_API_BILLING_ENDPOINTS &&
       brimBillingLineIsAllowed(source),
-    inLlmRuntime,
+    inLlmRuntimeOrGateway,
     isTestOrFixture,
     isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     isPath(SUBSCRIPTION_QUOTA_ENDPOINTS),

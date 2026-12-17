@@ -1,0 +1,248 @@
+use crate::types::{GatewayError, NormalizedUsage, Provider};
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LongContextSurcharge {
+    pub threshold_input_tokens: u64,
+    pub input_multiplier: f64,
+    pub output_multiplier: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheWriteByTtl {
+    #[serde(rename = "5m")]
+    pub five_m: Option<f64>,
+    #[serde(rename = "1h")]
+    pub one_h: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerToolPricing {
+    pub web_search_per_request: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextPricing {
+    pub input: f64,
+    pub cached_input: Option<f64>,
+    pub cache_read: Option<f64>,
+    pub cache_write: Option<f64>,
+    pub cache_write_by_ttl: Option<CacheWriteByTtl>,
+    pub output: f64,
+    pub long_context_surcharge: Option<LongContextSurcharge>,
+    pub service_tier_multipliers: Option<HashMap<String, f64>>,
+    pub server_tool_pricing: Option<ServerToolPricing>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "modality", rename_all = "lowercase")]
+pub enum ModelPricing {
+    Text(TextPricing),
+    Image {
+        #[serde(flatten)]
+        _extra: serde_json::Value,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PricingPeriod {
+    pub effective_from: Option<String>,
+    pub effective_until: Option<String>,
+    pub pricing: ModelPricing,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelEntry {
+    pub id: String,
+    pub provider: Provider,
+    pub display_name: String,
+    pub status: String,
+    #[serde(default)]
+    pub pricing_only: Option<bool>,
+    pub pricing: ModelPricing,
+    #[serde(default)]
+    pub pricing_periods: Option<Vec<PricingPeriod>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ModelCatalog {
+    entries: HashMap<String, ModelEntry>,
+}
+
+impl ModelCatalog {
+    pub fn from_file(path: &Path) -> Result<Self, GatewayError> {
+        let raw = fs::read_to_string(path).map_err(|err| {
+            GatewayError::Config(format!("failed to read catalog {}: {err}", path.display()))
+        })?;
+        Self::from_json_str(&raw)
+    }
+
+    pub fn from_json_str(raw: &str) -> Result<Self, GatewayError> {
+        let entries: HashMap<String, ModelEntry> = serde_json::from_str(raw)
+            .map_err(|err| GatewayError::Config(format!("invalid catalog JSON: {err}")))?;
+        if entries.is_empty() {
+            return Err(GatewayError::Config("catalog JSON is empty".to_owned()));
+        }
+        Ok(Self { entries })
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    #[must_use]
+    pub fn get(&self, model_id: &str) -> Option<&ModelEntry> {
+        self.entries.get(model_id)
+    }
+
+    #[must_use]
+    pub fn resolve_pricing<'a>(
+        &'a self,
+        entry: &'a ModelEntry,
+        at: DateTime<Utc>,
+    ) -> &'a ModelPricing {
+        if let Some(periods) = &entry.pricing_periods {
+            for period in periods {
+                let start_ok = match &period.effective_from {
+                    None => true,
+                    Some(raw) => DateTime::parse_from_rfc3339(raw)
+                        .map(|ts| at >= ts.with_timezone(&Utc))
+                        .unwrap_or(false),
+                };
+                let end_ok = match &period.effective_until {
+                    None => true,
+                    Some(raw) => DateTime::parse_from_rfc3339(raw)
+                        .map(|ts| at < ts.with_timezone(&Utc))
+                        .unwrap_or(false),
+                };
+                if start_ok && end_ok {
+                    return &period.pricing;
+                }
+            }
+        }
+        &entry.pricing
+    }
+
+    #[must_use]
+    pub fn compute_cost_usd(
+        &self,
+        model_id: &str,
+        usage: &NormalizedUsage,
+        at: DateTime<Utc>,
+    ) -> Option<f64> {
+        if let Some(reported) = usage.provider_reported_cost_usd {
+            return Some(reported);
+        }
+        let entry = self.entries.get(model_id)?;
+        let pricing = match self.resolve_pricing(entry, at) {
+            ModelPricing::Text(text) => text,
+            ModelPricing::Image { .. } => return None,
+        };
+
+        let tier_multiplier = match usage.service_tier.as_deref() {
+            None | Some("standard") | Some("default") | Some("auto") => 1.0,
+            Some(tier) => *pricing.service_tier_multipliers.as_ref()?.get(tier)?,
+        };
+
+        let tool_cost = if usage.web_search_requests == 0 {
+            0.0
+        } else {
+            let per_req = pricing
+                .server_tool_pricing
+                .as_ref()?
+                .web_search_per_request?;
+            (usage.web_search_requests as f64) * per_req
+        };
+
+        let cache_read_price = pricing
+            .cache_read
+            .or(pricing.cached_input)
+            .unwrap_or(pricing.input);
+        let cached_input_price = pricing.cached_input.unwrap_or(pricing.input);
+        let flat_write = pricing.cache_write.unwrap_or(pricing.input);
+
+        let (write_tokens, write_cost) =
+            if usage.cache_write_5m_tokens > 0 || usage.cache_write_1h_tokens > 0 {
+                let p5 = pricing
+                    .cache_write_by_ttl
+                    .as_ref()
+                    .and_then(|b| b.five_m)
+                    .unwrap_or(flat_write);
+                let p1h = pricing
+                    .cache_write_by_ttl
+                    .as_ref()
+                    .and_then(|b| b.one_h)
+                    .unwrap_or(flat_write);
+                let total_w = usage.cache_write_5m_tokens + usage.cache_write_1h_tokens;
+                let cost_w = (usage.cache_write_5m_tokens as f64) * p5
+                    + (usage.cache_write_1h_tokens as f64) * p1h;
+                (total_w, cost_w)
+            } else {
+                (
+                    usage.cache_write_tokens,
+                    (usage.cache_write_tokens as f64) * flat_write,
+                )
+            };
+
+        let uncached_input = usage.input_tokens.saturating_sub(usage.cached_input_tokens);
+        let billed_input_tokens = usage.input_tokens + usage.cache_read_tokens + write_tokens;
+
+        let (input_mult, output_mult) = match &pricing.long_context_surcharge {
+            Some(surcharge) if billed_input_tokens > surcharge.threshold_input_tokens => {
+                (surcharge.input_multiplier, surcharge.output_multiplier)
+            }
+            _ => (1.0, 1.0),
+        };
+
+        let token_cost = ((uncached_input as f64) * pricing.input
+            + (usage.cached_input_tokens as f64) * cached_input_price
+            + (usage.cache_read_tokens as f64) * cache_read_price
+            + write_cost)
+            * input_mult
+            + (usage.output_tokens as f64) * pricing.output * output_mult;
+
+        Some((token_cost / 1_000_000.0 + tool_cost) * tier_multiplier)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn loads_monorepo_catalog_and_computes_cost() -> Result<(), GatewayError> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
+        let catalog = ModelCatalog::from_file(&path)?;
+        assert!(catalog.len() > 10);
+
+        let usage = NormalizedUsage {
+            input_tokens: 1000,
+            cached_input_tokens: 200,
+            output_tokens: 500,
+            ..Default::default()
+        };
+        let cost = catalog.compute_cost_usd("gpt-6-luna", &usage, Utc::now());
+        assert!(cost.is_some());
+        let val = cost.unwrap_or_default();
+        // 800 * 0.1 + 200 * 0.01 + 500 * 0.5 = 80 + 2 + 250 = 332 / 1e6 = 0.000332
+        assert!((val - 0.000332).abs() < 1e-12);
+        Ok(())
+    }
+}

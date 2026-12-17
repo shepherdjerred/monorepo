@@ -156,6 +156,7 @@
     "packages/justin-principal-engineer",
     "packages/landing-pages",
     "packages/leetcode",
+    "packages/llm-gateway",
     "packages/llm-models",
     "packages/llm-observability",
     "packages/llm-runtime",

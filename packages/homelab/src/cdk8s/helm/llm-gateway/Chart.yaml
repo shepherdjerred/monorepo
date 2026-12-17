@@ -1,0 +1,6 @@
+apiVersion: v2
+name: llm-gateway
+description: LLM Gateway
+type: application
+version: "$version"
+appVersion: "$appVersion"
