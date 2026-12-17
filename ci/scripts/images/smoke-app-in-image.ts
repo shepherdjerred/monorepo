@@ -280,7 +280,6 @@ const commands: Record<string, SmokeCommand> = {
   "tasknotes-server": {
     command: [
       "set -eu",
-      "mkdir -p /tmp/smoke-vault",
       "cd /app",
       "test -s packages/tasknotes-web/dist/index.html",
       "bun packages/tasknotes-server/src/index.ts >/tmp/tasknotes-smoke.log 2>&1 &",
@@ -295,7 +294,7 @@ const commands: Record<string, SmokeCommand> = {
       "exit 1",
     ].join("\n"),
     env: {
-      VAULT_PATH: "/tmp/smoke-vault",
+      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/tasknotes",
       AUTH_TOKEN: "smoke-test-token",
       PORT: "18789",
     },

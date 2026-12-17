@@ -13,23 +13,26 @@ const generated = Bun.spawnSync([process.execPath, "run", "generate"], {
 });
 if (!generated.success)
   throw new Error("The test server could not generate its Prisma client.");
-const server = Bun.spawn([process.execPath, "run", "src/index.ts"], {
-  cwd,
-  env: {
-    ...Object.fromEntries(
-      Object.entries(Bun.env).flatMap(([key, value]) =>
-        typeof value === "string" ? [[key, value] as const] : [],
+const server = Bun.spawn(
+  [process.execPath, "run", "src/index.ts", "--fixture"],
+  {
+    cwd,
+    env: {
+      ...Object.fromEntries(
+        Object.entries(Bun.env).flatMap(([key, value]) =>
+          typeof value === "string" ? [[key, value] as const] : [],
+        ),
       ),
-    ),
-    NODE_ENV: "production",
-    DATABASE_URL: "",
-    AUTH_TOKEN: accessToken,
-    BUGSINK_DSN: "",
-    HOST: "127.0.0.1",
-    PORT: port,
+      NODE_ENV: "production",
+      DATABASE_URL: "",
+      AUTH_TOKEN: accessToken,
+      BUGSINK_DSN: "",
+      HOST: "127.0.0.1",
+      PORT: port,
+    },
+    stdout: "inherit",
+    stderr: "inherit",
+    windowsHide: true,
   },
-  stdout: "inherit",
-  stderr: "inherit",
-  windowsHide: true,
-});
+);
 process.exitCode = await server.exited;
