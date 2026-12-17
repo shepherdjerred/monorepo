@@ -3,6 +3,7 @@ import {
   ERRORS_INGEST_ENDPOINT,
   FLAGS_EVALUATION_ENDPOINT,
   FLAGS_MANAGEMENT_ENDPOINT,
+  LLM_GATEWAY_ENDPOINT,
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
@@ -117,6 +118,14 @@ export function flagsEgress() {
 export function flagsManagementEgress() {
   const flags = FLAGS_MANAGEMENT_ENDPOINT;
   return { to: [flags.namespacePeer()], ports: [flags.tcp()] };
+}
+
+/** In-cluster LLM reverse proxy (`llm-gateway.llm-gateway`, HTTP 7480). */
+export function llmGatewayEgress() {
+  return {
+    to: [LLM_GATEWAY_ENDPOINT.peer()],
+    ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+  };
 }
 
 /** OTLP/HTTP to the trace gateway (`alloy-gateway.alloy-gateway`, 4318). */

@@ -4,6 +4,7 @@ import { Size } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   flagsEnv,
   otelEnv,
@@ -12,6 +13,7 @@ import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/fir
 import {
   dnsEgressRule,
   externalHttpsEgressRule,
+  llmGatewayEgress,
   nsPeer,
   otlpEgress,
   tcp,
@@ -65,6 +67,7 @@ export function createStormBrainDeployment(chart: Chart) {
             secret: brainSecretRef,
             key: "OPENAI_API_KEY",
           }),
+          ...llmGatewayEnvVars(brainSecretRef, "storm-brain"),
           ...flagsEnv({ deployment: "storm/prod" }),
           ...otelEnv("storm-brain"),
         },
@@ -95,7 +98,8 @@ export function createStormBrainDeployment(chart: Chart) {
           // First-party Flags evaluation (flags.flags.svc.cluster.local:7361)
           flagsEgress(),
           otlpEgress(),
-          // External HTTPS (OpenAI API)
+          llmGatewayEgress(),
+          // External HTTPS (Bugsink / legacy direct fallback during cutover)
           externalHttpsEgressRule(),
         ],
       },

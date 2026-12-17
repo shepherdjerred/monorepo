@@ -12,6 +12,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
@@ -160,6 +161,7 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...llmGatewayEnvVars(props.secret, "temporal-infra-worker"),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "renovate-enrichment",
         "homelab-audit",
@@ -319,6 +321,7 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...llmGatewayEnvVars(props.secret, "temporal-repo-worker"),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "deps-summary",
         "link-rot-remediation",
@@ -390,6 +393,7 @@ export function createTemporalOperationsWorkers(
         secret: props.secret,
         key: "OPENAI_API_KEY",
       }),
+      ...llmGatewayEnvVars(props.secret, "temporal-scout-worker"),
       ...temporalWorkloadOpenAiEnv(props.secret, [
         "scout-queue-windows",
         "scout-season-refresh",

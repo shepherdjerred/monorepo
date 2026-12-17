@@ -162,6 +162,41 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
                 },
               },
             },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "storm-brain" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "tasknotes" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "media" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "scout-prod" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "scout-beta" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "torrents" },
+              },
+            },
           ]),
           ports: [{ port: 7480, protocol: "TCP" }],
         },

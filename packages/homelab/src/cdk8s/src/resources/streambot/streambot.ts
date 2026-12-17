@@ -15,6 +15,7 @@ import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-p
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { analyticsCaptureDestination } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
@@ -35,6 +36,7 @@ import {
   discordVoiceRtpEgressRule,
   dnsEgressRule,
   flagsEgress,
+  llmGatewayEgress,
   lokiOtlpEgress,
   otlpEgress,
   publicWebEgressRule,
@@ -225,6 +227,7 @@ export function createStreambotDeployment(
               secret: openAiSecret,
               key: "OPENAI_API_KEY",
             }),
+            ...llmGatewayEnvVars(openAiSecret, "streambot"),
             VOICE_ASSETS_DIR: EnvValue.fromValue("/opt/streambot/voice"),
             VOICE_KWS_RUNTIME: EnvValue.fromValue("auto"),
             VOICE_CAPTURE_ENABLED: EnvValue.fromValue("true"),
@@ -391,6 +394,7 @@ export function createStreambotDeployment(
           seaweedfsEgress(),
           otlpEgress(),
           lokiOtlpEgress(),
+          llmGatewayEgress(),
           {
             to: [ANALYTICS_INGEST_ENDPOINT.peer()],
             ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],

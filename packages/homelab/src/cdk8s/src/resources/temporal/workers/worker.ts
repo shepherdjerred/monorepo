@@ -2,7 +2,10 @@ import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/res
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
-import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  codexApiKeyEnvVars,
+  llmGatewayEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { EnvValue, Secret, ServiceAccount, Volume } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
@@ -364,6 +367,7 @@ export function createTemporalWorkerDeployment(
       ),
       // Retained worker images still read the shared key during cutover.
       ...codexApiKeyEnvVars(secret),
+      ...llmGatewayEnvVars(secret, "temporal-agent-worker"),
       ...temporalWorkloadOpenAiEnv(secret, ["agent-task"]),
       CLAUDE_CODE_OAUTH_TOKEN: EnvValue.fromSecretValue({
         secret,
@@ -429,6 +433,7 @@ export function createTemporalWorkerDeployment(
           "temporal-glitter-context-worker",
         ),
         ...codexApiKeyEnvVars(secret),
+        ...llmGatewayEnvVars(secret, "temporal-glitter-context-worker"),
         ...temporalWorkloadOpenAiEnv(secret, ["glitter-context"]),
         ...githubEnv(secret),
         ...glitterContextEnv(secret),

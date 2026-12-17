@@ -22,7 +22,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
-import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  codexApiKeyEnvVars,
+  llmGatewayEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalAgentWorker } from "./agent-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
@@ -102,6 +105,7 @@ export function createTemporalPromotionWorker(
       ...telemetryEnv({ serviceName: "temporal-promotion-worker" }),
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue("/etc/kubernetes/ca.crt"),
       ...codexApiKeyEnvVars(props.temporalSecret),
+      ...llmGatewayEnvVars(props.temporalSecret, "temporal-promotion-worker"),
       ...temporalWorkloadOpenAiEnv(props.temporalSecret, [
         "reddit-outreach",
         "storm-promotion",

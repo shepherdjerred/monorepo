@@ -7,6 +7,7 @@ import {
   ServiceAccount,
 } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
 
 /**
@@ -73,6 +74,18 @@ const SYNCED = new WeakMap<Chart, Map<string, ISecret>>();
 export function codexApiKeyEnvVars(secret: ISecret) {
   return {
     OPENAI_API_KEY: EnvValue.fromSecretValue({ secret, key: "OPENAI_API_KEY" }),
+  };
+}
+
+/** Route `@shepherdjerred/llm-runtime` calls through the in-cluster `llm-gateway`. */
+export function llmGatewayEnvVars(secret: ISecret, caller: string) {
+  return {
+    LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
+    LLM_GATEWAY_API_KEY: EnvValue.fromSecretValue({
+      secret,
+      key: "LLM_GATEWAY_API_KEY",
+    }),
+    LLM_GATEWAY_CALLER: EnvValue.fromValue(caller),
   };
 }
 

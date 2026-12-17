@@ -15,11 +15,15 @@ import {
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { codexApiKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  codexApiKeyEnvVars,
+  llmGatewayEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   flagsEgress,
+  llmGatewayEgress,
   otlpEgress,
   tailscaleIngressRule,
   externalHttpsEgressRule,
@@ -153,6 +157,14 @@ export function createTasknotesDeployment(chart: Chart) {
                 onePasswordItem.name,
               ),
             ),
+            ...llmGatewayEnvVars(
+              Secret.fromSecretName(
+                chart,
+                "tasknotes-llm-gateway-api-key-secret",
+                onePasswordItem.name,
+              ),
+              "tasknotes-server",
+            ),
 
             // First-party error reporting, tracing, and feature flags
             ...bugsinkEnv(
@@ -209,6 +221,7 @@ export function createTasknotesDeployment(chart: Chart) {
           postgresEgress("tasknotes-postgresql"),
           flagsEgress(),
           otlpEgress(),
+          llmGatewayEgress(),
         ],
       },
     ],
