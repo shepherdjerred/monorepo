@@ -132,6 +132,8 @@ export function movieWorkflowWire(
         torrent === null || !control.visible ? [] : [torrent],
       );
     }
+    if (url.pathname.endsWith("/transfer/info"))
+      return Response.json({ connection_status: "connected" });
     if (url.pathname.endsWith("/torrents/files"))
       return Response.json([
         {

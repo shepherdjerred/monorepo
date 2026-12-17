@@ -25,6 +25,7 @@ import {
 import { planEmbeddedStreamFacts } from "./subtitle-lifecycle/embedded-facts.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { currentMovieSubtitlePolicies } from "#infrastructure/movie-editions/subtitle-policy.ts";
+import { canonicalLanguage } from "#domain/quality-guide/language.ts";
 
 function embeddedRequestScope(input: {
   mediaIds: string[];
@@ -55,6 +56,7 @@ export async function stageEmbedded(input: {
   mediaIds: string[];
   assetId: string;
   movieScope?: MovieEditionScope;
+  householdOriginal?: string | null | undefined;
 }): Promise<{
   subtitles: FilePlanEntry["embeddedSubtitles"];
   rejectedStreams: number[];
@@ -69,6 +71,8 @@ export async function stageEmbedded(input: {
   const wanted = new Set(
     requests.flatMap((request) => request.subtitleLanguages),
   );
+  if ((canonicalLanguage(input.householdOriginal ?? "") ?? "en") !== "en")
+    wanted.add("en");
   const policies =
     input.movieScope === undefined
       ? await currentSubtitlePolicies(context.db, mediaIds)
@@ -128,7 +132,7 @@ export async function stageEmbedded(input: {
 }
 
 function embeddedLanguage(language = ""): "en" | "zh-Hans" | null {
-  if (["en", "eng"].includes(language)) return "en";
+  if (canonicalLanguage(language) === "en") return "en";
   return ["zh", "zho", "chi", "zh-Hans", "zh-CN"].includes(language)
     ? "zh-Hans"
     : null;
@@ -137,6 +141,14 @@ function embeddedLanguage(language = ""): "en" | "zh-Hans" | null {
 function extractableStream(stream: MediaProbe["streams"][number]): boolean {
   return (
     stream.codec_type === "subtitle" &&
+    stream.disposition?.comment !== 1 &&
+    !/\b(?:commentary|commentaries|signs(?: and songs)? only)\b/iu.test(
+      stream.tags?.title ?? "",
+    ) &&
+    !(
+      stream.disposition?.forced !== 1 &&
+      /\bforced\b/iu.test(stream.tags?.title ?? "")
+    ) &&
     embeddedLanguage(stream.tags?.language) !== null &&
     ["subrip", "ass", "ssa", "webvtt", "mov_text", "text"].includes(
       stream.codec_name ?? "",

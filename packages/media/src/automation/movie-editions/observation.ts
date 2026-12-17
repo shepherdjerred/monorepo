@@ -23,6 +23,11 @@ import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "./requester-access.ts";
 import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
 import { hasUpgradeOverlap } from "#automation/files/paths/upgrade-overlap.ts";
+import { transferReady } from "#domain/transfer-health.ts";
+import {
+  sampleTransfer,
+  recordTransferHealth,
+} from "#automation/transfer-recovery/observations.ts";
 
 export async function observeMovieAcquisitionV4(
   initial: MediaAutomationContext,
@@ -77,6 +82,7 @@ async function observeForwardMovieAcquisitionV4(
     return { status: "blocked", reason: "record_ownership_unconfirmed" };
   await context.qbittorrent.login(execution.signal);
   execution.assertActive();
+  const at = context.now?.().getTime() ?? Date.now();
   const torrent = await context.qbittorrent.observe(
     attempt.torrent.infoHash,
     execution.signal,
@@ -93,10 +99,11 @@ async function observeForwardMovieAcquisitionV4(
   const sourceProblem = movieTransferObservationProblem(source.grant, torrent);
   if (sourceProblem !== null)
     return { status: "blocked", reason: sourceProblem };
-  const files =
-    torrent.progress === 1
-      ? await context.qbittorrent.files(torrent.hash, execution.signal)
-      : [];
+  const sample = await sampleTransfer(context, torrent, at, execution.signal);
+  const ready = transferReady(sample);
+  const files = ready
+    ? await context.qbittorrent.files(torrent.hash, execution.signal)
+    : [];
   execution.assertActive();
   if (files.length > 100)
     return { status: "blocked", reason: "torrent_inventory_limit" };
@@ -136,6 +143,9 @@ async function observeForwardMovieAcquisitionV4(
     context.movieManagement.budget.consume(1);
     if (
       ["removing", "removed"].includes(currentTorrent.state) ||
+      !currentTorrent.owned ||
+      currentTorrent.ownershipEpoch !== current.recoveryEpoch ||
+      currentTorrent.infoHash !== attempt.torrent?.infoHash ||
       !ownedTorrent(context, torrent, currentSource.owner)
     )
       return false;
@@ -146,21 +156,31 @@ async function observeForwardMovieAcquisitionV4(
         { torrentId, observation: torrent },
         context.movieManagement.budget,
       );
+    else if (!(await recordTransferHealth(tx, current, currentTorrent, sample)))
+      return "stale" as const;
     await tx.torrent.update({
       where: { id: torrentId },
       data: {
         observation: { torrent, files },
-        observedAt: new Date(),
-        state: torrent.progress === 1 ? "seeding" : "downloading",
+        observedAt: new Date(at),
+        state: ready ? "seeding" : "downloading",
       },
     });
     authority.freshness.assertActive();
     execution.assertActive();
     return true;
   });
-  if (!recorded) return { status: "obsolete", reason: "intent_changed" };
+  return observationStatus(recorded, ready);
+}
+
+function observationStatus(recorded: boolean | "stale", ready: boolean) {
+  if (recorded === false)
+    return { status: "obsolete" as const, reason: "intent_changed" };
   return {
-    status: torrent.progress === 1 ? "ready" : "downloading",
+    status:
+      ready && recorded === true
+        ? ("ready" as const)
+        : ("downloading" as const),
     reason: null,
   };
 }

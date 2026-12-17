@@ -28,20 +28,31 @@ export async function assertInspectedQualityV1(
     );
   } catch (error) {
     if (error instanceof MeasuredContentRejection)
-      await context.db.$transaction(async (tx) => {
-        await lockAcquisitionMedia(tx, input.attemptMediaIds);
-        await assertAcquisition(tx, input.attemptId, {
-          serverMachineId: context.serverMachineId,
-          movieAccess: input.movieAccess,
-          libraryManagement: context.libraryManagement,
-        });
-        await rejectUnstagedContentV1(
-          tx,
-          input.attemptId,
-          error,
-          context.libraryManagement?.budget,
-        );
-      });
+      await rejectMeasuredContent(context, input, error);
     throw error;
   }
+}
+
+export async function rejectMeasuredContent(
+  context: FileContext,
+  input: Pick<
+    Parameters<typeof assertInspectedQualityV1>[1],
+    "attemptId" | "attemptMediaIds" | "movieAccess"
+  >,
+  error: MeasuredContentRejection,
+) {
+  await context.db.$transaction(async (tx) => {
+    await lockAcquisitionMedia(tx, input.attemptMediaIds);
+    await assertAcquisition(tx, input.attemptId, {
+      serverMachineId: context.serverMachineId,
+      movieAccess: input.movieAccess,
+      libraryManagement: context.libraryManagement,
+    });
+    await rejectUnstagedContentV1(
+      tx,
+      input.attemptId,
+      error,
+      context.libraryManagement?.budget,
+    );
+  });
 }

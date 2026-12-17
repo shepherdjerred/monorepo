@@ -34,6 +34,7 @@ import { MovieCandidateSearchProgress } from "./candidate-search-progress.ts";
 import { listMovieCandidateV4 } from "./candidates.ts";
 import { movieManagementContext } from "./management-context.ts";
 import { queueMovieSearchDelay } from "./provider-search-delay.ts";
+import { heldTransferHashes } from "#automation/transfer-recovery/reservation.ts";
 
 export class MovieProviderSearchDeferredV4 extends ProviderAdmissionDeferred {
   constructor(
@@ -69,10 +70,13 @@ export async function searchMovieCandidatesV4(
     where: { enabled: true, id: { in: ProviderIdSchema.options } },
     orderBy: { id: "asc" },
   });
-  const rejected = await rejectedMovieSourceHashesV1(
+  const rollbackHashes = await rejectedMovieSourceHashesV1(
     context.db,
     scope,
     context.movieManagement.budget,
+  );
+  const rejected = rollbackHashes.union(
+    await heldTransferHashes(context.db, scope, context.movieManagement.budget),
   );
   const query = { query: target.media.title, kind: "movie" as const, page: 1 };
   // Only stable search criteria bind progress: successful admission itself

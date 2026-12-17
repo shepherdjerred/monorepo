@@ -114,6 +114,7 @@ export async function storeSeriesPackCandidateV1(
     score: selected.evaluation.score,
     seeders: input.source.seeders,
     fallbackDistanceBytes: selected.evaluation.fallbackDistanceBytes,
+    progressive: selected.evaluation.progressive,
     ...(input.discovery === undefined ? {} : { discovery: input.discovery }),
   });
   if (ranked === null) return null;

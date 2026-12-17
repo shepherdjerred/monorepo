@@ -1,4 +1,5 @@
 import type { ResolvedProfile } from "#domain/resolved-contract.ts";
+import { qualityDefinitions } from "#domain/quality-guide/fallback-qualities.ts";
 import {
   RESOLVED_SCENE_TOKENS,
   RESOLVED_SCENE_UNKNOWN,
@@ -91,7 +92,7 @@ function sceneWithMarker(
     .filter(Boolean);
   if (tokens.some((token) => !RESOLVED_SCENE_TOKENS.has(token)))
     return RESOLVED_SCENE_UNKNOWN;
-  const qualities = profile.qualityDefinitions.filter((definition) =>
+  const qualities = qualityDefinitions(profile).filter((definition) =>
     matchResolvedSceneQuality(definition.quality, profile.source, tokens),
   );
   const quality = qualities[0];

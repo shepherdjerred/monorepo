@@ -131,6 +131,9 @@ function matchedEpisodes(found: RegExpExecArray, name: string): number[] {
 }
 
 function sourceQuality(name: string, metadataStart: number): string {
+  const suffix = name.slice(metadataStart);
+  if (/\b(?:HD)?CAM\b/iu.test(suffix)) return "CAM";
+  if (/\b(?:TELESYNC|HDTS)\b/iu.test(suffix)) return "TELESYNC";
   const resolution =
     /\b(2160|1080|720|576|480)[pi]\b/iu.exec(name)?.[1] ??
     (/\b4K\b/iu.test(name) ? "2160" : null);
@@ -177,6 +180,10 @@ function ripMetadataStart(
   if (lastYear === undefined) return boundary;
   const yearEnd = lastYear.index + lastYear[0].length;
   const suffix = identity.slice(yearEnd);
+  const camera = /^[ ._-]+(?<marker>HDCAM|CAM|TELESYNC|HDTS)\b/iu.exec(suffix);
+  const marker = camera?.groups?.["marker"];
+  if (camera !== null && marker !== undefined)
+    return yearEnd + camera[0].length - marker.length;
   const rip = /\b(?:BDRip|BRRip)\b/iu.exec(suffix);
   // A rip tag may precede resolution; words before the final release year
   // remain title text, including a genuine movie named "BRRip".
@@ -214,6 +221,7 @@ export function parseReleaseName(value: string): ParsedReleaseName {
     ["ja", /\b(?:JPN|Japanese)\b/iu],
     ["zh", /\b(?:CHI|Mandarin|Chinese)\b/iu],
     ["ko", /\b(?:KOR|Korean)\b/iu],
+    ["ru", /\b(?:RUS|Russian)\b/iu],
   ] satisfies [string, RegExp][]) {
     if (pattern.test(name.slice(end))) audioLanguages.push(code);
   }

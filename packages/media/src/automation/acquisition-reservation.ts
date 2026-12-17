@@ -30,6 +30,11 @@ import type {
 import type { QualityProfile } from "#shared/contract.ts";
 import { evaluateRelease } from "#domain/quality.ts";
 import { serializable } from "./store.ts";
+import {
+  linkReplacement,
+  claimableReservation,
+  replacesReservation,
+} from "./transfer-recovery/reservation.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
@@ -177,10 +182,8 @@ async function reserveLockedCandidate(
     })
   )
     return null;
-  const existing = await tx.acquisitionReservation.findUnique({
-    where: targetWhere(defaultScope(input.mediaId)),
-  });
-  if (existing !== null) return null;
+  const existing = await claimableReservation(tx, context, options);
+  if (existing === false) return null;
   await assertRankedPackCoverage(tx, rankedPack, {
     mediaIds: proposedIds,
     profileId: profile.id,
@@ -193,7 +196,8 @@ async function reserveLockedCandidate(
     epoch,
     movieAccess: options.movieAccess,
   });
-  if (authority === null) return null;
+  if (authority === null)
+    return declineRankedCandidate(rankedPack, "Authority changed");
   if (authority.kind === "library")
     await bindPlexTransactionDeadline(tx, authority.freshness);
   await recordRankedPackSelection(tx, context, input, rankedPack);
@@ -279,6 +283,7 @@ async function reserveLockedCandidate(
       },
     },
   });
+  await linkReplacement(tx, existing, attempt.id);
   await tx.operation.update({
     where: { id: input.operationId },
     data: { status: "running" },
@@ -351,6 +356,10 @@ export async function adoptReservation(
     include: { attempt: true },
   });
   if (snapshot === null) return null;
+  if (
+    await replacesReservation(context.db, snapshot.attemptId, input.operationId)
+  )
+    return null;
   const recorded = ["imported", "submitting", "submission_unknown"].includes(
     snapshot.attempt.state,
   );

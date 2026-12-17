@@ -9,8 +9,10 @@ import type {
   SourceQuality,
 } from "./resolved-contract.ts";
 import { calculateResolvedScore } from "./resolved-formats.ts";
+import { qualityDefinitions } from "./quality-guide/fallback-qualities.ts";
 import {
   canonicalLanguage,
+  householdPlayback,
   originalAudioPresence,
 } from "./quality-guide/language.ts";
 
@@ -98,7 +100,16 @@ function languageReasons(
   profile: ResolvedProfile,
   release: ResolvedRelease,
   phase: "listing" | "measured",
+  progressive: boolean,
 ): string[] {
+  // A foreign-language file may acquire captions after inspection. Readiness
+  // separately requires an installed full English track or an English dub.
+  if (
+    progressive &&
+    profile.householdPolicy !== undefined &&
+    householdPlayback({ ...release, fullEnglishSubtitles: false }) === "dub"
+  )
+    return [];
   if (profile.householdPolicy !== undefined)
     return originalAudioReasons(
       release,
@@ -139,6 +150,7 @@ export function evaluateResolvedRelease(
   const phase = typeof mode === "string" ? mode : mode.progressivePhase;
   const progressive = typeof mode !== "string";
   const profile = ResolvedProfileSchema.parse(inputProfile);
+  if (progressive) profile.qualityDefinitions = qualityDefinitions(profile);
   const release = ResolvedReleaseSchema.parse(inputRelease);
   const known = progressive
     ? profile.qualityDefinitions.find(
@@ -169,7 +181,7 @@ export function evaluateResolvedRelease(
   });
   const reasons = [
     ...sizeReasons(profile, release, progressive),
-    ...languageReasons(profile, release, phase),
+    ...languageReasons(profile, release, phase, progressive),
   ];
   if (
     profile.householdPolicy?.rejectedFormatIds.some((id) =>

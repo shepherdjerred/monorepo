@@ -17,6 +17,7 @@ import { MediaError } from "#application/errors.ts";
 import { movieManagementContext } from "#automation/movie-editions/management-context.ts";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { queueTerminalMovieRetryV4 } from "#automation/movie-editions/retry/sweep.ts";
+import { settleRedundantTransfer } from "#automation/transfer-recovery/settle.ts";
 import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
   hasLibraryPlexExclusionDatabaseProof,
@@ -39,7 +40,9 @@ export async function sweepDownloads(
     await context.refreshExclusionProofs();
     await sweepSubtitleReplacements(context);
     const runtime = await requireActiveRuntime(context.db);
-    if (!runtime.active) await settleUnstartedAcquisitionHolds(context.db);
+    await (runtime.active
+      ? settleRedundantTransfer(context, runtime.epoch)
+      : settleUnstartedAcquisitionHolds(context.db));
   }
   return await sweepDownloadAttempts(context, cursor);
 }

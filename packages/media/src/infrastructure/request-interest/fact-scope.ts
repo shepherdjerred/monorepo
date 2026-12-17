@@ -77,7 +77,10 @@ export function requestLeaves(
     include: {
       assets: {
         where: { current: true, edition: request.edition },
-        include: { asset: { include: { subtitles: true } } },
+        include: {
+          asset: { include: { subtitles: true } },
+          target: { select: { profile: { select: { rules: true } } } },
+        },
       },
     },
     orderBy: { id: "asc" },

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { matchRelease } from "#domain/release-parser.ts";
-import { chooseUpgrade } from "#domain/quality.ts";
+import { chooseUpgrade, highestAllowedQualityRank } from "#domain/quality.ts";
+import { evaluateProviderSelection } from "#domain/provider-selection.ts";
+import { observedProviderSeeders } from "#domain/provider-availability.ts";
+import type { ReleaseEvaluation } from "#domain/release-evaluation.ts";
 import { evaluateResolvedRelease } from "#domain/resolved-quality.ts";
 import { chooseResolvedUpgrade } from "#domain/resolved-upgrade.ts";
 import { evidenceMatcher } from "#domain/resolved-evidence.ts";
@@ -31,11 +34,20 @@ export function corpusProfile(
   entry: CorpusCase["profile"],
   raw: unknown,
 ): CorpusProfile {
-  if (entry.kind === "native_rules") {
+  if (entry.kind !== "source_snapshot") {
     const value = CorpusNativeProfileSchema.parse(raw);
-    if (value.rules.resolved !== undefined)
+    if (entry.kind === "native_rules" && value.rules.resolved !== undefined)
       throw new Error(
         "Use the literal source snapshot for resolved corpus profiles",
+      );
+    if (
+      entry.kind === "managed_rules" &&
+      (value.rules.managedGuide?.variant === undefined ||
+        value.rules.resolved?.householdPolicy === undefined ||
+        value.rules.resolved.sourceVersion !== entry.provenance.sourceVersion)
+    )
+      throw new Error(
+        "Managed corpus profile is missing its literal guide or source version",
       );
     return {
       kind: "native",
@@ -227,15 +239,24 @@ export async function prepareCorpusResolvedEvidence(
   profile: ResolvedProfile,
   executable: string | undefined,
 ) {
-  const { target } = corpusTarget(input);
+  const { target, root } = corpusTarget(input);
+  const covered = input.catalog.filter((item) =>
+    attributes.mediaIds.includes(item.key),
+  );
   const evidence = prepareResolvedEvidence(profile, {
     id: attributes.id,
     title: attributes.title,
     identityConfirmed: attributes.identityConfidence === "exact",
     sizeBytes: attributes.sizeBytes,
     runtimeMinutes:
-      attributes.mediaIds.length === 1 ? target.runtimeMinutes : null,
-    originalLanguage: target.originalLanguage,
+      attributes.mediaIds.length === 1
+        ? target.runtimeMinutes
+        : covered.length > 0 &&
+            covered.length === attributes.mediaIds.length &&
+            covered.every((item) => item.runtimeMinutes !== null)
+          ? covered.reduce((sum, item) => sum + (item.runtimeMinutes ?? 0), 0)
+          : null,
+    originalLanguage: target.originalLanguage ?? root.originalLanguage,
     audioLanguages:
       attributes.audioLanguages.length === 0
         ? null
@@ -305,6 +326,24 @@ async function evaluateCorpusResolved(context: {
   };
 }
 
+async function attachListingEvidence(
+  input: CorpusInput,
+  profile: QualityProfile,
+  releases: (ReleaseAttributes | undefined)[],
+  executable: string | undefined,
+) {
+  if (profile.resolved === undefined) return;
+  for (const release of releases) {
+    if (release === undefined) continue;
+    release.resolvedEvidence = await prepareCorpusResolvedEvidence(
+      input,
+      release,
+      profile.resolved,
+      executable,
+    );
+  }
+}
+
 /** Inputs never contain expected labels, resolved evidence or authoritative coverage. */
 export async function replayCorpusCandidate(
   input: CorpusInput,
@@ -320,13 +359,23 @@ export async function replayCorpusCandidate(
     candidate: cut,
     current: input.current === null ? [] : [corpusCut(input, input.current)],
   });
-  let evaluation;
+  let evaluation: ReleaseEvaluation & {
+    upgrade: boolean;
+    upgradeReason: string;
+  };
   if (policy.kind === "native") {
+    await attachListingEvidence(
+      input,
+      policy.profile,
+      [candidate.attributes, current?.attributes],
+      executable,
+    );
     const decision = chooseUpgrade({
       candidate: candidate.attributes,
       current: current?.attributes ?? null,
       profile: policy.profile,
       mediaIds: [input.requestedKey],
+      phase: "listing",
     });
     evaluation = {
       ...decision.evaluation,
@@ -342,21 +391,78 @@ export async function replayCorpusCandidate(
       executable,
     });
   }
+  const { providerReason, seeders } = replayAdmission(raw, policy, evaluation);
   return {
     key: raw.key,
     attributes: candidate.attributes,
     edition: cut.conclusion.kind,
-    accepted: evaluation.accepted && evaluation.upgrade && edition.accepted,
+    accepted:
+      evaluation.accepted &&
+      evaluation.upgrade &&
+      edition.accepted &&
+      providerReason == null,
     reasons: [
       ...candidate.reasons,
       ...evaluation.reasons,
       ...edition.reasons,
+      ...(providerReason == null ? [] : [providerReason]),
       ...(evaluation.upgrade ? [] : [evaluation.upgradeReason]),
     ],
     qualityRank: evaluation.qualityRank,
     score: evaluation.score,
+    ranking: {
+      id: raw.key,
+      rank: evaluation.qualityRank,
+      score: evaluation.score,
+      priority: raw.observation?.policy.priority ?? 25,
+      seeders,
+      fallbackDistanceBytes: evaluation.fallbackDistanceBytes,
+      progressive: evaluation.progressive,
+    },
   };
 }
 export type CorpusCandidateResult = Awaited<
   ReturnType<typeof replayCorpusCandidate>
 >;
+
+function replayAdmission(
+  raw: CorpusRelease,
+  policy: CorpusProfile,
+  evaluation: ReleaseEvaluation,
+) {
+  const observation = raw.observation;
+  const identity = { providerId: raw.providerId, providerReleaseId: raw.key };
+  const seeders =
+    observation === undefined
+      ? null
+      : observedProviderSeeders(
+          {
+            ...identity,
+            schemaVersion: 1,
+            version: 1,
+            observedAt: observation.observedAt,
+            seeders: observation.seeders,
+          },
+          identity,
+          Date.parse(observation.evaluatedAt),
+        );
+  const provider =
+    observation === undefined
+      ? null
+      : evaluateProviderSelection({
+          policy: observation.policy,
+          seeders,
+          firstSeenAt: Date.parse(observation.firstSeenAt),
+          now: Date.parse(observation.evaluatedAt),
+          rejected: observation.rejected,
+          qualityRank: evaluation.qualityRank,
+          highestQualityRank: highestAllowedQualityRank(
+            policy.kind === "native"
+              ? policy.profile
+              : { qualities: [], resolved: policy.profile },
+          ),
+        });
+  const providerReason =
+    observation?.enabled === false ? "provider_disabled" : provider?.reason;
+  return { providerReason, seeders };
+}

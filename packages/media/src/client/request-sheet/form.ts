@@ -67,7 +67,7 @@ export function initialValues(
     requesterUserId: user.id,
     version: "default",
     keeping: user.role === "owner" ? "" : "temporary",
-    languages: ["en"],
+    languages: [],
     scope: "series",
     seasons: [],
     future: subject.kind === "series",

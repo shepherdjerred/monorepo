@@ -5,6 +5,7 @@ import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
 import { movieAttemptEffectAuthorityV4 } from "#infrastructure/movie-editions/lifecycle/effect-authority.ts";
+import { moviePlanCutsMatch } from "#infrastructure/movie-editions/lifecycle/catalog-revalidation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -33,6 +34,7 @@ import type { PublicationContext } from "#automation/publication-proof/invocatio
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { ownedSubtitleSidecars } from "#automation/files/subtitle-lifecycle/ownership.ts";
 import { movieCurrentQuality } from "#automation/movie-editions/current-quality.ts";
+import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
 import { resolveMovieTransferSourceV1 } from "#automation/movie-editions/transfer-reuse/source.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import type { MovieTransferReuseGrantV1 } from "#shared/movie-editions/transfer-reuse/v1.ts";
@@ -122,6 +124,7 @@ export async function authorizeMovieFilesV4(
     input.scope,
     {
       access,
+      queriedAttempt: { tx, attempt },
       ...(context.movieManagement === undefined
         ? {}
         : { invocation: context.movieManagement }),
@@ -241,7 +244,7 @@ export async function assertMovieMeasuredUpgradeV4(
   );
   if (previous !== null) {
     const current = movieCurrentQuality(
-      previous.properties,
+      await playbackProperties(tx, previous),
       authority.policyMetadata,
     );
     const decision = chooseUpgrade({
@@ -434,8 +437,12 @@ async function assertMoviePlanMemberV4(
       : { budget: context.movieManagement.budget }),
   });
   if (
-    identityHash(entry.editionEvidence) !==
-    identityHash({ candidate: cut.candidate, member: cut.members[0] })
+    !moviePlanCutsMatch(
+      entry.editionEvidence,
+      cut.candidate,
+      cut.members[0],
+      authority.catalogRefreshed ? authority.assessment.cut : null,
+    )
   )
     throw new FileGuardError("movie_file_cut_evidence_changed");
 }

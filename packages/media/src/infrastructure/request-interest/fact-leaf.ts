@@ -10,6 +10,7 @@ import { PlexAssociationSchema } from "#shared/plex-binding/contract.ts";
 import { parsePlexRecord } from "#infrastructure/plex-binding/records.ts";
 import type { requestLeaves } from "./fact-scope.ts";
 import { completionAfterFence } from "#domain/household/completion.ts";
+import { managedRequestPlayback } from "#infrastructure/quality-guide/request-playback.ts";
 
 type Leaf = Awaited<ReturnType<typeof requestLeaves>>[number];
 export type LeafObservation = {
@@ -75,24 +76,80 @@ export async function observeInterestLeaf(
       completionCurrent: false,
       usable: null,
     };
-  const needsEnglish = !["en", "eng"].includes(originalLanguage);
-  const captions = asset.subtitles.some((subtitle) =>
-    subtitleAccepted({
-      subtitle,
+  return leafPlayback(tx, {
+    asset,
+    originalLanguage,
+    epoch,
+    leaf,
+    request: input.request,
+    current,
+    completionCurrent,
+  });
+}
+
+async function leafPlayback(
+  tx: Prisma.TransactionClient,
+  input: {
+    asset: Leaf["assets"][number]["asset"];
+    originalLanguage: string;
+    epoch: number;
+    leaf: Leaf;
+    request: MediaRequest;
+    current: NonNullable<Awaited<ReturnType<typeof leafWatch>>>;
+    completionCurrent: boolean;
+  },
+): Promise<LeafObservation> {
+  const { asset, originalLanguage, epoch, leaf, current, completionCurrent } =
+    input;
+  const playback = await managedRequestPlayback(
+    tx,
+    leaf.assets[0]?.target.profile ?? null,
+    {
+      originalLanguage,
       asset,
       epoch,
-      target: { language: "en", forced: false },
-    }),
+      subtitleLanguages: input.request.subtitleLanguages,
+    },
   );
+  if (playback?.status === "unverified")
+    return {
+      state: "unknown",
+      ratingKey: current.ratingKey,
+      completionCurrent,
+      usable: null,
+    };
+  if (
+    playback?.status === "absent" ||
+    playback?.status === "incompatible" ||
+    (playback?.status === "tracks_missing" && playback.missing === "audio")
+  )
+    return {
+      state: "unavailable",
+      ratingKey: current.ratingKey,
+      completionCurrent,
+      usable: false,
+    };
+  const usable =
+    playback === null
+      ? ["en", "eng"].includes(originalLanguage) ||
+        asset.subtitles.some((subtitle) =>
+          subtitleAccepted({
+            subtitle,
+            asset,
+            epoch,
+            target: { language: "en", forced: false },
+          }),
+        )
+      : playback.ready;
   return {
     state: current.watched
       ? "watched"
-      : needsEnglish && !captions
-        ? "subtitles_pending"
-        : "unwatched",
+      : usable
+        ? "unwatched"
+        : "subtitles_pending",
     ratingKey: current.ratingKey,
     completionCurrent,
-    usable: !needsEnglish || captions,
+    usable,
   };
 }
 

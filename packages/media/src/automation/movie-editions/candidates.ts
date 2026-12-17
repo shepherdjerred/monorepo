@@ -1,4 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import {
   persistCandidateSnapshot,
@@ -18,6 +19,7 @@ import { cutCanonical } from "#infrastructure/editions/cut-context.ts";
 import { evaluateRelease, chooseUpgrade } from "#domain/quality.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
+import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
 import {
   MovieEditionScopeSchema,
   type MovieEditionScope,
@@ -43,6 +45,7 @@ export type MovieCandidateV4 = {
   priority: number;
   seeders?: number | null | undefined;
   fallbackDistanceBytes?: number | undefined;
+  progressive?: ProgressiveRank | undefined;
 };
 
 /** Only measured properties of this edition can supply its current quality; another cut is not its predecessor. */
@@ -65,7 +68,10 @@ export async function currentMovieReleaseV4(
     where: { id: scope.mediaId },
     select: { runtimeMinutes: true, originalLanguage: true },
   });
-  return movieCurrentQuality(coverage.asset.properties, metadata);
+  return movieCurrentQuality(
+    await playbackProperties(tx, coverage.asset),
+    metadata,
+  );
 }
 
 export async function requireMovieSponsorV4(
@@ -210,6 +216,9 @@ async function rankMovieCandidateV4(
         rank: chosen.evaluation.qualityRank,
         score: chosen.evaluation.score,
         seeders: source.seeders,
+        ...(chosen.evaluation.progressive === undefined
+          ? {}
+          : { progressive: chosen.evaluation.progressive }),
         ...(chosen.evaluation.fallbackDistanceBytes === undefined
           ? {}
           : { fallbackDistanceBytes: chosen.evaluation.fallbackDistanceBytes }),

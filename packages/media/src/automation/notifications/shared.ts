@@ -1,7 +1,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { assertDefaultEdition } from "#shared/editions/scope.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import { ItemSchema } from "./message.ts";
+import { ItemSchema } from "./readiness.ts";
 import { queueDelivery } from "./events.ts";
 
 export async function queueSharedPublication(

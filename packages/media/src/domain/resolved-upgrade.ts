@@ -6,7 +6,7 @@ import type {
 import { evaluateResolvedRelease } from "./resolved-quality.ts";
 import type { ResolvedEvaluation } from "./resolved-quality.ts";
 
-function cutoffRank(profile: ResolvedProfile): number {
+export function cutoffRank(profile: ResolvedProfile): number {
   const cutoff = profile.profile.cutoff;
   return profile.profile.items.findIndex((item) =>
     "quality" in item
@@ -99,12 +99,15 @@ export function chooseResolvedUpgrade(input: {
   current: ResolvedRelease | null;
   matcher?: RegexMatcher;
   phase?: "listing" | "measured" | undefined;
+  progressive?: boolean;
 }): UpgradeDecision {
   const evaluation = evaluateResolvedRelease(
     input.profile,
     input.candidate,
     input.matcher,
-    input.phase,
+    input.progressive === true
+      ? { progressivePhase: input.phase ?? "measured" }
+      : input.phase,
   );
   if (evaluation.status !== "accepted")
     return {
@@ -120,6 +123,7 @@ export function chooseResolvedUpgrade(input: {
     input.profile,
     input.current,
     input.matcher,
+    input.progressive === true ? { progressivePhase: "measured" } : "measured",
   );
   if (previous.status === "protected")
     return { upgrade: false, reason: "current_evidence_unknown", evaluation };

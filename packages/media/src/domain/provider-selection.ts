@@ -1,3 +1,5 @@
+import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
+
 export type ProviderSelection = {
   priority: number;
   minimumSeeders: number;
@@ -52,13 +54,36 @@ type RankedProviderCandidate = {
   id: string;
   fallbackDistanceBytes?: number | undefined;
   seeders?: number | null | undefined;
+  progressive?: ProgressiveRank | undefined;
 };
+
+/** Three independent seeds provide headroom if a source disappears.
+ * Popularity within the same band stays a tiebreaker behind guide preference. */
+function viability(candidate: RankedProviderCandidate) {
+  if (candidate.progressive === undefined) return 0;
+  if (candidate.progressive.pictureRank === 0) return -1;
+  const seeds = candidate.seeders ?? 0;
+  return seeds >= 3 ? 3 : seeds > 0 ? 2 : 1;
+}
+
+function compareProgressive(
+  left: RankedProviderCandidate,
+  right: RankedProviderCandidate,
+) {
+  return (
+    viability(right) - viability(left) ||
+    (right.progressive?.pictureRank ?? 0) -
+      (left.progressive?.pictureRank ?? 0) ||
+    (right.progressive?.audioRank ?? 0) - (left.progressive?.audioRank ?? 0)
+  );
+}
 
 export function compareProviderCandidates(
   left: RankedProviderCandidate,
   right: RankedProviderCandidate,
 ) {
   return (
+    compareProgressive(left, right) ||
     (left.fallbackDistanceBytes ?? -1) - (right.fallbackDistanceBytes ?? -1) ||
     right.rank - left.rank ||
     right.score - left.score ||

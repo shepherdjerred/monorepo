@@ -21,6 +21,7 @@ import {
   resumeMovieAttempt,
   captureMovieRetryRenewalFreshness,
 } from "./resume.ts";
+import { prepareMovieCatalogRefresh } from "./catalog-refresh.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
@@ -127,6 +128,11 @@ export async function reconcileMovieContinuationV2(
           }),
         }
       : recordedTransfer(observed.source);
+  const prepared = await prepareMovieCatalogRefresh(
+    context,
+    observed.source,
+    budget,
+  );
   const access = requireMovieChoiceAccess(
     (await networkMovieAccess(context, [input.command.mediaId])) ?? {},
   );
@@ -168,6 +174,7 @@ export async function reconcileMovieContinuationV2(
       access,
       invocation,
       budget,
+      prepared,
     });
     const freshness = await captureMovieRetryRenewalFreshness(tx, context, {
       mediaId: input.command.mediaId,

@@ -10,6 +10,8 @@ import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { resolveMovieTransferSourceV1 } from "#automation/movie-editions/transfer-reuse/source.ts";
+import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
+import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
 
 type Selection = Awaited<ReturnType<typeof selectMovieRetryV4>>;
 
@@ -133,21 +135,59 @@ export async function corroborateMissingMovieTransfer(
   }
 }
 
+type Retirement = {
+  scope: MovieEditionScope;
+  snapshot: string;
+  budget: PublicationAuthorityReadBudget;
+  access: MovieChoiceAccess;
+};
+
+/** An upgrade may release its partial only while a separate, owned copy still serves this cut. */
+async function availabilityAfterMissing(
+  tx: Prisma.TransactionClient,
+  { scope, access, budget }: Retirement,
+  epoch: number,
+) {
+  const target = { mediaId: scope.mediaId, edition: scope.edition };
+  const coverage = await tx.assetCoverage.findMany({
+    where: { ...target, current: true },
+    select: { assetId: true },
+    take: 2,
+  });
+  if (coverage.length === 0) return "wanted";
+  const predecessor = coverage[0];
+  if (predecessor === undefined || coverage.length !== 1) return null;
+  const binding = await readCurrentPlexBinding(
+    tx,
+    {
+      scope: target,
+      assetId: predecessor.assetId,
+      access: {
+        serverMachineId: access.serverMachineId,
+        sectionId: access.movieSectionId,
+        sectionType: "movie",
+      },
+    },
+    budget,
+  );
+  if (
+    binding.status !== "current" ||
+    binding.association.kind !== "movie" ||
+    binding.association.group.ownershipEpoch !== epoch ||
+    binding.association.group.coverage.length !== 1
+  )
+    return null;
+  return "available";
+}
+
 /** Caller holds the command, runtime, live request and original retry authority locks. */
 export async function retireMissingMovieTransfer(
   tx: Prisma.TransactionClient,
   context: MediaAutomationContext,
   selected: Selection,
-  {
-    scope,
-    snapshot,
-    budget,
-  }: {
-    scope: MovieEditionScope;
-    snapshot: string;
-    budget: PublicationAuthorityReadBudget;
-  },
+  input: Retirement,
 ) {
+  const { scope, snapshot, budget } = input;
   const missing = missingSource(context, selected);
   if (missing?.snapshot !== snapshot) return false;
   const { attempt, torrent } = missing;
@@ -160,11 +200,15 @@ export async function retireMissingMovieTransfer(
     (await tx.acquisitionAttempt.count({
       where: { torrentId: torrent.id },
     })) !== 1 ||
-    (await tx.libraryAsset.count({ where: { torrentId: torrent.id } })) !== 0 ||
-    (await tx.assetCoverage.count({ where: { ...target, current: true } })) !==
-      0
+    (await tx.libraryAsset.count({ where: { torrentId: torrent.id } })) !== 0
   )
     return false;
+  const availability = await availabilityAfterMissing(
+    tx,
+    input,
+    attempt.recoveryEpoch,
+  );
+  if (availability === null) return false;
   await tx.acquisitionAttempt.update({
     where: { id: attempt.id, state: "downloading", torrentId: torrent.id },
     data: {
@@ -188,13 +232,13 @@ export async function retireMissingMovieTransfer(
   });
   await tx.mediaIntent.update({
     where: { mediaId_edition: target },
-    data: { availability: "wanted", version: { increment: 1 } },
+    data: { availability, version: { increment: 1 } },
   });
   await tx.mediaItem.update({
     where: { id: scope.mediaId },
     data: {
       version: { increment: 1 },
-      ...(scope.edition === "default" ? { availability: "wanted" } : {}),
+      ...(scope.edition === "default" ? { availability } : {}),
     },
   });
   return true;

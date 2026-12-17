@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { QualityRulesSchema } from "#shared/api.ts";
+import { ProviderSelectionSchema } from "#shared/admin.ts";
 import { ProviderEditionEvidenceSchema } from "#shared/acquisition/catalog.ts";
 
 const Key = z.string().regex(/^[\w-]{1,100}$/u);
@@ -45,7 +46,7 @@ export const CorpusManifestSchema = z
           provenance: CorpusProvenanceSchema,
           profile: z.discriminatedUnion("kind", [
             z.strictObject({
-              kind: z.literal("native_rules"),
+              kind: z.enum(["native_rules", "managed_rules"]),
               artifact: Artifact,
               provenance: CorpusProvenanceSchema,
             }),
@@ -97,6 +98,19 @@ export const CorpusReleaseSchema = z.strictObject({
   title: Text,
   sizeBytes: z.int().positive(),
   references: z.array(Reference).max(20),
+  // Historical v1 cases lack provider observations. When supplied, replay
+  // admission and seed freshness at the captured decision time.
+  observation: z
+    .strictObject({
+      policy: ProviderSelectionSchema,
+      seeders: z.int().nonnegative().nullable(),
+      observedAt: z.iso.datetime(),
+      firstSeenAt: z.iso.datetime(),
+      evaluatedAt: z.iso.datetime(),
+      rejected: z.boolean(),
+      enabled: z.boolean(),
+    })
+    .optional(),
   // Optional only for existing corpus inputs. Present observations retain the
   // exact production provider fields, including an explicitly empty array.
   editionEvidence: z.array(ProviderEditionEvidenceSchema).max(20).optional(),

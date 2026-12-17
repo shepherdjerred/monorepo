@@ -173,53 +173,76 @@ async function assertMeasuredPolicy(
   filename: string,
 ) {
   const { input, policy, executable } = context;
-  if (policy.kind === "native") {
+  const profile =
+    policy.kind === "native" ? policy.profile.resolved : policy.profile;
+  if (profile === undefined && policy.kind === "native") {
     assertNativeMeasuredPolicy(input, measured, policy.profile);
     return;
   }
+  if (profile === undefined) throw new Error("Missing resolved profile");
   const covered = input.catalog.filter((item) =>
     measured.mediaIds.includes(item.key),
   );
-  const current =
+  const prior =
     input.current === null
       ? null
-      : await prepareCorpusResolvedEvidence(
-          input,
-          matchCorpusRelease(input, input.current).attributes,
-          policy.profile,
-          executable,
-        );
+      : matchCorpusRelease(input, input.current).attributes;
+  const current =
+    prior === null
+      ? null
+      : await prepareCorpusResolvedEvidence(input, prior, profile, executable);
   for (const media of covered) {
     const evidence = await prepareMeasuredEvidence({
-      profile: policy.profile,
+      profile,
       measured,
       filename,
       covered,
       media,
       executable,
     });
-    const matcher = evidenceMatcher(
-      current === null ? [evidence] : [evidence, current],
-    );
-    const evaluated = evaluateResolvedRelease(
-      policy.profile,
-      evidence.release,
-      matcher,
-    );
-    const upgrade = chooseResolvedUpgrade({
-      profile: policy.profile,
-      candidate: evidence.release,
-      current: current?.release ?? null,
-      matcher,
-    });
-    if (
-      evidence.protectedReasons.length > 0 ||
-      evaluated.status !== "accepted" ||
-      !upgrade.upgrade ||
-      (current !== null && current.protectedReasons.length > 0)
-    )
-      throw new FileGuardError("measured_quality_rejected");
+    if (policy.kind === "native") {
+      const decision = chooseUpgrade({
+        profile: policy.profile,
+        candidate: { ...measured, resolvedEvidence: evidence },
+        current:
+          prior === null || current === null
+            ? null
+            : { ...prior, resolvedEvidence: current },
+        mediaIds: [media.key],
+        phase: "measured",
+      });
+      if (!decision.upgrade)
+        throw new FileGuardError(
+          `measured_quality_rejected:${decision.reason}`,
+        );
+      continue;
+    }
+    assertSourceMeasuredPolicy(policy.profile, evidence, current);
   }
+}
+
+function assertSourceMeasuredPolicy(
+  profile: ResolvedProfile,
+  evidence: Awaited<ReturnType<typeof prepareMeasuredEvidence>>,
+  current: Awaited<ReturnType<typeof prepareCorpusResolvedEvidence>> | null,
+) {
+  const matcher = evidenceMatcher(
+    current === null ? [evidence] : [evidence, current],
+  );
+  const evaluated = evaluateResolvedRelease(profile, evidence.release, matcher);
+  const upgrade = chooseResolvedUpgrade({
+    profile: profile,
+    candidate: evidence.release,
+    current: current?.release ?? null,
+    matcher,
+  });
+  if (
+    evidence.protectedReasons.length > 0 ||
+    evaluated.status !== "accepted" ||
+    !upgrade.upgrade ||
+    (current !== null && current.protectedReasons.length > 0)
+  )
+    throw new FileGuardError("measured_quality_rejected");
 }
 
 function assertNativeMeasuredPolicy(

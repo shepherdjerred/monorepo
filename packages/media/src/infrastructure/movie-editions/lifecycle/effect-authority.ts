@@ -56,12 +56,10 @@ export async function movieAttemptEffectAuthorityV4(
     current.profile.version !== capturedProfile.profileVersion
   )
     return null;
-  const authorized = await assertMovieAttemptIdentityV4(
-    tx,
-    attempt,
-    scope,
-    authority,
-  );
+  const authorized = await assertMovieAttemptIdentityV4(tx, attempt, scope, {
+    ...authority,
+    current,
+  });
   const candidate = {
     id: authorized.release.id,
     providerId: authorized.release.providerId,

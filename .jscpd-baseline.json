@@ -298,7 +298,7 @@
     },
     "packages/temporal/src/workflows/media/core.ts|packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": {
       "clones": 5,
-      "tokens": 1676
+      "tokens": 1519
     },
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-preparation.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts": {
       "clones": 2,

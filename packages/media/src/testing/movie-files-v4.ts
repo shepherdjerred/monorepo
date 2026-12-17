@@ -84,6 +84,10 @@ export async function movieFilesV4Fixture(
                 headers: { "Set-Cookie": "SID=fixture" },
               }),
             );
+          if (url.pathname.endsWith("/transfer/info"))
+            return Promise.resolve(
+              Response.json({ connection_status: "connected" }),
+            );
           if (url.pathname.endsWith("/torrents/info"))
             return Promise.resolve(
               Response.json(observed === null ? [] : [observed]),

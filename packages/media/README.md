@@ -1802,6 +1802,31 @@ prove file ownership, grant request or edition consent, contact providers or
 establish live compatibility. Those behaviors require the separate integration
 and runtime checks.
 
+### Request history and retained listings
+
+Run the two SQL projections with read-only Media database access. From
+`packages/media`, pipe each single JSON result directly to the matching command.
+The first compares dated, active Seerr requests with later legacy events. The
+second re-evaluates a bounded sample of saved listings against the household
+movie profile, assuming an empty library. Neither contacts providers or starts
+downloads.
+
+```sh
+psql -X -qAt -v ON_ERROR_STOP=1 -f scripts/corpus/history.sql |
+  bun --no-install scripts/corpus/history.ts
+psql -X -qAt -v ON_ERROR_STOP=1 -f scripts/corpus/retained.sql |
+  bun --no-install scripts/corpus/retained.ts --regex-executable /path/to/RegexOracle
+```
+
+The optional `history.ts --radarr-catalog <private-file>` input must contain
+`instance`, the SHA256 digest of `kubernetes-pvc:media/radarr-pvc:<PVC UID>`,
+and `movies`, the stable mapping of string Radarr IDs to numeric `tmdb` IDs
+from two matching catalog reads. Unresolved mappings stay in the denominator.
+Keep projections private. A later import is evidence of a matching library
+event. It cannot establish which competing releases were available at request
+time or when Plex first offered playback. The recovery scenarios use synthetic
+observations through the same transfer state machine as live downloads.
+
 ## TRaSH quality profiles and progressive acquisition
 
 Owner administration previews and applies TRaSH, Standard 4K, and Standard
@@ -1817,20 +1842,28 @@ overrides. Equal WEB sources stay equal rather than becoming accidental upgrade
 steps. Duplicate format assignments are normalized to one selected ID and one
 explicit household score; the unused TV remux size override is omitted.
 
+Each request expresses interest in a cut or a set of episodes. Several requests
+can use the same verified file, and a season download can cover many episodes.
+Media checks readiness per request against current Plex publication, ownership,
+measured playback and the requested tracks. A watchable fallback can be ready
+while quality upgrades continue. An unverified listing cannot make a request ready.
+
 The compiler in `src/domain/quality-guide/` reuses the resolved source evaluator
-and its packaged .NET regex evidence. It retains original audio: English for
-English originals, otherwise the canonical original language. An unknown listing
-audio language permits a provisional download only. Measured inspection requires
-the original audio and compatible video signaling before publication. Dolby
-Vision without a standard compatible base layer is rejected; unknown Dolby
-signaling remains protected. Foreign originals also require regular English
-captions, derived from the actual title's assigned immutable profile, independently
-of requester language choices.
+and its packaged .NET regex evidence. English originals need English audio.
+For other originals, including anime, prefer original audio and full English
+subtitles. An English dub also qualifies. Forced-only captions cannot fulfill
+a full subtitle requirement. Check every explicit subtitle request as well.
+Unknown audio on a listing permits provisional discovery only. Files checks
+actual streams and video compatibility. Dolby Vision without a compatible
+base layer is rejected. Unknown signaling remains protected.
 
 Movie and episode acquisitions search enabled providers within a common page,
-listing, and time budget. They reserve the best release that fits the selected
-profile. If that search yields no fit, a playable fallback can exceed a size or
-quality preference and is ranked by distance from the size target. The absolute
+listing, and time budget. Providers enforce their own minimum seed counts.
+Among eligible non-camera releases the household favors at least three seeds,
+then one or two, then an uncertain swarm. Within a group it prefers the profile
+target, then 1080p, 720p and SD. A CAM or telesync comes last and still requires
+verified identity, video and audio. Quality, format scoring, distance from the
+preferred size and provider priority break ties. The absolute
 limits are 100 GB per movie and 20 GB per episode. Title, edition, episode, audio,
 and safe playback are checked through measured verification. The title shows
 when its installed file is a fallback. Later checks can improve it while keeping
@@ -1844,6 +1877,38 @@ For packs, the proof covers every file before any current copy moves. Media
 keeps the temporary link until Plex verifies the replacement at its permanent
 path. A failed preverification leaves the current copy in place. The original
 publication journal and rollback rules govern a promotion after verification.
+
+The six-hour due sweep asks Files to check older owned Plex copies that lack
+video evidence. A probe verifies the checksum and rechecks the asset version,
+current coverage and recovery epoch. It records separate evidence and leaves
+the original publication receipt intact.
+
+### Recovering a download
+
+The acquisition workflow supplies observations to a pure XState machine.
+`TransferRecovery` stores a versioned checkpoint per attempt independently of
+the torrent evidence used by Files. A queue, pause, recheck, unavailable client
+or gap longer than two minutes contributes no time. A higher progress watermark
+resets the clock. Media searches again after ten active minutes without a first
+byte or thirty without further progress. Slow progress is tracked separately.
+Media also searches again when observations spanning at least a minute confirm
+an isolated client error or missing files while another transfer is healthy.
+An error shared by multiple transfers holds the search.
+
+The current attempt keeps its reservation during discovery. A different hash
+can take over only while the stall evidence is fresh and all reserved targets,
+generations, edition, authority and ownership still match. A season replacement
+must cover the same members. A failed search leaves the first transfer active
+and allows another search in thirty minutes. A resumed transfer cancels the
+replacement decision. Media permits one overlapping transfer. The download
+sweep checks both identities before stopping an isolated public predecessor,
+then confirms the stop on a later observation. It never deletes the data or
+stops a private tracker transfer. Existing seeding responsibilities continue.
+
+After a catalog refresh the movie retry path checks the retained source against
+current canonical metadata. It retains the original assessment and prepared
+file plan. A different title, cut, identity, language or incompatible runtime
+cannot silently inherit the earlier approval.
 
 The `media-quality-guide` Temporal schedule runs daily. Its Network activity
 fetches only the selected fixed source paths at one immutable TRaSH Git revision,
@@ -2249,6 +2314,12 @@ canonical episode and inventory, without rewriting their stored records.
 Missing catalog identities, stale reviews and changed proofs require a new
 preview. Owned paths, any owned coverage history and active reservations are
 preserved and reported rather than overwritten.
+
+Before registration, a fresh observation in the latest complete Plex source
+collection can block a duplicate grab. It must match the catalog ID and cut
+or the exact episode ID and coordinates. Media checks each member of a pack.
+The observation grants neither ownership nor playback readiness. Registered
+external coverage continues to block acquisition even if the scan expires.
 
 Registration creates only passive default targets when missing, unowned
 published assets and their current coverage. It creates no request, monitoring,

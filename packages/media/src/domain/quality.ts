@@ -7,7 +7,9 @@ import {
 import type { ReleaseEvaluation } from "./release-evaluation.ts";
 
 /** Same rank space returned by evaluateRelease, including equal-rank WEB groups. */
-export function highestAllowedQualityRank(profile: QualityProfile): number {
+export function highestAllowedQualityRank(
+  profile: Pick<QualityProfile, "qualities" | "resolved">,
+): number {
   return profile.resolved === undefined
     ? profile.qualities.length - 1
     : profile.resolved.profile.items.reduce(

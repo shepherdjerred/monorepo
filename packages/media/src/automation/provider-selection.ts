@@ -6,6 +6,7 @@ import {
   defaultProviderConfiguration,
 } from "#shared/admin.ts";
 import type { QualityProfile } from "#shared/contract.ts";
+import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
 import { evaluateProviderSelection } from "#domain/provider-selection.ts";
 import { StoredCandidateSchema } from "./providers.ts";
 import {
@@ -50,6 +51,7 @@ export async function selectProviderCandidate(
     score: number;
     seeders?: number | null;
     fallbackDistanceBytes?: number | undefined;
+    progressive?: ProgressiveRank | undefined;
     discovery?: boolean;
   },
 ) {
@@ -64,6 +66,9 @@ export async function selectProviderCandidate(
         rank: input.rank,
         score: input.score,
         priority: admission.priority,
+        ...(input.progressive === undefined
+          ? {}
+          : { progressive: input.progressive }),
         ...(input.seeders === undefined ? {} : { seeders: input.seeders }),
         ...(input.fallbackDistanceBytes === undefined
           ? {}

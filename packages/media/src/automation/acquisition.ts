@@ -25,6 +25,9 @@ import {
   adoptReservation,
 } from "./acquisition-reservation.ts";
 import { validAttempt, submit } from "./acquisition-submission.ts";
+import { recordOrdinaryObservation } from "./transfer-recovery/ordinary.ts";
+import { ownedTorrent } from "./acquisition-management/ownership.ts";
+import { transferReady } from "#domain/transfer-health.ts";
 import { acquisitionInvocation } from "./acquisition-management/invocation.ts";
 import { acknowledgeManagedAcquisition } from "./acquisition-management/acknowledgement.ts";
 import { selectSeriesPackV1 } from "./acquisition-management/series-pack/select.ts";
@@ -330,43 +333,57 @@ export function createAcquisitionActivities(
         });
         if (await acknowledgeManagedAcquisition(context, input, attempt))
           return committedAcquisition(attempt);
+        if (attempt.state === "obsolete")
+          return { status: "obsolete", reason: "intent_changed" };
         if (!(await validAttempt(context, attempt.id)))
           return { status: "obsolete", reason: "intent_changed" };
         if (attempt.state === "imported") return committedAcquisition(attempt);
         if (attempt.torrent === null)
           return { status: "blocked", reason: "torrent_missing" };
         await context.qbittorrent.login();
+        const at = context.now?.().getTime() ?? Date.now();
         const torrent = await context.qbittorrent.observe(
           attempt.torrent.infoHash,
         );
         if (torrent === null)
           return { status: "blocked", reason: "torrent_missing" };
-        const files =
-          torrent.progress === 1
-            ? await context.qbittorrent.files(torrent.hash)
-            : [];
-        await context.db.torrent.update({
-          where: { id: attempt.torrent.id },
-          data: {
-            observation: { torrent, files },
-            observedAt: new Date(),
-            state: torrent.progress === 1 ? "seeding" : "downloading",
-          },
-        });
-        return {
-          status: torrent.progress === 1 ? "ready" : "downloading",
-          reason:
-            torrent.progress === 1 &&
-            seriesPackIdentityV1(attempt.identityEvidence) !== null
-              ? "series_pack_publication_v1"
-              : null,
-        };
+        if (!ownedTorrent(context, torrent, attempt))
+          return { status: "blocked", reason: "torrent_ownership_conflict" };
+        const ready = transferReady(torrent);
+        const files = ready
+          ? await context.qbittorrent.files(torrent.hash)
+          : [];
+        const recorded = await recordOrdinaryObservation(
+          context,
+          attempt,
+          input.operationId,
+          { torrent, files, at },
+        );
+        return observationStatus(attempt, ready, recorded);
       } catch (error) {
         if (error instanceof MediaError)
           return { status: "blocked", reason: error.code };
         throw error;
       }
     },
+  };
+}
+
+function observationStatus(
+  attempt: AcquisitionAttempt,
+  ready: boolean,
+  recorded: boolean | "stale",
+) {
+  if (recorded === false)
+    return { status: "obsolete" as const, reason: "intent_changed" };
+  if (recorded === "stale" || !ready)
+    return { status: "downloading" as const, reason: null };
+  return {
+    status: "ready" as const,
+    reason:
+      seriesPackIdentityV1(attempt.identityEvidence) === null
+        ? null
+        : "series_pack_publication_v1",
   };
 }
 

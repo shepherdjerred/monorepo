@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { compareProviderCandidates } from "./provider-selection.ts";
 import { chooseUpgrade, evaluateRelease } from "./quality.ts";
+import { parseResolvedScene } from "./resolved-parser.ts";
+import { parseReleaseName } from "./release-parser.ts";
 
 const bluRay = {
   id: 7,
@@ -187,7 +189,156 @@ function tvRelease(
   };
 }
 
+const rankedCandidate = (id: string, qualityId: number, seeders: number) => {
+  const attributes = release(id, qualityId, 10_000_000_000);
+  const evaluation = evaluateRelease(
+    attributes,
+    profile,
+    ["ultron"],
+    "listing",
+  );
+  expect(evaluation.accepted).toBe(true);
+  return {
+    id,
+    rank: evaluation.qualityRank,
+    score: evaluation.score,
+    priority: 25,
+    seeders,
+    progressive: evaluation.progressive,
+    fallbackDistanceBytes: evaluation.fallbackDistanceBytes,
+  };
+};
+
+const foreign = (id: string, audio: string[]) => {
+  const copy = release(id, 7, 10_000_000_000, audio);
+  if (copy.resolvedEvidence === undefined)
+    throw new Error("Missing fixture evidence");
+  copy.resolvedEvidence.release.originalLanguage = "ja";
+  return copy;
+};
+
 describe("progressive quality", () => {
+  test("the managed ladder ranks healthy HD ahead of a marginal UHD and keeps camera footage last", () => {
+    const options = [
+      rankedCandidate("CAM", 25, 1024),
+      rankedCandidate("SD", 8, 1),
+      rankedCandidate("2160p", 31, 1),
+      rankedCandidate("1080p", 7, 6),
+    ];
+    expect(options.sort(compareProviderCandidates).map((it) => it.id)).toEqual([
+      "1080p",
+      "2160p",
+      "SD",
+      "CAM",
+    ]);
+  });
+
+  test("verified camera footage is provisional, source-bound and upgraded even by SD", () => {
+    const camera = {
+      ...release("camera", 25, 1_000_000_000),
+      quality: "CAM-1080p",
+    };
+    const input = {
+      profile,
+      current: null,
+      mediaIds: ["ultron"],
+      candidate: camera,
+    };
+    expect(chooseUpgrade(input)).toMatchObject({
+      upgrade: true,
+      reason: "initial_fallback",
+    });
+    for (const change of [
+      { codec: "unknown" },
+      { quality: "WEB-1080p" },
+      { videoCompatibility: "unknown" as const },
+    ])
+      expect(
+        chooseUpgrade({ ...input, candidate: { ...camera, ...change } })
+          .upgrade,
+      ).toBe(false);
+    const sd = { ...release("sd", 8, 1_000_000_000), quality: "WEB-480p" };
+    expect(
+      chooseUpgrade({ ...input, current: camera, candidate: sd }).upgrade,
+    ).toBe(true);
+    expect(chooseUpgrade({ ...input, current: sd }).upgrade).toBe(false);
+  });
+
+  test("camera and SD labels are parsed only from a single supported source", () => {
+    for (const [label, id] of [
+      ["1080p.HDCAM", 25],
+      ["CAM", 25],
+      ["HDTS", 26],
+      ["480p.WEB-DL", 8],
+    ] as const) {
+      const title = `Example.2025.${label}.H264-GROUP`;
+      expect(parseResolvedScene(profile.resolved, title)).toMatchObject({
+        qualityId: id,
+        reasons: [],
+      });
+      expect(parseReleaseName(title)).toMatchObject({
+        title: "example",
+        year: 2025,
+      });
+    }
+    expect(
+      parseResolvedScene(
+        profile.resolved,
+        "Example.2025.1080p.CAM.WEB-DL.H264-GROUP",
+      ).reasons,
+    ).toEqual(["source_parse_unsupported"]);
+    expect(parseReleaseName("Cam.2018.1080p.WEB-DL.H264-GROUP").quality).toBe(
+      "WEB-1080p",
+    );
+  });
+
+  test("foreign originals or a dub qualify with old saved guide settings, preserving preferred tracks", () => {
+    const { variant: _old, ...managedGuide } = profile.managedGuide;
+    const dub = foreign("dub", ["eng"]);
+    const native = foreign("native", ["ja", "eng"]);
+    const input = {
+      profile: { ...profile, managedGuide },
+      candidate: dub,
+      current: null,
+      mediaIds: ["ultron"],
+    };
+    expect(chooseUpgrade(input).upgrade).toBe(true);
+    expect(chooseUpgrade({ ...input, phase: "listing" }).upgrade).toBe(true);
+    expect(chooseUpgrade({ ...input, current: native })).toMatchObject({
+      upgrade: false,
+      reason: "audio_downgrade",
+    });
+    expect(
+      chooseUpgrade({ ...input, current: dub, candidate: native }).upgrade,
+    ).toBe(true);
+    expect(
+      chooseUpgrade({ ...input, candidate: foreign("wrong", ["rus"]) }).upgrade,
+    ).toBe(false);
+  });
+
+  test("HD fallbacks reject worse fallback distance while SD fallbacks still upgrade to HD", () => {
+    const low = release("low", 7, 3_479_977_980);
+    const uhd = release("2160p", 31, 53_160_957_706);
+    const sd = { ...release("sd", 8, 1_000_000_000), quality: "WEB-480p" };
+    expect(
+      chooseUpgrade({
+        candidate: uhd,
+        current: low,
+        profile,
+        mediaIds: ["ultron"],
+      }),
+    ).toMatchObject({ upgrade: false, reason: "no_fallback_improvement" });
+    expect(
+      chooseUpgrade({
+        candidate: low,
+        current: sd,
+        profile,
+        mediaIds: ["ultron"],
+      }),
+    ).toMatchObject({ upgrade: true, reason: "fallback_upgrade" });
+  });
+});
+describe("progressive upgrade guards", () => {
   test("accepts under-target and off-profile copies as fallbacks, and still rejects hard failures", () => {
     const compact = release("1080p", 7, 3_479_977_980);
     const uhd = release("2160p", 31, 53_160_957_706);

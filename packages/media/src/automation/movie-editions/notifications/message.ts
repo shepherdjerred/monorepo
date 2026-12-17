@@ -1,4 +1,5 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { managedRequestPlayback } from "#infrastructure/quality-guide/request-playback.ts";
 import type { NotificationContext } from "#automation/notifications/types.ts";
 import { movieEditionDisplayLabel } from "#shared/movie-editions/registry.ts";
 import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
@@ -30,9 +31,42 @@ export async function composeMovieNoticeV4(
   context.captureFreshness?.(current.freshness);
   const target = await personalTarget(context, delivery);
   if (target === null) return null;
-  const media = await tx.mediaItem.findUniqueOrThrow({
-    where: { id: prepared.payload.source.scope.mediaId },
+  const { payload } = prepared;
+  const coverage = await tx.assetCoverage.findUniqueOrThrow({
+    where: {
+      assetId_mediaId: {
+        assetId: payload.asset.id,
+        mediaId: payload.source.scope.mediaId,
+      },
+    },
+    include: {
+      asset: { include: { subtitles: { take: 101 } } },
+      media: true,
+      target: { select: { profile: { select: { rules: true } } } },
+    },
   });
+  prepared.budget.consume(1 + coverage.asset.subtitles.length);
+  const { media, asset } = coverage;
+  if (
+    !coverage.current ||
+    coverage.edition !== payload.source.scope.edition ||
+    asset.version !== payload.asset.version ||
+    asset.checksum !== payload.asset.checksum ||
+    asset.subtitles.length > 100
+  )
+    return null;
+  const playback = await managedRequestPlayback(
+    tx,
+    coverage.target.profile,
+    {
+      asset,
+      epoch: payload.recoveryEpoch,
+      subtitleLanguages: current.choice.request.subtitleLanguages,
+      originalLanguage: media.originalLanguage,
+    },
+    prepared.budget,
+  );
+  if (playback?.ready === false) return null;
   const label = movieEditionDisplayLabel(prepared.payload.source.scope.edition);
   const description =
     prepared.payload.eventKind === "media_available"

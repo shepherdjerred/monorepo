@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compareProviderCandidates } from "#domain/provider-selection.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import type { LoadedCorpusCase } from "./load.ts";
 import { replayCorpusCandidate, type CorpusCandidateResult } from "./replay.ts";
@@ -126,6 +127,7 @@ export async function reportCorpusCase(
   executable?: string,
 ): Promise<CorpusCaseReport> {
   const candidates: CorpusCaseReport["candidates"] = [];
+  const accepted: CorpusCandidateResult["ranking"][] = [];
   for (const raw of value.input.candidates) {
     const actual = await replayCorpusCandidate(
       value.input,
@@ -140,6 +142,7 @@ export async function reportCorpusCase(
       policy: value.profile,
       executable,
     });
+    if (actual.accepted) accepted.push(actual.ranking);
     const label = value.labels.candidates.find((item) => item.key === raw.key);
     if (label === undefined)
       throw new Error("Independent corpus label missing");
@@ -159,15 +162,9 @@ export async function reportCorpusCase(
       differences: [...new Set(differences)],
     });
   }
-  const ranking = candidates
-    .filter((candidate) => candidate.accepted)
-    .sort(
-      (a, b) =>
-        b.qualityRank - a.qualityRank ||
-        b.score - a.score ||
-        a.key.localeCompare(b.key),
-    )
-    .map((candidate) => candidate.key);
+  const ranking = accepted
+    .sort(compareProviderCandidates)
+    .map((candidate) => candidate.id);
   const rankingDiffers =
     value.labels.ranking !== null &&
     identityHash(ranking) !== identityHash(value.labels.ranking);

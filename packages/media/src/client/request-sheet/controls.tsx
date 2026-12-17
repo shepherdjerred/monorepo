@@ -196,8 +196,8 @@ function LanguageTicks({
 }
 
 /**
- * The subtitle languages a request asks for: the household's two up front,
- * the rest one disclosure away. Choosing none asks for no subtitles.
+ * An empty selection leaves the household playback rules in effect.
+ * Each choice adds a requirement for this request.
  */
 export function LanguagePicker({
   value,
@@ -223,7 +223,7 @@ export function LanguagePicker({
   return (
     <Question
       legend="Subtitles"
-      hint="Media looks for subtitles in each language you choose."
+      hint="Media waits for all the subtitles you choose before marking this ready. Non-English titles need full English subtitles or an English dub."
     >
       <LanguageTicks
         languages={COMMON_LANGUAGES}

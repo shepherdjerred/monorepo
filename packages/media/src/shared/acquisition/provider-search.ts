@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TrackerProviderIdSchema } from "#shared/admin.ts";
+import { ProgressiveRankSchema } from "#shared/quality-guide/contract.ts";
 
 export const PROVIDER_SEARCH_MAX_LISTINGS = 1000;
 export const PROVIDER_SEARCH_MAX_PAGES = 20;
@@ -17,6 +18,7 @@ export const RankedProviderCandidateSchema = z.strictObject({
   priority: z.number(),
   seeders: z.int().nonnegative().nullable().optional(),
   fallbackDistanceBytes: z.int().nonnegative().optional(),
+  progressive: ProgressiveRankSchema.optional(),
 });
 
 export function providerSearchProgressSchema<

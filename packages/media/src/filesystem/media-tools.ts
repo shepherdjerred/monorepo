@@ -164,6 +164,8 @@ const StreamSchema = z.object({
     .object({
       forced: z.union([z.literal(0), z.literal(1)]),
       hearing_impaired: z.union([z.literal(0), z.literal(1)]),
+      comment: z.union([z.literal(0), z.literal(1)]).optional(),
+      attached_pic: z.union([z.literal(0), z.literal(1)]).optional(),
     })
     .optional(),
   tags: z

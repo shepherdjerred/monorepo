@@ -42,3 +42,54 @@ test("actual ffprobe parsing preserves Dolby compatibility and normalizes measur
     videoCompatibility: "compatible",
   });
 });
+
+test("cover artwork, commentary and isolated music cannot supply playback tracks", async () => {
+  const disposition = { forced: 0, hearing_impaired: 0 };
+  const probe = await inspectMedia("/fixture/movie.mkv", {
+    run: async () =>
+      new TextEncoder().encode(
+        JSON.stringify({
+          format: { duration: "120", size: "1000", format_name: "matroska" },
+          streams: [
+            {
+              index: 0,
+              codec_type: "video",
+              codec_name: "mjpeg",
+              width: 3840,
+              height: 2160,
+              disposition: { ...disposition, attached_pic: 1 },
+            },
+            {
+              index: 1,
+              codec_type: "video",
+              codec_name: "h264",
+              width: 1280,
+              height: 720,
+            },
+            {
+              index: 2,
+              codec_type: "audio",
+              tags: { language: "eng" },
+              disposition: { ...disposition, comment: 1 },
+            },
+            {
+              index: 3,
+              codec_type: "audio",
+              tags: { language: "eng", title: "Director's Commentary" },
+            },
+            {
+              index: 4,
+              codec_type: "audio",
+              tags: { language: "eng", title: "Isolated Score" },
+            },
+            { index: 5, codec_type: "audio", tags: { language: "rus" } },
+          ],
+        }),
+      ),
+  });
+  expect(probeAttributes(probe, "WEB-1080p")).toMatchObject({
+    audioLanguages: ["ru"],
+    quality: "WEB-720p",
+    codec: "H264",
+  });
+});

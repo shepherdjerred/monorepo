@@ -36,3 +36,18 @@ it("treats a measured hard-ceiling breach as definitive with unresolved preferen
     ),
   ).toBe(true);
 });
+
+it("reselects wrong dialogue despite a simultaneous language format penalty", () => {
+  expect(
+    definitiveMeasuredRejection(
+      ["resolved_original_audio_missing", "resolved_score_below_minimum"],
+      ["ru"],
+    ),
+  ).toBe(true);
+  expect(
+    definitiveMeasuredRejection(
+      ["resolved_incompatible_dynamic_range"],
+      ["en"],
+    ),
+  ).toBe(true);
+});

@@ -231,6 +231,16 @@ export class QbittorrentClient {
     return torrents[0] ?? null;
   }
 
+  async canDownload(signal?: AbortSignal): Promise<boolean> {
+    const response = await this.call("transfer/info", "GET", {}, signal);
+    const status = z
+      .object({
+        connection_status: z.enum(["connected", "firewalled", "disconnected"]),
+      })
+      .parse(await json(response, "qbittorrent"));
+    return status.connection_status !== "disconnected";
+  }
+
   async files(
     wireTorrentId: string,
     signal?: AbortSignal,
@@ -291,6 +301,24 @@ export class QbittorrentClient {
     );
     await requireAcceptedAdd(response, magnetIds);
     return "accepted";
+  }
+
+  /** A retired public transfer may be stopped, never removed. Read it back on
+   * the next sweep before allowing another overlap, even after a lost reply. */
+  async stopRedundant(
+    observation: TorrentObservation,
+    owner: { operationId: string; attemptId: string; savePath: string },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    this.validateOwnership(observation, owner);
+    if (!hasApplicationSeedingPolicy(observation) || observation.progress >= 1)
+      throw new IntegrationError("qbittorrent", "conflict");
+    await this.call(
+      "torrents/stop",
+      "POST",
+      { hashes: HashSchema.parse(observation.hash) },
+      signal,
+    );
   }
 
   /** Policy and dependency checks must already be committed by the calling Activity. */

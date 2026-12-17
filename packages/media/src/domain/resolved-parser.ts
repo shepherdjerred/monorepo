@@ -4,6 +4,7 @@ import type {
   SourceQuality,
 } from "./resolved-contract.ts";
 import { parseResolvedAnime } from "./resolved-anime-parser.ts";
+import { qualityDefinitions } from "./quality-guide/fallback-qualities.ts";
 
 export type ParsedScene = {
   qualityId: number;
@@ -22,7 +23,7 @@ const UNKNOWN: ParsedScene = {
 // Scene grammar excludes sites, brackets, editions and ambiguous source markers; verified anime is parsed separately.
 // The captured source parser fixtures verify this subset; unsupported syntax is never approximated.
 const TOKENS = new Set(
-  "720p 1080p 2160p amzn nf dsnp atvp hmax hulu pcok web-dl webdl webrip bluray remux complete avc hevc av1 x264 x265 h264 h265 h 264 265 dv hdr hdr10 hdr10+ dolby vision sdr truehd atmos dts hd ma aac ac3 eac3 dd ddp 2 0 5 1 7 10bit 8bit proper repack repack2 repack3 rerip real english multi dual audio ddp5 ddp2 ddp7 dts-hd".split(
+  "480p 576p 720p 1080p 2160p amzn nf dsnp atvp hmax hulu pcok web-dl webdl webrip bluray remux complete cam hdcam telesync hdts avc hevc av1 x264 x265 h264 h265 h 264 265 dv hdr hdr10 hdr10+ dolby vision sdr truehd atmos dts hd ma aac ac3 eac3 dd ddp 2 0 5 1 7 10bit 8bit proper repack repack2 repack3 rerip real english eng jpn japanese chi mandarin chinese kor korean rus russian multi dual audio ddp5 ddp2 ddp7 dts-hd".split(
     " ",
   ),
 );
@@ -67,15 +68,19 @@ function qualityMatch(
   tokens: string[],
 ): boolean {
   const resolutions = tokens.filter((token) =>
-    ["720p", "1080p", "2160p"].includes(token),
+    ["480p", "576p", "720p", "1080p", "2160p"].includes(token),
   );
-  if (
-    resolutions.length !== 1 ||
-    Number(resolutions[0]?.slice(0, -1)) !== quality.resolution
-  )
-    return false;
   const sources = tokens.filter((token) =>
-    ["web-dl", "webdl", "webrip", "bluray"].includes(token),
+    [
+      "web-dl",
+      "webdl",
+      "webrip",
+      "bluray",
+      "cam",
+      "hdcam",
+      "telesync",
+      "hdts",
+    ].includes(token),
   );
   if (sources.length !== 1) return false;
   const remux = tokens.includes("remux");
@@ -83,6 +88,20 @@ function qualityMatch(
   if ((remux || disk) && sources[0] !== "bluray") return false;
   if (remux && disk) return false;
   const original = sources[0];
+  if (
+    original !== undefined &&
+    ["cam", "hdcam", "telesync", "hdts"].includes(original)
+  )
+    return (
+      source === "radarr" &&
+      resolutions.length <= 1 &&
+      quality.source === (original.endsWith("cam") ? "cam" : "telesync")
+    );
+  if (
+    resolutions.length !== 1 ||
+    Number(resolutions[0]?.slice(0, -1)) !== quality.resolution
+  )
+    return false;
   const expected = sourceName(original, source, remux);
   if (quality.source.toLowerCase() !== expected) return false;
   return (
@@ -132,7 +151,7 @@ export function parseResolvedScene(
   if (anime !== null) return anime;
   const parts = sceneParts(title, profile.source);
   if (parts === null) return UNKNOWN;
-  const qualities = profile.qualityDefinitions.filter((definition) =>
+  const qualities = qualityDefinitions(profile).filter((definition) =>
     qualityMatch(definition.quality, profile.source, parts.tokens),
   );
   const parsedRevision = revision(parts.tokens);

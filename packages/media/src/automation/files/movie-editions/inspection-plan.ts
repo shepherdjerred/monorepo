@@ -13,11 +13,10 @@ import { MOVIE_DIGEST_WINDOW_BYTES } from "#filesystem/movie-staging-digest.ts";
 import { hashStableFile } from "#filesystem/verification.ts";
 import { movieContentMeasurementsForInvocation } from "#automation/publication-proof/movie-content-measurements.ts";
 import { probeAttributes } from "#automation/files/inspection.ts";
+import { stagePlaybackTracks } from "#automation/files/quality-guide/replacement.ts";
 import { safeDownloadPath } from "#automation/files/paths/download.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { movieEditionLibraryPath } from "#automation/files/editions/movie-path.ts";
-import { stageEmbedded } from "#automation/files/embedded.ts";
-import { captureEmbeddedStreamFacts } from "#automation/files/subtitle-lifecycle/embedded-facts.ts";
 import { ownedSubtitleSidecars } from "#automation/files/subtitle-lifecycle/ownership.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
@@ -169,8 +168,9 @@ export async function prepareMovieFilePlanV4(
     };
   });
   const assetId = crypto.randomUUID();
+  const progressive = isProgressiveQualityProfile(authority.profile);
   await callbacks.beforeEmbedded();
-  const embedded = await stageEmbedded({
+  const { embedded, embeddedStreamFactsV2 } = await stagePlaybackTracks({
     context,
     kind: "movies",
     source: source.absolute,
@@ -178,6 +178,11 @@ export async function prepareMovieFilePlanV4(
     mediaIds: [input.scope.mediaId],
     assetId,
     movieScope: input.scope,
+    checksum,
+    measured,
+    progressive,
+    replacing: previous !== null,
+    reject: callbacks.rejectContent,
   });
   authority.freshness.assertActive();
   context.execution.assertActive();
@@ -203,7 +208,7 @@ export async function prepareMovieFilePlanV4(
           assetId,
           sourceName: member.name,
           hasPredecessor: previous !== null,
-          progressive: isProgressiveQualityProfile(authority.profile),
+          progressive,
           requested: callbacks.verifyUpgradeBeforeReplaceV1,
         }),
         checksum,
@@ -226,12 +231,7 @@ export async function prepareMovieFilePlanV4(
             [input.scope.mediaId]: authority.profile.version,
           },
           embeddedRejectedStreams: embedded.rejectedStreams,
-          embeddedStreamFactsV2: captureEmbeddedStreamFacts({
-            assetId,
-            checksum,
-            probe,
-            subtitles: embedded.subtitles,
-          }),
+          embeddedStreamFactsV2,
         }),
       },
     ],

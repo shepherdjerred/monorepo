@@ -33,6 +33,7 @@ import {
 } from "#migration/movie-evidence/prepare.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { MediaError } from "#application/errors.ts";
+import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export function matchMovieCandidateAttributes(input: {
   id: string;
@@ -93,11 +94,13 @@ export async function prepareMovieAssessment(
     scope: MovieEditionScope;
     observedSource?: ProviderCandidate;
   },
+  budget?: PublicationAuthorityReadBudget,
 ) {
-  const current = await movieAssessmentContext(context.db, input.scope);
+  const current = await movieAssessmentContext(context.db, input.scope, budget);
   const release = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: input.releaseId },
   });
+  budget?.consume(1);
   if (release.encryptedSource === null || release.sourceEvidence === null)
     throw new MediaError(
       "identity_source_missing",

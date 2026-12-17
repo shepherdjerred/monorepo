@@ -8,6 +8,7 @@ import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts"
 import type { MediaFileActivities } from "#shared/automation.ts";
 import { FileGuardError, type FileContext } from "./types.ts";
 import { inspectAndStage } from "./inspection.ts";
+import { measureLegacyPlaybackV1 } from "./quality-guide/legacy-probe.ts";
 import { inspectAndStageBatch } from "./editions/ordinary-staging.ts";
 import { changeMediaUpgradeExposureV1 } from "./upgrade-overlap/exposure.ts";
 import { promote } from "./publication.ts";
@@ -61,6 +62,7 @@ export function createMediaFileActivities(
 ): MediaFileActivities {
   const staging = createSeriesPackStagingFileFacetV1(context);
   return {
+    measureLegacyPlaybackV1: (input) => measureLegacyPlaybackV1(context, input),
     exposeMediaUpgradeV1: (input) =>
       changeMediaUpgradeExposureV1(context, input, "exposed"),
     abortMediaUpgradeV1: (input) =>

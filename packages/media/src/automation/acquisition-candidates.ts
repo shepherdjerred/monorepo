@@ -1,4 +1,5 @@
 import { defaultScope } from "#shared/editions/scope.ts";
+import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
 import { networkMovieAccess } from "./editions/access.ts";
 import { requireMovieSponsor } from "./editions/choice.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
@@ -17,6 +18,7 @@ import { ProviderIdSchema } from "./providers.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import type { MediaReconcileOperation } from "#shared/automation.ts";
 import { searchEpisodeProviders } from "./provider-search/episode-search.ts";
+import { heldTransferHashes } from "./transfer-recovery/reservation.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
 import {
@@ -73,7 +75,7 @@ export async function currentRelease(
     id: z.string(),
     providerId: z.string(),
     title: z.string(),
-  }).safeParse(coverage.asset.properties);
+  }).safeParse(await playbackProperties(context.db, coverage.asset, budget));
   if (measured.success)
     return currentMeasuredQuality(
       measured.data,
@@ -272,6 +274,7 @@ async function storeCandidate(
     score: authoritative.evaluation.score,
     seeders: candidate.seeders,
     fallbackDistanceBytes: authoritative.evaluation.fallbackDistanceBytes,
+    progressive: authoritative.evaluation.progressive,
     ...(policy.discovery === undefined ? {} : { discovery: policy.discovery }),
   });
 }
@@ -332,12 +335,14 @@ export async function searchCandidates(
     priority: number;
   }[] = [];
   const current = await currentRelease(context, mediaId);
+  const held = await heldTransferHashes(context.db, defaultScope(mediaId));
   if (discovery !== undefined && isProgressiveQualityProfile(profile)) {
     return searchEpisodeProviders({
       context,
       ...discovery,
       providers,
       criteria: {
+        held: [...held].sort(),
         identity: target.identity,
         profile,
         currentId: current?.id ?? null,
@@ -352,6 +357,7 @@ export async function searchCandidates(
         sponsor?.freshness.assertActive();
       },
       assess: async (candidate) => {
+        if (held.has(candidate.infoHash.toLowerCase())) return null;
         const ranked = await storeCandidate(context, candidate, target, {
           current,
           profile,
@@ -367,6 +373,9 @@ export async function searchCandidates(
                 score: ranked.score,
                 priority: ranked.priority,
                 seeders: candidate.seeders,
+                ...(ranked.progressive === undefined
+                  ? {}
+                  : { progressive: ranked.progressive }),
                 ...(ranked.fallbackDistanceBytes === undefined
                   ? {}
                   : { fallbackDistanceBytes: ranked.fallbackDistanceBytes }),
@@ -394,7 +403,9 @@ export async function searchCandidates(
           });
         },
       );
-      for (const candidate of candidates) {
+      for (const candidate of candidates.filter(
+        (source) => !held.has(source.infoHash.toLowerCase()),
+      )) {
         const stored = await storeCandidate(context, candidate, target, {
           current,
           profile,

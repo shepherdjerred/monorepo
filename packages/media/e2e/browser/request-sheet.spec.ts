@@ -84,6 +84,14 @@ for (const scheme of SCHEMES) {
         true,
       );
       await expect(sheet.getByLabel("Version")).toBeFocused();
+      await expect(
+        sheet.getByRole("checkbox", { name: "English" }),
+      ).not.toBeChecked();
+      await expect(
+        sheet.getByRole("group", { name: "Subtitles" }),
+      ).toHaveAccessibleDescription(
+        /Media waits for all the subtitles you choose.*full English subtitles or an English dub/u,
+      );
       expect(await violationDetails(page)).toEqual([]);
 
       // Tab reaches every control, in reading order.
@@ -198,7 +206,7 @@ test("a member's series request is the command the API takes", async ({
       command: {
         action: "request",
         keepingPolicy: "temporary",
-        subtitleLanguages: ["en", "zh-Hans"],
+        subtitleLanguages: ["zh-Hans"],
         includeFutureEpisodes: true,
         includeSpecials: false,
       },
@@ -387,7 +395,7 @@ test("the owner's film request names the version, and a retry is the same reques
     mediaId: film.id,
     subjectUserId: KIDS.id,
     selection: { edition: "directors_cut" },
-    options: { subtitleLanguages: ["en"], keepingPolicy: "keep" },
+    options: { subtitleLanguages: [], keepingPolicy: "keep" },
   });
   expect(bodies[1]).toEqual(bodies[0]);
   const keys = attempts.map((attempt) => attempt.headers()["idempotency-key"]);
