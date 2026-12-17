@@ -33,7 +33,7 @@ worldedit = "7.4.6"
 citizens = "2.0.44-b4269"
 # Maven still publishes 24.1. The server runs 25.1 from public.sjer.red; the methods we call exist in both.
 coreprotect = "24.1"
-grim = "2.3.75-76b0fb4"
+grim = "2.3.75-9185ebb"
 log4j = "2.26.1"
 sentry = "8.68.0"
 security-jackson2 = "2.23.0"
