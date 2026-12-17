@@ -1,4 +1,5 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
+import { addLlmGatewayPanels } from "./ai-provider-dashboard-gateway.ts";
 import { addLlmPanels } from "./ai-provider-dashboard-llm.ts";
 import { addProviderIssuePanels } from "./ai-provider-dashboard-legacy.ts";
 import { PROMETHEUS_DATASOURCE } from "./ai-provider-dashboard-panels.ts";
@@ -72,6 +73,29 @@ function addVariables(builder: dashboard.DashboardBuilder): void {
         query:
           'label_values(llm_requests_total{service=~"$service",workload=~"$workload"}, model)',
       }),
+    )
+    .withVariable(
+      createVariable({
+        name: "gateway_provider",
+        label: "Gateway Provider",
+        query: "label_values(gateway_llm_requests_total, provider)",
+      }),
+    )
+    .withVariable(
+      createVariable({
+        name: "gateway_billing_mode",
+        label: "Gateway Billing Mode",
+        query:
+          'label_values(gateway_llm_requests_total{provider=~"$gateway_provider"}, billing_mode)',
+      }),
+    )
+    .withVariable(
+      createVariable({
+        name: "gateway_caller",
+        label: "Gateway Caller",
+        query:
+          'label_values(gateway_llm_requests_total{provider=~"$gateway_provider",billing_mode=~"$gateway_billing_mode"}, caller)',
+      }),
     );
 }
 
@@ -89,6 +113,10 @@ export function createAiProviderDashboard() {
   addLlmPanels(
     builder,
     'service=~"$service",workload=~"$workload",model=~"$model"',
+  );
+  addLlmGatewayPanels(
+    builder,
+    'provider=~"$gateway_provider",billing_mode=~"$gateway_billing_mode",caller=~"$gateway_caller"',
   );
   return builder.build();
 }
