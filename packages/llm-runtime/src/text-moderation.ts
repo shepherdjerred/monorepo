@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LLM_CALLER_HEADER, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials } from "./types.ts";
 
 const ScoresSchema = z.record(z.string(), z.number().min(0).max(1));
@@ -22,9 +23,18 @@ export function createTextModeration(options: {
   credentials: ProviderCredentials;
   fetcher?: ModerationFetch;
 }) {
-  const apiKey = options.credentials.openai?.apiKey;
+  const gateway = resolveGatewayOrThrow(
+    options.credentials.gateway,
+    (message) => new TextModerationError(message),
+  );
+  const apiKey = gateway?.apiKey ?? options.credentials.openai?.apiKey;
   if (apiKey === undefined || apiKey.trim() === "")
     throw new TextModerationError("Moderation requires OpenAI credentials");
+  const endpointUrl =
+    gateway === undefined
+      ? "https://api.openai.com/v1/moderations"
+      : `${gateway.url}/openai/v1/moderations`;
+  const caller = gateway?.caller;
   const fetcher = options.fetcher ?? fetch;
   return async (
     text: string,
@@ -34,11 +44,12 @@ export function createTextModeration(options: {
   }> => {
     let response: Response;
     try {
-      response = await fetcher("https://api.openai.com/v1/moderations", {
+      response = await fetcher(endpointUrl, {
         method: "POST",
         headers: {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
+          ...(caller === undefined ? {} : { [LLM_CALLER_HEADER]: caller }),
         },
         body: JSON.stringify({ model: "omni-moderation-latest", input: text }),
         signal: AbortSignal.timeout(2500),

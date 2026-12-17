@@ -1,6 +1,8 @@
 import { requireNativeRoute } from "@shepherdjerred/llm-models";
+import { normalizeGatewayUrl } from "./gateway.ts";
 import type {
   AnthropicCredentials,
+  GatewayCredentials,
   GoogleCredentials,
   ProviderCredentials,
 } from "./types.ts";
@@ -82,6 +84,28 @@ function googleFromEnv(env: CredentialEnv): GoogleCredentials | undefined {
   return apiKey === undefined ? undefined : { apiKey };
 }
 
+function gatewayFromEnv(env: CredentialEnv): GatewayCredentials | undefined {
+  const rawUrl = trimmed(env["LLM_GATEWAY_URL"]);
+  const apiKey = trimmed(env["LLM_GATEWAY_API_KEY"]);
+  if (rawUrl === undefined && apiKey === undefined) {
+    return undefined;
+  }
+  const url = rawUrl === undefined ? undefined : normalizeGatewayUrl(rawUrl);
+  if (url === undefined || url === "" || apiKey === undefined) {
+    const missing =
+      url === undefined || url === ""
+        ? "LLM_GATEWAY_URL"
+        : "LLM_GATEWAY_API_KEY";
+    throw new Error(`LLM gateway is partially configured; missing ${missing}`);
+  }
+  const caller = trimmed(env["LLM_GATEWAY_CALLER"]);
+  return {
+    url,
+    apiKey,
+    ...(caller === undefined ? {} : { caller }),
+  };
+}
+
 /**
  * Read whichever providers this workload is configured for. A provider with no
  * configuration is simply absent; the runtime fails only if a model actually
@@ -90,10 +114,12 @@ function googleFromEnv(env: CredentialEnv): GoogleCredentials | undefined {
 export function providerCredentialsFromEnv(
   env: CredentialEnv = Bun.env,
 ): ProviderCredentials {
+  const gateway = gatewayFromEnv(env);
   const openaiKey = trimmed(env["OPENAI_API_KEY"]);
   const anthropic = anthropicFromEnv(env);
   const google = googleFromEnv(env);
   return {
+    ...(gateway === undefined ? {} : { gateway }),
     ...(openaiKey === undefined ? {} : { openai: { apiKey: openaiKey } }),
     ...(anthropic === undefined ? {} : { anthropic }),
     ...(google === undefined ? {} : { google }),
@@ -114,6 +140,13 @@ export function requireCredentialsFor(
   credentials: ProviderCredentials = providerCredentialsFromEnv(),
 ): void {
   const { provider } = requireNativeRoute(modelId);
+  if (
+    credentials.gateway !== undefined &&
+    normalizeGatewayUrl(credentials.gateway.url) !== "" &&
+    credentials.gateway.apiKey.trim() !== ""
+  ) {
+    return;
+  }
   if (credentials[provider] !== undefined) return;
   const hint = {
     openai: "OPENAI_API_KEY",
@@ -121,6 +154,6 @@ export function requireCredentialsFor(
     google: "GEMINI_API_KEY",
   }[provider];
   throw new Error(
-    `Model ${modelId} routes to ${provider}, but no ${provider} credentials are configured (set ${hint})`,
+    `Model ${modelId} routes to ${provider}, but no ${provider} credentials are configured (set ${hint}, or LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
   );
 }
