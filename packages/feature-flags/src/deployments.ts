@@ -21,11 +21,6 @@ export type FlagDeployment = {
 
 export const flagDeployments = [
   {
-    id: "agents/prod",
-    catalog: "agents",
-    stage: "prod",
-  },
-  {
     id: "alert-dashboard/prod",
     catalog: "alert-dashboard",
     stage: "prod",

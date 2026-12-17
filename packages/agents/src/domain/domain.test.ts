@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  cocoaSeconds,
-  computeRankingSnapshots,
   evaluatePriorityDelete,
   evaluatePriorityPut,
   shouldImportPriority,
-  validatePublicationClock,
-} from "#domain/brim.ts";
+} from "#domain/priorities.ts";
 import {
   detectMaterialChanges,
   extractMaterialState,
@@ -135,7 +132,7 @@ describe("detectMaterialChanges", () => {
   });
 });
 
-describe("staleness and Brim domain rules", () => {
+describe("staleness and Herdr priority domain rules", () => {
   const t0 = new Date("2026-12-06T20:00:00.000Z");
 
   it("marks only live agents past threshold as stale", () => {
@@ -201,51 +198,10 @@ describe("staleness and Brim domain rules", () => {
     expect(afterEnd.applied).toBe(false);
   });
 
-  it("applies import precedence and clock skew validation", () => {
+  it("applies import precedence", () => {
     expect(shouldImportPriority(null, "other")).toBe(true);
     expect(shouldImportPriority("other", "macbook")).toBe(true);
     expect(shouldImportPriority("macbook", "other")).toBe(false);
     expect(shouldImportPriority("user", "macbook")).toBe(false);
-
-    const future = cocoaSeconds(t0) + 120;
-    expect(
-      validatePublicationClock(
-        {
-          version: 1,
-          collectedAt: future,
-          quotas: [],
-          billing: [],
-          quotaHistory: [],
-        },
-        t0,
-      ),
-    ).not.toBeNull();
-
-    const nowCocoa = cocoaSeconds(t0);
-    const ranked = computeRankingSnapshots(
-      [
-        {
-          provider: "codex",
-          status: "current",
-          snapshot: {
-            provider: "codex",
-            sourceTimestamp: nowCocoa,
-            windows: [
-              {
-                id: "5h",
-                label: "5h",
-                kind: { rolling: { durationSeconds: 18_000 } },
-                usedPercent: 45,
-                resetAt: nowCocoa + 600,
-                sourceTimestamp: nowCocoa,
-              },
-            ],
-          },
-        },
-      ],
-      t0,
-    );
-    expect(ranked).toHaveLength(1);
-    expect(ranked[0]?.freshness).toBeUndefined();
   });
 });

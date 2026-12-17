@@ -668,10 +668,6 @@
         "kind": "project",
         "project": "agents",
         "source": "packages/agents/src/client/main.tsx"
-      },
-      "brim-archive": {
-        "kind": "unverified",
-        "reason": "Archive initialization and background failures have not been exercised against Errors."
       }
     }
   },

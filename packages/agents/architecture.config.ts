@@ -18,13 +18,13 @@ const AGENTS_LAYER_SPECS: readonly LayerSpec[] = [
     "domain-is-pure",
     "domain",
     ["infrastructure", "server", "client"],
-    "Snapshot diffing, target parsing, staleness, and Brim priority/quota rules depend only on shared contracts.",
+    "Snapshot diffing, target parsing, staleness, and Herdr priority rules depend only on shared contracts.",
   ],
   [
     "infrastructure-is-transport-agnostic",
     "infrastructure",
     ["server", "client"],
-    "Prisma, in-memory repositories, and Brim/S3 archive readers stay below Hono and tRPC.",
+    "Prisma, in-memory repositories, and plan stores stay below Hono and tRPC.",
   ],
   [
     "server-does-not-depend-on-client",

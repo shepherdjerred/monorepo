@@ -75,7 +75,6 @@ const CONSUMER_NAMESPACES = [
   "errors",
   "artifacts",
   "analytics",
-  "agents",
   "experiments",
   "tasknotes",
   "test-engine",

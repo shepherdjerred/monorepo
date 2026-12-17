@@ -17,7 +17,7 @@ test("a prepared service renders only its activation marker", () => {
   });
 });
 
-test("an activated service renders its PostgreSQL cluster, archive volume, migration init, and workload", () => {
+test("an activated service renders its PostgreSQL cluster, migration init, and workload", () => {
   const resources = createAgentsChart(new App(), true).toJson();
   const kinds = z
     .array(Manifest)
@@ -28,26 +28,15 @@ test("an activated service renders its PostgreSQL cluster, archive volume, migra
       "Namespace",
       "postgresql",
       "OnePasswordItem",
-      "PersistentVolumeClaim",
       "Deployment",
       "NetworkPolicy",
       "Service",
       "Ingress",
     ]),
   );
+  expect(kinds).not.toContain("PersistentVolumeClaim");
   expect(resources).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({
-        kind: "PersistentVolumeClaim",
-        metadata: expect.objectContaining({
-          name: "agents-archive",
-          labels: expect.objectContaining({ "velero.io/backup": "disabled" }),
-        }),
-        spec: expect.objectContaining({
-          accessModes: ["ReadWriteOnce"],
-          resources: { requests: { storage: "64Gi" } },
-        }),
-      }),
       expect.objectContaining({
         kind: "Deployment",
         spec: expect.objectContaining({
@@ -77,9 +66,6 @@ test("an activated service renders its PostgreSQL cluster, archive volume, migra
                   securityContext: expect.objectContaining({
                     readOnlyRootFilesystem: true,
                   }),
-                  volumeMounts: expect.arrayContaining([
-                    expect.objectContaining({ mountPath: "/archive" }),
-                  ]),
                 }),
               ],
             }),

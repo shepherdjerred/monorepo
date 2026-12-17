@@ -6,18 +6,6 @@ import { APPLE_ASC_AUDIT_SCHEDULE } from "./apple/apple-asc-audit-schedule.ts";
 export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
   APPLE_ASC_AUDIT_SCHEDULE,
   {
-    id: "brim-archive-refresh",
-    workflowType: "runBrimArchiveRefresh",
-    args: [],
-    timing: { kind: "interval", every: "5 minutes" },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "195 minutes",
-    memo: "Refresh Brim's private history index from the encrypted workstation archive",
-    initialPauseNote:
-      "Awaiting published Brim service, its read-only archive grant, and a compatible workflow worker",
-  },
-  {
     id: "agent-delivery-sync",
     workflowType: "runAgentDeliverySync",
     args: [],

@@ -234,14 +234,9 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
       .digest("hex"),
   );
 
-  const excludedPaths = [
-    ...Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS).map(
-      (bucket) => `/buckets/${bucket}`,
-    ),
-    // Raw Brim captures expire after 30 days. The sink retains old versions
-    // for another 30 days, so leave this prefix on SeaweedFS only.
-    "/buckets/brim-sessions/captures/v1",
-  ].toSorted();
+  const excludedPaths = Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)
+    .map((bucket) => `/buckets/${bucket}`)
+    .toSorted();
   const container = deployment.addContainer({
     name: "filer-backup",
     image: `chrislusf/seaweedfs:${versions["chrislusf/seaweedfs"]}`,

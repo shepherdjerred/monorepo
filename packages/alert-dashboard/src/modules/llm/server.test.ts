@@ -158,7 +158,7 @@ function makeFixture(options?: {
 }
 
 describe("resolveLlmGatewayUpstreamConfig", () => {
-  it("resolves LLM_GATEWAY_* settings and falls back identity/logins to BRIM_* then AGENTS_*", () => {
+  it("resolves LLM_GATEWAY_* settings and falls back identity/logins to AGENTS_*", () => {
     expect(
       resolveLlmGatewayUpstreamConfig({
         LLM_GATEWAY_URL: "http://llm-gateway.llm.svc:7490",
@@ -177,13 +177,13 @@ describe("resolveLlmGatewayUpstreamConfig", () => {
       resolveLlmGatewayUpstreamConfig({
         LLM_GATEWAY_URL: "http://llm-gateway.llm.svc:7490",
         LLM_GATEWAY_ADMIN_TOKEN: "t".repeat(32),
-        BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
+        AGENTS_INGRESS_IDENTITY_DIR: "/var/run/agents",
         AGENTS_OPERATOR_LOGINS: "jerred@example.com",
       }),
     ).toEqual({
       origin: "http://llm-gateway.llm.svc:7490",
       token: "t".repeat(32),
-      identityDirectory: "/var/run/brim",
+      identityDirectory: "/var/run/agents",
       operatorLogins: ["jerred@example.com"],
     });
 

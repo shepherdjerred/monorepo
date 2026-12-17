@@ -288,7 +288,7 @@ describe("series presets", () => {
       "cursor",
     ]);
     expect(fixture.series.requests[0]?.promql).toBe(
-      "sum by (source) (increase(ai_usage_cost_usd_total[300s]))",
+      "sum by (caller) (increase(gateway_llm_cost_usd_total[300s]))",
     );
     expect(result.stepSeconds).toBe(300);
 

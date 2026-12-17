@@ -26,7 +26,6 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workspace: "packages/agents",
     workloadClass: "console",
     cdk8sSource: "resources/agents",
-    flagCatalog: "agents",
   },
   {
     workspace: "packages/alert-dashboard",

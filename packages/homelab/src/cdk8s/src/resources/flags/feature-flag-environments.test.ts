@@ -6,7 +6,6 @@ import {
   FLAGS_EVALUATION_URL,
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { createAgentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/agents.ts";
 import { createAnalyticsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/analytics.ts";
 import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
 import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/tasknotes.ts";
@@ -229,7 +228,6 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createFeedsChart(app),
       (app: App) => createErrorsChart(app),
       (app: App) => createArtifactsChart(app),
-      (app: App) => createAgentsChart(app),
       (app: App) => createAnalyticsChart(app),
       (app: App) => createExperimentsChart(app),
       (app: App) => createTasknotesChart(app),

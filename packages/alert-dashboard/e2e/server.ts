@@ -39,7 +39,6 @@ import { createFixtureLlmServerModule } from "../src/modules/llm/fixtures.ts";
 import { createFixtureSecurityServerModule } from "../src/modules/security/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
 import { createFixtureTrackerServerModule } from "../src/modules/tracker/fixture-server.ts";
-import { createBrimFixtureModule } from "./brim-fixture.ts";
 import { createFixtureInvestigateOptions } from "./fixture-investigate.ts";
 
 const alert = AlertDetailSchema.parse({
@@ -425,7 +424,6 @@ const app = createApp({
     await createFixtureIncidentsServerModule(),
     await createFixtureSecurityServerModule(),
     tracesFixture.module,
-    await createBrimFixtureModule(),
     createFixtureTrackerServerModule(),
     createFixtureLlmServerModule(),
   ],

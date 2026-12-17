@@ -1,5 +1,4 @@
 import { agentsClientModule } from "../modules/agents/client.tsx";
-import { brimClientModule } from "../modules/brim/client.tsx";
 import { experimentsClientModule } from "../modules/experiments/client.tsx";
 import { incidentsClientModule } from "../modules/incidents/client.tsx";
 import { llmClientModule } from "../modules/llm/client.tsx";
@@ -23,7 +22,6 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           incidentsClientModule,
           tracesClientModule,
           agentsClientModule,
-          brimClientModule,
           llmClientModule,
           securityClientModule,
           experimentsClientModule,
@@ -34,7 +32,6 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           incidentsClientModule,
           tracesClientModule,
           agentsClientModule,
-          brimClientModule,
           llmClientModule,
           securityClientModule,
         ],

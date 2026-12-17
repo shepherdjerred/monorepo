@@ -80,7 +80,7 @@ describe("windowLabel", () => {
   });
 
   it("ignores a kind that is only the id repeated", () => {
-    // The collector sends the id as the kind when Brim reported none.
+    // The collector sends the id as the kind when the provider reported none.
     expect(
       windowLabel({
         provider: "codex",

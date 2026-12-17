@@ -41,15 +41,13 @@ export type LlmGatewayUpstreamEnv = {
   readonly LLM_GATEWAY_ADMIN_TOKEN?: string | undefined;
   readonly LLM_GATEWAY_INGRESS_IDENTITY_DIR?: string | undefined;
   readonly LLM_GATEWAY_OPERATOR_LOGINS?: string | undefined;
-  readonly BRIM_INGRESS_IDENTITY_DIR?: string | undefined;
-  readonly BRIM_OPERATOR_LOGINS?: string | undefined;
   readonly AGENTS_INGRESS_IDENTITY_DIR?: string | undefined;
   readonly AGENTS_OPERATOR_LOGINS?: string | undefined;
 };
 
 /**
- * Resolves LLM Gateway upstream settings, falling back to `BRIM_*` then
- * `AGENTS_*` for ingress identity directory and operator logins.
+ * Resolves LLM Gateway upstream settings, falling back to `AGENTS_*` for
+ * ingress identity directory and operator logins.
  */
 export function resolveLlmGatewayUpstreamConfig(
   env: LlmGatewayUpstreamEnv,
@@ -58,13 +56,9 @@ export function resolveLlmGatewayUpstreamConfig(
     origin: env.LLM_GATEWAY_URL,
     token: env.LLM_GATEWAY_ADMIN_TOKEN,
     identityDirectory:
-      env.LLM_GATEWAY_INGRESS_IDENTITY_DIR ??
-      env.BRIM_INGRESS_IDENTITY_DIR ??
-      env.AGENTS_INGRESS_IDENTITY_DIR,
+      env.LLM_GATEWAY_INGRESS_IDENTITY_DIR ?? env.AGENTS_INGRESS_IDENTITY_DIR,
     operatorLogins:
-      env.LLM_GATEWAY_OPERATOR_LOGINS ??
-      env.BRIM_OPERATOR_LOGINS ??
-      env.AGENTS_OPERATOR_LOGINS,
+      env.LLM_GATEWAY_OPERATOR_LOGINS ?? env.AGENTS_OPERATOR_LOGINS,
   });
 }
 

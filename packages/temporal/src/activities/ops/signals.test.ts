@@ -256,8 +256,8 @@ function ai(overrides: Partial<AiSamples>): AiSamples {
   return {
     clusterMtd: [],
     billedToday: [],
-    macCostMtd: [],
-    macTokens24h: [],
+    gatewayCostMtd: [],
+    gatewayTokens24h: [],
     clusterTokens24h: [],
     quotas: [],
     quotaResets: [],
@@ -279,8 +279,8 @@ describe("ai", () => {
     const result = mapAi(
       ai({
         clusterMtd: [sample(spent)],
-        macCostMtd: [sample(310.5, { source: "claude-code" })],
-        macTokens24h: [sample(1000)],
+        gatewayCostMtd: [sample(310.5, { caller: "claude-code" })],
+        gatewayTokens24h: [sample(1000)],
         quotas: [
           sample(0.85, {
             provider: "anthropic",

@@ -251,7 +251,7 @@ export const flagValueSchemas = {
     z.number().int().min(30).max(3600),
   ),
   /**
-   * The dispatcher resolves `"auto"` via Brim quota ranking or passes an
+   * The dispatcher resolves `"auto"` via LLM Gateway quota ranking or passes an
    * explicit provider to `herdr-new-worktree`, which can only launch the
    * profiles in its `PROFILE_COMMAND` table
    * (`dotfiles/bin/herdr_new_worktree_core.ts`); any other value would lease

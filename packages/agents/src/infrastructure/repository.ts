@@ -14,8 +14,6 @@ import {
   type AgentWorktree,
   type AgentWorktreeRemovedInput,
   type AgentWorktreeReport,
-  type BillingReading,
-  type BrimCollectorInfo,
   type DiscoverHit,
   type EndAgentInput,
   type HeartbeatBatchInput,
@@ -26,15 +24,11 @@ import {
   type ListAgentsOutput,
   type ListPlansInput,
   type ListWorktreesInput,
-  type MacBookPublication,
   type MarkWorktreeRemovedOutput,
   type PriorityDelete,
   type PriorityImport,
   type PriorityPut,
   type PriorityState,
-  type QuotaHistorySample,
-  type QuotaReading,
-  type QuotaSnapshot,
   type RegisterAgentExpandedInput,
   type RegisterAgentOutput,
   type ResolveTargetOutput,
@@ -122,14 +116,7 @@ export type AgentsRepository = {
     readonly limit: number;
   }) => Promise<DiscoverHit[]>;
 
-  // ── Folded Brim Storage (Collector, Quotas, Billing, Priorities) ─────────
-  getBrimCollector: () => Promise<BrimCollectorInfo>;
-  publishMacBook: (publication: MacBookPublication, now: Date) => Promise<void>;
-  getBrimQuotas: (now: Date) => Promise<QuotaReading[]>;
-  getBrimBilling: (now: Date) => Promise<BillingReading[]>;
-  getBrimQuotaHistory: (now: Date) => Promise<QuotaHistorySample[]>;
-  getBrimRankingSnapshots: (now: Date) => Promise<QuotaSnapshot[]>;
-  getBrimFreshSnapshots: (now: Date) => Promise<QuotaSnapshot[]>;
+  // ── Shared Herdr Priorities ──────────────────────────────────────────────
   getHerdrPriority: (
     coreId: string,
     terminalId: string,

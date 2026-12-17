@@ -8,18 +8,18 @@ import {
   type MachineCredential,
 } from "@shepherdjerred/console-server";
 import { AGENT_STATUSES } from "#shared/contract.ts";
-import {
-  createMemoryBrimArchive,
-  type AgentsArchive,
-} from "#infrastructure/brim-archive.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
+import {
+  createMemoryArchive,
+  type AgentsArchive,
+} from "#infrastructure/plan-store.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
-import { mountBrimRoutes } from "#server/brim-routes.ts";
 import type {
   BearerScope,
   BearerTokensConfig,
   TailscaleConfig,
 } from "#server/config.ts";
+import { mountPriorityRoutes } from "#server/priority-routes.ts";
 import { appRouter } from "#server/router.ts";
 
 export type CreateAgentsServerOptions = {
@@ -39,7 +39,6 @@ export type CreateAgentsServerOptions = {
 const SCOPE_GRANTS: Readonly<Record<BearerScope, readonly string[]>> = {
   hub: ["hub", "read"],
   device: ["device", "read", "write", "ops"],
-  macbook: ["macbook", "publish"],
   service: ["service", "read", "write", "ops"],
   scheduler: ["scheduler", "read", "ops", "sync"],
 };
@@ -48,13 +47,7 @@ function buildMachineCredentials(
   tokens: BearerTokensConfig,
 ): MachineCredential[] {
   const credentials: MachineCredential[] = [];
-  for (const scope of [
-    "hub",
-    "device",
-    "macbook",
-    "service",
-    "scheduler",
-  ] as const) {
+  for (const scope of ["hub", "device", "service", "scheduler"] as const) {
     const token = tokens[scope];
     if (token !== undefined) {
       credentials.push({
@@ -95,13 +88,9 @@ function buildIdentitySchemes(
 
 async function renderAgentsMetrics(
   repository: AgentsRepository,
-  archive: AgentsArchive,
 ): Promise<string> {
   const counts = await repository.countByStatus();
   const activeTotal = counts.active + counts.idle + counts.blocked;
-  const lastSuccess = archive.status().lastSuccessfulSyncAt;
-  const archiveSeconds =
-    lastSuccess === null ? 0 : Math.floor(Date.parse(lastSuccess) / 1000);
 
   const lines: string[] = [
     "# HELP agents_active_total Number of live (active, idle, blocked) agents",
@@ -116,9 +105,6 @@ async function renderAgentsMetrics(
       (status) =>
         `agents_by_status{service="agents",status="${status}"} ${String(counts[status])}`,
     ),
-    "# HELP brim_archive_last_success_timestamp_seconds Unix timestamp of the last successful Brim archive sync",
-    "# TYPE brim_archive_last_success_timestamp_seconds gauge",
-    `brim_archive_last_success_timestamp_seconds{service="agents"} ${String(archiveSeconds)}`,
   ];
   return lines.join("\n");
 }
@@ -127,7 +113,7 @@ export function createAgentsServer(
   options: CreateAgentsServerOptions = {},
 ): ConsoleServer {
   const repository = options.repository ?? new InMemoryAgentsRepository();
-  const archive = options.archive ?? createMemoryBrimArchive();
+  const archive = options.archive ?? createMemoryArchive();
   const tokens = options.tokens ?? {};
   const now = options.now ?? (() => new Date());
   const schemes = buildIdentitySchemes(tokens, options.tailscale);
@@ -140,7 +126,7 @@ export function createAgentsServer(
   registry.metrics = async () => {
     const [base, extra] = await Promise.all([
       originalMetrics(),
-      renderAgentsMetrics(repository, archive),
+      renderAgentsMetrics(repository),
     ]);
     return `${base.trimEnd()}\n${extra}\n`;
   };
@@ -174,7 +160,7 @@ export function createAgentsServer(
       }),
     },
     routes: (app) => {
-      mountBrimRoutes(app, { repository, archive, tokens, now });
+      mountPriorityRoutes(app, { repository, tokens, now });
     },
     ...(options.staticDir === undefined
       ? {}

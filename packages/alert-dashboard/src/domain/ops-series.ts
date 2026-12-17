@@ -61,21 +61,21 @@ const TURBO_HIT_PROMQL =
 export const SERIES_PRESETS: Record<SeriesPresetId, SeriesPreset> = {
   // Core / Hub 1.0 presets (with PromQL fixes)
   "ai-cost-by-source": single(
-    "AI cost by source",
+    "AI cost by caller",
     "usd",
-    "sum by (source) (increase(ai_usage_cost_usd_total[{window}]))",
-    { legendLabel: "source", name: "cost" },
+    "sum by (caller) (increase(gateway_llm_cost_usd_total[{window}]))",
+    { legendLabel: "caller", name: "cost" },
   ),
   "ai-tokens-by-tool": single(
-    "AI tokens by tool",
+    "AI tokens by caller",
     "tokens",
-    "sum by (source) (increase(ai_usage_tokens_total[{window}]))",
-    { legendLabel: "source", name: "tokens" },
+    "sum by (caller) (increase(gateway_llm_tokens_total[{window}]))",
+    { legendLabel: "caller", name: "tokens" },
   ),
   "ai-quota": single(
     "Subscription quota used",
     "ratio",
-    'label_join(max by (provider, window_kind) (ai_subscription_quota_used_ratio), "series", " ", "provider", "window_kind")',
+    'label_join(max by (provider, window_id) (gateway_subscription_quota_used_ratio), "series", " ", "provider", "window_id")',
     { legendLabel: "series", name: "quota" },
   ),
   "cluster-llm-cost": single(
@@ -350,8 +350,8 @@ export function planSeries(
 
 /** Instant queries the weekly review compares against the prior week. */
 export const REVIEW_QUERIES = {
-  aiSpend7d: "sum(increase(ai_usage_cost_usd_total[7d]))",
-  aiSpendPrevious7d: "sum(increase(ai_usage_cost_usd_total[7d] offset 7d))",
+  aiSpend7d: "sum(increase(gateway_llm_cost_usd_total[7d]))",
+  aiSpendPrevious7d: "sum(increase(gateway_llm_cost_usd_total[7d] offset 7d))",
   llmSpend7d: `sum(${LIVE_LLM_COST.replaceAll("[{window}]", "[7d]")})`,
   llmSpendPrevious7d: `sum(${LIVE_LLM_COST.replaceAll("[{window}]", "[7d] offset 7d")})`,
 } as const;

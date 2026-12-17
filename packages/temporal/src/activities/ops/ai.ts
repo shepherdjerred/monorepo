@@ -36,14 +36,14 @@ export function aiQueries(window: string) {
     projectCaps:
       "max by (provider, account_id, account, cap_status) (llm_billed_project_cap_usd)",
     codexApiKeyMtd: `sum(increase(llm_codex_catalog_cost_usd_total{credential_kind="openai-api-key"}[${window}]))`,
-    /** Mac-side usage priced at API rates, by tool; mostly subscription use. */
-    macCostMtd: `sum by (source) (increase(ai_usage_cost_usd_total[${window}]))`,
-    macTokens24h: "sum(increase(ai_usage_tokens_total[24h]))",
+    /** Gateway-routed LLM usage priced at catalog rates, by caller. */
+    gatewayCostMtd: `sum by (caller) (increase(gateway_llm_cost_usd_total[${window}]))`,
+    gatewayTokens24h: "sum(increase(gateway_llm_tokens_total[24h]))",
     clusterTokens24h: "sum(increase(llm_tokens_total[24h]))",
     quotas:
-      "max by (provider, window_id, window_kind) (ai_subscription_quota_used_ratio)",
+      "max by (provider, window_id) (gateway_subscription_quota_used_ratio)",
     quotaResets:
-      "max by (provider, window_id) (ai_subscription_quota_reset_timestamp_seconds)",
+      "max by (provider, window_id) (gateway_subscription_quota_reset_timestamp_seconds)",
   } as const;
 }
 
@@ -55,8 +55,8 @@ export type AiSamples = {
   billedFreshness?: readonly PrometheusSample[] | undefined;
   projectCaps?: readonly PrometheusSample[] | undefined;
   codexApiKeyMtd?: readonly PrometheusSample[] | undefined;
-  macCostMtd: readonly PrometheusSample[];
-  macTokens24h: readonly PrometheusSample[];
+  gatewayCostMtd: readonly PrometheusSample[];
+  gatewayTokens24h: readonly PrometheusSample[];
   clusterTokens24h: readonly PrometheusSample[];
   quotas: readonly PrometheusSample[];
   /** Unix seconds each quota window resets, keyed by provider and window. */
@@ -121,7 +121,9 @@ function quotaWindows(
     const provider = sample.metric["provider"] ?? "";
     const windowId = sample.metric["window_id"] ?? "";
     if (provider === "" || windowId === "") {
-      throw new Error("ai_subscription_quota_used_ratio sample lacks labels");
+      throw new Error(
+        "gateway_subscription_quota_used_ratio sample lacks labels",
+      );
     }
     const reset = resetSeconds.get(`${provider}\u{0}${windowId}`);
     const resetsAtMs =
@@ -167,7 +169,7 @@ function quotaSignal(window: QuotaWindow): SignalInput {
     links: [
       metricsLink(
         "Quota usage",
-        `ai_subscription_quota_used_ratio{provider="${provider}",window_id="${windowId}"}`,
+        `gateway_subscription_quota_used_ratio{provider="${provider}",window_id="${windowId}"}`,
         "now-7d",
       ),
     ],
@@ -224,8 +226,8 @@ function providerCostSignals(samples: AiSamples): SignalInput[] {
       ],
     });
   }
-  for (const sample of samples.macCostMtd) {
-    const source = sample.metric["source"];
+  for (const sample of samples.gatewayCostMtd) {
+    const source = sample.metric["caller"] ?? sample.metric["source"];
     if (source === undefined || !Number.isFinite(sample.value)) {
       continue;
     }
@@ -254,7 +256,10 @@ export function mapAi(samples: AiSamples, now: Date): OpsCollection {
     ...mapProviderSpend(samples, start, now),
     ...providerCostSignals(samples),
   ];
-  const tokens = [total(samples.macTokens24h), total(samples.clusterTokens24h)];
+  const tokens = [
+    total(samples.gatewayTokens24h),
+    total(samples.clusterTokens24h),
+  ];
   const tokenTotal = tokens.every((value) => value === null)
     ? null
     : tokens.reduce<number>(

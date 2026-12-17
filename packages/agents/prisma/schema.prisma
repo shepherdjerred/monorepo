@@ -151,36 +151,6 @@ model AgentSnapshot {
   @@map("agent_snapshots")
 }
 
-model BrimCollector {
-  id          Int      @id
-  collectedAt Float    @map("collected_at")
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  @@map("brim_collectors")
-}
-
-model BrimReading {
-  kind       String
-  id         String
-  status     String
-  observedAt Float  @map("observed_at")
-  snapshot   Json?
-
-  @@id([kind, id])
-  @@map("brim_readings")
-}
-
-model BrimQuotaHistory {
-  provider   String
-  windowId   String @map("window_id")
-  recordedAt Float  @map("recorded_at")
-  data       Json
-
-  @@id([provider, windowId, recordedAt])
-  @@index([recordedAt])
-  @@map("brim_quota_history")
-}
-
 model HerdrPriority {
   coreId      String   @map("core_id")
   terminalId  String   @map("terminal_id")

@@ -122,20 +122,8 @@ describe("Agents Hub proxy", () => {
     expect(readyCore.status).toBe(200);
   });
 
-  it("resolves AGENTS_* config and falls back to BRIM_* when AGENTS_* is unset", () => {
-    expect(
-      resolveAgentsUpstreamConfig({
-        BRIM_API_URL: "http://brim.brim.svc:7460",
-        BRIM_HUB_TOKEN: "b".repeat(32),
-        BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
-        BRIM_OPERATOR_LOGINS: "jerred@example.com",
-      }),
-    ).toEqual({
-      origin: "http://brim.brim.svc:7460",
-      token: "b".repeat(32),
-      identityDirectory: "/var/run/brim",
-      operatorLogins: ["jerred@example.com"],
-    });
+  it("resolves AGENTS_* config and returns null when incomplete", () => {
+    expect(resolveAgentsUpstreamConfig({})).toBeNull();
 
     expect(
       resolveAgentsUpstreamConfig({
@@ -143,8 +131,6 @@ describe("Agents Hub proxy", () => {
         AGENTS_HUB_TOKEN: "a".repeat(32),
         AGENTS_INGRESS_IDENTITY_DIR: "/var/run/agents",
         AGENTS_OPERATOR_LOGINS: "jerred@example.com, ops@example.com",
-        BRIM_API_URL: "http://brim.brim.svc:7460",
-        BRIM_HUB_TOKEN: "b".repeat(32),
       }),
     ).toEqual({
       origin: "http://agents.agents.svc:7460",

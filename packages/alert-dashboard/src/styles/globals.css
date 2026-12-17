@@ -327,7 +327,7 @@
   font-weight: 500;
 }
 /* Every column but the meter's is as wide as its text, so a label longer
-   than any Brim sends today is cut here before it can push the table past
+   than any provider sends today is cut here before it can push the table past
    its panel; the cell's title has the window's id. */
 .quota-label {
   display: block;

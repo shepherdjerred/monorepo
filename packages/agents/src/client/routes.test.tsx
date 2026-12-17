@@ -343,78 +343,6 @@ const PLAN_CONTENT_DATA = {
   encoding: "utf8" as const,
 };
 
-const BRIM_OVERVIEW_DATA = {
-  collector: {
-    device: "macbook" as const,
-    collectedAt: 818_280_000,
-    expiresAt: 999_999_999,
-  },
-  quotas: [
-    {
-      provider: "claude-code" as const,
-      status: "current" as const,
-      snapshot: {
-        provider: "claude-code" as const,
-        accountLabel: "jerred@sjer.red",
-        plan: { name: "Max 20x", monthlyCostUSD: 200 },
-        sourceTimestamp: 818_280_000,
-        windows: [
-          {
-            id: "5h",
-            label: "5-hour rolling",
-            kind: { rolling: { durationSeconds: 18_000 } },
-            usedPercent: 42,
-            resetAt: 818_287_200,
-            sourceTimestamp: 818_280_000,
-          },
-        ],
-      },
-    },
-  ],
-  billing: [
-    {
-      platform: "anthropic" as const,
-      status: "current" as const,
-      snapshot: {
-        platform: "anthropic" as const,
-        workspaceNames: ["Personal"],
-        monthlySpend: 38.4,
-        projectedSpend: 92.1,
-        sourceTimestamp: 818_280_000,
-        creditsRemaining: 120,
-        creditGrants: [],
-      },
-    },
-  ],
-  quotaHistory: [],
-  archive: {
-    lastSuccessfulSyncAt: NOW_ISO,
-    devices: [
-      {
-        machineId: "macbook-pro-m4",
-        displayName: "MacBook Pro",
-        lastArchivedAt: NOW_ISO,
-        lastIndexedAt: NOW_ISO,
-      },
-    ],
-  },
-};
-
-const BRIM_PRIORITIES_DATA = {
-  priorities: [
-    {
-      coreId: "macbook",
-      terminalId: "t12",
-      priority: "p0" as const,
-      ended: false,
-      revision: 2,
-      updatedAt: NOW_ISO,
-      title: "Central Agent Registry",
-      machineName: "MacBook",
-    },
-  ],
-};
-
 function createTestContext() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -503,7 +431,6 @@ describe("Agents standalone UI routes", () => {
     expect(html).toContain("ui-shell");
     expect(html).toContain("Fleet (Now)");
     expect(html).toContain("Discover &amp; Archive");
-    expect(html).toContain("Quotas &amp; Priorities");
     expect(html).toContain("MacBook");
     expect(html).toContain("Karpathy");
     expect(html).toContain("Central Agent Registry Coordinator");
@@ -650,7 +577,7 @@ describe("Agents standalone UI routes", () => {
     expect(timelineHtml).toContain("claude-sonnet-4-6 → claude-opus-4-6");
   });
 
-  test("renders empty transcript and Quotas & Priorities route", async () => {
+  test("renders empty transcript state", async () => {
     const emptyTranscriptHtml = await renderRoute(
       `/a/${encodeURIComponent(COORDINATOR_AGENT.key)}?tab=transcript`,
       ({ queryClient, trpc }) => {
@@ -677,23 +604,5 @@ describe("Agents standalone UI routes", () => {
     expect(emptyTranscriptHtml).toContain(
       "No archived transcript is available for this agent yet.",
     );
-
-    const html = await renderRoute("/quotas", ({ queryClient, trpc }) => {
-      queryClient.setQueryData(
-        trpc.brim.overview.queryKey({ includeQuotaHistory: false }),
-        BRIM_OVERVIEW_DATA,
-      );
-      queryClient.setQueryData(
-        trpc.brim.priorities.queryKey(),
-        BRIM_PRIORITIES_DATA,
-      );
-    });
-
-    expect(html).toContain("Quotas &amp; Priorities");
-    expect(html).toContain("Claude Code");
-    expect(html).toContain("5-hour rolling");
-    expect(html).toContain("$38.40");
-    expect(html).toContain("MacBook Pro");
-    expect(html).toContain("hc://macbook/t12");
   });
 });

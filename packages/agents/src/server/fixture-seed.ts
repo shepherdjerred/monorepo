@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { cocoaSeconds } from "#domain/brim.ts";
 import {
   PLAN_BLOB_PREFIX,
-  createMemoryBrimArchive,
+  createMemoryArchive,
   type AgentsArchive,
   type FixtureTranscriptRecord,
-} from "#infrastructure/brim-archive.ts";
+} from "#infrastructure/plan-store.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 
 const PLAN_MARKDOWN = `# Central Agent Metadata Registry Plan
@@ -326,98 +325,10 @@ async function seedWorktreesLinksAndPlans(
   );
 }
 
-async function seedBrimState(
+async function seedPriorities(
   repository: AgentsRepository,
   now: Date,
-  twoMinutesAgo: Date,
 ): Promise<void> {
-  const collectedAt = cocoaSeconds(twoMinutesAgo);
-  await repository.publishMacBook(
-    {
-      version: 1,
-      collectedAt,
-      quotas: [
-        {
-          provider: "claude-code",
-          status: "current",
-          snapshot: {
-            provider: "claude-code",
-            accountLabel: "jerred@sjer.red",
-            plan: { name: "Max 20x", monthlyCostUSD: 200 },
-            sourceTimestamp: collectedAt,
-            windows: [
-              {
-                id: "5h",
-                label: "5-hour rolling",
-                kind: { rolling: { durationSeconds: 18_000 } },
-                usedPercent: 42,
-                resetAt: collectedAt + 7200,
-                sourceTimestamp: collectedAt,
-              },
-              {
-                id: "weekly",
-                label: "Weekly",
-                kind: { weekly: {} },
-                usedPercent: 31,
-                resetAt: collectedAt + 259_200,
-                sourceTimestamp: collectedAt,
-              },
-            ],
-          },
-        },
-        {
-          provider: "codex",
-          status: "current",
-          snapshot: {
-            provider: "codex",
-            accountLabel: "jerred@sjer.red",
-            plan: { name: "Pro", monthlyCostUSD: 200 },
-            sourceTimestamp: collectedAt,
-            windows: [
-              {
-                id: "5h",
-                label: "5-hour rolling",
-                kind: { rolling: { durationSeconds: 18_000 } },
-                usedPercent: 18,
-                resetAt: collectedAt + 10_800,
-                sourceTimestamp: collectedAt,
-              },
-            ],
-          },
-        },
-      ],
-      billing: [
-        {
-          platform: "anthropic",
-          status: "current",
-          snapshot: {
-            platform: "anthropic",
-            workspaceNames: ["Personal"],
-            monthlySpend: 38.4,
-            projectedSpend: 92.1,
-            sourceTimestamp: collectedAt,
-            creditsRemaining: 120,
-            creditGrants: [
-              { kind: "purchased", remainingUSD: 120, expiresAt: null },
-            ],
-          },
-        },
-      ],
-      quotaHistory: [
-        {
-          provider: "claude-code",
-          windowID: "5h",
-          label: "5-hour rolling",
-          kind: { rolling: { durationSeconds: 18_000 } },
-          usedPercent: 42,
-          recordedAt: collectedAt,
-          resetAt: collectedAt + 7200,
-        },
-      ],
-    },
-    now,
-  );
-
   await repository.putHerdrPriority(
     "macbook",
     "t12",
@@ -446,13 +357,12 @@ export async function seedFixtureData(
   const planS3Key = `${PLAN_BLOB_PREFIX}macbook-pro-m4/central-agent-registry.md`;
   await seedAgents(repository, times);
   await seedWorktreesLinksAndPlans(repository, times, planS3Key);
-  await seedBrimState(repository, now, times.twoMinutesAgo);
+  await seedPriorities(repository, now);
 
   const syncIso = times.twoMinutesAgo.toISOString();
   const transcripts: FixtureTranscriptRecord[] = [
     {
       sessionId: "sess-macbook-registry-01",
-      brimSessionId: "brim-sess-macbook-01",
       source: "claude-mirror",
       title: "Central Agent Metadata Registry Design & Rollout",
       workspace:
@@ -462,34 +372,19 @@ export async function seedFixtureData(
       messages: [
         {
           role: "user",
-          text: "Fold brim-service into packages/agents and build the canonical Agent Metadata Registry.",
+          text: "Build the canonical Agent Metadata Registry in packages/agents.",
           timestamp: times.twoHoursAgo.toISOString(),
         },
         {
           role: "assistant",
-          text: "Designing Prisma 7 PostgreSQL tables, pure domain rules, and compatible Brim HTTP routes.",
+          text: "Designing Prisma 7 PostgreSQL tables, pure domain rules, and tRPC routes.",
           timestamp: times.tenMinutesAgo.toISOString(),
         },
       ],
     },
   ];
-  const devices = [
-    {
-      machineId: "macbook-pro-m4",
-      displayName: "MacBook Pro",
-      lastArchivedAt: syncIso,
-      lastIndexedAt: syncIso,
-    },
-    {
-      machineId: "karpathy-linux",
-      displayName: "Karpathy",
-      lastArchivedAt: times.tenMinutesAgo.toISOString(),
-      lastIndexedAt: syncIso,
-    },
-  ];
   return {
-    archive: createMemoryBrimArchive({
-      status: { lastSuccessfulSyncAt: syncIso, devices },
+    archive: createMemoryArchive({
       planContents: new Map([[planS3Key, PLAN_MARKDOWN]]),
       transcripts,
     }),

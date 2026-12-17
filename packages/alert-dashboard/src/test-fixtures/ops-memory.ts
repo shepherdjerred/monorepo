@@ -446,7 +446,8 @@ export class FixtureSeries implements SeriesPort {
       ? ["coderabbit", "codex"]
       : request.promql.includes("pr_code_review_outcomes_total")
         ? ["clean", "prior-round", "provider-timeout", "quota-exempt"]
-        : request.promql.includes("by (source)")
+        : request.promql.includes("by (caller)") ||
+            request.promql.includes("by (source)")
           ? ["claude-code", "codex", "cursor"]
           : request.promql.includes("by (instance)")
             ? ["node-1"]

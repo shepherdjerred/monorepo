@@ -21,7 +21,6 @@ import {
   type ListAgentsInput,
   type ListPlansInput,
   type ListWorktreesInput,
-  type MacBookPublication,
   type PriorityDelete,
   type PriorityImport,
   type PriorityPut,
@@ -37,7 +36,7 @@ import {
   extractMaterialState,
 } from "#domain/snapshot.ts";
 import { isAgentStale, predatesShellRecovery } from "#domain/staleness.ts";
-import { InMemoryBrimStore } from "#infrastructure/in-memory-brim.ts";
+import { InMemoryPrioritiesStore } from "#infrastructure/in-memory-priorities.ts";
 import {
   orphansFromMemory,
   ownershipFromMemory,
@@ -83,7 +82,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
   readonly #links = new Map<string, AgentLink>();
   readonly #plans = new Map<string, AgentPlan>();
   readonly #snapshots: AgentSnapshot[] = [];
-  readonly #brim = new InMemoryBrimStore();
+  readonly #priorities = new InMemoryPrioritiesStore();
 
   #snapshotState() {
     return {
@@ -219,7 +218,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       endedKeys.push(agent.key);
     }
     if (vanished.recoveredAgentKey === undefined) {
-      this.#brim.markTerminalEnded(
+      this.#priorities.markTerminalEnded(
         vanished.herdrCoreId,
         vanished.hcTerminal,
         batchTime,
@@ -326,7 +325,7 @@ export class InMemoryAgentsRepository implements AgentsRepository {
         state: this.#snapshotState(),
         snapshots: this.#snapshots,
         priorityFor: (coreId, terminal) =>
-          this.#brim.findPriority(coreId, terminal),
+          this.#priorities.findPriority(coreId, terminal),
       }),
     );
 
@@ -468,28 +467,16 @@ export class InMemoryAgentsRepository implements AgentsRepository {
       : filterInMemoryPlans(this.#plans.values(), agentId, input);
     return Promise.resolve(plans);
   };
-  getBrimCollector = () => Promise.resolve(this.#brim.collector());
-  publishMacBook = (pub: MacBookPublication, now: Date) => {
-    this.#brim.publish(pub, now);
-    return Promise.resolve();
-  };
-  getBrimQuotas = (now: Date) => Promise.resolve(this.#brim.quotas(now));
-  getBrimBilling = (now: Date) => Promise.resolve(this.#brim.billing(now));
-  getBrimQuotaHistory = (now: Date) =>
-    Promise.resolve(this.#brim.quotaHistory(now));
-  getBrimRankingSnapshots = (now: Date) =>
-    Promise.resolve(this.#brim.rankingSnapshots(now));
-  getBrimFreshSnapshots = (now: Date) =>
-    Promise.resolve(this.#brim.freshSnapshots(now));
   getHerdrPriority = (c: string, t: string) =>
-    Promise.resolve(this.#brim.getPriority(c, t));
-  listHerdrPriorities = () => Promise.resolve(this.#brim.listPriorities());
+    Promise.resolve(this.#priorities.getPriority(c, t));
+  listHerdrPriorities = () =>
+    Promise.resolve(this.#priorities.listPriorities());
   putHerdrPriority = (c: string, t: string, input: PriorityPut, now: Date) =>
-    Promise.resolve(this.#brim.putPriority(c, t, input, now));
+    Promise.resolve(this.#priorities.putPriority(c, t, input, now));
   deleteHerdrPriority = (c: string, t: string, i: PriorityDelete, now: Date) =>
-    Promise.resolve(this.#brim.deletePriority(c, t, i, now));
+    Promise.resolve(this.#priorities.deletePriority(c, t, i, now));
   importHerdrPriorities = (input: PriorityImport, now: Date) =>
-    Promise.resolve(this.#brim.importPriorities(input, now));
+    Promise.resolve(this.#priorities.importPriorities(input, now));
   ping = () => Promise.resolve(true);
   close = () => Promise.resolve();
 }

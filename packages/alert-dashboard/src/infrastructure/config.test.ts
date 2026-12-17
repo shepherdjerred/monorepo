@@ -208,7 +208,7 @@ describe("module and proxy environment settings", () => {
     expect(full.AWS_SECRET_ACCESS_KEY).toBe("secret-key");
   });
 
-  test("accepts AGENTS_* proxy settings, supports BRIM_* fallback, and rejects incomplete pairs", () => {
+  test("accepts AGENTS_* proxy settings and rejects incomplete pairs", () => {
     const agentsOnly = readConfig({
       ...base,
       AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
@@ -219,18 +219,6 @@ describe("module and proxy environment settings", () => {
     expect(agentsOnly.AGENTS_INTERNAL_URL).toBe(
       "http://agents.agents.svc:7460",
     );
-
-    const brimFallback = readConfig({
-      ...base,
-      AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
-      BRIM_HUB_TOKEN: "b".repeat(32),
-      BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
-      BRIM_OPERATOR_LOGINS: "jerred@example.com",
-    });
-    expect(brimFallback.AGENTS_INTERNAL_URL).toBe(
-      "http://agents.agents.svc:7460",
-    );
-    expect(brimFallback.BRIM_HUB_TOKEN).toBe("b".repeat(32));
 
     expect(() =>
       readConfig({
@@ -254,10 +242,10 @@ describe("module and proxy environment settings", () => {
       ...base,
       LLM_GATEWAY_URL: "http://llm-gateway.llm.svc:7490",
       LLM_GATEWAY_ADMIN_TOKEN: "c".repeat(32),
-      BRIM_API_URL: "http://brim.agents.svc:7460",
-      BRIM_HUB_TOKEN: "d".repeat(32),
-      BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
-      BRIM_OPERATOR_LOGINS: "jerred@example.com",
+      AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
+      AGENTS_HUB_TOKEN: "d".repeat(32),
+      AGENTS_INGRESS_IDENTITY_DIR: "/var/run/agents",
+      AGENTS_OPERATOR_LOGINS: "jerred@example.com",
     });
     expect(fallback.LLM_GATEWAY_URL).toBe("http://llm-gateway.llm.svc:7490");
 

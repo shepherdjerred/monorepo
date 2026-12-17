@@ -54,11 +54,6 @@ import {
   ListPage as ExperimentsListPage,
   NewPage as NewExperimentPage,
 } from "#modules/experiments/client.tsx";
-import { BrimOverviewPage } from "#modules/brim/overview.tsx";
-import { BrimPrioritiesPage } from "#modules/brim/priorities.tsx";
-import { BrimRequestPage } from "#modules/brim/request.tsx";
-import { BrimSessionPage, BrimSessionsPage } from "#modules/brim/sessions.tsx";
-import { BrimUsagePage } from "#modules/brim/usage.tsx";
 import { createLlmRoutes } from "#modules/llm/client.tsx";
 import { TraceDetailPage, TracesListPage } from "#modules/traces/client.tsx";
 import { openQuickCreateIssue } from "#modules/tracker/store.ts";
@@ -88,8 +83,6 @@ const DigestParams = z.object({ kind: z.string(), periodKey: z.string() });
 const IncidentParams = z.object({ ref: z.string() });
 const TraceParams = z.object({ traceId: z.string() });
 const AgentParams = z.object({ key: z.string() });
-const SessionParams = z.object({ sessionId: z.string() });
-const CaptureParams = SessionParams.extend({ captureId: z.string() });
 
 function useRouteParams<T>(schema: z.ZodType<T>): T {
   const params: unknown = useParams({ strict: false });
@@ -377,38 +370,6 @@ const agentDetailRoute = createRoute({
   },
 });
 
-// Brim.
-const brimRoute = createRoute({
-  ...route("/brim"),
-  component: BrimOverviewPage,
-});
-const brimUsageRoute = createRoute({
-  ...route("/brim/usage"),
-  component: BrimUsagePage,
-});
-const brimSessionsRoute = createRoute({
-  ...route("/brim/sessions"),
-  component: BrimSessionsPage,
-});
-const brimSessionRoute = createRoute({
-  ...route("/brim/sessions/$sessionId"),
-  component: function BrimSessionRoute() {
-    const { sessionId } = useRouteParams(SessionParams);
-    return <BrimSessionPage sessionId={sessionId} />;
-  },
-});
-const brimRequestRoute = createRoute({
-  ...route("/brim/sessions/$sessionId/requests/$captureId"),
-  component: function BrimRequestRoute() {
-    const { sessionId, captureId } = useRouteParams(CaptureParams);
-    return <BrimRequestPage sessionId={sessionId} captureId={captureId} />;
-  },
-});
-const brimPrioritiesRoute = createRoute({
-  ...route("/brim/priorities"),
-  component: BrimPrioritiesPage,
-});
-
 // LLM Console.
 // LLM Gateway console: unified overview, traces, policies, and spend.
 const llmRoutes = createLlmRoutes(() => rootRoute);
@@ -485,12 +446,6 @@ export const routeTree = rootRoute.addChildren([
   agentsRoute,
   agentsArchiveRoute,
   agentDetailRoute,
-  brimRoute,
-  brimUsageRoute,
-  brimSessionsRoute,
-  brimSessionRoute,
-  brimRequestRoute,
-  brimPrioritiesRoute,
   ...llmRoutes,
   ...securityRoutes,
   experimentsRoute,

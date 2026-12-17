@@ -15,11 +15,6 @@ import {
   resolveAgentsUpstreamConfig,
 } from "../modules/agents/server.ts";
 import {
-  createBrimOperatorCheck,
-  createBrimServerModule,
-  resolveBrimUpstreamConfig,
-} from "../modules/brim/server.ts";
-import {
   createExperimentsServerModule,
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
@@ -111,7 +106,6 @@ export function createServerModules(
   const archive = configuredArchive(config);
   const experiments = configuredExperiments(config, verifyOperator);
   const agentsUpstream = resolveAgentsUpstreamConfig(config);
-  const brimUpstream = resolveBrimUpstreamConfig(config);
   const llmGatewayUpstream = resolveLlmGatewayUpstreamConfig(config);
   return [
     // Flags come from the module's default reader: Hub's process-wide flag
@@ -152,19 +146,6 @@ export function createServerModules(
             authorize: createAgentsOperatorCheck({
               identityDirectory: agentsUpstream.identityDirectory,
               operatorLogins: agentsUpstream.operatorLogins,
-              peerAddress,
-            }),
-          },
-    ),
-    createBrimServerModule(
-      brimUpstream === null
-        ? null
-        : {
-            origin: brimUpstream.origin,
-            token: brimUpstream.token,
-            authorize: createBrimOperatorCheck({
-              identityDirectory: brimUpstream.identityDirectory,
-              operatorLogins: brimUpstream.operatorLogins,
               peerAddress,
             }),
           },

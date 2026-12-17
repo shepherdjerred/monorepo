@@ -1,15 +1,7 @@
 import { createHash } from "node:crypto";
 import { AgentsRegistryClient } from "@shepherdjerred/agent-identity/client";
 import { AgentsClient } from "@shepherdjerred/toolkit/lib/agent/client.ts";
-import { createMemoryObjectStore } from "@shepherdjerred/toolkit/lib/brim/sync/object-store.ts";
-import {
-  Decrypter,
-  Encrypter,
-  generateIdentity,
-  identityToRecipient,
-} from "age-encryption";
-import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
+import { describe, expect, it } from "vitest";
 import {
   AgentPlanContentOutputSchema,
   AgentPlanSchema,
@@ -18,18 +10,14 @@ import {
   DiscoverAgentsOutputSchema,
   HeartbeatBatchOutputSchema,
   LinksByRefOutputSchema,
-  MacBookPublicationSchema,
   MarkWorktreeRemovedOutputSchema,
   RegisterAgentOutputSchema,
   ResolveTargetOutputSchema,
-  type MacBookPublication,
 } from "#shared/contract.ts";
-import { cocoaSeconds } from "#domain/brim.ts";
 import {
   PLAN_BLOB_PREFIX,
-  createMemoryBrimArchive,
-  readPlanBlob,
-} from "#infrastructure/brim-archive.ts";
+  createMemoryArchive,
+} from "#infrastructure/plan-store.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
 import { TrpcResultSchema } from "#server/trpc-result.ts";
@@ -40,68 +28,9 @@ const TEST_TIME = new Date("2026-12-06T20:00:00.000Z");
 const TOKENS = {
   hub: "hub-secret-token",
   device: "device-secret-token",
-  macbook: "macbook-secret-token",
   service: "service-secret-token",
   scheduler: "scheduler-secret-token",
 } as const;
-
-const OverviewHttpSchema = z.object({
-  version: z.number(),
-  quotas: z.array(z.object({ provider: z.string(), status: z.string() })),
-  quotaHistory: z.array(z.unknown()),
-});
-
-function samplePublication(now: Date): MacBookPublication {
-  const collectedAt = cocoaSeconds(now);
-  return {
-    version: 1,
-    collectedAt,
-    quotas: [
-      {
-        provider: "codex",
-        status: "current",
-        snapshot: {
-          provider: "codex",
-          sourceTimestamp: collectedAt,
-          windows: [
-            {
-              id: "5h",
-              label: "5-hour",
-              kind: { rolling: { durationSeconds: 18_000 } },
-              usedPercent: 75,
-              resetAt: collectedAt + 1200,
-              sourceTimestamp: collectedAt,
-            },
-          ],
-        },
-      },
-    ],
-    billing: [
-      {
-        platform: "openai",
-        status: "current",
-        snapshot: {
-          platform: "openai",
-          workspaceNames: ["Personal"],
-          monthlySpend: 12.5,
-          projectedSpend: 25,
-          sourceTimestamp: collectedAt,
-          creditGrants: [],
-        },
-      },
-    ],
-    quotaHistory: [
-      {
-        provider: "codex",
-        windowID: "5h",
-        label: "5-hour",
-        kind: { rolling: { durationSeconds: 18_000 } },
-        usedPercent: 75,
-        recordedAt: collectedAt,
-      },
-    ],
-  };
-}
 
 async function trpcQuery(
   app: ReturnType<typeof createAgentsServer>["app"],
@@ -153,19 +82,17 @@ describe("config loading", () => {
     expect(fixtureConfig.port).toBe(7460);
   });
 
-  it("parses AGENTS_* and legacy BRIM_* bearer tokens and rejects duplicates", () => {
+  it("parses AGENTS_* bearer tokens and rejects duplicates", () => {
     const cfg = loadAgentsConfig({
       AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
-      BRIM_HUB_TOKEN: "t-hub",
-      BRIM_DEVICE_TOKEN: "t-device",
-      BRIM_MACBOOK_PUBLISH_TOKEN: "t-macbook",
+      AGENTS_HUB_TOKEN: "t-hub",
+      AGENTS_DEVICE_TOKEN: "t-device",
       AGENTS_SERVICE_TOKEN: "t-service",
-      BRIM_SCHEDULER_TOKEN: "t-scheduler",
+      AGENTS_SCHEDULER_TOKEN: "t-scheduler",
     });
     expect(cfg.tokens).toEqual({
       hub: "t-hub",
       device: "t-device",
-      macbook: "t-macbook",
       service: "t-service",
       scheduler: "t-scheduler",
     });
@@ -201,9 +128,6 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     const metrics = await metricsRes.text();
     expect(metrics).toContain('agents_active_total{service="agents"} 2');
     expect(metrics).toContain('agents_stale_total{service="agents"} 1');
-    expect(metrics).toContain(
-      'brim_archive_last_success_timestamp_seconds{service="agents"}',
-    );
   });
 
   it("leaves an active agent unchanged through create-only registration on the wire", async () => {
@@ -341,12 +265,6 @@ describe("Agents server health, metrics, wire client, and auth", () => {
     });
 
     const anonRes = await trpcQuery(server.app, "agents.list");
-    const macbookRes = await trpcQuery(
-      server.app,
-      "agents.list",
-      undefined,
-      TOKENS.macbook,
-    );
     const hubReadRes = await trpcQuery(
       server.app,
       "agents.list",
@@ -366,49 +284,25 @@ describe("Agents server health, metrics, wire client, and auth", () => {
       TOKENS.scheduler,
     );
     expect(anonRes.status).toBe(401);
-    expect(macbookRes.status).toBe(403);
     expect(hubReadRes.status).toBe(200);
     expect(hubWriteRes.status).toBe(403);
     expect(sweepRes.status).toBe(200);
   });
 });
 
-describe("Agents server discovery, transcripts, encrypted plans, and heartbeats", () => {
-  it("supports heartbeatBatch, vanished terminals, discover, transcript, and encrypted planContent", async () => {
+describe("Agents server discovery, transcripts, plans, and heartbeats", () => {
+  it("supports heartbeatBatch, vanished terminals, discover, transcript, and planContent", async () => {
     const repository = new InMemoryAgentsRepository();
-    const { archive: fixtureArchive } = await seedFixtureData(
-      repository,
-      TEST_TIME,
-    );
+    await seedFixtureData(repository, TEST_TIME);
 
-    const secretIdentity = await generateIdentity();
-    const recipient = await identityToRecipient(secretIdentity);
-    const encrypter = new Encrypter();
-    encrypter.addRecipient(recipient);
-    const planMarkdown = "# Encrypted Plan\n\nVerified end-to-end with age.";
-    const ciphertext = await encrypter.encrypt(
-      Bun.zstdCompressSync(new TextEncoder().encode(planMarkdown)),
-    );
-    const objectStore = createMemoryObjectStore();
-    const encryptedKey = `${PLAN_BLOB_PREFIX}macbook/encrypted-plan.md.age`;
-    await objectStore.put(encryptedKey, ciphertext);
+    const planMarkdown = "# Stored Plan\n\nVerified end-to-end.";
+    const planKey = `${PLAN_BLOB_PREFIX}macbook/stored-plan.md`;
 
-    const decrypter = new Decrypter();
-    decrypter.addIdentity(secretIdentity);
-    const open = async (sealed: Uint8Array) =>
-      new Uint8Array(Bun.zstdDecompressSync(await decrypter.decrypt(sealed)));
-
-    expect(await readPlanBlob({ store: objectStore, open }, encryptedKey)).toBe(
-      planMarkdown,
-    );
-
-    const combinedArchive = createMemoryBrimArchive({
-      status: fixtureArchive.status(),
-      planStore: { store: objectStore, open },
+    const combinedArchive = createMemoryArchive({
+      planContents: new Map([[planKey, planMarkdown]]),
       transcripts: [
         {
           sessionId: "sess-macbook-registry-01",
-          brimSessionId: "brim-sess-macbook-01",
           source: "claude-mirror",
           title: "Registry rollout transcript",
           workspace: "/repo",
@@ -417,7 +311,7 @@ describe("Agents server discovery, transcripts, encrypted plans, and heartbeats"
           messages: [
             {
               role: "user",
-              text: "Verify encrypted plans and folded Brim routes",
+              text: "Verify stored plans and registry routes",
               timestamp: TEST_TIME.toISOString(),
             },
           ],
@@ -437,9 +331,9 @@ describe("Agents server discovery, transcripts, encrypted plans, and heartbeats"
       "plans.upsert",
       {
         agentKey: "claude-code:sess-macbook-registry-01",
-        title: "Encrypted Plan",
-        sourcePath: "/Users/jerred/.claude/plans/encrypted-plan.md",
-        s3Key: encryptedKey,
+        title: "Stored Plan",
+        sourcePath: "/Users/jerred/.claude/plans/stored-plan.md",
+        s3Key: planKey,
         sha256: createHash("sha256").update(planMarkdown).digest("hex"),
         bytes: Buffer.byteLength(planMarkdown, "utf8"),
       },
@@ -473,7 +367,7 @@ describe("Agents server discovery, transcripts, encrypted plans, and heartbeats"
     const discoveredRes = await trpcQuery(
       server.app,
       "agents.discover",
-      { query: "encrypted" },
+      { query: "stored" },
       TOKENS.hub,
     );
     expect(discoveredRes.status).toBe(200);
@@ -535,45 +429,14 @@ describe("Agents server discovery, transcripts, encrypted plans, and heartbeats"
   });
 });
 
-describe("Brim HTTP compatibility routes", () => {
-  it("matches the Brim publication JSON schema and preserves auth, priorities, history, and sync behavior", async () => {
-    expect(
-      MacBookPublicationSchema.safeParse(samplePublication(TEST_TIME)).success,
-    ).toBe(true);
-    expect(z.toJSONSchema(MacBookPublicationSchema)).toHaveProperty(
-      "type",
-      "object",
-    );
-
-    let now = TEST_TIME;
+describe("Herdr priority HTTP routes and historical plans", () => {
+  it("enforces bearer auth and optimistic concurrency on /v1/priorities routes", async () => {
     const repository = new InMemoryAgentsRepository();
-    const archiveStatus = {
-      lastSuccessfulSyncAt: "2026-12-06T19:55:00.000Z",
-      devices: [
-        {
-          machineId: "macbook",
-          displayName: "MacBook",
-          lastArchivedAt: "2026-12-06T19:50:00.000Z",
-          lastIndexedAt: "2026-12-06T19:55:00.000Z",
-        },
-      ],
-    };
-    const onHistoryHttp = vi.fn((request: Request) =>
-      Response.json({ rewrittenUrl: request.url }),
-    );
-    const onRefresh = vi.fn(() => Promise.resolve(archiveStatus));
-    const archive = createMemoryBrimArchive({
-      status: archiveStatus,
-      onHistoryHttp,
-      onRefresh,
-    });
     const server = createAgentsServer({
       repository,
-      archive,
       tokens: TOKENS,
-      now: () => now,
+      now: () => TEST_TIME,
     });
-    const setIdleTimeout = vi.fn();
 
     const call = (
       path: string,
@@ -585,52 +448,18 @@ describe("Brim HTTP compatibility routes", () => {
       if (scope !== undefined) {
         headers.set("Authorization", `Bearer ${TOKENS[scope]}`);
       }
-      return server.app.request(
-        path,
-        {
-          method,
-          headers,
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        },
-        { peerAddress: null, setIdleTimeout },
-      );
+      return server.app.request(path, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
     };
 
-    const unauth = await call("/v1/overview");
+    const unauth = await call("/v1/priorities");
     expect(unauth.status).toBe(401);
-    expect(unauth.headers.get("WWW-Authenticate")).toBe('Bearer realm="Brim"');
-    const deviceOverview = await call("/v1/overview", "device");
-    const hubPublish = await call("/v1/publish/macbook", "hub", "PUT", {});
-    const deviceHistory = await call("/v1/history/sessions", "device");
-    const hubSync = await call("/internal/v1/sync", "hub", "POST");
-    expect(deviceOverview.status).toBe(403);
-    expect(hubPublish.status).toBe(403);
-    expect(deviceHistory.status).toBe(403);
-    expect(hubSync.status).toBe(403);
-
-    const pub = samplePublication(now);
-    const publishRes = await call("/v1/publish/macbook", "macbook", "PUT", pub);
-    expect(publishRes.status).toBe(200);
-
-    const futurePub = { ...pub, collectedAt: pub.collectedAt + 600 };
-    const futureRes = await call(
-      "/v1/publish/macbook",
-      "macbook",
-      "PUT",
-      futurePub,
+    expect(unauth.headers.get("WWW-Authenticate")).toBe(
+      'Bearer realm="Agents"',
     );
-    expect(futureRes.status).toBe(400);
-
-    const overviewRes = await call("/v1/overview", "hub");
-    expect(overviewRes.status).toBe(200);
-    expect(overviewRes.headers.get("Cache-Control")).toBe("no-store");
-    const overviewBody = OverviewHttpSchema.parse(await overviewRes.json());
-    expect(overviewBody.version).toBe(1);
-    expect(overviewBody.quotas[0]?.status).toBe("current");
-    expect(overviewBody.quotaHistory).toHaveLength(1);
-
-    const quotasRes = await call("/v1/quotas", "device");
-    expect(quotasRes.status).toBe(200);
 
     const hubGetPriority = await call("/v1/priorities/core1/t1", "hub");
     const hubPutPriority = await call("/v1/priorities/core1/t1", "hub", "PUT", {
@@ -660,26 +489,9 @@ describe("Brim HTTP compatibility routes", () => {
     expect(imp.status).toBe(200);
     expect(await imp.json()).toEqual({ version: 1, imported: 1 });
 
-    const historyRes = await call("/v1/history/sessions?limit=5", "hub");
-    expect(historyRes.status).toBe(200);
-    expect(historyRes.headers.get("Cache-Control")).toBe("no-store");
-    const delegated = onHistoryHttp.mock.calls[0]?.[0];
-    expect(delegated?.url).toContain("/v1/sessions?limit=5");
-    expect(delegated?.headers.get("Authorization")).toBeNull();
-
-    const syncRes = await call("/internal/v1/sync", "scheduler", "POST");
-    expect(syncRes.status).toBe(200);
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(setIdleTimeout).toHaveBeenCalledExactlyOnceWith(0);
-
-    now = new Date(TEST_TIME.getTime() + 16 * 60 * 1000);
-    const expiredRes = await call(
-      "/v1/overview?includeQuotaHistory=false",
-      "hub",
-    );
-    const expiredOverview = OverviewHttpSchema.parse(await expiredRes.json());
-    expect(expiredOverview.quotas[0]?.status).toBe("not_reporting");
-    expect(expiredOverview.quotaHistory).toHaveLength(0);
+    const listRes = await call("/v1/priorities", "hub");
+    expect(listRes.status).toBe(200);
+    expect(listRes.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("auto-registers an ended agent stub on plans.upsert and returns batched countsByKey on agents.list", async () => {

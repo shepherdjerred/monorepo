@@ -17,13 +17,6 @@ const EnvironmentSchema = z
     ALERTMANAGER_URL: z.url(),
     TEMPORAL_BUGSINK_DSN: z.url().optional(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
-    BRIM_API_URL: z.httpUrl().optional(),
-    BRIM_HUB_TOKEN: z.string().min(32).optional(),
-    BRIM_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
-    BRIM_OPERATOR_LOGINS: z
-      .string()
-      .refine((value) => value.split(",").some((login) => login.trim() !== ""))
-      .optional(),
     DATABASE_URL: z.string().min(1),
     DAILY_DIGEST_QUIET_CLEAR: BooleanTextSchema.default(true),
     EMAIL_ENABLED: BooleanTextSchema.default(false),
@@ -95,40 +88,22 @@ const EnvironmentSchema = z
     AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   })
   .superRefine((value, context) => {
-    const brimPairs = [
-      ["BRIM_API_URL", "AGENTS_INTERNAL_URL"],
-      ["BRIM_HUB_TOKEN", "AGENTS_HUB_TOKEN"],
-      ["BRIM_INGRESS_IDENTITY_DIR", "AGENTS_INGRESS_IDENTITY_DIR"],
-      ["BRIM_OPERATOR_LOGINS", "AGENTS_OPERATOR_LOGINS"],
+    const agentsKeys = [
+      "AGENTS_INTERNAL_URL",
+      "AGENTS_HUB_TOKEN",
+      "AGENTS_INGRESS_IDENTITY_DIR",
+      "AGENTS_OPERATOR_LOGINS",
     ] as const;
 
-    const anyBrimSet = brimPairs.some(
-      ([brimKey]) => value[brimKey] !== undefined,
-    );
-    if (anyBrimSet) {
-      for (const [brimKey, agentsKey] of brimPairs) {
-        const resolved = value[brimKey] ?? value[agentsKey];
-        if (resolved === undefined || resolved.trim() === "") {
-          context.addIssue({
-            code: "custom",
-            message: `${brimKey} is required when the Brim proxy is configured`,
-            path: [brimKey],
-          });
-        }
-      }
-    }
-
-    const anyAgentsSet = brimPairs.some(
-      ([, agentsKey]) => value[agentsKey] !== undefined,
-    );
+    const anyAgentsSet = agentsKeys.some((key) => value[key] !== undefined);
     if (anyAgentsSet) {
-      for (const [brimKey, agentsKey] of brimPairs) {
-        const resolved = value[agentsKey] ?? value[brimKey];
+      for (const key of agentsKeys) {
+        const resolved = value[key];
         if (resolved === undefined || resolved.trim() === "") {
           context.addIssue({
             code: "custom",
-            message: `${agentsKey} is required when the Agents proxy is configured`,
-            path: [agentsKey],
+            message: `${key} is required when the Agents proxy is configured`,
+            path: [key],
           });
         }
       }
@@ -148,7 +123,6 @@ const EnvironmentSchema = z
       [
         "LLM_GATEWAY_INGRESS_IDENTITY_DIR",
         value.LLM_GATEWAY_INGRESS_IDENTITY_DIR ??
-          value.BRIM_INGRESS_IDENTITY_DIR ??
           value.AGENTS_INGRESS_IDENTITY_DIR,
       ],
     ] as const;
@@ -162,9 +136,7 @@ const EnvironmentSchema = z
       }
     }
     const operatorLogins =
-      value.LLM_GATEWAY_OPERATOR_LOGINS ??
-      value.BRIM_OPERATOR_LOGINS ??
-      value.AGENTS_OPERATOR_LOGINS;
+      value.LLM_GATEWAY_OPERATOR_LOGINS ?? value.AGENTS_OPERATOR_LOGINS;
     if (
       operatorLogins === undefined ||
       !operatorLogins.split(",").some((login) => login.trim() !== "")

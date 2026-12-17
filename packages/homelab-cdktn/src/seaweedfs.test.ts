@@ -61,7 +61,6 @@ const BUCKETS = {
   apple_sdks: "apple-sdks",
   artifacts_blobs: "artifacts-blobs",
   better_skill_capped: "better-skill-capped",
-  brim_sessions: "brim-sessions",
   ci_handoff: "ci-handoff",
   clauderon: "clauderon",
   cook: "cook",
@@ -106,7 +105,6 @@ const BUCKETS = {
 const PROTECTED_BUCKETS = [
   "apple_sdks",
   "artifacts_blobs",
-  "brim_sessions",
   "delivery_artifacts",
   "discord_archive",
   "git_backups",
@@ -260,12 +258,6 @@ const PROVISIONED = {
     ),
   },
   llm_archive_lifecycle: expiry("llm_archive", 365, "expire-llm-archives", ""),
-  brim_capture_lifecycle: expiry(
-    "brim_sessions",
-    30,
-    "expire-brim-captures",
-    "captures/v1/",
-  ),
   streambot_voice_captures_lifecycle: expiry(
     "streambot_voice_captures",
     90,
@@ -321,7 +313,12 @@ describe("seaweedfs", () => {
       { id: "stocks-sjer-red", to: "aws_s3_bucket.stocks_sjer_red" },
       { id: "ci-handoff", to: "aws_s3_bucket.ci_handoff" },
     ]);
-    expect(stack.removed).toBeUndefined();
+    expect(stack.removed).toEqual([
+      {
+        from: "aws_s3_bucket.brim_sessions",
+        lifecycle: { destroy: false },
+      },
+    ]);
     expect(stack.moved).toBeUndefined();
     expect(terraform.encryption).toBeUndefined();
     // The lock file records this constraint; a different one rewrites it.

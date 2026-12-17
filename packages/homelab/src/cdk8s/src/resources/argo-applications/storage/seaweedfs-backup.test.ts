@@ -215,14 +215,10 @@ describe("SeaweedFS backup to Backblaze", () => {
       ?.replace("-filerExcludePaths=", "")
       .split(",");
     expect(excluded?.toSorted()).toEqual(
-      [
-        ...Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS).map(
-          (bucket) => `/buckets/${bucket}`,
-        ),
-        "/buckets/brim-sessions/captures/v1",
-      ].toSorted(),
+      Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)
+        .map((bucket) => `/buckets/${bucket}`)
+        .toSorted(),
     );
-    expect(excluded).not.toContain("/buckets/brim-sessions");
 
     // filer.backup holds no Backblaze or crypt secret at all.
     expect(container?.env.every((env) => env.valueFrom === undefined)).toBe(
