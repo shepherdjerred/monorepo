@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Denial;
 import com.shepherdjerred.thestorm.towns.domain.town.TownKind;
+import java.util.UUID;
 
 /**
  * Counts each refusal the towns module tells a player about in core's {@link ProtectionDenials}.
@@ -25,13 +26,7 @@ final class DenialCounts {
   static ProtectionDenials.Key key(TownsState state, Denial denial) {
     return switch (denial) {
       case Denial.ByTown(var townId, var action) ->
-          new ProtectionDenials.Key(
-              act(action),
-              Reason.CLAIM,
-              state
-                  .town(townId)
-                  .map(town -> town.kind() == TownKind.CAMP ? Land.CAMP : Land.TOWN)
-                  .orElse(Land.UNKNOWN));
+          new ProtectionDenials.Key(act(action), Reason.CLAIM, townLand(state, townId));
       case Denial.ByRegion(_, var action) ->
           new ProtectionDenials.Key(act(action), Reason.REGION, Land.REGION);
       case Denial.NoPvp() ->
@@ -43,7 +38,16 @@ final class DenialCounts {
       case Denial.NotYourPet() ->
           new ProtectionDenials.Key(Act.DAMAGE_ENTITY, Reason.OTHERS_PET, Land.NONE);
       case Denial.Locked() -> new ProtectionDenials.Key(Act.LOCK, Reason.LOCKED, Land.NONE);
+      case Denial.PrivatePickup(var townId, _) ->
+          new ProtectionDenials.Key(Act.PICKUP, Reason.CLAIM, townLand(state, townId));
     };
+  }
+
+  private static Land townLand(TownsState state, UUID townId) {
+    return state
+        .town(townId)
+        .map(town -> town.kind() == TownKind.CAMP ? Land.CAMP : Land.TOWN)
+        .orElse(Land.UNKNOWN);
   }
 
   private static Act act(Action action) {

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -50,6 +51,13 @@ final class ClaimPickupTest extends AegisServer {
     assertThat(pickedUp(bob, item)).isFalse();
     awaitLine(bob, "Alice keeps dropped items on this claim private.");
     assertThat(pickedUp(alice, item)).isTrue();
+    assertThat(plugin.denials.totals())
+        .containsEntry(
+            new ProtectionDenials.Key(
+                ProtectionDenials.Act.PICKUP,
+                ProtectionDenials.Reason.CLAIM,
+                ProtectionDenials.Land.TOWN),
+            1L);
   }
 
   @Test
