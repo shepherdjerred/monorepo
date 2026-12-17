@@ -26,6 +26,7 @@ async function runStep(command: readonly string[]): Promise<number> {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   return await child.exited;
 }

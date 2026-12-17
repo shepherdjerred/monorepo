@@ -392,6 +392,7 @@ async function applyScoutGoldenChanges(
     stdin: new Blob([patch.stdout]),
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await apply.exited) !== 0)
     throw new Error(
