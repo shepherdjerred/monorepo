@@ -643,3 +643,26 @@ test("wires internal BFF URLs and egress rules for Tracker, Errors, and Delivery
     });
   }
 });
+
+test("gives alert-dashboard CPU headroom and 5s liveness/readiness probe timeouts", () => {
+  const server = synthesizeDeployment().spec.template.spec.containers.find(
+    (container) => container.name === "alert-dashboard",
+  );
+  const parsed = z
+    .object({
+      resources: z.object({
+        requests: z.object({ cpu: z.string(), memory: z.string() }),
+        limits: z.object({ cpu: z.string(), memory: z.string() }),
+      }),
+      livenessProbe: z.object({ timeoutSeconds: z.number() }),
+      readinessProbe: z.object({ timeoutSeconds: z.number() }),
+    })
+    .loose()
+    .parse(server);
+  expect(parsed.resources).toEqual({
+    requests: { cpu: "250m", memory: "512Mi" },
+    limits: { cpu: "2000m", memory: "1024Mi" },
+  });
+  expect(parsed.livenessProbe.timeoutSeconds).toBe(5);
+  expect(parsed.readinessProbe.timeoutSeconds).toBe(5);
+});

@@ -19,6 +19,7 @@ export function httpProbes(
   paths: {
     live: string;
     ready: string;
+    timeoutSeconds?: number;
     startup?: {
       failureThreshold: number;
       periodSeconds?: number;
@@ -26,7 +27,11 @@ export function httpProbes(
     };
   },
 ): HttpProbes {
-  const { startup } = paths;
+  const { startup, timeoutSeconds } = paths;
+  const timeout =
+    timeoutSeconds === undefined
+      ? {}
+      : { timeoutSeconds: Duration.seconds(timeoutSeconds) };
   return {
     ...(startup === undefined
       ? {}
@@ -41,11 +46,13 @@ export function httpProbes(
       port,
       periodSeconds: Duration.seconds(30),
       failureThreshold: 3,
+      ...timeout,
     }),
     readiness: Probe.fromHttpGet(paths.ready, {
       port,
       periodSeconds: Duration.seconds(10),
       failureThreshold: 3,
+      ...timeout,
     }),
   };
 }
