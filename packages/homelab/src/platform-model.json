@@ -634,11 +634,6 @@
       "env": "LLM_ARCHIVE_S3_BUCKET"
     },
     {
-      "bucket": "brim-sessions",
-      "namespace": "agents",
-      "env": "BRIM_ARCHIVE_BUCKET"
-    },
-    {
       "bucket": "private-sjer-red",
       "namespace": "s3-static-sites",
       "env": "S3_BUCKET"

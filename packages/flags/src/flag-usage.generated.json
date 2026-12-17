@@ -1,14 +1,6 @@
 {
   "version": 1,
   "flags": {
-    "agents-brim-archive-enabled": [
-      {
-        "package": "@shepherdjerred/agents",
-        "file": "packages/agents/src/server/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "ai_reports_enabled": [
       {
         "package": "@scout-for-lol/backend",

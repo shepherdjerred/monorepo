@@ -57,7 +57,9 @@ function AiBody({
   return (
     <>
       <PageHeading title="AI usage & spend">
-        <ButtonLink render={<RouterLink href="/brim" />}>Open Brim</ButtonLink>
+        <ButtonLink render={<RouterLink href="/llm" />}>
+          Open LLM Console
+        </ButtonLink>
         <ButtonLink render={<RouterLink href="/traces" />}>
           Explore LLM traces
         </ButtonLink>

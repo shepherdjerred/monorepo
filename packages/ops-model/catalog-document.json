@@ -4400,11 +4400,6 @@
       "rule": "any-accepted"
     },
     {
-      "dependent": "agents/prod",
-      "prerequisite": "tofu-seaweedfs/prod",
-      "rule": "any-accepted"
-    },
-    {
       "dependent": "alloy-gateway/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"

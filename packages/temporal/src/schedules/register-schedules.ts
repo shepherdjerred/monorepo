@@ -51,6 +51,8 @@ export const DELETED_SCHEDULE_IDS = [
   // Generalized into one `discord-archive-daily-<guild>` schedule per guild
   // profile; the corpus workflow types were renamed to `runDiscordArchive*`.
   "glitter-corpus-daily",
+  // Brim archive sync was retired after llm-gateway superseded Brim's archive.
+  "brim-archive-refresh",
 ] as const;
 
 /**
@@ -89,6 +91,7 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "runGlitterCorpusBackfill", namespace: "prod" },
   { workflowType: "runGlitterCorpusChannelBackfill", namespace: "prod" },
   { workflowType: "runGlitterCorpusChannelOverlap", namespace: "prod" },
+  { workflowType: "runBrimArchiveRefresh", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

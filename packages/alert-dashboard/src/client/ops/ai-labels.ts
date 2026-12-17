@@ -1,6 +1,6 @@
 /**
- * Display names for the subscription providers Brim reports. Anything else,
- * including the tools the Mac meters, is humanized from its id.
+ * Display names for reported subscription providers. Anything else,
+ * including workstation callers, is humanized from its id.
  */
 const PROVIDER_LABELS: ReadonlyMap<string, string> = new Map([
   ["claude-code", "Claude Code"],
@@ -42,7 +42,7 @@ const PERIOD_WORDS: ReadonlySet<string> = new Set([
   "monthly",
   "yearly",
 ]);
-/** Brim's shorthand that does not read as a word. */
+/** Provider shorthand that does not read as a word. */
 const WORD_ALIASES: ReadonlyMap<string, string> = new Map([
   ["3p", "third-party"],
 ]);
@@ -154,7 +154,7 @@ export function windowLabelParts({
   windowKind,
 }: QuotaWindowName): string[] {
   const tokens = withoutProvider(words(windowId), provider);
-  // The collector sends the id as the kind when Brim reported no kind.
+  // The collector sends the id as the kind when the provider reported no kind.
   const kind =
     windowKind === windowId ? "" : capitalize(words(windowKind).join(" "));
   if (tokens.every((token) => GENERIC_WORDS.has(token))) {

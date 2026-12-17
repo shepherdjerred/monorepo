@@ -20,7 +20,7 @@ import {
   immutablePrefixesByBucket,
   staticSite,
 } from "homelab/src/platform-model.ts";
-import { protect } from "#src/state-migrations.ts";
+import { forget, protect } from "#src/state-migrations.ts";
 
 /**
  * Expire old content-hashed assets 90 days after they were last written. The
@@ -412,17 +412,12 @@ export class SeaweedfsStack extends HomelabStack {
     // retired.
     this.bucket("agent-chat-sessions");
 
-    // Encrypted Claude Code and Codex transcript archive written by
-    // `brim sync push` on each workstation
-    // (packages/toolkit/src/lib/brim/sync). Objects are age-encrypted
-    // client-side with opaque keys. Transcript history is permanent.
-    const brimSessions = this.bucket("brim-sessions", { protected: true });
-    this.expiry("brim_capture_lifecycle", {
-      bucket: brimSessions,
-      rules: [
-        { days: 30, rule: "expire-brim-captures", prefix: "captures/v1/" },
-      ],
-    });
+    // Brim encrypted transcript archive was retired after llm-gateway
+    // superseded Brim's archive. Stop managing the bucket here without
+    // destroying the physical bucket (`prevent_destroy` would refuse a
+    // destroy); an operator decommissions the bucket and its objects
+    // out-of-band. No-op if the resource was never in state.
+    forget(this, "aws_s3_bucket.brim_sessions");
 
     this.expiry("llm_archive_lifecycle", {
       bucket: llmArchive,

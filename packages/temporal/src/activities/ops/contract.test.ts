@@ -318,8 +318,8 @@ const COLLECTIONS: Record<SourceId, OpsCollection> = {
     {
       clusterMtd: [sample(200)],
       billedToday: [sample(1.5)],
-      macCostMtd: [sample(12, { source: "codex" })],
-      macTokens24h: [sample(1000)],
+      gatewayCostMtd: [sample(12, { caller: "codex" })],
+      gatewayTokens24h: [sample(1000)],
       clusterTokens24h: [sample(500)],
       quotas: [
         sample(0.97, {

@@ -44,7 +44,6 @@ describe("agents.ownership and agents.orphans", () => {
       tokens: {
         hub: TOKEN,
         device: "device-token",
-        macbook: "macbook-token",
         service: "service-token",
         scheduler: "scheduler-token",
       },

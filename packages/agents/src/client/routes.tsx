@@ -24,14 +24,13 @@ import {
   useRouterState,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { ArchiveIcon, BotIcon, GaugeIcon } from "lucide-react";
+import { ArchiveIcon, BotIcon } from "lucide-react";
 import {
   AgentDetailPage,
   agentDetailSearch,
 } from "./pages/agent-detail-page.tsx";
 import { ArchivePage, archiveSearch } from "./pages/archive-page.tsx";
 import { FleetPage, fleetSearch } from "./pages/fleet-page.tsx";
-import { QuotasPage } from "./pages/quotas-page.tsx";
 
 const CURRENT_APP = { label: "Agents", mark: "Ag" } as const;
 const PALETTE_LABEL = "Search Agents and platform";
@@ -71,22 +70,6 @@ function AgentsNav({
         renderLink={(link) => (
           <Link
             to="/archive"
-            className={link.className}
-            aria-current={link["aria-current"]}
-            onClick={close}
-          >
-            {link.children}
-          </Link>
-        )}
-      />
-      <SidebarItem
-        href="/quotas"
-        label="Quotas & Priorities"
-        icon={GaugeIcon}
-        current={pathname === "/quotas"}
-        renderLink={(link) => (
-          <Link
-            to="/quotas"
             className={link.className}
             aria-current={link["aria-current"]}
             onClick={close}
@@ -135,16 +118,6 @@ function Shell(): React.JSX.Element {
             href: "/archive",
             run: () => {
               onNavigate("/archive");
-            },
-          },
-          {
-            id: "agents:quotas",
-            label: "Quotas & Priorities",
-            detail: "/quotas",
-            icon: GaugeIcon,
-            href: "/quotas",
-            run: () => {
-              onNavigate("/quotas");
             },
           },
         ],
@@ -215,17 +188,10 @@ const agentDetailRoute = createRoute({
   component: AgentDetailPage,
 });
 
-const quotasRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/quotas",
-  component: QuotasPage,
-});
-
 const routeTree = rootRoute.addChildren([
   fleetRoute,
   archiveRoute,
   agentDetailRoute,
-  quotasRoute,
 ]);
 
 /** The browser uses its own history; tests pass a memory history. */

@@ -1,26 +1,21 @@
 import path from "node:path";
-import {
-  createMemoryBrimArchive,
-  openConfiguredBrimArchive,
-  type AgentsArchive,
-} from "#infrastructure/brim-archive.ts";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
+import {
+  createMemoryArchive,
+  type AgentsArchive,
+} from "#infrastructure/plan-store.ts";
 import {
   createAgentsDatabase,
   createPrismaAgentsRepository,
 } from "#infrastructure/prisma-repository.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
 import { createAgentsServer } from "#server/app.ts";
-import { initAgentsBehavior, loadAgentsConfig } from "#server/config.ts";
+import { loadAgentsConfig } from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 
 export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
   const fixtureMode = argv.includes("--fixture");
   const config = loadAgentsConfig(Bun.env, { fixtureMode });
-  const { behavior, shutdown: shutdownBehavior } = await initAgentsBehavior(
-    Bun.env,
-  );
-  const brimArchiveEnabled = await behavior.value("brimArchiveEnabled");
 
   let repository: AgentsRepository;
   let archive: AgentsArchive;
@@ -37,19 +32,7 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     }
     const prisma = createAgentsDatabase(config.databaseUrl);
     repository = createPrismaAgentsRepository(prisma);
-
-    archive =
-      !brimArchiveEnabled || config.brimArchive === undefined
-        ? createMemoryBrimArchive()
-        : await openConfiguredBrimArchive({
-            home: config.brimArchive.home,
-            bucket: config.brimArchive.bucket,
-            ageIdentity: config.brimArchive.ageIdentity,
-            accessKeyId: config.brimArchive.accessKeyId,
-            secretAccessKey: config.brimArchive.secretAccessKey,
-            loadQuotaSnapshots: () =>
-              repository.getBrimFreshSnapshots(new Date()),
-          });
+    archive = createMemoryArchive();
   }
 
   const staticDir =
@@ -64,13 +47,6 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     ...(config.tailscale === undefined ? {} : { tailscale: config.tailscale }),
     staticDir,
     enforceAuth: !config.fixtureMode,
-  });
-
-  process.on("SIGTERM", () => {
-    void shutdownBehavior();
-  });
-  process.on("SIGINT", () => {
-    void shutdownBehavior();
   });
 
   const listening = consoleServer.start();

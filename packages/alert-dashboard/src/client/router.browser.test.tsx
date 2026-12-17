@@ -81,12 +81,6 @@ describe("Hub's route tree", () => {
         "/agents",
         "/agents/archive",
         "/agents/$key",
-        "/brim",
-        "/brim/usage",
-        "/brim/sessions",
-        "/brim/sessions/$sessionId",
-        "/brim/sessions/$sessionId/requests/$captureId",
-        "/brim/priorities",
         "/llm",
         "/llm/traces",
         "/llm/policies",
@@ -134,9 +128,6 @@ describe("Hub's route tree", () => {
     await expect(resolve("/incidents/new")).resolves.toMatchObject({
       routeId: "/incidents/new",
     });
-    await expect(resolve("/brim/sessions/4/requests/9")).resolves.toMatchObject(
-      { params: { sessionId: "4", captureId: "9" } },
-    );
     await expect(
       resolve("/agents/claude-code%3Asess-1?tab=links"),
     ).resolves.toMatchObject({

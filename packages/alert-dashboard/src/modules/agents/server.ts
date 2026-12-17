@@ -13,29 +13,17 @@ export type AgentsUpstreamEnv = {
   readonly AGENTS_HUB_TOKEN?: string | undefined;
   readonly AGENTS_INGRESS_IDENTITY_DIR?: string | undefined;
   readonly AGENTS_OPERATOR_LOGINS?: string | undefined;
-  readonly BRIM_API_URL?: string | undefined;
-  readonly BRIM_HUB_TOKEN?: string | undefined;
-  readonly BRIM_INGRESS_IDENTITY_DIR?: string | undefined;
-  readonly BRIM_OPERATOR_LOGINS?: string | undefined;
 };
 
 export function resolveAgentsUpstreamConfig(
   env: AgentsUpstreamEnv,
 ): ResolvedHubUpstream | null {
-  return resolveHubUpstreamConfig(
-    {
-      origin: env.AGENTS_INTERNAL_URL,
-      token: env.AGENTS_HUB_TOKEN,
-      identityDirectory: env.AGENTS_INGRESS_IDENTITY_DIR,
-      operatorLogins: env.AGENTS_OPERATOR_LOGINS,
-    },
-    {
-      origin: env.BRIM_API_URL,
-      token: env.BRIM_HUB_TOKEN,
-      identityDirectory: env.BRIM_INGRESS_IDENTITY_DIR,
-      operatorLogins: env.BRIM_OPERATOR_LOGINS,
-    },
-  );
+  return resolveHubUpstreamConfig({
+    origin: env.AGENTS_INTERNAL_URL,
+    token: env.AGENTS_HUB_TOKEN,
+    identityDirectory: env.AGENTS_INGRESS_IDENTITY_DIR,
+    operatorLogins: env.AGENTS_OPERATOR_LOGINS,
+  });
 }
 
 export function createAgentsOperatorCheck(options: {
@@ -58,9 +46,7 @@ const ALLOWED_READ_PROCEDURES: ReadonlySet<string> = new Set([
   "links.byRef",
   "worktrees.list",
   "plans.list",
-  "brim.overview",
-  "brim.quotas",
-  "brim.priorities",
+  "priorities.list",
 ]);
 
 function isAllowedTrpcPath(path: string): boolean {

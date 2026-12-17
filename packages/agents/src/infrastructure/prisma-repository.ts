@@ -23,7 +23,7 @@ import {
   type UpsertAgentLinksOutput,
   type UpsertPlanInput,
 } from "#shared/contract.ts";
-import { toPriorityState } from "#domain/brim.ts";
+import { toPriorityState } from "#domain/priorities.ts";
 import { LIVE_AGENT_STATUSES, staleCutoffDate } from "#domain/staleness.ts";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import {
@@ -34,7 +34,7 @@ import {
   upsertLinksInTx,
   upsertWorktreeInTx,
 } from "#infrastructure/prisma-agents.ts";
-import { createPrismaBrimOperations } from "#infrastructure/prisma-brim.ts";
+import { createPrismaPriorityOperations } from "#infrastructure/prisma-priorities.ts";
 import {
   getPrismaAgentOwnership,
   listPrismaAgentKeys,
@@ -72,10 +72,10 @@ export function createAgentsDatabase(connectionString: string): PrismaClient {
 export function createPrismaAgentsRepository(
   prisma: PrismaClient,
 ): AgentsRepository {
-  const brim = createPrismaBrimOperations(prisma);
+  const priorities = createPrismaPriorityOperations(prisma);
 
   return {
-    ...brim,
+    ...priorities,
 
     async registerAgent(
       input: RegisterAgentExpandedInput,

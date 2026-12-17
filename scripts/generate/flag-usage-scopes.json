@@ -1,5 +1,4 @@
 {
-  "agents": ["packages/agents"],
   "alert-dashboard": ["packages/alert-dashboard", "packages/incidents"],
   "analytics": ["packages/analytics"],
   "arcade": ["packages/arcade"],

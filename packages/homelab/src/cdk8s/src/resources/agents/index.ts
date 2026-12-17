@@ -1,12 +1,6 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import {
-  Cpu,
-  DeploymentStrategy,
-  EnvValue,
-  Secret,
-  Volume,
-} from "cdk8s-plus-31";
+import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { AGENTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -17,23 +11,18 @@ import {
 import {
   bunServerEnv,
   errorsEnv,
-  flagsEnv,
   otelEnv,
-  seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   errorsEgress,
-  flagsEgress,
   nsPeer,
   otlpEgress,
   blackboxProbeIngressRule,
   prometheusIngressRule,
-  seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -45,7 +34,6 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 export const AGENTS_ACTIVE = true;
 
 const AGENTS_UID = 1000;
-const ARCHIVE_PATH = "/archive";
 const INGRESS_ID = "agents-ingress";
 
 /**
@@ -88,8 +76,6 @@ export function createAgentsDeployment(
       const secret = Secret.fromSecretName(chart, "agents-secret", item.name);
       const credential = (key: string) =>
         EnvValue.fromSecretValue({ secret, key });
-      const s3Item = seaweedfsS3.item(chart, "agents-seaweedfs-1p");
-      const s3 = Secret.fromSecretName(chart, "agents-s3", s3Item.name);
       return {
         init: [
           prismaMigrateInitContainer({
@@ -103,8 +89,7 @@ export function createAgentsDeployment(
           securityContext,
           resources: {
             cpu: { request: Cpu.millis(250), limit: Cpu.millis(1500) },
-            // Cold Brim archive pull decrypts and indexes multi-GB workstation history.
-            memory: { request: Size.mebibytes(512), limit: Size.gibibytes(4) },
+            memory: { request: Size.mebibytes(256), limit: Size.gibibytes(1) },
           },
           envVariables: {
             ...dbEnv,
@@ -114,21 +99,11 @@ export function createAgentsDeployment(
               projectId: 30,
               publicKey: "8f7335cd64e1416bbdfdc2ec6fa1b671",
             }),
-            ...flagsEnv({ deployment: "agents/prod" }),
             TRUSTED_PROXIES: EnvValue.fromValue("10.244.0.0/16"),
             OPERATOR_LOGINS: EnvValue.fromValue("shepherdjerred@gmail.com"),
             PUBLIC_ORIGIN: EnvValue.fromValue(agentsHost.origin),
-            AGENTS_ARCHIVE_DIR: EnvValue.fromValue(ARCHIVE_PATH),
-            ...seaweedfsS3.bucketEnv("BRIM_ARCHIVE_BUCKET", "agents"),
-            AWS_ENDPOINT_URL_S3: EnvValue.fromValue(seaweedfsS3.endpoint),
-            AWS_REGION: EnvValue.fromValue(seaweedfsS3.region),
-            ...seaweedfsS3.credentialsEnv(s3),
-            BRIM_SYNC_AGE_IDENTITY: credential("BRIM_SYNC_AGE_IDENTITY"),
             AGENTS_HUB_TOKEN: credential("AGENTS_HUB_TOKEN"),
             AGENTS_DEVICE_TOKEN: credential("AGENTS_DEVICE_TOKEN"),
-            AGENTS_MACBOOK_PUBLISH_TOKEN: credential(
-              "AGENTS_MACBOOK_PUBLISH_TOKEN",
-            ),
             AGENTS_SERVICE_TOKEN: credential("AGENTS_SERVICE_TOKEN"),
             AGENTS_SCHEDULER_TOKEN: credential("AGENTS_SCHEDULER_TOKEN"),
             ...otelEnv("agents"),
@@ -189,28 +164,11 @@ export function createAgentsDeployment(
         egress: [
           dnsEgressRule(),
           database.egress,
-          seaweedfsEgress(),
-          flagsEgress(),
           otlpEgress(),
           errorsEgress(),
         ],
       },
     ],
   });
-  // Session records and their HistoryIndex cache can be reconstructed from the
-  // encrypted SeaweedFS archive. Isolate decrypted local copies from backups.
-  const archive = new ZfsNvmeVolume(chart, "agents-archive", {
-    storage: Size.gibibytes(64),
-  });
-  const archiveVolume = Volume.fromPersistentVolumeClaim(
-    chart,
-    "agents-archive-volume",
-    archive.claim,
-  );
-  const [server] = service.deployment.containers;
-  if (server === undefined) {
-    throw new Error("Agents service has no server container");
-  }
-  server.mount(ARCHIVE_PATH, archiveVolume);
   return service;
 }

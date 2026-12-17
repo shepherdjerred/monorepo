@@ -8,7 +8,6 @@ import {
   type OwnedTestDatabaseHandle,
 } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cocoaSeconds } from "#domain/brim.ts";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
   createAgentsDatabase,
@@ -43,9 +42,6 @@ async function clean(): Promise<void> {
       agent_links,
       agent_worktrees,
       herdr_priorities,
-      brim_quota_history,
-      brim_readings,
-      brim_collectors,
       agents
     CASCADE
   `;
@@ -379,84 +375,22 @@ describe("PostgreSQL AgentsRepository — links, worktrees, plans, and sweeps", 
   });
 });
 
-describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
-  it("persists Brim quotas, billing, history, and HerdrPriority in Postgres", async () => {
+describe("PostgreSQL AgentsRepository — HerdrPriority persistence", () => {
+  it("persists HerdrPriority and links vanished terminals in Postgres", async () => {
     await clean();
     const repo = createRepository();
 
     await repo.registerAgent(
       {
         agent: {
-          key: "claude-code:pg-brim",
+          key: "claude-code:pg-priority",
           kind: "agent",
-          name: "Brim Terminal Agent",
+          name: "Terminal Priority Agent",
           metadata: { herdrCoreId: "macbook", hcTerminal: "t5" },
         },
       },
       T0,
     );
-
-    const collectedAt = cocoaSeconds(T0);
-    await repo.publishMacBook(
-      {
-        version: 1,
-        collectedAt,
-        quotas: [
-          {
-            provider: "claude-code",
-            status: "current",
-            snapshot: {
-              provider: "claude-code",
-              sourceTimestamp: collectedAt,
-              windows: [
-                {
-                  id: "5h",
-                  label: "5h",
-                  kind: { rolling: { durationSeconds: 18_000 } },
-                  usedPercent: 33,
-                  resetAt: collectedAt + 3600,
-                  sourceTimestamp: collectedAt,
-                },
-              ],
-            },
-          },
-        ],
-        billing: [
-          {
-            platform: "anthropic",
-            status: "current",
-            snapshot: {
-              platform: "anthropic",
-              workspaceNames: ["Personal"],
-              monthlySpend: 10,
-              projectedSpend: 20,
-              sourceTimestamp: collectedAt,
-              creditGrants: [],
-            },
-          },
-        ],
-        quotaHistory: [
-          {
-            provider: "claude-code",
-            windowID: "5h",
-            label: "5h",
-            kind: { rolling: { durationSeconds: 18_000 } },
-            usedPercent: 33,
-            recordedAt: collectedAt,
-          },
-        ],
-      },
-      T0,
-    );
-
-    const collector = await repo.getBrimCollector();
-    const quotas = await repo.getBrimQuotas(T0);
-    const billing = await repo.getBrimBilling(T0);
-    const history = await repo.getBrimQuotaHistory(T0);
-    expect(collector.collectedAt).toBe(collectedAt);
-    expect(quotas[0]?.status).toBe("current");
-    expect(billing[0]?.status).toBe("current");
-    expect(history).toHaveLength(1);
 
     const put = await repo.putHerdrPriority(
       "macbook",
@@ -488,13 +422,13 @@ describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
           {
             herdrCoreId: "macbook",
             hcTerminal: "t5",
-            recoveredAgentKey: "claude-code:pg-brim",
+            recoveredAgentKey: "claude-code:pg-priority",
           },
         ],
       },
       recoveredAt,
     );
-    expect(recovered.endedKeys).toEqual(["claude-code:pg-brim"]);
+    expect(recovered.endedKeys).toEqual(["claude-code:pg-priority"]);
     expect(await repo.getHerdrPriority("macbook", "t5")).toMatchObject({
       ended: false,
       priority: "p1",
@@ -502,7 +436,7 @@ describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
     await repo.registerAgent(
       {
         agent: {
-          key: "claude-code:pg-brim",
+          key: "claude-code:pg-priority",
           kind: "agent",
           name: "Late report",
         },
@@ -510,14 +444,14 @@ describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
       },
       T0,
     );
-    expect(await repo.findAgentByKey("claude-code:pg-brim")).toMatchObject({
+    expect(await repo.findAgentByKey("claude-code:pg-priority")).toMatchObject({
       status: "ended",
       exitReason: "terminal_recovered_to_shell",
     });
     await repo.registerAgent(
       {
         agent: {
-          key: "claude-code:pg-brim",
+          key: "claude-code:pg-priority",
           kind: "agent",
           name: "Resumed report",
         },
@@ -533,7 +467,7 @@ describe("PostgreSQL AgentsRepository — folded Brim persistence", () => {
       },
       new Date(T0.getTime() + 10_000),
     );
-    expect(batch.endedKeys).toEqual(["claude-code:pg-brim"]);
+    expect(batch.endedKeys).toEqual(["claude-code:pg-priority"]);
     const endedPriority = await repo.getHerdrPriority("macbook", "t5");
     expect(endedPriority.ended).toBe(true);
     await expect(repo.ping()).resolves.toBe(true);

@@ -237,7 +237,7 @@ type QuotaWindow = readonly [
   resetHours: number,
 ];
 
-/** Brim's window ids and kinds; the first has reset since its last reading. */
+/** Subscription window ids and kinds; the first has reset since its last reading. */
 const QUOTA_WINDOWS: readonly QuotaWindow[] = [
   ["claude-code", "five-hour", "rolling", 1, -0.05],
   ["claude-code", "weekly", "weekly", 0.83, 52],
@@ -297,7 +297,7 @@ function quotaSignals(
         links: [
           metricsLink(
             "Quota usage",
-            `ai_subscription_quota_used_ratio{provider="${provider}",window_id="${windowId}"}`,
+            `gateway_subscription_quota_used_ratio{provider="${provider}",window_id="${windowId}"}`,
           ),
         ],
       };

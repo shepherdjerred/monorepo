@@ -10,8 +10,6 @@ import {
   AgentTranscriptInputSchema,
   AgentWorktreeRemovedInputSchema,
   AgentWorktreeReportSchema,
-  ArchiveStatusSchema,
-  BrimOverviewInputSchema,
   DiscoverAgentsInputSchema,
   EndAgentInputSchema,
   HeartbeatBatchInputSchema,
@@ -25,7 +23,7 @@ import {
   UpsertAgentLinksExpandedInputSchema,
   UpsertPlanInputSchema,
 } from "#shared/contract.ts";
-import type { AgentsArchive } from "#infrastructure/brim-archive.ts";
+import type { AgentsArchive } from "#infrastructure/plan-store.ts";
 import {
   AgentNotFoundError,
   PlanNotFoundError,
@@ -312,43 +310,8 @@ export const appRouter = router({
       }),
   }),
 
-  brim: router({
-    overview: readProcedure
-      .input(BrimOverviewInputSchema.optional())
-      .query(async ({ ctx, input }) => {
-        const now = ctx.now();
-        const includeQuotaHistory = input?.includeQuotaHistory !== false;
-        const [collector, quotas, billing, quotaHistory] = await Promise.all([
-          ctx.repository.getBrimCollector(),
-          ctx.repository.getBrimQuotas(now),
-          ctx.repository.getBrimBilling(now),
-          includeQuotaHistory
-            ? ctx.repository.getBrimQuotaHistory(now)
-            : Promise.resolve([]),
-        ]);
-        return {
-          collector,
-          quotas,
-          billing,
-          quotaHistory,
-          archive: ArchiveStatusSchema.parse(ctx.archive.status()),
-        };
-      }),
-
-    quotas: readProcedure.query(async ({ ctx }) => {
-      const now = ctx.now();
-      const [collector, snapshots] = await Promise.all([
-        ctx.repository.getBrimCollector(),
-        ctx.repository.getBrimRankingSnapshots(now),
-      ]);
-      return {
-        collectedAt: collector.collectedAt,
-        expiresAt: collector.expiresAt,
-        snapshots,
-      };
-    }),
-
-    priorities: readProcedure.query(async ({ ctx }) => ({
+  priorities: router({
+    list: readProcedure.query(async ({ ctx }) => ({
       priorities: await ctx.repository.listHerdrPriorities(),
     })),
   }),

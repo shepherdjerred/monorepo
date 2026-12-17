@@ -117,13 +117,7 @@
     "namespace": "agents",
     "name": "pgdata-agents-postgresql-0",
     "backup": "enabled",
-    "reason": "Agents PostgreSQL database: agent registry, worktrees, links, plans, Brim quota history, billing snapshots, and shared Herdr priorities"
-  },
-  {
-    "namespace": "agents",
-    "name": "agents-archive",
-    "backup": "disabled",
-    "reason": "Rebuildable decrypted mirror and HistoryIndex cache of the encrypted SeaweedFS Brim archive"
+    "reason": "Agents PostgreSQL database: agent registry, worktrees, links, plans, and shared Herdr priorities"
   },
   {
     "namespace": "woodpecker",

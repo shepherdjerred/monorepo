@@ -1,6 +1,6 @@
 import { AgentProfileSchema as BaseAgentProfileSchema } from "@shepherdjerred/agent-identity/registry-contract";
 import type { z } from "zod";
-import { PriorityStateSchema } from "#shared/brim-contract.ts";
+import { PriorityStateSchema } from "#shared/priority-contract.ts";
 
 export * from "@shepherdjerred/agent-identity/schema";
 export {
@@ -120,7 +120,7 @@ export {
   AgentOrphansOutputSchema,
   type AgentOrphansOutput,
 } from "@shepherdjerred/agent-identity/ownership-contract";
-export * from "#shared/brim-contract.ts";
+export * from "#shared/priority-contract.ts";
 
 export const AgentProfileSchema = BaseAgentProfileSchema.extend({
   priority: PriorityStateSchema.nullable(),

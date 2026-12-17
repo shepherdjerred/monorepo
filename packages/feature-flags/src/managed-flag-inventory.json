@@ -110,11 +110,6 @@
       "key": "test-engine",
       "name": "Test Engine",
       "description": "First-party CI test and eval reporting runtime controls."
-    },
-    {
-      "key": "agents",
-      "name": "Agents",
-      "description": "First-party coding agent registry and Brim archive runtime controls."
     }
   ],
   "flags": [
@@ -1974,7 +1969,7 @@
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",
       "source": "incidents",
-      "purpose": "Agent provider a dispatcher should spawn as commander (or 'auto' to select the least-used available provider via Brim), returned with each dispatch lease.",
+      "purpose": "Agent provider a dispatcher should spawn as commander (or 'auto' to select the least-used available provider via LLM Gateway), returned with each dispatch lease.",
       "type": "variant",
       "default": "auto",
       "rollouts": [],
@@ -4026,18 +4021,6 @@
       "namespace": "test-engine",
       "source": "code",
       "purpose": "Gate CI test run and eval ingestion endpoints in Test Engine.",
-      "type": "boolean",
-      "default": true,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "agents-brim-archive-enabled",
-      "owner": "agents",
-      "namespace": "agents",
-      "source": "code",
-      "purpose": "Gate Brim session archive sync and history indexing in Agents.",
       "type": "boolean",
       "default": true,
       "rollouts": [],

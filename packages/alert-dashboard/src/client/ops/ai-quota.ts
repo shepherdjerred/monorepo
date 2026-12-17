@@ -8,7 +8,7 @@ import { formatValue } from "#shared/ops-format";
 
 /**
  * Attributes the collector attaches to `quota-window` signals. `windowId` is
- * the stable key; `windowKind` is Brim's name for the kind of window.
+ * the stable key; `windowKind` names the kind of window.
  */
 const QuotaAttributesSchema = z.object({
   provider: z.string().min(1),

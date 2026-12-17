@@ -17,7 +17,7 @@ import {
   type AgentStatus,
   type AgentWorktree,
 } from "#shared/contract.ts";
-import type { StoredPriorityRecord } from "#domain/brim.ts";
+import type { StoredPriorityRecord } from "#domain/priorities.ts";
 import { extractMaterialState, mergeAgentMetadata } from "#domain/snapshot.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import { buildInitialAgentFields } from "#infrastructure/agent-fields.ts";
