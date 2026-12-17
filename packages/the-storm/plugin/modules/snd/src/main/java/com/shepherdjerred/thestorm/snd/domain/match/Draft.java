@@ -106,6 +106,16 @@ final class Draft {
     departed.add(member);
   }
 
+  Optional<Combatant> departed(CombatantId id) {
+    return departed.stream().filter(gone -> gone.id().equals(id)).findFirst();
+  }
+
+  /** Moves a combatant who left mid-match back among the members, exactly as they left. */
+  void undepart(Combatant gone) {
+    departed.removeIf(other -> other.id().equals(gone.id()));
+    members.add(gone);
+  }
+
   void clearRoster() {
     members.clear();
     departed.clear();

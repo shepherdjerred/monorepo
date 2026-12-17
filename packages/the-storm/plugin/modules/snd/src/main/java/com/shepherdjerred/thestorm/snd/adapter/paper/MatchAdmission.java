@@ -45,16 +45,17 @@ final class MatchAdmission {
     }
   }
 
+  /**
+   * The match takes {@code player} in. Someone who left this match under way comes back to their
+   * team, dead, to watch it out; anyone else joins. Either way they hold the same preferences.
+   */
   private Optional<String> join(Player player) {
-    var refused =
-        runner
-            .handle(
-                new MatchEvent.Join(
-                    new CombatantId.Human(player.getUniqueId()),
-                    player.getName(),
-                    runner.now(),
-                    friendsOf(player)))
-            .map(Texts::describe);
+    var id = new CombatantId.Human(player.getUniqueId());
+    MatchEvent event =
+        RunnerRules.mayRejoin(runner.match(), player.getUniqueId())
+            ? new MatchEvent.Rejoin(id)
+            : new MatchEvent.Join(id, player.getName(), runner.now(), friendsOf(player));
+    var refused = runner.handle(event).map(Texts::describe);
     if (refused.isEmpty()) {
       runner.streakPicker().restore(player);
       runner.picker().load(player.getUniqueId());

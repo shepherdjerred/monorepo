@@ -33,6 +33,7 @@ final class Keys {
   private final NamespacedKey layoutIndex;
   private final NamespacedKey streak;
   private final NamespacedKey nextGame;
+  private final NamespacedKey restart;
   private final NamespacedKey kitLayout;
   private final NamespacedKey settings;
   private final NamespacedKey mapMenu;
@@ -49,6 +50,7 @@ final class Keys {
     this.layoutIndex = new NamespacedKey(plugin, "rwf_layout_index");
     this.streak = new NamespacedKey(plugin, "rwf_streak");
     this.nextGame = new NamespacedKey(plugin, "rwf_next_game");
+    this.restart = new NamespacedKey(plugin, "rwf_restart");
     this.kitLayout = new NamespacedKey(plugin, "rwf_kit_layout");
     this.settings = new NamespacedKey(plugin, "rwf_settings");
     this.mapMenu = new NamespacedKey(plugin, "rwf_map_menu");
@@ -147,6 +149,17 @@ final class Keys {
 
   boolean isNextGame(ItemStack stack) {
     return has(stack, nextGame);
+  }
+
+  /** Marks {@code stack} as the "Start new match" item of the fallen (a kit item too). */
+  void tagRestart(ItemStack stack) {
+    tag(stack);
+    stack.editMeta(
+        meta -> meta.getPersistentDataContainer().set(restart, PersistentDataType.BOOLEAN, true));
+  }
+
+  boolean isRestart(ItemStack stack) {
+    return has(stack, restart);
   }
 
   /** Marks {@code stack} as the dead's "Change kit layout" item (a kit item too). */

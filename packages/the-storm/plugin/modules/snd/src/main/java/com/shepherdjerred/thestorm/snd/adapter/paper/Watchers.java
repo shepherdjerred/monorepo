@@ -72,14 +72,24 @@ final class Watchers {
     return watching.size();
   }
 
+  /** Who is watching now, in the order they started. */
+  List<UUID> watchers() {
+    return List.copyOf(watching);
+  }
+
   /** {@code /snd spectate}: start watching, or return why not. */
   Optional<String> watch(Player player) {
     if (outside(player)) {
       return Optional.of("Leave the sealed world before watching.");
     }
     var id = player.getUniqueId();
-    if (runner.memberOf(id).isPresent()) {
-      return Optional.of("You are in the match; leave it with /snd leave before watching.");
+    var member = runner.memberOf(id);
+    if (member.isPresent()) {
+      var fallen = runner.live() && !member.orElseThrow().alive();
+      return Optional.of(
+          fallen && runner.features().restart()
+              ? Texts.OUT_OF_MATCH
+              : "You are in the match; leave it with /snd leave before watching.");
     }
     if (watching.contains(id)) {
       unfollow(player);
@@ -142,6 +152,34 @@ final class Watchers {
       admissions.remove(id);
     } else if (target != null) {
       follow(player, target);
+    }
+    return refusal;
+  }
+
+  /**
+   * {@code /snd join} from a watcher who left this match under way: they go back to their team,
+   * dead, under the snapshot taken when they started watching, and stop watching.
+   */
+  Optional<String> rejoin(Player player) {
+    var id = player.getUniqueId();
+    if (!watching.contains(id)) return Optional.of("You are no longer watching this match.");
+    if (saving.contains(id)) {
+      return Optional.of("Your belongings are still being saved; try again in a moment.");
+    }
+    var attempt = admissions.computeIfAbsent(id, _ -> new Object());
+    unfollow(player);
+    var refusal =
+        runner.admitWatcher(
+            player,
+            () -> {
+              if (player.isOnline() && watching.contains(id) && attempt.equals(admissions.get(id)))
+                rejoin(player).ifPresent(message -> Texts.error(player, message));
+            });
+    if (runner.memberOf(id).isPresent()) {
+      watching.remove(id);
+      joining.remove(id);
+      admissions.remove(id);
+      releaseSpectator(id, player);
     }
     return refusal;
   }

@@ -189,6 +189,9 @@ final class MatchRunner implements MatchView, MatchEvents {
   /** The loaded map bots are to be drafted for, once the step's listeners have heard it. */
   private @Nullable String draftFor;
 
+  /** Who the step being applied takes back into the match, to watch it out as a fallen member. */
+  private @Nullable CombatantId rejoining;
+
   private @Nullable TeamChat teamChat;
 
   MatchRunner(Parts parts) {
@@ -550,6 +553,7 @@ final class MatchRunner implements MatchView, MatchEvents {
       session.lock();
     }
     applying = true;
+    rejoining = RunnerRules.rejoining(event);
     try {
       if (event instanceof MatchEvent.Stop) {
         showcases.cancel();
@@ -578,6 +582,7 @@ final class MatchRunner implements MatchView, MatchEvents {
       }
     } finally {
       applying = false;
+      rejoining = null;
     }
     notifyListeners(event, step.effects());
     // After the listeners: rwfbots confirms the map's navigation as it hears MapReady.
@@ -1293,7 +1298,10 @@ final class MatchRunner implements MatchView, MatchEvents {
 
   // ---- things players do -----------------------------------------------------------------------
 
-  /** A player asks to join: admission checks, then the match decides. */
+  /**
+   * A player asks to join: admission checks, then the match decides. Someone who left this match
+   * under way comes back to their team, dead.
+   */
   Optional<String> admit(Player player) {
     return admission.admit(player);
   }
@@ -1909,17 +1917,37 @@ final class MatchRunner implements MatchView, MatchEvents {
       withEntity(
           effect.id(),
           player -> {
+            var down = player.isDead() || player.getHealth() <= 0;
+            // Someone coming back to the team they left stands alive in the world and spectates
+            // at once; one still on the respawn screen spectates from their respawn below.
+            if (!down && effect.id().equals(rejoining)) {
+              rejoined(player, match.member(effect.id()).orElseThrow(), effect.at());
+              return;
+            }
             // During the death event the player may still read as alive with no health left, and
             // a bomb's Spectate arrives before the Kill that fells the same player: spectating
             // first would then kill a spectator and vanilla would respawn them at the overworld
             // spawn. Anyone the rules already count as dead spectates from their respawn.
             var fallen = match.member(effect.id()).map(member -> !member.alive()).orElse(false);
-            if (fallen || player.isDead() || player.getHealth() <= 0) {
+            if (fallen || down) {
               awaitingSpectate.add(player.getUniqueId());
             } else {
               MatchRunner.this.spectate(player, effect.at());
             }
           });
+    }
+
+    /** Back on their team's board, then watching as the fallen do. */
+    private void rejoined(Player player, Combatant member, Spawn at) {
+      parts.boards().show(player);
+      parts
+          .boards()
+          .assign(
+              player,
+              member.team().orElseThrow(),
+              false,
+              member.kit().filter(Medic.ID::equals).isPresent());
+      MatchRunner.this.spectate(player, at);
     }
 
     private void announce(MatchEffect.Announce announce) {
