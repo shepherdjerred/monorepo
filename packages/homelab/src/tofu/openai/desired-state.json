@@ -494,7 +494,7 @@
     },
     "hermes-monthly": {
       "project_key": "hermes",
-      "threshold_amount": 2000,
+      "threshold_amount": 4000,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
@@ -940,7 +940,7 @@
     },
     "hermes-monthly": {
       "project_key": "hermes",
-      "threshold_amount": 2500,
+      "threshold_amount": 5000,
       "currency": "USD",
       "interval": "month"
     },

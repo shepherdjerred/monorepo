@@ -30,7 +30,7 @@
     "hermes-monthly": {
       "workspace_key": "hermes",
       "period": "monthly",
-      "amount": "2500"
+      "amount": "5000"
     },
     "developer-desktop-monthly": {
       "workspace_key": "developer-desktop",
