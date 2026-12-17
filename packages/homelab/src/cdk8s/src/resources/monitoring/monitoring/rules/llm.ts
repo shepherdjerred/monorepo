@@ -37,7 +37,7 @@ export const LLM_WEEKLY_SPEND_CRITICAL_USD = 100;
 
 /**
  * Maximum 7-day gap between provider-billed spend and instrumented spend
- * (`llm_cost_usd_total` + `llm_external_cost_usd_total`) before alerting on
+ * (`gateway_llm_cost_usd_total` and `llm_cost_usd_total`) before alerting on
  * unattributed external usage (e.g., an uninstrumented script or rogue key).
  */
 export const LLM_UNATTRIBUTED_WEEKLY_GAP_USD = 25;
@@ -107,7 +107,8 @@ function liveCostByWorkload(window: string): string {
 const BILLED_COST_TODAY = 'sum(llm_billed_cost_usd{window="today"})';
 const BILLED_COST_7D = 'sum(llm_billed_cost_usd{window="7d"})';
 const LIVE_COST_7D = `sum(${liveCost({ aggregation: "increase", window: "7d" })})`;
-const EXTERNAL_COST_7D = "sum(increase(llm_external_cost_usd_total[7d]))";
+const GATEWAY_API_COST_7D =
+  'sum(sum by (provider, model, caller) (increase(gateway_llm_cost_usd_total{billing_mode="api"}[7d])))';
 
 const BILLING_WORKER =
   'namespace="temporal",container="temporal-billing-worker"';
@@ -300,14 +301,14 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
         {
           alert: "LlmUnattributedBilledSpendHigh",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            `(${BILLED_COST_7D} - ((${LIVE_COST_7D} or vector(0)) + (${EXTERNAL_COST_7D} or vector(0)))) > ${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()}`,
+            `(${BILLED_COST_7D} - (${GATEWAY_API_COST_7D} or vector(0))) > ${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()} and (${BILLED_COST_7D} - (${LIVE_COST_7D} or vector(0))) > ${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()}`,
           ),
           for: "30m",
           labels: { severity: "warning", category: "llm" },
           annotations: {
             summary: `Unattributed 7-day provider-billed LLM spend exceeded $${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()}`,
             description: escapePrometheusTemplate(
-              `Provider-billed 7-day LLM spend exceeds instrumented cluster and external-tool telemetry by \${{ $value | humanize }}. Inspect the Billed Cost by API Key and Model panel on the AI Provider dashboard to identify the uninstrumented key or script.`,
+              `Provider-billed 7-day LLM spend exceeds instrumented gateway and runtime telemetry by \${{ $value | humanize }}. Inspect the Billed Cost by API Key and Model panel on the AI Provider dashboard to identify the uninstrumented key or script.`,
             ),
           },
         },

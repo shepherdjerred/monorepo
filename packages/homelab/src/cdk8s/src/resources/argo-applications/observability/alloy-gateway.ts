@@ -30,14 +30,12 @@ function riverString(value: string): string {
 export const TAILNET_METRICS_PORT = 4319;
 
 /**
- * Metric-name prefixes the tailnet receiver admits. The toolkit history
- * daemon on Jerred's Mac pushes AI usage and subscription quota, and
- * out-of-cluster paid API callers (Hermes on jobs, local monorepo batch/CLI
- * runs) push `llm_external_*` counters. Justin's runner metrics use an exact
- * allowlist on the same metrics-only route.
+ * Exact metric names the tailnet receiver admits from
+ * `justin-principal-engineer`. Legacy Brim/external-push metrics
+ * (`ai_usage_*`, `ai_subscription_*`, `llm_external_*`) are retired now that
+ * `llm-gateway` exposes native `gateway_llm_*` and `gateway_subscription_quota_*`
+ * metrics for in-cluster scraping.
  */
-export const TAILNET_METRIC_NAME_PATTERN =
-  "^(ai_usage_|ai_subscription_|llm_external_)";
 export const JUSTIN_METRIC_NAMES = [
   "justin_reconcile_last_started_timestamp_seconds",
   "justin_reconcile_last_success_timestamp_seconds",
@@ -56,17 +54,18 @@ export const JUSTIN_METRIC_NAMES = [
 ] as const;
 const justinMetricNamePattern = "^(" + JUSTIN_METRIC_NAMES.join("|") + ")$";
 
-// Metrics-only OTLP/HTTP receiver for workstation pushes arriving over the
-// Tailscale ingress. It is a separate receiver on its own port so the tailnet
-// can reach metrics without exposing the trace receiver on 4318, and so a
-// tailnet client can never inject spans into Tempo.
+// Metrics-only OTLP/HTTP receiver for workstation/runner pushes arriving over
+// the Tailscale ingress. It is a separate receiver on its own port so the
+// tailnet can reach metrics without exposing the trace receiver on 4318, and
+// so a tailnet client can never inject spans into Tempo.
 //
 // The Tailscale ingress is unauthenticated beyond tailnet ACLs, so the filter
-// is the allowlist: anything whose name does not match the prefix is dropped
-// before it reaches Prometheus. Metric names arrive already in their final
-// Prometheus spelling, so suffixes stay off. `service.name` and
-// `service.instance.id` map to `job` and `instance` by the exporter itself;
-// target_info and scope labels would only add noise series and labels.
+// is the allowlist: anything outside the `justin-principal-engineer` exact
+// allowlist is dropped before it reaches Prometheus. Metric names arrive
+// already in their final Prometheus spelling, so suffixes stay off.
+// `service.name` and `service.instance.id` map to `job` and `instance` by the
+// exporter itself; target_info and scope labels would only add noise series
+// and labels.
 const TAILNET_METRICS_CONFIG = `otelcol.receiver.otlp "tailnet_metrics" {
   http {
     endpoint = "0.0.0.0:${String(TAILNET_METRICS_PORT)}"
@@ -80,7 +79,7 @@ const TAILNET_METRICS_CONFIG = `otelcol.receiver.otlp "tailnet_metrics" {
 otelcol.processor.filter "tailnet_metrics" {
   metrics {
     metric = [
-      ${riverString(`not IsMatch(name, "${TAILNET_METRIC_NAME_PATTERN}") and not (resource.attributes["service.name"] == "justin-principal-engineer" and IsMatch(name, "${justinMetricNamePattern}"))`)},
+      ${riverString(`not (resource.attributes["service.name"] == "justin-principal-engineer" and IsMatch(name, "${justinMetricNamePattern}"))`)},
     ]
   }
 

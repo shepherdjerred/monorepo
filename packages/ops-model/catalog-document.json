@@ -4161,7 +4161,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy-gateway/prod/2",
-      "configurationRevisionId": "alloy-gateway/prod/5"
+      "configurationRevisionId": "alloy-gateway/prod/6"
     },
     {
       "id": "promtail/prod",
