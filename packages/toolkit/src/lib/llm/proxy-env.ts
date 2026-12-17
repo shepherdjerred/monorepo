@@ -5,7 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 
 export const DEFAULT_GATEWAY_PROXY_URL =
-  "http://llm-gateway.tailnet-1a49.ts.net:8080";
+  "http://llm-proxy.tailnet-1a49.ts.net:8080";
 export const DEFAULT_GATEWAY_ADMIN_URL =
   "https://llm-gateway.tailnet-1a49.ts.net";
 export const GATEWAY_NO_PROXY = "localhost,127.0.0.1,::1,.tailnet-1a49.ts.net";

@@ -82,6 +82,9 @@ describe("buildGatewayProxyEnv", () => {
   });
 
   it("emits proxy and NODE_EXTRA_CA_CERTS for claude", () => {
+    expect(DEFAULT_GATEWAY_PROXY_URL).toBe(
+      "http://llm-proxy.tailnet-1a49.ts.net:8080",
+    );
     expect(buildGatewayProxyEnv("claude", { paths: posixPaths })).toEqual({
       HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
       https_proxy: DEFAULT_GATEWAY_PROXY_URL,
