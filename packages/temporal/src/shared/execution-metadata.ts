@@ -217,6 +217,8 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runScoutDataDragonWeeklyRefresh: "scout",
   runScoutLanePriorsWeeklyRefresh: "scout",
   runScoutChampionMetaRefresh: "scout",
+  runScoutTipRefresh: "scout",
+  runScoutTipPatch: "scout",
   runScoutSeasonRefreshWorkflow: "scout",
   runScoutShowcaseRefresh: "scout",
   runScoutQueueWindowsWatch: "scout",
