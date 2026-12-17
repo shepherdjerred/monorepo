@@ -76,18 +76,18 @@ toolkit loki query '{namespace="media",app="streambot"} | json | traceId="<refer
 Run these in `toolkit prom query` or Grafana Explore. Series carry
 `namespace="media"` and `app="streambot"`.
 
-| Question                               | Series                                                             |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| Are requests failing, and with what?   | `streambot_web_requests_total` by `code` and `status_class`        |
-| Which routes are slow?                 | `streambot_web_request_duration_seconds_bucket` by `route`         |
-| Which commands fail?                   | `streambot_web_commands_total` by `action`, `transport`, `outcome` |
-| Does playback start promptly?          | `streambot_web_time_to_playback_seconds_bucket` by `transport`     |
-| Do plays succeed on every entry point? | `streambot_play_requests_total` by `surface` and `outcome`         |
-| Are sign-ins failing?                  | `streambot_web_logins_total` by `outcome`                          |
-| Are room streams connecting?           | `streambot_web_sse_connections`, `streambot_web_sse_closed_total`  |
-| Is search returning results?           | `streambot_web_search_total` by `kind`, `provider`, `outcome`      |
-| Is a music provider failing?           | `streambot_music_provider_requests_total` by `provider`, `outcome` |
-| Is usage capture dropping events?      | `streambot_analytics_events_total` by `event` and `outcome`        |
+| Question                               | Series                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| Are requests failing, and with what?   | `streambot_web_requests_total` by `code` and `status_class`                 |
+| Which routes are slow?                 | `streambot_web_request_duration_seconds_bucket` by `route`                  |
+| Which commands fail?                   | `streambot_web_commands_total` by `action`, `transport`, `outcome`          |
+| Does playback start promptly?          | `streambot_web_time_to_playback_seconds_bucket` by `transport` and `source` |
+| Do plays succeed on every entry point? | `streambot_play_requests_total` by `surface` and `outcome`                  |
+| Are sign-ins failing?                  | `streambot_web_logins_total` by `outcome`                                   |
+| Are room streams connecting?           | `streambot_web_sse_connections`, `streambot_web_sse_closed_total`           |
+| Is search returning results?           | `streambot_web_search_total` by `kind`, `provider`, `outcome`               |
+| Is a music provider failing?           | `streambot_music_provider_requests_total` by `provider`, `outcome`          |
+| Is usage capture dropping events?      | `streambot_analytics_events_total` by `event` and `outcome`                 |
 
 For example, the share of requests failing with a server error:
 

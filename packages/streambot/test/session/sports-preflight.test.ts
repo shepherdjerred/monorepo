@@ -117,3 +117,46 @@ it("preflight releases its session when the media probe fails", async () => {
   ).rejects.toThrow("both audio and video");
   expect(f.close).toHaveBeenCalledOnce();
 });
+
+it("preflight reuses the validation probe instead of probing the live input twice", async () => {
+  const f = fixture();
+  const inspect = vi.spyOn(probe, "probeMedia").mockResolvedValue({
+    videoCodec: "h264",
+    width: 1280,
+    height: 720,
+    pixelFormat: "yuv420p",
+    hdr: false,
+    audioCodec: "aac",
+    audioChannels: 2,
+    durationSeconds: undefined,
+    ranked: {},
+  });
+  const signal = new AbortController().signal;
+  // Production preparation validates each candidate before returning it.
+  const validating: SportsResolver = {
+    ...f.resolver,
+    prepare: async (_recipe, prepareSignal) =>
+      await validatePreparedSportsInput(
+        config,
+        await f.prepare(),
+        prepareSignal,
+      ),
+  };
+  const probesPerValidation = await (async () => {
+    const prepared = await f.prepare();
+    await validatePreparedSportsInput(config, prepared, signal);
+    const count = inspect.mock.calls.length;
+    inspect.mockClear();
+    return count;
+  })();
+  expect(probesPerValidation).toBeGreaterThan(0);
+
+  const result = await resolveSource(config, source, signal, {
+    sportsResolver: validating,
+  });
+
+  expect(result).toMatchObject({ mediaKind: "video", live: true, hdr: false });
+  expect(result.ffmpegInput).toBeUndefined();
+  expect(JSON.stringify(result)).not.toContain("private-session");
+  expect(inspect).toHaveBeenCalledTimes(probesPerValidation);
+});

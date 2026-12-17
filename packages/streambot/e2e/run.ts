@@ -91,6 +91,10 @@ function buildSession(config: Config, input: PlaybackInput): Session {
     }),
     { input },
   );
+  // Mirrors SessionObserver: a dry queue ends the Go Live stream held open between items.
+  actor.subscribe((snapshot) => {
+    if (snapshot.matches("waiting")) streamer.releaseGoLive("idle");
+  });
 
   // The command bot just proves the bot token logs in + registers; the test drives the actor
   // directly. Its session manager is wired to an empty pool so no extra userbot is acquired.

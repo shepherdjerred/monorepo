@@ -45,6 +45,7 @@ import {
 } from "./audioGraph.js";
 
 import type { AudioFrameSink } from "./AudioSink.js";
+import type { GoLiveVideoFormat } from "./GoLiveStreamLease.js";
 import type { Request } from "zeromq";
 import type { SupportedVideoCodec } from "../utils.js";
 import type { Streamer } from "../client/index.js";
@@ -1671,6 +1672,12 @@ export type AttachPipelineOptions = PlayStreamOptions & {
    * the existing RTP packetizer — and therefore RTP timestamp continuity — is preserved.
    */
   configureConn: boolean;
+  /**
+   * Replace the default connection configuration with the caller's. Used by a
+   * {@link ./GoLiveStreamLease.js GoLiveStreamLease}, which reuses a live stream across sources and
+   * only re-sends what changed. Called once, when `configureConn` is true and video is present.
+   */
+  configureVideo?: (conn: WebRtcConnWrapper, format: GoLiveVideoFormat) => void;
 };
 
 export type AttachedPipeline = {
@@ -1755,16 +1762,26 @@ export async function attachPipeline(
     const videoCodec = videoCodecMap[video.codec];
     if (videoCodec === undefined)
       throw new Error(`Unsupported video codec ID: ${String(video.codec)}`);
-    conn.setPacketizer(videoCodec, options.videoPlayoutDelayMaxMs);
-    conn.mediaConnection.setSpeaking(true);
     const { width, height, frameRate } = options;
-    conn.mediaConnection.setVideoAttributes(true, {
+    const format: GoLiveVideoFormat = {
+      codec: videoCodec,
       width: Math.round(typeof width === "function" ? width(video) : width),
       height: Math.round(typeof height === "function" ? height(video) : height),
       fps: Math.round(
         typeof frameRate === "function" ? frameRate(video) : frameRate,
       ),
-    });
+    };
+    if (options.configureVideo === undefined) {
+      conn.setPacketizer(videoCodec, options.videoPlayoutDelayMaxMs);
+      conn.mediaConnection.setSpeaking(true);
+      conn.mediaConnection.setVideoAttributes(true, {
+        width: format.width,
+        height: format.height,
+        fps: format.fps,
+      });
+    } else {
+      options.configureVideo(conn, format);
+    }
   }
 
   // Hoisted and conditional: an audio-only segment builds no video stream at all, and everything

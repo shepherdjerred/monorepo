@@ -140,7 +140,7 @@ export class VoiceTopologyWatcher {
       // collision it gets torn down). The destination timer must only be cleared on a SUCCESSFUL
       // move — if moveSession returns false because newChannelId already hosts a different session,
       // clearing its timer would strand that surviving session (alone but never leaving).
-      this.clearAloneTimer(`${guildId}:${oldChannelId}`);
+      this.clearAloneTimer(guildId, oldChannelId);
       const moved = sessions.moveSession({
         guildId,
         fromChannelId: oldChannelId,
@@ -148,13 +148,13 @@ export class VoiceTopologyWatcher {
         ...(oldMeta?.userIds === undefined ? {} : { userId }),
       });
       if (moved) {
-        this.clearAloneTimer(`${guildId}:${newChannelId}`);
+        this.clearAloneTimer(guildId, newChannelId);
       }
       return true;
     }
 
     if (oldChannelId !== null && newChannelId === null) {
-      this.clearAloneTimer(`${guildId}:${oldChannelId}`);
+      this.clearAloneTimer(guildId, oldChannelId);
       log.warn("streamer voice state went null — notifying session manager", {
         guildId,
         channelId: oldChannelId,
@@ -170,7 +170,7 @@ export class VoiceTopologyWatcher {
     }
 
     if (newChannelId !== null) {
-      this.clearAloneTimer(`${guildId}:${newChannelId}`);
+      this.clearAloneTimer(guildId, newChannelId);
     }
     return true;
   }
@@ -207,7 +207,7 @@ export class VoiceTopologyWatcher {
     );
     const key = `${guildId}:${channelId}`;
     if (humanCount > 0) {
-      this.clearAloneTimer(key);
+      this.clearAloneTimer(guildId, channelId);
       this.deps.getSessions().pokeRoomStations(guildId, channelId);
       return;
     }
@@ -218,6 +218,7 @@ export class VoiceTopologyWatcher {
     // dropping playback the instant the channel empties.
     const timer = setTimeout(() => {
       this.aloneTimers.delete(key);
+      this.deps.getSessions().occupancy.markOccupied(guildId, channelId);
       log.info("voice channel empty for grace period — stopping", {
         guildId,
         channelId,
@@ -231,14 +232,19 @@ export class VoiceTopologyWatcher {
       else sessions.leaveRoom(guildId, channelId);
     }, ALONE_GRACE_MS);
     this.aloneTimers.set(key, timer);
+    // While the grace timer runs, playback holds a send-side stall instead of burning the queue:
+    // Discord may stop carrying audio to a channel with nobody in it.
+    this.deps.getSessions().occupancy.markAlone(guildId, channelId);
   }
 
-  private clearAloneTimer(key: string): void {
+  private clearAloneTimer(guildId: GuildId, channelId: ChannelId): void {
+    const key = `${guildId}:${channelId}`;
     const timer = this.aloneTimers.get(key);
     if (timer !== undefined) {
       clearTimeout(timer);
       this.aloneTimers.delete(key);
     }
+    this.deps.getSessions().occupancy.markOccupied(guildId, channelId);
   }
   private ownsUser(
     meta: ReturnType<SessionManager["activeSessionByChannel"]>,

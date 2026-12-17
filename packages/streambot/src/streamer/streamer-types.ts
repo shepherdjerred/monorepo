@@ -1,5 +1,8 @@
 import type {
   createSeekablePlayer,
+  GoLiveReleaseReason,
+  GoLiveStreamHost,
+  GoLiveStreamLease,
   ReceivedVoiceAudio,
   VoiceReceiveObserver,
 } from "@shepherdjerred/discord-video-stream";
@@ -11,7 +14,7 @@ import type {
   RunStreamInput,
   VoiceHandle,
 } from "@shepherdjerred/streambot/machine/types.ts";
-import type { StallInfo } from "@shepherdjerred/streambot/streamer/stream-errors.ts";
+import type { StallListener } from "@shepherdjerred/streambot/streamer/stream-errors.ts";
 import type {
   VoiceCloseInfo,
   VoiceCloseSource,
@@ -34,6 +37,8 @@ export type StreamerDependencies = {
   joinStreamerVoice?: typeof joinStreamerVoice;
   /** Per-segment audio flag evaluation; defaults to the live Flags evaluation for the guild. */
   audioProcessingFlags?: (guildId: string) => Promise<AudioProcessingFlags>;
+  /** Test seam for the account's Go Live stream lease; defaults to one on the real streamer. */
+  createGoLiveLease?: (streamer: GoLiveStreamHost) => GoLiveStreamLease;
 };
 
 /**
@@ -55,6 +60,12 @@ export type StreamerLike = PooledUserbot & {
    * the duration of a segment by the `audioVolume` its ffmpeg command was built with.
    */
   setVolume: (percent: number) => Promise<boolean>;
+  /**
+   * End the Go Live stream kept open between video segments. The playback machine calls it when
+   * the slot has nothing left to play; stop and leave end it on their own. Optional because a
+   * handle that never streams video (and test fakes) holds no stream.
+   */
+  releaseGoLive?: (reason: GoLiveReleaseReason) => void;
   /**
    * Open the voice assistant's write access to the outbound audio track.
    *
@@ -98,6 +109,9 @@ export type StreamerLike = PooledUserbot & {
   setVoiceCloseListener: (
     listener: ((info: VoiceCloseInfo) => void) | null,
   ) => void;
-  /** Register the callback fired when active ffmpeg output stalls. Pass null to clear. */
-  setStallListener: (listener: ((info: StallInfo) => void) | null) => void;
+  /**
+   * Register the callback fired when active ffmpeg output stalls, or when frames stop reaching the
+   * voice connection. It answers whether to recover or hold. Pass null to clear.
+   */
+  setStallListener: (listener: StallListener | null) => void;
 };

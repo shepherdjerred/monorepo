@@ -802,6 +802,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runDailyNotificationCanary",
   // One bounded reconciliation Activity; no Workflow-level sleeps.
   "reconcileStreambotPlaybackWorkflow",
+  // One bounded listing-refresh Activity; no Workflow-level sleeps.
+  "refreshStreambotSportsListingsWorkflow",
   // Network mount observation followed by conditional Files sampling; neither
   // branch starts a child Workflow or waits on a Workflow timer.
   "observeMediaCapacityWorkflow",

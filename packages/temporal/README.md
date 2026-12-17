@@ -1006,6 +1006,11 @@ its next execution reconciles uncertain prior effects from persisted playback
 ownership rather than blindly repeating them. See the Streambot package README
 for browsing and cancellation commands.
 
+The `streambot-sports-refresh` Schedule uses the same queue, endpoint, and
+credential to re-render Streambot's sports listings every two minutes from 06:00
+to 00:59 Pacific. A refresh only replaces cached listings, so a skipped or failed
+tick is covered by the next one.
+
 The production manifests land in layers. The gateway, Workflow worker, and
 domain Activity Workers deploy independently so each queue has its own
 credentials, concurrency, health, and metrics boundary.

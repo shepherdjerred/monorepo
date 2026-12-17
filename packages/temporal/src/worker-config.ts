@@ -19,7 +19,10 @@ import {
   billingActivities,
 } from "./activities/index.ts";
 import { TASK_QUEUES, type TaskQueue } from "./shared/task-queues.ts";
-import { reconcileStreambotPlayback } from "./activities/streambot.ts";
+import {
+  reconcileStreambotPlayback,
+  refreshStreambotSportsListings,
+} from "./activities/streambot.ts";
 import type { WorkerRole } from "./shared/infra/worker-role.ts";
 import { deliveryActivities } from "./activities/delivery/index.ts";
 import { platformDeliveryActivities } from "./activities/delivery/platform/index.ts";
@@ -101,7 +104,7 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     kind: "activity",
     role: "streambot",
     taskQueue: TASK_QUEUES.STREAMBOT,
-    activities: { reconcileStreambotPlayback },
+    activities: { reconcileStreambotPlayback, refreshStreambotSportsListings },
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

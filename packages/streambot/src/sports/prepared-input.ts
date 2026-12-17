@@ -25,6 +25,12 @@ export type PreparedSportsInput = {
   readonly probedVideo?: ProbedVideo;
   readonly probedAudio?: ProbedAudio;
   readonly rankedTracks?: RankedTracks;
+  /**
+   * Set once candidate validation probed these exact inputs, confirmed audio and video, and filled
+   * in `hdr` and the probed properties. Preflight reuses that instead of probing the same live
+   * input a second time.
+   */
+  readonly validated?: true;
   /** Provider-side failure, independent of the ffmpeg subprocess consuming the relay. */
   readonly failure?: Promise<never>;
   readonly close: () => Promise<void>;

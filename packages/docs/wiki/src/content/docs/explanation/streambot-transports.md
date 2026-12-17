@@ -127,6 +127,42 @@ plays to complete silence and every layer above calls it a success.
 Two things guard against it. The send path now reports whether a frame reached the transport, and a
 watchdog fails the segment when frames stop landing while ffmpeg is still producing.
 
+Each refused frame also records why: the transport is not connected (`not_ready`), no packetizer
+is installed (`no_packetizer`), or DAVE has no sender key yet (`dave_pending`). The send stall
+carries the last reason into its log line.
+
+### Why a stall in an empty room holds
+
+Discord can stop accepting audio once the last listener leaves a channel. To the watchdog that
+looks like any other send stall, and the bounded crash retry used to treat it as one. Each retry
+stalled again, the item was marked failed, and the queue advanced. Two or three queued tracks were
+lost before the 30-second alone timer ended the room.
+
+A send stall in a room with no human listener is therefore a hold, whatever the drop reason. The
+room's occupancy comes from the same voice-state watcher that runs the alone timer. A hold keeps the
+current item and spends no retry. The alone timer still ends the room, and if someone rejoins and
+frames land again, the item simply continues. With anyone listening, every send stall takes the
+bounded retry as before, and an ffmpeg stall always does. The decision lives in
+[`stall-report.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/src/streamer/stall-report.ts).
+
+## Why Go Live stays up between items
+
+Discord shows a Go Live stream as a tile that ends when the stream stops. Every video segment used
+to open its own stream and stop it at the end. Viewers therefore watched the stream end and a new
+one start between two items, after a subtitle change, and on every crash retry. A seek already
+avoided that by restarting ffmpeg on the same connection.
+
+A slot now keeps one stream across consecutive segments through the fork's
+`GoLiveStreamLease` in the
+[fork's media layer](https://github.com/shepherdjerred/monorepo/tree/main/packages/discord-video-stream/src/media).
+Between items the tile holds the last frame. A new picture size or frame rate is re-sent as video
+attributes on the live stream. A codec change cannot reuse the packetizer, so it recreates the
+stream and logs why. The quiet gap is added to both RTP clocks, so receivers see a pause rather than
+jitter.
+
+The stream ends when the slot has nothing left to play, when a legacy queue moves to music, and on
+stop, leave, teardown or voice loss. The account's music slot never ends it.
+
 ## Why Go Live asks viewers to buffer
 
 A film has no use for interactive latency, but the fork's packetizer advertises one. It sends

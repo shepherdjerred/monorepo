@@ -18,6 +18,11 @@ import { createPlaybackInspector } from "@shepherdjerred/streambot/session/playb
 import { createSessionVoiceAssistant } from "@shepherdjerred/streambot/session/voice-session-factory.ts";
 import { SessionObserver } from "@shepherdjerred/streambot/session/session-observer.ts";
 import type { RoomChangeHub } from "@shepherdjerred/streambot/session/room-change-hub.ts";
+import type { RoomOccupancy } from "@shepherdjerred/streambot/streamer/room-occupancy.ts";
+import {
+  logSendStall,
+  stallDisposition,
+} from "@shepherdjerred/streambot/streamer/stall-report.ts";
 import { TeardownHold } from "@shepherdjerred/streambot/session/teardown-hold.ts";
 import type { StationFeeder } from "@shepherdjerred/streambot/station/station-feeder.ts";
 import type {
@@ -34,6 +39,8 @@ type CreateSessionOptions = {
   deps: SessionManagerDeps;
   /** Told about every change a viewer of this room could see; see `room-change-hub.ts`. */
   changes: RoomChangeHub;
+  /** Whether the room has a human listener; decides whether a send stall holds or recovers. */
+  occupancy: RoomOccupancy;
   stationFeeder: StationFeeder;
   controlVoiceStation?: (input: {
     session: Session;
@@ -212,15 +219,23 @@ export function createSession(
     }
     options.beginVoiceRecovery(session);
   });
-  // Stall watchdog: ffmpeg alive but producing nothing → the machine's bounded stall recovery
-  // (retry at position, pipeline ladder). Without this the machine would sit in `streaming`
-  // forever on a wedged pipeline.
+  // Stall watchdog: ffmpeg alive but producing nothing, or frames not reaching the voice
+  // connection → the machine's bounded stall recovery (retry at position, pipeline ladder). Without
+  // this the machine would sit in `streaming` forever on a wedged pipeline. A send stall in a room
+  // with nobody listening is held instead: retrying cannot help, and each failed retry would burn
+  // a queued item before the alone timer ends the room.
   entry.userbot.setStallListener((info) => {
+    const disposition = stallDisposition(info, {
+      alone: options.occupancy.isAlone(session.guildId, session.voiceChannelId),
+    });
+    logSendStall(info, disposition);
+    if (disposition === "hold") return "hold";
     session.actor.send({
       type: "PRODUCER_STALLED",
       reason: info.reason,
       positionSeconds: info.positionSeconds,
     });
+    return "recover";
   });
 
   const observer = new SessionObserver({

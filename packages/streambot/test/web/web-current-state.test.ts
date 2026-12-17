@@ -230,7 +230,7 @@ test("time to playback is observed once for an immediate start and never for a q
   expect(
     metric?.values.find((value) => value.labels["transport"] !== undefined)
       ?.labels,
-  ).toMatchObject({ transport: "watch" });
+  ).toMatchObject({ transport: "watch", source: "library" });
 });
 
 /** The keys every command from a page loaded before they were dropped still carries. */

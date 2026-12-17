@@ -231,7 +231,8 @@ only (no Discord IDs, names, queries, titles or URLs): `streambot_web_requests_t
 `streambot_web_commands_total{action,transport,outcome}` (`transport` is the requested
 `listen|watch|unspecified`),
 `streambot_web_command_duration_seconds{action}`,
-`streambot_web_time_to_playback_seconds{transport}` (command accepted to the item streaming,
+`streambot_web_time_to_playback_seconds{transport,source}` (command accepted to the item streaming;
+`source` is `sports|music|library|url|search|unknown`;
 observed only for items expected to start immediately; pending starts are a 64-entry
 in-memory map evicted by size, not by timers),
 `streambot_web_logins_total{outcome}`, and
@@ -578,6 +579,16 @@ activate it only after the dedicated worker and listener are healthy. The
 on in production and require the existing sports gate. Beta environment overrides do not
 represent a deployed beta service. `STREAMBOT_SCHEDULER_TOKEN` is credential
 bootstrap; the homelab projects its dedicated 1Password item into the two consumers.
+Sports listings are cached per provider (StreamEast, TVSportsLive, LoL Esports):
+a listing under 90 seconds old is served as-is, one up to 15 minutes old is served
+while a shared background render replaces it, and older listings wait for a fresh
+render. Every caller shares one in-flight render per provider, so one provider's
+Cloudflare loop no longer delays another's games. The `streambot-sports-refresh`
+Schedule calls the same internal listener's `/internal/sports/refresh` every two
+minutes from 06:00 to 00:59 Pacific, which keeps the cache and PinchTab warm.
+Launching an event reuses its rendered watch pages and last working server for 90
+seconds between preflight and playback, and preflight reuses the validation
+ffprobe instead of probing the live input again.
 The package's `e2e:sports` harness accepts `E2E_LOL_LEAGUE=worlds` (or another
 supported league) instead of `E2E_SPORTS_URL` and does not need PinchTab for LoL.
 

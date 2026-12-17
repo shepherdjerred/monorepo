@@ -173,6 +173,7 @@ describe("StreambotStreamer position tracking", () => {
     let stallPosition: number | undefined;
     streamer.setStallListener((info) => {
       stallPosition = info.positionSeconds;
+      return "recover";
     });
 
     const run = streamer.runStream(

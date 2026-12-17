@@ -181,7 +181,7 @@ export const webCommandDurationSeconds = new Histogram({
 export const webTimeToPlaybackSeconds = new Histogram({
   name: "streambot_web_time_to_playback_seconds",
   help: "Time from accepting a web play command to its item streaming, for items expected to start immediately",
-  labelNames: ["transport"] as const,
+  labelNames: ["transport", "source"] as const,
   buckets: [0.5, 1, 2, 3, 5, 8, 13, 20, 30, 45, 60, 120],
   registers: [register],
 });

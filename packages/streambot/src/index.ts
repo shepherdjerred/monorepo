@@ -303,7 +303,7 @@ async function main(): Promise<void> {
   const scheduleServer =
     schedules === undefined || config.scheduling === undefined
       ? undefined
-      : startScheduleServer(config.scheduling, schedules);
+      : startScheduleServer(config.scheduling, schedules, sports);
   const web =
     config.web === undefined
       ? undefined

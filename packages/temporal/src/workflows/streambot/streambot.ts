@@ -11,3 +11,8 @@ const streambot = proxyActivities<typeof activities>({
 export async function reconcileStreambotPlaybackWorkflow(): Promise<void> {
   await streambot.reconcileStreambotPlayback();
 }
+
+/** Warm Streambot's sports listing cache; a missed tick is covered by the next one. */
+export async function refreshStreambotSportsListingsWorkflow(): Promise<activities.StreambotSportsRefresh> {
+  return await streambot.refreshStreambotSportsListings();
+}
