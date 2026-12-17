@@ -2445,7 +2445,7 @@
     "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts#createArgoCdApp": 219,
     "packages/homelab/src/cdk8s/src/resources/delivery/image-refresh-boundary.ts#createImageRefreshBoundary": 217,
     "packages/homelab/src/cdk8s/src/resources/delivery/worker.ts#createDeliveryWorker": 201,
-    "packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts#createLlmGatewayDeployment": 212,
+    "packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts#createLlmGatewayDeployment": 216,
     "packages/homelab/src/cdk8s/src/resources/media/plex.ts#createPlexDeployment": 277,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/prometheus.ts#createPrometheusMonitoring": 372,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/homeassistant.ts#getUncategorizedHomeAssistantRuleGroups": 304,
