@@ -58,9 +58,13 @@ test("an activated service renders its workload and evaluation port", () => {
   );
   expect(deployment).toMatchObject({
     spec: {
-      strategy: { type: "Recreate" },
+      strategy: {
+        type: "RollingUpdate",
+        rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+      },
       template: {
         spec: {
+          terminationGracePeriodSeconds: 45,
           automountServiceAccountToken: false,
           serviceAccountName: "flags-ingress-observer",
           securityContext: { fsGroup: 1000 },
@@ -93,6 +97,8 @@ test("an activated service renders its workload and evaluation port", () => {
                 { name: "http", containerPort: 7360 },
                 { name: "eval", containerPort: 7361 },
               ],
+              livenessProbe: { httpGet: { path: "/healthz", port: 7360 } },
+              readinessProbe: { httpGet: { path: "/readyz", port: 7361 } },
               volumeMounts: expect.arrayContaining([
                 {
                   name: "ingress-observer",
@@ -103,6 +109,12 @@ test("an activated service renders its workload and evaluation port", () => {
               env: expect.arrayContaining([
                 { name: "PORT", value: "7360" },
                 { name: "FLAGS_EVALUATION_PORT", value: "7361" },
+                {
+                  name: "FLAGS_POD_NAME",
+                  valueFrom: {
+                    fieldRef: { fieldPath: "metadata.name" },
+                  },
+                },
                 {
                   name: "FLAGS_PUBLIC_ORIGIN",
                   value: "https://flags.tailnet-1a49.ts.net",
@@ -132,6 +144,9 @@ test("an activated service renders its workload and evaluation port", () => {
     },
   });
   expect(JSON.stringify(deployment)).not.toContain("FLAGS_TRUSTED_PROXIES");
+  expect(manifests.map((manifest) => manifest.kind)).not.toContain(
+    "PodDisruptionBudget",
+  );
 
   const service = manifests.find((manifest) => manifest.kind === "Service");
   expect(service).toMatchObject({
@@ -294,5 +309,44 @@ test("an activated service scopes network policy ingress and egress", () => {
         },
       ],
     },
+  });
+});
+
+test("the pod's drain may list its own Service's EndpointSlices and nothing more", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createFlagsChart(new App()).toJson());
+  const role = manifests.find(
+    (manifest) =>
+      manifest.kind === "Role" &&
+      manifest.metadata.name === "flags-drain-observer",
+  );
+  expect(role).toEqual({
+    apiVersion: "rbac.authorization.k8s.io/v1",
+    kind: "Role",
+    metadata: { name: "flags-drain-observer", namespace: "flags" },
+    rules: [
+      {
+        apiGroups: ["discovery.k8s.io"],
+        resources: ["endpointslices"],
+        verbs: ["list"],
+      },
+    ],
+  });
+  const binding = manifests.find(
+    (manifest) =>
+      manifest.kind === "RoleBinding" &&
+      manifest.metadata.name === "flags-drain-observer",
+  );
+  expect(binding).toMatchObject({
+    metadata: { namespace: "flags" },
+    roleRef: { kind: "Role", name: "flags-drain-observer" },
+    subjects: [
+      {
+        kind: "ServiceAccount",
+        name: "flags-ingress-observer",
+        namespace: "flags",
+      },
+    ],
   });
 });

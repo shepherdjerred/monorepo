@@ -1,5 +1,6 @@
 import { authFromEnv } from "./auth.ts";
 import { createFlagsEvaluationApp, createFlagsServer } from "./app.ts";
+import { drainFromEnv, type FlagsDrain } from "./drain.ts";
 import { createFlagsMetrics } from "./metrics.ts";
 import { FlagStore } from "./store.ts";
 import { createFlagsUsageTracker } from "./usage.ts";
@@ -24,20 +25,30 @@ export type FlagsServer = {
   readonly evaluationPort: number | undefined;
   /** Drains both listeners, then closes the store. */
   readonly stop: () => Promise<void>;
+  /**
+   * What a signal runs: the drain (`drain.ts`) while proxies still route
+   * here, then `stop`.
+   */
+  readonly shutdown: () => Promise<void>;
 };
 
 /**
  * Starts the management listener (the console server kit) and, when
  * `FLAGS_EVALUATION_PORT` is set, the credentialless evaluation listener.
- * `SIGTERM`/`SIGINT` stop both when `handleSignals` is on (the process).
+ * `SIGTERM`/`SIGINT` run `shutdown` when `handleSignals` is on (the process).
  */
 export async function startServer(
   port: number,
   hostname: string,
-  options: { readonly handleSignals?: boolean } = {},
+  options: {
+    readonly handleSignals?: boolean;
+    /** @default drainFromEnv() */
+    readonly drain?: FlagsDrain;
+  } = {},
 ): Promise<FlagsServer> {
   const evaluationPort = parseEvaluationPort(Bun.env["FLAGS_EVALUATION_PORT"]);
   const auth = authFromEnv();
+  const drain = options.drain ?? drainFromEnv();
   const databasePath = Bun.env["FLAGS_DATABASE_PATH"] ?? ":memory:";
   const store = FlagStore.open(databasePath);
   let evaluationServer: ReturnType<typeof Bun.serve> | undefined;
@@ -64,6 +75,7 @@ export async function startServer(
       usage,
       port,
       hostname,
+      ...(drain === undefined ? {} : { drain }),
       ...(clientReady ? { clientRoot } : {}),
       onShutdown: async () => {
         await evaluationServer?.stop();
@@ -71,14 +83,17 @@ export async function startServer(
       },
     });
     stopManagement = management.stop;
-    const server = management.start({
-      handleSignals: options.handleSignals ?? true,
-    });
+    const server = management.start({ handleSignals: false });
     if (server.port === undefined) {
       throw new Error("flags server did not bind a TCP port");
     }
     if (evaluationPort !== undefined) {
-      const evaluationApp = createFlagsEvaluationApp({ store, metrics, usage });
+      const evaluationApp = createFlagsEvaluationApp({
+        store,
+        metrics,
+        usage,
+        ...(drain === undefined ? {} : { drain }),
+      });
       evaluationServer = Bun.serve({
         port: evaluationPort,
         hostname,
@@ -91,11 +106,23 @@ export async function startServer(
         `flags evaluation listening on :${String(evaluationServer.port)}`,
       );
     }
+    const shutdown = async () => {
+      await drain?.untilDrained();
+      await management.stop();
+    };
+    if (options.handleSignals ?? true) {
+      for (const signal of ["SIGTERM", "SIGINT"] as const) {
+        process.once(signal, () => {
+          void shutdown();
+        });
+      }
+    }
     return {
       port: server.port,
       hostname: server.hostname,
       evaluationPort: evaluationServer?.port,
       stop: management.stop,
+      shutdown,
     };
   } catch (error) {
     if (stopManagement === undefined) store.close();

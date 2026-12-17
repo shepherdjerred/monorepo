@@ -18,6 +18,12 @@ import { FlagAuditLog, type FlagsActor } from "./audit.ts";
 import { migrate } from "./migrations.ts";
 import { FlagValueSchema } from "./schema.ts";
 
+/**
+ * How long a write waits for another connection's write lock. Writes hold it
+ * for milliseconds; the bound only turns a stuck peer into an error.
+ */
+export const WRITE_LOCK_TIMEOUT_MS = 5000;
+
 export type FlagStoreOptions = {
   /** Clock for audit rows and the migration's `audit_started_at`. */
   readonly now?: () => Date;
@@ -109,6 +115,15 @@ function parseFlag(body: string, key: string): FlagValue {
   return parsed.data;
 }
 
+/**
+ * The deployment documents in one SQLite file. More than one process may open
+ * the same file: a rolling release overlaps the outgoing and incoming pods.
+ * Every write is `BEGIN IMMEDIATE`, so it holds the write lock before reading
+ * the revision it gates on; a writer in the other process waits for it and
+ * then sees the committed revision (a conflict), never a stale one. Reads
+ * check the stored revision on every call, so a document cached by one
+ * process is replaced as soon as another process writes it.
+ */
 export class FlagStore {
   /** Attributed write history; rows are written inside each write transaction. */
   readonly audit: FlagAuditLog;
@@ -135,7 +150,12 @@ export class FlagStore {
   ): FlagStore {
     const db = new Database(path);
     db.run("PRAGMA foreign_keys = ON");
-    if (path !== ":memory:") db.run("PRAGMA journal_mode = WAL");
+    if (path !== ":memory:") {
+      // A rollout runs the outgoing and incoming pods on this file at once.
+      // A writer waits for the other process's write lock instead of failing.
+      db.run(`PRAGMA busy_timeout = ${String(WRITE_LOCK_TIMEOUT_MS)}`);
+      db.run("PRAGMA journal_mode = WAL");
+    }
     db.run(`
       CREATE TABLE IF NOT EXISTS deployment (
         id TEXT PRIMARY KEY,
@@ -199,7 +219,7 @@ export class FlagStore {
       }
       return true;
     });
-    const inserted = runTx();
+    const inserted = runTx.immediate();
     if (inserted) this.documentCache.delete(id);
     return inserted;
   }
@@ -354,7 +374,7 @@ export class FlagStore {
       this.bumpRevision(id, expectedRevision, "apply");
       return { kind: "written" as const, revision: expectedRevision + 1 };
     });
-    const result = write();
+    const result = write.immediate();
     if (result.kind === "written") {
       this.documentCache.delete(id);
       return { ok: true, revision: result.revision };
@@ -418,7 +438,7 @@ export class FlagStore {
         created,
       };
     });
-    const result = write();
+    const result = write.immediate();
     if (result.kind === "unknown") {
       return { ok: false, failure: { kind: "unknown-deployment" } };
     }
@@ -473,7 +493,7 @@ export class FlagStore {
       this.bumpRevision(id, expectedRevision, "retire");
       return { kind: "retired" as const, revision: expectedRevision + 1 };
     });
-    const result = write();
+    const result = write.immediate();
     if (result.kind === "missing") {
       return { ok: false, failure: { kind: "missing", keys: result.keys } };
     }

@@ -131,7 +131,7 @@ and
 [request authenticator](https://github.com/shepherdjerred/monorepo/blob/main/packages/flags/src/auth.ts):
 
 - **Evaluation is credentialless and port-isolated.** Port `7361` mounts only
-  `/healthz`, `GET /v1/deployments/:catalog/:stage/snapshot`,
+  `/healthz`, `/readyz`, `GET /v1/deployments/:catalog/:stage/snapshot`,
   `POST /v1/evaluate`, and the same two reads as tRPC procedures at `/trpc`.
   It exposes no management routes or UI, ignores operator
   headers, and rejects any `Authorization` header with `401`. Consumer
@@ -157,6 +157,28 @@ dedicated `ReadWriteOnce` ZFS NVMe PVC backed up by Velero, as implemented in
 [`store.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/flags/src/store.ts).
 Startup seeds only deployments not yet stored in SQLite and leaves existing
 documents untouched across restarts.
+
+## Availability
+
+Every first-party workload evaluates through Flags, so a Flags release must not
+leave its Service without a ready endpoint. The single-writer SQLite store does
+not force a stop-then-start release: production is one node, and the ZFS
+storage classes allow pods on the same node to mount one claim
+(`shared: "yes"`). A release therefore starts the incoming pod beside the
+outgoing one and removes the outgoing pod only when the incoming one is ready
+on the evaluation port. For those seconds both processes open the same SQLite
+file. SQLite serializes their writes, each write takes the lock before it reads
+the revision it is gated on, and each read checks the stored revision, so both
+answer from the same committed document. Schema migrations stay additive
+because the outgoing image keeps serving the migrated file until it stops.
+
+On SIGTERM the outgoing pod reports itself unready and keeps serving until its
+EndpointSlice shows another ready pod and requests stop arriving; each answer
+asks the client to reconnect. It stops after a bounded wait without that
+evidence. Flags has no PodDisruptionBudget, because on a single node a budget
+that keeps one pod available would block every node drain. Moving the store to
+PostgreSQL would add a second single-instance dependency on the same node
+without removing that limit.
 
 Missing declared inventory keys are inserted automatically through
 `create-missing` without overwriting live defaults or segment rollouts. Every

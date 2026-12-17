@@ -32,6 +32,7 @@ import {
   readEvaluation,
   readSnapshot,
 } from "./evaluation.ts";
+import { drainMiddleware, type FlagsDrain } from "./drain.ts";
 import {
   classifyFlagsRoute,
   createFlagsMetrics,
@@ -62,6 +63,8 @@ export type FlagsEvaluationAppDependencies = {
   readonly metrics?: FlagsMetrics;
   /** Records consumer snapshot fetches and evaluations; shared with management. */
   readonly usage?: FlagsUsageTracker;
+  /** The process's shutdown drain; a draining listener reports itself unready. */
+  readonly drain?: FlagsDrain;
 };
 
 export type FlagsAppDependencies = {
@@ -77,6 +80,8 @@ export type FlagsAppDependencies = {
   readonly hostname?: string;
   /** Runs after the management listener drains. */
   readonly onShutdown?: () => Promise<void>;
+  /** The process's shutdown drain, shared with the evaluation listener. */
+  readonly drain?: FlagsDrain;
 };
 
 function deploymentId(catalog: string, stage: string): string {
@@ -201,7 +206,7 @@ function attachRequestMetrics<E extends Env>(
 
 /**
  * Credentialless evaluation surface for the dedicated in-cluster port. Serves
- * health, snapshots, and boolean evaluation only, over REST (`/v1`) and tRPC
+ * health and readiness, snapshots, and boolean evaluation only, over REST (`/v1`) and tRPC
  * (`/trpc`: `evaluation.snapshot`, `evaluation.evaluate`); management routes,
  * static UI assets, and operator headers are not mounted here.
  */
@@ -209,11 +214,18 @@ export function createFlagsEvaluationApp({
   store,
   metrics = createFlagsMetrics(store),
   usage = createFlagsUsageTracker(),
+  drain,
 }: FlagsEvaluationAppDependencies) {
   const app = new Hono();
   attachErrorHandler(app);
+  app.use("*", drainMiddleware(drain));
   attachRequestMetrics(app, "*", metrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
+  // The kubelet's readiness probe: this listener is what consumers need, and
+  // a draining process leaves the Service before it stops.
+  app.get("/readyz", (c) =>
+    drain?.draining() === true ? c.text("draining", 503) : c.text("ready", 200),
+  );
   app.use("/v1/*", async (c, next) =>
     c.req.header("authorization") === undefined
       ? next()
@@ -390,6 +402,14 @@ export function createFlagsServer(
       ? {}
       : { hostname: dependencies.hostname }),
     identity: [flagsIdentity(dependencies.auth)],
+    middleware: (app) => {
+      app.use("*", drainMiddleware(dependencies.drain));
+    },
+    health: {
+      ready: {
+        serving: () => Promise.resolve(dependencies.drain?.draining() !== true),
+      },
+    },
     metrics: { registry: metrics.registry },
     trpc: {
       router: flagsRouter,

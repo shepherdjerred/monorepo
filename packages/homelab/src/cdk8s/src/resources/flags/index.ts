@@ -1,6 +1,18 @@
 import type { Chart } from "cdk8s";
-import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import { Duration, Size } from "cdk8s";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvFieldPaths,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+  type ServiceAccount,
+} from "cdk8s-plus-31";
+import {
+  KubeRole,
+  KubeRoleBinding,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
@@ -69,14 +81,69 @@ const CONSUMER_NAMESPACES = [
   "test-engine",
 ] as const;
 
+/**
+ * Lets the pod read its own Service's EndpointSlices, the evidence its
+ * shutdown drain waits for (`packages/flags/src/drain.ts`), with the projected
+ * token it already has for the ingress identity.
+ */
+function createFlagsDrainObserver(chart: Chart, account: ServiceAccount) {
+  const name = "flags-drain-observer";
+  new KubeRole(chart, "flags-drain-observer-role", {
+    metadata: { name, namespace: "flags" },
+    rules: [
+      {
+        apiGroups: ["discovery.k8s.io"],
+        resources: ["endpointslices"],
+        verbs: ["list"],
+      },
+    ],
+  });
+  new KubeRoleBinding(chart, "flags-drain-observer-binding", {
+    metadata: { name, namespace: "flags" },
+    roleRef: { apiGroup: "rbac.authorization.k8s.io", kind: "Role", name },
+    subjects: [
+      { kind: "ServiceAccount", name: account.name, namespace: "flags" },
+    ],
+  });
+}
+
+/**
+ * Flags is one pod on a SQLite file, and every first-party consumer evaluates
+ * through it, so a release must never leave the Service without a ready
+ * endpoint:
+ *
+ * - RollingUpdate starts the incoming pod beside the outgoing one and deletes
+ *   the outgoing pod only once the incoming one is ready. Both mount the same
+ *   ZFS dataset on torvalds (the storage classes set `shared: "yes"`) and open
+ *   the same SQLite file; the store takes the write lock before each write
+ *   and re-reads the revision on each read, so the overlap is consistent.
+ * - Readiness is the evaluation listener's `/readyz`, the port consumers
+ *   use, and it fails while the process drains.
+ * - On SIGTERM the pod keeps serving until its EndpointSlice shows another
+ *   ready pod and requests stop arriving, then stops (`FLAGS_POD_NAME`).
+ *
+ * There is no PodDisruptionBudget: production is the single node torvalds, so
+ * a budget that keeps one Flags pod available could never be met during a
+ * node drain and would block it, as the postgres-operator's did (see
+ * `postgres-operator.ts`).
+ */
 export function createFlagsDeployment(chart: Chart) {
   const flagsTailnet = tailnetService("flags");
   const webService = new FirstPartyWebService(chart, "flags-web-service", {
     name: "flags",
     port: FLAGS_HTTP_PORT,
-    probes: { live: "/healthz", ready: "/healthz" },
+    probes: {
+      live: "/healthz",
+      ready: "/readyz",
+      readyPort: FLAGS_EVALUATION_PORT,
+    },
     deployment: {
-      strategy: DeploymentStrategy.recreate(),
+      strategy: DeploymentStrategy.rollingUpdate({
+        maxSurge: PercentOrAbsolute.absolute(1),
+        maxUnavailable: PercentOrAbsolute.absolute(0),
+      }),
+      // The drain's bound (25 s) plus the listeners' stop.
+      terminationGracePeriod: Duration.seconds(45),
       automountServiceAccountToken: false,
       securityContext: { fsGroup: 1000 },
     },
@@ -110,6 +177,7 @@ export function createFlagsDeployment(chart: Chart) {
               String(FLAGS_EVALUATION_PORT),
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            FLAGS_POD_NAME: EnvValue.fromFieldRef(EnvFieldPaths.POD_NAME),
             BUGSINK_DSN: EnvValue.fromValue(
               `http://17e7d46b1f724a7797dd3f2f4bb12353@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/26`,
             ),
@@ -188,7 +256,8 @@ export function createFlagsDeployment(chart: Chart) {
     ],
   });
 
-  createFlagsIngressObserver(webService.deployment);
+  const observer = createFlagsIngressObserver(webService.deployment);
+  createFlagsDrainObserver(chart, observer);
 
   const serverContainer = webService.deployment.containers[0];
   if (serverContainer === undefined) {

@@ -10,6 +10,28 @@ value-schema registry in `@shepherdjerred/feature-flags`.
 `FLAGS_ACTIVE` is `true`, so Delivery deploys `flags/prod` on its own ZFS NVMe
 SQLite volume at `/var/lib/flags` as the authoritative feature-flag service.
 
+## Releases
+
+A release keeps evaluation available. The Deployment rolls with `maxSurge: 1`
+and `maxUnavailable: 0`: the incoming pod mounts the same volume and opens the
+same SQLite file beside the outgoing pod, and the kubelet's readiness probe is
+`GET /readyz` on the evaluation listener (`7361`).
+
+- **Store.** `PRAGMA busy_timeout` (5 s) and `BEGIN IMMEDIATE` on every write
+  serialize the two processes' writes; a write gated on a revision the other
+  process replaced is a revision conflict, never a lost update. Reads check the
+  stored revision, so a document cached by either process is replaced as soon
+  as the other writes it.
+- **Drain.** `FLAGS_POD_NAME` (the downward API) turns on the shutdown drain
+  (`src/drain.ts`). On `SIGTERM` both listeners keep serving, `/readyz` on each
+  returns 503 `draining`, and every response carries `Connection: close` so
+  pooled clients reconnect through an updated proxy. The process stops once
+  the `flags` EndpointSlices show its own endpoint not ready and another ready,
+  and no request (other than probes and scrapes) has arrived for 2 s; without
+  that evidence it stops after 25 s. It reads the slices with the projected
+  token in `FLAGS_INGRESS_IDENTITY_DIR` (Role `flags-drain-observer`). Without
+  `FLAGS_POD_NAME` a signal stops the process at once.
+
 ## HTTP
 
 The primary listener starts through
@@ -33,7 +55,7 @@ Credentialless routes reject an `Authorization` header:
   variant flag is 400. `enabled: false` is a successful answer.
 
 When `FLAGS_EVALUATION_PORT` is set (`7361` in production), a second listener
-mounts only `/healthz`, `/v1/deployments/:catalog/:stage/snapshot`,
+mounts only `/healthz`, `/readyz`, `/v1/deployments/:catalog/:stage/snapshot`,
 `/v1/evaluate`, and the [evaluation procedures](#evaluation-api-trpc) at
 `/trpc`. It rejects any `Authorization` header on `/v1/*` and `/trpc` with 401,
 never reads `Tailscale-User-Login`, and omits management routes and the
@@ -250,7 +272,7 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
   stored deployment's live key is recorded, and the tracker is capped, so
   unauthenticated requests cannot grow it.
 - Liveness is in memory: `since` is when the process started, and every
-  Recreate release or restart resets the counters. "No consumer fetch since"
+  release or restart resets the counters. "No consumer fetch since"
   after a fresh start means only that none has fetched yet.
 - `static` is `src/flag-usage.generated.json`, the committed syntactic index of
   read sites per key (`{ package, file, kind, count }`, with `kind` one of
@@ -306,7 +328,11 @@ start. A database whose version is newer than the image knows is refused.
 Version 1 adds `flag_audit`, its `(deployment_id, key, id)` index, and
 `store_meta` with `audit_started_at`, the time the step ran. Existing
 `deployment` and `flag` rows are untouched, so the production database at
-`/var/lib/flags/flags.sqlite` upgrades in place on the next start. Changes made
+`/var/lib/flags/flags.sqlite` upgrades in place on the next start. A release
+runs the outgoing image on the migrated file until the incoming pod is ready,
+so a step must leave the schema usable by the previous image; each step
+re-reads `user_version` under the write lock, so a step another process
+already applied is skipped. Changes made
 before `audit_started_at` have no history.
 
 ### Legacy added dates

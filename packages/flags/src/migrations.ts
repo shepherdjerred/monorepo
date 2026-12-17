@@ -55,9 +55,23 @@ export function userVersion(db: Database): number {
   return row.user_version;
 }
 
+function refuseNewer(current: number, newest: number): void {
+  if (current > newest) {
+    throw new Error(
+      `flags database schema version ${String(current)} is newer than this image supports (${String(newest)})`,
+    );
+  }
+}
+
 /**
  * Applies every step newer than the stored `user_version`, oldest first. A
  * database written by a newer image is refused rather than guessed at.
+ *
+ * A rolling release starts the incoming process while the outgoing one still
+ * has the file open, so each step re-reads the version under the write lock
+ * and skips a step another process applied first. The outgoing image keeps
+ * serving the migrated file until it stops, so a step must leave the schema
+ * readable and writable by the previous image (additive only).
  */
 export function migrate(
   db: Database,
@@ -71,16 +85,14 @@ export function migrate(
       );
     }
   }
-  const current = userVersion(db);
   const newest = steps.length;
-  if (current > newest) {
-    throw new Error(
-      `flags database schema version ${String(current)} is newer than this image supports (${String(newest)})`,
-    );
-  }
+  refuseNewer(userVersion(db), newest);
   for (const step of steps) {
-    if (step.version <= current) continue;
+    if (step.version <= userVersion(db)) continue;
     db.transaction(() => {
+      const current = userVersion(db);
+      refuseNewer(current, newest);
+      if (step.version <= current) return;
       step.up(db, now);
       // PRAGMA arguments cannot be bound; the version is a checked integer.
       db.run(`PRAGMA user_version = ${String(step.version)}`);
