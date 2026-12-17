@@ -4,8 +4,8 @@
  * confined to an allowlist; the daemon re-checks the resolved path inside the
  * container so a symlink cannot escape it. Everything here is read-only.
  */
-import path from "node:path";
 import { z } from "zod";
+import { AbsoluteLocalPathSchema } from "./local-path.ts";
 
 /** Every server image (itzg, the-storm-server) keeps its state here. */
 export const DATA_ROOT = "/data";
@@ -102,24 +102,6 @@ export const DataPathSchema = z
   .brand<"DataPath">();
 export type DataPath = z.infer<typeof DataPathSchema>;
 
-/**
- * Absolute local paths only: the daemon and the CLI share a machine, not a cwd.
- * Judged by the host's path rules, so Windows drive paths (`C:\…`) qualify.
- */
-export function isAbsoluteLocalPath(
-  value: string,
-  platformPath: Pick<typeof path, "isAbsolute"> = path,
-): boolean {
-  return platformPath.isAbsolute(value);
-}
-
-const LocalPathSchema = z
-  .string()
-  .refine(
-    (value) => isAbsoluteLocalPath(value),
-    "must be an absolute local path",
-  );
-
 export const FileEntrySchema = z.strictObject({
   name: z.string(),
   type: z.enum(["file", "dir", "link", "other"]),
@@ -141,7 +123,7 @@ export type FilesListResponse = z.infer<typeof FilesListResponseSchema>;
 export const FilesGetRequestSchema = z.strictObject({
   path: z.string(),
   /** Where the daemon writes the file. */
-  out: LocalPathSchema,
+  out: AbsoluteLocalPathSchema,
   force: z.boolean(),
   /** Decompress a `.gz` file while saving it. */
   gunzip: z.boolean(),
@@ -185,7 +167,7 @@ export const RwfGetRequestSchema = z.strictObject({
   matchId: MatchIdSchema,
   kind: RwfKindSchema,
   /** Directory the file is written into, named after the match. */
-  outDir: LocalPathSchema,
+  outDir: AbsoluteLocalPathSchema,
   force: z.boolean(),
   gunzip: z.boolean(),
 });

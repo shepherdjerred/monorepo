@@ -4,9 +4,13 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newRunId } from "#daemon/playtests.ts";
 import type { InfoResponse } from "#protocol/bridge.ts";
-import { playtestExitCode, RunIdSchema } from "#protocol/playtest.ts";
+import {
+  PlaytestRunRequestSchema,
+  playtestExitCode,
+  RunIdSchema,
+} from "#protocol/playtest.ts";
 import { blockMatches, eventMatches } from "#playtest/context.ts";
-import { missingRequirements } from "#playtest/run.ts";
+import { missingRequirements, RunDescriptorSchema } from "#playtest/run.ts";
 import { loadScenario, scenarioMeta } from "#playtest/scenario.ts";
 import { publishedStorm } from "#test/fixtures/published-storm.ts";
 import { resolveProfile } from "#sandbox/profiles.ts";
@@ -116,6 +120,36 @@ describe("scenario loading", () => {
       "plugin TheStorm",
       "capability citizens",
     ]);
+  });
+});
+
+describe("playtest paths", () => {
+  // Built with the host's path module, so on Windows these are `C:\…` paths.
+  const file = path.join(os.tmpdir(), "spawn.playtest.ts");
+
+  it("accepts this host's absolute scenario paths", () => {
+    expect(
+      PlaytestRunRequestSchema.safeParse({ files: [file], keep: false })
+        .success,
+    ).toBe(true);
+    expect(
+      RunDescriptorSchema.safeParse({
+        file,
+        runId: "pt-20261217-021500-ab12",
+        runDir: path.join(os.tmpdir(), "runs", "pt-20261217-021500-ab12"),
+        targetId: "sbx-1d40b2",
+        profile: "storm-dev",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects relative scenario paths", () => {
+    expect(
+      PlaytestRunRequestSchema.safeParse({
+        files: ["spawn.playtest.ts"],
+        keep: false,
+      }).success,
+    ).toBe(false);
   });
 });
 

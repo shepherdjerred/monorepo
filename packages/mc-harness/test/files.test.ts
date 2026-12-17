@@ -17,10 +17,10 @@ import {
   FilesGetResponseSchema,
   FilesGetRequestSchema,
   FilesListResponseSchema,
-  isAbsoluteLocalPath,
   normalizeDataPath,
   RwfListResponseSchema,
 } from "#protocol/files.ts";
+import { isAbsoluteLocalPath } from "#protocol/local-path.ts";
 import { Kubectl } from "#providers/kubernetes/kubectl.ts";
 import {
   type DataFiles,

@@ -13,6 +13,7 @@ import {
   SnapshotSchema,
 } from "#protocol/bridge.ts";
 import { ProfileSchema, SnapshotBytesResponseSchema } from "#protocol/ipc.ts";
+import { AbsoluteLocalPathSchema } from "#protocol/local-path.ts";
 import {
   type PlaytestReport,
   PlaytestReportSchema,
@@ -32,9 +33,9 @@ import type { Scenario } from "#playtest/define.ts";
 import { scenarioMeta } from "#playtest/scenario.ts";
 
 export const RunDescriptorSchema = z.strictObject({
-  file: z.string().startsWith("/"),
+  file: AbsoluteLocalPathSchema,
   runId: RunIdSchema,
-  runDir: z.string().startsWith("/"),
+  runDir: AbsoluteLocalPathSchema,
   targetId: z.string().min(1),
   profile: ProfileSchema,
 });
