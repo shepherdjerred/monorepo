@@ -17,7 +17,7 @@ describe("ZfsScrubOverdue", () => {
 
     expect(alert.expr.value).toBe(
       [
-        "(time() - zfs_zpool_last_scrub_completion_timestamp > 777600) and ",
+        '(time() - zfs_zpool_last_scrub_completion_timestamp{zpool_name!="zfspv-pool-ram"} > 777600) and ',
         "on(instance, zpool_name) (zfs_zpool_scan_state != 1)",
       ].join(""),
     );

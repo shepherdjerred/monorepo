@@ -287,15 +287,19 @@ export const CHECKOUT_TIER: ResourceTier = {
 };
 
 /**
- * Four trusted, checkout-free gate slots fit in the dedicated Kueue reserve.
+ * Four trusted, checkout-free gate slots fit in the dedicated Kueue reserve,
+ * which is sized to these requests and holds no compute work: 4 x 128Mi is
+ * the gate queue's 512Mi.
  *
- * Measured 2026-11-26 (1,165 pods): memory max 0.02 GiB. Left as is: the
- * gate reserve is sized to these requests and holds no compute work.
+ * Measured 2026-11-26 (1,165 pods): memory max 0.02 GiB; peak 5.8 MiB in a
+ * later sample. 128Mi keeps the reserve small, since liskov's memory budget
+ * states its overcommit beside the RAM workspace pool; the 1Gi limit stays the
+ * backstop.
  */
 export const GATE_TIER: ResourceTier = {
   cpuRequest: "250m",
   cpuLimit: "1",
-  memoryRequest: "512Mi",
+  memoryRequest: "128Mi",
   memoryLimit: "1Gi",
   ephemeralStorageRequest: "1Gi",
   ephemeralStorageLimit: "2Gi",

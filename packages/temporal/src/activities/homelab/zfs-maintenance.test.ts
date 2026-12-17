@@ -109,6 +109,15 @@ describe("selectZfsCollectorPods", () => {
 });
 
 describe("parseManagedZfsPools", () => {
+  it("keeps the RAM workspace pool, whose autotrim maintenance still sets", () => {
+    expect(
+      parseManagedZfsPools("zfspv-pool-ram\nzfspv-pool-nvme\n", {
+        node: "liskov",
+        pod: "zfs-liskov",
+      }),
+    ).toEqual(["zfspv-pool-nvme", "zfspv-pool-ram"]);
+  });
+
   it("filters unmanaged pools and sorts managed pools", () => {
     expect(
       parseManagedZfsPools("zfspv-pool-nvme\nrpool\nzfspv-pool-hdd\n", {
@@ -194,6 +203,36 @@ describe("runZfsMaintenanceWithDependencies", () => {
           node === "torvalds" && command.includes("zfspv-pool-hdd"),
       ).length,
     ).toBe(3);
+  });
+
+  it("keeps autotrim on liskov's RAM workspace pool but never scrubs it", async () => {
+    const commands: string[] = [];
+    const deps = dependenciesFor(
+      [readyPod("liskov", "zfs-liskov")],
+      async (_pod, command) => {
+        commands.push(command);
+        if (command === "zpool list -H -o name") {
+          return "zfspv-pool-nvme\nzfspv-pool-ram\n";
+        }
+        return command.startsWith("zpool status") ? "state: ONLINE\n" : "";
+      },
+    );
+
+    const result = await runZfsMaintenanceWithDependencies(deps);
+
+    expect(commands).toEqual([
+      "zpool list -H -o name",
+      "zpool set autotrim=on zfspv-pool-nvme",
+      "zpool status zfspv-pool-nvme",
+      "zpool scrub zfspv-pool-nvme",
+      "zpool set autotrim=on zfspv-pool-ram",
+    ]);
+    expect(result).toBe(
+      [
+        "liskov/zfspv-pool-nvme: autotrim ok; scrub initiated (ok)",
+        "liskov/zfspv-pool-ram: autotrim ok; scrub not run (disposable RAM pool)",
+      ].join("\n"),
+    );
   });
 
   it("does not start a scrub that is already in progress", async () => {
