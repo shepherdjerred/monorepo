@@ -4,7 +4,10 @@ import {
   PostgresqlSpecPostgresqlVersion,
   PostgresqlSpecUsers,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
+import { provisionSpiloServerTls } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/spilo-server-tls.ts";
 import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/zfs-wal-parameters.ts";
+
+export const GRAFANA_POSTGRES_SERVER_NAME = "grafana-postgresql";
 
 export function createGrafanaPostgreSQLDatabase(chart: Chart) {
   // The postgres-operator will automatically generate passwords and store them
@@ -29,6 +32,12 @@ export function createGrafanaPostgreSQLDatabase(chart: Chart) {
     spec: {
       numberOfInstances: 1, // Single node setup for homelab
       teamId: "homelab",
+      ...provisionSpiloServerTls(
+        chart,
+        "grafana-postgresql",
+        "prometheus",
+        GRAFANA_POSTGRES_SERVER_NAME,
+      ),
       postgresql: {
         version: PostgresqlSpecPostgresqlVersion.VALUE_18,
         parameters: {
