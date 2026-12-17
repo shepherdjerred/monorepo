@@ -168,6 +168,17 @@ export function createTemporalWorkerDeployment(
     "temporal-bing-webmaster-secret",
     bingWebmasterItem.name,
   );
+  const appleAscItem = onePasswordSecret(
+    chart,
+    "temporal-apple-asc-1p",
+    "a5cmba3v6x5bl4vozj3jvmk4he",
+    { name: "temporal-apple-asc" },
+  );
+  const appleAscSecret = Secret.fromSecretName(
+    chart,
+    "temporal-apple-asc-secret",
+    appleAscItem.name,
+  );
   const stormDiscordItem = onePasswordSecret(
     chart,
     "temporal-storm-discord-1p",
@@ -466,6 +477,7 @@ export function createTemporalWorkerDeployment(
     analyticsAuthSecret,
     googleWebInsightsSecret,
     bingWebmasterSecret,
+    appleAscSecret,
     stormDiscordSecret,
     ciGithubSecret,
     testEngineIngestSecret,

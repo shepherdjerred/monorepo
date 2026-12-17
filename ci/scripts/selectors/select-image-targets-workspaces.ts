@@ -103,6 +103,9 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
     ],
     "packages/homelab": [
       "packages/homelab/package.json",
+      "packages/homelab/src/apple-apps.ts",
+      "packages/homelab/src/apple-apps-schemas.ts",
+      "packages/homelab/src/apple-apps.json",
       "packages/homelab/src/domain-registry.ts",
       "packages/homelab/src/domain-registry.json",
       "packages/homelab/src/node-addresses.ts",

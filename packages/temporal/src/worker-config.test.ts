@@ -308,6 +308,7 @@ describe("Ops activity isolation", () => {
     expect(activityNamesFor("infra")).toContain("syncAnalyticsPinterest");
     expect(activityNamesFor("infra")).toContain("runAnalyticsMaintenance");
     expect(activityNamesFor("infra")).toContain("syncStormDiscordInvites");
+    expect(activityNamesFor("infra")).toContain("auditAppleAsc");
   });
 });
 

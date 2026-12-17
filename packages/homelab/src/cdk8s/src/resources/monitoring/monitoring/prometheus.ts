@@ -17,6 +17,7 @@ import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
 import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
 import { getSiteHealthRuleGroups } from "./rules/platform/site-health.ts";
+import { getAppleAscRuleGroups } from "./rules/platform/apple-asc.ts";
 import { getWebInsightsRuleGroups } from "./rules/platform/web-insights.ts";
 import { getClusterPkiRuleGroups } from "./rules/platform/cluster-pki.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
@@ -437,6 +438,17 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getSiteHealthRuleGroups(),
+    },
+  });
+
+  new PrometheusRule(chart, "prometheus-apple-asc-rules", {
+    metadata: {
+      name: "prometheus-apple-asc-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getAppleAscRuleGroups(),
     },
   });
 
