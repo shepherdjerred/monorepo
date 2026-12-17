@@ -248,7 +248,7 @@ describe.skipIf(process.platform === "win32")("kernel lock (POSIX)", () => {
         "import fcntl, os, sys; fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR); fcntl.flock(fd, fcntl.LOCK_EX); print('locked', flush=True); sys.stdin.read()",
         lockFile,
       ],
-      { stdin: "pipe", stdout: "pipe" },
+      { stdin: "pipe", stdout: "pipe", windowsHide: true },
     );
     const reader = holder.stdout.getReader();
     const { value } = await reader.read();

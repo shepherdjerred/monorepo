@@ -162,6 +162,7 @@ export async function acquireKernelLock(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const reader = holder.stdout.getReader();
   const chunk = await reader.read();
