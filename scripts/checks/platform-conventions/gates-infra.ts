@@ -243,7 +243,6 @@ export async function runOnePasswordGate(root: string): Promise<GateReport> {
     root,
     files: [
       "packages/toolkit/src/lib/credential-registry.ts",
-      "packages/toolkit/src/lib/brim/sync/credential-specs.ts",
       "packages/toolkit/src/lib/s3/credential-specs.ts",
       "packages/mc-harness/src/protocol/live.ts",
     ],

@@ -156,18 +156,6 @@
       "portalCapabilities": []
     },
     {
-      "key": "brim_quotabar",
-      "package": "packages/macos-ai-subscription-tracker",
-      "target": "QuotaBar",
-      "identifier": "com.sjerred.QuotaBar",
-      "name": "Brim QuotaBar",
-      "platform": "UNIVERSAL",
-      "capabilities": [],
-      "appGroups": [],
-      "icloudContainers": [],
-      "portalCapabilities": []
-    },
-    {
       "key": "hkctl",
       "package": "packages/hkctl",
       "target": "hkctl",

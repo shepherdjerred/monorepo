@@ -28,18 +28,11 @@ async function configFile(contents: string | null): Promise<string> {
 }
 
 describe("toolkit config", () => {
-  test("defaults keep the metrics push off", async () => {
+  test("defaults resolve homelab service endpoints", async () => {
     const config = await loadToolkitConfig({
       environment: {},
       configPath: await configFile(null),
     });
-    await expect(config.get("historyMetricsPushEnabled")).resolves.toEqual({
-      value: false,
-      source: "default",
-    });
-    await expect(config.value("historyMetricsPushEndpoint")).resolves.toBe(
-      "https://otlp-metrics.tailnet-1a49.ts.net/v1/metrics",
-    );
     await expect(config.value("opsDashboardUrl")).resolves.toBe(
       "https://hub.tailnet-1a49.ts.net",
     );
@@ -55,29 +48,27 @@ describe("toolkit config", () => {
     await expect(config.value("trackerActorName")).resolves.toBe("jerred");
   });
 
-  test("the config file enables the push for the launchd daemon", async () => {
+  test("the config file overrides defaults", async () => {
     const config = await loadToolkitConfig({
       environment: {},
       configPath: await configFile(
-        '[history.metrics.push]\nenabled = true\nendpoint = "http://localhost:4319/v1/metrics"\n',
+        '[tracker]\nurl = "http://localhost:4319"\n[tracker.actor]\nname = "alice"\n',
       ),
     });
-    await expect(config.get("historyMetricsPushEnabled")).resolves.toEqual({
-      value: true,
+    await expect(config.get("trackerUrl")).resolves.toEqual({
+      value: "http://localhost:4319",
       source: "file",
     });
-    await expect(config.value("historyMetricsPushEndpoint")).resolves.toBe(
-      "http://localhost:4319/v1/metrics",
-    );
+    await expect(config.value("trackerActorName")).resolves.toBe("alice");
   });
 
-  test("an explicit env false stops resolution above a file true", async () => {
+  test("an explicit env value overrides a config file value", async () => {
     const config = await loadToolkitConfig({
-      environment: { HISTORY_METRICS_PUSH_ENABLED: "false" },
-      configPath: await configFile("[history.metrics.push]\nenabled = true\n"),
+      environment: { TRACKER_ACTOR_NAME: "bob" },
+      configPath: await configFile('[tracker.actor]\nname = "alice"\n'),
     });
-    await expect(config.get("historyMetricsPushEnabled")).resolves.toEqual({
-      value: false,
+    await expect(config.get("trackerActorName")).resolves.toEqual({
+      value: "bob",
       source: "env",
     });
   });
@@ -85,12 +76,10 @@ describe("toolkit config", () => {
   test("invalid values throw instead of falling back", async () => {
     const config = await loadToolkitConfig({
       environment: {
-        HISTORY_METRICS_PUSH_ENABLED: "sometimes",
         OPS_DASHBOARD_URL: "not a url",
       },
       configPath: await configFile(null),
     });
-    await expect(config.get("historyMetricsPushEnabled")).rejects.toThrow();
     await expect(config.get("opsDashboardUrl")).rejects.toThrow();
   });
 
@@ -101,49 +90,6 @@ describe("toolkit config", () => {
         configPath: await configFile("enabled = = true"),
       }),
     ).rejects.toThrow(/failed to parse/);
-  });
-
-  test("brim sync settings resolve from the [brim.sync] table", async () => {
-    const recipient = `age1pq1${"q".repeat(60)}`;
-    const config = await loadToolkitConfig({
-      environment: { BRIM_SYNC_PULL_SINCE_DAYS: "7" },
-      configPath: await configFile(
-        `[brim.sync]\nrecipient = "${recipient}"\n[brim.sync.machine]\nid = "studio"\n`,
-      ),
-    });
-    await expect(config.value("brimSyncRecipient")).resolves.toBe(recipient);
-    await expect(config.value("brimSyncMachineId")).resolves.toBe("studio");
-    await expect(config.value("brimSyncPullSinceDays")).resolves.toBe(7);
-    await expect(config.value("brimSyncBucket")).resolves.toBe("brim-sessions");
-    await expect(config.value("brimSyncProfile")).resolves.toBe("brim-sync");
-  });
-
-  test("brim sync settings default to the archive recipient and a 30-day pull", async () => {
-    const config = await loadToolkitConfig({
-      environment: {},
-      configPath: await configFile(null),
-    });
-    await expect(config.value("brimSyncRecipient")).resolves.toMatch(
-      /^age1pq1/,
-    );
-    await expect(config.value("brimSyncMachineId")).resolves.toBeNull();
-    await expect(config.value("brimSyncPullSinceDays")).resolves.toBe(30);
-    await expect(config.value("brimSyncS3Credentials")).resolves.toBe(
-      "profile",
-    );
-  });
-
-  test("an agent host opts into brokered brim sync keys", async () => {
-    const config = await loadToolkitConfig({
-      environment: {},
-      configPath: await configFile('[brim.sync.s3]\ncredentials = "broker"\n'),
-    });
-    await expect(config.value("brimSyncS3Credentials")).resolves.toBe("broker");
-    const invalid = await loadToolkitConfig({
-      environment: { BRIM_SYNC_S3_CREDENTIALS: "file" },
-      configPath: await configFile(null),
-    });
-    await expect(invalid.get("brimSyncS3Credentials")).rejects.toThrow();
   });
 
   test("lives under ~/.toolkit", () => {

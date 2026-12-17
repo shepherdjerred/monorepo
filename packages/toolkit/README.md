@@ -3,8 +3,7 @@
 `toolkit` is the command entrypoint for the complete monorepo stack. It gives
 native platform CLIs stable monorepo defaults and retains the workflows that
 only make sense in this repository: deployment tracing, PR health and review
-media, alert/error triage, screenshots, Discord sessions, and private agent
-history.
+media, alert/error triage, screenshots, and Discord sessions.
 
 See [AGENTS.md](AGENTS.md) for implementation invariants and contributor notes.
 
@@ -21,9 +20,9 @@ bun run build
 bun run install:local
 ```
 
-On Windows, `install:local` compiles native x64 `toolkit.exe` and `brim.exe`
+On Windows, `install:local` compiles native x64 `toolkit.exe`
 into `%USERPROFILE%\.local\bin`. The forum and Tracker commands use this
-installed toolkit; Brim's Scheduled Task continues to use `brim.exe`.
+installed toolkit.
 
 ## Delivery
 
@@ -370,7 +369,7 @@ an invalid variant value; nothing is written.
 ## Experiments
 
 `toolkit experiments` plans trials, records evidence, and reads or updates the
-review history for **Hub → Experiments**. Use `--json` for compact machine-readable
+review history for **Hub â†’ Experiments**. Use `--json` for compact machine-readable
 output. Records include the current `revision` and a canonical Hub `url`.
 
 ```bash
@@ -509,7 +508,7 @@ toolkit forum handoff FM-12 --to none --note "Paused waiting on upstream"
 toolkit forum reply FM-12 --body-file /tmp/evidence.md --parent-reply <REPLY_UUID>
 toolkit forum accept FM-12 <REPLY_UUID>
 toolkit forum vote FM-12 --note "Hit the same failure"
-toolkit forum react FM-12 --emoji "✅"
+toolkit forum react FM-12 --emoji "âœ…"
 toolkit forum subscribe FM-12 --mute
 toolkit forum link FM-12 AI-42
 toolkit forum promote FM-12 --reply <REPLY_UUID> --priority 2
@@ -628,7 +627,7 @@ agent harness, the same one-line hint as `ci wait` for holding it cheaply.
 It does not reuse the CI loop in `lib/ci/wait`: that loop judges one pinned CI
 snapshot and ends when its single subscription fails, whereas this one claims
 and acknowledges work and must survive reconnects. Text output is a markdown
-digest, one `### <title> v<N> · <where> · thread <id>` block per comment with the
+digest, one `### <title> v<N> Â· <where> Â· thread <id>` block per comment with the
 comment quoted, earlier comments in the thread, the review URL, and the next
 steps. `--json` prints one object on stdout and notes on stderr:
 
@@ -855,10 +854,7 @@ toolkit agent backfill --dry-run --limit 200 --json
   or Forum target preserves the message as a comment or reply and exits nonzero
   (`--no-fallback` disables that write).
 - **`link add` / `link ls`** registers typed links on `packages/agents`. Passing
-  `--plan <path>` also records the file in
-  `~/.local/state/agent-reporter/plans.json` so `brim sync run` encrypts and
-  archives it to SeaweedFS alongside `~/.claude/plans/**/*.md`, Antigravity
-  `implementation_plan.md`/`walkthrough.md`, and `TRACKER_ACTOR_PLAN`.
+  `--plan <path>` records the plan link alongside the agent session.
 - **`daemon install|uninstall|status|run`** manages the
   `com.jerred.agent-reporter` macOS LaunchAgent (`--interval-sec`, default 20s).
   Each tick collects live Herdr terminals (`hc ls --json` and `herdr-app ls`),
@@ -921,7 +917,7 @@ anonymous pipe; nothing is written to disk. It refuses `config`, `kubeconfig`,
 explicit `--talosconfig` or `TALOSCONFIG` runs talosctl unchanged without
 brokered credentials. `--help` and `version --client` need no credentials.
 
-`turbo` (invoked either as `toolkit turbo …` or as a multi-call `turbo` /
+`turbo` (invoked either as `toolkit turbo â€¦` or as a multi-call `turbo` /
 `turbo.exe` shim through `TURBO_BINARY_PATH`) resolves `TURBO_TOKEN` and
 `TURBO_REMOTE_CACHE_SIGNATURE_KEY` from the Keychain / Windows DPAPI cache
 only inside checkouts of this monorepo when targeting the homelab `ci-cache`
@@ -974,7 +970,7 @@ toolkit credentials references --json # effective op:// locators; no secret read
   `ExecCredential` with the homelab admin client certificate, valid for one
   hour. It runs only when client-go sets `KUBERNETES_EXEC_INFO`, so it cannot
   print the key into a terminal or transcript by hand.
-- `aws credential` serves the `seaweedfs`, `brim-sync`, `agent-share`, `b2-velero`,
+- `aws credential` serves the `seaweedfs`, `agent-share`, `b2-velero`,
   `b2-postgres-wal`, and `b2-seaweedfs-backups` profiles. It refuses a
   terminal on stdout. The Backblaze keys are bucket-scoped, so list a bucket
   (`aws --profile b2-velero s3 ls s3://sjerred-velero/`), not all buckets.
@@ -1201,7 +1197,7 @@ reports each unavailable telemetry source explicitly.
 
 Every GitHub token on one account (gh, git-spice, the CI PAT) draws on one
 account bucket per hour: 5,000 GraphQL points and 5,000 REST requests. Waits
-are designed so 20–30 concurrent `ci wait` and `pr land` processes on one
+are designed so 20â€“30 concurrent `ci wait` and `pr land` processes on one
 account use at most half of the GraphQL bucket, leaving the rest for
 everything else:
 
@@ -1347,12 +1343,12 @@ git-spice output goes to stderr, so `--json` keeps stdout for one report. The
 report includes `mergeCommitSha` and a `ci wait --main --head` command for the
 merge commit.
 
-| Land exit | Meaning                                                                             |
-| --------- | ----------------------------------------------------------------------------------- |
-| 0         | Merged, confirmed on GitHub                                                         |
-| 1–4, 6, 7 | As for `ci wait` (plus `1` for stale-base overlap); unmerged                        |
-| 5         | PR ready, but caller is suspect/commander of `main-ci` or `--allow-red-main` denied |
-| 8         | Ready, but `git-spice branch merge` failed or did not merge                         |
+| Land exit   | Meaning                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| 0           | Merged, confirmed on GitHub                                                         |
+| 1â€“4, 6, 7 | As for `ci wait` (plus `1` for stale-base overlap); unmerged                        |
+| 5           | PR ready, but caller is suspect/commander of `main-ci` or `--allow-red-main` denied |
+| 8           | Ready, but `git-spice branch merge` failed or did not merge                         |
 
 Run `pr land` from a checkout where git-spice tracks the PR branch. To get a PR
 green and then merge, run `pr land`, fix whatever it reports, push, and run it
@@ -1391,7 +1387,7 @@ brokered token as `toolkit prom`.
   state and `toolkit woodpecker pipeline log show <repo> <pipeline>` investigation commands;
 - GitHub PR/check/review metadata from `gh` and the GitHub REST API.
 
-GitHub’s status can lag or describe a different state. The exact-head
+GitHubâ€™s status can lag or describe a different state. The exact-head
 Woodpecker pipeline wins when they disagree. Healthy and pending reports exit 0;
 unhealthy reports exit 1. JSON retains the top-level `prNumber`, `prUrl`,
 `overallStatus`, `checks`, and `nextSteps` fields, plus an informational
@@ -1516,7 +1512,7 @@ one container and pass its URL to `toolkit screenshot <package> [route]
 --base-url <url>` from a separate container. The server container never receives
 PinchTab credentials or config.
 
-### Operations and local history
+### Operations
 
 - `toolkit alerts list|show` queries the durable alert occurrence ledger,
   supporting `--scope <ops|house|all>` and
@@ -1627,8 +1623,6 @@ PinchTab credentials or config.
   private weekly news as a trusted Hub operator. Approval requires the exact
   draft revision and explicit destinations. See the
   [weekly news reference](../temporal/README.md#weekly-player-news).
-- `toolkit history ...` searches the private, rebuildable local agent-history
-  index. It never treats prior conversation as current deployment truth.
 
 #### Minecraft sandboxes
 
@@ -1658,7 +1652,7 @@ toolkit mc daemon stop
 For concurrent worktrees, set `TOOLKIT_MC_INSTANCE=skylands-towers` (or another
 lowercase label) consistently for every command in a session. This bootstrap
 setting selects a private socket, sandbox store and journal without stopping
-another worktree's daemon; artifact downloads remain shared. Labels allow 1–32
+another worktree's daemon; artifact downloads remain shared. Labels allow 1â€“32
 lowercase letters, digits and hyphens, starting with a letter. Omit it for the
 original default instance. `--world-dir` copies a native saved world into a
 stopped local Docker sandbox before its first boot; it never changes the source
@@ -1687,7 +1681,7 @@ affected" message counts attempted sets and can be higher.
 
 | Command                                                                                    | Purpose                                                       |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `mc cmd <command…>`                                                                        | Console command with captured feedback                        |
+| `mc cmd <commandâ€¦>`                                                                      | Console command with captured feedback                        |
 | `mc we --world w [--pos1] [--pos2] [--at] "//cmd"`                                         | WorldEdit as the `agent:<session>` actor                      |
 | `mc we-undo [--steps n]`                                                                   | Undo that session's WorldEdit history                         |
 | `mc paste --world w --file f.schem --at x,y,z [--rotate]`                                  | Paste a Sponge schematic through WorldEdit                    |
@@ -1696,7 +1690,7 @@ affected" message counts attempted sets and can be higher.
 | `mc info`, `mc players`, `mc events`, `mc logs`                                            | Versions, players, bridge events, console tail                |
 | `mc registry --out f.json`                                                                 | Block registry (input to mc-build's registry)                 |
 | `mc actor spawn\|ls\|observe\|act\|quit`                                                   | Citizens test actors (paper, storm-dev)                       |
-| `mc playtest run <file\|dir…> [--profile] [--target]`                                      | Run scenario files; reports under `runs/`                     |
+| `mc playtest run <file\|dirâ€¦> [--profile] [--target]`                                    | Run scenario files; reports under `runs/`                     |
 | `mc playtest ls\|show <run-id>\|new <name>`                                                | Past runs, one report, scaffold a scenario                    |
 | `mc evidence search [--player] [--text] [--surface] [--since ISO] [--until ISO] [--limit]` | Search The Storm's private evidence archive                   |
 | `mc evidence show <submission-uuid>`                                                       | Complete submission and event trail                           |
@@ -1743,7 +1737,7 @@ actions, rehearsal prerequisites, annotations, and failure recovery.
 
 #### Minecraft builds
 
-`toolkit mc build …` runs the mc-harness build CLI from the checkout (it needs
+`toolkit mc build â€¦` runs the mc-harness build CLI from the checkout (it needs
 the `@shepherdjerred/mc-build` registry, renderer and compile child, which stay
 out of the compiled binary). A build directory holds `build.json`, the op log,
 the captured site and renders; the repository `minecraft-building` skill
@@ -1753,9 +1747,9 @@ the captured site and renders; the repository `minecraft-building` skill
 toolkit mc build init ./cottage --name cottage --world world --anchor 26,-60,26
 toolkit mc build capture ./cottage --target <id> --world world 20,-61,20 40,-45,40
 toolkit mc build canvas ./cottage                # void sandbox seeded with the site
-toolkit mc build compile ./cottage               # build.ts → schematic paste op + lint
+toolkit mc build compile ./cottage               # build.ts â†’ schematic paste op + lint
 toolkit mc build import ./cottage house.litematic --at 26,-60,26   # .litematic/.schem
-toolkit mc build import ./cottage statue.obj --height 24 --solid   # OBJ mesh → blocks
+toolkit mc build import ./cottage statue.obj --height 24 --solid   # OBJ mesh â†’ blocks
 toolkit mc build run ./cottage                   # reset canvas, replay ops, freeze result
 toolkit mc build render ./cottage                # contact sheet PNG
 toolkit mc build replay ./cottage                # fresh sandbox, diff against the frozen result
@@ -1768,467 +1762,7 @@ the plan hash from its dry run, takes an undo snapshot, pastes the frozen
 canvas result, and verifies it cell by cell. Applies are journaled under
 `~/.toolkit/mc/journal/<target>/`.
 
-#### History search
-
-`history` maintains a private local index of Conductor, Claude Code, Codex,
-Cursor, Antigravity, Grok CLI, Kimi Code, and Meta Muse
-conversations. Install the macOS LaunchAgent once; search itself only reads
-the index and never performs live service checks.
-
-| Command                                                                      | Description                                   |
-| ---------------------------------------------------------------------------- | --------------------------------------------- |
-| `history search <QUERY> [--since 7d] [--source NAME] [--limit N]`            | Rank indexed work with BM25                   |
-| `history search <QUERY> --include-excerpts`                                  | Add targeted 360-character source excerpts    |
-| `history recent [--since 7d] [--limit N]`                                    | List recent indexed sessions                  |
-| `history show <ID> [--query TEXT] [--messages 8] [--include-tools] [--json]` | Read bounded, role-aware conversation context |
-| `history sources [--json]`                                                   | Show source availability and scan errors      |
-| `history usage [--since 7d] [--source NAME] [--json]`                        | Token counts and estimated cost by source     |
-| `history usage --period day\|week\|month [--breakdown LIST] [--json]`        | Calendar usage report (see below)             |
-| `history blocks [--active] [--agent NAME] [--machine all] [--json]`          | 5-hour usage blocks with burn rate            |
-| `history daemon install`                                                     | Install and start the macOS LaunchAgent       |
-| `history daemon status\|reindex`                                             | Inspect or refresh ingestion                  |
-| `history daemon stop\|start\|uninstall`                                      | Manage the LaunchAgent lifecycle              |
-
-```bash
-toolkit history daemon install
-toolkit history recent --since 7d
-toolkit history search "argocd prune" --since 90d
-toolkit history show <ID_FROM_SEARCH> --query "argocd prune"
-toolkit history sources
-toolkit history usage --since 30d
-toolkit history usage --since all
-toolkit history usage --period week --breakdown agent,model --since 30d
-toolkit history blocks --active
-```
-
-`--since` accepts `7d`/`24h`/`1w`, an ISO date, or `all` for no lower bound;
-omitting it defaults to the last 7 days, except for the period report (no
-lower bound) and `blocks` (3 days).
-
-Search ranks title, dialogue, and tool text separately and uses recency only to
-break relevance ties. Unquoted terms keep AND-prefix behavior; pass literal
-quotes inside the query for an exact phrase, for example
-`toolkit history search '"Match Reports"'`. The current Conductor/Codex run and
-30-minute parallel duplicates are hidden/grouped by default; use
-`--include-current` or `--include-duplicates` when needed. Source failures are
-warnings on stderr, or in the JSON `warnings` array.
-
-JSON search and recent output are envelopes (`{ query, results, warnings }` and
-`{ results, warnings }`). `show --json` returns
-`{ record, messages, truncated }`. Local index IDs can change after a rebuild;
-rerun search when an ID is missing.
-
-The rebuildable index is `~/.toolkit/history/index.sqlite`; daemon state,
-socket, and logs are in that private directory. The LaunchAgent is
-`~/Library/LaunchAgents/com.jerred.toolkit-history.plist`. Transcript bodies
-are not copied into ordinary index tables. `show` returns at most eight
-messages and 6,000 characters by default, excluding system, reasoning, and
-compaction records. Use `deployed`,
-`pr health`, or the relevant live client to verify current status after using
-history for context.
-
-Antigravity's local conversation databases carry no reconstructible transcript
-text (only usage telemetry), so its indexed dialogue is minimal by design —
-its value here is the token/cost data, not search.
-
-Kimi Code is read from `~/.kimi-code/sessions/wd_*/session_*/`: `state.json`
-supplies the title (an untitled session is named by its first user prompt),
-workspace, and timestamps, and each `agents/<agentId>/wire.jsonl` (the main
-agent and every subagent) is its own session. Background-task notifications
-Kimi injects as prompts are indexed as tool output, not dialogue. Kimi records
-no git branch. Meta Muse is read from `~/.local/share/muse`:
-`session-index.db` (opened read-only) lists root sessions with their title,
-workspace, and branch, each pointing at its `session.jsonl` event log, and
-every `subagent/<uuid>/session.jsonl` beside a root log is indexed as its own
-session titled after its parent. A forked session's title names the session it
-was forked from; the turns a fork copies from its source are indexed only in
-the source's own session.
-
-##### Read API
-
-The daemon also serves a read-only JSON API over its socket for Brim's
-Sessions window. Every endpoint is `GET`. `since` takes the CLI's `--since`
-grammar, and omitting it means no lower bound.
-
-| Endpoint                                                                | Returns                                                                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `/v1/sessions?since&source&machine&workspace&limit&offset`              | Sessions, newest first, with branch, model, counts, and usage                  |
-| `/v1/search?q&since&source&machine&workspace&limit&offset`              | The same session shape, ranked by BM25                                         |
-| `/v1/sessions/<id>?offset&limit`                                        | One session plus a page of full messages, with tool names                      |
-| `/v1/usage?groupBy=day\|source\|model\|workspace\|machine&since&source` | Usage totals per group (`day` is the local calendar day)                       |
-| `/v1/usage?period=day\|week\|month&breakdown&timezone&startOfWeek&…`    | Calendar usage report (see [Usage reports](#usage-reports-and-blocks))         |
-| `/v1/blocks?agent&active&since&machine`                                 | 5-hour usage blocks per agent (see [Usage reports](#usage-reports-and-blocks)) |
-| `/v1/tools?since&limit`                                                 | Tool calls and the number of sessions that made them, per tool                 |
-| `/v1/facets`                                                            | Every machine, source, and workspace with indexed sessions, and their counts   |
-| `/v1/captures?session&limit&offset`                                     | Captured requests (see [Brim capture](#brim-capture))                          |
-| `/v1/captures/<id>`                                                     | One captured request, rebuilt, with its new blocks                             |
-
-`machine=local` selects this machine's own sessions; mirrored sessions carry
-their `brim sync` machine id. A session's `usageEvents` of zero means its
-source recorded no usage, not that it cost nothing. A `tool` message with a
-`toolName` is an invocation, and one without is that invocation's output.
-Bad parameters return 400 and a missing session 404, both as `{ error }`. The
-contracts are the
-`schemas/history-api-*.schema.json` files, with shared fixtures under
-`schemas/fixtures/`; a test keeps them identical to the zod schemas in
-`src/lib/history/api/schema.ts` and `src/lib/history/api/report-schema.ts`.
-
-```bash
-curl --unix-socket ~/.toolkit/history/daemon.sock 'http://history/v1/usage?groupBy=model&since=7d'
-curl --unix-socket ~/.toolkit/history/daemon.sock 'http://history/v1/blocks?active=true'
-```
-
-##### Usage reports and blocks
-
-`/v1/usage?period=…` and `toolkit history usage --period` print the same
-ccusage-style report: usage events bucketed into calendar days, weeks, or
-months of `timezone` (an IANA zone, default the daemon's local zone; weeks
-start on `startOfWeek`, `monday` or `sunday`). Each period carries totals and,
-when `breakdown` names any of `agent`, `model`, `project` (the session
-workspace), and `machine`, one row per combination; a dimension the request
-did not name is null. `since` and `until` (exclusive) take the `--since`
-grammar, and a bare `YYYY-MM-DD` is midnight in the report's zone. `agent`,
-`source`, `machine` (`local` or a mirrored machine id), and `project` filter
-the events. `total.unpricedModels` lists models with billable tokens the
-price catalog cannot price, so their cost is a lower bound. Without `period`,
-`/v1/usage` keeps its `groupBy` shape.
-
-The agent is the user-facing tool: `claude` and `claude-mirror` are both
-Claude Code, and `machine` tells them apart. Agents are the source names
-without the `-mirror` suffix.
-
-`/v1/blocks` and `toolkit history blocks` group each agent's usage into
-5-hour blocks the way ccusage does: a block starts at its first event floored
-to the UTC hour and lasts five hours, the first event at or after its end
-starts the next block, and the idle time between two listed blocks is a gap.
-When Brim's snapshot cache (`~/Library/Application Support/QuotaBar/snapshots.json`)
-has a provider `5-hour` quota window that is current for an agent, the active
-block is that window instead (`alignedToQuota: true`), from its reset minus
-five hours to its reset; the block before it ends no later than its start.
-A provider with several 5-hour windows (Antigravity's per-model buckets) uses
-the most consumed one. The active block's `projection` measures tokens per
-minute and cost per hour from its first event to now and projects them to the
-block's end. Blocks read this machine's events by default; `machine=all` adds
-mirrored machines and `machine=<id>` reads one. `active=true` lists only
-active blocks, and `since` (default 3 days) lists blocks ending after it while
-still building them from the start of their chain.
-
-##### Token and cost tracking
-
-`history usage` reports token counts and an estimated USD cost per source,
-populated for the sources whose local data actually carries usage
-(Claude Code, Codex, Antigravity, Grok, Kimi Code, Meta Muse — Cursor and Conductor
-don't appear in the report at all today, since their local data doesn't
-reliably carry usage). Cost comes from whichever source is authoritative:
-Grok CLI self-reports its own per-turn cost (`costUsdTicks`), which is used
-directly; every other source is priced against the shared
-`@shepherdjerred/llm-models` catalog. A session using a model the catalog
-doesn't price reports its real token counts with `cost_complete: false` and
-a null cost — never a fabricated `$0`. These are local estimates for
-personal visibility, not authoritative billing.
-
-Usage is tracked per turn/generation, each tagged with when it actually
-happened, not as one lifetime total per session — so `--since` filters to
-activity within the requested window even for a session that spans the
-window boundary, instead of attributing its entire history to whichever
-window its most recent message falls in. Codex's `cached_input_tokens` is
-priced as a subset already included in its input tokens (OpenAI's cache
-discount), distinct from the additive cache-read/cache-write tokens Claude
-Code and Antigravity's Claude-backed sessions report. Kimi Code reports
-additive cache reads and writes like Claude Code and is priced as the Kimi API
-model it logs (`kimi-code/k3.1-pro` is the catalog's `pricingOnly`
-`kimi-k3.1-pro`). Meta Muse reports its cache reads as a cached subset of
-input like Codex; its models have no published per-token price, so it reports
-real token counts with an unpriced cost.
-
-##### Usage metrics push
-
-When `historyMetricsPushEnabled` is on, the history daemon pushes AI usage and
-Brim quota metrics over OTLP/HTTP every 60 seconds to the homelab Alloy
-gateway (`otlp-metrics` on the tailnet), which remote-writes them into
-Prometheus. It is off by default; enable it in `~/.toolkit/config.toml` and
-restart the daemon (`toolkit history daemon stop && toolkit history daemon start`):
-
-```toml
-[history.metrics.push]
-enabled = true
-```
-
-Pushed series are `ai_usage_tokens_total{source,model,type}`,
-`ai_usage_cost_usd_total{source,model}`, `ai_usage_events_total{source,model}`,
-`ai_usage_unpriced_events_total{source}`,
-`ai_subscription_quota_used_ratio{provider,window_id,window_kind}`,
-`ai_subscription_quota_reset_timestamp_seconds{provider,window_id}`, and
-`ai_subscription_snapshot_timestamp_seconds{provider}`, with
-`job="toolkit-history"` and `instance=<hostname>`. Prompts, paths, workspaces,
-and session ids never leave the machine.
-
-Because the history index is rebuildable, usage totals come from a separate
-ledger, `~/.toolkit/history/usage-export.sqlite`. It remembers a SHA-256 key per
-event, so pruning a transcript, reindexing, or restarting the daemon never
-lowers or double-counts a total. The first run records existing events without
-counting them: enabling the push never backfills history, and events that
-predate that seed never count later either. Keys older than 400 days are
-pruned. Deleting the ledger restarts the counters from zero. A missing Brim
-cache skips quota metrics; a corrupt one is logged as a refresh failure in the
-daemon log each scan until Brim rewrites it.
-
-##### Mirrored machines
-
-`brim sync pull` mirrors other machines' Claude Code, Codex, Grok, Kimi, Muse
-and Antigravity sessions into `~/.toolkit/brim-sync/mirror/`. The index scans
-them as the `claude-mirror`, `codex-mirror`, `grok-mirror`, `kimi-mirror`,
-`muse-mirror` and `antigravity-mirror` sources, each running the ordinary
-reader over the mirrored root: source ids gain a `<machine>/` prefix and the
-agent names the machine, so `toolkit history search --source claude-mirror`
-finds them. A mirrored Muse index lists every session, so sessions whose logs
-fell outside the pull window are skipped rather than failing the scan. Codex mirror documents are built from the rollout JSONL itself, because
-the Codex message database stays on its own machine. `history usage` includes
-mirrored tokens per source, but they never enter the usage-export ledger: the
-machine that spent them already exports them.
-
-#### Brim launch
-
-`toolkit brim` (or the standalone `brim`) ranks Brim's quota snapshots and
-starts the least-used provider:
-
-```bash
-brim [--provider <id>] [--exclude <id>] [--min-5h <pct>] [--dry-run] [-- <agent args...>]
-brim --json [--exclude <id>]
-```
-
-Workstations configured for shared Brim read quotas from the cluster.
-`brim --json` also works on Windows for Herdr’s picker. Use
-`brim metadata list` to inspect live Herdr marks. The shared quota account
-and credential settings are in the [Agents & Brim enrollment guide](../agents/README.md#workstation-enrollment).
-
-Each provider maps to one agent wrapper in `~/.local/share/agent-bin`:
-`claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi`, and `muse`. The
-wrappers own credential scrubbing, the agent git identity, and bypass flags;
-brim adds none of its own. Brim finds them by that fixed path, never `PATH`, so
-a launcher with a stale `PATH` cannot start a bare agent binary. `--exclude`
-(repeatable or comma-separated) moves matching providers into `unavailable` with
-reason `"excluded"`. Args after `--` pass through verbatim without a shell. An
-unmapped provider or a missing wrapper is an error, and `--dry-run` prints the
-resolved wrapper path and args.
-
-#### Brim takeover
-
-`brim takeover` (also `toolkit brim takeover`) hands off an interrupted or
-quota-exhausted agent session to another Brim subscription:
-
-```bash
-brim takeover [<history-id>] [--from <provider>] [--to <provider>] [--note <text>] [-- <agent args...>]
-brim takeover [<history-id>] --herdr [--terminal <addr>] [--keep-open] [--to <provider>]
-brim takeover [<history-id>] --prepare [--json] [--terminal <addr>] [--cwd <dir>] [--output-dir <dir>]
-```
-
-Session lookup accepts an explicit `<history-id>` from `toolkit history` or
-resolves the active workspace session from `--cwd` / `--terminal` (using
-`hc get <addr> --json` for `cwd`, `status.app` / `argv` provider inference,
-`created_ms`, and initial-prompt hash tie-breaking, falling back to a direct
-source scan when the history daemon has not yet indexed a fresh session).
-When the terminal's command line names its session (`codex [exec] resume
-<id>`, directly or via `brim --provider codex -- resume <id>`), that id wins:
-the thread is read straight from Codex's `thread_history_*.sqlite` with no
-workspace scan, and a named id missing from thread history is an error rather
-than a fallback to another session in the same workspace. Codex threads match
-a workspace through the `cwd` Codex records in `~/.codex/state_<N>.sqlite`.
-
-Each takeover writes a `0600` Markdown handoff file under
-`~/.toolkit/takeovers/` (`0700`) with session metadata, collapsed tool-call
-summaries, and bounded dialogue (~120,000 characters, keeping the opening
-prompt and most recent turns while pointing at the raw transcript when middle
-turns are omitted).
-
-- `--prepare --json` writes the handoff file and prints the `PreparedTakeover`
-  JSON payload without launching an agent.
-- Standalone launch excludes the source provider (plus any `--exclude` entries),
-  picks a target provider interactively or via `--to` / `--no-interactive`, and
-  passes the takeover prompt (`--` for Claude Code, Codex, Cursor, Grok, and
-  Muse; `-i` for Antigravity; clipboard fallback for Kimi).
-- `--herdr` defaults `--terminal` to `$HC_TERMINAL_ID`, opens the replacement
-  tab or split pane in the same Herdr space before closing the old tab/pane
-  (skipping the close when `--keep-open` is passed, and detaching self-close
-  when run from inside the replaced terminal), and delivers Kimi's prompt via
-  `hc send` once idle.
-
-#### Brim sync
-
-The standalone `brim` binary (also `toolkit brim sync`) keeps an encrypted,
-permanent archive of every machine's Claude Code, Codex, Grok, Kimi, Muse and
-Antigravity sessions in the SeaweedFS `brim-sessions` bucket:
-
-```bash
-brim sync push            # archive new complete lines from this machine
-brim sync pull [--all]    # mirror other machines (default: last 30 days)
-brim sync run             # push, then pull — what the LaunchAgent runs
-brim sync status [--json]
-brim sync redact [--dry-run]  # purge leaked credentials, then push
-brim sync reencrypt [--dry-run]  # rewrite X25519 objects to the hybrid recipient
-brim sync install         # macOS LaunchAgent, every 5 minutes
-```
-
-Push scans `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`), Codex `sessions`,
-`archived_sessions` and `history.jsonl` (or `CODEX_HOME`), and the roots the
-history sources read for the other agents, taking only the files each reader
-opens:
-
-| Agent       | Archived                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Grok        | `~/.grok/sessions/**/updates.jsonl` and its `summary.json`                                                                                 |
-| Kimi        | `~/.kimi-code/sessions/<workdir>/<session>/state.json` and `agents/<agent>/wire.jsonl`                                                     |
-| Muse        | `~/.local/share/muse/sessions/**/session.jsonl` (subagents included) and a snapshot of `session-index.db`                                  |
-| Antigravity | per root: snapshots of `conversations/*.db` and `conversation_summaries.db`, and `brain/<id>/.system_generated/logs/transcript_full.jsonl` |
-
-JSONL transcripts only grow, so each run uploads just the new complete lines as
-one segment; a file that shrinks or whose tail changed starts a new
-generation. JSON state files and SQLite snapshots are archived whole, as a new
-generation whenever their content changes. Files of one session (a log and its
-state, a conversation's database and transcript) share their newest mtime, so a
-pull window keeps them together, and a state file without its log is skipped.
-
-A live SQLite file is never uploaded raw. Push reads it through SQLite in one
-read transaction (`sqlite3_serialize`, so pages still in the WAL are included),
-copies only the tables and columns the history reader queries into a fresh
-in-memory database, redacts every text and blob cell there on its own, vacuums
-it and uploads that image. Full-text indexes, message bodies and every other
-column stay on the machine, and nothing unredacted is written to disk. The
-Muse snapshot stores session paths relative to the Muse root so a mirror can
-resolve them. Each segment and
-the per-machine manifest are zstd-compressed and age-encrypted to
-`brimSyncRecipient`, a hybrid post-quantum recipient (ML-KEM-768 + X25519,
-`age1pq1…`) so the stored ciphertext resists harvest-now-decrypt-later;
-X25519 recipients are refused for new objects. Pull,
-`reencrypt` and manifest adoption read the hybrid identity
-(`BRIM_SYNC_AGE_IDENTITY`, `AGE-SECRET-KEY-PQ-1…`). To re-encrypt a legacy
-object, provide its X25519 identity in the same variable on a separate line.
-`reencrypt` walks the whole bucket, skips objects already hybrid-only, rewrites the rest only after proving
-the new object opens with the hybrid identity alone and yields identical bytes,
-and skips (and reports) any object its owner rewrote mid-run. `--dry-run` prints the recipient census
-without writing; rerun it after every machine runs a hybrid-aware toolkit.
-Object keys are opaque hashes. The manifest is the commit
-point and is written last, so a crash resumes from the last commit. A file
-deleted locally stays in the archive. Push needs only the public recipient;
-pull, and adopting the remote manifest when `~/.toolkit/brim-sync/manifest.json`
-is lost, need those identity credentials. The S3 keys come from
-the AWS profile's credentials file by default; with
-`brim.sync.s3.credentials = "broker"` they resolve at call time through the
-credential broker instead, so an agent host keeps no key file while the
-profile still supplies the endpoint. A pid lock makes an
-overlapping run exit 0. On Windows `bun run install:local` builds both
-`toolkit.exe` and `brim.exe`; a Scheduled Task from `packages/dotfiles-windows`
-runs `brim.exe sync push`.
-
-Push also overwrites leaked credentials in each segment before upload:
-Anthropic, OpenAI project and Linear keys, and JWTs whose header and payload
-decode to JSON. Each match must be standalone (not inside a longer base64
-token) and is replaced with a same-length `REDACTED-<kind>` marker, so
-archive offsets stay equal to source offsets. JSON and JSONL are scanned one
-JSON string at a time, so a match (such as a PEM key's BEGIN and END armor)
-never spans two values or records. `brim sync redact [--dry-run]`
-does the same to this machine's JSONL transcripts in place: it re-reads each match
-before overwriting it, keeps file size and inode, and restores the mtime, so a
-CLI still appending is unaffected. It then retires the affected archive
-generations; the next `brim sync push` re-uploads those files and deletes the
-old segments, and every mirror rebuilds them on its next pull. Values are never
-printed. Push detects appends and truncation but not an edit deep inside a file,
-which is why `redact` retires generations explicitly.
-
-Pull writes `~/.toolkit/brim-sync/mirror/index.json`, whose contract is
-[`schemas/brim-sync-mirror-index.schema.json`](schemas/brim-sync-mirror-index.schema.json).
-Brim reads it to add other machines to its daily usage caption.
-
-`brim sync redact` also redacts captured requests (see `brim capture redact`).
-
-#### Brim capture
-
-`brim capture` (also `toolkit brim capture`) records the raw API requests the
-coding-agent CLIs send, through an observe-only local proxy. The history daemon
-ingests them and serves them on `/v1/captures`. Setup, the per-CLI status, and
-purging are in the
-[Capture raw agent requests](../docs/wiki/src/content/docs/how-to/capture-raw-agent-requests.md)
-how-to.
-
-```bash
-brim capture install | uninstall    # LaunchAgent com.jerred.brim-capture (KeepAlive)
-brim capture status [--json]        # settings, proxy, CA, spool, and store
-brim capture env <cli>              # shell exports the agent wrappers eval
-brim capture redact [--dry-run] [--json]
-brim capture run                    # the proxy in the foreground
-```
-
-| Exit               | Meaning                                                              |
-| ------------------ | -------------------------------------------------------------------- |
-| `env` 0, no output | Capture is off, or `brim.capture.clis` does not list the CLI         |
-| `env` 0, exports   | Proxy variables plus the CLI's CA trust variable                     |
-| `env` 1            | Capture is on for the CLI but the proxy is down or the CA is missing |
-| 2                  | Missing or unknown action, or extra arguments                        |
-
-The proxy is `mitmdump` from mitmproxy, pinned in
-[`src/lib/brim/capture/engine.ts`](src/lib/brim/capture/engine.ts) and run
-through `uvx`, on `127.0.0.1:<brim.capture.port>`. It intercepts only the
-hosts of the wrapped CLIs (`allow_hosts`) and records only their inference
-routes, from the table in
-[`src/lib/brim/capture/clis.ts`](src/lib/brim/capture/clis.ts). The addon,
-[`capture/brim_capture.py`](capture/brim_capture.py), is embedded in the binary
-and written to `~/.toolkit/brim-capture/` on start. It drops `authorization`,
-`x-api-key`, `cookie`, `set-cookie`, and any header whose name contains
-`token`, `key`, `secret`, or `auth` before writing, tees streamed responses
-without buffering them, and never modifies a flow.
-
-| Path under `~/.toolkit/`     | Contents                                                       |
-| ---------------------------- | -------------------------------------------------------------- |
-| `brim-capture/ca/`           | The capture CA (key 0600), its host list, and `bundle.pem`     |
-| `brim-capture/mitmproxy/`    | mitmproxy's confdir copy of the CA                             |
-| `brim-capture/spool/*.jsonl` | 0600 segments awaiting ingest; `.part` is still being written  |
-| `history/captures.sqlite`    | Ingested captures; not rebuildable, kept `retention.days` days |
-
-The CA is generated with the system `openssl` and carries a critical
-`nameConstraints` extension that permits only the capture hosts. It is never
-added to a keychain: each CLI trusts it through `NODE_EXTRA_CA_CERTS`,
-`CODEX_CA_CERTIFICATE`, or `SSL_CERT_FILE`. `bundle.pem` is the macOS system
-roots plus the CA, because `SSL_CERT_FILE` replaces a runtime's roots and is
-inherited by the agent's children.
-
-Each daemon scan parses closed spool segments, redacts each string in each
-record separately with the `brim sync` patterns (so no match spans two
-records or values), applies them in one transaction, and deletes them. A
-streamed response is redacted again once its deltas are assembled, since a
-credential split across them is whole only then. Requests are split into
-blocks (system parts, tool definitions, `messages[]` or Responses `input[]`
-items) stored once each by SHA-256 and zstd-compressed; unknown and protobuf
-bodies are kept whole. A request that continues a server-side response (Codex
-`previous_response_id`, Claude Code `thread.continue`) is rebuilt from the
-captures it continues. `/v1/captures?session=<id>` links captures to a history
-session by the CLI's session id (Claude `x-claude-code-session-id`, Codex
-`thread-id`) and falls back to CLI, time window, and working directory for
-captures without one.
-
-In `/v1/captures/<id>`, `request` is the full rebuilt context, inherited
-blocks included, and `rawRequest` is only what was sent on the wire. For a
-chained request, `rawRequest` holds just the incremental input.
-
-| Block field | Meaning                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `index`     | Position in its `request.system`, `request.tools`, or `request.messages` array, inherited blocks counted                  |
-| `sentIndex` | Position in the matching `rawRequest` array (`system`/`instructions`, `tools`, `messages`/`input`); `null` when inherited |
-| `inherited` | Rebuilt from the request this one continues, not sent                                                                     |
-| `isNew`     | Added over `previousCaptureId`                                                                                            |
-
-A capture with `warmup: true` asked for no output (Codex `generate: false`).
-It is listed but is never a `previousCaptureId`, so the request chained from
-it diffs against the last real turn. Tool definitions are one
-`tool_definition` part per callable tool, with `namespace`, `description`, and
-`parameters`. Codex namespaces and Gemini `functionDeclarations` are expanded.
-The record contract is
-[`schemas/brim-capture-flow.schema.json`](schemas/brim-capture-flow.schema.json);
-the API contracts are `schemas/history-api-captures*.schema.json`. The addon's
-pytest suite runs in CI as the `capture-addon` step of
-[`ci-tests.json`](ci-tests.json); run that command from this directory to run
-it locally.
-
-Run `toolkit --help` or a workflow’s `--help` for the complete command surface.
+Run `toolkit --help` or a workflowâ€™s `--help` for the complete command surface.
 
 ## Credentials
 
@@ -2275,8 +1809,6 @@ header values and root paths containing the same text are preserved.
 | `discord`                                                                                                                     | macOS Keychain / Windows DPAPI |
 | `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                                    | 1Password service account      |
 | `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                                     | 1Password service account      |
-| `brim sync pull` (`BRIM_SYNC_AGE_IDENTITY`)                                                                                   | 1Password service account      |
-| `brim sync` in broker mode (`BRIM_SYNC_S3_ACCESS_KEY_ID`, `BRIM_SYNC_S3_SECRET_ACCESS_KEY`)                                   | 1Password service account      |
 
 The registry in `src/lib/credential-registry.ts` owns the variable names and
 secret locators; `src/lib/credentials.ts` resolves them. Backend failures are errors; a missing Keychain secret does not
@@ -2338,9 +1870,9 @@ existing setup from its root:
 swift scripts/onepassword/enroll-service-account.swift
 ```
 
-If a process runs in a macOS `Background` launchd session — for example a
+If a process runs in a macOS `Background` launchd session â€” for example a
 direct SSH session over Tailscale SSH, or a process left behind by an ended SSH
-login — `security list-keychains` shows only the System keychain. When this
+login â€” `security list-keychains` shows only the System keychain. When this
 Mac's `com.jerred.herdr-core` LaunchAgent is running in the GUI login session,
 both `toolkit` and `scripts/onepassword/with-service-account.sh` delegate the
 lookup into that GUI session through `~/.local/bin/herdr-core exec` without
@@ -2348,7 +1880,7 @@ auto-starting an SSH-born core. If no GUI core is reachable and the process
 still reports that it cannot see the login Keychain, the enrollment is intact;
 do not re-enroll. Run the command from the GUI login session (or ensure
 `com.jerred.herdr-core` is running there) or replace an SSH-started holder.
-A `could not be read from 1Password: …` error quotes `op`'s reason instead; a
+A `could not be read from 1Password: â€¦` error quotes `op`'s reason instead; a
 rate limit there means the shared budget is exhausted, not that enrollment is
 missing, and the error names the exhausted budget and when it resets from
 `op service-account ratelimit`.
@@ -2822,7 +2354,7 @@ toolkit seo check sjer-red [--route /] [--limit 25] [--dev] [--strict] [--json]
 
 ### Unified Cross-Source Diagnosis (`toolkit insights`)
 
-Joins Google Search Console (totals, top queries, striking-distance pos 5–20 queries, sitemap status), Bing Webmaster Tools (`traffic`, `crawl`, `issues`, `sitemaps`), Cloudflare Edge (`summary`, host-scoped `statuses`, per-AI-bot error rates), first-party Analytics (`overview` + `ai-referrals`), and a live `seo check` concurrently with graceful per-section degradation.
+Joins Google Search Console (totals, top queries, striking-distance pos 5â€“20 queries, sitemap status), Bing Webmaster Tools (`traffic`, `crawl`, `issues`, `sitemaps`), Cloudflare Edge (`summary`, host-scoped `statuses`, per-AI-bot error rates), first-party Analytics (`overview` + `ai-referrals`), and a live `seo check` concurrently with graceful per-section degradation.
 
 ```bash
 toolkit insights report sjer.red [--days 28] [--skip-seo] [--analytics-url <url>] [--json]
@@ -2853,7 +2385,7 @@ toolkit llm proxy env <cli> [--format sh|fish|powershell|json]
 
 State lives under `~/.toolkit/llm-gateway/`: `config.json` (`enabled`, `proxyUrl`, `adminUrl`), `ca.pem` (the gateway CA), and `ca-bundle.pem` (OS system root certificates plus `ca.pem`). `sync-ca` fetches `${adminUrl}/ca.pem`, validates PEM certificate boundaries, writes `ca.pem`, and builds `ca-bundle.pem` from macOS `SystemRootCertificates.keychain`, Linux `/etc/ssl/certs/ca-certificates.crt` (or `/etc/pki/tls/certs/ca-bundle.crt`), or Windows `Cert:\LocalMachine\Root`.
 
-`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`/`kimi`/`cursor-agent` plus `NODE_USE_ENV_PROXY=1` for `kimi`/`cursor-agent`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set, taking precedence over legacy `brim capture` when active.
+`proxy env` emits `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`, `NO_PROXY=localhost,127.0.0.1,::1,.tailnet-1a49.ts.net`, `no_proxy`, and the CLI's CA trust variable (`NODE_EXTRA_CA_CERTS` for `claude`/`kimi`/`cursor-agent` plus `NODE_USE_ENV_PROXY=1` for `kimi`/`cursor-agent`, `CODEX_CA_CERTIFICATE` for `codex`, and `SSL_CERT_FILE` + `REQUESTS_CA_BUNDLE` pointing to `ca-bundle.pem` for `grok`/`agy`/`muse`). When disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emits nothing (`{}` for `--format json`) and exits 0; when enabled with a missing CA file it exits 1 with remediation instructions. Setting `LLM_GATEWAY_PROXY_URL` activates proxy env generation for a single shell or command without editing `config.json`. The agent shell wrappers (`agent-exec`, PowerShell `Invoke-AgentCli`, and Windows MSYS2 fish `__agent_exec`) activate automatically only when `config.json` is enabled or `LLM_GATEWAY_PROXY_URL` is set.
 
 ## Configuration
 
@@ -2861,27 +2393,12 @@ Toolkit behavior settings resolve `environment -> ~/.toolkit/config.toml ->
 default`. An explicit value stops resolution, including `false`; an invalid
 value or unparseable file is an error, not a fallback.
 
-| Key (env / TOML path)                                             | Default                                               |
-| ----------------------------------------------------------------- | ----------------------------------------------------- |
-| `HISTORY_METRICS_PUSH_ENABLED` / `history.metrics.push.enabled`   | `false`                                               |
-| `HISTORY_METRICS_PUSH_ENDPOINT` / `history.metrics.push.endpoint` | `https://otlp-metrics.tailnet-1a49.ts.net/v1/metrics` |
-| `OPS_DASHBOARD_URL` / `ops.dashboard.url`                         | `https://hub.tailnet-1a49.ts.net`                     |
-| `ARTIFACTS_URL` / `artifacts.url`                                 | `https://artifacts.tailnet-1a49.ts.net`               |
-| `INCIDENT_SPAWNER` / `incident.spawner`                           | `herdr-new-worktree` (incident commander spawner)     |
-| `BRIM_SYNC_MACHINE_ID` / `brim.sync.machine.id`                   | normalized hostname                                   |
-| `BRIM_SYNC_BUCKET` / `brim.sync.bucket`                           | `brim-sessions`                                       |
-| `BRIM_SYNC_PROFILE` / `brim.sync.profile`                         | `brim-sync` (AWS profile)                             |
-| `BRIM_SYNC_S3_CREDENTIALS` / `brim.sync.s3.credentials`           | `profile` (`broker` on agent hosts)                   |
-| `BRIM_SYNC_RECIPIENT` / `brim.sync.recipient`                     | the archive's age hybrid public key                   |
-| `BRIM_SYNC_PULL_SINCE_DAYS` / `brim.sync.pull.since.days`         | `30`                                                  |
-| `BRIM_CAPTURE_ENABLED` / `brim.capture.enabled`                   | `false`                                               |
-| `BRIM_CAPTURE_PORT` / `brim.capture.port`                         | `47821`                                               |
-| `BRIM_CAPTURE_RETENTION_DAYS` / `brim.capture.retention.days`     | `30`                                                  |
-| `BRIM_CAPTURE_CLIS` / `brim.capture.clis`                         | `["claude", "codex"]` (comma list in the environment) |
-| `CREDENTIAL_CACHE_TTL_SECONDS` / `credential.cache.ttl.seconds`   | `86400` (`0` disables the Keychain read cache)        |
-
-The history daemon runs under launchd without your shell environment, so set
-its keys in the TOML file. It reads them once at start.
+| Key (env / TOML path)                                           | Default                                           |
+| --------------------------------------------------------------- | ------------------------------------------------- |
+| `OPS_DASHBOARD_URL` / `ops.dashboard.url`                       | `https://hub.tailnet-1a49.ts.net`                 |
+| `ARTIFACTS_URL` / `artifacts.url`                               | `https://artifacts.tailnet-1a49.ts.net`           |
+| `INCIDENT_SPAWNER` / `incident.spawner`                         | `herdr-new-worktree` (incident commander spawner) |
+| `CREDENTIAL_CACHE_TTL_SECONDS` / `credential.cache.ttl.seconds` | `86400` (`0` disables the Keychain read cache)    |
 
 ## Environment variables
 

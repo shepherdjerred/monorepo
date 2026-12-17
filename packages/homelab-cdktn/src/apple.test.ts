@@ -59,7 +59,7 @@ describe("apple OpenTofu stacks", () => {
     });
 
     const bundleIds = config.resource["apple_bundle_id"] ?? {};
-    expect(Object.keys(bundleIds)).toHaveLength(11);
+    expect(Object.keys(bundleIds)).toHaveLength(10);
     expect(Object.keys(bundleIds).toSorted()).toEqual(
       APPLE_APPS.bundleIds.map((b) => b.key).toSorted(),
     );

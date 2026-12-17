@@ -12,18 +12,16 @@
     "#build": "./src/build.ts",
     "#lib/*": "./src/lib/*",
     "#commands/*": "./src/commands/*",
-    "#capture/*": "./capture/*",
     "#test/*": "./test/*"
   },
   "bin": {
-    "toolkit": "./src/index.ts",
-    "brim": "./src/brim.ts"
+    "toolkit": "./src/index.ts"
   },
   "scripts": {
     "build": "bun run src/build.ts",
     "test": "bun run test:unit",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/install.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
-    "test:unit": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/commands test/lib test/s3 test/deployed test/screenshot test/history test/discord test/mc test/promotion scripts",
+    "test:unit": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/commands test/lib test/s3 test/deployed test/screenshot test/discord test/mc test/promotion scripts",
     "install:local": "bun scripts/install.ts",
     "test:integration": "bun --no-install --bun vitest --config ../../vitest.config.ts run test-integration",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
@@ -32,14 +30,12 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "devDependencies": {
-    "@opentelemetry/core": "^2.12.0",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/flags": "workspace:*",
     "@shepherdjerred/mc-harness": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@trpc/server": "^11.18.0",
     "@types/bun": "1.4.5",
-    "@types/react": "19.3.3",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "5.1.2",
     "axe-core": "^4.14.1",
@@ -65,21 +61,14 @@
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/unix-socket-daemon": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
-    "age-encryption": "0.3.1",
     "asciinema-player": "^3.15.1",
     "discord.js": "^14",
     "discord.js-selfbot-v13": "^3.7",
-    "ink": "8.0.0",
-    "react": "19.3.1",
-    "react-devtools-core": "8.0.0",
     "zod": "^4.4.3",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/resources": "^2.12.0",
-    "@opentelemetry/sdk-metrics": "^2.12.0",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.223.2",
     "@shepherdjerred/incidents": "workspace:*",
     "@shepherdjerred/security": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*"

@@ -40,7 +40,6 @@ Monorepo workflows:
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity
-  brim [--provider <id>] [--dry-run]  Start a session on the least-used AI subscription
   pr health [PR_NUMBER]        Check merge, exact-head Woodpecker CI, and review
   pr land [PR]                 Wait for exact-head readiness, then squash-merge
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
@@ -61,7 +60,6 @@ Monorepo workflows:
   flags <COMMAND>              Read and apply deployment flag documents
   discord <SUBCOMMAND>         Use the local Discord session daemon
   mc <SUBCOMMAND>              Drive Minecraft sandboxes (WorldEdit, console, snapshots)
-  history <SUBCOMMAND>         Search private local agent history
   gsc <SUBCOMMAND>             Google Search Console (read-only: sites, query, inspect, sitemaps)
   bing <SUBCOMMAND>            Bing Webmaster Tools and IndexNow URL submission
   edge <SUBCOMMAND>            Cloudflare edge, AI-bot, RUM, DNS, R2, and Speed analytics
@@ -91,12 +89,8 @@ Examples:
   toolkit incident wait --system delivery
   toolkit pr health
   toolkit share private report.pdf
-  toolkit brim --dry-run
   toolkit deployed scout/prod
   toolkit ops summary --needs-me
-  toolkit history recent --since 7d
-  toolkit history search "kubernetes" --since 30d
-  toolkit history show <ID> --query "kubernetes"
   toolkit artifacts publish report.pdf
   toolkit artifacts wait
   toolkit gsc query --site sjer.red --since 28d --limit 10

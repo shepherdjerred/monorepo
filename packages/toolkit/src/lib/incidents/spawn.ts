@@ -21,7 +21,7 @@ export type SpawnRequest = {
   readonly root: string;
   readonly agentArgs: readonly string[];
   readonly safe: boolean;
-  readonly launcher: "brim" | "profile";
+  readonly launcher: "wrapper" | "profile";
   readonly argv: readonly string[] | null;
   readonly tab: string | null;
   readonly sendMessage: boolean;
@@ -249,7 +249,7 @@ export function spawnRequest(
     root: repo.root,
     agentArgs: dispatch.agentArgs ?? [],
     safe: false,
-    launcher: process.platform === "win32" ? "profile" : "brim",
+    launcher: process.platform === "win32" ? "profile" : "wrapper",
     argv: null,
     tab: `${incident.identifier} commander`,
     sendMessage: true,

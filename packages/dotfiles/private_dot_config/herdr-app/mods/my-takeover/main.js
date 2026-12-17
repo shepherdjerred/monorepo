@@ -893,143 +893,36 @@ export default class Takeover extends View {
     const src = this.target?.sourceProvider ?? null;
     const crossMachine = this.targetMachine !== this.sourceMachine;
     try {
-      let nextAgents;
-      if (this.windowsTarget) {
-        const seen = new Set();
-        const others = [];
-        const current = [];
-        const quotaResult = await exec("brim", ["--json"], {
-          on: this.targetMachine,
-        }).catch(() => null);
-        const quotas =
-          quotaResult?.code === 0 ? JSON.parse(quotaResult.stdout) : null;
-        for (const a of await knownAgents({ on: this.targetMachine ?? null })) {
-          const provider = PROVIDER[a.key];
-          if (!a.installed || !provider || seen.has(provider)) continue;
-          seen.add(provider);
-          const entry = {
-            provider,
-            displayName: a.name,
-            accountLabel: null,
-            planName: null,
-            unranked: true,
-          };
-          if (!crossMachine && provider === src)
-            current.push({
-              ...entry,
-              available: false,
-              current: true,
-              reason: "current — taking over",
-            });
-          else others.push(entry);
-        }
-        const available = new Set(others.map((entry) => entry.provider));
-        const ranked =
-          quotas?.ranked?.filter((entry) => available.has(entry.provider)) ??
-          [];
-        const other =
-          quotas?.other?.filter((entry) => available.has(entry.provider)) ?? [];
-        const brimUnavailable =
-          quotas?.unavailable?.filter((entry) =>
-            available.has(entry.provider),
-          ) ?? [];
-        const brimSrc =
-          !crossMachine && src
-            ? [
-                ...(quotas?.ranked ?? []),
-                ...(quotas?.other ?? []),
-                ...(quotas?.unavailable ?? []),
-              ].find((entry) => entry.provider === src)
-            : null;
-        const currentEntries = current.map((entry) =>
-          brimSrc
-            ? {
-                ...brimSrc,
-                available: false,
-                current: true,
-                reason: "current — taking over",
-              }
-            : entry,
-        );
-        const hasBrim =
-          ranked.length + other.length + brimUnavailable.length > 0;
-        if (hasBrim) {
-          const used = new Set(
-            [...ranked, ...other, ...brimUnavailable].map(
-              (entry) => entry.provider,
-            ),
-          );
-          const rest = others
-            .filter((entry) => !used.has(entry.provider))
-            .map((entry) => ({
-              ...entry,
-              available: false,
-              reason: "no Brim data",
-            }));
-          const unavailable = [...brimUnavailable, ...rest, ...currentEntries];
-          nextAgents = {
-            choices: [...ranked, ...other, ...unavailable],
-            ranked: ranked.length,
-            other: other.length,
-            unavailable: unavailable.length,
-            unranked: false,
-          };
-        } else {
-          nextAgents = {
-            choices: [...others, ...currentEntries],
-            ranked: 0,
-            other: 0,
-            unavailable: currentEntries.length,
-            unranked: true,
-          };
-        }
-      } else {
-        const r = await exec("brim", ["--json"], {
-          on: this.targetMachine,
-        });
-        if (r.code !== 0)
-          throw new Error(r.stderr.trim() || `brim --json exited ${r.code}.`);
-        const b = JSON.parse(r.stdout);
-        if (crossMachine) {
-          const ranked = b.ranked ?? [];
-          const other = b.other ?? [];
-          const unavailable = b.unavailable ?? [];
-          nextAgents = {
-            choices: [...ranked, ...other, ...unavailable],
-            ranked: ranked.length,
-            other: other.length,
-            unavailable: unavailable.length,
-          };
-        } else {
-          const ranked = (b.ranked ?? []).filter((e) => e.provider !== src);
-          const other = (b.other ?? []).filter((e) => e.provider !== src);
-          const unavailOthers = (b.unavailable ?? []).filter(
-            (e) => e.provider !== src,
-          );
-          const srcEntry = [
-            ...(b.ranked ?? []),
-            ...(b.other ?? []),
-            ...(b.unavailable ?? []),
-          ].find((e) => e.provider === src);
-          const unavailable = srcEntry
-            ? [
-                ...unavailOthers,
-                {
-                  ...srcEntry,
-                  available: false,
-                  current: true,
-                  reason: "current — taking over",
-                },
-              ]
-            : unavailOthers;
-          nextAgents = {
-            choices: [...ranked, ...other, ...unavailable],
-            ranked: ranked.length,
-            other: other.length,
-            unavailable: unavailable.length,
-          };
-        }
+      const seen = new Set();
+      const others = [];
+      const current = [];
+      for (const a of await knownAgents({ on: this.targetMachine ?? null })) {
+        const provider = PROVIDER[a.key];
+        if (!a.installed || !provider || seen.has(provider)) continue;
+        seen.add(provider);
+        const entry = {
+          provider,
+          displayName: a.name,
+          accountLabel: null,
+          planName: null,
+          unranked: true,
+        };
+        if (!crossMachine && provider === src)
+          current.push({
+            ...entry,
+            available: false,
+            current: true,
+            reason: "current — taking over",
+          });
+        else others.push(entry);
       }
+      const nextAgents = {
+        choices: [...others, ...current],
+        ranked: 0,
+        other: 0,
+        unavailable: current.length,
+        unranked: true,
+      };
       if (seq !== this.machineLoadSeq) return;
       this.agents = nextAgents;
       const choices = nextAgents.choices;
@@ -1099,10 +992,7 @@ export default class Takeover extends View {
         return `Checking git status on ${this.machineTitleOf(this.sourceMachine)}…`;
       if (this.gitCheck.blocker) return this.gitCheck.blocker;
     }
-    if (!this.agents)
-      return this.windowsTarget
-        ? "Still finding agents on target machine."
-        : "Still asking Brim for the agents.";
+    if (!this.agents) return "Still finding agents on target machine.";
     const picked = this.pickedEntry();
     const provider = this.provider();
     if (!provider) return "No replacement agent available.";
@@ -1150,7 +1040,7 @@ export default class Takeover extends View {
       agentArgs: args,
       safe,
       ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
-      launcher: this.windowsTarget ? "profile" : "brim",
+      launcher: this.windowsTarget ? "profile" : "wrapper",
       note,
       prepared: !crossMachine && this.prepared ? this.prepared : null,
     };
@@ -1691,10 +1581,7 @@ export default class Takeover extends View {
 
   renderAgents(t) {
     const a = this.agents;
-    if (!a)
-      return div()
-        .text_color(t.dim)
-        .child(this.windowsTarget ? "Finding agents…" : "Asking Brim…");
+    if (!a) return div().text_color(t.dim).child("Finding agents…");
     const heading = (text) =>
       div()
         .flex_none()
@@ -1828,7 +1715,7 @@ export default class Takeover extends View {
           .py(4)
           .text_size(11.5)
           .text_color(t.blocked)
-          .child(`${a.unranked ? "Agents" : "Brim"}: ${a.error}`),
+          .child(`Agents: ${a.error}`),
       );
     return div()
       .relative()

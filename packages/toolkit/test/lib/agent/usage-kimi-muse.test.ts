@@ -5,19 +5,17 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { readKimiUsage } from "#lib/agent/usage-kimi.ts";
 import { readMuseUsage } from "#lib/agent/usage-muse.ts";
-import { defaultHistoryPaths } from "#lib/history/paths.ts";
+import { kimiSessionsDir, museRoot } from "#lib/agent/usage-helpers.ts";
 import type { OsProcessEntry } from "#lib/tend/types.ts";
 import {
+  addMuseFork,
   KIMI_SESSION_ID,
   kimiMainWire,
-  writeKimiFixture,
-} from "#test/history/history-fixtures/kimi.ts";
-import {
-  addMuseFork,
   MUSE_FORK_ID,
   MUSE_SESSION_ID,
+  writeKimiFixture,
   writeMuseFixture,
-} from "#test/history/history-fixtures/muse.ts";
+} from "./usage-fixtures.ts";
 
 let home = "";
 
@@ -31,7 +29,7 @@ afterEach(async () => {
 
 describe("Kimi terminal usage", () => {
   test("reads effort and per-turn cost only from the exact session's main wire", async () => {
-    await writeKimiFixture(defaultHistoryPaths(home).kimiSessionsDir, [
+    await writeKimiFixture(kimiSessionsDir(home), [
       ...kimiMainWire(),
       { type: "config.update", agentId: "main", thinkingEffort: "high" },
       {
@@ -60,7 +58,7 @@ describe("Kimi terminal usage", () => {
 
 describe("Muse terminal usage", () => {
   test("requires the live serve lock to belong to the terminal's process tree", async () => {
-    const fixture = await writeMuseFixture(defaultHistoryPaths(home).museRoot);
+    const fixture = await writeMuseFixture(museRoot(home));
     const fork = await addMuseFork(fixture);
     const database = new Database(fixture.dbPath);
     database.run("UPDATE sessions SET msp_kind = 'root' WHERE session_id = ?", [

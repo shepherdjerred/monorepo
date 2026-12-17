@@ -8,7 +8,6 @@ import {
 import { afterEach, describe, expect, test } from "vitest";
 import { resolveAgentsClientConfig } from "#lib/agent/client-config.ts";
 import { AgentsClient, DEFAULT_AGENTS_API_URL } from "#lib/agent/client.ts";
-import { resolveBrimServiceUrl } from "#lib/brim/shared.ts";
 
 const tempDirs: string[] = [];
 
@@ -443,43 +442,5 @@ describe("URL & credential resolution", () => {
       baseUrl: DEFAULT_AGENTS_API_URL,
       token: undefined,
     });
-  });
-
-  test("resolveBrimServiceUrl prefers AGENTS_API_URL ?? BRIM_API_URL ?? brimServiceUrl ?? default", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "brim-url-"));
-    tempDirs.push(dir);
-    const configPath = path.join(dir, "config.toml");
-    await writeFile(
-      configPath,
-      '[brim.service]\nurl = "https://brim-cfg.example.test"\n',
-    );
-
-    await expect(
-      resolveBrimServiceUrl({
-        environment: {
-          AGENTS_API_URL: "https://agents-env.example.test",
-          BRIM_API_URL: "https://brim-env.example.test",
-        },
-        configPath,
-      }),
-    ).resolves.toBe("https://agents-env.example.test");
-
-    await expect(
-      resolveBrimServiceUrl({
-        environment: { BRIM_API_URL: "https://brim-env.example.test" },
-        configPath,
-      }),
-    ).resolves.toBe("https://brim-env.example.test");
-
-    await expect(
-      resolveBrimServiceUrl({ environment: {}, configPath }),
-    ).resolves.toBe("https://brim-cfg.example.test");
-
-    await expect(
-      resolveBrimServiceUrl({
-        environment: {},
-        configPath: path.join(dir, "missing.toml"),
-      }),
-    ).resolves.toBe("https://agents.tailnet-1a49.ts.net");
   });
 });

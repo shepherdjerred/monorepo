@@ -305,32 +305,19 @@ PowerShell's exit code to Task Scheduler. They start at sign-in and check
 every minute for an exited watcher. To pause a watcher, disable its task
 before stopping it.
 
-## Brim sync
+## Toolkit binary
 
-This PC pushes its Claude Code and Codex transcripts to the encrypted Brim
-sync archive so the Macs can browse them and count today's usage across
-machines. It only pushes: it holds the archive's public age recipient and a
-SeaweedFS key scoped to the `brim-sessions` bucket, never the decryption key.
-
-Build the native `toolkit.exe` and `brim.exe` binaries from the checkout,
-then apply the task and credentials:
+Build the native `toolkit.exe` binary from the checkout and apply the AWS
+config:
 
 ```powershell
 cd ~/Git/monorepo/packages/toolkit
 bun run install:local
-chezmoi apply ~/.aws/config ~/.aws/credentials
+chezmoi apply ~/.aws/config
 ```
 
-Both binaries install into `~/.local/bin`. `toolkit forum` provides shared
-agent notices and discussions; the scheduled sync still uses `brim.exe`.
-
-`run_onchange_brim-sync-task.ps1.tmpl` registers the `BrimSyncPush` task,
-which runs `~/.local/bin/brim.exe sync push` at logon and every 5 minutes.
-`~/.toolkit/brim-sync/logs/task.log` holds the last run's output and
-`brim.exe sync status` summarizes the archive. Rebuild after pulling toolkit
-changes. Remove it with `Unregister-ScheduledTask BrimSyncPush`. The
-[how-to](../docs/wiki/src/content/docs/how-to/sync-agent-history-across-machines.md)
-covers the Macs and first-time setup.
+`toolkit.exe` installs into `~/.local/bin` and provides `toolkit forum`,
+`toolkit tracker`, `toolkit llm proxy`, and credential brokering.
 
 ## Hermes Light
 

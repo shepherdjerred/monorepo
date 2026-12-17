@@ -19,7 +19,6 @@ export type InstallPlatform = "darwin" | "linux" | "win32";
 export type InstallPaths = {
   readonly binary: string;
   readonly legacyBinary: string;
-  readonly brimBinary: string;
 };
 
 function pathFor(platform: InstallPlatform): typeof path.posix {
@@ -35,7 +34,6 @@ export function installPaths(
   return {
     binary: pathFor(platform).join(bin, `toolkit${exe}`),
     legacyBinary: pathFor(platform).join(bin, `tools${exe}`),
-    brimBinary: pathFor(platform).join(bin, `brim${exe}`),
   };
 }
 
@@ -48,8 +46,7 @@ export type BuildStep = {
 };
 
 /**
- * What `install:local` compiles on each platform. Windows installs native
- * toolkit.exe and brim.exe; the Scheduled Task keeps using brim.exe sync push.
+ * What `install:local` compiles on each platform.
  */
 export function buildSteps(
   home: string,
@@ -75,18 +72,6 @@ export function buildSteps(
         output: "dist/toolkit.exe",
         destination: paths.binary,
       },
-      {
-        argv: [
-          "bun",
-          "build",
-          "./src/brim.ts",
-          "--compile",
-          "--target=bun-windows-x64",
-          "--outfile=dist/brim.exe",
-        ],
-        output: "dist/brim.exe",
-        destination: paths.brimBinary,
-      },
     ];
   }
   return [
@@ -103,17 +88,6 @@ export function buildSteps(
       ],
       output: "dist/toolkit",
       destination: paths.binary,
-    },
-    {
-      argv: [
-        "bun",
-        "build",
-        "./src/brim.ts",
-        "--compile",
-        "--outfile=dist/brim",
-      ],
-      output: "dist/brim",
-      destination: paths.brimBinary,
     },
   ];
 }

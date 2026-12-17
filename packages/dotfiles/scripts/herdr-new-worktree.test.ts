@@ -39,7 +39,7 @@ const base: Request = {
   root: "/home/.herdr/worktrees/repo",
   agentArgs: [],
   safe: false,
-  launcher: "brim",
+  launcher: "wrapper",
   argv: null,
   tab: null,
   sendMessage: true,
@@ -260,7 +260,7 @@ test("slug turns slashes and spaces into dashes", () => {
 
 test("most agents get the message as a protected trailing argument", () => {
   expect(launch(base, named)).toEqual({
-    argv: ["brim", "--provider", "codex", "--", "--"],
+    argv: ["codex", "--"],
     task: "- fix the cache",
     typed: false,
   });
@@ -280,10 +280,7 @@ test("Claude also gets the title, plan modes skip bypass flags", () => {
   ).toEqual([
     "env",
     "AGENT_SAFE=1",
-    "brim",
-    "--provider",
-    "claude-code",
-    "--",
+    "claude",
     "--permission-mode",
     "plan",
     "--name",
@@ -294,12 +291,12 @@ test("Claude also gets the title, plan modes skip bypass flags", () => {
 
 test("Antigravity takes -i, Kimi is typed, a shell gets nothing", () => {
   expect(launch({ ...base, provider: "antigravity" }, named)).toEqual({
-    argv: ["brim", "--provider", "antigravity", "--", "-i", "- fix the cache"],
+    argv: ["agy", "-i", "- fix the cache"],
     task: null,
     typed: false,
   });
   expect(launch({ ...base, provider: "kimi" }, named)).toEqual({
-    argv: ["brim", "--provider", "kimi", "--"],
+    argv: ["kimi"],
     task: null,
     typed: true,
   });
@@ -312,28 +309,21 @@ test("Antigravity takes -i, Kimi is typed, a shell gets nothing", () => {
 
 test("when sendMessage is false, branch and tab are still named from description without sending a prompt", async () => {
   expect(launch({ ...base, sendMessage: false }, named)).toEqual({
-    argv: ["brim", "--provider", "codex", "--"],
+    argv: ["codex"],
     task: null,
     typed: false,
   });
   expect(
     launch({ ...base, provider: "antigravity", sendMessage: false }, named),
   ).toEqual({
-    argv: ["brim", "--provider", "antigravity", "--"],
+    argv: ["agy"],
     task: null,
     typed: false,
   });
   expect(
     launch({ ...base, provider: "claude-code", sendMessage: false }, named),
   ).toEqual({
-    argv: [
-      "brim",
-      "--provider",
-      "claude-code",
-      "--",
-      "--name",
-      "Fix the cache",
-    ],
+    argv: ["claude", "--name", "Fix the cache"],
     task: null,
     typed: false,
   });
@@ -352,7 +342,7 @@ test("when sendMessage is false, branch and tab are still named from description
     machine: "",
     focus: false,
     name: "Fix the cache",
-    argv: ["brim", "--provider", "kimi", "--"],
+    argv: ["kimi"],
   });
 });
 
@@ -382,7 +372,7 @@ test("creates a fresh branch and named space on the right machine with the defau
       machine: "mac-mini",
       focus: false,
       name: "Fix the cache",
-      argv: ["brim", "--provider", "codex", "--", "--"],
+      argv: ["codex", "--"],
       task: "- fix the cache",
     },
   ]);
@@ -411,7 +401,7 @@ test("an explicit branch with omitted sendMessage skips naming and opens an unna
       folder: "/home/.herdr/worktrees/repo/feat-keep",
       machine: "",
       focus: false,
-      argv: ["brim", "--provider", "codex", "--"],
+      argv: ["codex"],
     },
   ]);
   expect(fake.hc).toEqual([]);
@@ -450,15 +440,7 @@ test("an explicit branch with title and sendMessage skips naming, names the spac
       focus: false,
       name: "INC-7: Storage is read-only",
       tab: "INC-7 commander",
-      argv: [
-        "brim",
-        "--provider",
-        "claude-code",
-        "--",
-        "--name",
-        "INC-7: Storage is read-only",
-        "--",
-      ],
+      argv: ["claude", "--name", "INC-7: Storage is read-only", "--"],
       task: "You are the incident commander for INC-7.",
     },
   ]);
@@ -484,7 +466,7 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
       folder: "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
       machine: "",
       name: "INC-7: Storage is read-only",
-      argv: ["brim", "--provider", "claude-code", "--", "--"],
+      argv: ["claude", "--"],
       task: "You are the incident commander.",
     }),
   ).toEqual([
@@ -498,10 +480,7 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
     "--label",
     "agent.task=INC-7: Storage is read-only",
     "--",
-    "brim",
-    "--provider",
-    "claude-code",
-    "--",
+    "claude",
     "--",
     "You are the incident commander.",
   ]);
@@ -510,7 +489,7 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
     headlessSpaceArgs({
       folder: "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
       machine: "karpathy",
-      argv: ["brim", "--provider", "codex", "--"],
+      argv: ["codex"],
     }),
   ).toEqual([
     "run",
@@ -523,10 +502,7 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
     "--on",
     "karpathy",
     "--",
-    "brim",
-    "--provider",
     "codex",
-    "--",
   ]);
 
   expect(headlessSpaceArgs({ folder: "/repo", machine: "" })).toBeNull();
@@ -534,12 +510,12 @@ test("headless hc run fallback matches only missing-GUI errors and builds exact 
     headlessSpaceArgs({ folder: "/repo", machine: "", argv: [] }),
   ).toBeNull();
   expect(
-    headlessSpaceArgs({ folder: "", machine: "", argv: ["brim"] }),
+    headlessSpaceArgs({ folder: "", machine: "", argv: ["codex"] }),
   ).toBeNull();
 
   expect(
     parseHcRunAddress(
-      JSON.stringify({ address: "t91", agent: "brim", state: "live" }),
+      JSON.stringify({ address: "t91", agent: "codex", state: "live" }),
     ),
   ).toBe("t91");
   expect(parseHcRunAddress(JSON.stringify({ address: "karpathy/t4" }))).toBe(
@@ -600,10 +576,7 @@ test("Codex waits for the Plan footer before sending a remote first message exac
   expect(fake.spaces[0]?.["argv"]).toEqual([
     "env",
     "AGENT_SAFE=1",
-    "brim",
-    "--provider",
     "codex",
-    "--",
     "-m",
     "model",
   ]);
@@ -826,10 +799,7 @@ test("launch exports AGENT_EFFORT via env when agentEnv is provided", () => {
   expect(launch(parsed, named).argv).toEqual([
     "env",
     "AGENT_EFFORT=high",
-    "brim",
-    "--provider",
-    "claude-code",
-    "--",
+    "claude",
     "--effort",
     "high",
     "--name",
@@ -840,10 +810,7 @@ test("launch exports AGENT_EFFORT via env when agentEnv is provided", () => {
     "env",
     "AGENT_SAFE=1",
     "AGENT_EFFORT=high",
-    "brim",
-    "--provider",
-    "claude-code",
-    "--",
+    "claude",
     "--effort",
     "high",
     "--name",

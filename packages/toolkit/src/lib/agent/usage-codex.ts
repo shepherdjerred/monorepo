@@ -2,8 +2,7 @@ import { Buffer } from "node:buffer";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { parseRecord } from "#lib/history/query/text.ts";
-import { pricingCatalogFingerprint } from "#lib/history/usage-cost.ts";
+import { parseRecord, pricingCatalogFingerprint } from "./usage-helpers.ts";
 import {
   defaultAgentReporterPaths,
   readLocalJson,

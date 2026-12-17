@@ -18,7 +18,6 @@ const OPAQUE_1P_ID_RE = /^[a-z0-9]{26}$/u;
 
 const CREDENTIAL_REGISTRY_FILES = [
   "packages/toolkit/src/lib/credential-registry.ts",
-  "packages/toolkit/src/lib/brim/sync/credential-specs.ts",
   "packages/toolkit/src/lib/s3/credential-specs.ts",
   "packages/mc-harness/src/protocol/live.ts",
 ] as const;

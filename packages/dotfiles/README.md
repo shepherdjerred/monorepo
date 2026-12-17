@@ -35,9 +35,8 @@ logins.
 `~/.local/share/agent-bin` holds one POSIX `sh` wrapper per coding-agent CLI:
 `claude`, `codex`, `agy`, `cursor-agent` and its `agent` alias, `grok`, `kimi`,
 and `muse`. fish, zsh (`.zshenv` and `.zlogin`), and bash (`.bash_env`) move
-the directory to the front of `PATH`, so typed commands, scripts, Herdr panes
-and Brim all run the same wrapper. Brim finds wrappers by that fixed path
-rather than `PATH`.
+the directory to the front of `PATH`, so typed commands, scripts, and Herdr
+panes all run the same wrapper.
 
 Each wrapper execs `agent-exec`, which:
 
@@ -113,13 +112,12 @@ After updating toolkit and dotfiles there, start a new managed agent session
 to pick up the launch binding and status-line settings. In Codex, use `/hooks`
 to trust the managed identity hook. Model and effort can be marked **At launch**
 until the client reports them. If the active session or quota account is
-ambiguous, Usage leaves that data unavailable. The bottom bar still shows
-the accounts Brim monitors.
+ambiguous, Usage leaves that data unavailable.
 
 ## New worktree dialog
 
 The Herdr `my-worktree` mod's New dialog takes the agent's first message
-instead of a branch name. Pick the agent (Brim's ranking) and, for agents that
+instead of a branch name. Pick an installed agent and, for agents that
 take them, a mode, model and effort: click a chip, or step it with ⌥M, ⌥O and
 ⌥E. Model lists come from each CLI's own catalog and are cached; choices are
 remembered per agent. Plan modes run with `AGENT_SAFE=1`, so the wrapper adds
@@ -202,8 +200,7 @@ exits non-zero when the latest failed:
 /usr/bin/log show --last 1d --style compact --predicate 'eventMessage CONTAINS "herdr-worktree"'
 ```
 
-On Windows, the dialog lists Herdr’s installed agents in shared Brim quota
-order when readings are available. The worker starts the agent through its
+On Windows, the dialog lists Herdr’s installed agents. The worker starts the agent through its
 PowerShell profile wrapper and uses `agent-safe` for plan modes. The dialog starts `bun
 ~/bin/herdr-new-worktree.ts --request-env` with `Start-Process`, passing the
 request in `HERDR_WORKTREE_REQUEST`. A failure there posts a Windows toast and
@@ -226,7 +223,7 @@ and `sounds.blocked`, relative to the app's config directory.
 ## Session takeover
 
 The Herdr `my-takeover` dialog hands a stalled or quota-exhausted coding-agent
-session to another Brim-ranked provider in the same space, or migrates the
+session to another installed provider in the same space, or migrates the
 session to another Herdr machine. Open it from the global keybind (`cmd-shift-o`
 on macOS, `ctrl-alt-o` on Windows), the takeover button on an agent row in
 `my-agents` (always shown when a provider is at its limit, and on hover
@@ -242,12 +239,9 @@ checkout to block dirty or unpushed work, and offers the same ⌥M / ⌥O / ⌥E
 mode, model, and effort controls as `my-worktree` plus an optional handoff note.
 Enter closes the dialog immediately and starts `~/bin/herdr-takeover` detached:
 
-1. It runs `brim takeover --prepare --json --terminal <addr>` (locally or on the
-   source machine via `hc exec --on <machine>`) to extract the structured
-   transcript and write a handoff bundle before changing any Herdr UI state. On
-   Windows spaces (`profile` launcher), it falls back to `hc read --lines 200`
-   and writes a local handoff markdown file. If preparation fails, the source
-   tab or pane stays untouched.
+1. It reads recent terminal output via `hc read --lines 200` and writes a
+   handoff bundle before changing any Herdr UI state. If preparation fails,
+   the source tab or pane stays untouched.
 2. On the same machine, a single-pane tab opens the replacement tab (`tab.new`),
    moves it into the original tab's index (`tab.move`), and only then closes the
    old tab (`tab.close`), so a single-tab space never closes; a split tab splits

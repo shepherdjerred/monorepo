@@ -1,4 +1,3 @@
-import { BRIM_SYNC_CREDENTIALS } from "#lib/brim/sync/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
 import { LIVE_TOKEN_OP_REF } from "@shepherdjerred/mc-harness/protocol/live.ts";
 
@@ -304,7 +303,6 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${CLOUDFLARE_R2_ARCHIVES_ITEM}/CLOUDFLARE_R2_SECRET_ACCESS_KEY`,
     },
   },
-  ...BRIM_SYNC_CREDENTIALS,
   AGENTS_DEVICE_TOKEN: {
     description: "Central Agent Registry device credential",
     source: {
@@ -313,15 +311,9 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     },
   },
   BRIM_DEVICE_TOKEN: {
-    description: "Brim quota reader and live Herdr priority credential",
+    description:
+      "Legacy fallback device credential for the Central Agent Registry",
     source: { kind: "keychain", service: "monorepo-brim-device-token" },
-  },
-  BRIM_MACBOOK_PUBLISH_TOKEN: {
-    description: "MacBook Brim quota and billing publisher credential",
-    source: {
-      kind: "keychain",
-      service: "monorepo-brim-macbook-publish-token",
-    },
   },
   ...AGENT_SHARE_CREDENTIALS,
   WOODPECKER_TOKEN: {

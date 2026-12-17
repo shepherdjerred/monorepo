@@ -10,10 +10,10 @@
 #   while sharing the normal ~/.config/gh GitHub login, export AGENT_CLI,
 #   AI_AGENT, and a fresh lowercase UUID in AGENT_LAUNCH_ID, keep Astro 7
 #   dev/preview servers in the foreground, and never wait on an editor or pager.
-# - When Brim request capture is on for the agent, it runs through the local
-#   capture proxy (`brim capture env`).
+# - When LLM gateway proxy is enabled, the agent runs through the homelab
+#   forward proxy (`toolkit llm proxy env`).
 #
-# This directory is first on PATH in every shell, so Herdr, Brim and scripts get
+# This directory is first on PATH in every shell, so Herdr and scripts get
 # the same behavior as typing the command. The real binary is the next one on
 # PATH after this directory.
 set -eu
@@ -220,27 +220,12 @@ if [ "$name" = codex ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
 fi
 
 # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
-# exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set. When active, it
-# takes precedence over legacy Brim request capture below.
-llm_proxy_active=0
+# exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set.
 if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
   llm_proxy_env=$(toolkit llm proxy env "$name" --format sh) || exit $?
   if [ -n "$llm_proxy_env" ]; then
     eval "$llm_proxy_env"
-    llm_proxy_active=1
   fi
-fi
-
-# Brim request capture: when brim.capture.enabled is on and brim.capture.clis
-# lists this CLI, route it through the local capture proxy. `brim capture env`
-# prints nothing when capture is off and fails when it is on but the proxy is
-# down, so an agent never silently runs uncaptured. AGENT_SAFE=1 runs are
-# captured too. The directory exists only once a brim that knows `capture` has
-# run `brim capture install`; an older brim would treat the words as picker
-# arguments.
-if [ "$llm_proxy_active" = 0 ] && [ -d "$HOME/.toolkit/brim-capture" ] && command -v brim >/dev/null 2>&1; then
-  capture_env=$(brim capture env "$name") || exit $?
-  eval "$capture_env"
 fi
 
 # Herdr resume: inside a Herdr terminal, keep hc's OSC 7577 resume record for

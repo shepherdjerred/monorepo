@@ -8,9 +8,6 @@ import type {
   ActorInput,
   TakeCommandResult,
 } from "@shepherdjerred/incidents/contract";
-import { defaultSnapshotsPath, type UsageSnapshot } from "#lib/brim/cache.ts";
-import { PROVIDER_COMMANDS } from "#lib/brim/launch.ts";
-import { rankSnapshots } from "#lib/brim/rank.ts";
 import { incidentRefusal, type IncidentsApi } from "./client.ts";
 import type { DispatchHandles } from "./dispatch-handles.ts";
 import { commanderLaunchArgs, launchSpecLabel } from "./launch-spec.ts";
@@ -22,101 +19,20 @@ import {
   type WorktreeCollisionCheck,
 } from "./spawn.ts";
 
-/** Deterministic fallback when `provider` is `"auto"` and Brim has no usable quota data. */
+/** Deterministic fallback when `provider` is `"auto"`. */
 export const AUTO_PROVIDER_FALLBACK = "antigravity";
 
-/**
- * Providers preferred for commanders when they still have quota: Gemini
- * (antigravity), Claude, and Codex carry the flagship incident models.
- */
-export const PREFERRED_PROVIDERS: readonly string[] = [
-  "antigravity",
-  "claude-code",
-  "codex",
-];
-/** A preferred provider qualifies with at least this much budget remaining. */
-export const PREFERRED_MIN_REMAINING_PERCENT = 20;
-/** Any other provider needs at least this much remaining to be picked. */
-export const OTHER_MIN_REMAINING_PERCENT = 50;
-
 export type AutoProviderDeps = {
-  readonly loadSnapshots?: () => Promise<readonly UsageSnapshot[]>;
-  readonly nowMs?: () => number;
-  readonly minFiveHourRemaining?: number;
   readonly fallback?: string;
 };
 
-/** Budget remaining for a ranked entry, from its budget or fallback window. */
-function remainingPercent(entry: {
-  readonly budgetUsed: number | null;
-  readonly fallbackWindow: readonly [string, number] | null;
-  readonly fiveHourUsed: number | null;
-}): number | null {
-  const used = entry.budgetUsed ?? entry.fallbackWindow?.[1] ?? null;
-  if (used === null) return null;
-  return 100 - Math.max(used, entry.fiveHourUsed ?? 0);
-}
-
 /**
- * Pick the Brim provider for `"auto"` incident dispatch. Preferred
- * providers (Gemini, Claude, Codex) qualify with at least
- * `PREFERRED_MIN_REMAINING_PERCENT` of their budget left; any other
- * provider needs `OTHER_MIN_REMAINING_PERCENT`. Within a class the most
- * remaining budget wins. When nothing qualifies, degrade to the
- * most-remaining available provider, then deterministically to the
- * fallback when Brim quota data is missing or unusable.
+ * Pick the provider for `"auto"` incident dispatch.
  */
-export async function resolveAutoProvider(
+export function resolveAutoProvider(
   deps: AutoProviderDeps = {},
 ): Promise<string> {
-  const fallback = deps.fallback ?? AUTO_PROVIDER_FALLBACK;
-  let snapshots: readonly UsageSnapshot[];
-  try {
-    const load =
-      deps.loadSnapshots ??
-      (async () => {
-        const { loadBrimRankingSnapshots } =
-          await import("#lib/brim/shared.ts");
-        return loadBrimRankingSnapshots(defaultSnapshotsPath(), false);
-      });
-    snapshots = await load();
-  } catch {
-    return fallback;
-  }
-  const ranked = rankSnapshots(snapshots, {
-    ...(deps.minFiveHourRemaining === undefined
-      ? {}
-      : { minFiveHourRemaining: deps.minFiveHourRemaining }),
-    ...(deps.nowMs === undefined ? {} : { nowMs: deps.nowMs() }),
-  });
-  const candidates = [...ranked.ranked, ...ranked.other]
-    .filter(
-      (entry) =>
-        entry.available &&
-        entry.provider in PROVIDER_COMMANDS &&
-        (entry.budgetUsed === null || entry.budgetUsed < 100),
-    )
-    .flatMap((entry) => {
-      const remaining = remainingPercent(entry);
-      return remaining === null ? [] : [{ entry, remaining }];
-    })
-    .toSorted(
-      (a, b) =>
-        b.remaining - a.remaining ||
-        PREFERRED_PROVIDERS.indexOf(a.entry.provider) -
-          PREFERRED_PROVIDERS.indexOf(b.entry.provider),
-    );
-  const preferred = candidates.find(
-    (candidate) =>
-      PREFERRED_PROVIDERS.includes(candidate.entry.provider) &&
-      candidate.remaining >= PREFERRED_MIN_REMAINING_PERCENT,
-  );
-  if (preferred !== undefined) return preferred.entry.provider;
-  const other = candidates.find(
-    (candidate) => candidate.remaining >= OTHER_MIN_REMAINING_PERCENT,
-  );
-  if (other !== undefined) return other.entry.provider;
-  return candidates[0]?.entry.provider ?? fallback;
+  return Promise.resolve(deps.fallback ?? AUTO_PROVIDER_FALLBACK);
 }
 
 export type DispatchDeps = {
@@ -135,7 +51,7 @@ export type DispatchDeps = {
   /** Progress for stderr. Never receives the dispatch token. */
   readonly log: (line: string) => void;
   readonly now: () => number;
-  /** Optional resolver for `"auto"` provider selection (defaults to Brim ranking). */
+  /** Optional resolver for `"auto"` provider selection. */
   readonly resolveAutoProvider?: (() => Promise<string>) | undefined;
   /** Optional collision checker for incident worktree paths and branch refs. */
   readonly worktreeCheck?: WorktreeCollisionCheck | undefined;
@@ -171,13 +87,12 @@ async function resolveLeaseProvider(
   if (requested !== "auto") return requested;
   try {
     const resolved = await (
-      deps.resolveAutoProvider ??
-      (() => resolveAutoProvider({ nowMs: deps.now }))
+      deps.resolveAutoProvider ?? (() => resolveAutoProvider())
     )();
     return resolved.trim() === "" ? AUTO_PROVIDER_FALLBACK : resolved;
   } catch (error) {
     deps.log(
-      `Could not rank Brim providers for auto dispatch (${message(error)}); falling back to ${AUTO_PROVIDER_FALLBACK}.`,
+      `Could not resolve provider for auto dispatch (${message(error)}); falling back to ${AUTO_PROVIDER_FALLBACK}.`,
     );
     return AUTO_PROVIDER_FALLBACK;
   }

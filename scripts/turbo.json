@@ -63,7 +63,6 @@
         "$TURBO_ROOT$/packages/tasks-for-obsidian/ios/ci_scripts/**",
         "$TURBO_ROOT$/packages/dotfiles/dot_local/bin/executable_cf",
         "$TURBO_ROOT$/packages/fonts/patch-berkeley-mono.py",
-        "$TURBO_ROOT$/packages/toolkit/src/lib/brim/capture/engine.ts",
         "$TURBO_ROOT$/packages/the-storm/plugin/gradle/libs.versions.toml",
         // renovate-mirrored-pins.test.ts extracts the Minecraft plugin, itzg mirror
         // and ffsubsync pins from these files.
@@ -109,7 +108,6 @@
         "$TURBO_ROOT$/packages/tasks-for-obsidian/ios/ci_scripts/**",
         "$TURBO_ROOT$/packages/dotfiles/dot_local/bin/executable_cf",
         "$TURBO_ROOT$/packages/fonts/patch-berkeley-mono.py",
-        "$TURBO_ROOT$/packages/toolkit/src/lib/brim/capture/engine.ts",
         "$TURBO_ROOT$/packages/the-storm/plugin/gradle/libs.versions.toml",
         "$TURBO_ROOT$/packages/the-storm/server/plugins.json",
         "$TURBO_ROOT$/packages/the-storm/tests/e2e/harness/pins.ts",

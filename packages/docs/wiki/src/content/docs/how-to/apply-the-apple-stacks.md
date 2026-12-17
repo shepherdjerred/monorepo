@@ -17,7 +17,7 @@ for the design rationale and boundaries.
 
 ## Managed packages
 
-All six Apple-shipping monorepo packages are declared in
+All five Apple-shipping monorepo packages are declared in
 [`packages/homelab/src/apple-apps.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps.json)
 and enforced in CI by
 [`apple-manifest-sync.test.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/apple-manifest-sync.test.ts):
@@ -26,7 +26,6 @@ and enforced in CI by
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `packages/tasks-for-obsidian`             | `TasksForObsidian`, `TasksWidget`, `FacetShareExtension`, `FacetWatch`, `FacetWatchWidgets` | `ios/project.yml`, `*.entitlements`  |
 | `packages/tasknotes-macos`                | `TaskNotes`                                                                                 | `project.yml`, `*.entitlements`      |
-| `packages/macos-ai-subscription-tracker`  | `QuotaBar`                                                                                  | `project.yml`, `*.entitlements`      |
 | `packages/hkctl`                          | `hkctl`                                                                                     | `project.yml`                        |
 | `packages/macos-machine-vitals`           | `MachineVitals`                                                                             | `Resources/Info.plist`               |
 | `packages/scout-for-lol/packages/desktop` | `ScoutDesktopStable`, `ScoutDesktopBeta`                                                    | `packaging/stable.json`, `beta.json` |

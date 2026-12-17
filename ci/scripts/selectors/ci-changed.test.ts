@@ -173,22 +173,16 @@ test("all expected deployment lanes are modeled", () => {
 
 test("native lanes separate product changes and share infrastructure changes", () => {
   const hkctlPaths = selectorPathsForLane("hkctl-native");
-  const quotaPaths = selectorPathsForLane("quotabar-macos");
   const vitalsPaths = selectorPathsForLane("machine-vitals-native");
   const taskNotesPaths = selectorPathsForLane("tasknotes-native");
   expect(hkctlPaths).toContain("packages/hkctl");
   expect(hkctlPaths).not.toContain("packages/tasknotes-macos");
-  expect(quotaPaths).toContain("packages/macos-ai-subscription-tracker");
-  expect(quotaPaths).not.toContain("packages/tasknotes-macos");
   expect(vitalsPaths).toContain("packages/macos-machine-vitals");
   expect(vitalsPaths).not.toContain("packages/tasknotes-macos");
   expect(taskNotesPaths).toContain("packages/facet-protocol");
   expect(taskNotesPaths).toContain("packages/tasknotes-macos");
   expect(taskNotesPaths).toContain("packages/tasknotes-server");
   expect(taskNotesPaths).not.toContain("packages/tasknotes-core");
-  expect(taskNotesPaths).not.toContain(
-    "packages/macos-ai-subscription-tracker",
-  );
   for (const sharedPath of [
     "packages/woodpecker-config-extension/src",
     "ci/scripts/macos/macos-native-preflight.ts",
@@ -197,7 +191,6 @@ test("native lanes separate product changes and share infrastructure changes", (
     "packages/homelab/mac-ci",
   ]) {
     expect(hkctlPaths).toContain(sharedPath);
-    expect(quotaPaths).toContain(sharedPath);
     expect(vitalsPaths).toContain(sharedPath);
     expect(taskNotesPaths).toContain(sharedPath);
   }

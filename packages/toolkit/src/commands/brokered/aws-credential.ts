@@ -21,13 +21,6 @@ export const AWS_CREDENTIAL_PROFILES: ReadonlyMap<
     },
   ],
   [
-    "brim-sync",
-    {
-      accessKeyId: "BRIM_SYNC_S3_ACCESS_KEY_ID",
-      secretAccessKey: "BRIM_SYNC_S3_SECRET_ACCESS_KEY",
-    },
-  ],
-  [
     "agent-share",
     {
       accessKeyId: "AGENT_SHARE_S3_ACCESS_KEY_ID",

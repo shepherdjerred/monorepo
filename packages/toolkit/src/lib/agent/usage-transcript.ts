@@ -1,7 +1,9 @@
 import path from "node:path";
 import { z } from "zod";
-import type { UsageEventEntry } from "#lib/history/types.ts";
-import { pricingCatalogFingerprint } from "#lib/history/usage-cost.ts";
+import {
+  pricingCatalogFingerprint,
+  type UsageEventEntry,
+} from "./usage-helpers.ts";
 import { defaultAgentReporterPaths, writePrivateJson } from "./state.ts";
 import {
   AgentUsageSchema,

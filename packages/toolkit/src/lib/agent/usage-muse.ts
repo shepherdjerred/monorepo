@@ -1,15 +1,32 @@
 import path from "node:path";
+import { MODELS } from "@shepherdjerred/llm-models";
 import { z } from "zod";
-import { defaultHistoryPaths } from "#lib/history/paths.ts";
-import { readMuseTranscript } from "#lib/history/sources/muse-transcript.ts";
-import { readImmutableDatabase, rows } from "#lib/history/sources-shared.ts";
 import {
   collectDescendantPids,
   snapshotOsProcesses,
 } from "#lib/tend/process-probe.ts";
 import type { OsProcessEntry } from "#lib/tend/types.ts";
+import {
+  catalogCost,
+  epochTimestamp,
+  jsonLines,
+  museRoot,
+  optionalUsageNumber,
+  parseRecord,
+  readImmutableDatabase,
+  requiredUsageNumber,
+  rows,
+  stringValue,
+  usageEventEntry,
+  type UsageCounts,
+  type UsageEventEntry,
+  type UsageFieldLocation,
+} from "./usage-helpers.ts";
 import { readLiveTranscriptUsage, transcriptCost } from "./usage-transcript.ts";
 import type { AgentUsage, AgentUsageInput } from "./usage-types.ts";
+
+const SOURCE = "Muse";
+const MICROSECONDS_PER_MS = 1000;
 
 const MuseSessionSchema = z.object({
   session_id: z.string().min(1),
@@ -19,6 +36,126 @@ const MuseSessionSchema = z.object({
 type MuseSession = z.infer<typeof MuseSessionSchema>;
 
 let processSnapshot: ReturnType<typeof snapshotOsProcesses> | undefined;
+
+function isRetentionLine(record: Record<string, unknown>): boolean {
+  return (
+    record["retained_frame"] !== undefined ||
+    record["retained_marker"] !== undefined
+  );
+}
+
+function museUsageCounts(
+  usage: Record<string, unknown>,
+  location: UsageFieldLocation,
+): UsageCounts {
+  const inputTokens = requiredUsageNumber(
+    SOURCE,
+    usage,
+    "input_tokens",
+    location,
+  );
+  const cacheRead =
+    usage["cache_read_tokens"] === undefined
+      ? optionalUsageNumber(SOURCE, usage, "cached_tokens", location)
+      : optionalUsageNumber(SOURCE, usage, "cache_read_tokens", location);
+  const cacheWrite = optionalUsageNumber(
+    SOURCE,
+    usage,
+    "cache_write_tokens",
+    location,
+  );
+  if (cacheRead > inputTokens) {
+    throw new Error(
+      `Muse usage reports more cache-read than input tokens on line ${String(location.lineNumber)} in ${location.filePath}`,
+    );
+  }
+  if (cacheWrite > 0) {
+    throw new Error(
+      `Muse usage reports cache-write tokens, whose billing convention is unverified, on line ${String(location.lineNumber)} in ${location.filePath}`,
+    );
+  }
+  return {
+    inputTokens,
+    outputTokens: requiredUsageNumber(SOURCE, usage, "output_tokens", location),
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+    cachedInputTokens: cacheRead,
+    reasoningTokens: optionalUsageNumber(
+      SOURCE,
+      usage,
+      "reasoning_tokens",
+      location,
+    ),
+  };
+}
+
+function isZeroUsage(counts: UsageCounts): boolean {
+  return (
+    counts.inputTokens === 0 &&
+    counts.outputTokens === 0 &&
+    counts.cachedInputTokens === 0 &&
+    counts.reasoningTokens === 0
+  );
+}
+
+function museUsageEvent(
+  event: Record<string, unknown>,
+  occurredAt: string,
+  location: UsageFieldLocation,
+): UsageEventEntry | null {
+  const usage = parseRecord(event["usage"]);
+  if (usage === null) {
+    throw new Error(
+      `Malformed Muse model_completed record on line ${String(location.lineNumber)} in ${location.filePath}`,
+    );
+  }
+  const counts = museUsageCounts(usage, location);
+  const model = stringValue(event["model"]);
+  if (model === null) {
+    if (isZeroUsage(counts)) return null;
+    throw new Error(
+      `Malformed Muse model_completed record on line ${String(location.lineNumber)} in ${location.filePath}`,
+    );
+  }
+  return usageEventEntry(
+    occurredAt,
+    model,
+    counts,
+    catalogCost([model], counts, MODELS, occurredAt),
+  );
+}
+
+async function readMuseUsageEvents(
+  filePath: string,
+): Promise<readonly UsageEventEntry[]> {
+  const usageEvents: UsageEventEntry[] = [];
+  for await (const { record, location } of jsonLines(SOURCE, filePath)) {
+    if (record === null || isRetentionLine(record)) continue;
+    const payloadType = stringValue(record["payload_type"]);
+    const payload = parseRecord(record["payload"]);
+    if (payloadType !== "runtime.session" || payload === null) continue;
+    const event = parseRecord(payload["event"]);
+    if (
+      event === null ||
+      stringValue(payload["kind"]) !== "run" ||
+      stringValue(event["kind"]) !== "model_completed"
+    ) {
+      continue;
+    }
+    const createdAt = epochTimestamp(
+      record["recorded_at"],
+      MICROSECONDS_PER_MS,
+      {
+        source: SOURCE,
+        label: "event",
+        location,
+      },
+    );
+    const usageEvent = museUsageEvent(event, createdAt, location);
+    if (usageEvent !== null) usageEvents.push(usageEvent);
+  }
+  return usageEvents;
+}
 
 async function findMuseSessions(
   root: string,
@@ -100,7 +237,7 @@ export async function readMuseUsage(
   input: AgentUsageInput,
   processes?: ReadonlyMap<number, OsProcessEntry>,
 ): Promise<Partial<AgentUsage>> {
-  const root = defaultHistoryPaths(input.home).museRoot;
+  const root = museRoot(input.home);
   const sessions = await findMuseSessions(root, input);
   if (sessions.length === 0) return {};
   const terminalRoots = [input.pid, input.foregroundPid].filter(
@@ -122,7 +259,7 @@ export async function readMuseUsage(
     terminalId: input.id,
     filePath: log,
     read: async () => {
-      const { usageEvents } = await readMuseTranscript(log, null);
+      const usageEvents = await readMuseUsageEvents(log);
       const model = usageEvents.at(-1)?.model;
       return {
         ...(model === undefined ? {} : { model, modelSource: "live" }),

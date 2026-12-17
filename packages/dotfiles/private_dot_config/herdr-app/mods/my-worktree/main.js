@@ -562,87 +562,30 @@ export default class Worktree extends View {
     });
   }
 
-  // The agents to pick from: Brim's ranking, or on Windows the installed ones.
+  // The agents to pick from: installed coding agents on the target machine.
   async loadAgents(cx) {
     try {
-      if (this.windowsTarget) {
-        const seen = new Set();
-        const installed = [];
-        const quotaResult = await exec("brim", ["--json"], {
-          on: this.on,
-        }).catch(() => null);
-        const quotas =
-          quotaResult?.code === 0 ? JSON.parse(quotaResult.stdout) : null;
-        for (const a of await knownAgents({ on: this.on ?? null })) {
-          const provider = PROVIDER[a.key];
-          if (!a.installed || !provider || seen.has(provider)) continue;
-          seen.add(provider);
-          installed.push({
-            provider,
-            displayName: a.name,
-            accountLabel: null,
-            planName: null,
-            unranked: true,
-          });
-        }
-        const available = new Map(
-          installed.map((entry) => [entry.provider, entry]),
-        );
-        const ranked =
-          quotas?.ranked?.filter((entry) => available.has(entry.provider)) ??
-          [];
-        const other =
-          quotas?.other?.filter((entry) => available.has(entry.provider)) ?? [];
-        const brimUnavailable =
-          quotas?.unavailable?.filter((entry) =>
-            available.has(entry.provider),
-          ) ?? [];
-        const hasBrim =
-          ranked.length + other.length + brimUnavailable.length > 0;
-        if (hasBrim) {
-          const used = new Set(
-            [...ranked, ...other, ...brimUnavailable].map(
-              (entry) => entry.provider,
-            ),
-          );
-          const rest = installed
-            .filter((entry) => !used.has(entry.provider))
-            .map((entry) => ({
-              ...entry,
-              available: false,
-              reason: "no Brim data",
-            }));
-          const unavailable = [...brimUnavailable, ...rest];
-          this.agents = {
-            choices: [...ranked, ...other, ...unavailable, SHELL],
-            ranked: ranked.length,
-            other: other.length,
-            unavailable: unavailable.length,
-            unranked: false,
-          };
-        } else {
-          this.agents = {
-            choices: [...installed, SHELL],
-            ranked: 0,
-            other: 0,
-            unavailable: 0,
-            unranked: true,
-          };
-        }
-      } else {
-        const r = await exec("brim", ["--json"], {
-          on: this.on,
+      const seen = new Set();
+      const installed = [];
+      for (const a of await knownAgents({ on: this.on ?? null })) {
+        const provider = PROVIDER[a.key];
+        if (!a.installed || !provider || seen.has(provider)) continue;
+        seen.add(provider);
+        installed.push({
+          provider,
+          displayName: a.name,
+          accountLabel: null,
+          planName: null,
+          unranked: true,
         });
-        if (r.code !== 0)
-          throw new Error(r.stderr.trim() || `brim --json exited ${r.code}.`);
-        const b = JSON.parse(r.stdout);
-        this.agents = {
-          choices: [...b.ranked, ...b.other, ...b.unavailable, SHELL],
-          ranked: b.ranked.length,
-          other: b.other.length,
-          unavailable: b.unavailable.length,
-        };
       }
+      this.agents = {
+        choices: [...installed, SHELL],
+        ranked: 0,
+        other: 0,
+        unavailable: 0,
+        unranked: true,
+      };
       const retryReq = props()?.retry?.request;
       if (retryReq && this.agents?.choices?.length) {
         const idx = this.agents.choices.findIndex(
@@ -919,8 +862,7 @@ export default class Worktree extends View {
       return sendMessage
         ? "Type a first message."
         : "Describe the worktree to name its branch and space.";
-    if (this.picking && !this.agents)
-      return "Still asking Brim for the agents.";
+    if (this.picking && !this.agents) return "Still finding installed agents.";
     const provider = this.provider();
     let args = [];
     let safe = false;
@@ -960,7 +902,7 @@ export default class Worktree extends View {
       ...(provider ? { choice: this.choiceFor(provider) } : {}),
       safe,
       ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
-      launcher: this.windowsTarget ? "profile" : "brim",
+      launcher: this.windowsTarget ? "profile" : "wrapper",
       // A caller's own program and tab, when it gave them instead of a pick.
       argv: this.picking ? null : (props().argv ?? null),
       tab: props().tab ?? null,
@@ -1383,10 +1325,7 @@ export default class Worktree extends View {
   // The agent list under the branch name: brim's sections, the pick highlighted.
   renderAgents(t) {
     const a = this.agents;
-    if (!a)
-      return div()
-        .text_color(t.dim)
-        .child(this.windowsTarget ? "Finding agents…" : "Asking Brim…");
+    if (!a) return div().text_color(t.dim).child("Finding agents…");
     const heading = (text) =>
       div()
         .flex_none()
@@ -1509,7 +1448,7 @@ export default class Worktree extends View {
           .py(4)
           .text_size(11.5)
           .text_color(t.blocked)
-          .child(`${a.unranked ? "Agents" : "Brim"}: ${a.error}`),
+          .child(`Agents: ${a.error}`),
       );
     return div()
       .relative()

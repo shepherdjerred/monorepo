@@ -433,7 +433,7 @@ remain unchanged.
 
 Linux `verify` remains the first hard correctness gate, but it cannot exercise
 Xcode, code signing, or macOS UI automation. The native Woodpecker lanes for
-QuotaBar, hkctl, and TaskNotes are currently paused while the Mac agent's GUI
+hkctl, Machine Vitals, and TaskNotes are currently paused while the Mac agent's GUI
 audit session is repaired.
 
 When resumed, those phases select the Mac Mini by its `platform=darwin/arm64` agent label and

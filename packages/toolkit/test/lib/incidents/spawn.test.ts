@@ -48,7 +48,7 @@ const REQUEST: SpawnRequest = {
   root: "/home/a/.herdr/worktrees/repo",
   agentArgs: [],
   safe: false,
-  launcher: "brim",
+  launcher: "wrapper",
   argv: null,
   tab: "INC-7 commander",
   sendMessage: true,
