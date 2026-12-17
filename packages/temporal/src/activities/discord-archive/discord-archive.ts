@@ -45,11 +45,9 @@ import {
 import { readOrCaptureDiscordPage } from "./discord-archive-capture-page.ts";
 import {
   jsonBytes,
-  readCorpusJson,
   readOverlapTraversal,
   readSeedChannelObservations,
   readTraversal,
-  validateSeedForApprovedInventory,
   writeChannelProjection,
 } from "./discord-archive-io.ts";
 import { assertDiscordPageOrder } from "./discord-archive-page-order.ts";
@@ -57,11 +55,13 @@ import {
   finalizeDiscordArchiveSnapshot,
   loadDiscordArchiveDailyBaseline,
 } from "./discord-archive-snapshot.ts";
-import { createArchiveStore } from "./discord-archive-store.ts";
+import { captureDiscordArchiveStructure } from "./discord-archive-structure.ts";
 import {
-  putImmutableObject,
-  readRequiredObject,
-} from "./discord-archive-storage.ts";
+  loadApprovedDiscordInventory,
+  validateApprovedDiscordSeed,
+} from "./discord-archive-approval.ts";
+import { createArchiveStore } from "./discord-archive-store.ts";
+import { putImmutableObject } from "./discord-archive-storage.ts";
 import {
   persistProjectionState,
   projectionStateFields,
@@ -106,78 +106,6 @@ async function inventoryDiscordGuild(input: {
     inventory,
     inventoryKey,
     inventoryObject,
-  });
-}
-
-async function loadApprovedDiscordInventory(input: {
-  guild: GuildKey;
-  inventoryKey: string;
-  expectedSha256: string;
-}): Promise<InventoryResult> {
-  const profile = resolveGuildProfile(input.guild);
-  const store = createArchiveStore(profile);
-  const inventory = await readCorpusJson(
-    store,
-    input.inventoryKey,
-    GuildInventorySchema,
-  );
-  if (
-    inventory.guildId !== profile.guildId ||
-    inventory.guildSlug !== profile.key
-  ) {
-    throw new Error(
-      `approved inventory ${input.inventoryKey} belongs to ${inventory.guildSlug}/${inventory.guildId}, not profile ${profile.key}`,
-    );
-  }
-  const calculatedChecksum = sha256(
-    JSON.stringify({
-      schemaVersion: inventory.schemaVersion,
-      guildId: inventory.guildId,
-      guildSlug: inventory.guildSlug,
-      guildName: inventory.guildName,
-      discoveredAt: inventory.discoveredAt,
-      denylistedChannelIds: inventory.denylistedChannelIds,
-      entries: inventory.entries,
-    }),
-  );
-  if (
-    inventory.sha256 !== input.expectedSha256 ||
-    calculatedChecksum !== input.expectedSha256
-  ) {
-    throw new Error(
-      `inventory approval checksum does not match ${input.inventoryKey}`,
-    );
-  }
-  const bytes = await readRequiredObject({
-    store,
-    key: input.inventoryKey,
-  });
-  const inventoryObject = await putImmutableObject({
-    store,
-    key: input.inventoryKey,
-    body: bytes,
-    contentType: "application/json",
-    writtenAt: inventory.discoveredAt,
-  });
-  return InventoryResultSchema.parse({
-    inventory,
-    inventoryKey: input.inventoryKey,
-    inventoryObject,
-  });
-}
-
-async function validateApprovedDiscordSeed(input: {
-  guild: GuildKey;
-  seedPrefix: string;
-  approvedChannelIds: string[];
-}): Promise<void> {
-  const profile = resolveGuildProfile(input.guild);
-  await validateSeedForApprovedInventory({
-    store: createArchiveStore(profile),
-    seedPrefix: input.seedPrefix,
-    guildId: profile.guildId,
-    guildSlug: profile.key,
-    approvedChannelIds: input.approvedChannelIds,
   });
 }
 
@@ -498,6 +426,7 @@ export const discordArchiveActivities = {
   inventoryDiscordGuild,
   loadApprovedDiscordInventory,
   validateApprovedDiscordSeed,
+  captureDiscordArchiveStructure,
   captureDiscordArchivePage,
   verifyDiscordArchiveChannel,
   applyDiscordArchiveOverlap,

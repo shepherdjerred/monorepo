@@ -32,6 +32,10 @@ import {
   readVerifiedObject,
 } from "./discord-archive-storage.ts";
 import { verifyDiscordArchiveSnapshotGraph } from "./discord-archive-recovery.ts";
+import {
+  restoreStructureMetrics,
+  verifyGuildStructureObjects,
+} from "./discord-archive-structure.ts";
 
 const SHARED_STORAGE_ENVIRONMENT = [
   "DISCORD_ARCHIVE_S3_ENDPOINT",
@@ -81,6 +85,13 @@ export async function restoreDiscordArchiveSnapshotMetrics(
     { guild: profile.key },
     Date.parse(snapshot.createdAt) / 1000,
   );
+  if (snapshot.structureObject !== null) {
+    await restoreStructureMetrics({
+      store,
+      guild: profile.key,
+      structureObject: snapshot.structureObject,
+    });
+  }
 }
 
 export async function finalizeDiscordArchiveSnapshot(
@@ -88,8 +99,14 @@ export async function finalizeDiscordArchiveSnapshot(
 ) {
   const input = FinalizeSnapshotInputSchema.parse(rawInput);
   const profile = resolveGuildProfile(input.guild);
-  const snapshot = GuildSnapshotSchema.parse({
-    schemaVersion: 1,
+  // Version 1 has no structure object, so a guild that captures none keeps
+  // writing exactly the snapshot document it always has. The stored bytes come
+  // from this document; the parsed snapshot normalizes version 1 to an
+  // explicit `structureObject: null` for readers and would not re-parse as v1.
+  const snapshotDocument = {
+    ...(input.structureObject === null
+      ? { schemaVersion: 1 }
+      : { schemaVersion: 2, structureObject: input.structureObject }),
     snapshotId: input.snapshotId,
     guildId: profile.guildId,
     createdAt: input.createdAt,
@@ -106,7 +123,13 @@ export async function finalizeDiscordArchiveSnapshot(
       0,
     ),
     complete: true,
-  });
+  };
+  const snapshot = GuildSnapshotSchema.parse(snapshotDocument);
+  if (profile.captureStructure !== (input.structureObject !== null)) {
+    throw new Error(
+      `guild ${profile.key} captureStructure=${String(profile.captureStructure)} but the snapshot ${input.structureObject === null ? "has no" : "carries a"} structure object`,
+    );
+  }
   const store = createArchiveStore(profile);
   const activityContext = Context.current();
   let progress: {
@@ -140,6 +163,14 @@ export async function finalizeDiscordArchiveSnapshot(
     ) {
       throw new Error("snapshot inventory belongs to a different guild");
     }
+    if (snapshot.structureObject !== null) {
+      await verifyGuildStructureObjects({
+        store,
+        guildId: snapshot.guildId,
+        snapshotId: snapshot.snapshotId,
+        structureObject: snapshot.structureObject,
+      });
+    }
     await verifyDiscordArchiveSnapshotGraph({
       snapshot,
       guildSlug: inventory.guildSlug,
@@ -153,7 +184,7 @@ export async function finalizeDiscordArchiveSnapshot(
     const snapshotObject = await putImmutableObject({
       store,
       key: snapshotKey,
-      body: jsonBytes(snapshot),
+      body: jsonBytes(snapshotDocument),
       contentType: "application/json",
       writtenAt: input.createdAt,
     });

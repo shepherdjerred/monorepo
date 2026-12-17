@@ -33,6 +33,8 @@ import {
   readSnapshotInventory,
   readVerifiedObject,
 } from "./discord-archive-storage.ts";
+import { verifyGuildStructureObjects } from "./discord-archive-structure.ts";
+import type { GuildStructureManifest } from "#shared/discord-archive/discord-archive-structure.ts";
 
 type RebuildContext = {
   guildSlug: string;
@@ -338,6 +340,7 @@ export async function verifyLatestDiscordArchiveSnapshot(
   channelCount: number;
   uniqueMessageCount: number;
   snapshotSha256: string;
+  structureCounts: GuildStructureManifest["counts"] | null;
 }> {
   const profile = resolveGuildProfile(guild);
   const guildId = profile.guildId;
@@ -355,11 +358,21 @@ export async function verifyLatestDiscordArchiveSnapshot(
     guildSlug: inventory.guildSlug,
     store,
   });
+  const structure =
+    snapshot.structureObject === null
+      ? null
+      : await verifyGuildStructureObjects({
+          store,
+          guildId,
+          snapshotId: snapshot.snapshotId,
+          structureObject: snapshot.structureObject,
+        });
   return {
     guildId,
     snapshotId: snapshot.snapshotId,
     channelCount: snapshot.completeChannelIds.length,
     uniqueMessageCount,
+    structureCounts: structure?.counts ?? null,
     snapshotSha256: pointer.snapshotSha256,
   };
 }

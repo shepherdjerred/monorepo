@@ -9,7 +9,7 @@ A guild's Discord archive is operator-gated on purpose. A full backfill costs
 real Discord rate-limit budget, so nothing backfills until you approve the exact
 scope. Every action names its guild with `--guild=<key>`, the key of a profile
 in [`guild-profiles.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/shared/discord-archive/guild-profiles.ts).
-Today the only profile is `glitter-boys`.
+Today the profiles are `glitter-boys` and `tsmc` (The Storm's Discord).
 
 Run every action from `packages/temporal`. Set `TEMPORAL_ADDRESS` to the
 operator-reachable TLS endpoint from private configuration; do not publish that
@@ -109,6 +109,43 @@ toward a snapshot's `uniqueMessageCount`, but the Glitter context refresh and
 audit skip them. The `discord_archive_deleted_messages_detected_total{guild}`
 counter records new detections.
 
+## Structure snapshots
+
+A profile with `captureStructure: true` also records the guild's structure in
+every snapshot, before any channel is read: the guild (with member counts),
+roles, channels, emojis, stickers and the full member list. The capture lives
+under `guilds/<guild-id>/structure/<snapshot-id>/` as `guild.json`,
+`roles.json`, `channels.json`, `emojis.json`, `stickers.json` and
+`members.ndjson` (verbatim Discord payloads, one member per line), plus a
+`manifest.json` holding the counts and SHA-256 of each object. The snapshot
+points at the manifest and finalization verifies it, so a snapshot never
+references a partial capture.
+
+Reading the member list needs the bot application's **Server Members**
+privileged intent, in addition to Message Content. A missing intent or a 401/403
+from Discord fails the run loudly instead of producing a partial snapshot; the
+inventory action reports the missing intent first. The per-guild gauges
+`discord_archive_structure_members`, `_roles` and `_channels` and the
+`discord_archive_structure_captures_total` counter track each capture.
+
+## Add The Storm (`tsmc`)
+
+The `tsmc` profile reads The Storm's guild with its existing Server Bridge bot
+(token `STORM_DISCORD_BOT_TOKEN`, mounted on the archive worker from the
+`storm-discord-bot` secret). Its schedule `discord-archive-daily-tsmc` runs at
+05:15 Pacific and registers paused. To bring it live:
+
+1. Take an inventory (`inventory --guild=tsmc`). Confirm the Discord channel
+   types are all known: the inventory fails on a channel type the archive does
+   not model, and a new type must be added explicitly after review.
+2. Read the included and excluded channels. Add any channel you do not want
+   archived to `denylistChannelIds` in the profile and re-run the inventory.
+3. Back up with the exact inventory key and checksum
+   (`backfill --guild=tsmc ...`). The backfill captures structure too.
+4. Run `discord-archive:verify --guild=tsmc`, then unpause the schedule and set
+   `firstSnapshotApproved: true`. Size `fullRefreshBudgetPerRun` from the
+   inventory if eight channels a night is too few or too many.
+
 ## 5. Verify the latest snapshot
 
 ```bash
@@ -117,7 +154,9 @@ bun run discord-archive:verify --guild=glitter-boys
 ```
 
 This reads S3 directly, so it needs the `DISCORD_ARCHIVE_S3_*` credentials and
-the profile's bucket variable (`GLITTER_CORPUS_S3_BUCKET` for Glitter).
+the profile's bucket variable (`GLITTER_CORPUS_S3_BUCKET` for Glitter). When the
+snapshot has a structure capture, it also re-checks every structure object's
+checksum and count and prints the counts.
 
 ## Note on the context refresh
 

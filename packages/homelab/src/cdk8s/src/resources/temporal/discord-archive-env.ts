@@ -27,10 +27,15 @@ function discordArchiveSharedStorageEnv(
   };
 }
 
-/** Archive worker environment: shared storage, both buckets, and the Glitter token. */
+/**
+ * Archive worker environment: shared storage, both buckets, and one bot token
+ * per archived guild (`tokenEnv` in the guild profiles): Starlight for Glitter
+ * Boys and The Storm's Server Bridge for TSMC.
+ */
 export function discordArchiveEnv(
   workerSecret: ISecret,
   starlightBotSecret: ISecret,
+  stormDiscordBotSecret: ISecret,
 ): Record<string, EnvValue> {
   return {
     ...discordArchiveSharedStorageEnv(workerSecret),
@@ -40,6 +45,10 @@ export function discordArchiveEnv(
     GLITTER_DISCORD_TOKEN: EnvValue.fromSecretValue({
       secret: starlightBotSecret,
       key: "DISCORD_TOKEN",
+    }),
+    STORM_DISCORD_BOT_TOKEN: EnvValue.fromSecretValue({
+      secret: stormDiscordBotSecret,
+      key: "DISCORD_BOT_TOKEN",
     }),
   };
 }

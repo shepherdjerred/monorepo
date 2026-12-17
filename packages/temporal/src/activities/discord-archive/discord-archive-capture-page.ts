@@ -1,9 +1,9 @@
 import { z } from "zod/v4";
 import {
-  DiscordApiMessageSchema,
   DiscordRateLimitSchema,
   IsoTimestampSchema,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import { DiscordApiMessageSchema } from "#shared/discord-archive/discord-api-schemas.ts";
 import type { CapturePageInput } from "#shared/discord-archive/discord-archive-activity-types.ts";
 import type {
   DiscordRestClient,

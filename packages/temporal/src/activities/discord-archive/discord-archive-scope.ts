@@ -1,8 +1,8 @@
 import {
   ChannelInventoryEntrySchema,
   type ChannelInventoryEntry,
-  type DiscordApiChannel,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import type { DiscordApiChannel } from "#shared/discord-archive/discord-api-schemas.ts";
 
 const VIEW_CHANNEL = 1n << 10n;
 const READ_MESSAGE_HISTORY = 1n << 16n;

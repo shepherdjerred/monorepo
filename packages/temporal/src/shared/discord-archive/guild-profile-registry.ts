@@ -26,7 +26,11 @@ export const GuildProfileSchema = z
     tokenEnv: EnvironmentNameSchema,
     bucketEnv: EnvironmentNameSchema,
     denylistChannelIds: z.array(SnowflakeSchema),
-    /** Capture roles/members/channels structure snapshots. Unused until the structure-capture change. */
+    /**
+     * Capture daily guild structure (guild, roles, channels, emojis, stickers
+     * and the full member list). Requires the bot application's Server Members
+     * privileged intent; the inventory fails loudly without it.
+     */
     captureStructure: z.boolean(),
     /** Publish daily statistics to analytics. Unused until the analytics change. */
     publishAnalytics: z.boolean(),

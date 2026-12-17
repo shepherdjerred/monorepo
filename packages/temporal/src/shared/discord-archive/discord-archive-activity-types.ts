@@ -79,6 +79,8 @@ export const FinalizeSnapshotInputSchema = z
     guild: GuildKeySchema,
     createdAt: z.iso.datetime({ offset: true }),
     inventoryObject: StoredObjectSchema,
+    /** The snapshot's structure manifest; `null` for a profile that captures none. */
+    structureObject: StoredObjectSchema.nullable(),
     expectedChannelIds: z.array(z.string().regex(/^\d+$/)),
     channelStates: z.array(ChannelStateResultSchema),
   })

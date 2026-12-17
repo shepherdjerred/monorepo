@@ -81,3 +81,31 @@ export const discordArchiveStorageIntegrityFailuresTotal = new Counter({
   labelNames: ["guild"] as const,
   registers: [register],
 });
+
+export const discordArchiveStructureMembers = new Gauge({
+  name: "discord_archive_structure_members",
+  help: "Members in the most recently captured guild structure snapshot, by guild",
+  labelNames: ["guild"] as const,
+  registers: [register],
+});
+
+export const discordArchiveStructureRoles = new Gauge({
+  name: "discord_archive_structure_roles",
+  help: "Roles in the most recently captured guild structure snapshot, by guild",
+  labelNames: ["guild"] as const,
+  registers: [register],
+});
+
+export const discordArchiveStructureChannels = new Gauge({
+  name: "discord_archive_structure_channels",
+  help: "Channels in the most recently captured guild structure snapshot, by guild",
+  labelNames: ["guild"] as const,
+  registers: [register],
+});
+
+export const discordArchiveStructureCapturesTotal = new Counter({
+  name: "discord_archive_structure_captures_total",
+  help: "Guild structure capture attempts by guild and outcome (success or failure)",
+  labelNames: ["guild", "outcome"] as const,
+  registers: [register],
+});

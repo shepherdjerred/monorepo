@@ -13,6 +13,7 @@
  */
 
 import { z } from "zod/v4";
+import stormDiscordInvites from "@shepherdjerred/the-storm/promotion/discord-invites.json" with { type: "json" };
 import {
   createGuildProfileRegistry,
   type GuildProfile,
@@ -30,6 +31,9 @@ const PROFILE_DEFINITIONS = {
     bucketEnv: "GLITTER_CORPUS_S3_BUCKET",
     // Inventory approval is the scope authority; there are no exclusions.
     denylistChannelIds: [],
+    // Starlight's Server Members intent cannot be confirmed from the repo (the
+    // bot's gateway client does not request it), so structure capture stays off
+    // until an operator enables the intent and flips this.
     captureStructure: false,
     publishAnalytics: false,
     // Before this budget existed every channel at lineage depth 6 refreshed in
@@ -42,6 +46,35 @@ const PROFILE_DEFINITIONS = {
     dailyCron: "15 4 * * *",
     // Approved and running daily since before the Discord Archive rename.
     firstSnapshotApproved: true,
+  },
+  tsmc: {
+    key: "tsmc",
+    // The Storm Minecraft Discord. The guild ID has one source of truth: the
+    // promotion invite manifest the Storm site and campaigns already read.
+    guildId: stormDiscordInvites.guildId,
+    // "Server Bridge", the bot The Storm already runs in this guild (declared
+    // in homelab/src/tofu/discord/desired-state.json as `minecraft`). Its
+    // Server Members and Message Content privileged intents are enabled.
+    applicationId: "1119453338468089868",
+    tokenEnv: "STORM_DISCORD_BOT_TOKEN",
+    bucketEnv: "DISCORD_ARCHIVE_S3_BUCKET",
+    // Empty until the operator reviews the first live inventory. Add a channel
+    // here (and re-run inventory) to exclude it before the first backfill.
+    denylistChannelIds: [],
+    captureStructure: true,
+    // Consumed by the analytics projection that follows this change.
+    publishAnalytics: true,
+    // A full refresh re-reads one channel's whole history in both directions
+    // at one request per second (100 messages per page), so a single large
+    // channel can take most of an hour. Eight per run keeps a worst-case day
+    // well inside the 6 hour schedule timeout and spreads the every-seventh-day
+    // refresh across a week; revisit once the first inventory sizes the guild.
+    fullRefreshBudgetPerRun: 8,
+    // 05:15 PT, one hour after Glitter: both guilds share one worker slot.
+    dailyCron: "15 5 * * *",
+    // The daily schedule registers paused until the operator verifies the
+    // first complete snapshot, then flips this to true.
+    firstSnapshotApproved: false,
   },
 } as const satisfies Record<string, z.input<typeof GuildProfileSchema>>;
 

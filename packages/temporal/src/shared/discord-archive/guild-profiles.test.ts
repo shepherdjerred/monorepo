@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
+import stormDiscordInvites from "@shepherdjerred/the-storm/promotion/discord-invites.json" with { type: "json" };
 import {
   GuildProfileSchema,
   createGuildProfileRegistry,
@@ -43,6 +44,30 @@ describe("Discord archive guild profiles", () => {
       dailyCron: "15 4 * * *",
       firstSnapshotApproved: true,
     });
+  });
+
+  it("pins the TSMC profile to The Storm's guild, Server Bridge application and structure capture", () => {
+    const profile = resolveGuildProfile("tsmc");
+    // One source of truth for the guild: the Storm promotion invite manifest.
+    expect(profile.guildId).toBe(stormDiscordInvites.guildId);
+    expect(profile).toEqual({
+      key: "tsmc",
+      guildId: "1043751242649829436",
+      applicationId: "1119453338468089868",
+      tokenEnv: "STORM_DISCORD_BOT_TOKEN",
+      bucketEnv: "DISCORD_ARCHIVE_S3_BUCKET",
+      denylistChannelIds: [],
+      captureStructure: true,
+      publishAnalytics: true,
+      fullRefreshBudgetPerRun: 8,
+      dailyCron: "15 5 * * *",
+      firstSnapshotApproved: false,
+    });
+  });
+
+  it("staggers the committed daily crons so guilds do not share a start time", () => {
+    const crons = GUILD_PROFILES.map((profile) => profile.dailyCron);
+    expect(new Set(crons).size).toBe(crons.length);
   });
 
   it("resolves every committed key and rejects an unknown one loudly", () => {

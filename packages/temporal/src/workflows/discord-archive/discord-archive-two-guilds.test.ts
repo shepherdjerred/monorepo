@@ -39,7 +39,14 @@ const SnapshotResultSchema = z.object({
   snapshotKey: z.string(),
 });
 
-type Call = { activity: string; guild: string; channelId?: string };
+type Call = {
+  activity: string;
+  guild: string;
+  channelId?: string;
+  order: number;
+};
+
+let callOrder = 0;
 
 let testEnvironment: TestWorkflowEnvironment;
 
@@ -110,6 +117,7 @@ function fakeActivities(calls: Call[]) {
       activity,
       guild: input.guild,
       ...(channelId === undefined ? {} : { channelId }),
+      order: (callOrder += 1),
     });
   };
   return {
@@ -141,6 +149,18 @@ function fakeActivities(calls: Call[]) {
         inventoryObject: stored(
           `guilds/${guild.guildId}/inventory-current.json`,
         ),
+      });
+    },
+    captureDiscordArchiveStructure: (input: {
+      guild: string;
+      snapshotId: string;
+      capturedAt: string;
+    }) => {
+      record("captureDiscordArchiveStructure", input);
+      const key = `guilds/${guildIdFor(input.guild)}/structure/${input.snapshotId}/manifest.json`;
+      return Promise.resolve({
+        structureObject: stored(key),
+        counts: { members: 3, roles: 2, channels: 2, emojis: 0, stickers: 0 },
       });
     },
     captureDiscordArchivePage: (input: {
@@ -216,6 +236,7 @@ function fakeActivities(calls: Call[]) {
       guild: string;
       snapshotId: string;
       inventoryObject: unknown;
+      structureObject: unknown;
       expectedChannelIds: string[];
       channelStates: {
         channelId: string;
@@ -228,7 +249,9 @@ function fakeActivities(calls: Call[]) {
       const snapshotKey = `guilds/${guildId}/snapshots/${input.snapshotId}.json`;
       return Promise.resolve({
         snapshot: {
-          schemaVersion: 1,
+          ...(input.structureObject === null
+            ? { schemaVersion: 1 }
+            : { schemaVersion: 2, structureObject: input.structureObject }),
           snapshotId: input.snapshotId,
           guildId,
           createdAt: CREATED_AT,
@@ -356,5 +379,45 @@ describe("Discord archive daily workflow with two guild profiles", () => {
     expect(channelsFor(secondCalls, "applyDiscordArchiveOverlap")).toEqual([
       "10",
     ]);
+  }, 120_000);
+
+  it("captures structure before any channel only for the guild that enables it", async () => {
+    const glitterCalls: Call[] = [];
+    const secondCalls: Call[] = [];
+
+    const glitter = await runDaily(GLITTER.key, glitterCalls);
+    const second = await runDaily(SECOND.key, secondCalls);
+
+    // Glitter does not capture structure: no activity, an explicit null, v1.
+    expect(
+      glitterCalls.some(
+        (call) => call.activity === "captureDiscordArchiveStructure",
+      ),
+    ).toBe(false);
+    expect(glitter.snapshot).toMatchObject({
+      schemaVersion: 1,
+      structureObject: null,
+    });
+
+    // The structure-capturing guild runs it once, after inventory and before
+    // every channel traversal, and the snapshot references its manifest.
+    const structureCalls = secondCalls.filter(
+      (call) => call.activity === "captureDiscordArchiveStructure",
+    );
+    expect(structureCalls).toHaveLength(1);
+    const structureOrder = structureCalls[0]?.order ?? Number.NaN;
+    const inventoryOrder =
+      secondCalls.find((call) => call.activity === "inventoryDiscordGuild")
+        ?.order ?? Number.NaN;
+    expect(inventoryOrder).toBeLessThan(structureOrder);
+    for (const call of secondCalls) {
+      if (call.channelId !== undefined) {
+        expect(call.order).toBeGreaterThan(structureOrder);
+      }
+    }
+    expect(second.snapshot.schemaVersion).toBe(2);
+    expect(second.snapshot.structureObject?.key).toBe(
+      `guilds/${SECOND.guildId}/structure/${second.snapshot.snapshotId}/manifest.json`,
+    );
   }, 120_000);
 });

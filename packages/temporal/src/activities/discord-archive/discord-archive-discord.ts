@@ -1,10 +1,12 @@
 import { z } from "zod/v4";
 import {
-  DiscordApiChannelSchema,
   GuildInventorySchema,
-  type DiscordApiChannel,
   type GuildInventory,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import {
+  DiscordApiChannelSchema,
+  type DiscordApiChannel,
+} from "#shared/discord-archive/discord-api-schemas.ts";
 import { sha256 } from "#shared/discord-archive/discord-archive-projection.ts";
 import { canReadChannelHistory, scopeEntry } from "./discord-archive-scope.ts";
 import {
@@ -184,6 +186,40 @@ export function assertApplicationMatchesProfile(input: {
   }
 }
 
+/**
+ * Proves the mounted token belongs to the profile's application and that the
+ * application has the privileged intents the profile needs: Message Content
+ * always, plus Server Members when the profile captures structure. Fails
+ * loudly; a missing intent would otherwise surface as an empty-content capture
+ * or a 403 on the member list.
+ */
+export async function verifyBotApplication(
+  client: Pick<DiscordRestClient, "get">,
+  profile: GuildProfile,
+): Promise<{ botUserId: string }> {
+  const userResponse = await client.get("/users/@me", DiscordCurrentUserSchema);
+  const applicationResponse = await client.get(
+    "/oauth2/applications/@me",
+    DiscordCurrentApplicationSchema,
+  );
+  assertApplicationMatchesProfile({
+    profile,
+    applicationId: applicationResponse.data.id,
+  });
+  requireMessageContentIntent({
+    applicationId: applicationResponse.data.id,
+    botUserId: userResponse.data.id,
+    requireGuildMembers: profile.captureStructure,
+    ...(applicationResponse.data.flags === undefined
+      ? {}
+      : { flags: applicationResponse.data.flags }),
+    ...(applicationResponse.data.flags_new === undefined
+      ? {}
+      : { flagsNew: applicationResponse.data.flags_new }),
+  });
+  return { botUserId: userResponse.data.id };
+}
+
 export async function discoverGuildInventory(input: {
   client: DiscordRestClient;
   profile: GuildProfile;
@@ -198,29 +234,11 @@ export async function discoverGuildInventory(input: {
     `/guilds/${guildId}`,
     DiscordGuildSchema,
   );
-  const userResponse = await client.get("/users/@me", DiscordCurrentUserSchema);
-  const applicationResponse = await client.get(
-    "/oauth2/applications/@me",
-    DiscordCurrentApplicationSchema,
-  );
-  assertApplicationMatchesProfile({
-    profile,
-    applicationId: applicationResponse.data.id,
-  });
-  requireMessageContentIntent({
-    applicationId: applicationResponse.data.id,
-    botUserId: userResponse.data.id,
-    ...(applicationResponse.data.flags === undefined
-      ? {}
-      : { flags: applicationResponse.data.flags }),
-    ...(applicationResponse.data.flags_new === undefined
-      ? {}
-      : { flagsNew: applicationResponse.data.flags_new }),
-  });
+  const { botUserId } = await verifyBotApplication(client, profile);
   const memberResponse = await client.get(
     discordGuildMemberPath({
       guildId,
-      botUserId: userResponse.data.id,
+      botUserId,
     }),
     DiscordMemberSchema,
   );
@@ -239,7 +257,7 @@ export async function discoverGuildInventory(input: {
   );
   assertPreviouslyCapturedThreadParentsReadable({
     guildId,
-    botUserId: userResponse.data.id,
+    botUserId,
     roleIds: memberResponse.data.roles,
     guildRoles: guildResponse.data.roles,
     denylist,
@@ -252,7 +270,7 @@ export async function discoverGuildInventory(input: {
       !denylist.has(channel.id) &&
       canReadChannelHistory({
         guildId,
-        botUserId: userResponse.data.id,
+        botUserId,
         roleIds: memberResponse.data.roles,
         guildRoles: guildResponse.data.roles,
         channel,
@@ -276,7 +294,7 @@ export async function discoverGuildInventory(input: {
     .map((channel) => {
       return scopeEntry({
         guildId,
-        botUserId: userResponse.data.id,
+        botUserId,
         memberRoleIds: memberResponse.data.roles,
         guildRoles: guildResponse.data.roles,
         denylist,

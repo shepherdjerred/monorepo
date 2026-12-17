@@ -408,104 +408,66 @@ export const StoredObjectSchema = z
     }
   });
 export type StoredObject = z.infer<typeof StoredObjectSchema>;
-export const GuildSnapshotSchema = z
+const guildSnapshotShape = {
+  snapshotId: z.uuid(),
+  guildId: DiscordSnowflakeSchema,
+  createdAt: IsoTimestampSchema,
+  inventoryObject: StoredObjectSchema,
+  channelManifestObjects: z.array(StoredObjectSchema),
+  expectedChannelIds: z.array(DiscordSnowflakeSchema),
+  completeChannelIds: z.array(DiscordSnowflakeSchema),
+  uniqueMessageCount: z.number().int().nonnegative(),
+  complete: z.literal(true),
+};
+
+function checkSnapshotChannelIds(
+  value: { expectedChannelIds: string[]; completeChannelIds: string[] },
+  context: z.core.$RefinementCtx,
+): void {
+  const expected = value.expectedChannelIds.toSorted();
+  const complete = value.completeChannelIds.toSorted();
+  if (
+    new Set(value.expectedChannelIds).size !==
+      value.expectedChannelIds.length ||
+    new Set(value.completeChannelIds).size !== value.completeChannelIds.length
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "snapshot channel IDs must be unique",
+    });
+  }
+  if (JSON.stringify(expected) !== JSON.stringify(complete)) {
+    context.addIssue({
+      code: "custom",
+      message: "every expected channel must have a completeness manifest",
+    });
+  }
+}
+
+/**
+ * Snapshots of guilds that capture no structure (and every snapshot written
+ * before structure capture existed). They have no structure object by
+ * construction; the reader states that explicitly as `null` rather than
+ * defaulting a missing key.
+ */
+const GuildSnapshotV1Schema = z
+  .object({ schemaVersion: z.literal(1), ...guildSnapshotShape })
+  .strict()
+  .superRefine(checkSnapshotChannelIds)
+  .transform((value) => ({ ...value, structureObject: null }));
+
+/** Snapshots of guilds that capture structure always name their structure manifest. */
+const GuildSnapshotV2Schema = z
   .object({
-    schemaVersion: z.literal(1),
-    snapshotId: z.uuid(),
-    guildId: DiscordSnowflakeSchema,
-    createdAt: IsoTimestampSchema,
-    inventoryObject: StoredObjectSchema,
-    channelManifestObjects: z.array(StoredObjectSchema),
-    expectedChannelIds: z.array(DiscordSnowflakeSchema),
-    completeChannelIds: z.array(DiscordSnowflakeSchema),
-    uniqueMessageCount: z.number().int().nonnegative(),
-    complete: z.literal(true),
+    schemaVersion: z.literal(2),
+    ...guildSnapshotShape,
+    structureObject: StoredObjectSchema,
   })
   .strict()
-  .superRefine((value, context) => {
-    const expected = value.expectedChannelIds.toSorted();
-    const complete = value.completeChannelIds.toSorted();
-    if (
-      new Set(value.expectedChannelIds).size !==
-        value.expectedChannelIds.length ||
-      new Set(value.completeChannelIds).size !== value.completeChannelIds.length
-    ) {
-      context.addIssue({
-        code: "custom",
-        message: "snapshot channel IDs must be unique",
-      });
-    }
-    if (JSON.stringify(expected) !== JSON.stringify(complete)) {
-      context.addIssue({
-        code: "custom",
-        message: "every expected channel must have a completeness manifest",
-      });
-    }
-  });
+  .superRefine(checkSnapshotChannelIds);
+
+export const GuildSnapshotSchema = z.union([
+  GuildSnapshotV1Schema,
+  GuildSnapshotV2Schema,
+]);
 export type GuildSnapshot = z.infer<typeof GuildSnapshotSchema>;
-export const DiscordApiAuthorSchema = z.looseObject({
-  id: DiscordSnowflakeSchema,
-  username: z.string(),
-  global_name: z.string().nullable().optional(),
-  discriminator: z.string(),
-  bot: z.boolean().optional(),
-  avatar: z.string().nullable().optional(),
-});
-
-export const DiscordApiAttachmentSchema = z.looseObject({
-  id: DiscordSnowflakeSchema,
-  filename: z.string(),
-  size: z.number().int().nonnegative(),
-  url: z.url(),
-  proxy_url: z.url(),
-  content_type: z.string().nullable().optional(),
-  height: z.number().int().nonnegative().nullable().optional(),
-  width: z.number().int().nonnegative().nullable().optional(),
-  description: z.string().nullable().optional(),
-  ephemeral: z.boolean().optional(),
-});
-
-export const DiscordApiMessageSchema = z.looseObject({
-  id: DiscordSnowflakeSchema,
-  channel_id: DiscordSnowflakeSchema,
-  guild_id: DiscordSnowflakeSchema.optional(),
-  author: DiscordApiAuthorSchema,
-  content: z.string(),
-  timestamp: IsoTimestampSchema,
-  edited_timestamp: IsoTimestampSchema.nullable(),
-  type: z.number().int().nonnegative(),
-  flags: z.number().int().nonnegative().optional(),
-  pinned: z.boolean(),
-  tts: z.boolean(),
-  attachments: z.array(DiscordApiAttachmentSchema),
-  message_reference: z
-    .looseObject({ message_id: DiscordSnowflakeSchema.optional() })
-    .optional(),
-});
-export type DiscordApiMessage = z.infer<typeof DiscordApiMessageSchema>;
-
-export const DiscordApiChannelSchema = z.looseObject({
-  id: DiscordSnowflakeSchema,
-  guild_id: DiscordSnowflakeSchema.optional(),
-  parent_id: DiscordSnowflakeSchema.nullable().optional(),
-  name: z.string().optional(),
-  type: DiscordChannelTypeSchema,
-  permission_overwrites: z
-    .array(
-      z.looseObject({
-        id: DiscordSnowflakeSchema,
-        type: z.union([z.literal(0), z.literal(1)]),
-        allow: z.string().regex(/^\d+$/),
-        deny: z.string().regex(/^\d+$/),
-      }),
-    )
-    .optional(),
-  thread_metadata: z
-    .looseObject({
-      archived: z.boolean(),
-      locked: z.boolean().optional(),
-      archive_timestamp: IsoTimestampSchema.optional(),
-    })
-    .optional(),
-});
-export type DiscordApiChannel = z.infer<typeof DiscordApiChannelSchema>;

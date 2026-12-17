@@ -99,6 +99,36 @@ describe("Discord archive schedules", () => {
     });
   });
 
+  test("TSMC registers paused awaiting first-snapshot approval even when configured", () => {
+    const schedule = findScheduleById("discord-archive-daily-tsmc");
+    expect(schedule.workflowType).toBe("runDiscordArchiveDaily");
+    expect(schedule.args).toEqual([{ guild: "tsmc" }]);
+    expect(schedule.taskQueue).toBe(TASK_QUEUES.WORKFLOWS);
+    // Staggered after Glitter's 04:15 run; the archive worker runs one
+    // activity at a time.
+    expect(schedule.timing).toEqual({
+      kind: "cron",
+      expression: "15 5 * * *",
+      timezone: "America/Los_Angeles",
+    });
+    expect(schedule.initialPauseNote).toBe(
+      "Awaiting operator approval of first complete snapshot",
+    );
+    expect(schedule.requiredEnvironment).toEqual([
+      "STORM_DISCORD_BOT_TOKEN",
+      "DISCORD_ARCHIVE_S3_BUCKET",
+      "DISCORD_ARCHIVE_S3_ENDPOINT",
+      "DISCORD_ARCHIVE_S3_ACCESS_KEY_ID",
+      "DISCORD_ARCHIVE_S3_SECRET_ACCESS_KEY",
+    ]);
+    expect(
+      buildScheduleState(schedule, configuredEnvironment(schedule)),
+    ).toEqual({
+      paused: true,
+      note: "Awaiting operator approval of first complete snapshot",
+    });
+  });
+
   test("requires the profile's token and bucket plus the shared storage environment", () => {
     const schedule = findScheduleById("discord-archive-daily-glitter-boys");
     expect(schedule.requiredEnvironment).toEqual([

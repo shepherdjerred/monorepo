@@ -3,12 +3,12 @@ import type { GuildProfile } from "#shared/discord-archive/guild-profile-registr
 import {
   ChannelStateManifestSchema,
   CorpusObservationSchema,
-  DiscordApiMessageSchema,
   PageManifestSchema,
   type ChannelStateManifest,
   type CorpusObservation,
   type PageManifest,
 } from "#shared/discord-archive/discord-archive-schemas.ts";
+import { DiscordApiMessageSchema } from "#shared/discord-archive/discord-api-schemas.ts";
 import { SeedImportManifestSchema } from "#shared/discord-archive/discord-archive-seed-manifest.ts";
 import {
   compareSnowflakes,
