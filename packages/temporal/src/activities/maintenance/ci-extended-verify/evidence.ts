@@ -172,6 +172,18 @@ function ranVerification(pipeline: MaintenancePipeline): boolean {
   );
 }
 
+/** Green by the Workflow's own definition: every required workflow ran to success. */
+function fullyGreen(pipeline: MaintenancePipeline): boolean {
+  return (
+    pipeline.status === "success" &&
+    CI_EXTENDED_REQUIRED_WORKFLOWS.every(
+      (name) =>
+        pipeline.workflows.find((workflow) => workflow.name === name)?.state ===
+        "success",
+    )
+  );
+}
+
 /** One page of manual main pipelines: the finished nightly runs before `before`, newest first. */
 async function nightlyPage(page: number, before: number) {
   const query = new URLSearchParams({
@@ -219,7 +231,7 @@ async function earlierNights(before: number): Promise<EarlierNights> {
       if (!ranVerification(pipeline)) continue;
       const ref = nightRef(pipeline);
       found.previousNight ??= ref;
-      if (pipeline.status === "success") return { ...found, lastGreen: ref };
+      if (fullyGreen(pipeline)) return { ...found, lastGreen: ref };
     }
     if (last) break;
   }

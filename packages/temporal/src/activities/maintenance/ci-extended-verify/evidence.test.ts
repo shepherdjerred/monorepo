@@ -163,12 +163,19 @@ test("a red night's evidence reads failed tasks, the previous and last green nig
         { name: "extended-superseded", state: "success", children: [] },
       ]),
     ],
+    // A success that lacks a required workflow is not green by the Workflow's definition.
+    [
+      "/245",
+      night(245, "success", "b".repeat(40), [
+        workflow("verify-extended", "success", 31),
+      ]),
+    ],
     ["/200", night(200, "success", GREEN, ALL_GREEN)],
   ]);
   mocks.api.mockImplementation((path: string) => {
     if (path.startsWith("?"))
       return Promise.resolve(
-        [301, 300, 260, 250, 240, 230, 200].map((number) => ({
+        [301, 300, 260, 250, 245, 240, 230, 200].map((number) => ({
           ...night(
             number,
             [250, 300].includes(number) ? "failure" : "success",
