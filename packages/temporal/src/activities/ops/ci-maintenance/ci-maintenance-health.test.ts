@@ -85,7 +85,7 @@ describe("CI maintenance health publication", () => {
       unknown: [],
     });
     expect(posted).toHaveLength(1);
-    expect(posted[0]).toHaveLength(7);
+    expect(posted[0]).toHaveLength(8);
     expect(readCommit.mock.calls).toEqual([
       ["main"],
       ["038216cf05901f269ee6556fadd0aec7bf161ec6"],

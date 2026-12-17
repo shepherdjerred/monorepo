@@ -11,9 +11,10 @@ import {
 /**
  * Reaps CI state Woodpecker failed to clean up on the CI node.
  *
- * Woodpecker deletes a workflow's step pods and its `ci-workspace` claim when
- * the workflow ends, but its teardown stops at the first error, before the
- * claim. Each leak holds a ZFS volume on the CI pool and, for a terminal pod,
+ * Woodpecker deletes a workflow's step pods and its `ci-workspace` (or RAM
+ * pool `ci-workspace-ram`) claim when the workflow ends, but its teardown stops at the first error, before the
+ * claim. Each leak holds a ZFS volume on the CI pool (or memory on liskov's
+ * RAM workspace pool) and, for a terminal pod,
  * a container writable layer on the node's OS disk until someone deletes it.
  *
  * `maintenance_job` metric label, matched by the stale alert in
@@ -27,6 +28,13 @@ export const CI_NAMESPACE = "woodpecker-ci";
 
 /** Must match CI_WORKSPACE_STORAGE_CLASS in homelab storage-classes.ts. */
 export const CI_WORKSPACE_STORAGE_CLASS = "ci-workspace";
+/** Must match CI_RAM_WORKSPACE_STORAGE_CLASS in homelab storage-classes.ts. */
+export const CI_RAM_WORKSPACE_STORAGE_CLASS = "ci-workspace-ram";
+/** Workflow workspace classes; both delete their volume with the claim. */
+const WORKSPACE_STORAGE_CLASSES: ReadonlySet<string | undefined> = new Set([
+  CI_WORKSPACE_STORAGE_CLASS,
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
+]);
 
 /**
  * Must match CI_WORKSPACE_LEAK_AGE_SECONDS in the homelab Woodpecker alert
@@ -146,7 +154,7 @@ function oldestFirst<T extends { createdAt: Date; name: string }>(
  *   reference at least one `wp-*` PVC that does not exist in `claims`.
  *
  * Claims qualify when they are Woodpecker workspace claims of the
- * `ci-workspace` class, older than the leak age, and no pod outside this run's
+ * `ci-workspace` or `ci-workspace-ram` class, older than the leak age, and no pod outside this run's
  * pod deletions still mounts them -- a running pod, a pod already terminating,
  * or a pod deferred by the limit all keep their claim for a later run.
  */
@@ -176,7 +184,7 @@ export function planCiWorkspaceReap(
   const oldWorkspaceClaims = claims.filter(
     (claim) =>
       !claim.deleting &&
-      claim.storageClassName === CI_WORKSPACE_STORAGE_CLASS &&
+      WORKSPACE_STORAGE_CLASSES.has(claim.storageClassName) &&
       claim.name.startsWith(WOODPECKER_RESOURCE_PREFIX) &&
       olderThan(claim.createdAt, now, CI_WORKSPACE_LEAK_AGE_SECONDS),
   );

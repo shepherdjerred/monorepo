@@ -277,8 +277,8 @@
       "tokens": 71
     },
     "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
-      "clones": 4,
-      "tokens": 1321
+      "clones": 8,
+      "tokens": 1209
     },
     "packages/temporal/src/shared/infra/kubectl-exec.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
       "clones": 1,
@@ -290,7 +290,7 @@
     },
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts|packages/temporal/src/workflows/ci/maintenance.ts": {
       "clones": 4,
-      "tokens": 708
+      "tokens": 602
     },
     "packages/temporal/src/workflows/media/cleanup.ts|packages/temporal/src/workflows/media/fixtures/cleanup-before-input.ts": {
       "clones": 2,

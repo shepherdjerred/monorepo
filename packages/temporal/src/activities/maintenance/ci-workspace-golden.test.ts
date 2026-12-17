@@ -1,10 +1,15 @@
+import * as k8s from "@kubernetes/client-node";
 import { expect, test } from "vitest";
+import { model } from "#lib/k8s-model.ts";
 import {
   CI_WORKSPACE_VOLUME_BYTES,
+  CI_WORKSPACE_VOLUME_SIZE,
   goldenSnapshotName,
   planGoldenPrune,
   publishGoldenSnapshot,
   quantityBytes,
+  RAM_GOLDEN,
+  snapshotsReferencedBy,
   type CiWorkspaceGoldenClient,
   type GoldenSnapshot,
 } from "./ci-workspace-golden.ts";
@@ -52,6 +57,10 @@ function fakeClient(
     },
     getSnapshot: () => Promise.resolve(polls.shift() ?? null),
     listSnapshots: () => Promise.resolve(existing),
+    referencedSnapshots: () => {
+      calls.push("list claims");
+      return Promise.resolve(new Set<string>());
+    },
     deleteSnapshot: (name) => {
       calls.push(`delete ${name}`);
       return Promise.resolve();
@@ -63,6 +72,82 @@ function fakeClient(
   };
   return { client, calls };
 }
+
+const snapshotSource = (name: string) => ({
+  apiGroup: "snapshot.storage.k8s.io",
+  kind: "VolumeSnapshot",
+  name,
+});
+
+const claim = (
+  phase: string | undefined,
+  source: { kind: string; name: string; apiGroup?: string },
+  field: "dataSource" | "dataSourceRef" = "dataSource",
+) =>
+  model(k8s.V1PersistentVolumeClaim, {
+    spec: model(
+      k8s.V1PersistentVolumeClaimSpec,
+      field === "dataSource"
+        ? { dataSource: model(k8s.V1TypedLocalObjectReference, source) }
+        : { dataSourceRef: model(k8s.V1TypedObjectReference, source) },
+    ),
+    ...(phase === undefined
+      ? {}
+      : { status: model(k8s.V1PersistentVolumeClaimStatus, { phase }) }),
+  });
+
+test("claims that are Pending, Bound or not yet given a phase reference the snapshots they clone", () => {
+  expect(
+    [
+      ...snapshotsReferencedBy([
+        claim("Pending", snapshotSource("ci-workspace-golden-ram-a")),
+        claim(
+          "Bound",
+          snapshotSource("ci-workspace-golden-ram-b"),
+          "dataSourceRef",
+        ),
+        claim(undefined, snapshotSource("ci-workspace-golden-ram-c")),
+        // A claim that lost its volume is provisioned from nothing any more.
+        claim("Lost", snapshotSource("ci-workspace-golden-ram-d")),
+        // Not a snapshot source.
+        claim("Pending", { kind: "PersistentVolumeClaim", name: "other" }),
+        claim("Pending", {
+          apiGroup: "example.com",
+          kind: "VolumeSnapshot",
+          name: "foreign",
+        }),
+        model(k8s.V1PersistentVolumeClaim, {
+          spec: model(k8s.V1PersistentVolumeClaimSpec, {}),
+        }),
+      ]),
+    ].toSorted(),
+  ).toEqual([
+    "ci-workspace-golden-ram-a",
+    "ci-workspace-golden-ram-b",
+    "ci-workspace-golden-ram-c",
+  ]);
+});
+
+test("pruning never deletes a snapshot a claim still references", () => {
+  const snapshots = [
+    snapshot("ci-workspace-golden-ram-a", 1),
+    snapshot("ci-workspace-golden-ram-b", 2),
+    snapshot("ci-workspace-golden-ram-c", 3),
+    snapshot("ci-workspace-golden-ram-d", 4),
+  ];
+  // The selected snapshot and its predecessor are kept either way.
+  expect(
+    planGoldenPrune(snapshots, "ci-workspace-golden-ram-d", RAM_GOLDEN),
+  ).toEqual(["ci-workspace-golden-ram-b", "ci-workspace-golden-ram-a"]);
+  expect(
+    planGoldenPrune(
+      snapshots,
+      "ci-workspace-golden-ram-d",
+      RAM_GOLDEN,
+      new Set(["ci-workspace-golden-ram-a"]),
+    ),
+  ).toEqual(["ci-workspace-golden-ram-b"]);
+});
 
 test("a retried request resumes the same snapshot name", () => {
   expect(goldenSnapshotName(request)).toBe(
@@ -173,4 +258,42 @@ test("restore sizes parse binary and decimal quantities and reject others", () =
   expect(quantityBytes("32G")).toBe(32_000_000_000);
   expect(quantityBytes("1024")).toBe(1024);
   expect(() => quantityBytes("1.5Gi")).toThrow("Unsupported");
+});
+
+test("the NVMe golden parameter and pruning are unchanged by the RAM golden", async () => {
+  const name = goldenSnapshotName(request);
+  const selected: unknown[] = [];
+  const { client, calls } = fakeClient(
+    [snapshot(name, 5)],
+    [
+      snapshot("ci-workspace-golden-previous", 4),
+      snapshot("ci-workspace-golden-older", 3),
+      // RAM snapshots extend the NVMe prefix; NVMe pruning never sees them.
+      snapshot("ci-workspace-golden-ram-0123456789ab-cccccccc", 2),
+      snapshot(name, 5),
+    ],
+  );
+  client.selectSnapshot = (snapshotName, _source, data) => {
+    calls.push(`select ${snapshotName}`);
+    selected.push(data);
+    return Promise.resolve();
+  };
+  await expect(
+    publishGoldenSnapshot(client, request, () => Promise.resolve()),
+  ).resolves.toEqual({
+    snapshot: name,
+    deleted: ["ci-workspace-golden-older"],
+  });
+  expect(selected).toEqual([
+    { snapshot: name, restoreSize: CI_WORKSPACE_VOLUME_SIZE },
+  ]);
+  expect(
+    planGoldenPrune(
+      [
+        snapshot("ci-workspace-golden-ram-a", 1),
+        snapshot("ci-workspace-golden-ram-b", 2),
+      ],
+      "ci-workspace-golden-d",
+    ),
+  ).toEqual([]);
 });

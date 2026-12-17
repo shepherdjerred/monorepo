@@ -67,6 +67,15 @@ export const WOODPECKER_MISE_INSTALLS_CLAIM = "woodpecker-mise-installs";
  * workspace claim size for the driver to clone it.
  */
 export const WOODPECKER_WORKSPACE_GOLDEN_CLAIM = "woodpecker-workspace-golden";
+/**
+ * The RAM pool's golden claim (`ci-golden-ram`), seeded from the NVMe golden
+ * by its own maintenance kind. Temporal creates it, not this chart: the pool
+ * and its datasets vanish on every reboot, and only Temporal recreates the
+ * claim on the new pool, telling generations apart by its pool GUID
+ * annotation (packages/temporal ci-workspace-golden-ram.ts).
+ */
+export const WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM =
+  "woodpecker-workspace-golden-ram";
 
 const DISPOSABLE_CACHE_LABELS = {
   "velero.io/backup": "disabled",

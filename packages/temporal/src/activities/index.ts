@@ -44,6 +44,8 @@ import { reportDeliveryActivities } from "./reports/report-delivery.ts";
 import { reportFreshnessActivities } from "./reports/report-freshness.ts";
 import { ciWorkspaceReaperActivities } from "./maintenance/ci-workspace-reaper.ts";
 import { ciWorkspaceGoldenActivities } from "./maintenance/ci-workspace-golden.ts";
+import { ciWorkspaceGoldenRamActivities } from "./maintenance/ci-ram/ci-workspace-golden-ram.ts";
+import { ciRamPoolTrimActivities } from "./maintenance/ci-ram/ci-ram-pool-trim.ts";
 import { ciMaintenanceHealthActivities } from "./ops/ci-maintenance/ci-maintenance-health.ts";
 import { feedsActivities } from "./maintenance/feeds/feeds.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
@@ -125,6 +127,8 @@ export const infraActivities = {
   ...homelabCrdImportsRefreshActivities,
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
+  ...ciWorkspaceGoldenRamActivities,
+  ...ciRamPoolTrimActivities,
   refreshBrimArchive,
   ...agentDeliverySyncActivities,
   ...llmArchiveIndexActivities,

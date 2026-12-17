@@ -337,7 +337,10 @@ describe("Woodpecker CI I/O informational alerts", () => {
     expect(expression).toContain(
       'kube_persistentvolumeclaim_created{namespace="woodpecker-ci"}',
     );
-    expect(expression).toContain('storageclass="ci-workspace"');
+    // RAM pool workspaces leak the same way, and the reaper reaps both.
+    expect(expression).toContain(
+      'storageclass=~"ci-workspace|ci-workspace-ram"',
+    );
     expect(expression).toContain(
       `> ${String(CI_WORKSPACE_LEAK_AGE_SECONDS + CI_WORKSPACE_REAPER_GRACE_SECONDS)}`,
     );

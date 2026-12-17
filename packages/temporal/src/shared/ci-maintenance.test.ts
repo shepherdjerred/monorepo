@@ -3,6 +3,7 @@ import {
   initialMaintenanceState,
   MAX_PRE_WORK_RETRIES,
   MAX_QUEUED_AGE_OUTS,
+  MAX_RAM_SEED_RETRIES,
   nextMaintenanceCandidate,
   queuedMaintenanceAgeOut,
   QUEUED_AGE_OUT_MS,
@@ -108,6 +109,94 @@ describe("bounded pre-work retries", () => {
       "Pipeline 100 ended failure; inspect before retrying",
     );
     expect(state.preWorkRetries).toEqual({});
+  });
+});
+
+describe("bounded RAM golden seed retries", () => {
+  test("a RAM seed that fails after starting work retries, then blocks after the bound", () => {
+    const state = initialMaintenanceState();
+    expect(MAX_RAM_SEED_RETRIES).toBe(6);
+    for (let attempt = 1; attempt <= MAX_RAM_SEED_RETRIES; attempt++) {
+      submit(state, "workspace-golden-ram", `seed-${attempt.toString()}`);
+      recordMaintenanceObservation(
+        state,
+        observe("failure", at(attempt), true),
+        bounded,
+      );
+      expect(state.pending).toBeNull();
+      expect(state.blocked).toEqual({});
+      expect(state.workRetries).toEqual({ "workspace-golden-ram": attempt });
+      expect(state.observation).toBe(
+        `Pipeline 100 ended failure; workspace-golden-ram is disposable, retry ${attempt.toString()} of 6 next tick`,
+      );
+      // Not completed, so the next tick proposes the seed again.
+      expect(
+        nextMaintenanceCandidate(
+          state,
+          [candidate("workspace-golden-ram")],
+          bounded,
+        )?.kind,
+      ).toBe("workspace-golden-ram");
+    }
+    submit(state, "workspace-golden-ram", "seed-final");
+    recordMaintenanceObservation(
+      state,
+      observe("killed", at(99), true),
+      bounded,
+    );
+    expect(state.blocked["workspace-golden-ram"]).toEqual({
+      requestId: "seed-final",
+      reason:
+        "Pipeline 100 ended killed after 6 automatic retries of the disposable workspace-golden-ram stream; inspect before retrying",
+      blockedAt: at(99),
+    });
+    expect(state.workRetries).toEqual({});
+  });
+
+  test("a seed that succeeds clears its retries, and a pre-work ending keeps its own count", () => {
+    const state = initialMaintenanceState();
+    submit(state, "workspace-golden-ram", "seed-1");
+    recordMaintenanceObservation(state, observe("error", at(1)), bounded);
+    expect(state.preWorkRetries).toEqual({ "workspace-golden-ram": 1 });
+    submit(state, "workspace-golden-ram", "seed-2");
+    recordMaintenanceObservation(
+      state,
+      observe("failure", at(2), true),
+      bounded,
+    );
+    expect(state.preWorkRetries).toEqual({});
+    expect(state.workRetries).toEqual({ "workspace-golden-ram": 1 });
+    submit(state, "workspace-golden-ram", "seed-3");
+    recordMaintenanceObservation(
+      state,
+      observe("success", at(3), true),
+      bounded,
+    );
+    expect(state.workRetries).toEqual({});
+    expect(state.blocked).toEqual({});
+    // Completed only once its snapshot is published.
+    expect(state.goldenRamSnapshot?.requestId).toBe("seed-3");
+  });
+
+  test("every other stream's started-work failure still blocks at once", () => {
+    for (const kind of [
+      "release-notes",
+      "ci-images",
+      "workspace-seeds",
+      "workspace-golden",
+    ] as const) {
+      const state = initialMaintenanceState();
+      submit(state, kind, "request-1");
+      recordMaintenanceObservation(
+        state,
+        observe("failure", at(1), true),
+        bounded,
+      );
+      expect(state.blocked[kind]?.reason).toBe(
+        "Pipeline 100 ended failure; inspect before retrying",
+      );
+      expect(state.workRetries).toBeUndefined();
+    }
   });
 });
 

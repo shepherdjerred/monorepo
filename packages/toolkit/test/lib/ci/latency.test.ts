@@ -55,6 +55,7 @@ test("classifies executed workflow shapes", () => {
     ["draft-preflight", "draft"],
     ["maintenance-release-notes", "maintenance"],
     ["maintenance-workspace-golden", "maintenance"],
+    ["maintenance-workspace-golden-ram", "maintenance"],
     ["maintenance-workspace-seeds", "maintenance"],
     ["verify-extended", "extended"],
   ]) {

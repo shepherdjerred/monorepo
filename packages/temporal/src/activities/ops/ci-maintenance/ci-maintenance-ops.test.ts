@@ -154,4 +154,21 @@ describe("CI maintenance Ops blocked-stream signals", () => {
       ),
     ).rejects.toThrow("gRPC unavailable");
   });
+
+  test("a blocked RAM golden seed raises its own signal", () => {
+    const signals = mapCiMaintenanceBlockedSignals(
+      {
+        blocked: {
+          "workspace-golden-ram": {
+            requestId: "req-ram",
+            reason: "Pipeline 18100 ended failure; inspect before retrying",
+          },
+        },
+      },
+      { now },
+    );
+    expect(signals.map((signal) => signal.id)).toEqual([
+      "temporal:ci-maintenance:workspace-golden-ram:blocked",
+    ]);
+  });
 });
