@@ -153,18 +153,21 @@ exec /usr/bin/weed "$@"`;
  * container, and never written anywhere.
  *
  * This single-replica Deployment is the sole writer to `crypt/`, so VFS
- * directory entries are cached for the lifetime of the pod (`--dir-cache-time
- * 8760h --poll-interval 0`). Leaving `--dir-cache-time` at its 5m default
- * causes rclone's VFS to re-list `""` and `crypt/` via Backblaze B2's
- * paginated `ListObjectsV2` (~12.5s/page across empty pages, ~3 minutes per
- * refresh) while holding `Dir.mu`, stalling all concurrent backup writes.
+ * directory entries are cached for 6 hours (`--dir-cache-time 6h
+ * --poll-interval 0`). Leaving `--dir-cache-time` at its 5m default causes
+ * rclone's VFS to re-list `""` and `crypt/` via Backblaze B2's paginated
+ * `ListObjectsV2` (~12.5s/page across empty pages, ~3 minutes per refresh)
+ * while holding `Dir.mu`, stalling all concurrent backup writes; caching for
+ * 8760h held every subdirectory listing in RAM indefinitely and OOM-killed
+ * the sidecar at 1 GiB. `--use-mmap` returns freed upload chunk buffers to the
+ * OS immediately instead of retaining them in Go's heap.
  */
 export const SEAWEEDFS_BACKUP_CRYPT_SCRIPT = `set -eu
 RCLONE_CONFIG_CRYPT_PASSWORD="$(printf '%s' "$CRYPT_PASSWORD" | rclone obscure -)"
 RCLONE_CONFIG_CRYPT_PASSWORD2="$(printf '%s' "$CRYPT_SALT" | rclone obscure -)"
 export RCLONE_CONFIG_CRYPT_PASSWORD RCLONE_CONFIG_CRYPT_PASSWORD2
 unset CRYPT_PASSWORD CRYPT_SALT
-exec rclone serve s3 crypt: --addr ${SEAWEEDFS_BACKUP_CRYPT_ADDRESS} --cache-dir /tmp/rclone --dir-cache-time 8760h --poll-interval 0`;
+exec rclone serve s3 crypt: --addr ${SEAWEEDFS_BACKUP_CRYPT_ADDRESS} --cache-dir /tmp/rclone --dir-cache-time 6h --poll-interval 0 --use-mmap`;
 
 /**
  * Copies SeaweedFS objects to Backblaze as they change. `filer.backup`
@@ -284,8 +287,10 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
   container.mount("/tmp", tmp);
 
   // Starts before filer.backup and runs until it stops. Its buffers: parts
-  // arriving out of order (at most the sink's 4 x 16 MiB per object) and
-  // the S3 backend's 4 x 16 MiB chunks per object, for 4 objects at once.
+  // arriving out of order (at most the sink's 2 x 16 MiB per object) and
+  // the S3 backend's 2 x 16 MiB chunks per object, for 8 objects at once
+  // (512 MiB worst-case ceiling), bounded below the 2 GiB limit by GOMEMLIMIT
+  // and `--use-mmap`.
   deployment.addInitContainer({
     name: "encrypt",
     image: `rclone/rclone:${versions["rclone/rclone"]}`,
@@ -311,7 +316,8 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
       // A multipart copy streams with unknown size: 16 MiB chunks allow
       // 156 GiB, the sink's own ceiling.
       RCLONE_CONFIG_B2_CHUNK_SIZE: EnvValue.fromValue("16M"),
-      RCLONE_CONFIG_B2_UPLOAD_CONCURRENCY: EnvValue.fromValue("4"),
+      RCLONE_CONFIG_B2_UPLOAD_CONCURRENCY: EnvValue.fromValue("2"),
+      GOMEMLIMIT: EnvValue.fromValue("1536MiB"),
       RCLONE_CONFIG_CRYPT_TYPE: EnvValue.fromValue("crypt"),
       // The bucket itself: the key cannot list buckets, which serving the
       // account root would need.
@@ -334,7 +340,7 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
     securityContext: restrictedContainer(1000),
     resources: {
       cpu: { request: Cpu.millis(250), limit: Cpu.millis(2000) },
-      memory: { request: Size.mebibytes(256), limit: Size.mebibytes(1024) },
+      memory: { request: Size.mebibytes(512), limit: Size.mebibytes(2048) },
     },
     volumeMounts: [{ path: "/tmp", volume: tmp }],
   });

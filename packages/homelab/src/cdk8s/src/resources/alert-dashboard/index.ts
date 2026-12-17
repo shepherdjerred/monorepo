@@ -154,6 +154,9 @@ export function createAlertDashboardDeployment(
     probes: {
       live: "/healthz",
       ready: "/readyz",
+      // Rail-status and /metrics fan-outs can briefly stall the Bun event loop
+      // past kubelet's 1s default timeout under multi-agent load.
+      timeoutSeconds: 5,
       startup: { failureThreshold: 18 },
     },
     deployment: {
@@ -226,7 +229,10 @@ export function createAlertDashboardDeployment(
             "cd /app/packages/alert-dashboard && exec bun src/server/index.ts",
           ],
           resources: {
-            cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+            // Steady-state CPU reached ~328m against the old 500m limit
+            // (25m post-overcommit request), throttling /healthz and /readyz
+            // probes into exit-137 liveness restarts.
+            cpu: { request: Cpu.millis(250), limit: Cpu.millis(2000) },
             // Measured p95 working set (7d, 2026-10-31) sat at the old 512Mi
             // limit, which OOM-killed it 191 times in that week.
             memory: { request: Size.mebibytes(512), limit: Size.gibibytes(1) },

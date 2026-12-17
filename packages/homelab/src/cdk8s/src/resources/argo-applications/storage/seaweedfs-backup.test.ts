@@ -65,6 +65,10 @@ const DeploymentSpecSchema = z.object({
           restartPolicy: z.string(),
           command: z.array(z.string()),
           env: z.array(SidecarEnvSchema),
+          resources: z.object({
+            requests: z.object({ memory: z.string() }),
+            limits: z.object({ memory: z.string() }),
+          }),
         }),
       ),
       containers: z.array(
@@ -249,7 +253,7 @@ describe("SeaweedFS backup pod", () => {
       SEAWEEDFS_BACKUP_CRYPT_SCRIPT,
     ]);
     expect(SEAWEEDFS_BACKUP_CRYPT_SCRIPT).toMatch(
-      /\nexec rclone serve s3 crypt: --addr 127\.0\.0\.1:18080 .*--dir-cache-time 8760h --poll-interval 0/u,
+      /\nexec rclone serve s3 crypt: --addr 127\.0\.0\.1:18080 .*--dir-cache-time 6h --poll-interval 0 --use-mmap/u,
     );
     const env = Object.fromEntries(
       sidecar?.env.map((entry) => [
@@ -277,6 +281,12 @@ describe("SeaweedFS backup pod", () => {
       RCLONE_CONFIG_CRYPT_TYPE: "crypt",
       RCLONE_CONFIG_CRYPT_REMOTE: `b2:${SEAWEEDFS_BACKUP_BUCKET}`,
       RCLONE_CONFIG_B2_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+      RCLONE_CONFIG_B2_UPLOAD_CONCURRENCY: "2",
+      GOMEMLIMIT: "1536MiB",
+    });
+    expect(sidecar?.resources).toEqual({
+      requests: { memory: "512Mi" },
+      limits: { memory: "2048Mi" },
     });
   });
 
