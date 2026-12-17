@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { App, Chart } from "cdk8s";
 import { z } from "zod";
+import { RENOVATE_VERIFICATION_NAMESPACE } from "homelab/src/renovate-verification-policy.ts";
 import {
   createClusterCertificateAuthority,
   HOMELAB_ACTIVE_ROOT_CA_GENERATION,
@@ -111,9 +112,27 @@ describe("cluster PKI", () => {
             z.object({ inLine: z.string() }),
           ]),
         ),
-        target: z.object({ configMap: z.object({ key: z.literal("ca.crt") }) }),
+        target: z.object({
+          configMap: z.object({ key: z.literal("ca.crt") }),
+          namespaceSelector: z.object({
+            matchExpressions: z.array(
+              z.object({
+                key: z.string(),
+                operator: z.string(),
+                values: z.array(z.string()),
+              }),
+            ),
+          }),
+        }),
       })
       .parse(bundle.spec);
+    expect(spec.target.namespaceSelector.matchExpressions).toEqual([
+      {
+        key: "kubernetes.io/metadata.name",
+        operator: "NotIn",
+        values: [RENOVATE_VERIFICATION_NAMESPACE],
+      },
+    ]);
     const secrets = spec.sources.flatMap((source) =>
       "secret" in source ? [source.secret] : [],
     );
