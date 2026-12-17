@@ -72,6 +72,7 @@ Monorepo workflows:
   check <SUBCOMMAND>           Run repository conformance gates (conventions)
   tend <SUBCOMMAND>            Inspect and reap orphaned local dev resources
   expose <http|tcp> <PORT>     Expose a local port on Tailscale Serve with a lease
+  llm proxy <ACTION>           Configure workstation LLM gateway proxy and CA trust
 
 Global options:
   --version                    Print toolkit version
