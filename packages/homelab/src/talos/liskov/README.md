@@ -340,6 +340,18 @@ preempt nothing else: Delivery's stage Jobs and mc-sandbox pods run at
 schedule, it stays Pending, `CIRamPoolUnavailable` fires after 10 minutes, and
 the RAM agents' boot gate keeps CI on NVMe.
 
+The pool container writes the pool's health, GUID, free space and resident
+memory (its tmpfs's used bytes) to `/run/ci-ram-pool/status` every 15 seconds. The DaemonSet's second container,
+`ci-ram-pool-route`, turns that status and the golden workspaces into the
+`ci-workspace-route` ConfigMap in `woodpecker-ci`, which decides whether new
+RAM workspace claims use the pool or degrade to NVMe (see the wiki's CI
+admission explanation). `kubectl -n woodpecker-ci get configmap
+ci-workspace-route -o yaml` shows the current state, reason and
+`publishedAt`. The publisher is the only container with a service-account
+token, bounds each API call at 10 seconds, and is restarted when its last
+successful publish is a minute old; `CIRamRouteStale` fires when the ConfigMap
+has not changed for 15 minutes.
+
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
 left for an operator. Its contents are disposable workspaces, so when
 `zpool clear` does not bring it back, recovery is:
@@ -494,6 +506,102 @@ reported 100% trimmed. The residual is most likely freed extents under
 issues; it stays until ZFS reuses the space or the pool is recreated at a
 reboot. So RAM workspace routing must judge the pool full on the tmpfs's used
 bytes, not on ZFS's free space.
+
+#### Compile the admission policies before merging a change to them
+
+The routing policy and guards are CEL that every RAM workspace claim passes
+through, and repository tests check it only as rendered text. Before merging a
+change to them, an operator compiles the rendered policies against the live API
+server. A server-side dry run persists nothing:
+
+```bash
+cd packages/homelab/src/cdk8s && bun run build
+OUT=$(mktemp)
+yq 'select(.kind | test("AdmissionPolicy"))' dist/cluster-admission.k8s.yaml > "$OUT"
+kubectl apply --server-side --dry-run=server --force-conflicts \
+  --field-manager=admission-preflight -f "$OUT"
+```
+
+Every object must report `serverside-applied (server dry run)`. Any `Invalid
+value` or compilation error blocks the merge. After the real sync, also check
+that the API server's type checking found nothing:
+`kubectl get mutatingadmissionpolicy woodpecker-workspace-route.sjer.red -o jsonpath='{.status.typeChecking}'`,
+and the same for the `validatingadmissionpolicy`
+`woodpecker-workspace-route-guard.sjer.red`.
+
+#### Canary the RAM workspace routing before routing work to it
+
+Merging the change that adds the `woodpecker-ram-workspace-enabled` flag is the
+rollout: its production override is on, so lanes route as soon as it syncs.
+Run this canary before that change merges, never after. An operator
+creates canary claims and reads back what the routing policy made of them. The
+policy matches only `woodpecker-ci`, so the canary lives there under the
+`ci.sjer.red/workspace-route-canary` label. The production binding skips that
+label, and a canary binding routes it from a ConfigMap the operator controls.
+Do not edit the live `ci-workspace-route`: its publisher rewrites it every 15
+seconds. No pod mounts a canary claim, so nothing is provisioned.
+
+```bash
+NS=woodpecker-ci
+# The NVMe golden the degraded case should clone (empty is fine).
+NVME=$(kubectl -n "$NS" get configmap ci-workspace-golden -o jsonpath='{.data.snapshot}')
+kubectl apply -f - <<YAML
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: woodpecker-workspace-route-canary.sjer.red
+spec:
+  policyName: woodpecker-workspace-route.sjer.red
+  paramRef:
+    name: ci-workspace-route-canary
+    namespace: $NS
+    parameterNotFoundAction: Deny
+  matchResources:
+    objectSelector:
+      matchLabels:
+        ci.sjer.red/workspace-route-canary: "true"
+YAML
+
+canary() {  # canary <state> <route> <class> <size> <snapshot> <claim>
+  kubectl -n "$NS" create configmap ci-workspace-route-canary --dry-run=client -o yaml \
+    --from-literal=state="$1" --from-literal=reason="operator canary" \
+    --from-literal=route="$2" --from-literal=storageClassName="$3" \
+    --from-literal=storage="$4" --from-literal=snapshot="$5" | kubectl apply -f -
+  kubectl apply -f - <<YAML
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: $6
+  namespace: $NS
+  labels:
+    ci.sjer.red/workspace-route-canary: "true"
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ci-workspace-ram
+  resources:
+    requests:
+      storage: 12Gi
+YAML
+  kubectl -n "$NS" get pvc "$6" -o jsonpath='{.spec.storageClassName} {.spec.resources.requests.storage} {.spec.dataSource.name} {.metadata.labels.ci\.sjer\.red/workspace-route} {.metadata.labels.ci\.sjer\.red/workspace-route-state} {.metadata.labels.velero\.io/backup} {.metadata.annotations.ci\.sjer\.red/workspace-route-reason}{"\n"}'
+}
+
+# ready, expect: ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram ready disabled
+canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready
+# absent, expect: ci-workspace 32Gi <NVME> nvme-degraded absent disabled absent: operator canary
+canary absent nvme-degraded ci-workspace 32Gi "$NVME" ram-route-canary-absent
+# back to ready, expect the ready line again
+canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready-again
+
+kubectl -n "$NS" delete pvc ram-route-canary-ready ram-route-canary-absent ram-route-canary-ready-again
+kubectl -n "$NS" delete configmap ci-workspace-route-canary
+kubectl delete mutatingadmissionpolicybinding woodpecker-workspace-route-canary.sjer.red
+```
+
+Any other output, or a rejected claim, means the routing policy is wrong. Keep
+the flag off and fix the policy first. `disabled` is the Velero backup label
+the PVC backup policy gives a disposable workspace claim; a `ready` claim
+rejected as "absent from the explicit backup policy" means that policy does
+not yet classify the `ci-workspace-ram` class.
 
 ### Roll back and tear down
 

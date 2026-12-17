@@ -3,6 +3,8 @@ import { parseAllDocuments } from "yaml";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
+  CI_RAM_GOLDEN_STORAGE_CLASS,
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
   CI_WORKSPACE_STORAGE_CLASS,
   createStorageClasses,
   MC_CAPTURE_STORAGE_CLASS,
@@ -32,6 +34,8 @@ describe("ZFS StorageClasses", () => {
 
     expect(classes.map((sc) => sc.metadata.name).toSorted()).toEqual(
       [
+        CI_RAM_GOLDEN_STORAGE_CLASS,
+        CI_RAM_WORKSPACE_STORAGE_CLASS,
         CI_WORKSPACE_STORAGE_CLASS,
         MC_CAPTURE_STORAGE_CLASS,
         NVME_STORAGE_CLASS,

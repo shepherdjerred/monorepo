@@ -20,6 +20,13 @@ import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resou
 export const CI_WORKSPACE_GOLDEN_CONFIG_MAP = "ci-workspace-golden";
 /** Every golden VolumeSnapshot's name starts with this. */
 export const CI_WORKSPACE_GOLDEN_SNAPSHOT_PREFIX = "ci-workspace-golden-";
+/**
+ * RAM golden snapshots (`resources/ci-ram-pool.ts`) live in the RAM pool, and
+ * only RAM workspace claims clone them. The NVMe policies are deliberately left
+ * as they were: the routing policy never names a RAM snapshot for an NVMe
+ * claim, and the ZFS driver refuses a cross-pool clone in any case.
+ */
+export const CI_RAM_GOLDEN_SNAPSHOT_PREFIX = `${CI_WORKSPACE_GOLDEN_SNAPSHOT_PREFIX}ram-`;
 
 const SNAPSHOT_GROUP = "snapshot.storage.k8s.io";
 const MUTATION = "woodpecker-workspace-clone.sjer.red";
