@@ -94,6 +94,9 @@ export class SessionObserver {
 
   private updateLifecycle(stateName: string, queuedItems: number): void {
     const { session } = this.options;
+    // The machine settles in `waiting` only once the queue is dry (it passes straight through to
+    // `advance` otherwise), so this ends the Go Live stream held open between items. Idempotent.
+    if (stateName === "waiting") session.entry.userbot.releaseGoLive?.("idle");
     if (stateName !== "idle") {
       session.hasStarted = true;
     } else if (queuedItems === 0 && session.hasStarted) {

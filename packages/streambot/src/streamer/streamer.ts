@@ -2,14 +2,15 @@ import { Client } from "discord.js-selfbot-v13";
 import { concreteMediaInput } from "@shepherdjerred/streambot/sources/prepared-sports.ts";
 import {
   Streamer,
-  createSeekablePlayer,
+  type GoLiveReleaseReason,
+  type GoLiveStreamLease,
   type Player,
   type ReceivedVoiceAudio,
   type VoiceReceiveObserver,
   redactMediaUrls,
 } from "@shepherdjerred/discord-video-stream";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
-import { audioProcessingFlags } from "@shepherdjerred/streambot/config/media-features.ts";
+import type { audioProcessingFlags } from "@shepherdjerred/streambot/config/media-features.ts";
 import type {
   JoinVoiceInput,
   LeaveVoiceInput,
@@ -19,7 +20,7 @@ import type {
 import {
   endedShortError,
   StreamCrashError,
-  type StallInfo,
+  type StallListener,
 } from "@shepherdjerred/streambot/streamer/stream-errors.ts";
 import { SegmentClock } from "@shepherdjerred/streambot/streamer/segment-clock.ts";
 import {
@@ -29,11 +30,7 @@ import {
 } from "@shepherdjerred/streambot/types/ids.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
-import {
-  createStreamObserver,
-  playbackObserverOptions,
-  STALL_AFTER_SECONDS,
-} from "@shepherdjerred/streambot/observability/stream-observer.ts";
+import { playbackObserverOptions } from "@shepherdjerred/streambot/observability/stream-observer.ts";
 import {
   recordStreamSegmentEnd,
   streamActive,
@@ -41,12 +38,13 @@ import {
 } from "@shepherdjerred/streambot/observability/metrics.ts";
 import type { AssistantAudioPort } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 import { AssistantTransport } from "@shepherdjerred/streambot/streamer/assistant-transport.ts";
-import { buildStallReport } from "@shepherdjerred/streambot/streamer/stall-report.ts";
+import { segmentStallReporter } from "@shepherdjerred/streambot/streamer/stall-report.ts";
+import { segmentPlayerOptions } from "@shepherdjerred/streambot/streamer/segment-player-options.ts";
 import { VoiceAudioMixer } from "@shepherdjerred/streambot/streamer/voice-audio-mixer.ts";
+import { withDefaultStreamerDependencies } from "@shepherdjerred/streambot/streamer/streamer-dependencies.ts";
 import {
   buildPlaybackPrepareOptions,
   assertPlaybackTransport,
-  buildGoLivePlayOptions,
 } from "@shepherdjerred/streambot/streamer/prepare-options.ts";
 import {
   EMPTY_VOICE_CLOSE_SOURCE,
@@ -61,7 +59,7 @@ import type {
   StreamerLike,
   StreamObserverFactory,
 } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
-import { joinStreamerVoice } from "@shepherdjerred/streambot/streamer/join-voice.ts";
+import type { joinStreamerVoice } from "@shepherdjerred/streambot/streamer/join-voice.ts";
 import { observeUserbotGateway } from "@shepherdjerred/streambot/streamer/gateway-observability.ts";
 import { runStreamWithFallback } from "@shepherdjerred/streambot/streamer/run-stream.ts";
 import { seekPlayer } from "@shepherdjerred/streambot/streamer/seek-player.ts";
@@ -101,7 +99,7 @@ export class StreambotStreamer implements StreamerLike {
   /** Session-layer callback for Discord-side voice closes; cleared between sessions. */
   private voiceCloseListener: ((info: VoiceCloseInfo) => void) | null = null;
   /** Session-layer callback for mid-stream ffmpeg stalls; cleared between sessions. */
-  private stallListener: ((info: StallInfo) => void) | null = null;
+  private stallListener: StallListener | null = null;
   private voiceAudioListener: ((audio: ReceivedVoiceAudio) => void) | null =
     null;
   private voiceReceiveObserver: VoiceReceiveObserver | null = null;
@@ -111,6 +109,8 @@ export class StreambotStreamer implements StreamerLike {
    * segments so that a track change does not blink the speaking flag off and on.
    */
   private readonly mixer: VoiceAudioMixer;
+  /** The account's Go Live stream, kept open across consecutive video segments. */
+  private readonly goLive: GoLiveStreamLease;
   /** Adapts the shared voice pipeline's transport shape onto one long-lived mixer port. */
   private readonly assistantTransport: AssistantTransport;
   private readonly sharedOwner: StreambotStreamer | undefined;
@@ -136,12 +136,11 @@ export class StreambotStreamer implements StreamerLike {
     this.userToken = userToken;
     this.config = config;
     this.now = now;
-    this.createPlayer = lifecycleDeps.createPlayer ?? createSeekablePlayer;
-    this.createObserver = lifecycleDeps.createObserver ?? createStreamObserver;
-    this.joinStreamerVoice =
-      lifecycleDeps.joinStreamerVoice ?? joinStreamerVoice;
-    this.audioFlags =
-      lifecycleDeps.audioProcessingFlags ?? audioProcessingFlags;
+    const deps = withDefaultStreamerDependencies(lifecycleDeps);
+    this.createPlayer = deps.createPlayer;
+    this.createObserver = deps.createObserver;
+    this.joinStreamerVoice = deps.joinStreamerVoice;
+    this.audioFlags = deps.audioProcessingFlags;
     this.clock = new SegmentClock(this.now);
     this.client = shared?.owner.client ?? new Client();
     this.streamer = shared?.owner.streamer ?? new Streamer(this.client);
@@ -151,6 +150,7 @@ export class StreambotStreamer implements StreamerLike {
         connection: () => this.streamer.voiceConnection,
         musicBitrateBps: config.stream.bitrateAudioKbps * 1000,
       });
+    this.goLive = shared?.owner.goLive ?? deps.createGoLiveLease(this.streamer);
     this.assistantTransport =
       shared?.owner.assistantTransport ??
       new AssistantTransport(() => this.mixer.openAssistantAudio());
@@ -285,8 +285,12 @@ export class StreambotStreamer implements StreamerLike {
   ): void {
     this.voiceCloseListener = listener;
   }
-  setStallListener(listener: ((info: StallInfo) => void) | null): void {
+  setStallListener(listener: StallListener | null): void {
     this.stallListener = listener;
+  }
+  /** End the kept-open Go Live stream. A music handle never owns it, so it leaves it alone. */
+  releaseGoLive(reason: GoLiveReleaseReason): void {
+    if (this.transport !== "music") this.goLive.release(reason);
   }
   private safeStop(): void {
     this.clock.invalidate();
@@ -297,6 +301,7 @@ export class StreambotStreamer implements StreamerLike {
     }
     this.player = null;
     this.clock.stopClock();
+    this.releaseGoLive("stop");
     if (this.sharedOwner !== undefined) {
       this.sharedOwner.children.delete(this);
       return;
@@ -394,7 +399,7 @@ export class StreambotStreamer implements StreamerLike {
     // its very first frame through the mixer, and a video segment bakes it into the ffmpeg command
     // line as `audioVolume`. Either way the first sample the viewer hears is already at the
     // requested level, rather than at 100% until some later apply() lands.
-    this.applyMusicVolume(isMusic, input.volume);
+    this.enterTransport(isMusic, input.volume);
     // Once per segment (a seek restarts this player with the same options): a flip of any audio
     // flag lands on the next item, crash retry or hardware fallback, never mid-segment.
     const audioProcessing = await this.audioFlags(input.voice.guildId);
@@ -423,20 +428,16 @@ export class StreambotStreamer implements StreamerLike {
     // establish the requested media offset first. `beginSegment` deliberately leaves the elapsed
     // clock stopped: public checkpoint time must not advance before playback is actually attached.
     this.clock.beginSegment(startSeconds);
+    const stalls = segmentStallReporter({
+      pipelineMode,
+      transport,
+      offsetSeconds: () => this.clock.stallOffsetSeconds,
+      listener: () => this.stallListener,
+    });
     const { observer, dispose: disposeObserver } = this.createObserver(
       useHardware,
       this.now,
-      (lastMediaSeconds) => {
-        this.stallListener?.(
-          buildStallReport({
-            pipelineMode,
-            transport,
-            lastMediaSeconds,
-            offsetSeconds: this.clock.stallOffsetSeconds,
-            reason: `ffmpeg produced no output for ${String(STALL_AFTER_SECONDS)}s`,
-          }),
-        );
-      },
+      stalls.ffmpeg,
       // A music segment must leave the video-only gauges alone rather than writing zeros into them:
       // `hw_decode_engaged` pinned at 0 reads as "hardware decode broke", not "there is no video".
       playbackObserverOptions(
@@ -451,47 +452,23 @@ export class StreambotStreamer implements StreamerLike {
     // permitted to write to it. Opening the port here supersedes any previous segment's claim, so a
     // frame still in flight from a torn-down pipeline is dropped rather than sent.
     const musicPort = isMusic
-      ? this.mixer.openMusicPort({
-          onSendStall: () => {
-            this.stallListener?.(
-              buildStallReport({
-                pipelineMode,
-                transport,
-                lastMediaSeconds: undefined,
-                offsetSeconds: this.clock.stallOffsetSeconds,
-                reason: "no audio frame reached the voice connection",
-              }),
-            );
-          },
-        })
+      ? this.mixer.openMusicPort({ onSendStall: stalls.send })
       : null;
 
     // The seekable player owns prepare+play on one media connection. `finished` resolves at the
-    // true end of playback (or on stop) and rejects on an ffmpeg/encode failure — folding in the
-    // play/ffmpeg-failure race the old code did by hand, and letting `/stream seek` restart ffmpeg
-    // at a new offset without dropping the connection.
+    // true end of playback (or on stop) and rejects on an ffmpeg/encode failure, and `/stream seek`
+    // restarts ffmpeg at a new offset without dropping the connection.
     const player = this.createPlayer(
       this.streamer,
       concreteMediaInput(input.resolved),
-      {
-        prepare: { ...prepareOpts, observer },
-        play: {
-          // "voice" sends over the normal voice connection with plain microphone semantics and
-          // touches nothing on it — no signalVideo, no setSpeaking, no createStream/stopStream —
-          // because the assistant is sharing that connection and this segment only borrows it.
-          // The burst has to match `prepare.readrateInitialBurst` on both sides: the pacer
-          // free-runs until that many seconds of pts have been sent, pushing the ffmpeg-side
-          // burst into the receiver's jitter buffer rather than holding it in local queues. Only
-          // Go Live sets one — see `buildMusicPrepareOptions` for why the voice path stays paced
-          // until someone has profiled it — so the two travel together in one branch. The playout
-          // ceiling rides with them: it is the receiver headroom that burst lands in, and the
-          // voice connection carries no video for it to apply to.
-          ...(musicPort === null
-            ? buildGoLivePlayOptions(stream, input.resolved)
-            : { type: "voice" as const, audioSink: musicPort }),
-          observer,
-        },
-      },
+      segmentPlayerOptions({
+        stream,
+        resolved: input.resolved,
+        prepare: prepareOpts,
+        observer,
+        musicPort,
+        goLive: this.goLive,
+      }),
     );
     this.player = player;
     // If `start()` rejects (a startup/graph-init failure — the player now surfaces a failed initial
@@ -611,7 +588,10 @@ export class StreambotStreamer implements StreamerLike {
     log.info("left voice");
     await Promise.resolve();
   };
-  private applyMusicVolume(isMusic: boolean, volume: number): void {
-    if (isMusic) this.mixer.setDesiredVolume(volume);
+  private enterTransport(isMusic: boolean, volume: number): void {
+    if (!isMusic) return;
+    this.mixer.setDesiredVolume(volume);
+    // A legacy mixed queue moving from video to music: the Go Live stream has nothing left to show.
+    if (this.transport === undefined) this.goLive.release("transport-change");
   }
 }

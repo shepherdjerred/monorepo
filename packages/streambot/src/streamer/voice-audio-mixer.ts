@@ -1,4 +1,7 @@
-import type { AudioFrameSink } from "@shepherdjerred/discord-video-stream";
+import type {
+  AudioSendDropReason,
+  ReportingAudioFrameSink,
+} from "@shepherdjerred/discord-video-stream";
 // The Opus codecs live in the shared voice package, not the fork: #2742 extracted the voice
 // pipeline so two bots could share it, and took the codecs with it.
 import {
@@ -8,6 +11,8 @@ import {
 import type {
   AssistantAudioPort,
   MusicAudioPort,
+  SendStall,
+  SendStallReason,
   VoiceConnectionLike,
 } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 import {
@@ -120,9 +125,9 @@ function defaultWatchdog(tick: () => void, intervalMs: number): () => void {
  *   end of a reply used to drop the green ring in the middle of a song; it is now a set, and the
  *   opcode only moves on the 0↔1 edges.
  * - **Whether a frame actually went out.** `sendAudioFrame` returns `false` when the peer
- *   connection is not ready or no audio packetizer is installed. Both were silent, which is how a
- *   whole track can play to an empty channel while the machine reports a clean end. Every `false`
- *   is counted, and a run of them raises a stall.
+ *   connection is not ready, no audio packetizer is installed, or DAVE has no sender key. All were
+ *   silent, which is how a whole track can play to an empty channel while the machine reports a
+ *   clean end. Every `false` is counted, and a run of them raises a stall naming the last reason.
  *
  * **Passthrough is the steady state.** At unity gain with no assistant audio pending, the music
  * frame is forwarded byte-for-byte: no decode result is used, nothing is re-encoded, and the
@@ -163,9 +168,10 @@ export class VoiceAudioMixer {
   private musicToken = 0;
   private musicOpen = false;
   private stopWatchdog: (() => void) | null = null;
-  private onSendStall: (() => void) | null = null;
+  private onSendStall: ((stall: SendStall) => void) | null = null;
   private lastMusicEmitMs = 0;
   private musicAttemptsSinceEmit = 0;
+  private lastMusicDropReason: SendStallReason = "unreported";
 
   private musicDecoder: OpusFrameDecoder | null = null;
   private assistantDecoder: OpusFrameDecoder | null = null;
@@ -223,7 +229,9 @@ export class VoiceAudioMixer {
    * producer is healthy. This is the detector for the feature's worst failure mode — a whole song
    * playing to silence while every other signal reads normal.
    */
-  openMusicPort(options: { onSendStall?: () => void } = {}): MusicAudioPort {
+  openMusicPort(
+    options: { onSendStall?: (stall: SendStall) => void } = {},
+  ): MusicAudioPort {
     // Release the previous segment's resources WITHOUT touching the speaking flag: a track change
     // must not blink the green ring off and on again between two music segments.
     this.releaseMusicResources();
@@ -232,6 +240,7 @@ export class VoiceAudioMixer {
     this.onSendStall = options.onSendStall ?? null;
     this.lastMusicEmitMs = this.now();
     this.musicAttemptsSinceEmit = 0;
+    this.lastMusicDropReason = "unreported";
     this.stopWatchdog = (this.deps.startWatchdog ?? defaultWatchdog)(() => {
       this.tickWatchdog();
     }, WATCHDOG_TICK_MS);
@@ -317,7 +326,7 @@ export class VoiceAudioMixer {
   private handleMusicFrame(frame: Buffer, frametimeMs: number): boolean {
     this.musicAttemptsSinceEmit += 1;
     const connection = this.deps.connection()?.webRtcConn;
-    if (connection === undefined) return this.drop("no-connection");
+    if (connection === undefined) return this.dropMusic("no-connection");
 
     const gain = musicGain(this.desiredVolumePercent, this.assistantSpeaking);
     const pending = this.pendingAssistant;
@@ -326,12 +335,13 @@ export class VoiceAudioMixer {
     // which at a duck boundary is an audible click on top of the volume step. Running it always
     // costs one decode per frame and removes the transient entirely.
     const music = this.decodeMusic(frame);
-    if (music === null) return this.drop("codec-error");
+    if (music === null) return this.dropMusic("codec-error");
 
     if (gain === 1 && pending === null) {
       return this.emit(connection, frame, frametimeMs, "passthrough");
     }
-    if (music.length !== FRAME_SAMPLE_COUNT) return this.drop("frame-size");
+    if (music.length !== FRAME_SAMPLE_COUNT)
+      return this.dropMusic("frame-size");
 
     // Keep the reference: `takeAssistantFrame` clears `pendingAssistant`, so this is the only way
     // to report the send outcome back to the sender still waiting on this packet's airtime.
@@ -375,7 +385,10 @@ export class VoiceAudioMixer {
     }
   }
 
-  private emitMixed(connection: AudioFrameSink, mixed: Float32Array): boolean {
+  private emitMixed(
+    connection: ReportingAudioFrameSink,
+    mixed: Float32Array,
+  ): boolean {
     let packets: Uint8Array[];
     try {
       this.encoder ??= this.deps.createEncoder
@@ -384,13 +397,13 @@ export class VoiceAudioMixer {
       packets = this.encoder.encode(mixed);
     } catch (error) {
       log.error("mixed frame encode failed", { error: getErrorMessage(error) });
-      return this.drop("codec-error");
+      return this.dropMusic("codec-error");
     }
     // One whole 20 ms frame in yields exactly one packet out, which is what keeps the emitted
     // frame count equal to the input frame count and the RTP timestamp advancing once per frame.
     // Zero packets would mean the encoder buffered a partial frame — a broken contract, not a
     // transient — so it is reported rather than passed off as a successful send.
-    if (packets.length === 0) return this.drop("encoder-underrun");
+    if (packets.length === 0) return this.dropMusic("encoder-underrun");
     let sent = true;
     for (const packet of packets) {
       // A re-encoded frame is always 20 ms. The input frametime must NOT be reused here: it
@@ -561,12 +574,16 @@ export class VoiceAudioMixer {
   // --- shared ---------------------------------------------------------------
 
   private emit(
-    connection: AudioFrameSink,
+    connection: ReportingAudioFrameSink,
     frame: Buffer,
     frametimeMs: number,
     path: EmitPath,
   ): boolean {
     if (!connection.sendAudioFrame(frame, frametimeMs)) {
+      if (path === "passthrough" || path === "mixed") {
+        this.lastMusicDropReason =
+          connection.lastAudioDropReason ?? "unreported";
+      }
       return this.drop("transport");
     }
     this.emittedAudioSinceSpeaking = true;
@@ -576,6 +593,14 @@ export class VoiceAudioMixer {
       this.musicAttemptsSinceEmit = 0;
     }
     return true;
+  }
+
+  /** {@link drop} for a music frame, remembered so a send-side stall can say why. */
+  private dropMusic(
+    reason: Exclude<SendStallReason, AudioSendDropReason | "unreported">,
+  ): boolean {
+    this.lastMusicDropReason = reason;
+    return this.drop(reason);
   }
 
   /** Count a frame that did not reach the wire and report it as such. Always returns false. */
@@ -605,6 +630,10 @@ export class VoiceAudioMixer {
    * Fire only when frames were offered and none of them landed. If ffmpeg has gone quiet there are
    * no attempts to count, and the ffmpeg progress watchdog owns that case — overlapping the two
    * would give a music segment a second, much shorter stall timeout than a video one.
+   *
+   * The stall carries the last drop reason. Logging it is the listener's job, because only the
+   * session knows whether the room is empty — and with nobody listening a stall is a hold, not an
+   * error worth paging on.
    */
   private tickWatchdog(): void {
     if (!this.musicOpen) return;
@@ -613,9 +642,6 @@ export class VoiceAudioMixer {
     this.lastMusicEmitMs = this.now();
     this.musicAttemptsSinceEmit = 0;
     voiceMixerSendStallsTotal.inc();
-    log.error("no audio frame reached the voice connection", {
-      afterMs: this.sendStallAfterMs,
-    });
-    this.onSendStall?.();
+    this.onSendStall?.({ lastDropReason: this.lastMusicDropReason });
   }
 }

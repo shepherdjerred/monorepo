@@ -46,11 +46,15 @@ test("natural track loops create individual history runs while pause, seek, and 
   handle.dispatch({ type: "ADD", source, requesterId: userId, requestId });
   await vi.waitFor(() => expect(runs().total).toBe(1));
   handle.dispatch({ type: "SET_LOOP", mode: "track" });
+  // The run row is written on the `streaming` snapshot; the stream itself starts after the
+  // pre-stream state persist, so wait for it before ending it.
+  await vi.waitFor(() => expect(room.completions).toHaveLength(1));
   const complete = room.completions[0];
   if (complete === undefined) throw new Error("Missing stream completion");
   complete();
   await vi.waitFor(() => expect(runs().total).toBe(2));
   expect(runs().items.filter((run) => run.ended_at !== null)).toHaveLength(1);
+  await vi.waitFor(() => expect(room.plays).toHaveLength(2));
   handle.dispatch({ type: "PAUSE", positionSeconds: 12 });
   handle.dispatch({ type: "RESUME" });
   await vi.waitFor(() => expect(room.plays).toHaveLength(3));

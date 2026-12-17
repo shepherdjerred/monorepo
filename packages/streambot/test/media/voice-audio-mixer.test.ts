@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { AudioSendDropReason } from "@shepherdjerred/discord-video-stream";
 import {
   DiscordOpusFrameDecoder,
   DiscordOpusFrameEncoder,
@@ -11,6 +12,7 @@ import {
   type OpusFrameEncoder,
 } from "@shepherdjerred/streambot/streamer/voice-audio-mixer.ts";
 import { FRAME_SAMPLE_COUNT } from "@shepherdjerred/streambot/streamer/audio-frame-mix.ts";
+import type { SendStall } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 
 /**
  * The mixer's tests assert **absolute** sample levels, never ratios between them.
@@ -106,13 +108,24 @@ class FakeConnection {
     this.speaking.push(value);
   }
 
-  readonly webRtcConn = {
-    sendAudioFrame: (frame: Buffer, frametimeMs: number): boolean => {
+  /** Why the fake refuses a frame while `accept` is false. */
+  refuseReason: AudioSendDropReason = "not_ready";
+
+  readonly webRtcConn: {
+    sendAudioFrame: (frame: Buffer, frametimeMs: number) => boolean;
+    lastAudioDropReason: AudioSendDropReason | null;
+  } = {
+    sendAudioFrame: (frame, frametimeMs) => {
       this.tick(this.workMs);
-      if (!this.accept) return false;
+      if (!this.accept) {
+        this.webRtcConn.lastAudioDropReason = this.refuseReason;
+        return false;
+      }
+      this.webRtcConn.lastAudioDropReason = null;
       this.sent.push({ frame, frametimeMs });
       return true;
     },
+    lastAudioDropReason: null,
   };
 }
 
@@ -577,6 +590,76 @@ describe("VoiceAudioMixer send-side stall watchdog", () => {
     expect(stalls).toHaveLength(1);
   });
 
+  test.each(["not_ready", "no_packetizer", "dave_pending"] as const)(
+    "names the connection's %s refusal in the stall while keeping the boolean result",
+    (reason) => {
+      const stalls: SendStall[] = [];
+      const context = harness({ sendStallAfterMs: 5000 });
+      const port = context.mixer.openMusicPort({
+        onSendStall: (stall) => stalls.push(stall),
+      });
+      context.connection.accept = false;
+      context.connection.refuseReason = reason;
+
+      const frame = Buffer.from(toFakeOpus(constantFrame(MUSIC_LEVEL)));
+      expect(port.sendAudioFrame(frame, 20)).toBe(false);
+      context.clock.advance(6000);
+      expect(port.sendAudioFrame(frame, 20)).toBe(false);
+      context.fireWatchdog();
+
+      expect(stalls).toEqual([{ lastDropReason: reason }]);
+    },
+  );
+
+  test("names the mixer's own drop when the frame never reached the transport", () => {
+    const stalls: SendStall[] = [];
+    const context = harness({
+      sendStallAfterMs: 5000,
+      decoderOverride: new Float32Array(100).fill(0.5),
+    });
+    // Mix mode, so the wrong-sized decode is dropped by the mixer before any send.
+    context.mixer.setDesiredVolume(50);
+    const port = context.mixer.openMusicPort({
+      onSendStall: (stall) => stalls.push(stall),
+    });
+
+    const frame = Buffer.from(toFakeOpus(constantFrame(MUSIC_LEVEL)));
+    port.sendAudioFrame(frame, 20);
+    context.clock.advance(6000);
+    port.sendAudioFrame(frame, 20);
+    context.fireWatchdog();
+
+    expect(stalls).toEqual([{ lastDropReason: "frame-size" }]);
+  });
+
+  test("keeps the segment alive through a stall, and stays quiet once frames land again", () => {
+    // The hold path: the session declines to recover from a stall in an empty room, so the same
+    // port keeps receiving frames. When a listener returns and the connection accepts again, the
+    // watchdog must not fire a stale stall for the earlier refusals.
+    const stalls: SendStall[] = [];
+    const context = harness({ sendStallAfterMs: 5000 });
+    const port = context.mixer.openMusicPort({
+      onSendStall: (stall) => stalls.push(stall),
+    });
+    const frame = Buffer.from(toFakeOpus(constantFrame(MUSIC_LEVEL)));
+    context.connection.accept = false;
+    for (let index = 0; index < 300; index += 1) {
+      port.sendAudioFrame(frame, 20);
+      context.clock.advance(20);
+      context.fireWatchdog();
+    }
+    expect(stalls).toEqual([{ lastDropReason: "not_ready" }]);
+
+    context.connection.accept = true;
+    for (let index = 0; index < 500; index += 1) {
+      expect(port.sendAudioFrame(frame, 20)).toBe(true);
+      context.clock.advance(20);
+      context.fireWatchdog();
+    }
+    expect(stalls).toHaveLength(1);
+    expect(context.connection.sent).toHaveLength(500);
+  });
+
   test("stays silent when ffmpeg simply stopped producing", () => {
     const stalls: number[] = [];
     const context = harness({ sendStallAfterMs: 5000 });
@@ -804,6 +887,7 @@ describe("VoiceAudioMixer speaking teardown safety", () => {
           events.push(frame.equals(OPUS_SILENCE_FRAME) ? "silence" : "audio");
           return true;
         },
+        lastAudioDropReason: null,
       },
       setSpeaking: (speaking: boolean) => {
         events.push(`speaking:${String(speaking)}`);

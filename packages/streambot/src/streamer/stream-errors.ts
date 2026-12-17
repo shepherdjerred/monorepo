@@ -1,4 +1,5 @@
 import { FfmpegExitError } from "@shepherdjerred/discord-video-stream";
+import type { SendStallReason } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 import type {
   CrashReason,
   PipelineMode,
@@ -62,12 +63,25 @@ export class StreamCrashError extends Error {
   }
 }
 
-/** A detected mid-stream stall: ffmpeg alive but silent past the watchdog threshold. */
+/**
+ * A detected mid-stream stall: ffmpeg alive but silent past the watchdog threshold, or ffmpeg
+ * producing while the send-side watchdog sees no frame reach the voice connection.
+ */
 export type StallInfo = {
   /** Playback position (seconds) when the stall was detected. */
   positionSeconds: number;
   reason: string;
+  /** Set only for a send-side stall: why the last music frame did not land. */
+  sendDropReason?: SendStallReason;
 };
+
+/**
+ * What the stall listener did with a stall. `recover` hands it to the machine's bounded crash
+ * retry and counts it as a segment death; `hold` leaves the segment running untouched.
+ */
+export type StallDisposition = "hold" | "recover";
+
+export type StallListener = (info: StallInfo) => StallDisposition;
 
 /**
  * Classify an ffmpeg exit 0 that landed far short of the probed media duration as a truncation.

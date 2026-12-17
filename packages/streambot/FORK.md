@@ -45,6 +45,11 @@ live seek and no pause. Our fork adds seek:
   restarts ffmpeg with an input `-ss` offset and re-attaches the demux → stream pipeline onto the
   **same** Go-Live connection — viewers see a seek, not a stream restart. Seek is absolute
   (`/stream seek 1:30`); it acts on the live stream as a side-channel, not a machine event.
+- **Consecutive video items share one Go Live stream.** A `GoLiveStreamLease` passed as the
+  player's `streamLease` keeps the stream open across players: the next item, a subtitle change,
+  and crash or hardware→software retries re-send only what changed (video attributes for a new size
+  or frame rate) instead of stopping and re-creating the stream. The owner releases it when the slot
+  goes idle, the transport changes, or playback stops.
 - Pause and resume restart ordinary media at the saved position. Live sports
   retain their restricted play, skip/stop, and volume controls.
 - Live streams (yt-dlp `is_live`) play but report no duration; seeking them is not meaningful.

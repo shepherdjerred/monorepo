@@ -162,6 +162,9 @@ async function main(): Promise<void> {
     if (!streamer.guildIds().includes(guildId)) {
       throw new Error("Streamer is not a member of the test guild");
     }
+    actor.subscribe((snapshot) => {
+      if (snapshot.matches("waiting")) streamer.releaseGoLive("idle");
+    });
     actor.start();
     actor.send({
       type: "ADD",

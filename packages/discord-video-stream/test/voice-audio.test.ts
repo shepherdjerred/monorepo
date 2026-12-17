@@ -513,13 +513,31 @@ describe("outbound voice audio", () => {
   test("reports a dropped frame when the transport is not connected", () => {
     const streamer = new Streamer(new Client());
     const voice = new VoiceConnection(streamer, "guild-1", "bot-1", "channel-1", () => {});
+    expect(voice.webRtcConn.lastAudioDropReason).toBeNull();
     expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(false);
+    expect(voice.webRtcConn.lastAudioDropReason).toBe("not_ready");
   });
 
   test("reports a dropped frame when no audio packetizer is installed", () => {
     const voice = connectedVoice();
     expect(voice.webRtcConn.ready).toBe(true);
     expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(false);
+    expect(voice.webRtcConn.lastAudioDropReason).toBe("no_packetizer");
+  });
+
+  test("reports a dropped frame while DAVE is required and has no sender key", () => {
+    const voice = connectedVoice();
+    voice.webRtcConn.setAudioPacketizer();
+    // Discord negotiated DAVE, but no MLS group has produced a key yet — the state a fresh
+    // `initDave()` leaves the session in until the gateway's commit/welcome arrives.
+    voice["_daveProtocolVersion"] = 1;
+    const packetizer = voice.webRtcConn["_audioPacketizer"];
+    const before = packetizer.rtpConfig.timestamp;
+
+    expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(false);
+    expect(voice.webRtcConn.lastAudioDropReason).toBe("dave_pending");
+    // A refused frame must not advance the RTP clock.
+    expect(packetizer.rtpConfig.timestamp).toBe(before);
   });
 
   test("reports a sent frame once the packetizer is installed, and advances the RTP clock", () => {
@@ -532,6 +550,16 @@ describe("outbound voice audio", () => {
 
     // 20ms at the Opus 48kHz clock rate.
     expect(packetizer.rtpConfig.timestamp - before).toBe(960);
+  });
+
+  test("clears the drop reason once a frame lands again", () => {
+    const voice = connectedVoice();
+    expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(false);
+    expect(voice.webRtcConn.lastAudioDropReason).toBe("no_packetizer");
+    voice.webRtcConn.setAudioPacketizer();
+
+    expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(true);
+    expect(voice.webRtcConn.lastAudioDropReason).toBeNull();
   });
 });
 

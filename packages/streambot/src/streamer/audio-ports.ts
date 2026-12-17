@@ -1,4 +1,8 @@
-import type { AudioFrameSink } from "@shepherdjerred/discord-video-stream";
+import type {
+  AudioFrameSink,
+  AudioSendDropReason,
+  ReportingAudioFrameSink,
+} from "@shepherdjerred/discord-video-stream";
 
 /**
  * The handles {@link ../streamer/voice-audio-mixer.ts VoiceAudioMixer} hands out, and the only way
@@ -15,12 +19,13 @@ import type { AudioFrameSink } from "@shepherdjerred/discord-video-stream";
  *
  * Structural rather than the concrete class so tests drive the mixer without a live Discord
  * connection. `sendAudioFrame` returning `false` is the whole reason this feature can report a
- * failure at all — the wrapper returns it when the peer connection is not ready or no audio
- * packetizer is installed, and both of those are otherwise completely silent.
+ * failure at all — the wrapper returns it when the peer connection is not ready, no audio
+ * packetizer is installed, or DAVE has no sender key yet, and all three are otherwise silent.
  */
 export type VoiceConnectionLike = {
   setSpeaking: (speaking: boolean) => void;
-  webRtcConn: AudioFrameSink;
+  /** Also says why it refused the last frame, which a send-side stall reports. */
+  webRtcConn: ReportingAudioFrameSink;
 };
 
 /**
@@ -62,4 +67,23 @@ export type AssistantAudioPort = {
    * deadlocked. Idempotent.
    */
   close: () => void;
+};
+
+/**
+ * The most recent reason a music frame failed to land, as a send-side stall reports it. A transport
+ * refusal carries the connection's own reason; the mixer's own drops keep their names, and
+ * `unreported` is a transport refusal from a sink that named no reason. Finite by construction: it
+ * is a log field and a recovery input, never free text.
+ */
+export type SendStallReason =
+  | AudioSendDropReason
+  | "no-connection"
+  | "codec-error"
+  | "frame-size"
+  | "encoder-underrun"
+  | "unreported";
+
+/** What the mixer's send-side watchdog knows when it fires. */
+export type SendStall = {
+  readonly lastDropReason: SendStallReason;
 };

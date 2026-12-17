@@ -224,6 +224,11 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
 
   public abstract get daveChannelId(): string;
 
+  /** True once this connection was stopped locally or closed for good by Discord. */
+  public get closed(): boolean {
+    return this._closed;
+  }
+
   stop(): void {
     this._closed = true;
     this._earlyDaveExternalSender = undefined;

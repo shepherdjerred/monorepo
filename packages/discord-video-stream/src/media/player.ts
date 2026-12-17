@@ -2,6 +2,7 @@ import Log from "debug-level";
 import type { Readable } from "node:stream";
 import type { Streamer } from "../client/index.js";
 import type { WebRtcConnWrapper } from "../client/voice/WebRtcWrapper.js";
+import type { GoLiveStreamLease, GoLiveVideoFormat } from "./GoLiveStreamLease.js";
 import {
   attachPipeline as defaultAttachPipeline,
   mergePlayStreamOptions,
@@ -32,6 +33,12 @@ export type SeekablePlayerOptions = {
    * never finish). Default 5000.
    */
   ffmpegSettleTimeoutMs?: number;
+  /**
+   * Go Live only: send on a stream the caller keeps open across players instead of opening one in
+   * `start()` and stopping it when this player ends. The player then never stops the stream; it
+   * only tells the lease it stopped sending. The lease's owner decides when the stream ends.
+   */
+  streamLease?: GoLiveStreamLease;
 };
 
 type FfmpegSettle =
@@ -98,6 +105,7 @@ export function createSeekablePlayer(
   const mergedPlay = mergePlayStreamOptions(options.play ?? {});
   const playType = mergedPlay.type;
   const ffmpegSettleTimeoutMs = options.ffmpegSettleTimeoutMs ?? 5000;
+  const streamLease = playType === "go-live" ? options.streamLease : undefined;
 
   let conn: WebRtcConnWrapper | undefined;
   let connConfigured = false;
@@ -136,6 +144,11 @@ export function createSeekablePlayer(
     // speaking flag or the video attributes would be reaching into somebody else's state — see the
     // ownership note on PlayStreamOptions.type.
     if (playType === "voice") return;
+    // A leased stream outlives this player: keep it up, frozen on the last frame, for the next one.
+    if (streamLease !== undefined) {
+      streamLease.detach();
+      return;
+    }
     if (playType === "go-live") streamer.stopStream();
     else streamer.signalVideo(false);
     conn.mediaConnection.setSpeaking(false);
@@ -197,6 +210,13 @@ export function createSeekablePlayer(
               ? { normalizeTimestamps: false }
               : {}),
           configureConn: !connConfigured,
+          ...(streamLease === undefined
+            ? {}
+            : {
+                configureVideo: (leased: WebRtcConnWrapper, format: GoLiveVideoFormat) => {
+                  streamLease.configure(leased, format, mergedPlay.videoPlayoutDelayMaxMs);
+                },
+              }),
         },
         abort.signal,
       );
@@ -290,7 +310,9 @@ export function createSeekablePlayer(
     },
     async start() {
       if (stopped) return;
-      if (playType === "go-live") {
+      if (streamLease !== undefined) {
+        conn = await streamLease.acquire(options.prepare?.videoCodec);
+      } else if (playType === "go-live") {
         conn = await streamer.createStream();
       } else {
         if (!streamer.voiceConnection)

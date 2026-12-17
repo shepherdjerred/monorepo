@@ -51,6 +51,7 @@ import { describeSnapshot } from "@shepherdjerred/streambot/session/status-snaps
 import { NumberedSessions } from "@shepherdjerred/streambot/session/numbered-sessions.ts";
 import { enqueueSessionSnapshot } from "@shepherdjerred/streambot/session/session-checkpoint.ts";
 import { RoomChangeHub } from "@shepherdjerred/streambot/session/room-change-hub.ts";
+import { RoomOccupancy } from "@shepherdjerred/streambot/streamer/room-occupancy.ts";
 import { createSession } from "@shepherdjerred/streambot/session/create-session.ts";
 import {
   AUDIO_CHANNEL,
@@ -74,6 +75,8 @@ export class SessionManager {
   readonly stationFeeder: StationFeeder;
   readonly numbered: NumberedSessions;
   readonly changes = new RoomChangeHub();
+  /** Rooms with no human listener; written by `VoiceTopologyWatcher`, read on send stalls. */
+  readonly occupancy = new RoomOccupancy();
 
   constructor(deps: SessionManagerDeps) {
     this.deps = deps;
@@ -425,6 +428,7 @@ export class SessionManager {
     return createSession(params, {
       deps: this.deps,
       changes: this.changes,
+      occupancy: this.occupancy,
       stationFeeder: this.stationFeeder,
       controlVoiceStation: ({ session, ...input }) =>
         executeVoiceStationControl({

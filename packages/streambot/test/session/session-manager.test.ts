@@ -19,6 +19,11 @@ import type {
 } from "@shepherdjerred/streambot/discord/player-card/player-card-manager.ts";
 import type { VoiceCloseInfo } from "@shepherdjerred/streambot/streamer/voice-close-source.ts";
 import type {
+  StallDisposition,
+  StallInfo,
+  StallListener,
+} from "@shepherdjerred/streambot/streamer/stream-errors.ts";
+import type {
   ResolvedSource,
   RunStreamInput,
 } from "@shepherdjerred/streambot/machine/types.ts";
@@ -62,6 +67,12 @@ type FakeStreamer = StreamerLike & {
   ) => void;
   positionSeconds: { value: number | null };
   lastRunStreamInput: { value: RunStreamInput | null };
+  /** Fire the registered stall listener, as the streamer's watchdogs do. */
+  triggerStall: (info: StallInfo) => StallDisposition | null;
+  runStreamCalls: { value: number };
+  /** End the running segment naturally, as a finished file does. */
+  endCurrentStream: () => void;
+  goLiveReleases: string[];
 };
 
 function fakeStreamer(): FakeStreamer {
@@ -72,6 +83,10 @@ function fakeStreamer(): FakeStreamer {
   }[] = [];
   const positionSeconds = { value: 0 };
   const lastRunStreamInput: { value: RunStreamInput | null } = { value: null };
+  const runStreamCalls = { value: 0 };
+  let stallListener: StallListener | null = null;
+  let endCurrent: (() => void) | null = null;
+  const goLiveReleases: string[] = [];
   const triggerVoiceCloseForConnection = (
     connectionIndex: number,
     info: VoiceCloseInfo,
@@ -97,7 +112,9 @@ function fakeStreamer(): FakeStreamer {
     },
     runStream: (input, signal) =>
       new Promise<void>((resolve) => {
+        runStreamCalls.value += 1;
         lastRunStreamInput.value = input;
+        endCurrent = resolve;
         if (signal.aborted) {
           resolve();
           return;
@@ -121,9 +138,18 @@ function fakeStreamer(): FakeStreamer {
     setVoiceCloseListener: (next) => {
       listener = next;
     },
-    setStallListener: () => {
-      /* stall recovery is exercised at the machine layer */
+    setStallListener: (next) => {
+      stallListener = next;
     },
+    triggerStall: (info) => stallListener?.(info) ?? null,
+    runStreamCalls,
+    endCurrentStream: () => {
+      endCurrent?.();
+    },
+    releaseGoLive: (reason) => {
+      goLiveReleases.push(reason);
+    },
+    goLiveReleases,
     triggerVoiceClose: (info) => {
       triggerVoiceCloseForConnection(connections.length - 1, info);
     },
@@ -596,6 +622,138 @@ async function expectStayedDownWithoutState(
   expect(harness.pool.acquireCount()).toBe(1);
   await harness.manager.destroyAll();
 }
+
+/** A session playing "Clip" with "Next" queued behind it. */
+async function playingSession() {
+  const harnessed = await sessionHarness(1);
+  const streamer = harnessed.pool.streamers[0];
+  if (!streamer) throw new Error("Missing fake streamer");
+  const handle = addFile(harnessed.manager);
+  handle?.dispatch({
+    type: "ADD",
+    source: { kind: "file", path: "/next.mkv", title: "Next" },
+    requesterId: USER,
+  });
+  await waitUntil(() => streamer.runStreamCalls.value === 1);
+  if (handle === null || handle === undefined) throw new Error("no handle");
+  return { ...harnessed, streamer, handle };
+}
+
+/**
+ * The alone-skip regression: when the last listener left, Discord stopped carrying our audio, the
+ * send-side watchdog fired every 5 s, and each stall consumed a crash retry until the item was
+ * marked failed and the queue advanced — burning queued tracks until the alone timer ended the
+ * room. Captured incidents: 2026-12-10 07:33Z, 19:14Z and 2026-12-12 08:41Z.
+ */
+describe("SessionManager send stalls in an empty room", () => {
+  const SEND_STALL: StallInfo = {
+    positionSeconds: 42,
+    reason: "no audio frame reached the voice connection",
+    sendDropReason: "not_ready",
+  };
+
+  test.each([
+    "not_ready",
+    "no_packetizer",
+    "dave_pending",
+    "unreported",
+  ] as const)(
+    "holds a %s send stall with nobody listening: same item, queue intact, no retry",
+    async (sendDropReason) => {
+      const { manager, streamer, handle } = await playingSession();
+      try {
+        manager.occupancy.markAlone(GUILD, CHANNEL_A);
+        for (let stall = 0; stall < 5; stall += 1) {
+          expect(streamer.triggerStall({ ...SEND_STALL, sendDropReason })).toBe(
+            "hold",
+          );
+        }
+        await sleep(50);
+
+        expect(streamer.runStreamCalls.value).toBe(1);
+        expect(handle.view()).toMatchObject({
+          state: "streaming",
+          current: { title: "Clip" },
+          queue: [{ title: "Next" }],
+        });
+      } finally {
+        await manager.destroyAll();
+      }
+    },
+  );
+
+  test("recovers the same send stall through the bounded retry while someone is listening", async () => {
+    const { manager, streamer, handle } = await playingSession();
+    try {
+      expect(streamer.triggerStall(SEND_STALL)).toBe("recover");
+      // The crash-retry path re-runs the same item at the stalled position.
+      await waitUntil(() => streamer.runStreamCalls.value === 2);
+      expect(streamer.lastRunStreamInput.value?.seekSeconds).toBe(42);
+      expect(handle.view()).toMatchObject({
+        current: { title: "Clip" },
+        queue: [{ title: "Next" }],
+      });
+    } finally {
+      await manager.destroyAll();
+    }
+  });
+
+  test("an ffmpeg stall still recovers in an empty room", async () => {
+    const { manager, streamer } = await playingSession();
+    try {
+      manager.occupancy.markAlone(GUILD, CHANNEL_A);
+      expect(
+        streamer.triggerStall({
+          positionSeconds: 42,
+          reason: "ffmpeg produced no output for 30s",
+        }),
+      ).toBe("recover");
+      await waitUntil(() => streamer.runStreamCalls.value === 2);
+    } finally {
+      await manager.destroyAll();
+    }
+  });
+
+  test("a listener rejoining after a hold keeps the held item playing, and later stalls recover", async () => {
+    const { manager, streamer, handle } = await playingSession();
+    try {
+      manager.occupancy.markAlone(GUILD, CHANNEL_A);
+      expect(streamer.triggerStall(SEND_STALL)).toBe("hold");
+      manager.occupancy.markOccupied(GUILD, CHANNEL_A);
+      await sleep(50);
+
+      // The held segment was never torn down: frames landing again is playback continuing.
+      expect(streamer.runStreamCalls.value).toBe(1);
+      expect(handle.view()).toMatchObject({
+        state: "streaming",
+        current: { title: "Clip" },
+      });
+      // With someone back, a stall that persists is a real failure again.
+      expect(streamer.triggerStall(SEND_STALL)).toBe("recover");
+      await waitUntil(() => streamer.runStreamCalls.value === 2);
+    } finally {
+      await manager.destroyAll();
+    }
+  });
+});
+
+describe("SessionManager Go Live continuity", () => {
+  test("keeps the Go Live stream between queued items and releases it once the queue runs dry", async () => {
+    const { manager, streamer, handle } = await playingSession();
+    try {
+      streamer.endCurrentStream();
+      await waitUntil(() => streamer.runStreamCalls.value === 2);
+      expect(handle.view()).toMatchObject({ state: "streaming", queue: [] });
+      expect(streamer.goLiveReleases).not.toContain("idle");
+
+      streamer.endCurrentStream();
+      await waitUntil(() => handle.view().state === "waiting");
+      expect(streamer.goLiveReleases).toContain("idle");
+    } finally {
+      await manager.destroyAll();
+    }
+  });
+});
 
 describe("SessionManager voice-loss recovery", () => {
   test("transient close: state survives teardown and the session auto-resumes at position", async () => {

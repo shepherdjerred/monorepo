@@ -24,6 +24,7 @@ import {
 } from "../processing/AnnexBHelper.js";
 import { rewriteSPSVUI } from "../processing/SPSVUIRewriter.js";
 import type { BaseMediaConnection } from "./BaseMediaConnection.js";
+import type { AudioSendDropReason } from "../../media/AudioSink.js";
 import { parseVideoFeedback, type VideoFeedback, type VideoSubmission } from "./VideoFeedback.js";
 
 /**
@@ -112,6 +113,7 @@ export class WebRtcConnWrapper {
   private _audioTrack?: Track;
   private _videoTrack?: Track;
   private _audioPacketizer?: RtpPacketizer;
+  private _lastAudioDropReason: AudioSendDropReason | null = null;
   // Receive depacketization wraps the outbound audio chain; sending-only tracks bind the
   // packetizer directly. Rebuild this together with the packetizer on transport replacement.
   private _audioMediaHandler?: MediaHandler;
@@ -248,6 +250,34 @@ export class WebRtcConnWrapper {
     return this._webRtcConn?.state() === "connected";
   }
 
+  /** The codec the installed video packetizer sends, or undefined before {@link setPacketizer}. */
+  public get videoCodec(): SupportedVideoCodec | undefined {
+    return this._videoCodec;
+  }
+
+  /**
+   * Advance both RTP media clocks by wall-clock time that passed with nothing sent.
+   *
+   * RTP timestamps are a media clock: receivers estimate jitter and schedule playout from the
+   * difference between arrival spacing and timestamp spacing. When a kept-alive stream goes quiet
+   * between two sources, the next frame arrives `elapsedMs` late while its timestamp has advanced
+   * by one frame, which reads as `elapsedMs` of network jitter and inflates the receiver's buffer.
+   * Advancing both clocks by the gap keeps timestamps tracking wall time, exactly as if the gap had
+   * been sent as media.
+   */
+  public advanceMediaClocks(elapsedMs: number): void {
+    if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return;
+    for (const packetizer of [this._audioPacketizer, this._videoPacketizer]) {
+      if (packetizer === undefined) continue;
+      const { rtpConfig } = packetizer;
+      rtpConfig.timestamp = advanceRtpTimestamp(
+        rtpConfig.timestamp,
+        elapsedMs,
+        rtpConfig.clockRate,
+      );
+    }
+  }
+
   /** Whether normal voice media is currently protected by a ready DAVE session. */
   public get daveReady(): boolean {
     return this._mediaConn.daveReady;
@@ -267,13 +297,14 @@ export class WebRtcConnWrapper {
    *   run of `false` as a failed segment rather than as playback.
    */
   public sendAudioFrame(frame: Buffer, frametime: number): boolean {
-    if (!this.ready) return false;
-    if (!this._audioPacketizer) return false;
+    if (!this.ready) return this._dropAudio("not_ready");
+    if (!this._audioPacketizer) return this._dropAudio("no_packetizer");
     const { rtpConfig } = this._audioPacketizer;
     const { clockRate } = rtpConfig;
     const daveSession = this.mediaConnection.daveSession;
     const daveRequired = this.mediaConnection.daveRequired;
-    if (daveRequired && daveSession?.canEncrypt !== true) return false;
+    if (daveRequired && daveSession?.canEncrypt !== true)
+      return this._dropAudio("dave_pending");
     frame = prepareAssistantOpus(
       frame,
       daveRequired,
@@ -287,7 +318,23 @@ export class WebRtcConnWrapper {
       frametime,
       clockRate,
     );
+    this._lastAudioDropReason = null;
     return true;
+  }
+
+  /**
+   * Why the most recent {@link sendAudioFrame} returned `false`, or `null` when the most recent
+   * frame went out (or none has been offered). The boolean stays the contract; this is the
+   * diagnosis a caller attaches to a run of refusals, so a send-side stall can say whether the
+   * transport was down, never armed, or waiting on a DAVE sender key.
+   */
+  public get lastAudioDropReason(): AudioSendDropReason | null {
+    return this._lastAudioDropReason;
+  }
+
+  private _dropAudio(reason: AudioSendDropReason): false {
+    this._lastAudioDropReason = reason;
+    return false;
   }
 
   public setAudioPacketizer(): void {
