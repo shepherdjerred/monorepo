@@ -29,4 +29,6 @@ the event tail usually explain it.
 - Actors receive no chat or messages, never join, and cannot drive client UI
   (dialogs, inventories); prove those with the-storm's Mineflayer E2E suite.
 - A denied `use` still reports `ok: true`, so assert effects.
+- Actors pick up items only when spawned with `--pickup-items` (scenario
+  `pickupItems: true`); `use` with a minecart in hand on a rail places it.
 - Playtests never run against live servers.

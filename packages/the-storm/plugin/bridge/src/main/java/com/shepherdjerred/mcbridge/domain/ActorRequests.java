@@ -59,8 +59,12 @@ public final class ActorRequests {
     }
   }
 
-  /** {@code POST /v1/actors}. */
-  public record Spawn(ActorName name, String world, BlockPos at, Mode mode, boolean op) {}
+  /**
+   * {@code POST /v1/actors}. {@code pickupItems} lets the actor pick up dropped items it touches,
+   * as a player does, so pickup events fire for it.
+   */
+  public record Spawn(
+      ActorName name, String world, BlockPos at, Mode mode, boolean op, boolean pickupItems) {}
 
   /** {@code POST /v1/actors/:name/goto}: arrive within {@code range} blocks or give up. */
   public record Goto(BlockPos pos, double range, Duration timeout) {

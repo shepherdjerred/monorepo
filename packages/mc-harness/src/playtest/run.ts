@@ -179,6 +179,9 @@ class ScenarioRun {
         at: spec.at,
         ...(spec.gameMode === undefined ? {} : { gameMode: spec.gameMode }),
         ...(spec.op === undefined ? {} : { op: spec.op }),
+        ...(spec.pickupItems === undefined
+          ? {}
+          : { pickupItems: spec.pickupItems }),
       });
     }
     recorder.currentStep = "setup";

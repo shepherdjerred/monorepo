@@ -3,7 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newRunId } from "#daemon/playtests.ts";
-import type { InfoResponse } from "#protocol/bridge.ts";
+import {
+  ActorSpawnRequestSchema,
+  type InfoResponse,
+} from "#protocol/bridge.ts";
 import {
   PlaytestRunRequestSchema,
   playtestExitCode,
@@ -92,6 +95,39 @@ describe("scenario loading", () => {
       timeoutMs: 120_000,
       actors: ["alice"],
     });
+  });
+
+  it("lets an actor opt in to picking up items", async () => {
+    const file = path.join(dir, "pickup.playtest.ts");
+    await Bun.write(
+      file,
+      `export default {
+        name: "pickup",
+        actors: { alice: { at: { x: 0, y: -60, z: 0 }, pickupItems: true } },
+        run: async () => {},
+      };`,
+    );
+    const scenario = await loadScenario(file);
+    expect(scenario.actors?.["alice"]?.pickupItems).toBe(true);
+    expect(
+      ActorSpawnRequestSchema.parse({
+        name: "alice",
+        world: "world",
+        at: { x: 0, y: -60, z: 0 },
+        pickupItems: true,
+      }).pickupItems,
+    ).toBe(true);
+
+    const bad = path.join(dir, "bad-pickup.playtest.ts");
+    await Bun.write(
+      bad,
+      `export default {
+        name: "bad",
+        actors: { alice: { at: { x: 0, y: -60, z: 0 }, pickupItems: "yes" } },
+        run: async () => {},
+      };`,
+    );
+    await expect(loadScenario(bad)).rejects.toThrow(/pickupItems/u);
   });
 
   it("rejects a file that does not export a scenario", async () => {

@@ -290,7 +290,7 @@ final class BridgeRoutes {
   }
 
   private Response spawnActor(Request request) {
-    Fields body = request.json(Set.of("name", "world", "at", "gameMode", "op"));
+    Fields body = request.json(Set.of("name", "world", "at", "gameMode", "op", "pickupItems"));
     return Response.json(
         actors.spawn(
             new ActorRequests.Spawn(
@@ -300,7 +300,8 @@ final class BridgeRoutes {
                 body.optionalString("gameMode")
                     .map(ActorRequests.Mode::parse)
                     .orElse(ActorRequests.Mode.SURVIVAL),
-                body.optionalBool("op").orElse(false))));
+                body.optionalBool("op").orElse(false),
+                body.optionalBool("pickupItems").orElse(false))));
   }
 
   private Response actorGoto(Request request) {

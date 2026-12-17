@@ -294,13 +294,15 @@ export const Vec3Schema = z.strictObject({
 });
 export type Vec3 = z.infer<typeof Vec3Schema>;
 
-// POST /v1/actors — gameMode defaults to SURVIVAL, op to false.
+// POST /v1/actors — gameMode defaults to SURVIVAL, op and pickupItems to false.
 export const ActorSpawnRequestSchema = z.strictObject({
   name: ActorNameSchema,
   world: z.string().min(1),
   at: BlockPosSchema,
   gameMode: GameModeSchema.optional(),
   op: z.boolean().optional(),
+  /** Picks up dropped items it touches, like a player, firing the pickup events. */
+  pickupItems: z.boolean().optional(),
 });
 export type ActorSpawnRequest = z.infer<typeof ActorSpawnRequestSchema>;
 export const ActorSchema = z.strictObject({
@@ -384,8 +386,9 @@ export const ActorActionRequestSchemas = {
   /**
    * Fires PlayerInteractEvent (RIGHT_CLICK_BLOCK); unless a listener denies
    * the use, toggles wooden doors, trapdoors, fence gates, levers and buttons
-   * like vanilla. A denial still answers `ok: true` (plugins also cancel
-   * clicks they handled); assert the effect, not `ok`.
+   * like vanilla, or puts a held minecart on a rail and fires EntityPlaceEvent.
+   * A denial still answers `ok: true` (plugins also cancel clicks they
+   * handled); assert the effect, not `ok`.
    */
   use: z.strictObject({ pos: BlockPosSchema }),
   /** Melee attack on one entity by UUID, or the nearest of a type within 16 blocks. */
