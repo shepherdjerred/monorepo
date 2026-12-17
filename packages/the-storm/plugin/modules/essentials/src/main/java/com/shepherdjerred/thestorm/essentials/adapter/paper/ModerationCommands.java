@@ -22,6 +22,7 @@ import com.shepherdjerred.thestorm.essentials.domain.moderation.Actor;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Ban;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Exemption;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -39,10 +40,10 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code /kick}, {@code /ban}, {@code /tempban}, {@code /unban} (also {@code /pardon}), {@code
- * /banlist} and {@code /history}. They replace the vanilla commands of the same names, so there is
- * one ban list. Every action is written to the audit log; staff are told, and banned players
- * kicked, only once the write succeeds. Players take names or UUIDs. Mutes belong to the chat
- * module.
+ * /banlist}, {@code /warn} and {@code /history}. They replace the vanilla commands of the same
+ * names, so there is one ban list. Every action is written to the audit log; staff are told, banned
+ * players kicked and warned players shown the warning only once the write succeeds. Players take
+ * names or UUIDs. Mutes belong to the chat module.
  */
 final class ModerationCommands {
 
@@ -58,6 +59,7 @@ final class ModerationCommands {
   private final PlayerDirectory players;
   private final PlayerNames names;
   private final Services services;
+  private final WarningDelivery warnings;
 
   ModerationCommands(
       PaperRuntime runtime,
@@ -69,6 +71,12 @@ final class ModerationCommands {
     this.players = players;
     this.names = PlayerNames.from(context);
     this.services = context.services();
+    this.warnings = new WarningDelivery(runtime, moderation);
+  }
+
+  /** Shows waiting warnings after a join; register it with the other listeners. */
+  WarningDelivery warnings() {
+    return warnings;
   }
 
   /** The bans in force with each banned player's account name. */
@@ -124,6 +132,17 @@ final class ModerationCommands {
         literal("banlist")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
             .executes(this::banlist)
+            .build());
+    commands.register(
+        literal("warn")
+            .requires(Cmd.permission(EssentialsPermissions.WARN))
+            .then(
+                argument(PLAYER, word())
+                    .suggests(knownPlayers())
+                    .executes(this::warnWithoutReason)
+                    .then(
+                        argument(REASON, greedyString())
+                            .executes(context -> warn(context, Cmd.string(context, REASON)))))
             .build());
     commands.register(
         literal("history")
@@ -257,6 +276,56 @@ final class ModerationCommands {
     return Cmd.OK;
   }
 
+  private int warnWithoutReason(CommandContext<CommandSourceStack> context) {
+    Say.error(
+        context.getSource().getSender(),
+        Say.MODERATION,
+        "Say what the warning is for: /warn " + Cmd.string(context, PLAYER) + " <reason>");
+    return 0;
+  }
+
+  /**
+   * Warns a player, online or not. The warning is logged first; an online player sees it at once,
+   * an offline one on their next join. It changes no standing and triggers nothing else.
+   */
+  private int warn(CommandContext<CommandSourceStack> context, String reason) {
+    var sender = context.getSource().getSender();
+    if (tooLong(sender, reason)) {
+      return 0;
+    }
+    resolveReady(
+        sender,
+        Cmd.string(context, PLAYER),
+        found -> {
+          if (found.online().isEmpty() && players.name(found.uuid()).isEmpty()) {
+            Say.error(sender, Say.MODERATION, "No player with id " + found.uuid() + " has joined.");
+            return;
+          }
+          var entry =
+              AuditEntry.of(
+                  found.uuid(),
+                  ModerationAction.WARN,
+                  actor(sender),
+                  AuditEntry.Term.permanent(reason, runtime.time().instant()));
+          runtime.onMain(
+              moderation.record(entry),
+              "recording a warning",
+              done -> {
+                var player = Optional.ofNullable(runtime.server().getPlayer(found.uuid()));
+                player.ifPresent(warnings::deliver);
+                var when = player.isPresent() ? "" : " (offline; they will see it when they join)";
+                var message = sender.getName() + " warned " + found.name() + when + ": " + reason;
+                staff(message);
+                if (sender instanceof Player issuer
+                    && !issuer.hasPermission(EssentialsPermissions.KICK)) {
+                  Say.info(issuer, Say.MODERATION, message);
+                }
+              },
+              failure -> writeFailed(sender, "The warning was NOT recorded or shown"));
+        });
+    return Cmd.OK;
+  }
+
   private int banlist(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
     runtime.onMain(
@@ -319,15 +388,17 @@ final class ModerationCommands {
         failure -> writeFailed(sender, "Could not load known players"));
   }
 
-  private void showHistory(CommandSender sender, String name, List<AuditEntry> entries) {
+  private void showHistory(CommandSender sender, String name, List<LoggedEntry> entries) {
     if (entries.isEmpty()) {
       Say.info(sender, Say.MODERATION, name + " has a clean record.");
       return;
     }
     Say.info(
         sender, Say.MODERATION, name + "'s last " + entries.size() + " actions, newest first:");
-    for (var entry : entries) {
+    for (var logged : entries) {
+      var entry = logged.entry();
       var until = entry.expiresAt().map(end -> " (until " + WHEN.format(end) + ")").orElse("");
+      var seen = seen(logged);
       Say.info(
           sender,
           Say.MODERATION,
@@ -337,9 +408,21 @@ final class ModerationCommands {
               + " by "
               + entry.actor().name()
               + until
+              + seen
               + ": "
               + entry.reason());
     }
+  }
+
+  /** Whether a warning has been seen, for {@code /history}; empty for other actions. */
+  private static String seen(LoggedEntry logged) {
+    if (logged.entry().action() != ModerationAction.WARN) {
+      return "";
+    }
+    return logged
+        .deliveredAt()
+        .map(at -> " (seen " + WHEN.format(at) + ")")
+        .orElse(" (not seen yet)");
   }
 
   /** A player by name (online, then last-known) or by UUID. Tells the sender if unknown. */

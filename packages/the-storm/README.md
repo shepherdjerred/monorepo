@@ -374,11 +374,23 @@ invite.
 | Staff, visibility              | `seen`, `whois`, `near`, `invsee`, `enderchest`, `socialspy`, `vanish`                                                                                                                        |
 | Staff, teleport administration | `tp`, `tphere`, `tpo`, `tpohere`, `tppos`, `tpall`, `tpoffline`, `world`                                                                                                                      |
 | Staff, additional travel       | `tpacancel <player>`, `tpauto`, `tpaall`, `top`, `bottom`, `jump`                                                                                                                             |
+| Staff, moderation              | `kick`, `ban`, `tempban` (`tban`), `unban` (`pardon`), `banlist` (`bans`), `warn`, `history`                                                                                                  |
 | Staff, jail and IP moderation  | `setjail`, `deljail`, `jails`, `jailedplayers`, `jail`, `unjail`, `togglejail`, `banip`, `tempbanip`, `unbanip`                                                                               |
 | Staff, player administration   | `fly`, `speed`, `god`, `heal`, `feed`, `gamemode`, `rest`, `ptime`, `pweather`, `suicide`                                                                                                     |
 | Staff, server administration   | `time`, `weather`, `thunder`, `broadcast`, `broadcastworld`, `kickall`, `give`, `spawnmob`, `spawner`, `remove`, `kill`, `sudo`, `unlimited`, `powertool`, `powertoollist`, `powertooltoggle` |
 | Staff, bounded world effects   | `tree`, `bigtree`, `break`, `burn`, `ext`, `ice`, `lightning`, `fireball`, `firework`, `antioch`, `nuke`, `beezooka`, `kittycannon`                                                           |
 | Staff, diagnostics             | `gc`, `ping`, `list`, `playtime`, `getpos`, `compass`, `depth`, `essentials status`                                                                                                           |
+
+`/warn <player> <reason>` (`thestorm.essentials.warn`, operators by default)
+works on online and offline players, named by account name, nickname or UUID;
+a player who has never joined is refused. The warning is written to the
+Essentials moderation log first. An online player then sees it in chat and as
+a title; an offline player sees it five seconds after their next join. Each
+warning is shown once, and `/history <player>` lists it with its issuer,
+reason, time and whether the player has seen it. Warnings change no ban
+standing, stay out of the moderation history the agent module reads for
+triage, and never feed the agent's chat ladders, so nothing escalates from them
+automatically.
 
 Chat channels are Global (`/g`), War (`/war`, `/wc`), Staff (`/sc`) and Town
 (`/tc`), which a player can focus with the bare command, plus two that belong
@@ -4937,7 +4949,7 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
   which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
   `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.
-- Safety decisions, Grim findings, Essentials moderation actions and chat mute history are exported
+- Safety decisions, Grim findings, Essentials moderation actions (kicks, bans, unbans and warnings) and chat mute history are exported
   from their game journals. Existing retained records are backfilled with durable per-source cursors;
   source-specific account-reset markers remove corresponding replicas. Older removed mute history
   is unavailable. Export starts only after the authenticated Stats ingest capability endpoint

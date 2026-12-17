@@ -39,6 +39,7 @@ public final class EssentialsPermissions {
   static final String KICK_EXEMPT = PREFIX + "kick.exempt";
   static final String BAN_EXEMPT = PREFIX + "ban.exempt";
   static final String HISTORY = PREFIX + "history";
+  static final String WARN = PREFIX + "warn";
   static final String TELEPORT_FREE = PREFIX + "teleport.free";
   static final String TELEPORT_NO_COOLDOWN = PREFIX + "teleport.nocooldown";
 
@@ -78,6 +79,7 @@ public final class EssentialsPermissions {
     add(KICK, "Use /kick", PermissionDefault.OP);
     add(BAN, "Use /ban, /tempban, /unban, /pardon and /banlist", PermissionDefault.OP);
     add(HISTORY, "Use /history", PermissionDefault.OP);
+    add(WARN, "Use /warn on online or offline players", PermissionDefault.OP);
     add(KICK_EXEMPT, "Cannot be kicked", PermissionDefault.OP);
     add(BAN_EXEMPT, "Cannot be banned", PermissionDefault.OP);
     add(TELEPORT_FREE, "Teleport without paying", PermissionDefault.OP);

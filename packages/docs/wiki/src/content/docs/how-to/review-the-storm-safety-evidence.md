@@ -43,6 +43,9 @@ The admission and journal implementation is owned by the [Storm modules](https:/
 
 Use `/agent endorse <decision-id>` for a correct row, or `/agent overturn <decision-id>` for an incorrect row.
 An overturn lifts its mute. Use `/unmute <player>` when a separate staff mute needs reversal.
+To caution a player without a mute or ban, run `/warn <player> <reason>`.
+An offline player sees the warning shortly after their next join; `/history <player>` shows whether it has been seen.
+Warnings are staff decisions only: the agent never reads them and nothing escalates from them.
 Record the evidence UUID on any private incident ticket. Keep raw DMs in the evidence archive.
 
 An unavailable check is not misconduct. Repair service access or the contract mismatch, then ask the player to submit again.

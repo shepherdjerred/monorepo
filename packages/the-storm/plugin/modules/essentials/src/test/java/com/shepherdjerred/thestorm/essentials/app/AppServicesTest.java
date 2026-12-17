@@ -9,7 +9,9 @@ import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore;
 import com.shepherdjerred.thestorm.essentials.app.store.WarpStore;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Actor;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.PendingWarning;
 import com.shepherdjerred.thestorm.essentials.domain.place.PlaceName;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import com.shepherdjerred.thestorm.essentials.domain.place.Warp;
@@ -38,7 +40,7 @@ final class AppServicesTest {
 
   final FakeClock clock = FakeClock.at("2026-09-25T12:00:00Z");
 
-  static final class MemoryLog implements ModerationLogStore {
+  static class MemoryLog implements ModerationLogStore {
     final List<AuditEntry> entries = new ArrayList<>();
 
     @Override
@@ -53,9 +55,32 @@ final class AppServicesTest {
     }
 
     @Override
-    public CompletableFuture<List<AuditEntry>> history(UUID target, int limit) {
+    public CompletableFuture<List<LoggedEntry>> history(UUID target, int limit) {
       return completedFuture(
-          entries.reversed().stream().filter(e -> e.target().equals(target)).limit(limit).toList());
+          entries.reversed().stream()
+              .filter(e -> e.target().equals(target))
+              .limit(limit)
+              .map(e -> new LoggedEntry(e, Optional.empty()))
+              .toList());
+    }
+
+    @Override
+    public CompletableFuture<List<AuditEntry>> sanctions(UUID target, int limit) {
+      return completedFuture(
+          entries.reversed().stream()
+              .filter(e -> e.target().equals(target) && e.action() != ModerationAction.WARN)
+              .limit(limit)
+              .toList());
+    }
+
+    @Override
+    public CompletableFuture<List<PendingWarning>> claimWarnings(UUID target, Instant at) {
+      return completedFuture(List.of());
+    }
+
+    @Override
+    public CompletableFuture<Void> releaseWarnings(List<PendingWarning> warnings) {
+      return completedFuture(null);
     }
   }
 
@@ -125,22 +150,12 @@ final class AppServicesTest {
   void failedModerationWriteDoesNotPoisonTheQueueButFailedResetClosesIt() {
     var attempts = new java.util.concurrent.atomic.AtomicInteger();
     var log =
-        new ModerationLogStore() {
+        new MemoryLog() {
           @Override
           public CompletableFuture<Void> append(AuditEntry entry) {
             return attempts.getAndIncrement() == 0
                 ? CompletableFuture.failedFuture(new IllegalStateException("write failed"))
                 : completedFuture(null);
-          }
-
-          @Override
-          public CompletableFuture<List<AuditEntry>> all() {
-            return completedFuture(List.of());
-          }
-
-          @Override
-          public CompletableFuture<List<AuditEntry>> history(UUID player, int limit) {
-            return completedFuture(List.of());
           }
         };
     var moderation = ModerationService.load(log, clock);
@@ -170,8 +185,38 @@ final class AppServicesTest {
     moderation.record(ban(ALICE, Optional.empty())).join();
 
     assertThat(moderation.history(ALICE, 10).join())
-        .extracting(AuditEntry::action)
+        .extracting(logged -> logged.entry().action())
         .containsExactly(ModerationAction.BAN, ModerationAction.KICK);
+  }
+
+  @Test
+  void warningsChangeNoStandingAndStayOutOfTheCrossModuleView() {
+    var log = new MemoryLog();
+    var moderation = ModerationService.load(log, clock);
+    moderation.record(ban(ALICE, Optional.empty())).join();
+    moderation
+        .record(
+            AuditEntry.of(
+                ALICE,
+                ModerationAction.WARN,
+                Actor.CONSOLE,
+                AuditEntry.Term.permanent("spawn camping", clock.instant())))
+        .join();
+    moderation
+        .record(
+            AuditEntry.of(
+                BOB,
+                ModerationAction.WARN,
+                Actor.CONSOLE,
+                AuditEntry.Term.permanent("caps", clock.instant())))
+        .join();
+
+    assertThat(moderation.activeBanNow(ALICE)).isPresent();
+    assertThat(moderation.activeBanNow(BOB)).isEmpty();
+    assertThat(moderation.historyView(ALICE, 10).join())
+        .extracting(ModerationHistory::actionId)
+        .containsExactly("ban");
+    assertThat(moderation.historyView(BOB, 10).join()).isEmpty();
   }
 
   @Test

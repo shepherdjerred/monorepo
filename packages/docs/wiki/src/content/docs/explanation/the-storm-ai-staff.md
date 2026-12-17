@@ -24,7 +24,8 @@ accDescr: Safety saves each attempt, obtains a stateless content judgment, and e
 ## Judgments cross the wire; state does not
 
 The plugin assembles each case from its own SQLite store: the reporter's
-history, prior triage, recent chat. It POSTs the case to the brain and gets
+kick and ban history, prior triage, recent chat. Staff warnings stay out of
+cases, so a human caution never becomes an automatic punishment. It POSTs the case to the brain and gets
 back a verdict with the model and cost attached. The brain keeps no session,
 no queue, and no memory of the player.
 

@@ -12,6 +12,9 @@ import com.shepherdjerred.thestorm.chat.domain.FilterSettings;
 import com.shepherdjerred.thestorm.chat.domain.Mute;
 import com.shepherdjerred.thestorm.essentials.app.store.ModerationLogStore;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.PendingWarning;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -19,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -110,13 +114,35 @@ final class AgentFixtures {
     }
 
     @Override
-    public CompletableFuture<List<AuditEntry>> history(UUID target, int limit) {
+    public CompletableFuture<List<LoggedEntry>> history(UUID target, int limit) {
       var mine =
           entries.reversed().stream()
               .filter(entry -> entry.target().equals(target))
               .limit(limit)
+              .map(entry -> new LoggedEntry(entry, Optional.empty()))
               .toList();
       return CompletableFuture.completedFuture(mine);
+    }
+
+    @Override
+    public CompletableFuture<List<AuditEntry>> sanctions(UUID target, int limit) {
+      var mine =
+          entries.reversed().stream()
+              .filter(entry -> entry.target().equals(target))
+              .filter(entry -> entry.action() != ModerationAction.WARN)
+              .limit(limit)
+              .toList();
+      return CompletableFuture.completedFuture(mine);
+    }
+
+    @Override
+    public CompletableFuture<List<PendingWarning>> claimWarnings(UUID target, Instant at) {
+      return CompletableFuture.completedFuture(List.of());
+    }
+
+    @Override
+    public CompletableFuture<Void> releaseWarnings(List<PendingWarning> warnings) {
+      return CompletableFuture.completedFuture(null);
     }
   }
 

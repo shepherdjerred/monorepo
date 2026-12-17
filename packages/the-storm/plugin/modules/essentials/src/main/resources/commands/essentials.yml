@@ -362,13 +362,21 @@ commands:
       - syntax: "/banlist"
         does: "List active bans."
 
+  - name: warn
+    category: staff
+    audience: staff
+    summary: "Warn a player, online or offline."
+    usage:
+      - syntax: "/warn <player> <reason>"
+        does: "Show the player a warning now, or when they next join."
+
   - name: history
     category: staff
     audience: staff
     summary: "Show a player's moderation history."
     usage:
       - syntax: "/history <player>"
-        does: "List the player's moderation actions."
+        does: "List the player's kicks, bans and warnings, with whether each warning was seen."
 
   # --- Staff tools: player state -----------------------------------------------
   - name: fly

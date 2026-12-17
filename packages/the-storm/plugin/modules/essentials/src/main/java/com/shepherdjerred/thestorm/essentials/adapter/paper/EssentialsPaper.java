@@ -58,7 +58,7 @@ public final class EssentialsPaper {
    * @param payments teleport pricing and charging
    * @param guards teleport guards from other modules
    * @param afk away status
-   * @param moderation kicks, bans and the audit log
+   * @param moderation kicks, bans, warnings and the audit log
    * @param players last-known player names
    * @param warps server warps
    * @param stores storage the commands read and write directly
@@ -268,6 +268,7 @@ public final class EssentialsPaper {
                     context.database()),
                 flow),
             new BanListener(runtime, app.moderation()),
+            moderationCommands.warnings(),
             new SessionListener(
                 runtime,
                 app.players(),

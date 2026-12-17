@@ -4,12 +4,14 @@ import java.util.Locale;
 
 /**
  * What a moderator did. Mutes belong to the chat module, which owns {@code /mute} and every chat
- * channel.
+ * channel. A warning is a staff message the player must see; it changes no standing and nothing
+ * escalates from it automatically.
  */
 public enum ModerationAction {
   KICK,
   BAN,
-  UNBAN;
+  UNBAN,
+  WARN;
 
   /** The lowercase id used in storage, for example {@code ban}. */
   public String id() {
@@ -30,7 +32,7 @@ public enum ModerationAction {
   public boolean canExpire() {
     return switch (this) {
       case BAN -> true;
-      case KICK, UNBAN -> false;
+      case KICK, UNBAN, WARN -> false;
     };
   }
 }

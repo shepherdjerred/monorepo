@@ -55,6 +55,7 @@ final class ModerationTest {
     assertThat(ModerationAction.BAN.canExpire()).isTrue();
     assertThat(ModerationAction.KICK.canExpire()).isFalse();
     assertThat(ModerationAction.UNBAN.canExpire()).isFalse();
+    assertThat(ModerationAction.WARN.canExpire()).isFalse();
   }
 
   @Test
@@ -95,6 +96,26 @@ final class ModerationTest {
   void kicksLeaveTheStandingAlone() {
     var banned = replay(ban(T0));
     assertThat(banned.apply(entry(ModerationAction.KICK, Optional.empty(), T0))).isEqualTo(banned);
+  }
+
+  @Test
+  void warningsLeaveTheStandingAlone() {
+    var warning = entry(ModerationAction.WARN, Optional.empty(), T0);
+    assertThat(Standing.CLEAN.apply(warning)).isEqualTo(Standing.CLEAN);
+    var banned = replay(ban(T0));
+    assertThat(banned.apply(warning)).isEqualTo(banned);
+    assertThatThrownBy(() -> entry(ModerationAction.WARN, Optional.of(Duration.ofHours(1)), T0))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void onlyWarningsCarryADelivery() {
+    var warning = entry(ModerationAction.WARN, Optional.empty(), T0);
+    assertThat(new LoggedEntry(warning, Optional.of(T0)).deliveredAt()).contains(T0);
+    assertThatThrownBy(() -> new LoggedEntry(ban(T0), Optional.of(T0)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new PendingWarning(1, STAFF, " ", T0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

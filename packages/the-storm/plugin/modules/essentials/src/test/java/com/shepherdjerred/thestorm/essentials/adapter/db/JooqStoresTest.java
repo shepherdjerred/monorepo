@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.db;
 import static com.shepherdjerred.thestorm.essentials.adapter.db.generated.Tables.ESSENTIALS_BACK_HISTORY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -21,7 +22,9 @@ import com.shepherdjerred.thestorm.essentials.domain.kit.KitError;
 import com.shepherdjerred.thestorm.essentials.domain.kit.KitItem;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Actor;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.LoggedEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.ModerationAction;
+import com.shepherdjerred.thestorm.essentials.domain.moderation.PendingWarning;
 import com.shepherdjerred.thestorm.essentials.domain.place.PlaceName;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import com.shepherdjerred.thestorm.essentials.domain.place.Warp;
@@ -464,8 +467,67 @@ final class JooqStoresTest {
     log.append(other).join();
 
     assertThat(log.all().join()).containsExactly(kick, tempban, other);
-    assertThat(log.history(ALICE, 10).join()).containsExactly(tempban, kick);
-    assertThat(log.history(ALICE, 1).join()).containsExactly(tempban);
+    assertThat(log.history(ALICE, 10).join())
+        .containsExactly(
+            new LoggedEntry(tempban, Optional.empty()), new LoggedEntry(kick, Optional.empty()));
+    assertThat(log.history(ALICE, 1).join())
+        .containsExactly(new LoggedEntry(tempban, Optional.empty()));
+  }
+
+  @Test
+  void aWarningWaitsUntilClaimedOnceAndCanBeReturned() {
+    var log = new JooqModerationLogStore(database);
+    var staff = Actor.player(BOB, "RiotShielder");
+    var kick =
+        AuditEntry.of(ALICE, ModerationAction.KICK, staff, AuditEntry.Term.permanent("spam", T0));
+    var first =
+        AuditEntry.of(ALICE, ModerationAction.WARN, staff, AuditEntry.Term.permanent("caps", T0));
+    var second =
+        AuditEntry.of(
+            ALICE,
+            ModerationAction.WARN,
+            Actor.CONSOLE,
+            AuditEntry.Term.permanent("spawn camping", T0.plusSeconds(1)));
+    log.append(kick).join();
+    log.append(first).join();
+    log.append(second).join();
+
+    assertThat(log.history(ALICE, 10).join())
+        .extracting(LoggedEntry::deliveredAt)
+        .containsOnly(Optional.empty());
+    assertThat(log.sanctions(ALICE, 10).join()).containsExactly(kick);
+    assertThat(log.claimWarnings(BOB, T0).join()).isEmpty();
+
+    var delivered = T0.plusSeconds(60);
+    var claimed = log.claimWarnings(ALICE, delivered).join();
+    assertThat(claimed)
+        .extracting(PendingWarning::reason, PendingWarning::actor)
+        .containsExactly(tuple("caps", staff), tuple("spawn camping", Actor.CONSOLE));
+    assertThat(log.claimWarnings(ALICE, delivered).join()).isEmpty();
+    assertThat(log.history(ALICE, 10).join())
+        .containsExactly(
+            new LoggedEntry(second, Optional.of(delivered)),
+            new LoggedEntry(first, Optional.of(delivered)),
+            new LoggedEntry(kick, Optional.empty()));
+
+    log.releaseWarnings(claimed.subList(1, 2)).join();
+    assertThat(log.claimWarnings(ALICE, delivered.plusSeconds(5)).join())
+        .extracting(PendingWarning::reason)
+        .containsExactly("spawn camping");
+  }
+
+  @Test
+  void resettingAWarnedPlayerRemovesTheirWaitingWarnings() {
+    var log = new JooqModerationLogStore(database);
+    log.append(
+            AuditEntry.of(
+                ALICE, ModerationAction.WARN, Actor.CONSOLE, AuditEntry.Term.permanent("caps", T0)))
+        .join();
+
+    new JooqPlayerReset(database).reset(ALICE, T0.plusSeconds(1)).join();
+
+    assertThat(log.history(ALICE, 10).join()).isEmpty();
+    assertThat(log.claimWarnings(ALICE, T0.plusSeconds(2)).join()).isEmpty();
   }
 
   @Test
