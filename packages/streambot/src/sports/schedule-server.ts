@@ -1,5 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import type { LolPlaybackSchedules } from "./playback-schedules.ts";
+import type { SportsService } from "./sports-service.ts";
+
+const RECONCILE_PATH = "/internal/sports/reconcile";
+/** Scheduled warm-up: re-renders every provider's listing so callers hit a fresh cache. */
+const REFRESH_PATH = "/internal/sports/refresh";
 
 function abortError(signal: AbortSignal): Error {
   return signal.reason instanceof Error
@@ -32,6 +37,7 @@ async function settleOnAbort<T>(
 export function scheduleHandler(
   token: string,
   schedules: Pick<LolPlaybackSchedules, "reconcile">,
+  sports: Pick<SportsService, "refreshAll">,
 ) {
   return async (request: Request) => {
     const expected = Buffer.from(`Bearer ${token}`);
@@ -41,15 +47,25 @@ export function scheduleHandler(
       !timingSafeEqual(expected, provided)
     )
       return new Response("Unauthorized", { status: 401 });
+    const path = new URL(request.url).pathname;
     if (
       request.method !== "POST" ||
-      new URL(request.url).pathname !== "/internal/sports/reconcile"
+      (path !== RECONCILE_PATH && path !== REFRESH_PATH)
     )
       return new Response("Not found", { status: 404 });
     const signal = AbortSignal.any([
       request.signal,
       AbortSignal.timeout(50_000),
     ]);
+    if (path === REFRESH_PATH) {
+      try {
+        // A render that outlives the deadline still lands in the cache for the next request.
+        const providers = await settleOnAbort(sports.refreshAll(), signal);
+        return Response.json({ refreshed: true, providers });
+      } catch {
+        return Response.json({ refreshed: false }, { status: 503 });
+      }
+    }
     try {
       // Reconcile must observe the deadline even when an in-flight lookup does not.
       await settleOnAbort(schedules.reconcile(signal), signal);
@@ -62,11 +78,12 @@ export function scheduleHandler(
 export function startScheduleServer(
   bootstrap: { token: string; port: number },
   schedules: LolPlaybackSchedules,
+  sports: Pick<SportsService, "refreshAll">,
 ) {
   return Bun.serve({
     hostname: "0.0.0.0",
     port: bootstrap.port,
     idleTimeout: 60,
-    fetch: scheduleHandler(bootstrap.token, schedules),
+    fetch: scheduleHandler(bootstrap.token, schedules, sports),
   });
 }

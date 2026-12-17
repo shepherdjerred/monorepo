@@ -410,13 +410,14 @@ export const {
   deliveryHandoffWorkflow,
 } = { ...delivery };
 import * as analyticsWorkflows from "./infra/analytics.ts";
+import * as streambot from "./streambot/streambot.ts";
 export const {
   runAnalyticsPinterestSyncWorkflow,
   runAnalyticsMaintenanceWorkflow,
   runStormDiscordInvitesSyncWorkflow,
-} = { ...analyticsWorkflows };
-import { reconcileStreambotPlaybackWorkflow as reconcileStreambot } from "./streambot/streambot.ts";
-export const reconcileStreambotPlaybackWorkflow = () => reconcileStreambot();
+  reconcileStreambotPlaybackWorkflow,
+  refreshStreambotSportsListingsWorkflow,
+} = { ...analyticsWorkflows, ...streambot };
 import * as mediaWorkflows from "./media/exports.ts";
 export const {
   reconcileMediaPlaybackWorkflow,

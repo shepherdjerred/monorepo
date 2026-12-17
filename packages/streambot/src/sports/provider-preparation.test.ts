@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createSportsPreparer,
+  WATCH_PAGE_TTL_MS,
   type ValidateSportsInput,
 } from "./provider-preparation.ts";
 import { SportsPlaybackError } from "./failures.ts";
@@ -128,5 +129,127 @@ describe("sports candidate preparation", () => {
       prepare({ sourceUrl: "https://untrusted.invalid/" }, signal),
     ).rejects.toMatchObject({ kind: "unsupported-format" });
     expect(b.html).not.toHaveBeenCalled();
+  });
+});
+
+async function closePrepared(
+  pending: Promise<{ close: () => Promise<void> }>,
+): Promise<void> {
+  const prepared = await pending;
+  await prepared.close();
+}
+
+function preparer() {
+  let nowMs = 0;
+  const b = browser();
+  const legacy = vi.fn(async (url: string) => ({
+    title: "Fixture",
+    input: url,
+    headers: {},
+  }));
+  let failing = new Set([page]);
+  const validate = vi.fn<ValidateSportsInput>(async (input) => {
+    if (failing.has(input.input)) throw new SportsPlaybackError("unavailable");
+    return input;
+  });
+  const prepare = createSportsPreparer(b, legacy, validate, {
+    now: () => nowMs,
+  });
+  return {
+    b,
+    legacy,
+    prepare,
+    advance: (ms: number) => {
+      nowMs += ms;
+    },
+    failOn: (urls: string[]) => {
+      failing = new Set(urls);
+    },
+  };
+}
+
+describe("watch page reuse across preflight and playback", () => {
+  it("reuses the rendered page and goes straight to the server that worked", async () => {
+    const p = preparer();
+    const first = await p.prepare({ sourceUrl: page }, signal);
+    expect(first.input).toBe(page + "2");
+    p.legacy.mockClear();
+
+    const second = await p.prepare({ sourceUrl: page }, signal);
+
+    expect(second.input).toBe(page + "2");
+    expect(p.b.html).toHaveBeenCalledTimes(2); // event page + server 2, both from the first run
+    expect(p.legacy.mock.calls.map(([url]) => url)).toEqual([page + "2"]);
+    await Promise.all([first.close(), second.close()]);
+  });
+
+  it("renders again once the reuse window has passed", async () => {
+    const p = preparer();
+    await closePrepared(p.prepare({ sourceUrl: page }, signal));
+    p.advance(WATCH_PAGE_TTL_MS);
+    p.legacy.mockClear();
+
+    await closePrepared(p.prepare({ sourceUrl: page }, signal));
+
+    expect(p.b.html).toHaveBeenCalledTimes(4);
+    // The remembered server expired with the pages, so the page order applies again.
+    expect(p.legacy.mock.calls.map(([url]) => url)).toEqual([page, page + "2"]);
+  });
+
+  it("re-renders a remembered page after it feeds a failed attempt", async () => {
+    const p = preparer();
+    await closePrepared(p.prepare({ sourceUrl: page }, signal));
+    // The remembered server now fails on its cached page, then works from a fresh render.
+    let attempts = 0;
+    p.legacy.mockImplementation(async (url: string) => {
+      attempts += 1;
+      return {
+        title: "Fixture",
+        input: attempts === 1 ? "stale-ticket" : url,
+        headers: {},
+      };
+    });
+    p.failOn(["stale-ticket", page]);
+    const renders = vi.mocked(p.b.html).mock.calls.length;
+
+    const result = await p.prepare({ sourceUrl: page }, signal);
+
+    expect(result.input).toBe(page + "2");
+    expect(vi.mocked(p.b.html).mock.calls.slice(renders)).toEqual([
+      [page + "2", signal],
+    ]);
+    await result.close();
+  });
+
+  it("forgets an event that had no working server", async () => {
+    const p = preparer();
+    p.failOn([page, page + "2"]);
+    await expect(p.prepare({ sourceUrl: page }, signal)).rejects.toMatchObject({
+      kind: "unavailable",
+    });
+    const renders = vi.mocked(p.b.html).mock.calls.length;
+    p.failOn([page]);
+
+    await closePrepared(p.prepare({ sourceUrl: page }, signal));
+
+    expect(vi.mocked(p.b.html).mock.calls.length - renders).toBe(2);
+  });
+
+  it("shares one render between concurrent preparations of the same event", async () => {
+    const rendered = Promise.withResolvers<string>();
+    const render = vi.fn(async (url: string) =>
+      url === page ? await rendered.promise : "",
+    );
+    const prepare = createSportsPreparer(
+      { html: render, runtimeStreams: vi.fn() },
+      async (url) => ({ title: "Fixture", input: url, headers: {} }),
+      async (input) => input,
+    );
+    const first = prepare({ sourceUrl: page }, signal);
+    const second = prepare({ sourceUrl: page }, signal);
+    rendered.resolve("");
+    const results = await Promise.all([first, second]);
+    expect(render).toHaveBeenCalledOnce();
+    await Promise.all(results.map(async (result) => await result.close()));
   });
 });

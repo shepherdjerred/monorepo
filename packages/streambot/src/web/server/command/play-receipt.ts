@@ -20,6 +20,7 @@ import type {
   WebCommandResult,
   WebTransport,
 } from "@shepherdjerred/streambot/web/shared/contracts.ts";
+import { playbackSourceLabel } from "@shepherdjerred/streambot/observability/playback-source-label.ts";
 
 type PlayEvent = Extract<
   PlaybackEvent,
@@ -95,9 +96,10 @@ export class PlayReceipt {
     this.position = placed.position;
     if (placed.position !== 0) return;
     const label = this.label;
+    const source = playbackSourceLabel(first?.source);
     awaitPlaybackStart(placed.token, () => {
       webTimeToPlaybackSeconds.observe(
-        { transport: label },
+        { transport: label, source },
         (performance.now() - this.acceptedAt) / 1000,
       );
     });

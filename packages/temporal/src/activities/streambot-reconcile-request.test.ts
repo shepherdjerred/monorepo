@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { reconcileStreambotPlayback } from "./streambot.ts";
+import {
+  reconcileStreambotPlayback,
+  refreshStreambotSportsListings,
+} from "./streambot.ts";
 import {
   STREAMBOT_RECONCILE_RETRY_DELAYS_MS,
   isRefusedOrResetConnection,
@@ -167,11 +170,11 @@ describe("isRefusedOrResetConnection", () => {
   });
 });
 
-describe("reconcileStreambotPlayback body settlement boundary", () => {
+/** Restore the global fetch and scheduler bootstrap a test replaced; returns the original fetch. */
+function restoreStreambotBootstrapAfterEach(): typeof fetch {
   const originalFetch = globalThis.fetch;
   const originalUrl = Bun.env["STREAMBOT_INTERNAL_URL"];
   const originalToken = Bun.env["STREAMBOT_SCHEDULER_TOKEN"];
-
   afterEach(() => {
     globalThis.fetch = originalFetch;
     if (originalUrl === undefined) delete Bun.env["STREAMBOT_INTERNAL_URL"];
@@ -180,6 +183,11 @@ describe("reconcileStreambotPlayback body settlement boundary", () => {
       delete Bun.env["STREAMBOT_SCHEDULER_TOKEN"];
     else Bun.env["STREAMBOT_SCHEDULER_TOKEN"] = originalToken;
   });
+  return originalFetch;
+}
+
+describe("reconcileStreambotPlayback body settlement boundary", () => {
+  const originalFetch = restoreStreambotBootstrapAfterEach();
 
   test("aborts a stalled response.json() read inside settleOnAbort", async () => {
     const response = {
@@ -213,5 +221,61 @@ describe("reconcileStreambotPlayback body settlement boundary", () => {
     const pending = environment.run(reconcileStreambotPlayback);
     environment.cancel();
     await expect(pending).rejects.toThrow();
+  });
+});
+
+describe("refreshStreambotSportsListings", () => {
+  const originalFetch = restoreStreambotBootstrapAfterEach();
+
+  function respond(status: number, body: unknown) {
+    const requests: { url: string; init: RequestInit | undefined }[] = [];
+    Bun.env["STREAMBOT_INTERNAL_URL"] = "http://streambot.test:8091";
+    Bun.env["STREAMBOT_SCHEDULER_TOKEN"] = "t".repeat(32);
+    globalThis.fetch = Object.assign(
+      (url: string | URL | Request, init?: RequestInit) => {
+        const href =
+          typeof url === "string"
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url;
+        requests.push({ url: href, init });
+        return Promise.resolve(Response.json(body, { status }));
+      },
+      { preconnect: originalFetch.preconnect.bind(originalFetch) },
+    );
+    return requests;
+  }
+
+  test("POSTs the refresh route with the scheduler credential and returns the summary", async () => {
+    const summary = {
+      refreshed: true,
+      providers: {
+        streameast: { ok: true, events: 9, durationMs: 950 },
+        tvsportslive: { ok: false, durationMs: 20_000 },
+      },
+    };
+    const requests = respond(200, summary);
+
+    const result = await new MockActivityEnvironment().run(
+      refreshStreambotSportsListings,
+    );
+
+    expect(result).toEqual(summary);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.url).toBe(
+      "http://streambot.test:8091/internal/sports/refresh",
+    );
+    expect(requests[0]?.init).toMatchObject({
+      method: "POST",
+      headers: { authorization: `Bearer ${"t".repeat(32)}` },
+    });
+  });
+
+  test("fails the Activity on a refused refresh", async () => {
+    respond(503, { refreshed: false });
+    await expect(
+      new MockActivityEnvironment().run(refreshStreambotSportsListings),
+    ).rejects.toThrow("HTTP 503");
   });
 });

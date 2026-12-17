@@ -100,6 +100,7 @@ export async function validatePreparedSportsInput(
   assertSportsHasAudioAndVideo(info);
   return {
     ...prepared,
+    validated: true,
     hdr: info?.hdr ?? false,
     ...probedSportsProperties(info),
     ...(info?.videoStreamIndex === undefined
@@ -109,6 +110,33 @@ export async function validatePreparedSportsInput(
       ? {}
       : { audioStreamIndex: info.audioStreamIndex }),
   };
+}
+
+/** The display properties validation already recorded on a prepared input. */
+function validatedSportsProperties(prepared: PreparedSportsInput) {
+  return {
+    hdr: prepared.hdr ?? false,
+    ...(prepared.probedVideo === undefined
+      ? {}
+      : { probedVideo: prepared.probedVideo }),
+    ...(prepared.probedAudio === undefined
+      ? {}
+      : { probedAudio: prepared.probedAudio }),
+    ...(prepared.rankedTracks === undefined
+      ? {}
+      : { rankedTracks: prepared.rankedTracks }),
+  };
+}
+
+async function probeSportsProperties(
+  config: Config,
+  concrete: ConcreteResolvedSource,
+  signal: AbortSignal,
+) {
+  const info = await probePlaybackSource(config, concrete, signal, true);
+  signal.throwIfAborted();
+  assertSportsHasAudioAndVideo(info);
+  return { hdr: info?.hdr ?? false, ...probedSportsProperties(info) };
 }
 
 export async function resolvePreparedSportsSource(
@@ -121,13 +149,13 @@ export async function resolvePreparedSportsSource(
   try {
     signal.throwIfAborted();
     const concrete = concreteSportsInput(prepared);
-    const info = await probePlaybackSource(config, concrete, signal, true);
-    signal.throwIfAborted();
-    assertSportsHasAudioAndVideo(info);
+    // Candidate validation already probed these exact inputs; probing the same live stream again
+    // cost up to another 15s per launch. Only a preparer that skipped validation probes here.
     const finalized = {
       ...concrete,
-      hdr: info?.hdr ?? false,
-      ...probedSportsProperties(info),
+      ...(prepared.validated === true
+        ? validatedSportsProperties(prepared)
+        : await probeSportsProperties(config, concrete, signal)),
     };
     const {
       ffmpegInput: _input,

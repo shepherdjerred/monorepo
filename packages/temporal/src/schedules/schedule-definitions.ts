@@ -37,6 +37,7 @@ import { MEDIA_QUALITY_GUIDE_SCHEDULE } from "./quality-guide/definition.ts";
 import { MEDIA_PRESENTATION_SCHEDULE } from "./plex-presentation/definition.ts";
 import { MEDIA_SUBTITLE_MAINTENANCE_SCHEDULES_V1 } from "./subtitle-maintenance/definition.ts";
 import { CLIMATE_SCHEDULES } from "./climate-schedule-definitions.ts";
+import { STREAMBOT_SCHEDULES } from "./streambot/definition.ts";
 
 // Split out of register-schedules.ts (which sits at the repo's max-lines
 // cap) — the declarative SCHEDULES array plus its supporting types/data, no
@@ -75,19 +76,7 @@ export const CATCHUP_RELAXED = "1 hour";
 // error-typed value. Both literals are valid Temporal `Duration`s at the policies
 // call site.
 export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
-  {
-    id: "streambot-lol-playback",
-    workflowType: "reconcileStreambotPlaybackWorkflow",
-    args: [],
-    timing: { kind: "interval", every: "1 minute" },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "2 minutes",
-    catchupWindow: "1 minute",
-    initialPauseNote:
-      "Awaiting Streambot scheduling listener, dedicated worker and credentials",
-    memo: "Reconcile explicitly scheduled LoL series against live matches, listeners and playback ownership",
-  },
+  ...STREAMBOT_SCHEDULES,
   ...EARLY_SCHEDULES,
   ...SCOUT_SCHEDULES,
   ...DISCORD_ARCHIVE_SCHEDULES,
