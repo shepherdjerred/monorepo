@@ -44,15 +44,6 @@ const SEERR_LIVENESS = `cmp -s ${SEERR_SMTP_CA_FILE} ${SEERR_LOADED_CA_FILE} && 
 
 export function createSeerrDeployment(chart: Chart) {
   const deployment = new Deployment(chart, "seerr", {
-    metadata: {
-      annotations: {
-        // One-time replacement intent: the liveness probe handler moved from
-        // httpGet to exec (#5617), which a patch cannot apply. Removed once the
-        // media release carrying it has synced (INC-137). Config lives on the
-        // separate seerr-pvc claim, which a Deployment replace does not touch.
-        "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
-      },
-    },
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     securityContext: {
