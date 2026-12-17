@@ -11,7 +11,7 @@ import java.util.function.LongFunction;
  */
 public sealed interface TicketRequest {
 
-  /** File a report: {@code /ticket [grief|theft|cheat|chat|appeal|other] <what happened>}. */
+  /** File a report: {@code /ticket [grief|theft|cheat|chat|appeal|feedback] <what happened>}. */
   record File(TicketCategory category, String summary) implements TicketRequest {}
 
   /** Show a ticket: {@code /ticket view <id>}. */

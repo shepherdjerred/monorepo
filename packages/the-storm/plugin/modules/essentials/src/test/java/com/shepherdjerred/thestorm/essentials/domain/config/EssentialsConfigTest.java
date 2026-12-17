@@ -106,6 +106,8 @@ final class EssentialsConfigTest {
         .doesNotContain("/claim", "/sethome", "/rules");
     assertThat(String.join("\n", pages.subList(1, pages.size())))
         .contains("/rules", "/sethome", "/camp", "/claim", "/pvp on", "/graves", "/perks");
+    assertThat(pages.getLast())
+        .contains("/ticket <problem>", "/feedback <idea>", "Or ask in chat!", "#feedback");
     assertThat(config.kits().starterKit().items().getLast().amount()).isEqualTo(16);
     assertThat(config.spawn().yaw()).isEqualTo(90);
   }

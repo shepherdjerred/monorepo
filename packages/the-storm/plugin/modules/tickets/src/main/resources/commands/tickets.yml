@@ -18,8 +18,19 @@ commands:
       - syntax: "/ticket resolve <id> [note]|note <id> <text>"
         does: "Staff: resolve a ticket or add a staff note."
     guide:
-      - "Start a report with grief, theft, cheat, chat or appeal to categorize it."
+      - "Start a report with grief, theft, cheat, chat, appeal or feedback to categorize it."
       - "Your location is attached, so file it where the problem happened."
+  - name: feedback
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Send staff an idea, suggestion or opinion."
+    usage:
+      - syntax: "/feedback <idea or opinion>"
+        does: "File a feedback ticket for staff."
+    guide:
+      - "Feedback is private, like a ticket. Follow up with /ticket comment <id> <text>."
+      - "To discuss an idea with other players, post in #feedback on Discord (/discord)."
   - name: tickets
     category: start
     page: help-and-tickets

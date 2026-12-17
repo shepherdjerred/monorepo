@@ -166,6 +166,27 @@ final class MessagesConfigTest {
   }
 
   @Test
+  void theShippedTipsAndJoinMotdPointAtEveryHelpPath() {
+    var config = shipped();
+    var tips = config.announcements().tips().messages();
+
+    assertThat(tips).anyMatch(tip -> tip.contains("/ticket</#4DCCC4> and what happened"));
+    assertThat(tips).anyMatch(tip -> tip.contains("/feedback</#4DCCC4>"));
+    assertThat(tips).anyMatch(tip -> tip.contains("#feedback channel on Discord"));
+    assertThat(tips).anyMatch(tip -> tip.contains("Ask in chat"));
+    assertThat(tips).anyMatch(tip -> tip.contains("a quarter (25%) of awake players"));
+    assertThat(tips).noneMatch(tip -> tip.contains("half of awake players"));
+    assertThat(tips)
+        .anyMatch(tip ->
+            tip.contains("Travel Compass works on Java and Bedrock")
+                && tip.contains("/travelcompass"));
+    assertThat(tips).noneMatch(tip -> tip.toLowerCase(java.util.Locale.ROOT).contains("broken"));
+    assertThat(String.join("\n", config.joinMotd()))
+        .contains("suggest_command:'/ticket '")
+        .contains("suggest_command:'/feedback '");
+  }
+
+  @Test
   void rejectsMarkupAndAnUnknownPlaceholderInCatalogYaml() {
     var good =
         """

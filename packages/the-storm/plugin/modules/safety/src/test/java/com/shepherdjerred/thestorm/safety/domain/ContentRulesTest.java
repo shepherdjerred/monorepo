@@ -307,7 +307,12 @@ final class ContentRulesTest {
     assertThat(lockPassword.screen()).isFalse();
     assertThat(lockPassword.text()).doesNotContain("topsecret");
 
-    for (var command : List.of("/report grief broken wall", "/helpop stuck", "/modreq help me")) {
+    for (var command :
+        List.of(
+            "/report grief broken wall",
+            "/helpop stuck",
+            "/modreq help me",
+            "/feedback more villages please")) {
       var content = CommandContent.parse(command);
       assertThat(content.surface()).as(command).isEqualTo("ticket");
       assertThat(content.screen()).as(command).isTrue();

@@ -134,11 +134,14 @@ kits:
               <dark_aqua><b>Explore and help</b></dark_aqua>
 
               /graves: lost gear
-              /ticket <message>: help
+              /ticket <problem>
+              /feedback <idea>
+              Or ask in chat!
 
               Guide: <click:open_url:'https://docs.ts-mc.net/'>docs.ts-mc.net</click>
 
               Discord (/discord): <click:open_url:'https://discord.gg/JWwcwpfHhq'>discord.gg/JWwcwpfHhq</click>
+              Ideas: #feedback
 
 # The book /rules opens. MiniMessage; at most 100 pages. The server's official
 # rules, as given by the owner.

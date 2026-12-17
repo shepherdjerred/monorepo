@@ -35,6 +35,7 @@ firstJoinMessage: "<#4DCCC4><player></#4DCCC4> joined for the first time!"
 joinMotd:
   - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover>"
   - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/JWwcwpfHhq'><#4DCCC4><underlined>https://discord.gg/JWwcwpfHhq</underlined></#4DCCC4></click></hover>"
+  - "<gray>Help:</gray> <hover:show_text:'<gray>Click to type /ticket</gray>'><click:suggest_command:'/ticket '><#4DCCC4>/ticket</#4DCCC4></click></hover> <gray>for problems,</gray> <hover:show_text:'<gray>Click to type /feedback</gray>'><click:suggest_command:'/feedback '><#4DCCC4>/feedback</#4DCCC4></click></hover> <gray>for ideas, or #feedback on Discord</gray>"
 
 # Pause-menu Server Links (Java 1.21+) and in-game link commands (/links,
 # /website, /wiki). Each entry has a label, an http(s) URL, and the command
@@ -68,21 +69,27 @@ announcements:
       - "Need the docs, live map, or web stats? Run <#4DCCC4>/links</#4DCCC4> — Java players also have them in the Pause menu."
       - "Join discussions and read server news on the forum at <#4DCCC4>/website</#4DCCC4>, or browse and download worlds in <#4DCCC4>/docs</#4DCCC4>."
       - "Tired of tips? <#4DCCC4>/toggle-tips</#4DCCC4> turns them off. We won't take it personally."
+      - "Got an idea, a gripe, or a feature you love? Type <#4DCCC4>/feedback</#4DCCC4> and a few words, like <#4DCCC4>/feedback more villages please</#4DCCC4>. It goes privately to staff."
+      - "Something feel off, too grindy, or not fun? Say so with <#4DCCC4>/feedback</#4DCCC4>. That's how the server gets better."
+      - "Want other players' take on an idea? Post it in the #feedback channel on Discord. <#4DCCC4>/discord</#4DCCC4> has the invite."
+      - "Stuck or confused? Ask in chat: someone has probably hit it before. <#4DCCC4>/docs</#4DCCC4> has guides, and <#4DCCC4>/ticket</#4DCCC4> reaches staff when you need a hand."
+      - "Filed a ticket or feedback? <#4DCCC4>/tickets</#4DCCC4> shows yours and their replies. Add details any time with <#4DCCC4>/ticket comment</#4DCCC4> and its number."
 
       # Rules, safety & PvP
       - "Respect other players and staff. Everyone came here to have fun."
       - "No griefing: if someone built it, leave it be. Read <#4DCCC4>/rules</#4DCCC4> for the full server norms."
       - "PvP starts off. To fight outside Spawn, both players need <#4DCCC4>/pvp on</#4DCCC4>. You can switch once a week."
-      - "Spot a bug or grief? Open a staff ticket with <#4DCCC4>/ticket</#4DCCC4>."
+      - "Spot a bug or grief? Type <#4DCCC4>/ticket</#4DCCC4> and what happened, like <#4DCCC4>/ticket grief my wall is gone</#4DCCC4>. Staff get it privately, with your location."
 
       # Worlds, travel, graves & LiveMap
       - "Lost in the rain? <#4DCCC4>/spawn</#4DCCC4> brings you back to the windmill to start fresh."
+      - "The Travel Compass works on Java and Bedrock: use it, pick a biome, and it takes you there. A trip that finds no safe spot is free. Put it away? <#4DCCC4>/travelcompass</#4DCCC4> brings it back."
       - "Every survival world is permanent. Visit other maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
       - "The World Gate is east of Welcome Plaza. Use the sign to choose a world, press the button, and walk through."
       - "Exploring Skylands? Stand on a launch tower pad out of combat and press the stone button to soar between floating islands — beacons are marked on <#4DCCC4>/map</#4DCCC4>."
       - "Save up to three named spots with <#4DCCC4>/sethome</#4DCCC4> (like <#4DCCC4>/sethome base</#4DCCC4>), return with <#4DCCC4>/home</#4DCCC4> or <#4DCCC4>/back</#4DCCC4>, and check prices and cooldowns with <#4DCCC4>/tpinfo</#4DCCC4>."
       - "Meet up with a friend using <#4DCCC4>/tpa</#4DCCC4> or <#4DCCC4>/tpahere</#4DCCC4>, check your coordinates with <#4DCCC4>/coords</#4DCCC4>, or check latency with <#4DCCC4>/ping</#4DCCC4>."
-      - "Want to skip the night? Only half of awake players in an overworld need to hop into bed."
+      - "Want to skip the night? Only a quarter (25%) of awake players in an overworld need to hop into bed."
       - "Explore every world, town, creative plot, and active grave in 3D on the LiveMap — run <#4DCCC4>/map</#4DCCC4> for a link centered on you."
       - "Died? <#4DCCC4>/graves</#4DCCC4> lists your graves and coordinates. Recover your things before their protection expires."
       - "Died a few times in a row? We stop announcing it after a while. You're welcome."

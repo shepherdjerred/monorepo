@@ -52,7 +52,7 @@ public record CommandContent(String surface, String text, boolean screen, boolea
   private static final Set<String> MAIL = Set.of("mail", "letter", "letters", "inbox");
   private static final Set<String> TOWN = Set.of("town", "towns", "towny");
   private static final Set<String> TICKET =
-      Set.of("ticket", "tickets", "report", "modreq", "helpop", "safety");
+      Set.of("ticket", "tickets", "report", "modreq", "helpop", "feedback", "safety");
   private static final Set<String> IDENTIFIERS =
       Set.of(
           "tp",

@@ -9,7 +9,7 @@ Environmental hazards can still hurt you, including arrows fired by dispensers i
 
 Damage between players applies a 15-second combat tag. During the tag you cannot use travel commands, and disconnecting or timing out kills your character. Wait until combat ends before leaving the server.
 
-At night, a bed can help everyone in your overworld: half of the players need to sleep to skip the night. AFK players are excluded unless they are in bed. Bring a bed and supplies when exploring, and remember that ordinary mobs remain dangerous.
+At night, a bed can help everyone in your overworld: a quarter (25%) of the players need to sleep to skip the night. AFK players are excluded unless they are in bed. Bring a bed and supplies when exploring, and remember that ordinary mobs remain dangerous.
 
 Build on your own land or with permission. Use `/claim info` to check the chunk you stand in and `/camp help` to learn about a first claim. New containers lock automatically; look at one and use `/lock info` to check it. Unlocked containers are fair game where a player has access.
 

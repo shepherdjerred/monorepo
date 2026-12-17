@@ -14,4 +14,4 @@ Start with the guide for the problem you are trying to solve:
 | I cannot find a message or collect a delivery | [Chat and mail](/community/chat-and-mail/)                                                    |
 | I need help with a creative plot              | [Manage creative plots](/creative-plots/) and [plot maintenance](/creative-plot-maintenance/) |
 
-If you still need help, use `/ticket <what happened>` in game or the linked [Discord](/discord/) channel. Include the location and what you tried.
+If you still need help, ask in chat or use `/ticket <what happened>` in game. Include the location and what you tried. For ideas and suggestions, use `/feedback <idea>` or the `#feedback` channel on [Discord](/discord/). See [help and tickets](/commands/help-and-tickets/#where-to-get-help).

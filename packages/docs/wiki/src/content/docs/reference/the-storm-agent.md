@@ -23,6 +23,7 @@ All staff commands need `thestorm.agent.staff`.
 | `/agent faq <ticket> [entry]` | staff    | Answer a ticket from the FAQ catalog; the named entry or the match             |
 | `/escalations`                | staff    | Escalations plus sampled spot-checks; reviewed rows are gone                   |
 | `/ticket …`                   | everyone | File, view, claim, comment, resolve; staff verbs need `thestorm.tickets.staff` |
+| `/feedback <text>`            | everyone | File a `feedback`-category ticket (ideas and opinions, not problems)           |
 
 `/agent overturn` and `/agent endorse` need a player sender: console and RCON
 cannot record a reviewer. `/agent case` and `/agent faq` work from console.

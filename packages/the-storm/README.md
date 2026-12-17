@@ -1965,6 +1965,13 @@ category, priority, reporter, location, report text, triage evidence and a
 `/ticket view <id>` hint. Claims and resolutions send nothing, and no ticket
 event posts to the relay channel.
 
+A ticket's category is `grief`, `theft`, `cheat`, `chat`, `appeal`, `feedback`
+or `other`. A leading category word on `/ticket` sets it, the Discord `/ticket`
+command takes it as an option, and `/feedback <text>` files a `feedback` ticket
+(ideas and opinions rather than problems). Its confirmation points players at
+the Discord `#feedback` channel for public discussion. The category is stored
+as its lowercase id, so adding one needs no migration.
+
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,
 arena and teleport uses, and `snd_credits`, Search and Destroy credits. Amounts are
