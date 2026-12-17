@@ -212,6 +212,24 @@ The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, with
 its driver in `ratchet-run.ts` and the change detection in `change-scope.ts`, so
 that later ratchets with the same `rule -> key -> value` shape share it.
 
+## Coverage may not fall
+
+Test coverage is enforced on the same terms: as a gate that can fail, scoped
+to the package's own code. A fixed percentage chosen once does neither job
+well. Set above where a package is, it fails every night and stops carrying
+information; set below, it is met and forgotten. So the gate is a ratchet: a
+workspace's coverage may not fall more than half a point below the figure it
+last reached, a tolerance for nondeterministic paths, and the committed
+baseline in `.coverage-baseline.json` only moves up unless someone writes down
+why it should go down.
+
+The figure is the merged report of every `ci` tier step of the workspace,
+because a shard or group sees only part of the suite. Scout's fixed 70% was
+evaluated per shard, failed every night, and said nothing about the suite. Like
+the import rules, the figure covers only the workspace's own files: a nested
+workspace's sources count toward that workspace, not toward its parent. The
+commands are in the [CI test tiers reference](/reference/ci-test-tiers/).
+
 ## Related
 
 - [Why the CI pipeline has so many steps](/explanation/ci-pipeline-shape/)

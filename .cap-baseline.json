@@ -1110,7 +1110,7 @@
     "scripts/lib/run.ts#runAllowExit": 18,
     "scripts/release/release.ts#main": 20,
     "scripts/verify-extended.ts#readMiseTomlPair": 18,
-    "vitest.config.ts#createVitestConfig": 22
+    "vitest.config.ts#createVitestConfig": 20
   },
   "max-depth": {
     "ci/scripts/images/install-projection/check-install-projection.ts": 4,
@@ -2323,7 +2323,7 @@
     "scripts/misc/new-service/k8s.ts": 426,
     "scripts/release/windows-cross-compiler.ts": 499,
     "scripts/verify.ts": 462,
-    "vitest.config.ts": 465
+    "vitest.config.ts": 458
   },
   "max-lines-per-function": {
     "packages/agents/src/infrastructure/prisma-repository.ts#createPrismaAgentsRepository": 396,

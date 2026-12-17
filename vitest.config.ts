@@ -324,12 +324,6 @@ function createVitestConfig(
   };
   const setupFiles = [...(setupFilesByWorkspace[workspace] ?? [])];
 
-  const coverageThresholds =
-    workspace === "packages/scout-for-lol" ||
-    workspace === "packages/scout-for-lol/packages/backend"
-      ? { lines: 70, functions: 70 }
-      : undefined;
-
   const coverageExclusions =
     workspace === "packages/scout-for-lol"
       ? [
@@ -472,7 +466,10 @@ function createVitestConfig(
           workspace === "packages/scout-for-lol/packages/docs-site" ||
           workspace === "scripts",
         exclude: coverageExclusions,
-        thresholds: coverageThresholds,
+        // No per-process threshold: a CI step runs one shard or group, so
+        // its figure covers part of a suite. Workspaces in
+        // .coverage-baseline.json are gated on their merged report by
+        // scripts/tools/coverage-ratchet.ts instead.
       },
     },
   };
