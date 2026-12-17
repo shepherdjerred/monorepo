@@ -3,7 +3,7 @@ import { getMinecraftTsmcRuleGroups } from "./minecraft-tsmc.ts";
 import {
   alertExpression,
   runPromtoolFixture,
-} from "../platform/promtool-fixture.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const rules = getMinecraftTsmcRuleGroups().flatMap(
   (group) => group.rules ?? [],

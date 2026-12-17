@@ -1,6 +1,6 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
-import { escapePrometheusTemplate } from "../shared.ts";
+import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 
 /** Paper ticks every 50 ms at 20 TPS; a longer average tick drops TPS. */
 const TSMC_MSPT_BUDGET_MILLISECONDS = 50;
