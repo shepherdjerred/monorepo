@@ -112,10 +112,9 @@ import {
   qualifiedForumBundle,
 } from "./forum/bundles.ts";
 import { verifyForumDeploymentBaseline } from "./forum/preflight.ts";
-import {
-  createForumPolicyReader,
-  type ForumPolicyReader,
-} from "./forum/source-policy.ts";
+import { createForumPolicyReader } from "./forum/source-policy.ts";
+import type { ForumPolicyReader } from "./forum/policy-reader.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import {
   requestPlatformRecovery,
   platformRecovery,
@@ -151,7 +150,7 @@ export const defaultDeliveryPolicy: DeliveryPolicy = {
 };
 
 /** PostgreSQL delivery operations, grouped by transactional responsibility. */
-export class Delivery {
+export class Delivery implements DeliveryContext {
   constructor(
     readonly database: Database,
     readonly repositoryId = 1,
