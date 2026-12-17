@@ -40,6 +40,7 @@ const DeploymentManifest = z.looseObject({
     template: z.object({
       metadata: z.object({ labels: z.record(z.string(), z.string()) }),
       spec: z.looseObject({
+        hostUsers: z.boolean().optional(),
         containers: z.array(Container).min(1),
         initContainers: z.array(Container).optional(),
         volumes: z.array(z.looseObject({ name: z.string() })),
@@ -410,5 +411,15 @@ describe("FirstPartyWebService exposure", () => {
     expect(
       () => new FirstPartyWebService(Testing.chart(), "widget-web", base),
     ).toThrow("needs a namespaced chart");
+  });
+});
+
+describe("FirstPartyWebService user namespaces", () => {
+  test("opts into Linux user namespaces only when hostUsers is false", () => {
+    const defaultDeployment = render({}).deployment;
+    expect(defaultDeployment.spec.template.spec.hostUsers).toBeUndefined();
+
+    const isolatedDeployment = render({ hostUsers: false }).deployment;
+    expect(isolatedDeployment.spec.template.spec.hostUsers).toBe(false);
   });
 });

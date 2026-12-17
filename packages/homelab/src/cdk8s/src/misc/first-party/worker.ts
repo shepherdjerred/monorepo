@@ -18,6 +18,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
+import { applyUserNamespaces } from "@shepherdjerred/homelab/cdk8s/src/misc/user-namespaces.ts";
 import {
   createFirstPartyNetworkPolicies,
   namespacedChart,
@@ -66,6 +67,11 @@ export type FirstPartyWorkerProps = {
    * default of ten in place.
    */
   revisionHistoryLimit?: number | false;
+  /**
+   * Run pods in a Linux user namespace (`spec.hostUsers: false`, GA in K8s v1.36).
+   * Opt in for workloads that do not require host namespaces.
+   */
+  hostUsers?: false;
   /**
    * The containers. Unlike a web service's, each states its own name, ports,
    * probes and mounts: workers differ in all four. Called with the Deployment once it exists and before the
@@ -122,6 +128,9 @@ export class FirstPartyWorker extends Construct {
       dns: DEFAULT_POD_DNS,
       ...props.deployment,
     });
+    if (props.hostUsers === false) {
+      applyUserNamespaces(this.deployment);
+    }
     if (props.priorityClassName !== undefined)
       setDeploymentPriorityClass(this.deployment, props.priorityClassName);
 

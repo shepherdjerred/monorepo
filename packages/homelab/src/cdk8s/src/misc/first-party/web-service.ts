@@ -18,6 +18,7 @@ import {
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
+import { applyUserNamespaces } from "@shepherdjerred/homelab/cdk8s/src/misc/user-namespaces.ts";
 import type {
   PublicHostname,
   TailnetService,
@@ -91,6 +92,11 @@ export type FirstPartyWebServiceProps = {
   deployment?: Omit<DeploymentProps, "replicas" | "containers">;
   /** ReplicaSets kept for rollback. Defaults to three. */
   revisionHistoryLimit?: number;
+  /**
+   * Run pods in a Linux user namespace (`spec.hostUsers: false`, GA in K8s v1.36).
+   * Opt in for stateless or ZFS-backed workloads that do not require host namespaces.
+   */
+  hostUsers?: false;
   /**
    * A claim on the NVMe pool mounted into every container at `path`. `id` is
    * the claim's name. The mount is listed ahead of `/tmp` unless `afterTmp`
@@ -211,6 +217,9 @@ export class FirstPartyWebService extends Construct {
       ...props.deployment,
       replicas: 1,
     });
+    if (props.hostUsers === false) {
+      applyUserNamespaces(this.deployment);
+    }
 
     const containers = props.containers();
 
