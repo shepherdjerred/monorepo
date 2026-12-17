@@ -11,6 +11,7 @@ final class TicketDiscordCommandTest {
   void categoriesAreReadByIdInAnyCase() {
     assertThat(TicketDiscordCommand.category(" Grief ")).contains(TicketCategory.GRIEF);
     assertThat(TicketDiscordCommand.category("appeal")).contains(TicketCategory.APPEAL);
+    assertThat(TicketDiscordCommand.category("feedback")).contains(TicketCategory.FEEDBACK);
     assertThat(TicketDiscordCommand.category("lag")).isEmpty();
   }
 }

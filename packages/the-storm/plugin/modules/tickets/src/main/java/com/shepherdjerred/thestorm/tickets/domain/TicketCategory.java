@@ -2,13 +2,14 @@ package com.shepherdjerred.thestorm.tickets.domain;
 
 import java.util.Locale;
 
-/** What a ticket is about. */
+/** What a ticket is about. {@link #FEEDBACK} carries suggestions and opinions, not problems. */
 public enum TicketCategory {
   GRIEF,
   THEFT,
   CHEAT,
   CHAT,
   APPEAL,
+  FEEDBACK,
   OTHER;
 
   /** The lowercase id used in storage and commands, for example {@code grief}. */

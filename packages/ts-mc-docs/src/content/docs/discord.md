@@ -10,6 +10,10 @@ stay separate from this relay.
 
 **[Join The Storm on Discord →](https://discord.gg/q9z6m5Pfj7)**
 
+Post bugs, suggestions, and other ideas in the `#feedback` channel, where other
+players can weigh in. For a private report to staff, use `/ticket` or
+`/feedback` in game.
+
 ## What gets posted
 
 - Global, War, Team, and Dead chat from players (across all worlds), plus joins,
@@ -31,17 +35,17 @@ people are online and which games are running.
 Use these in the linked channel. Answers other than `/list` and `/status` are
 only shown to you.
 
-| Command                        | What it does                                     |
-| ------------------------------ | ------------------------------------------------ |
-| `/list`                        | Who is online                                    |
-| `/status`                      | Who is online and which games are running        |
-| `/baltop`                      | The richest players                              |
-| `/towns [page] [name]`         | Towns, spawn and historic sites                  |
-| `/arena-top [arena]`           | Best Mob Arena waves                             |
-| `/snd-stats <player>`          | A player's Search and Destroy record             |
-| `/link` and `/unlink`          | Link or unlink your Discord account              |
-| `/ticket <category> <summary>` | Report a problem to staff (linked accounts only) |
-| `/mail <player> <text>`        | Send an in-game letter (linked accounts only)    |
+| Command                        | What it does                                                 |
+| ------------------------------ | ------------------------------------------------------------ |
+| `/list`                        | Who is online                                                |
+| `/status`                      | Who is online and which games are running                    |
+| `/baltop`                      | The richest players                                          |
+| `/towns [page] [name]`         | Towns, spawn and historic sites                              |
+| `/arena-top [arena]`           | Best Mob Arena waves                                         |
+| `/snd-stats <player>`          | A player's Search and Destroy record                         |
+| `/link` and `/unlink`          | Link or unlink your Discord account                          |
+| `/ticket <category> <summary>` | Report a problem or feedback to staff (linked accounts only) |
+| `/mail <player> <text>`        | Send an in-game letter (linked accounts only)                |
 
 ## Linking your account
 

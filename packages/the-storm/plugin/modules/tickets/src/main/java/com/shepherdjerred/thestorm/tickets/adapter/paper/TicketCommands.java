@@ -39,10 +39,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /ticket} (file, view, claim, comment, note, resolve, escalate, reopen) and {@code
- * /tickets} (queues). Filing and tracking own tickets is open to every player; handling the queue
- * needs {@code thestorm.tickets.staff}. Anything recording a human author needs a player behind it;
- * the console can list, view, resolve, escalate, and reopen.
+ * {@code /ticket} (file, view, claim, comment, note, resolve, escalate, reopen), {@code /feedback}
+ * (files a feedback ticket) and {@code /tickets} (queues). Filing and tracking own tickets is open
+ * to every player; handling the queue needs {@code thestorm.tickets.staff}. Anything recording a
+ * human author needs a player behind it; the console can list, view, resolve, escalate, and reopen.
  */
 public final class TicketCommands {
 
@@ -62,9 +62,10 @@ public final class TicketCommands {
     this.runtime = runtime;
   }
 
-  /** Registers {@code /ticket} and {@code /tickets}. */
+  /** Registers {@code /ticket}, {@code /feedback} and {@code /tickets}. */
   public void register(CommandRegistrar commands) {
     commands.register(ticket());
+    commands.register(feedback());
     commands.register(tickets());
   }
 
@@ -76,6 +77,29 @@ public final class TicketCommands {
                 .suggests(this::suggestActions)
                 .executes(this::run))
         .build();
+  }
+
+  private LiteralCommandNode<CommandSourceStack> feedback() {
+    return Commands.literal("feedback")
+        .executes(context -> feedback(context.getSource().getSender(), ""))
+        .then(
+            Commands.argument(TEXT, StringArgumentType.greedyString())
+                .executes(context ->
+                    feedback(
+                        context.getSource().getSender(),
+                        StringArgumentType.getString(context, TEXT))))
+        .build();
+  }
+
+  private int feedback(CommandSender sender, String text) {
+    var summary = text.strip();
+    if (summary.isEmpty()) {
+      sender.sendMessage(
+          Feedback.info("/feedback <idea or opinion> — tell staff what to add, change or fix."));
+    } else {
+      file(sender, TicketCategory.FEEDBACK, summary);
+    }
+    return Command.SINGLE_SUCCESS;
   }
 
   private LiteralCommandNode<CommandSourceStack> tickets() {
@@ -142,19 +166,7 @@ public final class TicketCommands {
     runtime.onMain(
         tickets.open(draft),
         "filing a ticket",
-        ticket -> {
-          sender.sendMessage(
-              Feedback.success(
-                  "Ticket #"
-                      + ticket.id()
-                      + " opened and sent privately to staff. Anything to add? /ticket comment "
-                      + ticket.id()
-                      + " <text>"));
-          if (!staffOnline) {
-            sender.sendMessage(
-                Feedback.info("No staff are online right now; they will reply when they can."));
-          }
-        },
+        ticket -> Feedback.filed(ticket.id(), category, staffOnline).forEach(sender::sendMessage),
         failure -> sender.sendMessage(Feedback.error("Filing failed; staff have been told.")));
   }
 
@@ -402,6 +414,7 @@ public final class TicketCommands {
       words.add("cheat");
       words.add("chat");
       words.add("appeal");
+      words.add("feedback");
     }
     var remaining = builder.getRemainingLowerCase();
     words.stream().filter(word -> word.startsWith(remaining)).forEach(builder::suggest);

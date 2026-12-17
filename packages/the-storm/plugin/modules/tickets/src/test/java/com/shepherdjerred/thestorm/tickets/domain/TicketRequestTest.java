@@ -35,6 +35,8 @@ final class TicketRequestTest {
         .isEqualTo(new TicketRequest.File(TicketCategory.GRIEF, "someone broke my wall"));
     assertThat(ok(TicketRequest.parse("CHAT spam in global")))
         .isEqualTo(new TicketRequest.File(TicketCategory.CHAT, "spam in global"));
+    assertThat(ok(TicketRequest.parse("feedback add more villages")))
+        .isEqualTo(new TicketRequest.File(TicketCategory.FEEDBACK, "add more villages"));
   }
 
   @Test
