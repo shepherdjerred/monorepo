@@ -254,3 +254,11 @@ export const TEST_ENGINE_ENDPOINT = defineEndpoint({
   port: 7420,
   portName: "http",
 });
+
+/** Centralized LLM gateway reverse proxy and admin API (`resources/llm-gateway`). */
+export const LLM_GATEWAY_ENDPOINT = defineEndpoint({
+  namespace: "llm-gateway",
+  app: "llm-gateway",
+  port: 7480,
+  portName: "http",
+});

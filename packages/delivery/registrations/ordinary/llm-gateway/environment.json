@@ -1,0 +1,10 @@
+{
+  "id": "llm-gateway/prod",
+  "serviceId": "llm-gateway",
+  "name": "prod",
+  "application": "llm-gateway",
+  "pipelineRevisionId": "llm-gateway/prod/1",
+  "configurationRevision": "llm-gateway/prod/1",
+  "configuration": {},
+  "automatic": true
+}

@@ -242,6 +242,11 @@
   ],
   "tailnetServices": [
     {
+      "host": "agents",
+      "namespace": "agents",
+      "exposure": "ingress"
+    },
+    {
       "host": "alertmanager",
       "namespace": "prometheus",
       "exposure": "ingress"
@@ -293,6 +298,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "experiments",
+      "namespace": "experiments",
+      "exposure": "ingress"
+    },
+    {
       "host": "feeds",
       "namespace": "feeds",
       "exposure": "ingress"
@@ -324,18 +334,28 @@
       "exposure": "ingress"
     },
     {
+      "host": "llm-gateway",
+      "namespace": "llm-gateway",
+      "exposure": "ingress"
+    },
+    {
+      "host": "llm-proxy",
+      "namespace": "llm-gateway",
+      "exposure": "loadBalancer"
+    },
+    {
       "host": "loki",
       "namespace": "loki",
       "exposure": "ingress"
     },
     {
-      "host": "maintainerr",
-      "namespace": "media",
+      "host": "mail",
+      "namespace": "mail",
       "exposure": "ingress"
     },
     {
-      "host": "mail",
-      "namespace": "mail",
+      "host": "maintainerr",
+      "namespace": "media",
       "exposure": "ingress"
     },
     {
@@ -464,23 +484,13 @@
       "exposure": "ingress"
     },
     {
-      "host": "tracker",
-      "namespace": "tracker",
-      "exposure": "ingress"
-    },
-    {
       "host": "tests",
       "namespace": "test-engine",
       "exposure": "ingress"
     },
     {
-      "host": "agents",
-      "namespace": "agents",
-      "exposure": "ingress"
-    },
-    {
-      "host": "experiments",
-      "namespace": "experiments",
+      "host": "tracker",
+      "namespace": "tracker",
       "exposure": "ingress"
     },
     {
@@ -597,6 +607,11 @@
       "bucket": "llm-archive",
       "namespace": "arcade",
       "env": "LLM_ARCHIVE_S3_BUCKET"
+    },
+    {
+      "bucket": "llm-archive",
+      "namespace": "llm-gateway",
+      "env": "SEAWEEDFS_BUCKET"
     },
     {
       "bucket": "llm-archive",
