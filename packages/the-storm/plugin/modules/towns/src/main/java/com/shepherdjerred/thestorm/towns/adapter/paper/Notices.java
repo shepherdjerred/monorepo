@@ -89,6 +89,7 @@ final class Notices {
    * after the listener has cancelled the event.
    */
   void denied(Player player, Denial denial) {
+    DenialCounts.record(services, state, denial);
     if (!throttle.shouldTell(player.getUniqueId(), denial, time.millis())) {
       return;
     }

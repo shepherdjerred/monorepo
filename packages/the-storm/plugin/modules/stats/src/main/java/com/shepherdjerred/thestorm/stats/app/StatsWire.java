@@ -13,6 +13,7 @@ public final class StatsWire {
   public static final int SCHEMA_VERSION = 3;
   public static final int MAX_EVENTS_PER_BATCH = 200;
   public static final int MAX_PLAYER_SNAPSHOTS_PER_BATCH = 100;
+  public static final int MAX_PROTECTION_DENIAL_ROWS = 256;
 
   private StatsWire() {}
 
@@ -50,7 +51,9 @@ public final class StatsWire {
           StaffModerationResetEvent,
           StaffStandingEvent,
           StaffStandingResetEvent,
-          StaffMiningResetEvent {
+          StaffMiningResetEvent,
+          WorldChangeEvent,
+          ProtectionDenialsEvent {
     String type();
 
     String eventId();
@@ -348,6 +351,46 @@ public final class StatsWire {
       implements IngestEvent {
     public ArenaRunCompletedEvent {
       players = List.copyOf(players);
+    }
+  }
+
+  /**
+   * One completed world change of a human. {@code netherOrigin} is the overworld the player entered
+   * the shared Nether from, as saved at the moment of the change; {@code anomaly} is non-null
+   * exactly when {@code unexpected}.
+   */
+  public record WorldChangeEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String playerUuid,
+      String playerName,
+      String fromWorld,
+      String toWorld,
+      String cause,
+      @Nullable String route,
+      @Nullable String netherOrigin,
+      boolean unexpected,
+      @Nullable String anomaly)
+      implements IngestEvent {}
+
+  /** One aggregated protection refusal count. */
+  public record ProtectionDenialRow(String action, String reason, String land, long count) {}
+
+  /** Protection refusals counted between {@code windowStart} and {@code occurredAt}. */
+  public record ProtectionDenialsEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String windowStart,
+      List<ProtectionDenialRow> denials)
+      implements IngestEvent {
+    public ProtectionDenialsEvent {
+      if (denials.isEmpty() || denials.size() > MAX_PROTECTION_DENIAL_ROWS) {
+        throw new IllegalArgumentException(
+            "protection denials must hold 1.." + MAX_PROTECTION_DENIAL_ROWS + " rows");
+      }
+      denials = List.copyOf(denials);
     }
   }
 

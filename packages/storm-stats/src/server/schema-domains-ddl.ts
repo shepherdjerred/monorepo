@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { initializeTravelSchema } from "./schema-travel.ts";
 
 const DOMAIN_SCHEMA_DDL = `
 CREATE TABLE IF NOT EXISTS player_progression (
@@ -413,5 +414,6 @@ export function initializeDomainSchema(db: Database): void {
       );
       db.run("DROP TABLE creative_plots_biome_notnull;");
     }
+    initializeTravelSchema(db);
   })();
 }

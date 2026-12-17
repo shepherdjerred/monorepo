@@ -1,4 +1,4 @@
-/** Asynchronous HTTP batch exporter to storm-stats. */
+/** Asynchronous HTTP batch exporter to storm-stats and the Prometheus metrics endpoint. */
 @NullMarked
 package com.shepherdjerred.thestorm.stats.adapter.http;
 

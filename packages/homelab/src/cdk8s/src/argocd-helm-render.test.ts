@@ -603,6 +603,41 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
     }
   }
 }
+const MinecraftServiceSchema = z.object({
+  kind: z.literal("Service"),
+  metadata: z.object({
+    name: z.string(),
+    labels: z.record(z.string(), z.string()),
+  }),
+  spec: z.object({
+    ports: z.array(z.object({ name: z.string(), port: z.number() })),
+  }),
+});
+
+/**
+ * The tsmc ServiceMonitor selects `app: minecraft-tsmc` and the `metrics`
+ * port; exactly one rendered Service must offer both.
+ */
+function expectMinecraftMetricsService(outcomes: readonly RenderOutcome[]) {
+  const outcome = outcomes.find(
+    ({ chart }) => chart.appName === "minecraft-tsmc",
+  );
+  if (!outcome) throw new Error("Minecraft tsmc chart was not discovered");
+  const scraped = parseAllDocuments(outcome.result.stdout)
+    .map((document) => MinecraftServiceSchema.safeParse(document.toJSON()))
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .filter(
+      ({ metadata, spec }) =>
+        metadata.labels["app"] === "minecraft-tsmc" &&
+        spec.ports.some(({ name }) => name === "metrics"),
+    );
+  expect(scraped.map(({ metadata }) => metadata.name)).toEqual([
+    "minecraft-tsmc",
+  ]);
+  expect(scraped[0]?.spec.ports).toContainEqual(
+    expect.objectContaining({ name: "metrics", port: 9225 }),
+  );
+}
 const describeFn = shouldRun ? describe : describe.skip;
 
 describeFn("ArgoCD Helm Render - External Charts", () => {
@@ -767,6 +802,10 @@ describeFn("ArgoCD Helm Render - External Charts", () => {
 
   it("renders the Minecraft StatefulSet and resolves every container mount", () => {
     expectMinecraftStatefulSetMounts(outcomes);
+  });
+
+  it("puts the Minecraft metrics port on the Service its ServiceMonitor selects", () => {
+    expectMinecraftMetricsService(outcomes);
   });
 });
 

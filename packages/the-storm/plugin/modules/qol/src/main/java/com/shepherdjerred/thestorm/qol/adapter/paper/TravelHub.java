@@ -329,6 +329,10 @@ final class TravelHub implements Listener {
   }
 
   private void go(Player player, TravelDestination destination) {
+    com.shepherdjerred.thestorm.core.world.TravelIntents.mark(
+        context.services(),
+        player.getUniqueId(),
+        com.shepherdjerred.thestorm.core.world.TravelRoute.TRAVEL_HUB);
     if (destination.random()) {
       flow.start(player, destination.world(), Optional.empty());
       return;

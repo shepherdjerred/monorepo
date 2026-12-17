@@ -64,6 +64,7 @@ import {
   ConnectionBounceContextSchema,
   ConnectionBounceEventSchema,
   IngestBatchSchema,
+  IngestEventSchema,
   PlayerGameplaySnapshotSchema,
   RwfMatchCompletedEventSchema,
   ServerSnapshotSchema,
@@ -74,6 +75,17 @@ import {
   type IngestBatch,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
+import {
+  PROTECTION_ACTIONS,
+  PROTECTION_LANDS,
+  PROTECTION_REASONS,
+  ProtectionDenialRowSchema,
+  ProtectionDenialsEventSchema,
+  TRAVEL_ROUTES,
+  WORLD_CHANGE_ANOMALIES,
+  WORLD_CHANGE_CAUSES,
+  WorldChangeEventSchema,
+} from "@shepherdjerred/storm-stats/shared/travel-contract.ts";
 import { createIngestApp } from "./app.ts";
 import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { initializeSchema } from "./schema.ts";
@@ -98,6 +110,19 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
     INGEST_CONTRACT.advancementNamespaces,
   );
   expect([...ADVANCEMENT_TABS]).toEqual(INGEST_CONTRACT.advancementTabs);
+  expect([...WORLD_CHANGE_CAUSES]).toEqual(INGEST_CONTRACT.worldChangeCauses);
+  expect([...TRAVEL_ROUTES]).toEqual(INGEST_CONTRACT.travelRoutes);
+  expect([...WORLD_CHANGE_ANOMALIES]).toEqual(
+    INGEST_CONTRACT.worldChangeAnomalies,
+  );
+  expect([...PROTECTION_ACTIONS]).toEqual(INGEST_CONTRACT.protectionActions);
+  expect([...PROTECTION_REASONS]).toEqual(INGEST_CONTRACT.protectionReasons);
+  expect([...PROTECTION_LANDS]).toEqual(INGEST_CONTRACT.protectionLands);
+  expect(
+    IngestEventSchema.options
+      .map((option) => option.shape.type.value)
+      .toSorted(),
+  ).toEqual(INGEST_CONTRACT.eventTypes.toSorted());
 
   expect(Object.keys(IngestBatchSchema.shape)).toEqual(
     INGEST_CONTRACT.batchFields,
@@ -132,6 +157,15 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   );
   expect(Object.keys(AdvancementUnlockedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.advancement_unlocked,
+  );
+  expect(Object.keys(WorldChangeEventSchema.shape)).toEqual(
+    INGEST_CONTRACT.eventFields.world_change,
+  );
+  expect(Object.keys(ProtectionDenialsEventSchema.shape)).toEqual(
+    INGEST_CONTRACT.eventFields.protection_denials,
+  );
+  expect(Object.keys(ProtectionDenialRowSchema.shape)).toEqual(
+    INGEST_CONTRACT.protectionDenialFields,
   );
 
   expect(Object.keys(RwfMatchPlayerSchema.shape)).toEqual(

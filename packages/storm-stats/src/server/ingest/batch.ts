@@ -35,6 +35,7 @@ import type { ServerStateRow } from "@shepherdjerred/storm-stats/server/schema.t
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { applyCombatEvent } from "./combat.ts";
 import { applyStaffEvent } from "./staff.ts";
+import { applyProtectionDenials, applyWorldChange } from "./travel.ts";
 
 function applyConnectionBounce(
   db: Database,
@@ -270,6 +271,10 @@ function dispatchIngestEvent(
     applyArenaRunCompleted(db, event, touchedPlayers);
     return;
   }
+  if (event.type === "protection_denials") {
+    applyProtectionDenials(db, event);
+    return;
+  }
   if (isCitizensNpcUuid(event.playerUuid)) {
     return;
   }
@@ -280,7 +285,13 @@ function dispatchPlayerEvent(
   db: Database,
   event: Exclude<
     IngestEvent,
-    { type: "combat_event" | "rwf_match_completed" | "arena_run_completed" }
+    {
+      type:
+        | "combat_event"
+        | "rwf_match_completed"
+        | "arena_run_completed"
+        | "protection_denials";
+    }
   >,
   touchedPlayers: Set<string>,
 ): void {
@@ -317,6 +328,9 @@ function dispatchPlayerEvent(
       break;
     case "advancement_unlocked":
       applyAdvancementUnlocked(db, event, touchedPlayers);
+      break;
+    case "world_change":
+      applyWorldChange(db, event);
       break;
   }
 }

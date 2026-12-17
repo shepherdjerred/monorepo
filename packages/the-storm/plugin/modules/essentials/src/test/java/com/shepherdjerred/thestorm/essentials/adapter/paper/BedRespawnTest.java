@@ -92,7 +92,9 @@ final class BedRespawnTest {
                     nowhere(),
                     new Position(world.getName(), 100, 200, 100, 0, 0),
                     new Position(world.getName(), 100, 200, 100, 0, 0),
-                    new com.shepherdjerred.thestorm.core.players.VisitPasses()),
+                    new com.shepherdjerred.thestorm.core.players.VisitPasses(),
+                    new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                        java.time.InstantSource.system())),
                 Duration.ofSeconds(3)),
             new TeleportListener.Places(
                 back,

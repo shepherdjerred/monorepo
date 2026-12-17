@@ -47,6 +47,63 @@
     "f_search",
     "vanilla"
   ],
+  "worldChangeCauses": [
+    "nether_portal",
+    "end_portal",
+    "end_gateway",
+    "ender_pearl",
+    "command",
+    "plugin",
+    "spectate",
+    "dismount",
+    "exit_bed",
+    "consumable_effect",
+    "respawn",
+    "unknown"
+  ],
+  "travelRoutes": [
+    "spawn",
+    "home",
+    "tpa",
+    "back",
+    "warp",
+    "rtp",
+    "travel_hub",
+    "stargate"
+  ],
+  "worldChangeAnomalies": [
+    "nether_origin_mismatch",
+    "nether_origin_missing",
+    "unsanctioned_entry"
+  ],
+  "protectionActions": [
+    "build",
+    "break",
+    "interact",
+    "open_container",
+    "use_redstone",
+    "damage_entity",
+    "interact_entity",
+    "place_entity",
+    "attack_player",
+    "teleport_into",
+    "set_home",
+    "lock",
+    "pickup",
+    "item_transfer"
+  ],
+  "protectionReasons": [
+    "claim",
+    "region",
+    "pvp_off_here",
+    "attacker_pvp_off",
+    "victim_pvp_off",
+    "others_pet",
+    "locked",
+    "cancelled"
+  ],
+  "protectionLands": ["town", "camp", "region", "none", "unknown"],
+  "maxProtectionDenialRows": 256,
   "eventTypes": [
     "session_started",
     "session_interval",
@@ -66,7 +123,9 @@
     "staff_moderation_reset",
     "staff_mining_reset",
     "staff_standing",
-    "staff_standing_reset"
+    "staff_standing_reset",
+    "world_change",
+    "protection_denials"
   ],
   "batchFields": [
     "schemaVersion",
@@ -311,6 +370,27 @@
       "namespace",
       "tab",
       "title"
+    ],
+    "world_change": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "playerUuid",
+      "playerName",
+      "fromWorld",
+      "toWorld",
+      "cause",
+      "route",
+      "netherOrigin",
+      "unexpected",
+      "anomaly"
+    ],
+    "protection_denials": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "windowStart",
+      "denials"
     ]
   },
   "connectionBounceContextFields": [
@@ -357,6 +437,7 @@
     "vaultsClaimed",
     "survivalXp"
   ],
+  "protectionDenialFields": ["action", "reason", "land", "count"],
   "playerSnapshotFields": [
     "playerUuid",
     "playerName",

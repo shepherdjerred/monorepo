@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.world.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.world.NetherOrigins;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
 import org.bukkit.NamespacedKey;
@@ -17,7 +18,7 @@ public final class NetherReturns implements Listener {
 
   private static final NamespacedKey NETHER = NamespacedKey.minecraft("the_nether");
   private static final NamespacedKey OVERWORLD = NamespacedKey.minecraft("overworld");
-  private static final NamespacedKey ORIGIN = new NamespacedKey("thestorm", "nether_origin_world");
+  private static final NamespacedKey ORIGIN = NetherOrigins.KEY;
   private final WildWorlds worlds;
 
   public NetherReturns(WildWorlds worlds) {

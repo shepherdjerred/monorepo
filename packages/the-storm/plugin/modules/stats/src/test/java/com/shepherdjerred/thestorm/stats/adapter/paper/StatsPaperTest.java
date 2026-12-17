@@ -176,6 +176,14 @@ final class StatsPaperTest {
     var services = new Services();
     services.provide(
         CatalogCommands.class, CatalogCommands.load(StatsPaperTest.class.getClassLoader()));
+    var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
+    services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);
+    services.provide(
+        com.shepherdjerred.thestorm.core.protection.ProtectionDenials.class,
+        new com.shepherdjerred.thestorm.core.protection.ProtectionDenials(metrics));
+    services.provide(
+        com.shepherdjerred.thestorm.core.world.TravelIntents.class,
+        new com.shepherdjerred.thestorm.core.world.TravelIntents(java.time.InstantSource.system()));
     return services;
   }
 

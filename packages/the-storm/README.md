@@ -4957,6 +4957,8 @@ and environment. Exception messages, request and user data, and breadcrumbs
 are removed before delivery. Reporting runs asynchronously and unavailable
 reporting must not stop gameplay; local sandboxes without a DSN retain their
 normal logs.
+Errors carry failures, not health: tick time, lag, kicks and world travel are
+Prometheus metrics (see "Game health metrics" below).
 
 ## Product metrics
 
@@ -4981,6 +4983,8 @@ durable for the next enabled boot.
 
 The analytics stack no longer declares the private product-metrics dashboard, so
 a later apply destroys it with the rest of that stack's analytics objects.
+Each completed world change of a human is a `world_changed` game event with
+bucketed worlds, cause, declared route and anomaly; see the `stats` section below.
 Interval events are the source for time sums; session-end totals only measure
 completed session length. All aggregates deduplicate stable event IDs and
 exclude beta captures. See the wiki's analytics explanation for accounting
@@ -5072,3 +5076,31 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   vanilla's "Invalid move player packet received" kick: a NaN position or non-finite rotation, or
   a second position packet before the client's tick-end packet. The line names the rule, the
   decoded values, and the client's brand and channels.
+- `WorldChangeListener` records every completed world change of a human as a `world_change` event:
+  world buckets, Paper's teleport cause (or `respawn`), the `core.world.TravelRoute` a travel
+  feature declared through `core.world.TravelIntents` just before teleporting (essentials kinds,
+  the travel hub, Stargates), and the saved Nether origin (`core.world.NetherOrigins`).
+  `domain.WorldChanges` flags a Nether portal to an overworld other than the saved origin, a portal
+  exit with no saved origin, and survival-overworld entry from survival play without a declared
+  route, respawn or End exit. Each change is also a `world_changed` product analytics event; an
+  unexpected one writes a `world-change-unexpected` console line with both positions for Loki.
+  Plugin teleports that declare no route, such as staff commands and Multiverse, read as
+  `plugin` with no route.
+- Protection refusals are counted, never logged per event, in `core.protection.ProtectionDenials`.
+  Towns counts every refusal it tells a player about (`Notices.denied`); `RefusalObserver` counts
+  cancelled item pickups and container transfers once per player and item, or container pair, per
+  window, with reason `cancelled`. Every 5 minutes the gained counts go to storm-stats as one
+  `protection_denials` event.
+
+### Game health metrics
+
+When `THESTORM_METRICS_BIND` (`host:port`) is set, the stats module serves Prometheus text at
+`GET /metrics` from a JDK HTTP server on virtual threads. It never touches the main thread: a
+15-second main-thread task (`MetricsSampler`, reusing `ServerHealthSampler`) publishes TPS, tick
+times (avg, p50, p95, max over the last 100 ticks), players, per-world chunks and entities and
+online pings, and the endpoint reads that copy. `thestorm_health_sample_age_seconds` grows while
+the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, keepalive timeouts, world changes
+and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
+register with; every registered counter is exported. Production sets the variable in
+`packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts`; local
+servers and tests leave it unset, so several servers can share a host.

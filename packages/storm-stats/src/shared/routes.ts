@@ -1,6 +1,14 @@
 import type { ViewerRole } from "./contract.ts";
 import { displayPlayerName } from "./player-name.ts";
 
+/** Public aggregate world-travel counts (`WorldChangesResponse`). */
+export const WORLD_CHANGES_API_PATH = "/api/v1/world-changes";
+/** Public aggregate protection refusal counts (`ProtectionDenialsResponse`). */
+export const PROTECTION_DENIALS_API_PATH = "/api/v1/protection-denials";
+/** Staff-only per-player unexpected world changes, on the `:7421` listener. */
+export const STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH =
+  "/api/staff/world-changes/unexpected";
+
 export type SpaPathMatch =
   | { readonly kind: "overview" }
   | { readonly kind: "activity" }

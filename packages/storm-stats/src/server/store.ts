@@ -26,6 +26,12 @@ import type {
   StaffPlayerOverlayResponse,
   StaffQueryResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
+import type {
+  ProtectionDenialsResponse,
+  StaffUnexpectedWorldChangesResponse,
+  TravelWindow,
+  WorldChangesResponse,
+} from "@shepherdjerred/storm-stats/shared/travel-contract.ts";
 import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { loadServerState } from "./player-activity.ts";
 import { queryOnlineActivity } from "./queries/activity.ts";
@@ -54,6 +60,11 @@ import {
 } from "./queries/staff.ts";
 import { initializeSchema } from "./schema.ts";
 import { queryEvidenceChunk, queryModeration } from "./queries/moderation.ts";
+import {
+  queryProtectionDenials,
+  queryStaffUnexpectedWorldChanges,
+  queryWorldChanges,
+} from "./queries/travel.ts";
 
 function resolveNowIso(now?: Date | string): string {
   if (now === undefined) {
@@ -199,6 +210,31 @@ export class StormStatsStore {
     now?: Date | string,
   ): ServerHealthResponse {
     return queryServerHealth(this.#db, window, resolveNowIso(now));
+  }
+
+  getWorldChanges(
+    window: TravelWindow,
+    now?: Date | string,
+  ): WorldChangesResponse {
+    return queryWorldChanges(this.#db, window, resolveNowIso(now));
+  }
+
+  getStaffUnexpectedWorldChanges(
+    window: TravelWindow,
+    now?: Date | string,
+  ): StaffUnexpectedWorldChangesResponse {
+    return queryStaffUnexpectedWorldChanges(
+      this.#db,
+      window,
+      resolveNowIso(now),
+    );
+  }
+
+  getProtectionDenials(
+    window: TravelWindow,
+    now?: Date | string,
+  ): ProtectionDenialsResponse {
+    return queryProtectionDenials(this.#db, window, resolveNowIso(now));
   }
 
   getStaffNetwork(now?: Date | string): StaffNetworkResponse {

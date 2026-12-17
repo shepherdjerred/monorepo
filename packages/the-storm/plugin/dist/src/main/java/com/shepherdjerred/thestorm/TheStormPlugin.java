@@ -135,6 +135,14 @@ public final class TheStormPlugin extends JavaPlugin {
     services.provide(ChunkTickets.class, new ChunkTickets(this));
     services.provide(SealedWorlds.class, new SealedWorlds());
     services.provide(WorldExits.class, new WorldExits());
+    var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
+    services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);
+    services.provide(
+        com.shepherdjerred.thestorm.core.protection.ProtectionDenials.class,
+        new com.shepherdjerred.thestorm.core.protection.ProtectionDenials(metrics));
+    services.provide(
+        com.shepherdjerred.thestorm.core.world.TravelIntents.class,
+        new com.shepherdjerred.thestorm.core.world.TravelIntents(InstantSource.system()));
     services.provide(PublicGameDirectory.class, new PublicGameDirectory());
     services.provide(
         com.shepherdjerred.thestorm.core.players.HostPresence.class,

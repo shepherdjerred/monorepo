@@ -657,3 +657,45 @@ describe("minecraft-tsmc Search and Destroy recordings", () => {
     );
   });
 });
+
+describe("minecraft-tsmc game metrics", () => {
+  test("binds the plugin exporter to the embedded metrics port", () => {
+    const values = tsmcValues();
+    const extraEnv = z
+      .record(z.string(), z.unknown())
+      .parse(values["extraEnv"]);
+    expect(extraEnv["THESTORM_METRICS_BIND"]).toBe("0.0.0.0:9225");
+    const server = z
+      .record(z.string(), z.unknown())
+      .parse(values["minecraftServer"]);
+    expect(
+      z.array(z.record(z.string(), z.unknown())).parse(server["extraPorts"]),
+    ).toContainEqual({
+      service: { enabled: true, embedded: true, port: 9225 },
+      protocol: "TCP",
+      containerPort: 9225,
+      name: "metrics",
+      ingress: { enabled: false },
+    });
+  });
+
+  test("renders the ServiceMonitor and scrape policy beside the Application", () => {
+    const kinds = synthTsmc()
+      .map((manifest) =>
+        z
+          .object({
+            kind: z.string(),
+            metadata: z.object({ name: z.string() }).loose(),
+          })
+          .loose()
+          .parse(manifest),
+      )
+      .map(({ kind, metadata }) => `${kind}/${metadata.name}`);
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        "ServiceMonitor/minecraft-tsmc-service-monitor",
+        "NetworkPolicy/minecraft-tsmc-metrics",
+      ]),
+    );
+  });
+});

@@ -37,6 +37,7 @@ import { createWoodpeckerMonitoring } from "@shepherdjerred/homelab/cdk8s/src/re
 import { getOpsSnapshotRuleGroups } from "./rules/ops-snapshot.ts";
 import { getJustinRuleGroups } from "./rules/host-automation/justin.ts";
 import { getStormBrainRuleGroups } from "./rules/storm-brain.ts";
+import { getMinecraftTsmcRuleGroups } from "./rules/games/minecraft-tsmc.ts";
 import { createBuildkitdMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/buildkitd.ts";
 import { createNetworkPolicyEnforcementMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/network-policy-enforcement.ts";
 import { createObservabilityScrapers } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/observability-scrapers.ts";
@@ -482,6 +483,19 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getStormBrainRuleGroups(),
+    },
+  });
+
+  // The Storm game health, scraped by the ServiceMonitor that
+  // createMinecraftTsmcResources renders in minecraft-tsmc.
+  new PrometheusRule(chart, "prometheus-minecraft-tsmc-rules", {
+    metadata: {
+      name: "prometheus-minecraft-tsmc-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getMinecraftTsmcRuleGroups(),
     },
   });
 

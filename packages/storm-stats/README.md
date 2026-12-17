@@ -47,6 +47,8 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/v1/minigames/rwf/matches/:id` — `RwfMatchDetailResponse` (per-match full player scoreboard)
 - `GET /api/v1/server-health` — `ServerHealthResponse` (`?window=24h|7d|30d`: TPS, MSPT, chunks, entities, JVM heap, Windmill Altar weather, per-world live table)
 - `GET /api/v1/heads/:hash.png` — a player's skin PNG, served same-origin (see Player Heads)
+- `GET /api/v1/world-changes` — `WorldChangesResponse` (`?window=24h|7d|30d`, default `7d`: world changes counted by from/to world, cause and travel route, totals, unexpected changes by anomaly, Pacific daily series). Aggregates only; no player identities.
+- `GET /api/v1/protection-denials` — `ProtectionDenialsResponse` (same `window`: refused actions counted by action, reason, land and their combination, Pacific daily series).
 
 ### Staff-Only Diagnostics (`/api/staff/*`, `:7421` only)
 
@@ -91,6 +93,7 @@ until all source chunks have arrived, and resets remove pending chunks as well
 as completed records. The evidence endpoints remain behind XenForo permission
 checks rather than a presentation-only flag.
 
+- `GET /api/staff/world-changes/unexpected` — `StaffUnexpectedWorldChangesResponse` (`?window=24h|7d|30d`, default `7d`): the newest 200 world changes the server flagged as unexpected, with player, from/to world, cause, route, saved Nether origin and anomaly. Not cached.
 - `GET /api/staff/network` — `StaffNetworkResponse`
 - `GET /api/staff/bounces` — `StaffBouncesResponse`
 - `GET /api/staff/query` — `StaffQueryResponse` (`search`, `activityGroup`, `platform`, `primaryGroup`, `countryCode`, `joinAddress`, `town`, `minActiveHours`, `maxActiveHours`, `minSessions`, `minActivityIndex`, `seenWithinDays`, `registeredWithinDays`, `hasBounces`, `online`, `sort`, `order`, `limit`)
@@ -109,6 +112,12 @@ Plugin builds that predate these fields omit both keys; ingest treats a missing 
 Player snapshots also carry `firstPlayedAt`, the game server's first-join time for the player (`null` when the server has none; older plugin builds omit it). The plugin's startup backfill sends a snapshot for every player with saved stats, including players who never had a recorded session, so ingest lowers `players.first_seen_at` to `firstPlayedAt` instead of treating the capture time as a first visit. Without it, backfilled veterans would count as new players.
 
 The Activity page's **New Player Journey** panel groups players by first session (`players.first_seen_at`, Pacific days) into last 30 days, last 90 days, and all time, excluding monitor bots. Each milestone shows how many players ever reached it, in any order. The denominator is explicit per step: **Left Spawn** counts only players first seen on or after the earliest `tracked_since`, block and resource steps count players with a vanilla-stats or resources row, **Set a home** counts players with world extras, and **Joined a town** counts players with a gameplay snapshot. Three tiles show the median and p75 of blocks mined, blocks placed, and interactions across the cohort.
+
+## World Travel & Protection
+
+`world_change` events record every completed world change of a human player: the from and to world buckets, the cause, the server travel route (`null` for natural travel such as portals), the overworld the player last entered the shared Nether from (`netherOrigin`), and whether the server flagged the change as unexpected (`unexpected` is true exactly when `anomaly` is set). `protection_denials` events carry refused-action counts per (action, reason, land) that the server aggregates over a window of about five minutes; `occurredAt` is the window end and dates the counts.
+
+Both are stored one row per event (`world_changes`) or per event row (`protection_denials`, keyed by event, action, reason and land). The `processed_events` ledger applies each event once, so a replayed batch never double counts. The Server Health page shows the public aggregates for its selected window; per-player unexpected changes are only on the staff listener.
 
 ## Player Heads
 

@@ -339,6 +339,10 @@ final class StargateServerHub implements Listener {
       return;
     }
     var target = new WorldTrip(world, destination, mount);
+    com.shepherdjerred.thestorm.core.world.TravelIntents.mark(
+        context.services(),
+        player.getUniqueId(),
+        com.shepherdjerred.thestorm.core.world.TravelRoute.STARGATE);
     travel.complimentary(player, destination.label(), () -> prepare(player, hub, target));
   }
 

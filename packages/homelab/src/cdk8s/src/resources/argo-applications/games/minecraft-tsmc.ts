@@ -5,6 +5,11 @@ import { siteAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/mi
 import { createMinecraftProxyTrust } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/proxy-trust.ts";
 import { createMinecraftPublicStatus } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/public-status.ts";
 import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-egress.ts";
+import {
+  createMinecraftTsmcMetrics,
+  TSMC_METRICS_PORT,
+  TSMC_METRICS_PORT_NAME,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-metrics.ts";
 import { Size } from "cdk8s";
 import {
   IntOrString,
@@ -107,6 +112,7 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   createMinecraftProxyTrust(chart, NAMESPACE, 25_565);
   createMinecraftPublicStatus(chart);
   createMinecraftTsmcEgress(chart);
+  createMinecraftTsmcMetrics(chart);
   // The Storm bridge credentials. Required fields (UPPERCASE_SNAKE labels, matching
   // the env-var ref below): DISCORD_BOT_TOKEN. Channel routing lives in Git.
   onePasswordSecret(
@@ -367,6 +373,15 @@ export function createMinecraftTsmcApp(chart: Chart) {
           ingress: { enabled: false },
         },
         {
+          // The Storm's Prometheus exporter. Embedded in the ClusterIP Service
+          // so the ServiceMonitor in createMinecraftTsmcResources selects it.
+          service: { enabled: true, embedded: true, port: TSMC_METRICS_PORT },
+          protocol: "TCP",
+          containerPort: TSMC_METRICS_PORT,
+          name: TSMC_METRICS_PORT_NAME,
+          ingress: { enabled: false },
+        },
+        {
           // MCBridge (mc-harness agent API). No Service or ingress: agents
           // reach it only through `kubectl port-forward` with the bearer token.
           service: { enabled: false, port: MC_BRIDGE_PORT },
@@ -462,6 +477,8 @@ export function createMinecraftTsmcApp(chart: Chart) {
         },
       },
       MC_BRIDGE_BIND: "0.0.0.0",
+      // The Storm's Prometheus /metrics exporter; unset disables it.
+      THESTORM_METRICS_BIND: `0.0.0.0:${String(TSMC_METRICS_PORT)}`,
       // rwf refuses to enable with recording on and no salt.
       RWF_RECORDING_SALT: {
         valueFrom: {

@@ -18,6 +18,40 @@
         "victory": true,
         "ominousTier": 0,
         "players": []
+      },
+      {
+        "type": "world_change",
+        "eventId": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+        "playerName": "Alice",
+        "fromWorld": "world_nether",
+        "toWorld": "world",
+        "cause": "nether_portal",
+        "route": null,
+        "netherOrigin": "frontier",
+        "unexpected": true,
+        "anomaly": "nether_origin_mismatch"
+      },
+      {
+        "type": "protection_denials",
+        "eventId": "22222222-3333-4444-8555-666666666666",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "windowStart": "2026-12-09T11:55:00Z",
+        "denials": [
+          {
+            "action": "break",
+            "reason": "claim",
+            "land": "town",
+            "count": 3
+          },
+          {
+            "action": "pickup",
+            "reason": "cancelled",
+            "land": "unknown",
+            "count": 1
+          }
+        ]
       }
     ],
     "playerSnapshots": [
@@ -360,7 +394,22 @@
     "batchId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
     "serverName": "The Storm",
     "sentAt": "2026-12-09T12:00:00Z",
-    "events": [],
+    "events": [
+      {
+        "type": "world_change",
+        "eventId": "33333333-4444-4555-8666-777777777777",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+        "playerName": "Bob",
+        "fromWorld": "world",
+        "toWorld": "frontier",
+        "cause": "plugin",
+        "route": "travel_hub",
+        "netherOrigin": null,
+        "unexpected": false,
+        "anomaly": null
+      }
+    ],
     "playerSnapshots": [
       {
         "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",

@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
+import com.shepherdjerred.thestorm.core.world.TravelRoute;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementTab;
@@ -14,6 +16,8 @@ import com.shepherdjerred.thestorm.stats.domain.Platform;
 import com.shepherdjerred.thestorm.stats.domain.ShardOutcome;
 import com.shepherdjerred.thestorm.stats.domain.TownKind;
 import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
+import com.shepherdjerred.thestorm.stats.domain.WorldChangeAnomaly;
+import com.shepherdjerred.thestorm.stats.domain.WorldChangeCause;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
@@ -70,6 +74,29 @@ final class IngestContractTest {
     assertThat(Arrays.stream(AdvancementTab.values()).map(AdvancementTab::wire).toList())
         .containsExactlyElementsOf(stringArray(contract.required("advancementTabs")));
 
+    assertThat(Arrays.stream(WorldChangeCause.values()).map(WorldChangeCause::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("worldChangeCauses")));
+    assertThat(Arrays.stream(TravelRoute.values()).map(TravelRoute::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("travelRoutes")));
+    assertThat(Arrays.stream(WorldChangeAnomaly.values()).map(WorldChangeAnomaly::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("worldChangeAnomalies")));
+    assertThat(
+            Arrays.stream(ProtectionDenials.Act.values()).map(ProtectionDenials.Act::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("protectionActions")));
+    assertThat(
+            Arrays.stream(ProtectionDenials.Reason.values())
+                .map(ProtectionDenials.Reason::wire)
+                .toList())
+        .containsExactlyElementsOf(stringArray(contract.required("protectionReasons")));
+    assertThat(
+            Arrays.stream(ProtectionDenials.Land.values())
+                .map(ProtectionDenials.Land::wire)
+                .toList())
+        .containsExactlyElementsOf(stringArray(contract.required("protectionLands")));
+    assertThat(StatsWire.MAX_PROTECTION_DENIAL_ROWS)
+        .isEqualTo(contract.required("maxProtectionDenialRows").asInt());
+    assertRecordMatches(
+        contract.required("protectionDenialFields"), StatsWire.ProtectionDenialRow.class);
     assertRecordMatches(contract.required("batchFields"), StatsWire.IngestBatch.class);
     assertRecordMatches(
         contract.required("playerSnapshotFields"), StatsWire.PlayerGameplaySnapshot.class);
@@ -151,6 +178,9 @@ final class IngestContractTest {
     assertRecordMatches(eventFields.required("staff_standing"), StatsWire.StaffStandingEvent.class);
     assertRecordMatches(
         eventFields.required("staff_standing_reset"), StatsWire.StaffStandingResetEvent.class);
+    assertRecordMatches(eventFields.required("world_change"), StatsWire.WorldChangeEvent.class);
+    assertRecordMatches(
+        eventFields.required("protection_denials"), StatsWire.ProtectionDenialsEvent.class);
   }
 
   /**
@@ -345,6 +375,27 @@ final class IngestContractTest {
         new StatsWire.StaffStandingEvent("staff_standing", id, ts, 1, id, false, null, null, null);
     var standingReset =
         new StatsWire.StaffStandingResetEvent("staff_standing_reset", id, ts, 1, id);
+    var worldChange =
+        new StatsWire.WorldChangeEvent(
+            "world_change",
+            id,
+            ts,
+            id,
+            "Alice",
+            "world",
+            "frontier",
+            "plugin",
+            null,
+            null,
+            false,
+            null);
+    var denials =
+        new StatsWire.ProtectionDenialsEvent(
+            "protection_denials",
+            id,
+            ts,
+            ts,
+            List.of(new StatsWire.ProtectionDenialRow("break", "claim", "town", 1L)));
 
     var eventTypes =
         List.of(
@@ -366,7 +417,9 @@ final class IngestContractTest {
             moderationReset.type(),
             miningReset.type(),
             standing.type(),
-            standingReset.type());
+            standingReset.type(),
+            worldChange.type(),
+            denials.type());
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
 
     var eventFields = contract.required("eventFields");
@@ -392,6 +445,9 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("staff_mining_reset"), miningReset);
     assertJsonKeysMatch(eventFields.required("staff_standing"), standing);
     assertJsonKeysMatch(eventFields.required("staff_standing_reset"), standingReset);
+    assertJsonKeysMatch(eventFields.required("world_change"), worldChange);
+    assertJsonKeysMatch(eventFields.required("protection_denials"), denials);
+    assertJsonKeysMatch(contract.required("protectionDenialFields"), denials.denials().getFirst());
     assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
     assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
 
