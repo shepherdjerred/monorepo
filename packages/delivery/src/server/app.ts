@@ -5,104 +5,54 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { authenticate, requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
-import type { RuntimeConfig } from "#infrastructure/config.ts";
-import {
-  ComposeVersionSetSchema,
-  FinishDeploymentSchema,
-  PublishBuildSchema,
-  StageRequestSchema,
-} from "#shared/contract.ts";
 import type { Principal } from "#shared/contract.ts";
-import { ciIdentity } from "#infrastructure/qualification.ts";
-import type { QualificationRequest } from "#infrastructure/qualification.ts";
-import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
-import { registerWorkerRoutes } from "./worker-routes.ts";
-import { releaseActions } from "./browser/release-actions.ts";
 import {
   failedRequest,
   invalidRequestMessage,
   isUniqueViolation,
 } from "./request-failure.ts";
 import { writableWhilePaused } from "./browser/write-pause.ts";
-import { registerSelectionRoutes } from "./selection-routes.ts";
-import { deploymentDetailV2 } from "#infrastructure/selection/views.ts";
-import {
-  activeEnvironmentIds,
-  requireAdmitting,
-} from "#infrastructure/delivery-selection.ts";
-import type { WorkerRecoveryReaders } from "#infrastructure/worker-pool/recovery-observation.ts";
-import { registerPlatformRoutes } from "./platform-routes.ts";
-import { registerPlatformRecoveryRoutes } from "./platform-recovery-routes.ts";
-import { registerContentRecoveryRoutes } from "./content-recovery-routes.ts";
-import { registerClaimRoute } from "./claim-route.ts";
-import { registerControlPlaneRoutes } from "./control-plane-routes.ts";
-import { registerForumRoutes } from "./forum-routes.ts";
-import { registerDefinitionRoutes } from "./registration-routes.ts";
-import type { VerifyForumBundle } from "#infrastructure/forum/bundles.ts";
-import type { InspectForumBaseline } from "#infrastructure/forum/baseline-settlement.ts";
 import { settlesExistingStage } from "./stage-settlement.ts";
-import { registerWorkerRecoveryRoutes } from "./worker-recovery-routes.ts";
 import {
   createRetainableQualificationCounters,
   deliveryMetrics,
 } from "./metrics.ts";
-import { registerArtifactRoutes } from "./artifact-routes.ts";
-import { registerQualificationRoutes } from "./qualification-routes.ts";
-import { registerImageRefreshRoutes } from "./image-refresh/image-refresh-routes.ts";
-import type { ImageRefreshRouteDependencies } from "./image-refresh/image-refresh-routes.ts";
-import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
-import type { RevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
-import type { MainCatalogReader } from "#infrastructure/catalog/main-reader.ts";
-import { registerOwnershipRoute } from "./ownership-route.ts";
-import { registerRecoveryRoute } from "./recovery-route.ts";
-import {
-  createHubReaders,
-  registerHubRoutes,
-  registerIntegrationRoutes,
-} from "./hub-routes.ts";
 import { createBrowserRouter } from "./browser/router.ts";
 import { mountDeliveryTRPC } from "./browser/trpc.ts";
-import { createRequestCounts, requestRoutes } from "./request-counts.ts";
-import { registerEventsRoute } from "./events-route.ts";
-import type { ChangeFeed } from "#infrastructure/change-feed/feed.ts";
-import type { Enrichment } from "#infrastructure/enrichment/enrichment.ts";
-import type { Drain } from "./drain.ts";
-import { trackRequest, type RequestLoad } from "./request-load.ts";
+import {
+  createRequestCounts,
+  createTrpcProcedureCounts,
+  requestRoutes,
+} from "./request-counts.ts";
+import { trackRequest } from "./request-load.ts";
 import { registerReadinessRoute } from "./readiness.ts";
+import {
+  createServerHandlers,
+  registerRestRoutes,
+  type AppOptions,
+} from "./handlers/server-handlers.ts";
 
-type Options = {
-  reportError?: (error: Error) => void;
-  sourceRevision?: string;
-  delivery: Delivery;
-  config: RuntimeConfig;
-  peerAddress: (request: Request) => string | null;
-  ciOrigin: string;
-  ciRepositoryId: number;
-  /** The API's own Application readback; it also settles argo intents automatically. */
-  inspectRecovery?: ReturnType<typeof createRecoveryInspector>;
-  /** Independent readers that observe a pending worker recovery (D5, I2). */
-  workerRecoveryReaders?: WorkerRecoveryReaders;
-  verifyForumBundle?: VerifyForumBundle;
-  inspectForumBaseline?: InspectForumBaseline;
-  upstreamFetch?: UpstreamFetch;
-  /** Reviews an acquisition against the catalog at its own main revision. */
-  revisionCatalog?: RevisionCatalogReader;
-  /** Loads and verifies the catalog document at a main push commit for reconcile-main. */
-  mainCatalogReader?: MainCatalogReader;
-  changeFeed?: ChangeFeed;
-  enrichment?: Enrichment;
-  /** The process's shutdown drain; a draining API reports itself unready. */
-  drain?: Drain;
-  /** Counts requests in flight and logs slow ones, for the memory watch. */
-  load?: RequestLoad;
-  qualifyBuild: (
-    input: QualificationRequest,
-  ) => Promise<"pending" | "verified" | "failed">;
-  imageRefresh?: ImageRefreshRouteDependencies;
-  imageRefreshReady?: () => boolean | Promise<boolean>;
-};
-export function createApp(options: Options) {
+const LARGE_BODY_TRPC_PROCEDURES = new Set([
+  "platform.recordPlan",
+  "catalog.reconcile",
+  "platformRecovery.recordPlan",
+]);
+
+function needsLargeBodyLimit(path: string): boolean {
+  if (
+    path === "/api/v1/platform/plans" ||
+    path === "/api/v1/catalog/reconcile" ||
+    /^\/api\/v1\/platform-recovery\/[^/]+\/plan$/.test(path)
+  )
+    return true;
+  if (!path.startsWith("/trpc/")) return false;
+  return path
+    .slice("/trpc/".length)
+    .split(",")
+    .some((procedure) => LARGE_BODY_TRPC_PROCEDURES.has(procedure));
+}
+
+export function createApp(options: AppOptions) {
   const app = new Hono<{
     Variables: { principal: Principal; requestId: string };
   }>();
@@ -121,15 +71,11 @@ export function createApp(options: Options) {
           },
           413,
         ),
-      maxSize:
-        c.req.path === "/api/v1/platform/plans" ||
-        c.req.path === "/api/v1/catalog/reconcile" ||
-        /^\/api\/v1\/platform-recovery\/[^/]+\/plan$/.test(c.req.path)
-          ? 16 * 1024 * 1024
-          : 1024 * 1024,
+      maxSize: needsLargeBodyLimit(c.req.path) ? 16 * 1024 * 1024 : 1024 * 1024,
     })(c, next),
   );
   const requestCounts = createRequestCounts();
+  const trpcCounts = createTrpcProcedureCounts();
   // Filled once the router is built below; read only after a request ends.
   const procedures = new Set<string>();
   app.use(async (c, next) => {
@@ -154,6 +100,7 @@ export function createApp(options: Options) {
       await deliveryMetrics(options.delivery.database, {
         retainablePendingQualifications: retainableQualifications.snapshot(),
         requests: requestCounts.snapshot(),
+        trpcProcedures: trpcCounts.snapshot(),
       }),
     );
   });
@@ -178,26 +125,10 @@ export function createApp(options: Options) {
     }
     await next();
   });
-  // v2 admits by catalog lifecycle.
-  async function enabled(environmentId: string) {
-    await requireAdmitting(options.delivery.database, environmentId);
-  }
-  const delivery = options.delivery;
-  const actions = releaseActions({ delivery, enabled });
-  const readers = createHubReaders(delivery.database);
-  registerEventsRoute(app, options.changeFeed);
-  registerHubRoutes(app, delivery.database, readers);
-  const browserRouter = createBrowserRouter({
-    delivery,
-    actions,
-    readers,
-    ...(options.enrichment === undefined
-      ? {}
-      : { enrichment: options.enrichment }),
-    ...(options.changeFeed === undefined
-      ? {}
-      : { changeFeed: options.changeFeed }),
+  const handlers = createServerHandlers(options, (outcome) => {
+    retainableQualifications.record(outcome);
   });
+  const browserRouter = createBrowserRouter(handlers);
   for (const name of Object.keys(browserRouter._def.procedures))
     procedures.add(name);
   mountDeliveryTRPC(app, {
@@ -207,198 +138,20 @@ export function createApp(options: Options) {
     ...(options.reportError === undefined
       ? {}
       : { reportError: options.reportError }),
-    writable: async (restPath) => {
+    writable: async (restPath, allow) => {
       if (
         (await options.config.writesEnabled()) ||
-        writableWhilePaused(restPath)
+        writableWhilePaused(restPath) ||
+        (allow !== undefined && (await allow()))
       )
         return;
       throw new DeliveryError("PAUSED", "Delivery mutations are paused");
     },
-  });
-  if (options.enrichment !== undefined)
-    registerIntegrationRoutes(app, options.enrichment);
-  registerOwnershipRoute(app, options);
-  registerPlatformRecoveryRoutes(app, delivery, enabled, actions);
-  registerContentRecoveryRoutes(app, delivery, enabled);
-  registerWorkerRecoveryRoutes(app, delivery, options.workerRecoveryReaders);
-  registerQualificationRoutes(app, delivery, options.qualifyBuild);
-  registerImageRefreshRoutes(
-    app,
-    delivery,
-    options.imageRefresh,
-    options.imageRefreshReady,
-  );
-  registerArtifactRoutes(app, delivery, {
-    repositoryId: options.ciRepositoryId,
-    qualifyBuild: options.qualifyBuild,
-    recordRetainableQualification: (outcome) => {
-      retainableQualifications.record(outcome);
+    recordProcedure: (procedure, type, result) => {
+      trpcCounts.record(procedure, type, result);
     },
-    transport: options.upstreamFetch,
-    catalogAt: options.revisionCatalog,
   });
-  app.get("/api/v1/identity", (c) => c.json(c.get("principal")));
-  app.get("/api/v1/overview", async (c) => c.json(await delivery.overview()));
-  app.get("/api/v1/versions", async (c) =>
-    c.json(await delivery.versions(c.req.query("serviceId"))),
-  );
-  app.get("/api/v1/versions/:id", async (c) =>
-    c.json(await delivery.version(c.req.param("id"))),
-  );
-  app.get("/api/v1/deployments/:id", async (c) =>
-    c.json(await deploymentDetailV2(delivery, c.req.param("id"))),
-  );
-  app.post("/api/v1/builds", async (c) => {
-    requireScope(c.get("principal"), "publish");
-    const input = PublishBuildSchema.parse(await c.req.json());
-    return c.json(
-      await delivery.publish(
-        input,
-        c.get("principal"),
-        ciIdentity(input.ciUrl, options.ciOrigin, options.ciRepositoryId),
-      ),
-      201,
-    );
-  });
-  app.post("/api/v1/versions", async (c) => {
-    requireScope(c.get("principal"), "publish");
-    return c.json(
-      await delivery.compose(
-        ComposeVersionSetSchema.parse(await c.req.json()),
-        c.get("principal"),
-      ),
-      201,
-    );
-  });
-  registerDefinitionRoutes(app, delivery, options.mainCatalogReader);
-  registerWorkerRoutes(app, { delivery, enabled, actions });
-  registerPlatformRoutes(app, { delivery, actions });
-  registerClaimRoute(app, delivery, enabled);
-  registerSelectionRoutes(app, {
-    delivery,
-    actions,
-    writesEnabled: options.config.writesEnabled,
-    ...(options.inspectRecovery === undefined
-      ? {}
-      : { inspectRecovery: options.inspectRecovery }),
-  });
-  registerControlPlaneRoutes(app, delivery, enabled);
-  registerForumRoutes(app, delivery, {
-    ...(options.verifyForumBundle === undefined
-      ? {}
-      : { verifyBundle: options.verifyForumBundle }),
-    ...(options.inspectForumBaseline === undefined
-      ? {}
-      : { inspectBaseline: options.inspectForumBaseline }),
-  });
-  app.post("/api/v1/deployments", async (c) =>
-    c.json(
-      await actions.requestDeployment(c.get("principal"), () => c.req.json()),
-      201,
-    ),
-  );
-  app.post("/api/v1/deployments/:id/approval", async (c) =>
-    c.json(
-      await actions.approve(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
-      ),
-    ),
-  );
-  app.post("/api/v1/deployments/:id/cancel", async (c) =>
-    c.json(await actions.cancel(c.get("principal"), c.req.param("id"))),
-  );
-  app.post("/api/v1/deployments/:id/retry", async (c) =>
-    c.json(
-      await actions.retry(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
-      ),
-      201,
-    ),
-  );
-  app.get("/api/v1/dispatch/pending", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    if (!(await options.config.writesEnabled()))
-      return c.json({ deployments: [] });
-    const allowed = await activeEnvironmentIds(delivery.database);
-    const pending = await delivery.pending();
-    return c.json({
-      deployments: pending.deployments.filter((entry) =>
-        allowed.includes(entry.environmentId),
-      ),
-    });
-  });
-  app.get("/api/v1/dispatch/monitor", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    return c.json(await delivery.monitor());
-  });
-  app.post("/api/v1/deployments/:id/orphan", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const input = z
-      .object({
-        workflowId: z.string().min(1),
-        reason: z.string().min(1).max(4000),
-        workflowStatus: z.enum([
-          "COMPLETED",
-          "FAILED",
-          "CANCELED",
-          "TERMINATED",
-          "TIMED_OUT",
-        ]),
-      })
-      .strict()
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.orphan(c.req.param("id"), input, c.get("principal")),
-    );
-  });
-  app.post("/api/v1/reconcile", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const result = await delivery.reconcile(
-      await activeEnvironmentIds(delivery.database),
-      c.get("principal"),
-    );
-    const recoverySettled =
-      options.inspectRecovery === undefined
-        ? []
-        : await delivery.settleAutomaticArgoIntents(options.inspectRecovery);
-    return c.json({
-      ...result,
-      ...(recoverySettled.length === 0 ? {} : { recoverySettled }),
-    });
-  });
-  app.post("/api/v1/dispatch/:id/submitted", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const input = z
-      .object({ workflowId: z.string().min(1) })
-      .strict()
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.submitted(c.req.param("id"), input.workflowId),
-    );
-  });
-  app.post("/api/v1/deployments/:id/stages", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const input = StageRequestSchema.parse(await c.req.json());
-    if (input.status === "running") {
-      const detail = await delivery.detail(c.req.param("id"));
-      await enabled(detail.environment.id);
-    }
-    return c.json(
-      await delivery.stage(c.req.param("id"), input, c.get("principal")),
-    );
-  });
-  app.post("/api/v1/deployments/:id/finish", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    return c.json(
-      await delivery.finish(
-        c.req.param("id"),
-        FinishDeploymentSchema.parse(await c.req.json()),
-        c.get("principal"),
-      ),
-    );
-  });
-  registerRecoveryRoute(app, delivery, options.inspectRecovery);
+  registerRestRoutes(app, handlers);
   app.all("/api/*", (c) =>
     c.json(
       {

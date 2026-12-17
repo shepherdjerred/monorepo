@@ -1,5 +1,4 @@
 import type { Hono } from "hono";
-import { z } from "zod";
 import {
   CompleteWorkerRecoverySchema,
   FailWorkerRecoverySchema,
@@ -12,69 +11,110 @@ import {
   type WorkerRecoveryReaders,
 } from "#infrastructure/worker-pool/recovery-observation.ts";
 
-export function registerWorkerRecoveryRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+import { SubmittedWorkflowSchema } from "./handlers/execution-handlers.ts";
+
+export function createWorkerRecoveryHandlers(
   delivery: Delivery,
   readers?: WorkerRecoveryReaders,
 ) {
+  return {
+    async request(
+      principal: Principal,
+      deploymentId: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.requestWorkerRecovery(
+        deploymentId,
+        RequestWorkerRecoverySchema.parse(await readBody()),
+        principal,
+      );
+    },
+    pending(principal: Principal) {
+      return delivery.pendingWorkerRecovery(principal);
+    },
+    observation(principal: Principal, id: string) {
+      return observeWorkerRecovery(delivery, id, principal, readers);
+    },
+    detail(principal: Principal, id: string) {
+      return delivery.workerRecovery(id, principal);
+    },
+    async submitted(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const input = SubmittedWorkflowSchema.parse(await readBody());
+      return await delivery.submittedWorkerRecovery(
+        id,
+        input.workflowId,
+        principal,
+      );
+    },
+    async complete(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.completeWorkerRecovery(
+        id,
+        CompleteWorkerRecoverySchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async fail(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const input = FailWorkerRecoverySchema.parse(await readBody());
+      return await delivery.failWorkerRecovery(id, input.message, principal);
+    },
+  };
+}
+export type WorkerRecoveryHandlers = ReturnType<
+  typeof createWorkerRecoveryHandlers
+>;
+
+export function registerWorkerRecoveryRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: WorkerRecoveryHandlers,
+) {
   app.post("/api/v1/deployments/:id/worker-recovery", async (c) =>
     c.json(
-      await delivery.requestWorkerRecovery(
-        c.req.param("id"),
-        RequestWorkerRecoverySchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.request(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
       201,
     ),
   );
   app.get("/api/v1/worker-recovery/pending", async (c) =>
-    c.json(await delivery.pendingWorkerRecovery(c.get("principal"))),
+    c.json(await handlers.pending(c.get("principal"))),
   );
   app.get("/api/v1/worker-recovery/:id/observation", async (c) =>
-    c.json(
-      await observeWorkerRecovery(
-        delivery,
-        c.req.param("id"),
-        c.get("principal"),
-        readers,
-      ),
-    ),
+    c.json(await handlers.observation(c.get("principal"), c.req.param("id"))),
   );
   app.get("/api/v1/worker-recovery/:id", async (c) =>
+    c.json(await handlers.detail(c.get("principal"), c.req.param("id"))),
+  );
+  app.post("/api/v1/worker-recovery/:id/submitted", async (c) =>
     c.json(
-      await delivery.workerRecovery(c.req.param("id"), c.get("principal")),
+      await handlers.submitted(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
+      ),
     ),
   );
-  app.post("/api/v1/worker-recovery/:id/submitted", async (c) => {
-    const input = z
-      .object({ workflowId: z.string().min(1) })
-      .strict()
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.submittedWorkerRecovery(
-        c.req.param("id"),
-        input.workflowId,
-        c.get("principal"),
-      ),
-    );
-  });
   app.post("/api/v1/worker-recovery/:id/complete", async (c) =>
     c.json(
-      await delivery.completeWorkerRecovery(
-        c.req.param("id"),
-        CompleteWorkerRecoverySchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.complete(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );
-  app.post("/api/v1/worker-recovery/:id/fail", async (c) => {
-    const input = FailWorkerRecoverySchema.parse(await c.req.json());
-    return c.json(
-      await delivery.failWorkerRecovery(
-        c.req.param("id"),
-        input.message,
-        c.get("principal"),
+  app.post("/api/v1/worker-recovery/:id/fail", async (c) =>
+    c.json(
+      await handlers.fail(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
-    );
-  });
+    ),
+  );
 }

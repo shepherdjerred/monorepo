@@ -6,52 +6,77 @@ import { requireScope } from "#infrastructure/auth.ts";
 import { required } from "#infrastructure/delivery-records.ts";
 import type { ReleaseActions } from "./browser/release-actions.ts";
 
+export function createWorkerHandlers(options: {
+  delivery: Delivery;
+  enabled: (environmentId: string) => Promise<void>;
+  actions: ReleaseActions;
+}) {
+  const { delivery, enabled, actions } = options;
+  return {
+    list(principal: Principal, environmentId: string) {
+      return delivery.workers(environmentId, principal);
+    },
+    async register(principal: Principal, readBody: () => Promise<unknown>) {
+      return await delivery.registerWorker(
+        RegisterWorkerVersionSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    retirementCandidates(principal: Principal) {
+      return delivery.retirementCandidates(principal);
+    },
+    async autoRetire(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      requireScope(principal, "execute");
+      const worker = required(
+        await delivery.database.workerVersion.findUnique({ where: { id } }),
+        "Worker version",
+      );
+      await enabled(worker.environmentId);
+      return await delivery.autoRetireWorker(
+        worker.id,
+        await readBody(),
+        principal,
+      );
+    },
+    actions,
+  };
+}
+export type WorkerHandlers = ReturnType<typeof createWorkerHandlers>;
+
 export function registerWorkerRoutes(
   app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  options: {
-    delivery: Delivery;
-    enabled: (environmentId: string) => Promise<void>;
-    actions: ReleaseActions;
-  },
+  handlers: WorkerHandlers,
 ) {
-  const { delivery, enabled, actions } = options;
   app.get("/api/v1/environments/:id/workers", async (c) =>
-    c.json(await delivery.workers(c.req.param("id"), c.get("principal"))),
+    c.json(await handlers.list(c.get("principal"), c.req.param("id"))),
   );
   app.post("/api/v1/workers", async (c) =>
     c.json(
-      await delivery.registerWorker(
-        RegisterWorkerVersionSchema.parse(await c.req.json()),
-        c.get("principal"),
-      ),
+      await handlers.register(c.get("principal"), () => c.req.json()),
       201,
     ),
   );
   app.get("/api/v1/workers/retirement-candidates", async (c) =>
-    c.json(await delivery.retirementCandidates(c.get("principal"))),
+    c.json(await handlers.retirementCandidates(c.get("principal"))),
   );
-  app.post("/api/v1/workers/:id/auto-retire", async (c) => {
-    requireScope(c.get("principal"), "execute");
-    const worker = required(
-      await delivery.database.workerVersion.findUnique({
-        where: { id: c.req.param("id") },
-      }),
-      "Worker version",
-    );
-    await enabled(worker.environmentId);
-    return c.json(
-      await delivery.autoRetireWorker(
-        worker.id,
-        await c.req.json(),
-        c.get("principal"),
+  app.post("/api/v1/workers/:id/auto-retire", async (c) =>
+    c.json(
+      await handlers.autoRetire(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
       201,
-    );
-  });
+    ),
+  );
   app.post("/api/v1/workers/:id/retire", async (c) =>
     c.json(
-      await actions.retireWorker(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
+      await handlers.actions.retireWorker(
+        c.get("principal"),
+        c.req.param("id"),
+        () => c.req.json(),
       ),
       201,
     ),

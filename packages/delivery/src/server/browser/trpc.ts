@@ -21,14 +21,28 @@ import {
   isTransientDatabaseFailure,
   isUniqueViolation,
 } from "#server/request-failure.ts";
+import type {
+  TrpcProcedureResult,
+  TrpcProcedureType,
+} from "#server/request-counts.ts";
 
 export type DeliveryTRPCContext = ConsoleTRPCContext & {
   readonly principal: Principal;
   /**
    * Refuses `PAUSED` while Delivery's writes are paused, unless the write's
-   * REST twin at `restPath` may run then: one rule decides for both.
+   * REST twin at `restPath` may run then (or an optional settlement predicate
+   * holds): one rule decides for both.
    */
-  readonly writable: (restPath: string) => Promise<void>;
+  readonly writable: (
+    restPath: string,
+    allow?: () => Promise<boolean>,
+  ) => Promise<void>;
+  /** Records a bounded per-procedure tRPC metric sample when configured. */
+  readonly recordProcedure?: (
+    procedure: string,
+    type: TrpcProcedureType,
+    result: TrpcProcedureResult,
+  ) => void;
 };
 
 /** The HTTP status of each Delivery refusal, as its tRPC code. */
@@ -112,20 +126,23 @@ const { t, router } = createConsoleTRPC<
 
 export { router };
 
-/** Every Delivery procedure: its failures read as REST's do. */
-const deliveryProcedure = t.procedure.use(async ({ next }) => {
-  const result = await next();
-  if (result.ok) return result;
-  const mapped = deliveryFailure(result.error.cause);
-  if (mapped !== null) throw mapped;
-  if (result.error.code !== "INTERNAL_SERVER_ERROR") return result;
-  throw new DeliveryTRPCError(
-    "INTERNAL",
-    "INTERNAL_SERVER_ERROR",
-    "Delivery request failed",
-    result.error.cause ?? result.error,
-  );
-});
+/** Every Delivery procedure: its failures read as REST's do, and its invocations are metered. */
+export const deliveryProcedure = t.procedure.use(
+  async ({ ctx, path, type, next }) => {
+    const result = await next();
+    ctx.recordProcedure?.(path, type, result.ok ? "ok" : "error");
+    if (result.ok) return result;
+    const mapped = deliveryFailure(result.error.cause);
+    if (mapped !== null) throw mapped;
+    if (result.error.code !== "INTERNAL_SERVER_ERROR") return result;
+    throw new DeliveryTRPCError(
+      "INTERNAL",
+      "INTERNAL_SERVER_ERROR",
+      "Delivery request failed",
+      result.error.cause ?? result.error,
+    );
+  },
+);
 
 /** A read: the caller holds `read`, as every REST `GET` requires. */
 export const readProcedure = deliveryProcedure.use(({ ctx, next }) => {
@@ -156,8 +173,16 @@ export function mountDeliveryTRPC(
     config: RuntimeConfig;
     peerAddress: (request: Request) => string | null;
     reportError?: (error: Error) => void;
-    /** Throws `PAUSED` unless a write to `restPath` may run now. */
-    writable: (restPath: string) => Promise<void>;
+    /** Throws `PAUSED` unless a write to `restPath` (or `allow`) may run now. */
+    writable: (
+      restPath: string,
+      allow?: () => Promise<boolean>,
+    ) => Promise<void>;
+    recordProcedure?: (
+      procedure: string,
+      type: TrpcProcedureType,
+      result: TrpcProcedureResult,
+    ) => void;
   },
 ) {
   const handle = (c: Context<{ Variables: { requestId: string } }>) =>
@@ -181,6 +206,9 @@ export function mountDeliveryTRPC(
           requestId: c.get("requestId"),
           principal,
           writable: options.writable,
+          ...(options.recordProcedure === undefined
+            ? {}
+            : { recordProcedure: options.recordProcedure }),
         };
       },
       // As REST's `failedRequest`: an internal failure or a dropped database.

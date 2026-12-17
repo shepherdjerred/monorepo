@@ -5,21 +5,35 @@ import {
 } from "#shared/contract.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 
-export function registerControlPlaneRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+export function createControlPlaneHandler(
   delivery: Delivery,
   enabled: (id: string) => Promise<void>,
 ) {
-  app.post("/api/v1/environments/:id/control-plane", async (c) => {
-    const environmentId = c.req.param("id");
+  return async (
+    principal: Principal,
+    environmentId: string,
+    readBody: () => Promise<unknown>,
+  ) => {
     await enabled(environmentId);
-    return c.json(
-      await delivery.requestControlPlaneUpgrade(
-        environmentId,
-        RequestControlPlaneUpgradeSchema.parse(await c.req.json()),
-        c.get("principal"),
+    return await delivery.requestControlPlaneUpgrade(
+      environmentId,
+      RequestControlPlaneUpgradeSchema.parse(await readBody()),
+      principal,
+    );
+  };
+}
+export type ControlPlaneHandler = ReturnType<typeof createControlPlaneHandler>;
+
+export function registerControlPlaneRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  requestUpgrade: ControlPlaneHandler,
+) {
+  app.post("/api/v1/environments/:id/control-plane", async (c) =>
+    c.json(
+      await requestUpgrade(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
       201,
-    );
-  });
+    ),
+  );
 }

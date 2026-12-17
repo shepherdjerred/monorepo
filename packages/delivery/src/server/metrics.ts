@@ -12,22 +12,17 @@ import {
   MonitorStateSchema,
 } from "#shared/contract.ts";
 import { RecoveryIntentSchema } from "#shared/recovery-intent.ts";
-import type { RequestCount } from "./request-counts.ts";
+import {
+  createMetricEmitter,
+  emitRuntimeAndScalarMetrics,
+  type RetainableQualificationCounts,
+  type RetainableQualificationOutcome,
+  type RuntimeMetricsInput,
+} from "./handlers/runtime-metrics.ts";
 
 export type MetricsDatabase = Pick<
   Database,
   "deployment" | "build" | "workerVersion" | "environment" | "$queryRaw"
->;
-
-export const RETAINABLE_QUALIFICATION_OUTCOMES = [
-  "pending",
-  "verified",
-  "failed",
-] as const;
-export type RetainableQualificationOutcome =
-  (typeof RETAINABLE_QUALIFICATION_OUTCOMES)[number];
-export type RetainableQualificationCounts = Readonly<
-  Record<RetainableQualificationOutcome, number>
 >;
 
 export function createRetainableQualificationCounters() {
@@ -212,10 +207,7 @@ function staleOwnershipReleased(database: MetricsDatabase) {
 /** Database gauges survive restarts; labels are closed enums, never request IDs. */
 export async function deliveryMetrics(
   database: MetricsDatabase,
-  runtime?: {
-    retainablePendingQualifications?: RetainableQualificationCounts;
-    requests?: readonly RequestCount[];
-  },
+  runtime?: RuntimeMetricsInput,
 ): Promise<string> {
   const [
     deployments,
@@ -277,23 +269,7 @@ export async function deliveryMetrics(
   const [state] = z.array(StateSchema).length(1).parse(raw);
   if (state === undefined)
     throw new Error("Delivery metric query returned no state");
-  const lines: string[] = [];
-  function metric(
-    name: string,
-    help: string,
-    samples: { labels?: Record<string, string>; value: number }[],
-    type: "gauge" | "counter" = "gauge",
-  ) {
-    lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
-    for (const sample of samples) {
-      const labels = Object.entries(sample.labels ?? {})
-        .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
-        .join(",");
-      lines.push(
-        `${name}${labels === "" ? "" : `{${labels}}`} ${String(Value.parse(sample.value))}`,
-      );
-    }
-  }
+  const { emit: metric, render } = createMetricEmitter();
   metric(
     "delivery_deployments",
     "Recorded deployments by current result and operation kind.",
@@ -406,57 +382,6 @@ export async function deliveryMetrics(
     })),
     "counter",
   );
-  const retainableQualifications = runtime?.retainablePendingQualifications;
-  metric(
-    "delivery_retainable_pending_qualifications_total",
-    "On-read CI qualifications of pending builds during latest-retainable lookups, by outcome.",
-    RETAINABLE_QUALIFICATION_OUTCOMES.map((outcome) => ({
-      labels: { outcome },
-      value: retainableQualifications?.[outcome] ?? 0,
-    })),
-    "counter",
-  );
-  metric(
-    "delivery_http_requests_total",
-    "API requests served since start, by method, route pattern or tRPC procedure, and status.",
-    (runtime?.requests ?? []).map(({ method, route, status, value }) => ({
-      labels: { method, route, status },
-      value,
-    })),
-    "counter",
-  );
-  for (const [name, help, value] of [
-    [
-      "delivery_outbox_pending",
-      "Nonterminal deployment submissions awaiting durable acknowledgement.",
-      state.outboxPending,
-    ],
-    [
-      "delivery_outbox_oldest_seconds",
-      "Age of the oldest unacknowledged nonterminal deployment submission.",
-      state.outboxAge,
-    ],
-    [
-      "delivery_application_locks",
-      "Held target instance locks (model T1).",
-      state.locks,
-    ],
-    [
-      "delivery_application_lock_oldest_seconds",
-      "Age of the oldest held target instance lock.",
-      state.lockAge,
-    ],
-    [
-      "delivery_recovery_required",
-      "Deployments requiring independent external-state inspection.",
-      state.recoveryRequired,
-    ],
-    [
-      "delivery_independent_recoveries_pending",
-      "Independent recovery intents or journaled producer restorations still requiring settlement.",
-      state.recoveriesPending,
-    ],
-  ] as const)
-    metric(name, help, [{ value }]);
-  return `${lines.join("\n")}\n`;
+  emitRuntimeAndScalarMetrics(metric, state, runtime);
+  return render();
 }

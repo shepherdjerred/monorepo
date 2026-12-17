@@ -8,6 +8,16 @@ export type RequestCount = {
   readonly value: number;
 };
 
+export type TrpcProcedureType = "query" | "mutation" | "subscription";
+export type TrpcProcedureResult = "ok" | "error";
+
+export type TrpcProcedureCount = {
+  readonly procedure: string;
+  readonly type: TrpcProcedureType;
+  readonly result: TrpcProcedureResult;
+  readonly value: number;
+};
+
 const TRPC_PREFIX = "/trpc/";
 const KNOWN_HTTP_METHODS: ReadonlySet<string> = new Set([
   "CONNECT",
@@ -76,6 +86,35 @@ export function createRequestCounts() {
       });
     },
     snapshot(): RequestCount[] {
+      return [...counts.values()];
+    },
+  };
+}
+
+/**
+ * Bounded per-procedure tRPC invocation counts since start, labeled by
+ * registered procedure path, procedure type (`query`/`mutation`/`subscription`),
+ * and outcome (`ok`/`error`). Only matched procedures invoke tRPC middleware,
+ * so the `procedure` label is bounded to the router's static procedure set.
+ */
+export function createTrpcProcedureCounts() {
+  const counts = new Map<string, TrpcProcedureCount>();
+  return {
+    record(
+      procedure: string,
+      type: TrpcProcedureType,
+      result: TrpcProcedureResult,
+    ) {
+      const key = `${procedure} ${type} ${result}`;
+      const previous = counts.get(key);
+      counts.set(key, {
+        procedure,
+        type,
+        result,
+        value: (previous?.value ?? 0) + 1,
+      });
+    },
+    snapshot(): TrpcProcedureCount[] {
       return [...counts.values()];
     },
   };

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
 import { activeEnvironmentIds } from "#infrastructure/delivery-selection.ts";
 import type {
   ChangeFeed,
@@ -14,22 +13,14 @@ import {
   serviceExecutions,
   versionTrace,
 } from "#infrastructure/hub/executions.ts";
-import {
-  buildPage,
-  deploymentPage,
-  environmentDetail,
-} from "#infrastructure/hub/lists.ts";
+import { buildPage, deploymentPage } from "#infrastructure/hub/lists.ts";
 import { servicePipeline } from "#infrastructure/hub/pipeline.ts";
+import { searchDelivery } from "#infrastructure/hub/search.ts";
 import {
   approvalQueue,
   deploymentDetailV2,
-  environmentSelection,
 } from "#infrastructure/selection/views.ts";
-import type {
-  ApprovePlatformRecoveryPlan,
-  CreatePlatformDeployment,
-  RetireWorkerVersion,
-} from "#shared/contract.ts";
+import type { ComposeVersionSet, PublishBuild } from "#shared/contract.ts";
 import {
   ActivityQuerySchema,
   BuildListQuerySchema,
@@ -37,39 +28,46 @@ import {
   DeploymentListQuerySchema,
   ExecutionQuerySchema,
 } from "#shared/hub/hub-contract.ts";
+import { HubSearchQuerySchema } from "#shared/hub/search-contract.ts";
 import type { ChangeFeedEvent } from "#shared/hub/change-contract.ts";
 import type { ApprovalV2Request } from "#shared/model/approval-contract.ts";
-import type { ApproveTofuPlan } from "#shared/model/route-contract.ts";
+import type {
+  ApproveTofuPlan,
+  RetireServiceRequest,
+} from "#shared/model/route-contract.ts";
 import type { CreateDeploymentRequest } from "#shared/model/routes-client.ts";
-import type { HubReaders } from "#server/hub-routes.ts";
-import type { ReleaseActions } from "./release-actions.ts";
+import type { ServerHandlers } from "#server/handlers/server-handlers.ts";
+import {
+  artifactsRouter,
+  catalogRouter,
+  ownershipRouter,
+  qualificationRouter,
+  registrationsRouter,
+} from "#server/trpc/artifacts-catalog-router.ts";
+import {
+  deploymentExecutionProcedures,
+  dispatchRouter,
+  driftRouter,
+  monitorsRouter,
+  removalsRouter,
+} from "#server/trpc/execution-router.ts";
+import {
+  forumRouter,
+  imageRefreshRouter,
+} from "#server/trpc/forum-refresh-router.ts";
+import { ById, Id, body, ofBody, rest, segment } from "#server/trpc/helpers.ts";
+import {
+  contentRecoveryRouter,
+  platformRecoveryRouter,
+  recoveryIntentRouter,
+  workerRecoveryRouter,
+} from "#server/trpc/recovery-router.ts";
+import {
+  environmentRouter,
+  platformRouter,
+  workersRouter,
+} from "#server/trpc/workers-platform-router.ts";
 import { readProcedure, router, writeProcedure } from "./trpc.ts";
-
-const Id = z.string().min(1);
-const ById = z.object({ id: Id });
-
-/**
- * A request body exactly as the REST route receives it. Its handler validates
- * it, as REST's does, so both refuse the same bodies with the same message;
- * the type is what callers write.
- */
-const body = <T>() => z.custom<T>();
-
-const segment = (value: string) => encodeURIComponent(value);
-
-/** The REST twin of each write, which the pause rule reads. */
-const rest = {
-  deployment: (id: string, action: string) =>
-    `/api/v1/deployments/${segment(id)}/${action}`,
-};
-
-export type BrowserRouterDeps = {
-  readonly delivery: Delivery;
-  readonly actions: ReleaseActions;
-  readonly readers: HubReaders;
-  readonly enrichment?: Enrichment;
-  readonly changeFeed?: ChangeFeed;
-};
 
 /** Live enrichment is optional; without it its reads are unknown routes. */
 function requireEnrichment(enrichment: Enrichment | undefined) {
@@ -119,12 +117,12 @@ async function* changeStream(
 }
 
 /**
- * Everything the browser reads and does, beside the REST routes it replaces.
- * Each procedure calls the same handler as its REST twin (named in its
- * comment) and answers with the same JSON; the browser checks each answer
- * against the schema it read the REST answer with.
+ * Delivery's complete typed tRPC surface beside the `/api/v1` REST routes
+ * (serve-both during Delivery-A2). Every procedure calls the exact same
+ * handler as its REST twin (named in its comment), with identical auth,
+ * scope, write-pause and error-code semantics.
  */
-export function createBrowserRouter(deps: BrowserRouterDeps) {
+export function createBrowserRouter(deps: ServerHandlers) {
   const { delivery, actions, readers } = deps;
   const database = delivery.database;
   return router({
@@ -137,6 +135,10 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
       overview: readProcedure.query(() => readers.overview()),
       /** `GET /hub/grid` */
       grid: readProcedure.query(() => readers.grid()),
+      /** `GET /search` */
+      search: readProcedure
+        .input(HubSearchQuerySchema)
+        .query(({ input }) => searchDelivery(database, input.q, input.limit)),
     }),
     commits: router({
       /** `GET /commits` */
@@ -165,6 +167,17 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
         .query(({ input }) =>
           serviceExecutions(database, input.serviceId, input.cursor),
         ),
+      /** `POST /services/:id/retire` */
+      retire: writeProcedure
+        .input(z.object({ id: Id, body: body<RetireServiceRequest>() }))
+        .mutation(async ({ ctx, input }) => {
+          await ctx.writable(`/api/v1/services/${segment(input.id)}/retire`);
+          return deps.registrations.retireService(
+            ctx.principal,
+            input.id,
+            ofBody(input.body),
+          );
+        }),
     }),
     trace: router({
       /** `GET /builds/:id` */
@@ -206,26 +219,24 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
         .input(body<CreateDeploymentRequest>())
         .mutation(async ({ ctx, input }) => {
           await ctx.writable("/api/v1/deployments");
-          return actions.requestDeployment(ctx.principal, () =>
-            Promise.resolve(input),
-          );
+          return actions.requestDeployment(ctx.principal, ofBody(input));
         }),
       /** `POST /deployments/:id/approval` */
       approve: writeProcedure
         .input(z.object({ id: Id, body: body<ApprovalV2Request>() }))
         .mutation(async ({ ctx, input }) => {
           await ctx.writable(rest.deployment(input.id, "approval"));
-          return actions.approve(ctx.principal, input.id, () =>
-            Promise.resolve(input.body),
-          );
+          return actions.approve(ctx.principal, input.id, ofBody(input.body));
         }),
       /** `POST /deployments/:id/plan-approval` */
       approvePlan: writeProcedure
         .input(z.object({ id: Id, body: body<ApproveTofuPlan>() }))
         .mutation(async ({ ctx, input }) => {
           await ctx.writable(rest.deployment(input.id, "plan-approval"));
-          return actions.approvePlan(ctx.principal, input.id, () =>
-            Promise.resolve(input.body),
+          return actions.approvePlan(
+            ctx.principal,
+            input.id,
+            ofBody(input.body),
           );
         }),
       /** `POST /deployments/:id/cancel` */
@@ -243,10 +254,14 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
         )
         .mutation(async ({ ctx, input }) => {
           await ctx.writable(rest.deployment(input.id, "retry"));
-          return actions.retry(ctx.principal, input.id, () =>
-            Promise.resolve(input.body),
-          );
+          return actions.retry(ctx.principal, input.id, ofBody(input.body));
         }),
+      ...deploymentExecutionProcedures({
+        delivery,
+        execution: deps.execution,
+        claim: deps.claim,
+        selection: deps.selection,
+      }),
     }),
     deployments: router({
       /** `GET /deployments` */
@@ -269,49 +284,25 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
       list: readProcedure
         .input(BuildListQuerySchema)
         .query(({ input }) => buildPage(database, input)),
-    }),
-    environment: router({
-      /** `GET /environments/:id` */
-      detail: readProcedure
-        .input(ById)
-        .query(({ input }) => environmentDetail(database, input.id)),
-      /** `GET /environments/:id/selection` */
-      selection: readProcedure
-        .input(ById)
-        .query(({ input }) => environmentSelection(database, input.id)),
-      /** `GET /environments/:id/monitor` */
-      monitor: readProcedure
-        .input(ById)
-        .query(({ input }) => delivery.monitorStatus(input.id)),
-      /** `GET /environments/:id/rollback-candidates` */
-      rollbackCandidates: readProcedure
-        .input(ById)
-        .query(({ ctx, input }) =>
-          actions.rollbackCandidates(ctx.principal, input.id),
-        ),
-    }),
-    workers: router({
-      /** `GET /environments/:id/workers` */
-      list: readProcedure
-        .input(z.object({ environmentId: Id }))
-        .query(({ ctx, input }) =>
-          delivery.workers(input.environmentId, ctx.principal),
-        ),
-      /** `POST /workers/:id/retire` */
-      retire: writeProcedure
-        .input(z.object({ id: Id, body: body<RetireWorkerVersion>() }))
+      /** `POST /builds` */
+      publish: writeProcedure
+        .input(body<PublishBuild>())
         .mutation(async ({ ctx, input }) => {
-          await ctx.writable(`/api/v1/workers/${segment(input.id)}/retire`);
-          return actions.retireWorker(ctx.principal, input.id, () =>
-            Promise.resolve(input.body),
-          );
+          await ctx.writable("/api/v1/builds");
+          return deps.execution.publishBuild(ctx.principal, ofBody(input));
         }),
     }),
-    recoveryIntent: router({
-      /** `GET /recovery-intents/:id` */
-      detail: readProcedure
-        .input(ById)
-        .query(({ input }) => delivery.recoveryIntent(input.id)),
+    environment: environmentRouter({
+      delivery,
+      actions,
+      selection: deps.selection,
+      controlPlane: deps.controlPlane,
+    }),
+    workers: workersRouter(deps.workers, actions),
+    recoveryIntent: recoveryIntentRouter({
+      delivery,
+      selection: deps.selection,
+      recovery: deps.recovery,
     }),
     versions: router({
       /** `GET /versions?serviceId=` */
@@ -322,33 +313,29 @@ export function createBrowserRouter(deps: BrowserRouterDeps) {
       detail: readProcedure
         .input(ById)
         .query(({ input }) => delivery.version(input.id)),
-    }),
-    platform: router({
-      /** `POST /platform/deployments` */
-      request: writeProcedure
-        .input(body<CreatePlatformDeployment>())
+      /** `POST /versions` */
+      compose: writeProcedure
+        .input(body<ComposeVersionSet>())
         .mutation(async ({ ctx, input }) => {
-          await ctx.writable("/api/v1/platform/deployments");
-          return actions.requestPlatformDeployment(ctx.principal, () =>
-            Promise.resolve(input),
-          );
+          await ctx.writable("/api/v1/versions");
+          return deps.execution.composeVersion(ctx.principal, ofBody(input));
         }),
     }),
-    platformRecovery: router({
-      /** `POST /platform-recovery/:id/approve` */
-      decide: writeProcedure
-        .input(z.object({ id: Id, body: body<ApprovePlatformRecoveryPlan>() }))
-        .mutation(async ({ ctx, input }) => {
-          await ctx.writable(
-            `/api/v1/platform-recovery/${segment(input.id)}/approve`,
-          );
-          return actions.decidePlatformRecoveryPlan(
-            ctx.principal,
-            input.id,
-            () => Promise.resolve(input.body),
-          );
-        }),
-    }),
+    platform: platformRouter(deps.platform, actions),
+    platformRecovery: platformRecoveryRouter(deps.platformRecovery),
+    workerRecovery: workerRecoveryRouter(deps.workerRecovery),
+    contentRecovery: contentRecoveryRouter(deps.contentRecovery),
+    artifacts: artifactsRouter(deps.artifacts),
+    registrations: registrationsRouter(deps.registrations),
+    catalog: catalogRouter(deps.registrations),
+    dispatch: dispatchRouter(deps.execution),
+    monitors: monitorsRouter(deps.selection),
+    drift: driftRouter(deps.selection),
+    removals: removalsRouter(deps.selection),
+    qualification: qualificationRouter(deps.qualification),
+    ownership: ownershipRouter(deps.ownership),
+    forum: forumRouter(deps.forum),
+    imageRefresh: imageRefreshRouter(deps.imageRefresh),
     events: router({
       /** `GET /events` (Server-Sent Events) */
       changes: readProcedure.subscription(({ signal }) =>
