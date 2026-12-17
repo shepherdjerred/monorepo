@@ -33,7 +33,7 @@ import {
   CI_NODE_TOLERATION,
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { CI_STEP_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import {
   CI_RAM_WORKSPACE_STORAGE_CLASS,
   CI_RAM_WORKSPACE_VOLUME_SIZE,
@@ -379,9 +379,11 @@ function createAgentDeployment(
         WOODPECKER_BACKEND_K8S_POD_TOLERATIONS: EnvValue.fromValue(
           JSON.stringify([CI_NODE_TOLERATION]),
         ),
-        // CI is the first thing to give way under node pressure.
+        // Held at batch-low until cluster-platform/prod deploys
+        // PriorityClass/ci-step (blocked on sharedLock="platform" in INC-134;
+        // see INC-140). Switch to CI_STEP_PRIORITY once ci-step exists live.
         WOODPECKER_BACKEND_K8S_PRIORITY_CLASS:
-          EnvValue.fromValue(CI_STEP_PRIORITY),
+          EnvValue.fromValue(BATCH_PRIORITY),
 
         // Per-workflow workspace claims land on the CI node's NVMe and are
         // destroyed with the workflow. A RAM workspace pool's claims ask for
