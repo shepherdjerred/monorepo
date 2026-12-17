@@ -259,6 +259,7 @@ async function filesWithHints(): Promise<string[]> {
   const child = Bun.spawn(["git", "grep", "-lIE", HINT_GREP, "--", "."], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   const output = await new Response(child.stdout).text();
   const exitCode = await child.exited;

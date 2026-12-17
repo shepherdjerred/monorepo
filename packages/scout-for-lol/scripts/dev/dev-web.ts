@@ -170,6 +170,7 @@ if (import.meta.main) {
           stdin: "inherit",
           stdout: "inherit",
           stderr: "inherit",
+          windowsHide: true,
         },
       );
       if ((await ensure.exited) !== 0) {
@@ -186,6 +187,7 @@ if (import.meta.main) {
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     const migrationExitCode = await migration.exited;
@@ -201,6 +203,7 @@ if (import.meta.main) {
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       });
       const generateExitCode = await generate.exited;
       if (generateExitCode !== 0) {
@@ -226,6 +229,7 @@ if (import.meta.main) {
           stdin: "inherit",
           stdout: "inherit",
           stderr: "inherit",
+          windowsHide: true,
         },
       );
       const seedExitCode = await seed.exited;
@@ -256,6 +260,7 @@ if (import.meta.main) {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     });
     if (isDesignAuditBoot) {
       try {
@@ -287,6 +292,7 @@ if (import.meta.main) {
             stdin: "inherit",
             stdout: "inherit",
             stderr: "inherit",
+            windowsHide: true,
           },
         )
       : null;

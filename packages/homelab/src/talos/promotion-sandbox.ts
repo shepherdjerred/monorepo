@@ -86,6 +86,7 @@ async function captureNative(command: string[], input?: string) {
     stdout: "pipe",
     stderr: "pipe",
     timeout: 360_000,
+    windowsHide: true,
   });
   const [stdout, , code] = await Promise.all([
     new Response(child.stdout).text(),

@@ -76,6 +76,7 @@ async function runGit(repositoryRoot: string, args: readonly string[]) {
     cwd: repositoryRoot,
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   expect(await process.exited).toBe(0);
 }

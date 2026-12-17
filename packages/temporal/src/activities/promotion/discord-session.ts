@@ -82,6 +82,7 @@ async function bootstrapPromotionDiscord(
       stdout: "ignore",
       stderr: "ignore",
       stdin: "ignore",
+      windowsHide: true,
     });
     if ((await stopped.exited) !== 0)
       throw new Error("Cannot reclaim stale outreach daemon");
@@ -103,7 +104,7 @@ async function bootstrapPromotionDiscord(
       "--ttl",
       "30m",
     ],
-    { env, stdout: "pipe", stderr: "pipe", stdin: "ignore" },
+    { env, stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true },
   );
   const results = await Promise.all([
     new Response(child.stdout).text(),

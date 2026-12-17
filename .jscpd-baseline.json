@@ -12,17 +12,77 @@
       "clones": 1,
       "tokens": 111
     },
+    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts|packages/scout-for-lol/scripts/dev/dev-lake-pull.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts|packages/toolkit/src/lib/postgres/command.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts|scripts/lib/test-git.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
     "packages/discord-plays-pokemon/packages/backend/src/goal/memory/knowledge.ts|packages/discord-plays-pokemon/scripts/knowledge/model.ts": {
       "clones": 1,
       "tokens": 83
+    },
+    "packages/facet-protocol/generate-tokens.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/homelab/scripts/network-policy/command.ts|packages/toolkit/src/lib/spawn-capture.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/homelab/scripts/tofu/tofu-stack.test.ts|packages/homelab/src/cdk8s/scripts/apply-pvc-backup-policy.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/homelab/src/cdk8s/scripts/check-scout-worker-ownership.ts|packages/media/e2e/pms/prepare.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/homelab/src/cdk8s/scripts/check-scout-worker-ownership.ts|packages/media/e2e/system/process.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/homelab/src/cdk8s/src/argocd-script-support.ts|packages/test-postgres/src/binaries.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/homelab/src/cdk8s/src/argocd-script-support.ts|scripts/checks/check-built-internal-links.test.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/homelab/src/cdk8s/src/helm-template.test.ts|packages/temporal/src/activities/maintenance/check-pr-merge-conflicts-git.ts": {
+      "clones": 1,
+      "tokens": 72
     },
     "packages/llm-observability/src/span-helpers.ts|packages/temporal/src/observability/tracing.ts": {
       "clones": 1,
       "tokens": 91
     },
+    "packages/macos-ai-subscription-tracker/scripts/export-developer-id.ts|packages/macos-ai-subscription-tracker/scripts/submit-notarization.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/media/e2e/system/process.ts|packages/temporal/scripts/promotion/sandbox-acceptance.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/media/e2e/system/process.ts|packages/the-storm/tools/maps/content/integrate-content.ts": {
+      "clones": 1,
+      "tokens": 73
+    },
     "packages/media/e2e/system/request.ts|packages/media/src/testing/historical/movie-choice.ts": {
       "clones": 1,
       "tokens": 96
+    },
+    "packages/media/scripts/ensure-native-tools.ts|packages/toolkit/src/lib/ci/analyze/graph.ts": {
+      "clones": 1,
+      "tokens": 72
     },
     "packages/media/src/automation/acquisition-management/series-pack/assessment.ts|packages/media/src/infrastructure/acquisition-identity/series-pack/authority.ts": {
       "clones": 1,
@@ -180,17 +240,21 @@
       "clones": 1,
       "tokens": 71
     },
+    "packages/media/src/migration/frozen-seerr/reader.test.ts|packages/media/src/migration/personal-state/frozen-playback-source.test.ts": {
+      "clones": 1,
+      "tokens": 75
+    },
     "packages/scout-for-lol/packages/backend/src/observability/tracing.ts|packages/temporal/src/observability/tracing.ts": {
       "clones": 2,
       "tokens": 178
     },
     "packages/starlight-karma-bot/scripts/smoke.ts|packages/tasknotes-server/scripts/smoke.ts": {
       "clones": 2,
-      "tokens": 197
+      "tokens": 202
     },
     "packages/starlight-karma-bot/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
       "clones": 1,
-      "tokens": 125
+      "tokens": 130
     },
     "packages/streambot/src/sports/schedule-server.ts|packages/temporal/src/activities/streambot-reconcile-request.ts": {
       "clones": 1,
@@ -208,9 +272,17 @@
       "clones": 1,
       "tokens": 79
     },
+    "packages/temporal/src/lib/agent-runner/codex-launcher-helper.test.ts|packages/toolkit/test/discord/auth.test.ts": {
+      "clones": 1,
+      "tokens": 71
+    },
     "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 4,
       "tokens": 1321
+    },
+    "packages/temporal/src/shared/infra/kubectl-exec.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
+      "clones": 1,
+      "tokens": 72
     },
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-bounded-stalls.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 3,
@@ -247,6 +319,10 @@
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
       "clones": 2,
       "tokens": 200
+    },
+    "packages/toolkit/src/lib/brim/takeover/terminal.ts|scripts/e2e-affected.ts": {
+      "clones": 1,
+      "tokens": 71
     }
   }
 }

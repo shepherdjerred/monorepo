@@ -33,7 +33,7 @@ export async function killPublicationChild(
   const child = spawn(
     process.execPath,
     [fileURLToPath(new URL("crash.ts", import.meta.url)), config],
-    { stdio: ["ignore", "ignore", "pipe"] },
+    { stdio: ["ignore", "ignore", "pipe"], windowsHide: true },
   );
   let diagnostics = "";
   child.stderr.on("data", (chunk: Buffer) => {

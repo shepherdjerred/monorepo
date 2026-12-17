@@ -125,6 +125,7 @@ function startRuntime(
       stdin: "ignore",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
 }

@@ -137,6 +137,7 @@ export async function defaultRunner(
     ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),

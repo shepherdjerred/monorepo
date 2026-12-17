@@ -20,7 +20,7 @@ const assetCheck = fullRepositoryCheck
         "--no-install",
         "packages/scout-for-lol/scripts/check-asset-sizes.ts",
       ],
-      { stdout: "inherit", stderr: "inherit" },
+      { stdout: "inherit", stderr: "inherit", windowsHide: true },
     )
   : null;
 
@@ -49,7 +49,7 @@ const lsFilesCommand = ["git", "ls-files", "-sz"];
 if (!fullRepositoryCheck) {
   lsFilesCommand.push("--", ...requestedPaths);
 }
-const lsFiles = Bun.spawnSync(lsFilesCommand);
+const lsFiles = Bun.spawnSync(lsFilesCommand, { windowsHide: true });
 if (lsFiles.exitCode !== 0) {
   throw new Error(`git ls-files failed: ${lsFiles.stderr.toString()}`);
 }

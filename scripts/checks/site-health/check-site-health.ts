@@ -63,6 +63,7 @@ async function renderRepoCaddyfile(repoRoot = REPO_ROOT): Promise<string> {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, stdout, stderr] = await Promise.all([

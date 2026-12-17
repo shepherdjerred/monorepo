@@ -85,6 +85,7 @@ export function nativeTalosRunner(executable?: string): TalosRunner {
       stdin: input === undefined ? "ignore" : new Blob([input]),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, , exitCode] = await Promise.all([
       new Response(child.stdout).text(),

@@ -14,7 +14,10 @@ describe("root check input contract", () => {
       path.join(tmpdir(), "root-input-semantics-"),
     );
     const git = (...args: string[]) => {
-      const result = Bun.spawnSync(["git", ...args], { cwd: repository });
+      const result = Bun.spawnSync(["git", ...args], {
+        cwd: repository,
+        windowsHide: true,
+      });
       expect(result.exitCode, result.stderr.toString()).toBe(0);
       return result.stdout.toString().trim();
     };
@@ -123,12 +126,14 @@ describe("root check input contract", () => {
       const initialized = Bun.spawnSync(["git", "init", "--quiet"], {
         cwd: repository,
         env: environment,
+        windowsHide: true,
       });
       expect(initialized.exitCode, initialized.stderr.toString()).toBe(0);
       await Bun.write(path.join(repository, "source.ts"), "const value = 1;\n");
       const staged = Bun.spawnSync(["git", "add", "source.ts"], {
         cwd: repository,
         env: environment,
+        windowsHide: true,
       });
       expect(staged.exitCode, staged.stderr.toString()).toBe(0);
     }, 15_000);
@@ -152,6 +157,7 @@ describe("root check input contract", () => {
             TURBO_HASH: "probe-task",
             CI_ROOT_CHECK_INPUTS_SHA256: key,
           },
+          windowsHide: true,
         });
         expect(result.exitCode).not.toBe(0);
         expect(result.stderr.toString()).toContain("freshly fingerprinted");

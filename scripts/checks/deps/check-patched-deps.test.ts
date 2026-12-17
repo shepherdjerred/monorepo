@@ -177,7 +177,7 @@ describe("collectErrors against the real repo", () => {
           "-e",
           `const { default: MarkdownIt } = await import(${JSON.stringify(moduleDir)}); console.log(new MarkdownIt({ linkify: true }).render("https://example.com"));`,
         ],
-        { cwd: REPO_ROOT },
+        { cwd: REPO_ROOT, windowsHide: true },
       );
       expect(result.exitCode).toBe(0);
       expect(new TextDecoder().decode(result.stdout)).toContain(

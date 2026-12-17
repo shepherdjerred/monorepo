@@ -83,6 +83,7 @@ async function runNative(command: string[]): Promise<string> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const timeout = setTimeout(() => {
     child.kill("SIGTERM");

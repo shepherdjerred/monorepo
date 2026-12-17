@@ -88,6 +88,7 @@ const child = spawn("/usr/lib/plexmediaserver/Plex Media Server", [], {
     PLEX_MEDIA_SERVER_INFO_MODEL: "x86_64",
     TMPDIR: transcode,
   },
+  windowsHide: true,
 });
 let spawnError: Error | undefined;
 child.on("error", (error) => {

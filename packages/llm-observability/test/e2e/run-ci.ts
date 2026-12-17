@@ -47,6 +47,7 @@ async function main(): Promise<void> {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const exitCode = await child.exited;

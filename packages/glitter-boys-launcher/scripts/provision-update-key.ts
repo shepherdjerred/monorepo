@@ -13,6 +13,7 @@ export async function readUpdateKey(): Promise<string> {
     timeout: 60_000,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const secret = await new Response(child.stdout).text();
   if ((await child.exited) !== 0)
@@ -27,7 +28,7 @@ if (import.meta.main) {
     );
   const list = Bun.spawn(
     ["op", "item", "list", "--vault", "Private", "--format", "json"],
-    { stdout: "pipe", stderr: "pipe", timeout: 60_000 },
+    { stdout: "pipe", stderr: "pipe", timeout: 60_000, windowsHide: true },
   );
   const items: { title: string }[] = await new Response(list.stdout).json();
   if ((await list.exited) !== 0)
@@ -53,6 +54,7 @@ if (import.meta.main) {
         stdin: new Blob([JSON.stringify(item)]),
         stdout: "ignore",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     if ((await create.exited) !== 0)

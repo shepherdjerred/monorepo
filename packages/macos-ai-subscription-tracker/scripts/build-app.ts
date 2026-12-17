@@ -14,6 +14,7 @@ function run(command: string[]) {
     cwd: packageRoot,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) process.exit(result.exitCode);
 }
@@ -25,6 +26,7 @@ const binPathResult = Bun.spawnSync(
     cwd: packageRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 if (binPathResult.exitCode !== 0) process.exit(binPathResult.exitCode);
@@ -114,6 +116,7 @@ function runCapture(command: string[]) {
     cwd: packageRoot,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) process.exit(result.exitCode);
   return result.stdout.toString().trim();

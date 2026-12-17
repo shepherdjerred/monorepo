@@ -138,6 +138,7 @@ cp "$FIXTURE_REMOTE" "$4"
         },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [status, stderr] = await Promise.all([

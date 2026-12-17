@@ -357,6 +357,7 @@ async function runArgocd(
       env,
       stderr: "pipe",
       stdout: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, stdout, stderr] = await Promise.all([

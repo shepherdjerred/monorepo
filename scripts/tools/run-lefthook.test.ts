@@ -96,7 +96,10 @@ describe("run-lefthook", () => {
 
   test("generated hook template never falls through to go tool lefthook in an uninstalled worktree", async () => {
     tempDir = await mkdtemp(path.join(tmpdir(), "lefthook-wrapper-"));
-    const init = Bun.spawnSync(["git", "init", "--quiet"], { cwd: tempDir });
+    const init = Bun.spawnSync(["git", "init", "--quiet"], {
+      cwd: tempDir,
+      windowsHide: true,
+    });
     expect(init.exitCode).toBe(0);
 
     const wrapperScript = path.resolve(import.meta.dirname, "run-lefthook.ts");
@@ -120,6 +123,7 @@ describe("run-lefthook", () => {
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
 
     expect(result.exitCode).toBe(1);

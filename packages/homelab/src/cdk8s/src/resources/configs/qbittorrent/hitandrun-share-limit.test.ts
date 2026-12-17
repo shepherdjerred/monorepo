@@ -17,7 +17,7 @@ async function requiredHours(sizeGb: number): Promise<number> {
       scriptPath,
       String(sizeGb),
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),

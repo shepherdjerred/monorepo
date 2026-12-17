@@ -53,6 +53,7 @@ const ui = Bun.spawn(
     },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 process.stdout.write(

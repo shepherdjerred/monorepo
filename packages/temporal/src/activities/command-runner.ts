@@ -39,6 +39,7 @@ async function spawnPipeCommand<TStdout>(
     env: mergeCommandEnvironment(Bun.env, options.env),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const onAbort = (): void => {
     child.kill();

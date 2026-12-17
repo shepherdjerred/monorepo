@@ -34,6 +34,7 @@ export function spawnOxlintProcess(
       cwd,
       env,
       stdio: mode === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
 
     const stdoutChunks: Buffer[] = [];

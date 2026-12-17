@@ -84,6 +84,7 @@ async function runCommand(args: string[]): Promise<string> {
     stdout: "pipe",
     stderr: "pipe",
     env: { ...Bun.env },
+    windowsHide: true,
   });
   const timeout = setTimeout(() => {
     process.kill();

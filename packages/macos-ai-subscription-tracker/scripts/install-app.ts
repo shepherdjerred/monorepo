@@ -25,6 +25,7 @@ const verification = Bun.spawnSync(["bun", verificationScript], {
   cwd: packageRoot,
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 if (verification.exitCode !== 0) process.exit(verification.exitCode);
 
@@ -63,12 +64,14 @@ const signature = Bun.spawnSync(
   {
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 if (signature.exitCode !== 0) process.exit(signature.exitCode);
 const launched = Bun.spawnSync(["open", target], {
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 process.exit(launched.exitCode);
 
@@ -76,6 +79,7 @@ function installedProcessIDs(executable: string): number[] {
   const result = Bun.spawnSync(["/bin/ps", "-axo", "pid=,command="], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) process.exit(result.exitCode);
   return result.stdout

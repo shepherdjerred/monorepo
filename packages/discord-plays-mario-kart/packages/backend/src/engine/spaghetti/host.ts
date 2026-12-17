@@ -181,6 +181,7 @@ export class SpaghettiHost {
       stdin: "ignore",
       stdout: Bun.file(path.join(homeDir, "stdout.log")),
       stderr: Bun.file(this.stderrLog),
+      windowsHide: true,
     });
     this.child = child;
     void this.watchExit(child);

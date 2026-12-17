@@ -98,7 +98,9 @@ for (const chartName of chartNames) {
     }
 
     // Run helm template
-    const helmResult = Bun.spawnSync(["helm", "template", chartName, tempDir]);
+    const helmResult = Bun.spawnSync(["helm", "template", chartName, tempDir], {
+      windowsHide: true,
+    });
 
     if (helmResult.exitCode !== 0) {
       console.error(`FATAL: helm template failed for ${chartName}:`);
@@ -123,6 +125,7 @@ for (const chartName of chartNames) {
           stdin: "pipe",
           stdout: "inherit",
           stderr: "inherit",
+          windowsHide: true,
         });
         await proc.stdin.write(rendered);
         await proc.stdin.end();
@@ -141,6 +144,7 @@ for (const chartName of chartNames) {
           stdin: "pipe",
           stdout: "inherit",
           stderr: "inherit",
+          windowsHide: true,
         });
         await proc.stdin.write(rendered);
         await proc.stdin.end();

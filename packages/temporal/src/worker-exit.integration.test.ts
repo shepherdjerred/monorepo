@@ -43,6 +43,7 @@ it("exits the real worker entrypoint within seconds of an idle drain", async () 
       stdin: "ignore",
       stdout: "ignore",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   try {

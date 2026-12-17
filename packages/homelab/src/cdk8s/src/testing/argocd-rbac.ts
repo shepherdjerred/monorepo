@@ -100,6 +100,7 @@ function defaultSpawnMiseWhich(options: {
       stdout: "pipe",
       stderr: "pipe",
       timeout: 4000,
+      windowsHide: true,
     });
     return {
       exitCode: child.exitCode,
@@ -204,6 +205,7 @@ export async function argoRbacAllows(query: ArgoRbacQuery): Promise<boolean> {
       killSignal: "SIGKILL",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, code] = await Promise.all([

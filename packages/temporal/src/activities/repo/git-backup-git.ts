@@ -146,6 +146,7 @@ export async function runGitSubprocess(input: {
     stdout: "pipe",
     stderr: "pipe",
     detached: true,
+    windowsHide: true,
   });
 
   const startedAt = Date.now();

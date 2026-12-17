@@ -84,6 +84,7 @@ if (import.meta.main) {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const stop = (): void => {
     child.kill();

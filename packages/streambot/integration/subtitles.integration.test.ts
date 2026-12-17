@@ -37,6 +37,7 @@ async function runWithin(cmd: string[], timeoutMs: number): Promise<void> {
     stdout: "pipe",
     stderr: "pipe",
     stdin: "ignore",
+    windowsHide: true,
   });
   let timedOut = false;
   const timeout = setTimeout(() => {
@@ -483,7 +484,7 @@ describe("software video graph (real ffmpeg)", () => {
         "json",
         out,
       ],
-      { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
+      { stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true },
     );
     const stdout = await new Response(probe.stdout).text();
     expect(await probe.exited).toBe(0);

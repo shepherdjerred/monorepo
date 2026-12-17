@@ -289,6 +289,7 @@ export async function runTrackedAgentSubprocess(
     stderr: "pipe",
     cwd: input.cwd,
     env: input.env,
+    windowsHide: true,
   });
 
   const heartbeatTimer = setInterval(() => {

@@ -152,7 +152,10 @@ describe("checkVersionCatalogCompat", () => {
     const repo = await mkdtemp(path.join(tmpdir(), "catalog-compat-git-"));
     tempDirs.push(repo);
     const git = (...args: string[]) => {
-      const res = Bun.spawnSync(["git", ...args], { cwd: repo });
+      const res = Bun.spawnSync(["git", ...args], {
+        cwd: repo,
+        windowsHide: true,
+      });
       expect(res.exitCode, res.stderr.toString()).toBe(0);
     };
     git("init", "--quiet");

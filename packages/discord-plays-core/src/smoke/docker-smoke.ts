@@ -25,7 +25,11 @@ type DockerSmokeOptions = {
 async function runCommand(
   cmd: string[],
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(cmd, {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [stdout, stderr] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -83,6 +87,7 @@ export async function runDockerSmokeTest(
     const proc = Bun.spawn(["docker", "start", "--attach", container], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
 
     const timer = setTimeout(() => {
@@ -119,6 +124,6 @@ export async function runDockerSmokeTest(
     );
   } finally {
     await removeContainer();
-    Bun.spawnSync(["rm", "-rf", dir]);
+    Bun.spawnSync(["rm", "-rf", dir], { windowsHide: true });
   }
 }

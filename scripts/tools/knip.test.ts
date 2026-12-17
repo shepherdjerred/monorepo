@@ -124,6 +124,7 @@ test("cold-checkout Knip orders provider generation even when only the root gate
       cwd: repositoryRoot,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

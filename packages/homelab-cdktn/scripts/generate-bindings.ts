@@ -89,7 +89,13 @@ async function generate(): Promise<void> {
         "get",
         "--force",
       ],
-      { cwd: workdir, env, stdout: "inherit", stderr: "inherit" },
+      {
+        cwd: workdir,
+        env,
+        stdout: "inherit",
+        stderr: "inherit",
+        windowsHide: true,
+      },
     );
     const exitCode = await child.exited;
     if (exitCode !== 0) {

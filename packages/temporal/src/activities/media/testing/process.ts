@@ -20,6 +20,7 @@ export async function replayWorkflowFile(input: {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, , failure] = await Promise.all([

@@ -164,6 +164,7 @@ export class EmbeddingClient {
       const check = Bun.spawn(["uv", "--version"], {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       return (await check.exited) === 0;
     } catch {
@@ -192,6 +193,7 @@ export class EmbeddingClient {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     });
     const stdout = this.proc.stdout;
     if (typeof stdout === "number" || stdout == null) {

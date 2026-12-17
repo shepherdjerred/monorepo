@@ -75,6 +75,7 @@ async function helperDigest(
     stdin: new Blob([tarball]),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [helper, stderr, code] = await Promise.all([
     new Response(tar.stdout).arrayBuffer(),

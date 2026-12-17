@@ -16,6 +16,7 @@ test("diagnostic wrapper preserves shell arguments after toolchain bootstrap", a
   const child = Bun.spawn(["bash", "-c", shell], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   expect(await new Response(child.stdout).text()).toBe("a'b");
   expect(await child.exited).toBe(42);

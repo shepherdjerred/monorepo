@@ -38,7 +38,7 @@ const modelDirectory = join(root, MODEL_STAGING_DIRECTORY);
 await rm(modelDirectory, { recursive: true, force: true });
 const fetchModels = Bun.spawn(
   ["bun", "scripts/fetch-voice-models.ts", modelDirectory],
-  { cwd: root, stdout: "inherit", stderr: "inherit" },
+  { cwd: root, stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 if ((await fetchModels.exited) !== 0) {
   throw new Error("assembling the voice models failed");
@@ -50,6 +50,7 @@ async function run(command: string[], failure: string): Promise<void> {
     env: { ...process.env, SCOUT_DESKTOP_PROFILE: channel },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0) {
     throw new Error(failure);

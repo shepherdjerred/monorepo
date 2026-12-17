@@ -145,6 +145,7 @@ describe("attachTemporalEnvironmentLease", () => {
     const worker = spawn(process.execPath, [workerScript], {
       cwd: directory,
       stdio: "ignore",
+      windowsHide: true,
     });
     const exitCode = await new Promise<number | null>((resolve) => {
       worker.once("exit", (code) => {

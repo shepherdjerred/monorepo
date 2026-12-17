@@ -106,6 +106,7 @@ async function spawnHarness(options: SpawnOptions): Promise<Upstream> {
     env: { ...baseEnv(), ...options.env?.(port) },
     stdout: Bun.file(log),
     stderr: Bun.file(path.join(options.logs, `${options.id}.err.log`)),
+    windowsHide: true,
   });
   const stop = async (): Promise<void> => {
     if (child.exitCode !== null) return;

@@ -45,6 +45,7 @@ function run(command: string[]) {
   const result = Bun.spawnSync(command, {
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (result.exitCode !== 0)
     throw new Error(`${command[0]} exited ${String(result.exitCode)}.`);
@@ -84,6 +85,7 @@ const binPath = Bun.spawnSync(
     cwd: packageRoot,
     env: await resolveXcodeEnvironment(),
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 if (binPath.exitCode !== 0)
@@ -109,7 +111,7 @@ run([
 run(["codesign", "--verify", "--strict", preparedBinary]);
 const signature = Bun.spawnSync(
   ["codesign", "-dv", "--verbose=4", preparedBinary],
-  { stderr: "pipe" },
+  { stderr: "pipe", windowsHide: true },
 );
 if (
   signature.exitCode !== 0 ||
@@ -143,7 +145,11 @@ await rmdir(binaryTemp);
 await rmdir(plistTemp);
 
 const launchService = `${launchTarget}/${label}`;
-if (Bun.spawnSync(["/bin/launchctl", "print", launchService]).exitCode === 0) {
+if (
+  Bun.spawnSync(["/bin/launchctl", "print", launchService], {
+    windowsHide: true,
+  }).exitCode === 0
+) {
   run(["/bin/launchctl", "bootout", launchService]);
 }
 run(["/bin/launchctl", "bootstrap", launchTarget, launchPlist]);

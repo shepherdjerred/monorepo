@@ -160,6 +160,7 @@ export async function editVaultItemTemplate(options: {
       env,
       detached,
       stdio: ["ignore", "pipe", "pipe", "ignore", "pipe"],
+      windowsHide: true,
     },
   );
 

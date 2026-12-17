@@ -10,7 +10,12 @@ const repoCheckout = fileURLToPath(new URL("../../..", import.meta.url));
 const wikiPortResult = spawnSync(
   "bun",
   ["run", wikiResolver, "--", repoCheckout, "WIKI_E2E_PORT"],
-  { encoding: "utf8", env: process.env, stdio: ["ignore", "pipe", "pipe"] },
+  {
+    encoding: "utf8",
+    env: process.env,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  },
 );
 if (wikiPortResult.status !== 0) {
   throw new Error(wikiPortResult.stderr || "WIKI_E2E_PORT probe failed");

@@ -77,6 +77,7 @@ export async function startTemporalDevServer(
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   try {

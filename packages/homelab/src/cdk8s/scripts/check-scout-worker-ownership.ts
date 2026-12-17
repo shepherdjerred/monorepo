@@ -222,6 +222,7 @@ try {
     const child = Bun.spawn(["promtool", "test", "rules", filename], {
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, code] = await Promise.all([
       new Response(child.stdout).text(),

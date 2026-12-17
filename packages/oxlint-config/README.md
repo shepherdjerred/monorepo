@@ -84,11 +84,11 @@ to exact `.astro:line:column` coordinates, and cleans up the shadow directory.
 
 Compared against the retired `@shepherdjerred/eslint-config`:
 
-| Category                                                                      | Status | Notes                                                                                                                           |
-| ----------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Core ESLint + `strictTypeChecked` + `stylisticTypeChecked` (96/96)            | 100%   | Native Oxlint + `oxlint-tsgolint` (pinned by `src/parity.test.ts`)                                                              |
-| `custom-rules/*` (18 original + 2 migrated)                                   | 100%   | 18 pure-AST rules via `jsPlugins`; `no-redundant-zod-parse` & `zod-schema-naming` via parallel `ts.createProgram` `TypeChecker` |
-| `import/*` recommended + TypeScript (9/9, incl. `import/no-duplicates`)       | 100%   | Native Rust Oxlint `import` plugin                                                                                              |
-| `sonarjs/cognitive-complexity`, `regexp/*`, `no-secrets`, `eslint-comments/*` | 100%   | Loaded via Oxlint `jsPlugins`                                                                                                   |
-| `react/*` + React Hooks + `jsx-a11y/*` (23/23) + `.astro` (7/7 + typed)       | 100%   | Native Rust Oxlint across `.tsx`, `.jsx`, and `.astro` (`@astrojs/astro2tsx`), plus internal 2-rule `eslint-plugin-astro` pass  |
-| `unicorn/*` reviewed policy (127/127)                                         | 100%   | Native Rust Oxlint + 6-rule `src/plugins/unicorn-extra.ts` `jsPlugin` shim                                                      |
+| Category                                                                      | Status | Notes                                                                                                                                                          |
+| ----------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core ESLint + `strictTypeChecked` + `stylisticTypeChecked` (96/96)            | 100%   | Native Oxlint + `oxlint-tsgolint` (pinned by `src/parity.test.ts`)                                                                                             |
+| `custom-rules/*` (20 pure-AST + 2 TypeChecker)                                | 100%   | 20 pure-AST rules via `jsPlugins` (incl. `require-windows-hide`); `no-redundant-zod-parse` & `zod-schema-naming` via parallel `ts.createProgram` `TypeChecker` |
+| `import/*` recommended + TypeScript (9/9, incl. `import/no-duplicates`)       | 100%   | Native Rust Oxlint `import` plugin                                                                                                                             |
+| `sonarjs/cognitive-complexity`, `regexp/*`, `no-secrets`, `eslint-comments/*` | 100%   | Loaded via Oxlint `jsPlugins`                                                                                                                                  |
+| `react/*` + React Hooks + `jsx-a11y/*` (23/23) + `.astro` (7/7 + typed)       | 100%   | Native Rust Oxlint across `.tsx`, `.jsx`, and `.astro` (`@astrojs/astro2tsx`), plus internal 2-rule `eslint-plugin-astro` pass                                 |
+| `unicorn/*` reviewed policy (127/127)                                         | 100%   | Native Rust Oxlint + 6-rule `src/plugins/unicorn-extra.ts` `jsPlugin` shim                                                                                     |

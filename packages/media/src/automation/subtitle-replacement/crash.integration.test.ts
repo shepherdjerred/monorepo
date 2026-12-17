@@ -32,7 +32,7 @@ async function killAt(
         now: f.context.now?.().toISOString(),
       }),
     ],
-    { stdio: ["ignore", "pipe", "pipe"] },
+    { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
   );
   const exited = new Promise<void>((resolve) =>
     child.once("exit", () => resolve()),

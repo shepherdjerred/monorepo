@@ -182,6 +182,7 @@ function queryOptions(
         env: options.env,
         signal: options.signal,
         stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
       });
     },
     ...(permissionMode === "bypassPermissions"

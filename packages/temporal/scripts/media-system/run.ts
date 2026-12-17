@@ -27,6 +27,7 @@ if (temporal === null) throw new Error("Pinned Temporal CLI is required");
 const nodeResolution = Bun.spawnSync(["mise", "which", "node"], {
   stdout: "pipe",
   stderr: "inherit",
+  windowsHide: true,
 });
 if (nodeResolution.exitCode !== 0)
   throw new Error("Pinned Node resolution failed");
@@ -77,6 +78,7 @@ try {
       stdin: "pipe",
       stdout: Bun.file(path.join(scenario.root, "workflow.log")),
       stderr: Bun.file(path.join(scenario.root, "workflow-errors.log")),
+      windowsHide: true,
     },
   );
   const end = performance.now() + 30_000;
@@ -253,6 +255,7 @@ try {
         stdin: "ignore",
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     if ((await replay.exited) !== 0)

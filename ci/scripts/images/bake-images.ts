@@ -82,6 +82,7 @@ export async function execute(
     ...(stdin === undefined ? {} : { stdin: new Blob([stdin]) }),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const buildProgress =
     command[0] === "docker" && command[1] === "buildx" && command[2] === "bake";

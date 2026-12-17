@@ -20,6 +20,7 @@ async function checkPackage(packageDirectory: string): Promise<void> {
     cwd: path.join(repositoryRoot, packageDirectory),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

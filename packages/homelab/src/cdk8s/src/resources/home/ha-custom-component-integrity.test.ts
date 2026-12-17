@@ -48,6 +48,7 @@ async function applyPatchesDryRun(
       stdin: Bun.file(patchPath),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const exitCode = await proc.exited;
     if (exitCode !== 0) {
@@ -75,7 +76,7 @@ describeFn("HA custom-component tarball integrity", () => {
       try {
         const tarProc = Bun.spawn(
           ["tar", "-xz", "-C", extractedDir, "--strip-components=1"],
-          { stdin: "pipe", stderr: "pipe" },
+          { stdin: "pipe", stderr: "pipe", windowsHide: true },
         );
         await tarProc.stdin.write(bytes);
         await tarProc.stdin.end();

@@ -57,7 +57,7 @@ if (!dryRun) {
 const sherpaArchives = join(root, "target", "sherpa-onnx-archives");
 const fetchSherpa = Bun.spawn(
   ["bun", "scripts/fetch-sherpa-libs.ts", sherpaArchives],
-  { cwd: root, stdout: "inherit", stderr: "inherit" },
+  { cwd: root, stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 if ((await fetchSherpa.exited) !== 0) {
   throw new Error("fetching the pinned sherpa-onnx archives failed");
@@ -121,6 +121,7 @@ if (process.platform === "darwin") {
       },
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await packager.exited) !== 0) {

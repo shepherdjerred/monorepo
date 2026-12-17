@@ -214,7 +214,7 @@ async function render(
         directory,
         ...values.flatMap((value) => ["--set-string", value]),
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [status, stdout, stderr] = await Promise.all([
       child.exited,

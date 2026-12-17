@@ -109,6 +109,7 @@ export async function measureSccache(
       stdout: "pipe",
       stderr: "ignore",
       env: { ...Bun.env, ...env },
+      windowsHide: true,
     });
     const timer = setTimeout(() => {
       child.kill();
@@ -307,6 +308,7 @@ async function main(args: string[]): Promise<number> {
       stdout: "inherit",
       stderr: "inherit",
       env: { ...Bun.env },
+      windowsHide: true,
     });
   } catch (error) {
     await resources?.finish();
@@ -352,6 +354,7 @@ async function main(args: string[]): Promise<number> {
         stdout: "inherit",
         stderr: "inherit",
         env: { ...Bun.env },
+        windowsHide: true,
       },
     );
     const diagnosticExit = await child.exited;

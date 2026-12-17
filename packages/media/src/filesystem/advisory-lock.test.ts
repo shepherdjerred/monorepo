@@ -40,7 +40,12 @@ for path in json.load(sys.stdin):
         os.close(fd)
 `,
     ],
-    { input: JSON.stringify(paths), env: {}, stdio: ["pipe", "pipe", "pipe"] },
+    {
+      input: JSON.stringify(paths),
+      env: {},
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    },
   );
 }
 
@@ -134,6 +139,7 @@ await withAdvisoryLocks(${JSON.stringify(paths)}, async () => {
   const child = spawn(process.execPath, ["--eval", script], {
     stdio: ["ignore", "pipe", "pipe"],
     env: {},
+    windowsHide: true,
   });
   const exited = new Promise<void>((resolve) =>
     child.once("exit", () => resolve()),

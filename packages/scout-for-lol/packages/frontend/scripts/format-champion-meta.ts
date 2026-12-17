@@ -13,6 +13,7 @@ export async function formatChampionMeta(json: string): Promise<string> {
       stdin: Buffer.from(json),
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const formatted = await new Response(formatter.stdout).text();

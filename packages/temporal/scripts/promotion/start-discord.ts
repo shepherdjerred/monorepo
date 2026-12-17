@@ -68,7 +68,7 @@ async function toolkit(operation: string, passwordLogin = false) {
       operation,
       ...(passwordLogin ? ["--password-login", "--ttl", "2h"] : []),
     ],
-    { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const results = await Promise.all([
     new Response(child.stdout).text(),

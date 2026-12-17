@@ -9,7 +9,7 @@ function resolveCiTrackerPort(repoRoot: string): number {
   const resolver = path.join(repoRoot, "scripts/lib/e2e/e2e-port.ts");
   const out = Bun.spawnSync(
     [process.execPath, resolver, repoRoot, "TRACKER_E2E_PORT"],
-    { env: Bun.env, stdout: "pipe", stderr: "pipe" },
+    { env: Bun.env, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   if (out.exitCode !== 0) {
     throw new Error(out.stderr.toString() || "Failed to allocate Tracker port");

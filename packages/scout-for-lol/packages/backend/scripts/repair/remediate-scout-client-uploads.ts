@@ -87,7 +87,7 @@ async function executeWorkflow(args: {
       "--input",
       JSON.stringify(args.input),
     ],
-    { stdout: "inherit", stderr: "inherit" },
+    { stdout: "inherit", stderr: "inherit", windowsHide: true },
   );
   const code = await process.exited;
   if (code !== 0) {

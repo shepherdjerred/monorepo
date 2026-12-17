@@ -23,7 +23,7 @@ const Ipv6Cidr = z.cidrv6();
 async function readTalos(resource: string): Promise<unknown[]> {
   const child = Bun.spawn(
     ["talosctl", "--nodes", "torvalds", "get", resource, "-o", "json"],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const timeout = setTimeout(() => {
     child.kill();

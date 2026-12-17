@@ -87,6 +87,7 @@ async function run(command: readonly string[]): Promise<string> {
   const child = Bun.spawn([...command], {
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

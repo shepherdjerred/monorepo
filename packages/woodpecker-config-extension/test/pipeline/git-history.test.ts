@@ -95,6 +95,7 @@ function run(args: string[], cwd: string, extra: Record<string, string> = {}) {
     env: { ...env, HOME: cwd, ...extra },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (child.exitCode !== 0)
     throw new Error(

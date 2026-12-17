@@ -44,6 +44,7 @@ async function cert(directory: string, serial: number) {
     ],
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (command.exitCode !== 0)
     throw new Error("Unable to generate test TLS certificate");
@@ -106,6 +107,7 @@ async function bunFetch(port: number, caPath: string, serverName: string) {
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   return child.exited;

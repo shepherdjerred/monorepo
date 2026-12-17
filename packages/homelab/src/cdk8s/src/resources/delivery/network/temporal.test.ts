@@ -173,6 +173,7 @@ beforeAll(() => {
           ([key]) => key !== "OP_SERVICE_ACCOUNT_TOKEN",
         ),
       ),
+      windowsHide: true,
     },
   );
   expect(produced.exitCode, produced.stderr.toString()).toBe(0);

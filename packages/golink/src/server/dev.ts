@@ -97,6 +97,7 @@ const viteChild = shouldSpawnVite
       env: Bun.env,
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     })
   : undefined;
 

@@ -109,6 +109,7 @@ export async function renderBootstrapControlPlane(
         encoding: "utf8",
         timeout: 30_000,
         maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true,
       },
     );
     if (result.status !== 0 || result.error !== undefined)

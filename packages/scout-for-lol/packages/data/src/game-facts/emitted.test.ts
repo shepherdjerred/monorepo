@@ -71,6 +71,7 @@ describe("committed game fact files", () => {
       cwd: SCOUT_ROOT,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr] = await Promise.all([
       new Response(proc.stdout).text(),

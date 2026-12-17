@@ -36,6 +36,7 @@ async function runOxfmtListDifferent(
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [exitCode, stdout] = await Promise.all([

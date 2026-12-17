@@ -31,6 +31,7 @@ export function signingIdentity(): string {
     {
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if (result.exitCode !== 0)

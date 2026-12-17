@@ -245,6 +245,7 @@ test("every served static bucket has one pipeline or an explicit independent wri
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [status, stdout, stderr] = await Promise.all([
     child.exited,

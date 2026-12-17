@@ -197,7 +197,10 @@ export type ReleaseDependencies = {
 };
 
 export function resolveHeadCommit(root: string): string {
-  const res = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: root });
+  const res = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+    cwd: root,
+    windowsHide: true,
+  });
   const sha = res.stdout.toString("utf8").trim();
   if (res.exitCode !== 0 || !/^[\da-f]{40}$/u.test(sha)) {
     throw new Error(
@@ -261,6 +264,7 @@ export async function openKubectlPortForward(
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
   try {
     const port = await waitForPortForwardPort(child.stdout, child.exited);
@@ -291,6 +295,7 @@ export async function execReleaseCommand(
     stdin: "ignore",
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0)

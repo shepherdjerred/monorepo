@@ -43,7 +43,7 @@ const generated = Bun.spawnSync([
   "-movflags",
   "+faststart",
   input,
-]);
+], { windowsHide: true });
 assert.equal(generated.exitCode, 0, generated.stderr.toString());
 
 // Music reaches ffmpeg as a WebM/Opus file URL (YouTube `bestaudio`). Matroska reads to the HTTP
@@ -63,7 +63,7 @@ const generatedMusic = Bun.spawnSync([
   "-b:a",
   "96k",
   musicInput,
-]);
+], { windowsHide: true });
 assert.equal(
   generatedMusic.exitCode,
   0,

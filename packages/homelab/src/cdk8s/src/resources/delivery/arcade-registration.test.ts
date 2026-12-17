@@ -58,7 +58,7 @@ test("the reviewed Arcade image binding renders the selected digest into its act
         "--set-string",
         `${binding[0]}=${selectedImage}`,
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,

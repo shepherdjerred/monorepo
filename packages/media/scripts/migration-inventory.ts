@@ -82,6 +82,7 @@ async function credential(reference: string): Promise<string> {
     stdout: "pipe",
     stderr: "ignore",
     timeout: 30_000,
+    windowsHide: true,
   });
   const output = await new Response(child.stdout).text();
   const value = output.trim();

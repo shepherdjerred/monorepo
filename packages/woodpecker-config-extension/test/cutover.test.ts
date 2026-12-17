@@ -108,6 +108,7 @@ async function runCheckStatuses(
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [code, rawStderr] = await Promise.all([
     child.exited,

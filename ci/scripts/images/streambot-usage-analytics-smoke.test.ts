@@ -38,6 +38,7 @@ test("the streambot image smoke environment satisfies the usage analytics startu
       stdin: Response.json(env),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

@@ -289,6 +289,7 @@ describe("liskov RAM workspace pool", () => {
   it("is a valid POSIX shell script", async () => {
     const child = Bun.spawn(["sh", "-n", "-c", ciRamPoolScript()], {
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stderr, exitCode] = await Promise.all([
       new Response(child.stderr).text(),
@@ -469,6 +470,7 @@ async function reconcile(scenario: Scenario) {
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

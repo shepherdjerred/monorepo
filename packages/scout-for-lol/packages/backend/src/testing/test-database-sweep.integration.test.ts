@@ -20,7 +20,11 @@ function databaseExists(): boolean {
 }
 
 beforeAll(() => {
-  owner = Bun.spawn(["sleep", "300"], { stdout: "ignore", stderr: "ignore" });
+  owner = Bun.spawn(["sleep", "300"], {
+    stdout: "ignore",
+    stderr: "ignore",
+    windowsHide: true,
+  });
   const processStart = hostProcessProbe.startTime(owner.pid);
   if (processStart === undefined) {
     throw new Error(

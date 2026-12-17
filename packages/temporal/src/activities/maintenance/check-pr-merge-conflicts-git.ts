@@ -177,6 +177,7 @@ export async function defaultRunMergeTree(
         : { env: mergeCommandEnvironment(Bun.env, env) }),
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([

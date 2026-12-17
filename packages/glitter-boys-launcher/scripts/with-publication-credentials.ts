@@ -47,5 +47,6 @@ const child = Bun.spawn(argv, {
   env,
   stdout: "inherit",
   stderr: "inherit",
+  windowsHide: true,
 });
 process.exit(await child.exited);

@@ -63,6 +63,7 @@ test("alert-dashboard in-image smoke inspects all linked stylesheets for Berkele
     cwd: repoRoot,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -108,6 +109,7 @@ test("storm-stats in-image smoke ingest payload satisfies IngestBatchSchema", as
     cwd: path.join(repoRoot, "packages/storm-stats"),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

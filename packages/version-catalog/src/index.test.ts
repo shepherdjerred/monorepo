@@ -312,7 +312,12 @@ describe("immutable component tag digests (AI-738)", () => {
     for (const ref of refs) {
       const result = Bun.spawnSync(
         ["git", "show", `${ref}:packages/version-catalog/src/catalog.json`],
-        { cwd: import.meta.dirname, stdout: "pipe", stderr: "ignore" },
+        {
+          cwd: import.meta.dirname,
+          stdout: "pipe",
+          stderr: "ignore",
+          windowsHide: true,
+        },
       );
       if (result.exitCode === 0) {
         baseText = result.stdout.toString("utf8");

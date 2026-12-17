@@ -63,6 +63,7 @@ export async function kubectl(
     stdin: input === undefined ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (input !== undefined) {
     if (process.stdin === undefined) {

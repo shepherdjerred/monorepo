@@ -95,6 +95,7 @@ export async function candidateSourceCommand(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stdout: Uint8Array[] = [];
   // Both streams in arrival order, under one shared bound, for a failure tail.

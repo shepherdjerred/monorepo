@@ -167,7 +167,7 @@ async function main(): Promise<void> {
   );
   const subprocess = Bun.spawn(
     buildAvfoundationCaptureCommand("ffmpeg", deviceIndex),
-    { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    { stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   process.on("SIGINT", () => {
     subprocess.kill("SIGTERM");

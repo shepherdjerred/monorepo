@@ -60,6 +60,7 @@ function readGitCommitCount(repoRoot: string): number {
     cwd: repoRoot,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     const stderr = new TextDecoder().decode(result.stderr).trim();

@@ -60,6 +60,7 @@ async function runHomelabTypecheck(): Promise<string> {
     cwd: homelabRoot,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

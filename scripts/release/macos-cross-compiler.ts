@@ -133,7 +133,9 @@ async function fetchStage(sdk: Sdk): Promise<void> {
 }
 
 async function ensureBuilder(): Promise<void> {
-  const inspect = Bun.spawnSync(["docker", "buildx", "inspect", BUILDER]);
+  const inspect = Bun.spawnSync(["docker", "buildx", "inspect", BUILDER], {
+    windowsHide: true,
+  });
   if (inspect.exitCode === 0) return;
   await run([
     "docker",

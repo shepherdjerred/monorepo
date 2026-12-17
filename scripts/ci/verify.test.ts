@@ -16,7 +16,12 @@ const REPO_ROOT = new URL("../../", import.meta.url);
 test("--list-tasks prints verify's Turbo task list for toolkit ci analyze", async () => {
   const child = Bun.spawn(
     ["bun", "--no-install", "scripts/verify.ts", "--list-tasks"],
-    { cwd: REPO_ROOT.pathname, stdout: "pipe", stderr: "pipe" },
+    {
+      cwd: REPO_ROOT.pathname,
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
   );
   const [output, code] = await Promise.all([
     new Response(child.stdout).text(),

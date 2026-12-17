@@ -74,6 +74,7 @@ test("external Dockerfile bases use immutable tagged images", async () => {
       "packages",
     ],
     cwd: root,
+    windowsHide: true,
   });
   expect(files.exitCode).toBe(0);
   const dockerfiles = files.stdout

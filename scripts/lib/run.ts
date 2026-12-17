@@ -110,6 +110,7 @@ export async function runAllowExit(
     // as it arrives, so the operator's live streaming is preserved — the pipe
     // is drained concurrently, so the child never blocks on a full buffer.
     stderr: "pipe",
+    windowsHide: true,
   });
   const abort = () => {
     proc.kill("SIGTERM");

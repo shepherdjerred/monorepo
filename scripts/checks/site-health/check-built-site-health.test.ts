@@ -66,6 +66,7 @@ describe("check-built-site-health", () => {
       const child = Bun.spawn(["bun", cliScript, "cook.sjer.red", dir], {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       });
       const [exitCode, stdout] = await Promise.all([
         child.exited,

@@ -17,6 +17,7 @@ function git(args: readonly string[]): Promise<string> {
         encoding: "utf8",
         timeout: 30_000,
         maxBuffer: 2 * 1024 * 1024,
+        windowsHide: true,
       },
       (error, stdout) => {
         if (error !== null) {

@@ -334,7 +334,12 @@ async function cli(target: string, stopped = true, version = "v3.5.0") {
       version,
       ...(stopped ? ["--writer-stopped"] : []),
     ],
-    { cwd: `${import.meta.dir}/../../..`, stdout: "pipe", stderr: "pipe" },
+    {
+      cwd: `${import.meta.dir}/../../..`,
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

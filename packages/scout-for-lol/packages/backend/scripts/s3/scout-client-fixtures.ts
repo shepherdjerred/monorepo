@@ -351,7 +351,9 @@ async function main(): Promise<void> {
   const output = new URL(`lcu-postgame-${config.name}.json`, OUTPUT_DIRECTORY);
   await Bun.write(output, `${JSON.stringify(fixture, null, 2)}\n`);
   // The repository formats committed JSON with oxfmt.
-  const formatter = Bun.spawn(["bunx", "oxfmt", "--write", output.pathname]);
+  const formatter = Bun.spawn(["bunx", "oxfmt", "--write", output.pathname], {
+    windowsHide: true,
+  });
   if ((await formatter.exited) !== 0) {
     throw new Error(`oxfmt failed on ${output.pathname}`);
   }

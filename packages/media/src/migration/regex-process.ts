@@ -61,6 +61,7 @@ function execute(
         DOTNET_NOLOGO: "1",
         LANG: "en_US.UTF-8",
       },
+      windowsHide: true,
     });
     const chunks: Buffer[] = [];
     let bytes = 0;

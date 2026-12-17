@@ -14,6 +14,7 @@ export async function runPhp(
     stdout: "pipe",
     stderr: "pipe",
     timeout: timeoutMs,
+    windowsHide: true,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

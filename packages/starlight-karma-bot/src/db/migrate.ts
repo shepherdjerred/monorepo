@@ -26,6 +26,7 @@ export async function deployDatabaseMigrations(): Promise<void> {
     cwd: fileURLToPath(new URL("../../", import.meta.url)),
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0) {

@@ -17,6 +17,7 @@ async function git(directory: string, args: string[], signal: AbortSignal) {
     stdout: "pipe",
     stderr: "ignore",
     signal,
+    windowsHide: true,
   });
   const [code, stdout] = await Promise.all([
     process.exited,

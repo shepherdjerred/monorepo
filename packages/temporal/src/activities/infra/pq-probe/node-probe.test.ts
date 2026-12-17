@@ -30,7 +30,7 @@ async function startFixtureServer(
 ): Promise<number> {
   const child = Bun.spawn(
     [resolveNodeBinary(), FIXTURE_SERVER, mode, keyPem, certPem, groups],
-    { stdout: "pipe", stderr: "inherit" },
+    { stdout: "pipe", stderr: "inherit", windowsHide: true },
   );
   servers.push(child);
   const reader = child.stdout.getReader();
@@ -73,7 +73,7 @@ beforeAll(async () => {
       "-subj",
       "/CN=pq-probe-fixture",
     ],
-    { stdout: "ignore", stderr: "pipe" },
+    { stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const [stderr, exitCode] = await Promise.all([
     new Response(openssl.stderr).text(),

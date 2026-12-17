@@ -302,7 +302,10 @@ function mustSelect(
 }
 
 function trackedFiles(): string[] {
-  return Bun.spawnSync(["git", "ls-files", "-z"], { cwd: REPO_ROOT })
+  return Bun.spawnSync(["git", "ls-files", "-z"], {
+    cwd: REPO_ROOT,
+    windowsHide: true,
+  })
     .stdout.toString()
     .split("\0")
     .filter((path) => path !== "");

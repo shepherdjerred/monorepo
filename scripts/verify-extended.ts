@@ -92,6 +92,7 @@ async function runGitText(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const [exitCode, text] = await Promise.all([
     child.exited,
@@ -357,6 +358,7 @@ export async function main(
     stdout: "inherit",
     stderr: "inherit",
     env: extendedEnvironment(environment),
+    windowsHide: true,
   });
   return turbo.exited;
 }

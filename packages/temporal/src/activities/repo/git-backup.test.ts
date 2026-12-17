@@ -107,6 +107,7 @@ function execGit(args: readonly string[], cwd?: string): void {
     },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   if (proc.exitCode !== 0) {
     throw new Error(
@@ -716,13 +717,16 @@ describe("git-backup LFS enforcement and offline restoration", () => {
     await writeFile(offlineLfsTarPath, zstdDecompressSync(lfsTarZstBytes));
 
     execGit(["clone", offlineBundlePath, offlineCloneDir]);
-    const tarProc = Bun.spawnSync([
-      "tar",
-      "-xf",
-      offlineLfsTarPath,
-      "-C",
-      path.join(offlineCloneDir, ".git"),
-    ]);
+    const tarProc = Bun.spawnSync(
+      [
+        "tar",
+        "-xf",
+        offlineLfsTarPath,
+        "-C",
+        path.join(offlineCloneDir, ".git"),
+      ],
+      { windowsHide: true },
+    );
     expect(tarProc.exitCode).toBe(0);
 
     const restoredLfsPayload = await readFile(

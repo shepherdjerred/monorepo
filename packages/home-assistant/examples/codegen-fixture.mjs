@@ -76,6 +76,7 @@ try {
       cwd: packageDirectory,
       env: { ...process.env, HA_TOKEN: "fixture-token" },
       stdio: "ignore",
+      windowsHide: true,
     },
   );
   const [code] = await once(child, "close");

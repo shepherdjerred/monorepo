@@ -218,6 +218,7 @@ async function git(cwd: string, args: readonly string[]) {
     cwd,
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   const [stdout, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

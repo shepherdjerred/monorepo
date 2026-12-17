@@ -49,6 +49,7 @@ function spawnServer(spec: ServerSpec): ManagedServer {
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     }),
     readyUrl: spec.readyUrl,
     timeoutMs: spec.timeoutMs,
@@ -210,6 +211,7 @@ async function runAudit(): Promise<number> {
           stdin: "inherit",
           stdout: "inherit",
           stderr: "inherit",
+          windowsHide: true,
         },
       );
       const currentStatus = await test.exited;

@@ -481,44 +481,38 @@ export async function selectImageTargets(
   return targets;
 }
 
+async function runGit(args: readonly string[], cwd = process.cwd()) {
+  const proc = Bun.spawn(["git", ...args], {
+    cwd,
+    stdout: "pipe",
+    stderr: "inherit",
+    windowsHide: true,
+  });
+  const [stdout, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    proc.exited,
+  ]);
+  return { stdout, exitCode };
+}
+
 export async function changedPathsSince(
   base: string,
   repoRoot = process.cwd(),
 ): Promise<string[]> {
-  const proc = Bun.spawn(
-    ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"],
-    {
-      cwd: repoRoot,
-      stdout: "pipe",
-      stderr: "inherit",
-    },
+  const { stdout, exitCode } = await runGit(
+    ["diff", "--no-renames", "--name-only", "-z", base, "HEAD"],
+    repoRoot,
   );
-  const stdout = await new Response(proc.stdout).text();
-  const exitCode = await proc.exited;
   if (exitCode !== 0) {
     throw new Error(`git diff failed with exit code ${exitCode.toString()}`);
   }
   return stdout.split("\0").filter((path) => path.length > 0);
 }
 
-async function baseFile(
-  base: string,
-  path: string,
-  repoRoot = process.cwd(),
-): Promise<string | null> {
-  const proc = Bun.spawn(["git", "show", `${base}:${path}`], {
-    cwd: repoRoot,
-    stdout: "pipe",
-    stderr: "inherit",
-  });
-  const stdout = await new Response(proc.stdout).text();
-  const exitCode = await proc.exited;
-  return exitCode === 0 ? stdout : null;
-}
-
 async function changedFilePair(base: string, path: string): Promise<FilePair> {
+  const { stdout, exitCode } = await runGit(["show", `${base}:${path}`]);
   return {
-    base: await baseFile(base, path),
+    base: exitCode === 0 ? stdout : null,
     head: await Bun.file(path).text(),
   };
 }

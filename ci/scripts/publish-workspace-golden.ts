@@ -39,6 +39,7 @@ await cloneTree(workspace, staging);
 const chown = Bun.spawn(["chown", "-R", "1000:1000", staging], {
   stdout: "ignore",
   stderr: "pipe",
+  windowsHide: true,
 });
 if ((await chown.exited) !== 0)
   throw new Error(

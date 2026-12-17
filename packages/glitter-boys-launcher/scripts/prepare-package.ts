@@ -12,7 +12,7 @@ const version = (await Bun.file(path.join(root, "Cargo.toml")).text()).match(
 if (!version) throw new Error("Missing launcher workspace version");
 const build = Bun.spawn(
   ["cargo", "build", "--release", "--locked", "--package", "glitter-boys-app"],
-  { cwd: root, stdout: "inherit", stderr: "inherit" },
+  { cwd: root, stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 if ((await build.exited) !== 0) throw new Error("Launcher build failed");
 const target = path.resolve(root, process.env["CARGO_TARGET_DIR"] ?? "target");

@@ -186,7 +186,11 @@ describe("generated render samples", () => {
     const status = await new Response(
       Bun.spawn(
         ["git", "status", "--porcelain", "--", "src/assets/generated"],
-        { cwd: new URL("..", import.meta.url).pathname, stdout: "pipe" },
+        {
+          cwd: new URL("..", import.meta.url).pathname,
+          stdout: "pipe",
+          windowsHide: true,
+        },
       ).stdout,
     ).text();
     expect(status.trim()).toBe("");

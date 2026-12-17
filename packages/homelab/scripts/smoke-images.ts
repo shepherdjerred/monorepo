@@ -25,6 +25,7 @@ async function run(
     ...(opts.stdin === undefined ? {} : { stdin: opts.stdin }),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
 
   const timeout = { triggered: false };

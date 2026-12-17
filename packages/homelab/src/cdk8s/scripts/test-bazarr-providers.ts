@@ -57,6 +57,7 @@ export async function preflightDockerDaemon(options?: {
     stdout: "pipe",
     stderr: "pipe",
     env,
+    windowsHide: true,
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -116,6 +117,7 @@ export async function runBoundedDockerCommand(options: {
     stdout: stdio,
     stderr: stdio,
     env: options.env,
+    windowsHide: true,
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;

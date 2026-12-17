@@ -21,6 +21,7 @@ test("dedicated SDK poller preserves its own pending upgrade history; incompatib
         type: "existing-path",
         path: execFileSync("mise", ["which", "temporal"], {
           encoding: "utf8",
+          windowsHide: true,
         }).trim(),
       },
     },

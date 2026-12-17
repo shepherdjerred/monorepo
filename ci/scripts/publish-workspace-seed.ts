@@ -33,7 +33,7 @@ switch (operation) {
           ].flatMap((name) => ["--filter", name]);
     const child = Bun.spawn(
       ["ci/scripts/bun-install.sh", "--frozen-lockfile", ...filters],
-      { stdout: "inherit", stderr: "inherit" },
+      { stdout: "inherit", stderr: "inherit", windowsHide: true },
     );
     process.exitCode = await child.exited;
     break;

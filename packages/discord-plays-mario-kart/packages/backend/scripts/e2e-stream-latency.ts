@@ -77,7 +77,10 @@ function parseArgs(args: readonly string[]): Options {
 
 function requireFfmpeg(): void {
   for (const binary of ["ffmpeg", "ffprobe"]) {
-    const result = spawnSync(binary, ["-version"], { encoding: "utf8" });
+    const result = spawnSync(binary, ["-version"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
     if (result.status !== 0) {
       throw new Error(`${binary} is required for stream latency calibration`);
     }

@@ -32,6 +32,7 @@ export async function prepareRuntimeTools(
   const chmod = Bun.spawn(["chmod", "0755", helperPath], {
     stdout: "ignore",
     stderr: "pipe",
+    windowsHide: true,
   });
   const exitCode = await chmod.exited;
   if (exitCode !== 0) {

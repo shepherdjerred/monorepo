@@ -17,7 +17,11 @@ assert.equal(
   "Public image must not contain licensed XenForo",
 );
 const execute = async (args: string[]) => {
-  const child = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn(args, {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

@@ -420,7 +420,12 @@ export async function generatedStepsJson(
 ): Promise<string> {
   const child = Bun.spawn(
     ["bun", "packages/woodpecker-config-extension/src/dump-steps.ts", ...args],
-    { cwd: REPOSITORY_ROOT, stdout: "pipe", stderr: "inherit" },
+    {
+      cwd: REPOSITORY_ROOT,
+      stdout: "pipe",
+      stderr: "inherit",
+      windowsHide: true,
+    },
   );
   const [text, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

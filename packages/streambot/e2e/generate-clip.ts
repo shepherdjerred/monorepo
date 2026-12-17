@@ -27,7 +27,7 @@ export async function generateTestClip(options: {
       "-shortest",
       outputPath,
     ],
-    { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
+    { stdout: "pipe", stderr: "pipe", stdin: "ignore", windowsHide: true },
   );
   const [stderr, code] = await Promise.all([
     new Response(proc.stderr).text(),

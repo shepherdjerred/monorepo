@@ -30,6 +30,7 @@ async function run(command: readonly string[]): Promise<number> {
     stdout: "inherit",
     stderr: "inherit",
     env: Bun.env,
+    windowsHide: true,
   });
   return child.exited;
 }
@@ -41,6 +42,7 @@ async function executeGit(
     stdout: "pipe",
     stderr: "inherit",
     env: Bun.env,
+    windowsHide: true,
   });
   const stdout = await new Response(child.stdout).text();
   return { exitCode: await child.exited, stdout };
@@ -74,7 +76,7 @@ export async function resolvePlaywrightBase(
 async function changedPaths(base: string): Promise<string[]> {
   const child = Bun.spawn(
     ["git", "diff", "--no-renames", "--name-only", base, "HEAD"],
-    { stdout: "pipe", stderr: "inherit", env: Bun.env },
+    { stdout: "pipe", stderr: "inherit", env: Bun.env, windowsHide: true },
   );
   const output = await new Response(child.stdout).text();
   if ((await child.exited) !== 0) throw new Error("git diff failed");

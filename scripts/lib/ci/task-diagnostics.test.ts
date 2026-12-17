@@ -471,6 +471,7 @@ async function runWrapper(
         CI_PIPELINE_NUMBER: "123",
         CI_COMMIT_SHA: "a".repeat(40),
       },
+      windowsHide: true,
     },
   );
   const [stdout, stderr, exit] = await Promise.all([

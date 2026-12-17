@@ -21,6 +21,7 @@ export function localOwnerAlive(pid: number, acquiredAt?: string): boolean {
   if (claimedAt === undefined) return true;
   const result = Bun.spawnSync(["ps", "-p", String(pid), "-o", "lstart="], {
     env: { PATH: Bun.env["PATH"], TZ: Bun.env.TZ, LC_ALL: "C" },
+    windowsHide: true,
   });
   if (result.exitCode !== 0) {
     if (!processAlive(pid)) return false;

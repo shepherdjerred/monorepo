@@ -32,6 +32,7 @@ for (let attempt = 1; attempt <= attempts; attempt += 1) {
       cwd: packageRoot,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   const output = `${result.stdout.toString()}${result.stderr.toString()}`;

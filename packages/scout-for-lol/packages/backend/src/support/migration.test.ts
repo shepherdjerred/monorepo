@@ -65,7 +65,7 @@ test("historical feedback and failed replies survive without notification jobs",
       'conversation', (SELECT row_to_json(t) FROM (SELECT "lastMessageAt" FROM "SupportConversation") t));`;
   const process = Bun.spawn(
     ["psql", database.dbUrl, "-X", "-qAt", "-v", "ON_ERROR_STOP=1"],
-    { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
+    { stdin: "pipe", stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   await process.stdin.write(script);
   await process.stdin.end();
@@ -148,6 +148,7 @@ test("migrated database has zero drift against schema.prisma", async () => {
         env: envWithPostgresBin({ DATABASE_URL: fresh.dbUrl }),
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     const [stdout, stderr, exitCode] = await Promise.all([

@@ -60,6 +60,7 @@ async function runWindowsCmdSubprocess(
       windowsVerbatimArguments: true,
       stdio: ["ignore", "pipe", "pipe"],
       signal,
+      windowsHide: true,
     },
   );
   const exitPromise = new Promise<number>((resolve, reject) => {
@@ -98,6 +99,7 @@ export async function runSubprocess(
     stderr: "pipe",
     stdin: "ignore",
     signal,
+    windowsHide: true,
   });
   const output = await Promise.all([
     onLine === undefined

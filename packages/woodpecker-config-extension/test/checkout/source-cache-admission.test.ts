@@ -161,7 +161,7 @@ function lockRecorder(workspace: string, commit: string) {
     release: () => {
       const probe = Bun.spawnSync(
         ["git", "-C", workspace, "cat-file", "-e", `${commit}^{commit}`],
-        { stdout: "ignore", stderr: "ignore" },
+        { stdout: "ignore", stderr: "ignore", windowsHide: true },
       );
       fetched.push(probe.exitCode === 0);
     },

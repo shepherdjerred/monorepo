@@ -94,7 +94,12 @@ async function copyRedactedTable(
       "--command",
       copyInStatement(table, columns),
     ],
-    { stdin: new Blob([rows]), stdout: "pipe", stderr: "pipe" },
+    {
+      stdin: new Blob([rows]),
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
   );
   const [stderr, exitCode] = await Promise.all([
     new Response(loader.stderr).text(),
@@ -178,6 +183,7 @@ async function ensureSharedServer(
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   if ((await ensure.exited) !== 0) {

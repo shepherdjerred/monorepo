@@ -27,7 +27,7 @@ function schemaStatements(): string[] {
       "prisma/schema.prisma",
       "--script",
     ],
-    { cwd: BACKEND_ROOT, stdout: "pipe", stderr: "pipe" },
+    { cwd: BACKEND_ROOT, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   if (result.exitCode !== 0) {
     throw new Error(`prisma migrate diff failed: ${result.stderr.toString()}`);

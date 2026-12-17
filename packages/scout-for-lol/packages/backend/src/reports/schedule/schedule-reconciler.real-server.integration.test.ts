@@ -63,6 +63,7 @@ async function resolveTemporalExecutable(): Promise<string> {
     const result = Bun.spawnSync([preinstalled, "--version"], {
       stdout: "pipe",
       stderr: "inherit",
+      windowsHide: true,
     });
     const version = /^temporal version (\S+)/u.exec(
       result.stdout.toString(),
@@ -74,6 +75,7 @@ async function resolveTemporalExecutable(): Promise<string> {
   const executableResult = Bun.spawnSync(["mise", "which", "temporal"], {
     stdout: "pipe",
     stderr: "inherit",
+    windowsHide: true,
   });
   if (executableResult.exitCode !== 0) {
     throw new Error("mise could not resolve the pinned Temporal CLI");
@@ -114,7 +116,7 @@ beforeAll(async () => {
       "--search-attribute",
       "ReleaseCommit=Keyword",
     ],
-    { stdout: "ignore", stderr: "pipe" },
+    { stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const address = `127.0.0.1:${port.toString()}`;
   const deadline = Date.now() + 20_000;

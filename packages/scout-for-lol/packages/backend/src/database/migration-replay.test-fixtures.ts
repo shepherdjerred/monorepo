@@ -75,6 +75,7 @@ export function replayMigrationsBefore(
       {
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     if (result.exitCode !== 0) {
@@ -90,7 +91,7 @@ export function replayMigrationsBefore(
         "-f",
         `${MIGRATIONS_DIR}/${name}/migration.sql`,
       ],
-      { stdout: "pipe", stderr: "pipe" },
+      { stdout: "pipe", stderr: "pipe", windowsHide: true },
     );
     if (result.exitCode !== 0) {
       throw new Error(

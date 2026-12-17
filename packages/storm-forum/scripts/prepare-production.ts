@@ -48,6 +48,7 @@ export async function productionCommand(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (input !== undefined) await child.stdin.write(input);
   await child.stdin.end();
@@ -348,6 +349,7 @@ async function main(): Promise<void> {
       cwd: import.meta.dirname,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const output = await new Response(child.stdout).text(),
       revision = output.trim();

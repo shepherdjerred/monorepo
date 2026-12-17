@@ -165,7 +165,10 @@ function decodedRms(nut: string): number {
 
 function haveTools(): boolean {
   for (const tool of ["ffmpeg", "ffprobe"]) {
-    const r = spawnSync(tool, ["-version"], { encoding: "utf8" });
+    const r = spawnSync(tool, ["-version"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
     if (r.status !== 0) return false;
   }
   return true;

@@ -29,6 +29,7 @@ function launchInherited(command: readonly string[], cwd: string): ChildHandle {
     stdin: stdio,
     stdout: stdio,
     stderr: stdio,
+    windowsHide: true,
   });
 }
 

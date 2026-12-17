@@ -73,6 +73,7 @@ export async function capturedRead(
       env: isolated,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     [stdout, , exitCode] = await Promise.all([
       new Response(child.stdout).text(),

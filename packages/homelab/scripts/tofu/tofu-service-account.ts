@@ -99,7 +99,13 @@ export async function runServiceAccountPlan(options: {
         expectNoChanges: options.expectNoChanges,
         scriptPath: options.scriptPath,
       }),
-      { cwd: repoRoot, env: Bun.env, stdout: "inherit", stderr: "inherit" },
+      {
+        cwd: repoRoot,
+        env: Bun.env,
+        stdout: "inherit",
+        stderr: "inherit",
+        windowsHide: true,
+      },
     );
     const exitCode = await child.exited;
     if (exitCode !== 0) {

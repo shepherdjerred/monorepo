@@ -20,6 +20,7 @@ async function run(args: string[]) {
     cwd: root,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0) throw new Error(`${args[0]} failed`);
 }

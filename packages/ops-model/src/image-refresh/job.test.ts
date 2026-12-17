@@ -48,6 +48,7 @@ test("refresh runner completes its bootstrap without a GitHub token", async () =
     const result = spawnSync("/bin/bash", [scriptFile], {
       env: { ...environment, GH_TOKEN: "fixture-token", BASH_ENV: envFile },
       encoding: "utf8",
+      windowsHide: true,
     });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("BOOTSTRAP_COMPLETE");

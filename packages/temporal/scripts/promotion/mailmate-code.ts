@@ -36,6 +36,7 @@ export function mailmateEmailCodeReader(): PromotionEmailCodeReader {
           stdout: "pipe",
           stderr: "pipe",
           signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+          windowsHide: true,
         },
       );
       await child.stdin.write(JSON.stringify({ root, recipient, after }));

@@ -115,6 +115,7 @@ export async function createTempGitRepo(
       env,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     });
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

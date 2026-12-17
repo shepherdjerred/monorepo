@@ -262,6 +262,7 @@ it("the complete central chart's unrelated multi-container hosts do not enter le
         .pathname,
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   expect(run.exitCode, run.stderr.toString()).toBe(0);

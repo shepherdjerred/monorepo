@@ -21,6 +21,7 @@ it("drains fake provider/storage on actual SIGTERM before telemetry closes, with
       env: { PATH: "/usr/bin:/bin" },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   try {

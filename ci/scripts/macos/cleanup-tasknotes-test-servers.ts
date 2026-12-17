@@ -24,7 +24,7 @@ function tasknotesServerProcessId(line: string): number | undefined {
 }
 
 function isMarkedBunProcess(pid: number, marker: string): boolean {
-  const command = Bun.spawnSync(["ps", "-p", String(pid), "-o", "comm="]);
+  const command = Bun.spawnSync(["ps", "-p", String(pid), "-o", "comm="], { windowsHide: true });
   if (command.exitCode !== 0) return false;
   if (!command.stdout.toString().trim().endsWith("bun")) return false;
 
@@ -35,7 +35,7 @@ function isMarkedBunProcess(pid: number, marker: string): boolean {
     String(pid),
     "-o",
     "args=",
-  ]);
+  ], { windowsHide: true });
   return (
     arguments_.exitCode === 0 &&
     commandHasCompleteRunMarker(arguments_.stdout.toString(), marker)
@@ -63,7 +63,7 @@ function main(): void {
     "-f",
     "--",
     completeRunMarkerPattern(marker),
-  ]);
+  ], { windowsHide: true });
   if (matches.exitCode !== 0 && matches.exitCode !== 1) {
     throw new Error("could not enumerate TaskNotes test servers");
   }

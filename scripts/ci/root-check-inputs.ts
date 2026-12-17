@@ -6,7 +6,10 @@ const REPO_ROOT = path.join(import.meta.dir, "..", "..");
 const INPUTS_KEY = "CI_ROOT_CHECK_INPUTS_SHA256";
 
 function git(repository: string, args: string[]) {
-  return Bun.spawnSync(["git", ...args], { cwd: repository });
+  return Bun.spawnSync(["git", ...args], {
+    cwd: repository,
+    windowsHide: true,
+  });
 }
 
 /** Hash the checked index semantics, not its checkout-specific stat cache. */

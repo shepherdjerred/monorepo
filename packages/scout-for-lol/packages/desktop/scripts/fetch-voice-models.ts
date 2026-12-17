@@ -40,7 +40,7 @@ try {
   const wanted = [kws.encoder, kws.decoder, kws.joiner, kws.tokens, kws.bpe];
   const extract = Bun.spawn(
     ["tar", "-xjf", archive, "-C", scratch, "--strip-components=1"],
-    { stdout: "inherit", stderr: "inherit" },
+    { stdout: "inherit", stderr: "inherit", windowsHide: true },
   );
   if ((await extract.exited) !== 0) {
     throw new Error("extracting the keyword spotter archive failed");

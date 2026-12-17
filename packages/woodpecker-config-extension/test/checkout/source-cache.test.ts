@@ -551,7 +551,7 @@ async function goldenClone(input: Awaited<ReturnType<typeof fixture>>) {
     JSON.stringify({ version: 1, commit: input.commit }),
   );
   const clone = join(input.root, "clone");
-  const copy = Bun.spawn(["cp", "-a", golden, clone]);
+  const copy = Bun.spawn(["cp", "-a", golden, clone], { windowsHide: true });
   expect(await copy.exited).toBe(0);
   return clone;
 }

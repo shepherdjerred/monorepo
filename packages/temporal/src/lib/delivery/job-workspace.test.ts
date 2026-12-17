@@ -75,6 +75,7 @@ function spawn(
     ...(stdin === undefined ? {} : { stdin: Buffer.from(stdin) }),
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: result.exitCode,

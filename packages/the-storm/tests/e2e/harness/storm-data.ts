@@ -94,6 +94,7 @@ export async function querySqlite(
     stdout: "pipe",
     stderr: "pipe",
     env: { ...Bun.env, STORM_E2E_SQLITE_FILE: database, STORM_E2E_SQL: sql },
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(subprocess.stdout).text(),

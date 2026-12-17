@@ -99,6 +99,7 @@ export async function probeLaunchdManagerName(): Promise<LaunchdSessionProbeResu
     stdout: "pipe",
     stderr: "ignore",
     timeout: 5_000,
+    windowsHide: true,
   });
   const [stdout, status] = await Promise.all([
     new Response(child.stdout).text(),
@@ -114,6 +115,7 @@ export async function probeConsoleUsers(): Promise<
     stdout: "pipe",
     stderr: "ignore",
     timeout: 5_000,
+    windowsHide: true,
   });
   const [plistBytes, ioregStatus] = await Promise.all([
     new Response(ioreg.stdout).arrayBuffer(),
@@ -127,6 +129,7 @@ export async function probeConsoleUsers(): Promise<
       stdout: "pipe",
       stderr: "ignore",
       timeout: 5_000,
+      windowsHide: true,
     },
   );
   const [jsonText, plutilStatus] = await Promise.all([
@@ -256,6 +259,7 @@ async function run(command: readonly string[]): Promise<string> {
     stdout: "pipe",
     stderr: "pipe",
     timeout: 10_000,
+    windowsHide: true,
   });
   const [stdout, stderr, status] = await Promise.all([
     new Response(child.stdout).text(),
@@ -438,6 +442,7 @@ async function processSnapshot(): Promise<readonly SmokeProcess[]> {
       stderr: "ignore",
       env: { ...process.env, LC_ALL: "C" },
       timeout: 1_000,
+      windowsHide: true,
     },
   );
   const [stdout, status] = await Promise.all([
@@ -467,6 +472,7 @@ async function processSnapshot(): Promise<readonly SmokeProcess[]> {
           stderr: "ignore",
           env: { ...process.env, LC_ALL: "C" },
           timeout: 1_000,
+          windowsHide: true,
         },
       );
       const [argv, exit] = await Promise.all([
@@ -526,6 +532,7 @@ export async function inspectExecutableMapping(
       signal: deadline.signal,
       // This is only the spawned read-only lsof inspector, never the app PID.
       killSignal: "SIGKILL",
+      windowsHide: true,
     },
   );
   const timer = setTimeout(() => deadline.abort(), budgetMs);
@@ -586,6 +593,7 @@ async function frontmostBundleId(): Promise<string> {
   const child = Bun.spawn(["lsappinfo", "front"], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const asn = (await new Response(child.stdout).text()).trim();
   await child.exited;
@@ -593,6 +601,7 @@ async function frontmostBundleId(): Promise<string> {
   const info = Bun.spawn(["lsappinfo", "info", "-only", "bundleid", asn], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const line = await new Response(info.stdout).text();
   await info.exited;

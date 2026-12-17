@@ -35,6 +35,7 @@ const workflowsPath = new URL("index.ts", import.meta.url).pathname;
 const temporalExecutable = execFileSync("mise", ["which", "temporal"], {
   cwd: repositoryRoot,
   encoding: "utf8",
+  windowsHide: true,
 }).trim();
 
 type RunningWorkerSet = {
@@ -83,11 +84,14 @@ process.once("exit", () => {
   }
   activeServers.clear();
   for (const lease of activeLeases) {
-    spawnSync("rm", ["-f", "--", lease.leasePath], { stdio: "ignore" });
+    spawnSync("rm", ["-f", "--", lease.leasePath], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
   }
   activeLeases.clear();
   for (const dir of activeDirectories) {
-    spawnSync("rm", ["-rf", "--", dir], { stdio: "ignore" });
+    spawnSync("rm", ["-rf", "--", dir], { stdio: "ignore", windowsHide: true });
   }
   activeDirectories.clear();
 });
@@ -132,6 +136,7 @@ function startServer(port: number, databasePath: string) {
       cwd: repositoryRoot,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     },
   );
   activeServers.add(child);

@@ -117,6 +117,7 @@ export function readGitBlob(
     env: options.env ?? Bun.env,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return result.exitCode === 0 ? result.stdout.toString("utf8") : undefined;
 }

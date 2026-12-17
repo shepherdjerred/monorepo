@@ -27,6 +27,7 @@ function git(args: string[], cwd: string) {
     env: { ...env, HOME: cwd },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   return {
     exitCode: child.exitCode,

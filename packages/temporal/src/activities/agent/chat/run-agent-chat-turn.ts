@@ -113,7 +113,7 @@ async function prepareProviderRuntime(input: {
       input.sessionHome,
       input.workspacePath,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   const exitCode = await processHandle.exited;
   if (exitCode !== 0) {
@@ -129,7 +129,7 @@ async function runUidProcessCommand(
 ): Promise<number> {
   const processHandle = Bun.spawn(
     [command, ...(command === "pkill" ? ["-KILL"] : []), "-U", uid.toString()],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", windowsHide: true },
   );
   return processHandle.exited;
 }

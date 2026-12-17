@@ -47,6 +47,7 @@ export async function compileProgram(options: {
       stdout: "pipe",
       stderr: "pipe",
       timeout: timeoutMs,
+      windowsHide: true,
     });
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

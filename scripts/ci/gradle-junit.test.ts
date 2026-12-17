@@ -63,7 +63,12 @@ describe("Gradle JUnit reporting", () => {
           "-c",
           "import sys, xml.etree.ElementTree as E; root=E.fromstring(sys.stdin.buffer.read()); print(next(root.iter('testcase')).attrib['name'])",
         ],
-        { stdin: Buffer.from(report, "utf8"), stdout: "pipe", stderr: "pipe" },
+        {
+          stdin: Buffer.from(report, "utf8"),
+          stdout: "pipe",
+          stderr: "pipe",
+          windowsHide: true,
+        },
       );
       expect(consumer.stderr.toString()).toBe("");
       expect(consumer.exitCode).toBe(0);

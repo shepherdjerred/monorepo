@@ -54,6 +54,7 @@ export async function controlPlaneCommand(argv: readonly string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   const chunks: Uint8Array[] = [];
   let size = 0;

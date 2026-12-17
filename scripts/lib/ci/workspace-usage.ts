@@ -88,6 +88,7 @@ async function measure(
     stdout: "pipe",
     stderr: "ignore",
     signal,
+    windowsHide: true,
   });
   const [output, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

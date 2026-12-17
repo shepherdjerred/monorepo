@@ -21,6 +21,7 @@ export async function initializeDatabase(databasePath: string): Promise<void> {
     },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   if ((await child.exited) !== 0)
     throw new Error("Arcade database initialization failed");

@@ -92,6 +92,7 @@ ${preparation}`,
       },
       stdout: "pipe",
       stderr: "pipe",
+      windowsHide: true,
     },
   );
   return {

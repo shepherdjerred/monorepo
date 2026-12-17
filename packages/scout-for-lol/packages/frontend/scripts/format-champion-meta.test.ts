@@ -12,6 +12,9 @@ test("formats snapshot JSON despite the generated directory ignore rule", () => 
     if (await formatChampionMeta(formatted) !== formatted) throw new Error('Non-idempotent format');
     process.stdout.write(formatted);
   `;
-  const formatted = execFileSync("bun", ["-e", script], { encoding: "utf8" });
+  const formatted = execFileSync("bun", ["-e", script], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
   expect(formatted).toBe('{ "a": 1, "b": [1, 2] }\n');
 });

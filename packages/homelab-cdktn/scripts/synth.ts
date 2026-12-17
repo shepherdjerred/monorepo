@@ -45,6 +45,7 @@ async function runTurboGenerate(): Promise<void> {
       cwd: REPOSITORY_ROOT,
       stdout: "inherit",
       stderr: "inherit",
+      windowsHide: true,
     },
   );
   const exitCode = await child.exited;

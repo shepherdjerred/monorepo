@@ -12,7 +12,11 @@ const installDir =
 const install = await loadSpaghettiInstall(installDir);
 
 async function assertLibrariesResolve(binary: string): Promise<void> {
-  const proc = Bun.spawn(["ldd", binary], { stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(["ldd", binary], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),

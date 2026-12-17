@@ -14,6 +14,7 @@ export function unlockDescriptor(descriptor: number): void {
   );
   const result = Bun.spawnSync(["flock", "--unlock", String(descriptor)], {
     stdio: ["ignore", "ignore", "inherit", ...passed],
+    windowsHide: true,
   });
   if (result.exitCode !== 0)
     throw new Error("Could not release the source commit lock");

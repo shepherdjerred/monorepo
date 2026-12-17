@@ -38,6 +38,7 @@ const result = Bun.spawnSync(
     cwd: packageRoot,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   },
 );
 

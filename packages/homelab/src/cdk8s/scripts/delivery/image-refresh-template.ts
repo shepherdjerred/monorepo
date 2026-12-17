@@ -27,7 +27,7 @@ function prototypes(target: Target) {
       fileURLToPath(new URL("image-refresh-prototype.ts", import.meta.url)),
       target,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
   if (child.exitCode !== 0)
     throw new Error(

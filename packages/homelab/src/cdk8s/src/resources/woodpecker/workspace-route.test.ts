@@ -94,7 +94,9 @@ async function publish(fixture: Fixture) {
   const dir = await mkdtemp(path.join(tmpdir(), "workspace-route-"));
   directories.push(dir);
   await Bun.write(path.join(dir, "kubectl"), FAKE_KUBECTL);
-  await Bun.spawn(["chmod", "+x", path.join(dir, "kubectl")]).exited;
+  await Bun.spawn(["chmod", "+x", path.join(dir, "kubectl")], {
+    windowsHide: true,
+  }).exited;
   await Bun.write(path.join(dir, "boot_id"), "boot-1\n");
   if (fixture.status !== undefined) {
     const stamp = Math.floor(Date.now() / 1000) - fixture.status.ageSeconds;
@@ -134,6 +136,7 @@ async function publish(fixture: Fixture) {
     env: { ...Bun.env, PATH: `${dir}:${Bun.env["PATH"] ?? ""}` },
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

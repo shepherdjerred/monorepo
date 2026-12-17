@@ -50,6 +50,7 @@ export async function validateHelmTemplate(
         env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
         stdout: "pipe",
         stderr: "pipe",
+        windowsHide: true,
       },
     );
     let outputBytes: number;

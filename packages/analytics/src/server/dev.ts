@@ -111,5 +111,6 @@ if (Bun.env["ANALYTICS_NO_VITE"] !== "1" && !args.has("--no-vite")) {
     env: Bun.env,
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
 }

@@ -2,7 +2,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 
 async function runPostgresTool(command: string[]): Promise<void> {
-  const child = Bun.spawn(command, { stdout: "inherit", stderr: "inherit" });
+  const child = Bun.spawn(command, {
+    stdout: "inherit",
+    stderr: "inherit",
+    windowsHide: true,
+  });
   const status = await child.exited;
   if (status !== 0) {
     throw new Error(
@@ -67,6 +71,7 @@ export async function withErrorsSmokePostgres<T>(
         env: { ...Bun.env, DATABASE_URL: databaseUrl },
         stdout: "inherit",
         stderr: "inherit",
+        windowsHide: true,
       },
     );
     if ((await migrations.exited) !== 0) {
@@ -83,6 +88,7 @@ export async function withErrorsSmokePostgres<T>(
     const status = Bun.spawn([...control, "status"], {
       stdout: "ignore",
       stderr: "ignore",
+      windowsHide: true,
     });
     if ((await status.exited) === 0) {
       await runPostgresTool([...control, "-m", "fast", "-w", "stop"]);

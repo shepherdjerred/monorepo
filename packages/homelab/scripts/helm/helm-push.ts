@@ -75,6 +75,7 @@ export async function runCommand(
     env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: undefined },
     stdout: "inherit",
     stderr: "inherit",
+    windowsHide: true,
   });
   const exitCode = await child.exited;
   if (exitCode !== 0) {

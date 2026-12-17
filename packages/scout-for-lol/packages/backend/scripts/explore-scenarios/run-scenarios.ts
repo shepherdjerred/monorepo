@@ -123,7 +123,7 @@ async function cloneLake(
           path.join(sourceLake, "builds", sourceBuildId),
           buildDir,
         ],
-    { stdout: "inherit", stderr: "inherit" },
+    { stdout: "inherit", stderr: "inherit", windowsHide: true },
   );
   if (copy.exitCode !== 0) fail(`Could not copy lake build ${sourceBuildId}.`);
   await writeFile(path.join(destination, "CURRENT"), `${buildId}\n`);

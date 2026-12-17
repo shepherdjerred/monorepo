@@ -21,6 +21,7 @@ async function execute(command: readonly string[]): Promise<{
     stdin: "inherit",
     stdout: "inherit",
     stderr: "pipe",
+    windowsHide: true,
   });
   const stderr = await new Response(child.stderr).text();
   process.stderr.write(stderr);

@@ -157,6 +157,7 @@ function gitMergeBaseWithMain(commitSha: string): string | null {
   const proc = Bun.spawnSync(["git", "merge-base", commitSha, "origin/main"], {
     stdout: "pipe",
     stderr: "ignore",
+    windowsHide: true,
   });
   if (proc.exitCode !== 0) {
     return null;

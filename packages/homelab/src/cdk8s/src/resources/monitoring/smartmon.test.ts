@@ -42,6 +42,7 @@ ID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_
     const proc = Bun.spawn(["bash", "-c", command], {
       stdout: "pipe",
       stdin: "pipe",
+      windowsHide: true,
     });
     await proc.stdin.write(nvmeOutput);
     await proc.stdin.end();
@@ -85,6 +86,7 @@ SMART overall-health self-assessment test result: PASSED
     const proc = Bun.spawn(["bash", "-c", command], {
       stdout: "pipe",
       stdin: "pipe",
+      windowsHide: true,
     });
     await proc.stdin.write(nvmeInfoOutput);
     await proc.stdin.end();
@@ -103,6 +105,7 @@ SMART overall-health self-assessment test result: PASSED
     const proc = Bun.spawn(["bash", "-c", command], {
       stdout: "pipe",
       stdin: "pipe",
+      windowsHide: true,
     });
     await proc.stdin.write(satOutput);
     await proc.stdin.end();

@@ -73,6 +73,7 @@ export async function commandOutput(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -169,6 +170,7 @@ async function runWorker(
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   await child.stdin.write(source);
   await child.stdin.end();

@@ -17,7 +17,7 @@ export async function cloneTree(
   const cloneFlag = process.platform === "darwin" ? "-c" : "--reflink=auto";
   const copy = Bun.spawn(
     ["cp", "-a", "-f", cloneFlag, `${source}/.`, destination],
-    { stdout: "ignore", stderr: "pipe" },
+    { stdout: "ignore", stderr: "pipe", windowsHide: true },
   );
   const code = await copy.exited;
   if (code !== 0) {
