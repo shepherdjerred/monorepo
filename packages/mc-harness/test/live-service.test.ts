@@ -6,7 +6,12 @@ import { z } from "zod";
 import { BridgeClient } from "#bridge/client.ts";
 import { type DaemonContext, routeRequest } from "#daemon/router.ts";
 import type { Box, Player } from "#protocol/bridge.ts";
-import { type LiveWriteFlags, liveWriteHeaders } from "#protocol/live.ts";
+import {
+  LIVE_DAEMON_START_HINT,
+  liveDaemonStartHint,
+  type LiveWriteFlags,
+  liveWriteHeaders,
+} from "#protocol/live.ts";
 import type { KubectlRunner } from "#providers/kubernetes/kubectl.ts";
 import { LiveJournal } from "#src/live/journal.ts";
 import {
@@ -232,6 +237,24 @@ const setStone = {
   ],
 };
 
+describe("live daemon start hint", () => {
+  it("brokers the bridge token through toolkit run on Windows", () => {
+    expect(liveDaemonStartHint("win32")).toBe(
+      "toolkit run --env MC_BRIDGE_TOKEN -- toolkit mc daemon start",
+    );
+  });
+
+  it.each(["darwin", "linux"] as const)(
+    "keeps the service-account wrapper on %s",
+    (platform) => {
+      const hint = liveDaemonStartHint(platform);
+      expect(hint).toMatch(/^scripts\/onepassword\/with-service-account\.sh /u);
+      expect(hint).toContain('op read "op://');
+      expect(hint).toContain("unset OP_SERVICE_ACCOUNT_TOKEN");
+    },
+  );
+});
+
 describe("live target reads", () => {
   it("reports cluster status without exposing the token", async () => {
     const { ctx } = await setup();
@@ -372,11 +395,7 @@ describe("live target reads", () => {
     const { ctx } = await setup({ token: "" });
     const { status, json } = await get(ctx, "/targets/live/info");
     expect(status).toBe(412);
-    expect(String(json["error"])).toContain(
-      "scripts/onepassword/with-service-account.sh",
-    );
-    expect(String(json["error"])).toContain('op read "op://');
-    expect(String(json["error"])).toContain("unset OP_SERVICE_ACCOUNT_TOKEN");
+    expect(String(json["error"])).toContain(LIVE_DAEMON_START_HINT);
   });
 });
 

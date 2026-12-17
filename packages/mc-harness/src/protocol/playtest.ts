@@ -5,13 +5,14 @@
 import { z } from "zod";
 import { ActorObservationSchema, BridgeEventSchema } from "./bridge.ts";
 import { ProfileSchema, SandboxIdSchema, WorldKindSchema } from "./ipc.ts";
+import { AbsoluteLocalPathSchema } from "./local-path.ts";
 
 export const RunIdSchema = z.string().regex(/^pt-\d{8}-\d{6}-[0-9a-f]{4}$/u);
 
 /** POST /playtests: run each file in order on one target. */
 export const PlaytestRunRequestSchema = z.strictObject({
   /** Absolute paths of `*.playtest.ts` files. */
-  files: z.array(z.string().startsWith("/")).min(1).max(50),
+  files: z.array(AbsoluteLocalPathSchema).min(1).max(50),
   /** Existing sandbox; otherwise one is created for the run and removed after. */
   target: SandboxIdSchema.optional(),
   /** Profile for a created sandbox; defaults to the first scenario's first required profile. */
