@@ -38,7 +38,7 @@ final class SettingsListener implements Listener {
         && event.getRawSlot() < SettingsMenu.SIZE) {
       var slot = event.getRawSlot();
       var step = event.isShiftClick() ? 5 : 1;
-      context.scheduler().runOnMainThread(() -> runner.changeSettings(player, slot, step));
+      context.scheduler().runOnMainThread(() -> runner.lobbySettings().change(player, slot, step));
     }
   }
 

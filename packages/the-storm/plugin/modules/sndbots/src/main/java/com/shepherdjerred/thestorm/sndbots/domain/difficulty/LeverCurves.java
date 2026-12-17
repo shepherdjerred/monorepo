@@ -37,6 +37,30 @@ public final class LeverCurves {
   }
 
   /**
+   * {@code levers} with every competence lever held between the curve's values at {@code weakest}
+   * and {@code strongest} skill, so personality offsets vary a bot inside a skill band but never
+   * out of it. Aggression is a style preference, not competence, and is kept as it is.
+   */
+  public static Levers within(Levers levers, double weakest, double strongest) {
+    if (!(weakest <= strongest)) {
+      throw new IllegalArgumentException("weakest skill must not exceed strongest skill");
+    }
+    var low = at(weakest);
+    var high = at(strongest);
+    var values = new EnumMap<Lever, Double>(Lever.class);
+    for (var lever : Lever.values()) {
+      var value = levers.get(lever);
+      if (lever != Lever.AGGRESSION) {
+        var a = low.get(lever);
+        var b = high.get(lever);
+        value = Math.clamp(value, Math.min(a, b), Math.max(a, b));
+      }
+      values.put(lever, value);
+    }
+    return Levers.of(values);
+  }
+
+  /**
    * The levers a bot of base {@code skill} and {@code offsets} plays with when the director shifts
    * every bot's skill by {@code matchShift}.
    */

@@ -87,4 +87,52 @@ final class LobbySessionTest {
     assertThatThrownBy(() -> BotDifficulty.NORMAL.skill(Double.NaN))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void tiersAreOrderedWeakestFirstAndStayInsideTheSkillRange() {
+    assertThat(BotDifficulty.values())
+        .containsExactly(
+            BotDifficulty.EASY,
+            BotDifficulty.NORMAL,
+            BotDifficulty.HARD,
+            BotDifficulty.EXPERT,
+            BotDifficulty.MASTER);
+    assertThat(BotDifficulty.EXPERT.skill(0)).isEqualTo(0.75);
+    assertThat(BotDifficulty.EXPERT.skill(1)).isEqualTo(0.95);
+    assertThat(BotDifficulty.MASTER.skill(0)).isEqualTo(0.90);
+    assertThat(BotDifficulty.MASTER.skill(1)).isEqualTo(1.0);
+    var all = BotDifficulty.values();
+    for (var i = 0; i < all.length; i++) {
+      var tier = all[i];
+      assertThat(tier.minimum()).as("%s", tier).isBetween(0.0, 1.0).isLessThan(tier.maximum());
+      assertThat(tier.maximum()).as("%s", tier).isBetween(0.0, 1.0);
+      for (var base = 0.0; base <= 1.0; base += 0.125) {
+        assertThat(tier.skill(base)).isBetween(tier.minimum(), tier.maximum());
+      }
+      if (i > 0) {
+        assertThat(tier.minimum()).as("%s", tier).isGreaterThan(all[i - 1].minimum());
+        assertThat(tier.maximum()).as("%s", tier).isGreaterThan(all[i - 1].maximum());
+      }
+    }
+  }
+
+  @Test
+  void theHostMenuCyclesEveryTierInOrderAndWraps() {
+    assertThat(BotDifficulty.EASY.next()).isEqualTo(BotDifficulty.NORMAL);
+    assertThat(BotDifficulty.NORMAL.next()).isEqualTo(BotDifficulty.HARD);
+    assertThat(BotDifficulty.HARD.next()).isEqualTo(BotDifficulty.EXPERT);
+    assertThat(BotDifficulty.EXPERT.next()).isEqualTo(BotDifficulty.MASTER);
+    assertThat(BotDifficulty.MASTER.next()).isEqualTo(BotDifficulty.EASY);
+    assertThat(BotDifficulty.MASTER.key()).isEqualTo("master");
+  }
+
+  @Test
+  void aNewSessionDefaultsToHardBots() {
+    assertThat(BotSettings.DEFAULT.difficulty()).isEqualTo(BotDifficulty.HARD);
+    var session = new LobbySession();
+    session.sync(List.of(ALICE));
+    session.select(ALICE, BotSettings.DEFAULT.withDifficulty(BotDifficulty.EASY));
+    session.sync(List.of());
+    assertThat(session.selected().difficulty()).isEqualTo(BotDifficulty.HARD);
+  }
 }

@@ -7,7 +7,7 @@ import java.util.OptionalInt;
 /** Session preferences: an absent count is automatic sizing, and a count of zero disables bots. */
 public record BotSettings(OptionalInt count, BotDifficulty difficulty) {
   public static final BotSettings DEFAULT =
-      new BotSettings(OptionalInt.empty(), BotDifficulty.NORMAL);
+      new BotSettings(OptionalInt.empty(), BotDifficulty.HARD);
 
   public BotSettings {
     requireNonNull(count);

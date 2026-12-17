@@ -547,7 +547,17 @@ final class Scoreboards {
             .append(
                 Component.text(
                     String.valueOf(status.humans() + status.bots()), NamedTextColor.YELLOW)));
-    status.botStatus().ifPresent(value -> lines.add(Component.text(value, NamedTextColor.GRAY)));
+    status
+        .botStatus()
+        .ifPresent(value -> {
+          // A sidebar entry holds 40 characters with its colour and line codes: the bots' tier
+          // takes its own line rather than overflowing the population's.
+          var parts = value.split(BotPopulation.TIER_SEPARATOR, 2);
+          lines.add(Component.text(parts[0], NamedTextColor.GRAY));
+          if (parts.length == 2) {
+            lines.add(Component.text("Bot tier: " + parts[1], NamedTextColor.GRAY));
+          }
+        });
     lines.add(Component.empty());
     lines.add(
         Component.text(

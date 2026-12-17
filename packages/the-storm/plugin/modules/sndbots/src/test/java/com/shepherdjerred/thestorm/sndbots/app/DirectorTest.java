@@ -101,6 +101,62 @@ final class DirectorTest {
   }
 
   @Test
+  void all512PersonalitiesPlayInsideEveryHostTierWhateverTheirOffsetsAndVariety() {
+    var catalog =
+        com.shepherdjerred.thestorm.sndbots.adapter.content.PersonalityFiles.loadDirectory(
+            java.nio.file.Path.of(System.getProperty("thestorm.rwfbots.personalities")));
+    assertThat(catalog.all()).hasSize(512);
+    var drafted =
+        new Director.Pick(
+            catalog.all().stream()
+                .map(personality ->
+                    new Director.Drafted(
+                        personality, Kit.TROOPER, LeverCurves.at(0.5), Rating.DEFAULT))
+                .toList(),
+            0);
+    var settings =
+        com.shepherdjerred.thestorm.snd.app.ExperienceSettings.DEFAULT.withVariety(
+            com.shepherdjerred.thestorm.snd.app.ExperienceSettings.Variety.HIGH);
+    var previousMeanAim = Double.MAX_VALUE;
+    for (var tier : BotDifficulty.values()) {
+      var weakest = LeverCurves.at(tier.minimum());
+      var strongest = LeverCurves.at(tier.maximum());
+      for (var seed = 0L; seed < 4; seed++) {
+        var frozen =
+            new com.shepherdjerred.thestorm.snd.app.MatchExperiences.Frozen(
+                new java.util.UUID(0, 1), seed, settings);
+        for (var bot : Director.inBand(drafted, tier, frozen).bots()) {
+          assertInsideTier(tier, bot, weakest, strongest);
+        }
+      }
+      var unseeded = Director.inBand(drafted, tier).bots();
+      for (var bot : unseeded) {
+        assertInsideTier(tier, bot, weakest, strongest);
+      }
+      var meanAim =
+          unseeded.stream().mapToDouble(bot -> bot.levers().aimErrorDeg()).average().orElseThrow();
+      assertThat(meanAim).as("%s mean aim error", tier).isLessThan(previousMeanAim);
+      previousMeanAim = meanAim;
+    }
+  }
+
+  private static void assertInsideTier(
+      BotDifficulty tier,
+      Director.Drafted bot,
+      com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers weakest,
+      com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers strongest) {
+    for (var lever : Lever.values()) {
+      if (lever == Lever.AGGRESSION) continue;
+      var value = bot.levers().get(lever);
+      var low = Math.min(weakest.get(lever), strongest.get(lever));
+      var high = Math.max(weakest.get(lever), strongest.get(lever));
+      assertThat(value)
+          .as("%s %s %s", tier, bot.personality().id(), lever)
+          .isBetween(low - 1e-12, high + 1e-12);
+    }
+  }
+
+  @Test
   void thePoolExcludesOnlineHumansNamesButNotPersonalitiesWhoseKitsAreNotOnOffer() {
     var pool = request(4, List.of(), Set.of("ash_42")).pool();
 

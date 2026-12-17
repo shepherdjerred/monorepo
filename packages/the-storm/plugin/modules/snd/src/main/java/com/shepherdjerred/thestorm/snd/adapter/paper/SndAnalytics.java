@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.GameEvent;
+import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.Combatant;
@@ -31,6 +32,7 @@ final class SndAnalytics {
   private Optional<Instant> liveAt = Optional.empty();
   private Optional<MatchSnapshot> lastLive = Optional.empty();
   private List<Combatant> lastParticipants = List.of();
+  private Optional<BotDifficulty> botTier = Optional.empty();
 
   SndAnalytics(ProductAnalytics analytics) {
     this.analytics = analytics;
@@ -75,6 +77,14 @@ final class SndAnalytics {
     lastParticipants = after.phase() == PhaseKind.LIVE ? participants : List.of();
   }
 
+  /**
+   * The round's bots were drafted at {@code tier}, or empty when no host tier applied (host
+   * settings off, or a showcase). Holds until the next draft.
+   */
+  void botsDrafted(Optional<BotDifficulty> tier) {
+    botTier = tier;
+  }
+
   /** A human used a killstreak reward; the killstreaks call this. */
   void killstreakUsed(CombatantId id, String streak, int kills) {
     if (id instanceof CombatantId.Human human) {
@@ -108,6 +118,7 @@ final class SndAnalytics {
       properties.put("humans", humans);
       properties.put("bots", participants.size() - humans);
       properties.put("duration_s", seconds);
+      properties.put("bot_difficulty", botTier.map(BotDifficulty::key).orElse("none"));
       analytics.game(human.uuid(), GameEvent.RWF_MATCH_COMPLETED, properties);
     }
     liveAt = Optional.empty();

@@ -61,7 +61,8 @@ final class SettingsMenu implements InventoryHolder {
         item(
             Material.IRON_SWORD,
             "Difficulty: " + options.difficulty().displayName(),
-            "Click to cycle Easy / Normal / Hard",
+            Texts.describe(options.difficulty()),
+            "Click to cycle " + Texts.difficultyCycle(),
             "Bots keep their individual personalities"));
     if (locked) {
       inventory.setItem(

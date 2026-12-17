@@ -3,7 +3,7 @@ import wire from "#authored-combat-wire";
 
 const tick = z.number().int().nonnegative();
 const difficulty = z.enum(["PEACEFUL", "EASY", "NORMAL", "HARD"]);
-const hostDifficulty = z.enum(["EASY", "NORMAL", "HARD"]);
+const hostDifficulty = z.enum(["EASY", "NORMAL", "HARD", "EXPERT", "MASTER"]);
 export const AuthoredCombatHost = z.strictObject({
   match: z.uuid(),
   enabled: z.boolean(),

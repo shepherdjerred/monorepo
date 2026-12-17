@@ -4,6 +4,7 @@ import static java.util.Map.entry;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.snd.app.ActionRefusal;
+import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.MatchRestart;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
@@ -490,5 +491,22 @@ final class Texts {
 
   static String describe(ActionRefusal refusal) {
     return Objects.requireNonNull(REFUSALS.get(refusal), "every refusal has wording");
+  }
+
+  /** The host menu's one-line description of a bot difficulty tier. */
+  static String describe(BotDifficulty difficulty) {
+    return switch (difficulty) {
+      case EASY -> "Bots miss often and react late";
+      case NORMAL -> "An even fight for most players";
+      case HARD -> "Sharp aim and quick reactions";
+      case EXPERT -> "Punishes every mistake";
+      case MASTER -> "The best a fair bot can play";
+    };
+  }
+
+  /** Every tier in the host menu's cycle order, such as {@code Easy / Normal / Hard}. */
+  static String difficultyCycle() {
+    return String.join(
+        " / ", Arrays.stream(BotDifficulty.values()).map(BotDifficulty::displayName).toList());
   }
 }

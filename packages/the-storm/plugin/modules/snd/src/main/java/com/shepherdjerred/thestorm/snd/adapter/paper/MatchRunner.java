@@ -210,7 +210,10 @@ final class MatchRunner implements MatchView, MatchEvents {
     this.admission = new MatchAdmission(this, parts.context(), parts.snapshots());
     this.arrivals = new BotArrivals(parts.bots()::despawn);
     this.population =
-        new BotPopulation(this, parts.bots(), arrivals, parts.config().match().maxCombatants());
+        new BotPopulation(
+            this,
+            new BotPopulation.Parts(
+                parts.bots(), arrivals, parts.product(), parts.config().match().maxCombatants()));
     this.showcases =
         new Showcases(
             this,
@@ -256,12 +259,14 @@ final class MatchRunner implements MatchView, MatchEvents {
     return session;
   }
 
-  void openSettings(Player player) {
-    lobbySettings.open(player);
+  /** This round's bot draft: its tier and the status line it shows. */
+  BotPopulation population() {
+    return population;
   }
 
-  void changeSettings(Player player, int slot, int step) {
-    lobbySettings.change(player, slot, step);
+  /** The host's settings menu, which checks host ownership on every interaction. */
+  LobbySettings lobbySettings() {
+    return lobbySettings;
   }
 
   boolean live() {

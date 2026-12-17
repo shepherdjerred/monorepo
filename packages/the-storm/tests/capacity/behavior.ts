@@ -9,8 +9,8 @@ import {
 import type { RconClient } from "#e2e/harness/rcon.ts";
 
 export const HostDifficulty = AuthoredCombatHost.shape.currentDifficulty;
-/** Existing upstream host default; this candidate does not claim authored Hard competence. */
-export const capacityHostDifficulty = HostDifficulty.parse("NORMAL");
+/** The host default tier; this candidate does not claim authored Hard competence. */
+export const capacityHostDifficulty = HostDifficulty.parse("HARD");
 export const AuthoredExperienceDescription = z
   .string()
   .regex(
