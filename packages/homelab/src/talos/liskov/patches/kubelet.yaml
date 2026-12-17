@@ -1,10 +1,10 @@
 # Kubelet node-resource reservations for liskov (CI-only worker, 128 GiB).
 #
 # Adapted from torvalds' ../patches/kubelet.yaml — read its comments for the
-# full mechanism (extraConfig not extraArgs; *ReservedCgroup fields REQUIRED
-# alongside enforceNodeAllocatable or kubelet crash-loops) and incident
-# history. The CI fork-storm armor ports unchanged because the CI storm is
-# exactly the workload moving to this node; only the sizes differ:
+# full mechanism (KubeletConfig.config not extraArgs; *ReservedCgroup fields
+# REQUIRED alongside enforceNodeAllocatable or kubelet crash-loops) and
+# incident history. The CI fork-storm armor ports unchanged because the CI
+# storm is exactly the workload moving to this node; only the sizes differ:
 #
 # - systemReserved.memory 24Gi (torvalds: 18Gi) = 16 ARC + ~8 kernel/OS/slab
 #   burst. Liskov's Prometheus soak showed its slab and ARC fit comfortably
@@ -15,39 +15,39 @@
 # - kubeReserved.memory 4Gi (torvalds: 8Gi): no etcd on a worker; torvalds'
 #   /podruntime usage settled ~2.2Gi WITH etcd. Measure
 #   /sys/fs/cgroup/podruntime/memory.peak before resizing.
-machine:
-  kubelet:
-    extraConfig:
-      systemReserved:
-        cpu: "2"
-        memory: "24Gi"
-      systemReservedCgroup: /system
-      kubeReserved:
-        cpu: "1"
-        memory: "4Gi"
-      kubeReservedCgroup: /podruntime
-      evictionHard:
-        memory.available: "4Gi"
-        nodefs.available: "10%"
-      evictionSoft:
-        memory.available: "8Gi"
-        nodefs.available: "15%"
-      evictionSoftGracePeriod:
-        memory.available: "2m"
-        nodefs.available: "2m"
-      # Age-based image GC — same rationale and values as torvalds (see its
-      # 2026-08-28 comment): CI image churn accrues here too (imageFs was 265 GiB
-      # at 33 days old), and the default threshold-only GC first fires at the
-      # same 85% line as nodefs soft eviction above.
-      imageMaximumGCAge: "720h"
-      imageGCHighThresholdPercent: 70
-      imageGCLowThresholdPercent: 60
-      # CI is the fork-storm workload this cap was designed against (a CI build
-      # engine's goroutines went 24 -> 1164 in <60s during the 2026-07 freeze
-      # investigation).
-      # Watch for PIDPressure under real heavy-concurrency load.
-      podPidsLimit: 4096
-      enforceNodeAllocatable:
-        - pods
-        - system-reserved
-        - kube-reserved
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: "2"
+    memory: "24Gi"
+  systemReservedCgroup: /system
+  kubeReserved:
+    cpu: "1"
+    memory: "4Gi"
+  kubeReservedCgroup: /podruntime
+  evictionHard:
+    memory.available: "4Gi"
+    nodefs.available: "10%"
+  evictionSoft:
+    memory.available: "8Gi"
+    nodefs.available: "15%"
+  evictionSoftGracePeriod:
+    memory.available: "2m"
+    nodefs.available: "2m"
+  # Age-based image GC — same rationale and values as torvalds (see its
+  # 2026-08-28 comment): CI image churn accrues here too (imageFs was 265 GiB
+  # at 33 days old), and the default threshold-only GC first fires at the
+  # same 85% line as nodefs soft eviction above.
+  imageMaximumGCAge: "720h"
+  imageGCHighThresholdPercent: 70
+  imageGCLowThresholdPercent: 60
+  # CI is the fork-storm workload this cap was designed against (a CI build
+  # engine's goroutines went 24 -> 1164 in <60s during the 2026-07 freeze
+  # investigation).
+  # Watch for PIDPressure under real heavy-concurrency load.
+  podPidsLimit: 4096
+  enforceNodeAllocatable:
+    - pods
+    - system-reserved
+    - kube-reserved

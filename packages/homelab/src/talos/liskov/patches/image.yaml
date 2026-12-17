@@ -1,23 +1,24 @@
 # liskov machine identity: install target, hostname, CI-only taint, ZFS tuning.
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  # https://factory.talos.dev/ — schematic source: ../image.yaml (SecureBoot,
+  # amd-ucode). The schematic hash + digest are kept in sync by
+  # src/talos/update-image-id.ts (`bun run check:talos` fails on drift);
+  # Renovate tracks the trailing :vX.Y.Z (regex manager in renovate.json).
+  image: factory.talos.dev/metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb:v1.14.8@sha256:a3e1ceb19c7d7d68187816abdc66c4f6e039af7d0a317dbb9fec6121568e4326
+provisioning:
+  # Select the install disk by serial, never by /dev path (torvalds lesson:
+  # identical NVMes get nvme0n1/nvme1n1 assigned randomly per boot, and with
+  # wipe:true a path selector can destroy the data disk). liskov: the 990 Pro
+  # 1TB is the OS disk; the 990 Pro 2TB holds the zfspv-pool-nvme CI cache
+  # pool and must NEVER match this selector.
+  # An unmatched selector fails the install; it cannot wipe the wrong disk.
+  diskSelector:
+    match: disk.serial == "S7LANL0L414099Z"
+  wipe: true
+---
 machine:
-  install:
-    # https://factory.talos.dev/ — schematic source: ../image.yaml (SecureBoot,
-    # amd-ucode). The schematic hash + digest are kept in sync by
-    # src/talos/update-image-id.ts (`bun run check:talos` fails on drift);
-    # Renovate tracks the trailing :vX.Y.Z (regex manager in renovate.json).
-    image: factory.talos.dev/metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb:v1.14.8@sha256:a3e1ceb19c7d7d68187816abdc66c4f6e039af7d0a317dbb9fec6121568e4326
-    # Select the install disk by serial, never by /dev path (torvalds lesson:
-    # identical NVMes get nvme0n1/nvme1n1 assigned randomly per boot, and with
-    # wipe:true a path selector can destroy the data disk). liskov: the 990 Pro
-    # 1TB is the OS disk; the 990 Pro 2TB holds the zfspv-pool-nvme CI cache
-    # pool and must NEVER match this selector.
-    #
-    # Placeholder until first boot — read the real serial in maintenance mode:
-    #   talosctl -n <maintenance-ip> disks --insecure
-    # An unmatched selector fails the install; it cannot wipe the wrong disk.
-    diskSelector:
-      serial: S7LANL0L414099Z
-    wipe: true
   sysfs:
     # ZFS ARC for the CI cache pool (2TB 990 Pro, zfspv-pool-nvme): same
     # 16 GiB cap / 8 GiB floor as torvalds — must stay BELOW the kubelet
