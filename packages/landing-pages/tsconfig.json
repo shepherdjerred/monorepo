@@ -3,5 +3,5 @@
   "compilerOptions": {
     "ignoreDeprecations": "6.0"
   },
-  "exclude": ["dist", "astro.config.ts", "oxlint.config.ts"]
+  "exclude": ["dist", "oxlint.config.ts"]
 }
