@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.lobby;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
@@ -65,6 +66,17 @@ public record KitPlan(String first, List<Switch> switches) {
       if (!kits.contains(drafted)) {
         throw new IllegalArgumentException(drafted + " is not one of the kits " + kits);
       }
+    }
+
+    /**
+     * The choice among the {@code configured} kits the match offers now ({@code onOffer}): the
+     * rules refuse any other pick as locked, so a bot neither tries nor shows a kit the players
+     * here cannot pick. The drafted kit stays; the director drafted it from the offer.
+     */
+    public static Choice offered(String drafted, List<String> configured, Set<String> onOffer) {
+      return new Choice(
+          drafted,
+          configured.stream().filter(kit -> kit.equals(drafted) || onOffer.contains(kit)).toList());
     }
   }
 

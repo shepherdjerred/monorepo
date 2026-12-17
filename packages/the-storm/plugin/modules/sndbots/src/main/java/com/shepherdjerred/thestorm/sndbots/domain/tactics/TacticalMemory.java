@@ -25,7 +25,13 @@ public record TacticalMemory(
   /** A route direction and whether it has reversed often enough to drop the goal. */
   public record Course(TacticalMemory memory, boolean drop) {}
 
-  public static final long BLOCK_TICKS = 100;
+  /**
+   * How long an unreachable or abandoned destination stays out of reach: as long as the frozen
+   * watch waits, so a goal dropped for a frozen body is still blocked at the watch's next check
+   * rather than re-planned onto the same stuck route.
+   */
+  public static final long BLOCK_TICKS = FrozenWatch.FROZEN_TICKS;
+
   public static final long RESUME_TICKS = 15;
 
   public TacticalMemory {

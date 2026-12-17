@@ -61,7 +61,16 @@ final class MovementWorldMock extends WorldMock {
     public boolean isPassable() {
       return switch (getType()) {
         case AIR, FIRE, WATER, LAVA, LADDER -> true;
-        case STONE, STONE_SLAB, STONE_STAIRS, OAK_FENCE, MAGMA_BLOCK, SCAFFOLDING -> false;
+        case STONE,
+            STONE_SLAB,
+            STONE_STAIRS,
+            SANDSTONE_STAIRS,
+            OAK_FENCE,
+            IRON_BARS,
+            REDSTONE_LAMP,
+            MAGMA_BLOCK,
+            SCAFFOLDING ->
+            false;
         default -> throw new IllegalStateException("terrain fixture does not model " + getType());
       };
     }
@@ -74,7 +83,10 @@ final class MovementWorldMock extends WorldMock {
       return new BoundingBox(getX(), getY(), getZ(), getX() + size, getY() + height, getZ() + size);
     }
 
-    /** Relative collision boxes: a bottom slab, a stair rising on its north half, or a cube. */
+    /**
+     * Relative collision boxes: a bottom slab, a stone stair rising on its north half, a sandstone
+     * stair rising on its east half, iron bars joined north and south, or a cube.
+     */
     @Override
     public org.bukkit.util.VoxelShape getCollisionShape() {
       var boxes =
@@ -86,6 +98,10 @@ final class MovementWorldMock extends WorldMock {
             case STONE_STAIRS ->
                 java.util.List.of(
                     new BoundingBox(0, 0, 0, 1, 0.5, 1), new BoundingBox(0, 0.5, 0, 1, 1, 0.5));
+            case SANDSTONE_STAIRS ->
+                java.util.List.of(
+                    new BoundingBox(0, 0, 0, 1, 0.5, 1), new BoundingBox(0.5, 0.5, 0, 1, 1, 1));
+            case IRON_BARS -> java.util.List.of(new BoundingBox(0.4375, 0, 0, 0.5625, 1, 1));
             default ->
                 isPassable()
                     ? java.util.List.<BoundingBox>of()

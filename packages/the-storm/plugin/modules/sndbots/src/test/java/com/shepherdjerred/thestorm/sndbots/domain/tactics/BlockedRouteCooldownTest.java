@@ -38,6 +38,8 @@ import org.junit.jupiter.api.Test;
 final class BlockedRouteCooldownTest {
   private static final Vec3 START = new Vec3(5.5, 1, 5.5);
   private static final Vec3 GOAL = START.plus(1000, 0, 0);
+  // Where a goal blocked at tick 50 opens again.
+  private static final long DEADLINE = 50 + TacticalMemory.BLOCK_TICKS;
   private static final TacticsContext CONTEXT =
       new TacticsContext(
           SyntheticMap.bake(),
@@ -109,7 +111,7 @@ final class BlockedRouteCooldownTest {
     for (var tick : List.of(100L, 125L)) {
       var thought = think(tick, memory);
       assertThat(thought.decision().option()).isEqualTo(Option.RECOVER);
-      assertThat(thought.state().memory().blockedUntil()).containsEntry(GOAL, 150L);
+      assertThat(thought.state().memory().blockedUntil()).containsEntry(GOAL, DEADLINE);
       memory = thought.state().memory();
     }
   }
@@ -117,9 +119,11 @@ final class BlockedRouteCooldownTest {
   @Test
   void anUnreachableSlotIsRetriedAtTheExactDeadline() {
     var memory = TacticalMemory.EMPTY.blocked(GOAL, 50);
-    assertThat(memory.excludes(GOAL, 150)).isFalse();
-    var thought = think(150, memory);
-    assertThat(thought.state().memory().blockedUntil()).containsEntry(GOAL, 250L);
+    assertThat(memory.excludes(GOAL, DEADLINE - 1)).isTrue();
+    assertThat(memory.excludes(GOAL, DEADLINE)).isFalse();
+    var thought = think(DEADLINE, memory);
+    assertThat(thought.state().memory().blockedUntil())
+        .containsEntry(GOAL, DEADLINE + TacticalMemory.BLOCK_TICKS);
     assertThat(thought.decision().option()).isEqualTo(Option.RECOVER);
   }
 
@@ -140,7 +144,7 @@ final class BlockedRouteCooldownTest {
     var thought = Tactics.think(state(100, memory), situation, CONTEXT, new SplittableRandom(1));
     assertThat(thought.decision().option()).isEqualTo(Option.DEFUSE);
     assertThat(thought.state().memory().defusing()).contains(bomb.id());
-    assertThat(thought.state().memory().blockedUntil()).containsEntry(GOAL, 150L);
+    assertThat(thought.state().memory().blockedUntil()).containsEntry(GOAL, DEADLINE);
   }
 
   @Test
@@ -180,7 +184,7 @@ final class BlockedRouteCooldownTest {
     assertThat(thought.decision().option()).isEqualTo(Option.ESCAPE_POISON);
     assertThat(thought.state().plan())
         .hasValueSatisfying(plan -> assertThat(plan.option()).isEqualTo(Option.ESCAPE_POISON));
-    assertThat(thought.state().memory().blockedUntil()).containsEntry(slot, 150L);
+    assertThat(thought.state().memory().blockedUntil()).containsEntry(slot, DEADLINE);
   }
 
   @Test

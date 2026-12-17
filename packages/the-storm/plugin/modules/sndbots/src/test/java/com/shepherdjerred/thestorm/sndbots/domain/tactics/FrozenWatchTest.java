@@ -6,6 +6,7 @@ import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.combatant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.SyntheticMap;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombOwner;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
@@ -111,5 +112,58 @@ final class FrozenWatchTest {
       state = step.state();
       assertThat(step.frozen()).isEmpty();
     }
+  }
+
+  @Test
+  void aBodyStillFrozenAtItsSecondReportIsMovedOntoTheNearestWalkableNode() {
+    // perfect-balance: a body inside a lamp post was reported at 160, 320, 480 and 640 ticks;
+    // dropping its plan each time only re-planned the same way out of a spot it could not leave.
+    var graph = SyntheticMap.bake().graph();
+    var inWall = new Vec3(SyntheticMap.WALL_X + 0.5, 1, 10.5);
+    assertThat(FrozenWatch.rescue(FrozenWatch.FROZEN_TICKS, inWall, graph))
+        .as("the first report only drops the plan")
+        .isEmpty();
+    assertThat(FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS, inWall, graph))
+        .as("beside the wall, not on top of it")
+        .contains(new Vec3(SyntheticMap.WALL_X - 0.5, 1, 10.5));
+    assertThat(
+            FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS + FrozenWatch.FROZEN_TICKS, inWall, graph))
+        .contains(new Vec3(SyntheticMap.WALL_X - 0.5, 1, 10.5));
+  }
+
+  @Test
+  void aRescueMovesABodyOffTheSpotItFrozeOn() {
+    var graph = SyntheticMap.bake().graph();
+    var centred = new Vec3(5.5, 1, 5.5);
+    assertThat(FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS, centred, graph))
+        .hasValueSatisfying(to -> assertThat(to.distance(centred)).isEqualTo(1));
+    assertThat(FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS, centred, graph))
+        .as("the same every time")
+        .isEqualTo(FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS, centred, graph));
+  }
+
+  @Test
+  void aBodyWithNoWalkableNodeNearIsLeftWhereItIs() {
+    var graph = SyntheticMap.bake().graph();
+    assertThat(FrozenWatch.rescue(FrozenWatch.RESCUE_TICKS, new Vec3(5.5, 7, 5.5), graph))
+        .as("four blocks above the floor")
+        .isEmpty();
+  }
+
+  @Test
+  void anAbandonedGoalStaysBlockedThroughTheWatchsNextCheck() {
+    assertThat(TacticalMemory.BLOCK_TICKS).isGreaterThanOrEqualTo(FrozenWatch.FROZEN_TICKS);
+    var goal = new Vec3(20.5, 1, 20.5);
+    var plan =
+        Plan.of(
+            Option.TAKE_SLOT,
+            0,
+            new PlanStep.Route(
+                goal, com.shepherdjerred.thestorm.sndbots.domain.world.Stance.CAUTIOUS, true));
+    var abandoned =
+        new TacticsState(Optional.of(plan), 0, 1, 0, RewindClock.UNSTARTED, TacticalMemory.EMPTY)
+            .abandon(160);
+    assertThat(abandoned.plan()).isEmpty();
+    assertThat(abandoned.memory().excludes(goal, 160 + FrozenWatch.FROZEN_TICKS - 1)).isTrue();
   }
 }
