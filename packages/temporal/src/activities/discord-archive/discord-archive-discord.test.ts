@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  DiscordApiChannelSchema,
-  GuildInventorySchema,
-} from "#shared/discord-archive/discord-archive-schemas.ts";
+import { GuildInventorySchema } from "#shared/discord-archive/discord-archive-schemas.ts";
+import { DiscordApiChannelSchema } from "#shared/discord-archive/discord-api-schemas.ts";
 import {
   assertPreviouslyCapturedThreadParentsReadable,
   discordGuildMemberPath,
@@ -198,6 +196,7 @@ describe("Glitter Discord content preflight", () => {
         applicationId: "123",
         botUserId: "123",
         flagsNew: String(1 << 19),
+        requireGuildMembers: false,
       }),
     ).not.toThrow();
     expect(() =>
@@ -205,6 +204,7 @@ describe("Glitter Discord content preflight", () => {
         applicationId: "123",
         botUserId: "123",
         flags: 1 << 18,
+        requireGuildMembers: false,
       }),
     ).not.toThrow();
   });
@@ -215,6 +215,7 @@ describe("Glitter Discord content preflight", () => {
         applicationId: "123",
         botUserId: "123",
         flagsNew: "0",
+        requireGuildMembers: false,
       }),
     ).toThrow("Message Content intent is not enabled");
     expect(() =>
@@ -222,8 +223,52 @@ describe("Glitter Discord content preflight", () => {
         applicationId: "123",
         botUserId: "456",
         flagsNew: String(1 << 19),
+        requireGuildMembers: false,
       }),
     ).toThrow("does not match bot user");
+  });
+
+  test("does not require the Server Members intent unless structure is captured", () => {
+    expect(() =>
+      requireMessageContentIntent({
+        applicationId: "123",
+        botUserId: "123",
+        flagsNew: String(1 << 18),
+        requireGuildMembers: false,
+      }),
+    ).not.toThrow();
+  });
+
+  test("requires GATEWAY_GUILD_MEMBERS or its limited form for structure capture", () => {
+    for (const members of [1 << 14, 1 << 15]) {
+      expect(() =>
+        requireMessageContentIntent({
+          applicationId: "123",
+          botUserId: "123",
+          flagsNew: String(members | (1 << 18)),
+          requireGuildMembers: true,
+        }),
+      ).not.toThrow();
+    }
+    expect(() =>
+      requireMessageContentIntent({
+        applicationId: "123",
+        botUserId: "123",
+        flags: 1 << 18,
+        requireGuildMembers: true,
+      }),
+    ).toThrow("Server Members intent");
+  });
+
+  test("still requires Message Content when structure is captured", () => {
+    expect(() =>
+      requireMessageContentIntent({
+        applicationId: "123",
+        botUserId: "123",
+        flagsNew: String(1 << 14),
+        requireGuildMembers: true,
+      }),
+    ).toThrow("Message Content intent is not enabled");
   });
 });
 

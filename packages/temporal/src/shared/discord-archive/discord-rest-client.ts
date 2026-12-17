@@ -2,12 +2,15 @@ import { z } from "zod/v4";
 import {
   DiscordApiMessageSchema,
   type DiscordApiMessage,
-} from "#shared/discord-archive/discord-archive-schemas.ts";
+} from "#shared/discord-archive/discord-api-schemas.ts";
 import type { DiscordRateLimitCoordinator } from "./discord-rate-limit.ts";
 
 const API_BASE_URL = "https://discord.com/api/v10";
 const MAX_RETRIES = 8;
 const MESSAGE_CONTENT_FLAGS = (1n << 18n) | (1n << 19n);
+// GATEWAY_GUILD_MEMBERS (bit 14) and GATEWAY_GUILD_MEMBERS_LIMITED (bit 15):
+// the Server Members privileged intent, required by GET /guilds/{id}/members.
+const GUILD_MEMBERS_FLAGS = (1n << 14n) | (1n << 15n);
 
 const RateLimitResponseSchema = z.looseObject({
   retry_after: z.number().nonnegative(),
@@ -128,11 +131,18 @@ function retryDelayMs(attempt: number): number {
   return Math.min(30_000, 1000 * 2 ** attempt);
 }
 
+/**
+ * Verifies the bot's application identity and privileged intents. Message
+ * Content is always required (without it Discord returns empty content). A
+ * guild profile that captures structure also requires the Server Members
+ * intent, otherwise the member list endpoint answers 403.
+ */
 export function requireMessageContentIntent(input: {
   applicationId: string;
   botUserId: string;
   flags?: number;
   flagsNew?: string;
+  requireGuildMembers: boolean;
 }): void {
   if (input.applicationId !== input.botUserId) {
     throw new Error(
@@ -148,6 +158,11 @@ export function requireMessageContentIntent(input: {
   if (flags === undefined || (flags & MESSAGE_CONTENT_FLAGS) === 0n) {
     throw new Error(
       "Discord Message Content intent is not enabled; refusing to capture empty content fields",
+    );
+  }
+  if (input.requireGuildMembers && (flags & GUILD_MEMBERS_FLAGS) === 0n) {
+    throw new Error(
+      "Discord Server Members intent (GATEWAY_GUILD_MEMBERS) is not enabled; refusing to capture guild structure without the member list",
     );
   }
 }

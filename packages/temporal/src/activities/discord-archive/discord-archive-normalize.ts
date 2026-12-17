@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import {
   DiscordApiMessageSchema,
   type DiscordApiMessage,
-} from "#shared/discord-archive/discord-archive-schemas.ts";
+} from "#shared/discord-archive/discord-api-schemas.ts";
 
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 

@@ -444,6 +444,14 @@ describe("Temporal domain worker isolation", () => {
     const contextEnv = envNames(context);
     expect(corpusEnv).toContain("GLITTER_DISCORD_TOKEN");
     expect(contextEnv).not.toContain("GLITTER_DISCORD_TOKEN");
+    // The Storm's Server Bridge token reaches only the archive worker, from the
+    // same `storm-discord-bot` Secret the infra worker already mounts.
+    expect(
+      corpus.spec.template.spec.containers[0]?.env.find(
+        (variable) => variable.name === "STORM_DISCORD_BOT_TOKEN",
+      )?.valueFrom?.secretKeyRef,
+    ).toEqual({ key: "DISCORD_BOT_TOKEN", name: "storm-discord-bot" });
+    expect(contextEnv).not.toContain("STORM_DISCORD_BOT_TOKEN");
     expect(corpusEnv).toContain("DISCORD_ARCHIVE_S3_BUCKET");
     expect(corpusEnv).toContain("GLITTER_CORPUS_S3_BUCKET");
     // The context worker reads the Glitter bucket only; it has no archive

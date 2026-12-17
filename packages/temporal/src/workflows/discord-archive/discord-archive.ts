@@ -1,5 +1,6 @@
 import { executeChild, proxyActivities, uuid4 } from "@temporalio/workflow";
 import type { discordArchiveActivities } from "#activities/discord-archive/discord-archive.ts";
+import type { StoredObject } from "#shared/discord-archive/discord-archive-schemas.ts";
 import type {
   CapturePageResult,
   ChannelStateResult,
@@ -44,6 +45,7 @@ const {
   inventoryDiscordGuild,
   loadApprovedDiscordInventory,
   validateApprovedDiscordSeed,
+  captureDiscordArchiveStructure,
   captureDiscordArchivePage,
   verifyDiscordArchiveChannel,
   applyDiscordArchiveOverlap,
@@ -73,6 +75,17 @@ type FullTraversalResult = {
 };
 
 const nowIso = (): string => new Date().toISOString();
+
+/** Structure capture runs before any channel traversal; `null` when disabled. */
+async function captureStructureIfEnabled(
+  input: Parameters<typeof captureDiscordArchiveStructure>[0],
+): Promise<StoredObject | null> {
+  if (!resolveGuildProfile(input.guild).captureStructure) {
+    return null;
+  }
+  const { structureObject } = await captureDiscordArchiveStructure(input);
+  return structureObject;
+}
 
 async function capturePage(input: {
   guild: GuildKey;
@@ -314,6 +327,11 @@ export async function runDiscordArchiveBackfill(
       approvedChannelIds: entries.map((entry) => entry.channelId),
     });
   }
+  const structureObject = await captureStructureIfEnabled({
+    guild,
+    snapshotId,
+    capturedAt: createdAt,
+  });
   for (const entry of entries) {
     states.push(
       await executeChild(runDiscordArchiveChannelBackfill, {
@@ -339,6 +357,7 @@ export async function runDiscordArchiveBackfill(
     snapshotId,
     createdAt,
     inventoryObject: approved.inventoryObject,
+    structureObject,
     expectedChannelIds: entries.map((entry) => entry.channelId),
     channelStates: states,
   });
@@ -422,6 +441,12 @@ export async function runDiscordArchiveDaily(
     }
   }
 
+  const structureObject = await captureStructureIfEnabled({
+    guild,
+    snapshotId,
+    capturedAt: createdAt,
+  });
+
   const plan = planDailyChannels(
     currentIncluded.map((entry) => ({
       channelId: entry.channelId,
@@ -465,6 +490,7 @@ export async function runDiscordArchiveDaily(
     snapshotId,
     createdAt,
     inventoryObject: currentInventory.inventoryObject,
+    structureObject,
     expectedChannelIds: states.map((state) => state.channelId),
     channelStates: states,
   });

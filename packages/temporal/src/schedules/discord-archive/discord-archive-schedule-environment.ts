@@ -10,15 +10,18 @@ export const DISCORD_ARCHIVE_SHARED_STORAGE_ENV = [
 /**
  * Environment a guild's daily capture needs: the guild's token and bucket,
  * the shared storage credentials, and the shared `discord-archive` bucket
- * that holds the cross-guild rate-limit lease.
+ * that holds the cross-guild rate-limit lease. A guild whose own bucket is the
+ * shared bucket (`bucketEnv`) lists it once.
  */
 export function discordArchiveRequiredEnvironment(
   profile: GuildProfile,
 ): string[] {
   return [
-    profile.tokenEnv,
-    profile.bucketEnv,
-    ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,
-    "DISCORD_ARCHIVE_S3_BUCKET",
+    ...new Set([
+      profile.tokenEnv,
+      profile.bucketEnv,
+      ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,
+      "DISCORD_ARCHIVE_S3_BUCKET",
+    ]),
   ];
 }
