@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LLM_CALLER_HEADER, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
 const OPENAI_TRANSCRIPTIONS_URL =
@@ -31,14 +32,23 @@ export class AudioTranscriptionError extends Error {
 }
 
 export function createAudioTranscription(options: AudioTranscriptionOptions) {
-  const apiKey = options.credentials.openai?.apiKey.trim();
+  const gateway = resolveGatewayOrThrow(
+    options.credentials.gateway,
+    (message) => new AudioTranscriptionError(message),
+  );
+  const apiKey = gateway?.apiKey ?? options.credentials.openai?.apiKey.trim();
   if (apiKey === undefined || apiKey === "") {
     throw new AudioTranscriptionError(
       "Audio transcription requires OpenAI credentials (set OPENAI_API_KEY)",
     );
   }
   const model = options.model ?? DEFAULT_AUDIO_TRANSCRIPTION_MODEL;
-  const endpointUrl = options.endpointUrl ?? OPENAI_TRANSCRIPTIONS_URL;
+  const endpointUrl =
+    options.endpointUrl ??
+    (gateway === undefined
+      ? OPENAI_TRANSCRIPTIONS_URL
+      : `${gateway.url}/openai/v1/audio/transcriptions`);
+  const caller = gateway?.caller;
   const fetcher: RuntimeFetch =
     options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
 
@@ -55,6 +65,7 @@ export function createAudioTranscription(options: AudioTranscriptionOptions) {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
+        ...(caller === undefined ? {} : { [LLM_CALLER_HEADER]: caller }),
       },
       body: formData,
       ...(input.signal === undefined ? {} : { signal: input.signal }),

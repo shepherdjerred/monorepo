@@ -13,13 +13,30 @@
  * read `costUsd` from each outcome and account for it themselves.
  */
 import { costForTextUsage, type CacheTtl } from "@shepherdjerred/llm-models";
-import { z } from "zod";
+import type { z } from "zod";
 import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
+import {
+  BatchResultLineSchema,
+  BatchStatusSchema,
+  BatchTextBlockSchema,
+  BatchToolUseBlockSchema,
+  type BatchUsageWireSchema,
+} from "./batch-schemas.ts";
 import {
   pushExternalLlmMetrics,
   summarizeBatchExternalUsage,
 } from "./external-metrics.ts";
-import type { AnthropicCredentials, RuntimeFetch } from "./types.ts";
+import {
+  LLM_CALLER_HEADER,
+  resolveGatewayConfig,
+  type ResolvedGatewayConfig,
+} from "./gateway.ts";
+import type {
+  AnthropicCredentials,
+  GatewayCredentials,
+  ProviderCredentials,
+  RuntimeFetch,
+} from "./types.ts";
 
 const API_BASE = "https://api.anthropic.com";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -134,81 +151,6 @@ export type BatchOutcome =
       error: string;
     };
 
-const UsageSchema = z.object({
-  input_tokens: z.number().int().nonnegative(),
-  output_tokens: z.number().int().nonnegative(),
-  cache_creation_input_tokens: z.number().int().nonnegative().nullish(),
-  cache_read_input_tokens: z.number().int().nonnegative().nullish(),
-  cache_creation: z
-    .object({
-      ephemeral_5m_input_tokens: z.number().int().nonnegative().optional(),
-      ephemeral_1h_input_tokens: z.number().int().nonnegative().optional(),
-    })
-    .nullish(),
-  server_tool_use: z
-    .object({
-      web_search_requests: z.number().int().nonnegative().optional(),
-    })
-    .nullish(),
-});
-
-const TextBlockSchema = z.object({
-  type: z.literal("text"),
-  text: z.string(),
-});
-const ToolUseBlockSchema = z.object({
-  type: z.literal("tool_use"),
-  id: z.string(),
-  name: z.string(),
-  input: z.unknown().default({}),
-});
-
-const ContentBlockSchema = z.union([
-  z.object({ type: z.literal("text"), text: z.string() }),
-  z.object({
-    type: z.literal("tool_use"),
-    id: z.string(),
-    name: z.string(),
-    input: z.unknown(),
-  }),
-  // Thinking and other block types carry no answer; they are not replayed.
-  z.object({ type: z.string() }).loose(),
-]);
-
-const ResultLineSchema = z.object({
-  custom_id: z.string(),
-  result: z.discriminatedUnion("type", [
-    z.object({
-      type: z.literal("succeeded"),
-      message: z.object({
-        content: z.array(ContentBlockSchema),
-        stop_reason: z.string().nullable(),
-        usage: UsageSchema,
-      }),
-    }),
-    z.object({
-      type: z.literal("errored"),
-      error: z.unknown(),
-    }),
-    z.object({ type: z.literal("canceled") }),
-    z.object({ type: z.literal("expired") }),
-  ]),
-});
-
-const BatchStatusSchema = z.object({
-  id: z.string(),
-  processing_status: z.enum(["in_progress", "canceling", "ended"]),
-  results_url: z.string().nullish(),
-  request_counts: z
-    .object({
-      processing: z.number().int(),
-      succeeded: z.number().int(),
-      errored: z.number().int(),
-      canceled: z.number().int(),
-      expired: z.number().int(),
-    })
-    .optional(),
-});
 export type BatchStatus = z.infer<typeof BatchStatusSchema>;
 
 /** Keywords Anthropic's structured-output grammar does not accept. */
@@ -252,7 +194,9 @@ export function toStructuredOutputSchema(
     : {};
 }
 
-export function toBatchUsage(raw: z.infer<typeof UsageSchema>): BatchUsage {
+export function toBatchUsage(
+  raw: z.infer<typeof BatchUsageWireSchema>,
+): BatchUsage {
   const byTtl: Partial<Record<CacheTtl, number>> = {};
   const split = raw.cache_creation;
   if (split?.ephemeral_5m_input_tokens !== undefined) {
@@ -336,16 +280,16 @@ function paramsOf(request: BatchRequest): Record<string, unknown> {
   };
 }
 
-function outcomeOf(line: z.infer<typeof ResultLineSchema>): BatchOutcome {
+function outcomeOf(line: z.infer<typeof BatchResultLineSchema>): BatchOutcome {
   const { custom_id: customId, result } = line;
   if (result.type === "succeeded") {
     const content = result.message.content.flatMap(
       (block): BatchContentBlock[] => {
-        const text = TextBlockSchema.safeParse(block);
+        const text = BatchTextBlockSchema.safeParse(block);
         if (text.success) {
           return [text.data];
         }
-        const toolUse = ToolUseBlockSchema.safeParse(block);
+        const toolUse = BatchToolUseBlockSchema.safeParse(block);
         return toolUse.success ? [toolUse.data] : [];
       },
     );
@@ -371,7 +315,8 @@ function outcomeOf(line: z.infer<typeof ResultLineSchema>): BatchOutcome {
 }
 
 export type BatchClientOptions = {
-  credentials: AnthropicCredentials;
+  credentials?: AnthropicCredentials | ProviderCredentials | undefined;
+  gateway?: GatewayCredentials | undefined;
   fetch?: RuntimeFetch | undefined;
   baseUrl?: string | undefined;
   sleep?: ((milliseconds: number) => Promise<void>) | undefined;
@@ -408,15 +353,36 @@ export type BatchClient = {
   ) => Promise<BatchOutcome[]>;
 };
 
+function resolveBatchAuth(options: BatchClientOptions): {
+  readonly gateway?: ResolvedGatewayConfig | undefined;
+  readonly anthropic?: AnthropicCredentials | undefined;
+} {
+  const creds = options.credentials;
+  const isDirectAnthropic = creds !== undefined && "kind" in creds;
+  const gateway = resolveGatewayConfig(
+    options.gateway ?? (isDirectAnthropic ? undefined : creds?.gateway),
+  );
+  const anthropic = isDirectAnthropic ? creds : creds?.anthropic;
+  if (gateway === undefined && anthropic === undefined) {
+    throw new Error(
+      "Anthropic batch client requires either gateway or Anthropic credentials",
+    );
+  }
+  return { gateway, anthropic };
+}
+
 export function createAnthropicBatchClient(
   options: BatchClientOptions,
 ): BatchClient {
-  const base = options.baseUrl ?? API_BASE;
+  const auth = resolveBatchAuth(options);
+  const base =
+    options.baseUrl ??
+    (auth.gateway === undefined ? API_BASE : `${auth.gateway.url}/anthropic`);
   const baseFetch: RuntimeFetch =
     options.fetch ?? ((input, init) => fetch(input, init));
   const authenticated: RuntimeFetch =
-    options.credentials.kind === "federation"
-      ? createFederatedAnthropicFetch(options.credentials, { fetch: baseFetch })
+    auth.gateway === undefined && auth.anthropic?.kind === "federation"
+      ? createFederatedAnthropicFetch(auth.anthropic, { fetch: baseFetch })
       : baseFetch;
   const sleep =
     options.sleep ??
@@ -429,12 +395,21 @@ export function createAnthropicBatchClient(
     path: string,
     init: { method: string; body?: string },
   ): Promise<Response> {
+    const apiKeyHeader =
+      auth.gateway === undefined
+        ? auth.anthropic?.kind === "apiKey"
+          ? { "x-api-key": auth.anthropic.apiKey }
+          : {}
+        : { "x-api-key": auth.gateway.apiKey };
+    const callerHeader =
+      auth.gateway?.caller === undefined
+        ? {}
+        : { [LLM_CALLER_HEADER]: auth.gateway.caller };
     const headers: Record<string, string> = {
       "anthropic-version": ANTHROPIC_VERSION,
       "content-type": "application/json",
-      ...(options.credentials.kind === "apiKey"
-        ? { "x-api-key": options.credentials.apiKey }
-        : {}),
+      ...apiKeyHeader,
+      ...callerHeader,
     };
     const response = await authenticated(`${base}${path}`, {
       ...init,
@@ -483,7 +458,7 @@ export function createAnthropicBatchClient(
     const body = await response.text();
     const lines = body.split("\n").filter((line) => line.trim() !== "");
     const outcomes = lines.map((line) => {
-      const outcome = outcomeOf(ResultLineSchema.parse(JSON.parse(line)));
+      const outcome = outcomeOf(BatchResultLineSchema.parse(JSON.parse(line)));
       if (outcome.status !== "succeeded") {
         return outcome;
       }

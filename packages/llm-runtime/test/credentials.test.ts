@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   providerCredentialsFromEnv,
   requireCredentialsFor,
+  type GatewayCredentials,
 } from "@shepherdjerred/llm-runtime";
 
 const FEDERATION = {
@@ -47,7 +48,60 @@ describe("provider credentials from the environment", () => {
   });
 
   test("blank values count as absent, not as empty credentials", () => {
-    expect(providerCredentialsFromEnv({ OPENAI_API_KEY: "   " })).toEqual({});
+    expect(
+      providerCredentialsFromEnv({
+        OPENAI_API_KEY: "   ",
+        LLM_GATEWAY_URL: "  ",
+        LLM_GATEWAY_API_KEY: "",
+      }),
+    ).toEqual({});
+  });
+
+  test("reads gateway credentials, strips trailing slashes, and keeps direct keys as fallback", () => {
+    const withCaller = providerCredentialsFromEnv({
+      LLM_GATEWAY_URL: "http://llm-gateway.internal:8080///",
+      LLM_GATEWAY_API_KEY: "gw-test-key",
+      LLM_GATEWAY_CALLER: "scout-backend",
+      OPENAI_API_KEY: "sk-openai",
+    });
+    expect(withCaller.gateway).toEqual({
+      url: "http://llm-gateway.internal:8080",
+      apiKey: "gw-test-key",
+      caller: "scout-backend",
+    });
+    expect(withCaller.openai).toEqual({ apiKey: "sk-openai" });
+
+    const withoutCaller = providerCredentialsFromEnv({
+      LLM_GATEWAY_URL: "http://llm-gateway.internal:8080",
+      LLM_GATEWAY_API_KEY: "gw-test-key",
+    });
+    expect(withoutCaller.gateway).toEqual({
+      url: "http://llm-gateway.internal:8080",
+      apiKey: "gw-test-key",
+    });
+  });
+
+  test("fails loudly when only one of LLM_GATEWAY_URL or LLM_GATEWAY_API_KEY is set", () => {
+    expect(() =>
+      providerCredentialsFromEnv({
+        LLM_GATEWAY_URL: "http://llm-gateway.internal:8080",
+        OPENAI_API_KEY: "sk-openai",
+      }),
+    ).toThrow("missing LLM_GATEWAY_API_KEY");
+
+    expect(() =>
+      providerCredentialsFromEnv({
+        LLM_GATEWAY_API_KEY: "gw-test-key",
+        OPENAI_API_KEY: "sk-openai",
+      }),
+    ).toThrow("missing LLM_GATEWAY_URL");
+
+    expect(() =>
+      providerCredentialsFromEnv({
+        LLM_GATEWAY_URL: "///",
+        LLM_GATEWAY_API_KEY: "gw-test-key",
+      }),
+    ).toThrow("missing LLM_GATEWAY_URL");
   });
 });
 
@@ -56,6 +110,31 @@ describe("requireCredentialsFor", () => {
     expect(() => {
       requireCredentialsFor("gpt-5.6-luna", { openai: { apiKey: "sk" } });
     }).not.toThrow();
+  });
+
+  test("accepts gateway credentials for OpenAI, Anthropic, and Google models", () => {
+    const gateway: GatewayCredentials = {
+      url: "http://llm-gateway.internal:8080",
+      apiKey: "gw-test-key",
+      caller: "scout-cli",
+    };
+    expect(() => {
+      requireCredentialsFor("gpt-5.6-luna", { gateway });
+    }).not.toThrow();
+    expect(() => {
+      requireCredentialsFor("claude-sonnet-5", { gateway });
+    }).not.toThrow();
+    expect(() => {
+      requireCredentialsFor("gemini-3.8-flash", { gateway });
+    }).not.toThrow();
+  });
+
+  test("rejects empty gateway credentials when no direct credentials exist", () => {
+    expect(() => {
+      requireCredentialsFor("gpt-5.6-luna", {
+        gateway: { url: "  ", apiKey: "gw-test-key" },
+      });
+    }).toThrow("set OPENAI_API_KEY");
   });
 
   test("names the provider and the variable when it is not", () => {

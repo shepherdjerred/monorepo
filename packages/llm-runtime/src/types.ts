@@ -101,7 +101,18 @@ export type GoogleCredentials = {
   readonly apiKey: string;
 };
 
+/**
+ * Routes OpenAI, Anthropic, and Google provider traffic through the first-party
+ * `llm-gateway` reverse proxy instead of direct provider credentials.
+ */
+export type GatewayCredentials = {
+  readonly url: string;
+  readonly apiKey: string;
+  readonly caller?: string | undefined;
+};
+
 export type ProviderCredentials = {
+  readonly gateway?: GatewayCredentials | undefined;
   readonly openai?: { readonly apiKey: string } | undefined;
   readonly anthropic?: AnthropicCredentials | undefined;
   readonly google?: GoogleCredentials | undefined;

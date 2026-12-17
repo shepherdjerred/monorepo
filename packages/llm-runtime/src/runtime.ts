@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/llm-models";
 import { RepositoryOpenTelemetry } from "@shepherdjerred/llm-observability/ai-sdk-telemetry";
 import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
+import { gatewayCallerHeaders, resolveGatewayConfig } from "./gateway.ts";
 import {
   imageMetricsMiddleware,
   LlmMetricsTelemetry,
@@ -115,12 +116,22 @@ function createProviderClients(options: LlmRuntimeOptions): {
   get: <P extends Provider>(provider: P) => ProviderClients[P];
 } {
   const baseFetch: RuntimeFetch | undefined = options.fetch;
+  const gateway = resolveGatewayConfig(options.credentials.gateway);
+  const gatewayHeaders = gatewayCallerHeaders(gateway?.caller);
   const cache: { [P in Provider]?: ProviderClients[P] } = {};
 
   const builders: {
     [P in Provider]: () => ProviderClients[P];
   } = {
     openai: () => {
+      if (gateway !== undefined) {
+        return createOpenAI({
+          baseURL: `${gateway.url}/openai/v1`,
+          apiKey: gateway.apiKey,
+          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
+          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
+        });
+      }
       const credentials = options.credentials.openai;
       if (credentials === undefined) {
         throw new Error(
@@ -133,6 +144,14 @@ function createProviderClients(options: LlmRuntimeOptions): {
       });
     },
     anthropic: () => {
+      if (gateway !== undefined) {
+        return createAnthropic({
+          baseURL: `${gateway.url}/anthropic/v1`,
+          apiKey: gateway.apiKey,
+          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
+          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
+        });
+      }
       const credentials = options.credentials.anthropic;
       if (credentials === undefined) {
         throw new Error(
@@ -155,6 +174,14 @@ function createProviderClients(options: LlmRuntimeOptions): {
       });
     },
     google: () => {
+      if (gateway !== undefined) {
+        return createGoogleGenerativeAI({
+          baseURL: `${gateway.url}/google/v1beta`,
+          apiKey: gateway.apiKey,
+          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
+          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
+        });
+      }
       const credentials = options.credentials.google;
       if (credentials === undefined) {
         throw new Error(
@@ -190,6 +217,7 @@ function createProviderClients(options: LlmRuntimeOptions): {
  * DO read it. Fail loudly at construction rather than let it rot.
  */
 function assertNoShadowingAnthropicKey(options: LlmRuntimeOptions): void {
+  if (options.credentials.gateway !== undefined) return;
   if (options.credentials.anthropic?.kind !== "federation") return;
   const shadow = Bun.env["ANTHROPIC_API_KEY"];
   if (shadow !== undefined && shadow.trim() !== "") {

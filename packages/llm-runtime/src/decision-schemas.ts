@@ -372,3 +372,48 @@ export type DecisionResult = {
   readonly usage: DecisionResultUsage;
   readonly catalogCostUsd: number | undefined;
 };
+
+export function normalizeDecisionAnswer(
+  answer: z.output<typeof DecisionAnswerSchema>,
+): DecisionAnswer {
+  switch (answer.type) {
+    case "predicate": {
+      return {
+        type: "predicate",
+        name: answer.name,
+        probability: answer.probability,
+      };
+    }
+    case "choice": {
+      return {
+        type: "choice",
+        name: answer.name,
+        choice: answer.choice,
+        confidence: answer.confidence,
+        probabilities: answer.probabilities.map((entry) => ({
+          value: entry.value,
+          probability: entry.probability,
+        })),
+      };
+    }
+    case "score": {
+      return {
+        type: "score",
+        name: answer.name,
+        score: answer.score,
+        confidence: answer.confidence,
+        probabilities: answer.probabilities.map((entry) => ({
+          label: entry.label,
+          value: entry.value,
+          probability: entry.probability,
+        })),
+      };
+    }
+    case "refusal": {
+      return {
+        type: "refusal",
+        name: answer.name,
+      };
+    }
+  }
+}

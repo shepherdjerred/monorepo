@@ -21,14 +21,14 @@ import {
   DecisionRequestSchema,
   DecisionWireResponseSchema,
   DecisionWireUsageSchema,
-  type DecisionAnswer,
-  type DecisionAnswerSchema,
+  normalizeDecisionAnswer,
   type DecisionRequest,
   type DecisionResult,
   type DecisionResultUsage,
   type DecisionWireResponse,
   type DecisionWireUsage,
 } from "./decision-schemas.ts";
+import { LLM_CALLER_HEADER, resolveGatewayConfig } from "./gateway.ts";
 import { logLlmCallFailure, logLlmResponse, stableModelId } from "./logging.ts";
 import { recordTokenUsageMetrics } from "./metrics.ts";
 import type {
@@ -154,54 +154,11 @@ function spanTraceId(span: Span): string | undefined {
   return isSpanContextValid(spanContext) ? spanContext.traceId : undefined;
 }
 
-function normalizeAnswer(
-  answer: z.output<typeof DecisionAnswerSchema>,
-): DecisionAnswer {
-  switch (answer.type) {
-    case "predicate": {
-      return {
-        type: "predicate",
-        name: answer.name,
-        probability: answer.probability,
-      };
-    }
-    case "choice": {
-      return {
-        type: "choice",
-        name: answer.name,
-        choice: answer.choice,
-        confidence: answer.confidence,
-        probabilities: answer.probabilities.map((entry) => ({
-          value: entry.value,
-          probability: entry.probability,
-        })),
-      };
-    }
-    case "score": {
-      return {
-        type: "score",
-        name: answer.name,
-        score: answer.score,
-        confidence: answer.confidence,
-        probabilities: answer.probabilities.map((entry) => ({
-          label: entry.label,
-          value: entry.value,
-          probability: entry.probability,
-        })),
-      };
-    }
-    case "refusal": {
-      return {
-        type: "refusal",
-        name: answer.name,
-      };
-    }
-  }
-}
-
 async function sendDecisionRequest(input: {
   readonly fetcher: RuntimeFetch;
+  readonly endpoint: string;
   readonly apiKey: string;
+  readonly caller: string | undefined;
   readonly body: string;
   readonly abortSignal: AbortSignal | undefined;
 }): Promise<
@@ -211,10 +168,13 @@ async function sendDecisionRequest(input: {
   propagation.inject(context.active(), headers);
   headers["Authorization"] = `Bearer ${input.apiKey}`;
   headers["Content-Type"] = "application/json";
+  if (input.caller !== undefined) {
+    headers[LLM_CALLER_HEADER] = input.caller;
+  }
 
   let response: Response;
   try {
-    response = await input.fetcher(DECISIONS_ENDPOINT, {
+    response = await input.fetcher(input.endpoint, {
       method: "POST",
       headers,
       body: input.body,
@@ -359,7 +319,15 @@ export async function executeDecision(
       `Model ${requestedModel} routes decisions to ${route.provider}, which this runtime does not wire up`,
     );
   }
-  const apiKey = runtimeContext.options.credentials.openai?.apiKey;
+  const gateway = resolveGatewayConfig(
+    runtimeContext.options.credentials.gateway,
+  );
+  const endpoint =
+    gateway === undefined
+      ? DECISIONS_ENDPOINT
+      : `${gateway.url}/openai/v1/decisions`;
+  const apiKey =
+    gateway?.apiKey ?? runtimeContext.options.credentials.openai?.apiKey;
   if (apiKey === undefined || apiKey.trim() === "") {
     throw new Error(
       `${runtimeContext.options.service}: model routes to OpenAI but no OpenAI credentials were configured`,
@@ -406,7 +374,9 @@ export async function executeDecision(
       try {
         wireResponse = await sendDecisionRequest({
           fetcher,
+          endpoint,
           apiKey,
+          caller: gateway?.caller,
           body,
           abortSignal: input.abortSignal,
         });
@@ -444,7 +414,7 @@ export async function executeDecision(
       const totalTokens = wireResponse.usage.total_tokens;
       const responseId = wireResponse.requestIdHeader ?? wireResponse.id;
       const answers = wireResponse.answers.map((answer) =>
-        normalizeAnswer(answer),
+        normalizeDecisionAnswer(answer),
       );
 
       span.setAttributes({

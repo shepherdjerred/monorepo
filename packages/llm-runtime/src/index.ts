@@ -18,6 +18,7 @@ import {
   type CallOptionsInput as InnerCallOptionsInput,
   type GenerateValidatedObjectInput as InnerGenerateValidatedObjectInput,
   type GenerateValidatedObjectResult as InnerGenerateValidatedObjectResult,
+  type GatewayCredentials as InnerGatewayCredentials,
   type GoogleCredentials as InnerGoogleCredentials,
   type LlmCallMetadata as InnerLlmCallMetadata,
   type LlmImageInput as InnerLlmImageInput,
@@ -266,6 +267,7 @@ export type GenerateValidatedObjectInput<SCHEMA extends z.ZodType> = Identity<
 export type GenerateValidatedObjectResult<SCHEMA extends z.ZodType> = Identity<
   InnerGenerateValidatedObjectResult<SCHEMA>
 >;
+export type GatewayCredentials = Identity<InnerGatewayCredentials>;
 export type GoogleCredentials = Identity<InnerGoogleCredentials>;
 export type ModelRequirements = Identity<InnerModelRequirements>;
 export type LlmCallMetadata = Identity<InnerLlmCallMetadata>;
