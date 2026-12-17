@@ -2,8 +2,16 @@ import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
 import { createTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
+import { setRedditAccountHoldMetric } from "#observability/metrics-promotion.ts";
+import type { RedditAccountFailureDetail } from "#activities/promotion/access/browser-profile.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+import {
+  claimChallengeRecheckSlot,
+  claimLoggedOutRecheckSlot,
+  mayRecheckAccountHold,
+  recordRedditAccountHoldDetail,
+} from "./account-hold.ts";
 import {
   fenceClosedRedditPublisher,
   parseRedditOwner,
@@ -18,13 +26,12 @@ export const RedditAccountStateSchema = z.strictObject({
   lastFailureAt: z.iso.datetime().nullable().default(null),
 });
 const ACCOUNT_KEY = "reddit-outreach/account.json";
-const SESSION_RECHECK_KEY = "reddit-outreach/session-recheck-at.json";
-const SessionRecheckAtSchema = z.iso.datetime();
-const REDDIT_SESSION_RECHECK_MS = 30 * 60_000;
 type AccountState = z.infer<typeof RedditAccountStateSchema>;
 export type RedditAccountFailure = {
   kind: "rate-limit" | "challenge" | "logged-out";
   retryAt?: string | null;
+  detail?: RedditAccountFailureDetail | undefined;
+  preserveHoldSince?: boolean | undefined;
 };
 const recordedErrors = new WeakSet<object>();
 
@@ -85,13 +92,22 @@ export async function recordRedditAccountFailure(
   failure: RedditAccountFailure,
   now = Date.now(),
 ) {
-  return await updateAccount(store, (state) => {
-    if (failure.kind !== "rate-limit")
+  const observedAt = new Date(now).toISOString();
+  const detailRecord: { observedAt: string | null } = { observedAt: null };
+  const next = await updateAccount(store, (state) => {
+    if (failure.kind !== "rate-limit") {
+      const keepSince =
+        failure.preserveHoldSince === true &&
+        state.hold === failure.kind &&
+        state.lastFailureAt !== null;
+      detailRecord.observedAt = keepSince ? null : observedAt;
       return {
         ...state,
         hold: failure.kind,
-        lastFailureAt: new Date(now).toISOString(),
+        lastFailureAt: keepSince ? state.lastFailureAt : observedAt,
       };
+    }
+    detailRecord.observedAt = null;
     const count = state.consecutiveRateLimits + 1;
     const exposed =
       failure.retryAt == null ? Number.NaN : Date.parse(failure.retryAt);
@@ -104,9 +120,22 @@ export async function recordRedditAccountFailure(
       ...state,
       consecutiveRateLimits: count,
       retryAt: new Date(Math.max(previous, deadline)).toISOString(),
-      lastFailureAt: new Date(now).toISOString(),
+      lastFailureAt: observedAt,
     };
   });
+  setRedditAccountHoldMetric(next.hold);
+  if (
+    detailRecord.observedAt !== null &&
+    failure.kind !== "rate-limit" &&
+    next.hold === failure.kind
+  ) {
+    await recordRedditAccountHoldDetail(store, {
+      hold: failure.kind,
+      observedAt: detailRecord.observedAt,
+      detail: failure.detail,
+    });
+  }
+  return next;
 }
 
 /** A successful read cannot erase an active deadline or an operator-only hold. */
@@ -130,6 +159,10 @@ export async function recordRedditAccountError(
   store: PromotionStore,
   error: unknown,
   now = Date.now(),
+  options?: {
+    preserveHoldSince?: boolean | undefined;
+    detail?: RedditAccountFailureDetail | undefined;
+  },
 ) {
   if (!(error instanceof RedditBrowserReadError) || recordedErrors.has(error))
     return;
@@ -144,6 +177,12 @@ export async function recordRedditAccountError(
     {
       kind: error.kind === "identity" ? "logged-out" : error.kind,
       retryAt: error.retryAt,
+      preserveHoldSince: options?.preserveHoldSince,
+      detail: {
+        ...options?.detail,
+        signal: options?.detail?.signal ?? error.signal,
+        message: options?.detail?.message ?? error.message,
+      },
     },
     now,
   );
@@ -283,43 +322,36 @@ type RedditAccountRestoration = {
   store: PromotionStore;
   owner: string;
   reason: string;
-  verify: () => Promise<void>;
+  verify: (context: { preserveHoldSince: boolean }) => Promise<void>;
   now?: () => number;
 };
 
-function mayRecheckLoggedOutAccount(state: AccountState, now: number) {
-  const lastFailure =
-    state.lastFailureAt === null ? 0 : Date.parse(state.lastFailureAt);
-  return (
-    state.hold === "logged-out" &&
-    now >= lastFailure + REDDIT_SESSION_RECHECK_MS
-  );
-}
-
-/** Keep security challenges operator-owned. Recheck only a prior lost session. */
-export async function recheckLoggedOutRedditAccount(
+/**
+ * Recheck a held Reddit session read-only on a conservative schedule:
+ * every 30 minutes for logged-out holds, and capped 1h -> 2h -> 6h (max 3
+ * probes per hold episode) for challenge holds before remaining operator-only.
+ */
+export async function recheckRedditAccountHold(
   input: RedditAccountRestoration,
 ) {
   const now = input.now?.() ?? Date.now();
   const state = await readRedditPromotionAccount(input.store);
-  if (!mayRecheckLoggedOutAccount(state, now)) return;
-  const prior = await input.store.read(
-    SESSION_RECHECK_KEY,
-    SessionRecheckAtSchema,
-  );
   if (
-    prior !== undefined &&
-    now < Date.parse(prior.value) + REDDIT_SESSION_RECHECK_MS
+    state.owner !== null ||
+    (state.retryAt !== null && Date.parse(state.retryAt) > now) ||
+    !mayRecheckAccountHold(state, now)
   )
     return;
-  if (
-    !(await input.store.put(
-      SESSION_RECHECK_KEY,
-      new Date(now).toISOString(),
-      prior?.etag,
-    ))
-  )
+  if (state.hold === "logged-out") {
+    if (!(await claimLoggedOutRecheckSlot(input.store, now))) return;
+  } else if (state.hold === "challenge" && state.lastFailureAt !== null) {
+    if (
+      !(await claimChallengeRecheckSlot(input.store, state.lastFailureAt, now))
+    )
+      return;
+  } else {
     return;
+  }
   await restoreRedditPromotionAccount({ ...input, automatic: true });
 }
 
@@ -338,14 +370,16 @@ export async function restoreRedditPromotionAccount(
       );
     if (state.retryAt !== null && Date.parse(state.retryAt) > now())
       throw new RedditAccountUnavailable("rate-limit", state.retryAt);
-    if (input.automatic && !mayRecheckLoggedOutAccount(state, now()))
+    if (input.automatic && !mayRecheckAccountHold(state, now()))
       throw new RedditAccountBusy(
         "Reddit account changed before session verification",
       );
     return { ...state, owner: readOwner };
   });
+  const preserveHoldSince =
+    input.automatic === true && previous.hold === "challenge";
   try {
-    await input.verify();
+    await input.verify({ preserveHoldSince });
     const audit = {
       owner,
       reason,
@@ -362,7 +396,7 @@ export async function restoreRedditPromotionAccount(
       ))
     )
       throw new Error("Reddit restoration audit already exists");
-    return await updateAccount(input.store, (state) => {
+    const restored = await updateAccount(input.store, (state) => {
       if (state.owner !== readOwner)
         throw new Error("Reddit restoration lost account ownership");
       if (state.retryAt !== null && Date.parse(state.retryAt) > now())
@@ -377,8 +411,13 @@ export async function restoreRedditPromotionAccount(
         );
       return { ...state, hold: null, retryAt: null, consecutiveRateLimits: 0 };
     });
+    setRedditAccountHoldMetric(null);
+    return restored;
   } catch (error) {
-    await recordRedditAccountError(input.store, error, now());
+    await recordRedditAccountError(input.store, error, now(), {
+      preserveHoldSince,
+      detail: { source: "reddit-account-restore", occurrenceId: owner },
+    });
     throw error;
   } finally {
     await releaseRedditPromotionAccount(input.store, readOwner);

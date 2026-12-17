@@ -1744,10 +1744,15 @@ be resent automatically. Existing Reddit promotions and outreach share the
 account lock and cooldown. A Reddit rate limit stops browser work for both.
 The worker honors an observed retry time or backs off from 30 minutes up to six
 hours. Signed-in reply work uses Old Reddit. After a login hold, scheduled sweeps
-can recheck the existing profile at most every 30 minutes. A successful
-signed-in feed read releases that hold. When Reddit needs a fresh login or
-presents a security challenge, restore the signed-in profile, then start
-`restoreStormRedditAccount` on
+can recheck the existing profile read-only at most every 30 minutes. After a
+challenge hold, scheduled sweeps attempt up to three backed-off read-only probes
+on Old Reddit (1h, 2h, and 6h) before leaving the hold strictly operator-owned.
+A successful signed-in feed read releases the hold and writes a restoration audit.
+Each hold records its triggering source, signal, message, and sanitized URL in
+`reddit-outreach/account-hold-detail.json` (surfaced in Hub `/promotion`), and
+sustained holds alert via `StormRedditOutreachAccountHold` after 30 minutes.
+When Reddit needs a fresh login or presents a persistent security challenge,
+restore the signed-in profile, then start `restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
 An account can show no login hold and still be busy. Sweeps and standalone

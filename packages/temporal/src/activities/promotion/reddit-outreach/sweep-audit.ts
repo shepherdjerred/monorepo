@@ -9,8 +9,13 @@ import {
   type RedditOutreachPost,
   type RedditOutreachPostPage,
 } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
+import {
+  setRedditAccountHoldMetric,
+  stormRedditOutreachSweepsTotal,
+} from "#observability/metrics-promotion.ts";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
+import { readRedditPromotionAccount } from "./ownership.ts";
 
 const RedditSweepSummarySchema = z.object({
   occurrenceId: z.string(),
@@ -91,6 +96,22 @@ export async function recordSweep(
       return;
   }
   throw new Error("Concurrent Reddit daily sweep report update");
+}
+
+export async function recordSweepMetrics(
+  store: PromotionStore,
+  summary: SweepSummary,
+) {
+  if (summary.preview) return;
+  stormRedditOutreachSweepsTotal.inc({
+    stop_reason: summary.stopReason ?? "other",
+  });
+  try {
+    const account = await readRedditPromotionAccount(store);
+    setRedditAccountHoldMetric(account.hold);
+  } catch {
+    // Metrics update must never fail an already-recorded sweep.
+  }
 }
 
 export async function readRedditSweep(

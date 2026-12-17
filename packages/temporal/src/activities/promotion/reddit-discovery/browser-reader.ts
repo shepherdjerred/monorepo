@@ -14,6 +14,14 @@ import {
   redditRulesScript,
 } from "./browser-scripts.ts";
 
+export type RedditAccountFailureSignal =
+  | "site-challenge"
+  | "captcha-widget"
+  | "logged-out"
+  | "account-mismatch"
+  | "rate-limit"
+  | "other";
+
 export class RedditBrowserReadError extends Error {
   constructor(
     readonly kind:
@@ -25,6 +33,7 @@ export class RedditBrowserReadError extends Error {
       | "cursor",
     message: string,
     readonly retryAt: string | null = null,
+    readonly signal?: RedditAccountFailureSignal,
   ) {
     super(message);
     this.name = "RedditBrowserReadError";
@@ -34,6 +43,8 @@ export class RedditBrowserReadError extends Error {
 const BrowserAccessSchema = z.object({
   oldReddit: z.boolean().optional(),
   loggedInUsername: z.string().nullable(),
+  siteChallenge: z.boolean().optional(),
+  widgetChallenge: z.boolean().optional(),
   challenge: z.boolean(),
   composerChallenge: z.boolean().optional(),
   composerIdentityPending: z.boolean().optional(),
@@ -45,6 +56,47 @@ const BrowserAccessSchema = z.object({
     .nullable(),
   cursorExpired: z.boolean().optional(),
 });
+
+type BrowserAccess = z.infer<typeof BrowserAccessSchema>;
+
+function assertRedditChallengeAccess(
+  access: BrowserAccess,
+  account: string,
+  allowModernMcservers: boolean,
+) {
+  // A non-interstitial modern www.reddit.com page is a wrong-host navigation
+  // error, never proof of an account-wide security challenge.
+  if (
+    !allowModernMcservers &&
+    access.oldReddit === false &&
+    access.siteChallenge !== true
+  )
+    throw new RedditBrowserReadError(
+      "page",
+      "Use Old Reddit to verify the signed-in account",
+    );
+  if (!access.challenge) return;
+  if (
+    access.composerChallenge === true &&
+    access.loggedInUsername?.toLowerCase() === account.toLowerCase()
+  )
+    throw new RedditBrowserReadError(
+      "composer-challenge",
+      "Reddit requires verification to submit in this composer",
+      null,
+      "captcha-widget",
+    );
+  const signal =
+    access.siteChallenge === false && access.widgetChallenge === true
+      ? "captcha-widget"
+      : "site-challenge";
+  throw new RedditBrowserReadError(
+    "challenge",
+    "Reddit requires a browser security challenge",
+    null,
+    signal,
+  );
+}
 
 export function assertRedditBrowserAccess(
   raw: unknown,
@@ -60,21 +112,9 @@ export function assertRedditBrowserAccess(
       access.retryAfterSeconds === null
         ? null
         : new Date(now + access.retryAfterSeconds * 1000).toISOString(),
+      "rate-limit",
     );
-  if (access.challenge) {
-    if (
-      access.composerChallenge === true &&
-      access.loggedInUsername?.toLowerCase() === account.toLowerCase()
-    )
-      throw new RedditBrowserReadError(
-        "composer-challenge",
-        "Reddit requires verification to submit in this composer",
-      );
-    throw new RedditBrowserReadError(
-      "challenge",
-      "Reddit requires a browser security challenge",
-    );
-  }
+  assertRedditChallengeAccess(access, account, allowModernMcservers);
   if (allowModernMcservers && access.composerIdentityPending === true)
     throw new RedditBrowserReadError(
       "page",
@@ -89,6 +129,8 @@ export function assertRedditBrowserAccess(
     throw new RedditBrowserReadError(
       "identity",
       "Reddit browser is not signed in as the configured outreach account",
+      null,
+      access.loggedInUsername === null ? "logged-out" : "account-mismatch",
     );
   if (access.cursorExpired === true)
     throw new RedditBrowserReadError(

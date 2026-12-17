@@ -1,4 +1,13 @@
 import { z } from "zod/v4";
+import type { RedditAccountFailureSignal } from "#activities/promotion/reddit-discovery/browser-reader.ts";
+
+export type RedditAccountFailureDetail = {
+  source?: string | undefined;
+  occurrenceId?: string | null | undefined;
+  url?: string | null | undefined;
+  signal?: RedditAccountFailureSignal | undefined;
+  message?: string | undefined;
+};
 
 export type PromotionBrowserOptions = {
   signal: AbortSignal;
@@ -10,6 +19,7 @@ export type PromotionBrowserOptions = {
     failure: (failure: {
       kind: "rate-limit" | "challenge" | "logged-out";
       retryAt: string | null;
+      detail?: RedditAccountFailureDetail | undefined;
     }) => Promise<void>;
     success: () => Promise<void>;
     stopComposer?: (error: Error) => void;

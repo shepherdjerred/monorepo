@@ -34,12 +34,13 @@ import {
 } from "./reddit-outreach/dataset.ts";
 import {
   recordSweep,
+  recordSweepMetrics,
   type SweepSummary,
 } from "./reddit-outreach/sweep-audit.ts";
 import { listingRejection } from "./reddit-outreach/sweep-listing.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
 import {
-  recheckLoggedOutRedditAccount,
+  recheckRedditAccountHold,
   recoverClosedRedditOwner,
 } from "./reddit-outreach/ownership.ts";
 import { verifyRedditPromotionFeed } from "./reddit-outreach/restore-account.ts";
@@ -162,6 +163,7 @@ export async function sweepRedditOutreach(
   }
   finishSweepTiming(summary, started);
   await recordSweep(store, summary, [...posts.values()]);
+  await recordSweepMetrics(store, summary);
   return summary;
 }
 
@@ -212,17 +214,17 @@ export async function runRedditOutreachSweep(input: SweepInput) {
   });
   if (!summary.preview) {
     await recoverClosedRedditOwner(store, signal);
-    await recheckLoggedOutRedditAccount({
+    await recheckRedditAccountHold({
       store,
       owner: summary.occurrenceId,
       reason:
-        "Scheduled read-only verification of a previously signed-out Reddit session",
-      verify: () =>
-        verifyRedditPromotionFeed(
-          store,
-          signal,
-          browser.beforeRedditNavigation,
-        ),
+        "Scheduled read-only verification of a held Reddit outreach session",
+      verify: ({ preserveHoldSince }) =>
+        verifyRedditPromotionFeed(store, signal, {
+          beforeRedditNavigation: browser.beforeRedditNavigation,
+          preserveHoldSince,
+          occurrenceId: summary.occurrenceId,
+        }),
     });
   }
   const services = {

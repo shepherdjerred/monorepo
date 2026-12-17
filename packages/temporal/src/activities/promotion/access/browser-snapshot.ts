@@ -6,7 +6,7 @@ import {
 import { PromotionBrowserHttpError } from "./browser-http-error.ts";
 import { checkRedditAccountRead } from "./reddit-account.ts";
 import type { PromotionBrowserOptions } from "./browser-profile.ts";
-import { finderComposer } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
+import { isRedditStandaloneComposerUrl } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 
 const AccessibleNodeSchema = z.object({
   ref: z.string(),
@@ -65,7 +65,7 @@ export async function readPromotionBrowserSnapshot(input: {
   // the outset, never retry a refused scan with a different selector.
   const scope =
     input.targetId === "reddit-minecraftserverfinder" &&
-    input.url === finderComposer &&
+    isRedditStandaloneComposerUrl(input.targetId, input.url) &&
     input.scope?.selector === undefined
       ? { ...input.scope, selector: "main" }
       : input.scope;
