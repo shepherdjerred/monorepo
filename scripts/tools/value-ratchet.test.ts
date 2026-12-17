@@ -5,15 +5,17 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   compareToBaseline,
   findIncreases,
+  judgedGroups,
+  mergeJudged,
   parseBaseline,
   parseRatchetFlags,
   refusedIncreases,
-  runRatchet,
   serializeBaseline,
   type Baseline,
   type RatchetSpec,
   type RatchetValues,
 } from "./value-ratchet.ts";
+import { runRatchet } from "./ratchet-run.ts";
 
 const SPEC: RatchetSpec = {
   name: "demo-ratchet",
@@ -186,6 +188,72 @@ describe("flags", () => {
   });
 });
 
+describe("change scope", () => {
+  test("--all parses and needs no --update", () => {
+    expect(parseRatchetFlags(SPEC, ["--all"]).all).toBe(true);
+    expect(parseRatchetFlags(SPEC, []).all).toBe(false);
+  });
+
+  test("a base that predates the baseline judges only the changed groups", () => {
+    const scope = {
+      base: "b",
+      groups: new Set(["a.ts"]),
+      baseBaseline: undefined,
+    };
+    expect(judgedGroups(SPEC, scope, baseline(ALLOWED))).toEqual(
+      new Set(["a.ts"]),
+    );
+  });
+
+  test("groups whose baseline entries the change edits are judged too", () => {
+    const scope = {
+      base: "b",
+      groups: new Set(["a.ts"]),
+      baseBaseline: baseline({ ...ALLOWED, "max-lines": { "c.ts": 401 } }),
+    };
+    expect(
+      judgedGroups(
+        SPEC,
+        scope,
+        baseline({ ...ALLOWED, "max-lines": { "c.ts": 409 } }),
+      ),
+    ).toEqual(new Set(["a.ts", "c.ts"]));
+  });
+
+  test("a change to the targets judges every group", () => {
+    const scope = {
+      base: "b",
+      groups: new Set(["a.ts"]),
+      baseBaseline: {
+        targets: new Map([
+          ["complexity", 20],
+          ["max-lines", 400],
+        ]),
+        values: values(ALLOWED),
+      },
+    };
+    expect(judgedGroups(SPEC, scope, baseline(ALLOWED))).toBeUndefined();
+  });
+
+  test("mergeJudged replaces only the judged groups", () => {
+    const merged = mergeJudged(
+      SPEC,
+      values({ complexity: { "a.ts#one": 20, "b.ts#x": 30 }, "max-lines": {} }),
+      values({
+        complexity: { "a.ts#one": 16, "b.ts#x": 99 },
+        "max-lines": { "a.ts": 401 },
+      }),
+      new Set(["a.ts"]),
+    );
+    expect(merged).toEqual(
+      values({
+        complexity: { "b.ts#x": 30, "a.ts#one": 16 },
+        "max-lines": { "a.ts": 401 },
+      }),
+    );
+  });
+});
+
 describe("baseline file", () => {
   test("serializes in code-unit key order and round-trips a constructor key", () => {
     const current = values({
@@ -229,11 +297,14 @@ describe("runRatchet", () => {
     current: Record<string, Record<string, number>>,
   ): Promise<{ code: number; output: string[] }> {
     const output: string[] = [];
+    // Whole-tree runs: the diff-scoped mode is covered in cap-ratchet.test.ts.
     const code = await runRatchet({
       spec: SPEC,
       baselinePath,
-      argv,
+      argv: [...argv, "--all"],
       measure: () => Promise.resolve(values(current)),
+      changeScope: () =>
+        Promise.reject(new Error("--all must not resolve a change scope")),
       log: (line) => output.push(line),
     });
     return { code, output };

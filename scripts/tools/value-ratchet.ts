@@ -7,6 +7,12 @@
  * are not regressions, but they leave slack that later code could grow into,
  * so they fail until `--update` writes the tighter numbers.
  *
+ * A run judges one change: only the groups (files) it touches, plus any
+ * whose baseline entries it edits, are compared, so another change's drift in
+ * an untouched file can never fail it. `--all` judges every group, for the
+ * whole-tree audit and for regenerating the baseline. Without `--all`,
+ * `--update` rewrites only the judged groups' entries and keeps the rest.
+ *
  * `--update` rewrites the baseline only when nothing got worse. "Worse" is
  * judged per group (normally the file) and rule on the descending list of
  * values with key names ignored, so renaming a function, or moving work
@@ -136,7 +142,10 @@ function requireTarget(spec: RatchetSpec, rule: string): number {
   return target;
 }
 
-function compareTargets(spec: RatchetSpec, baseline: Baseline): string[] {
+export function compareTargets(
+  spec: RatchetSpec,
+  baseline: Baseline,
+): string[] {
   if (spec.targets === undefined) {
     return [];
   }
@@ -282,16 +291,19 @@ export function describeIncrease(increase: Increase): string {
 
 export type RatchetFlags = {
   update: boolean;
+  /** Judge every group instead of only those the change touches. */
+  all: boolean;
   /** Whether `--update` may record an increase for this rule. */
   allowIncrease: (rule: string) => boolean;
 };
 
-/** Parse `--update`, `--allow-increase` and `--allow-increase=<rule>`. */
+/** Parse `--update`, `--all`, `--allow-increase` and `--allow-increase=<rule>`. */
 export function parseRatchetFlags(
   spec: RatchetSpec,
   argv: readonly string[],
 ): RatchetFlags {
   let update = false;
+  let all = false;
   let allowAll = false;
   const allowedRules = new Set<string>();
   for (const argument of argv) {
@@ -299,6 +311,8 @@ export function parseRatchetFlags(
     const rule = ruleMatch?.groups?.["rule"];
     if (argument === "--update") {
       update = true;
+    } else if (argument === "--all") {
+      all = true;
     } else if (argument === "--allow-increase") {
       allowAll = true;
     } else if (rule !== undefined && spec.rules.includes(rule)) {
@@ -312,6 +326,7 @@ export function parseRatchetFlags(
   }
   return {
     update,
+    all,
     allowIncrease: (rule) => allowAll || allowedRules.has(rule),
   };
 }
@@ -328,68 +343,100 @@ export function refusedIncreases(
   );
 }
 
-export type RatchetRun = {
-  spec: RatchetSpec;
-  baselinePath: string;
-  argv: readonly string[];
-  measure: () => Promise<RatchetValues>;
-  log: (line: string) => void;
+/** The change a default (diff-scoped) run judges. */
+export type ChangeScope = {
+  /** The revision the change is measured from, for the log. */
+  base: string;
+  /** Groups whose source the change touches (for a file ratchet, paths). */
+  groups: ReadonlySet<string>;
+  /**
+   * The baseline as committed at `base`, or undefined when `base` predates
+   * the baseline file. Groups whose entries the change edits are judged too,
+   * so a hand-loosened entry cannot slip through for an untouched file.
+   */
+  baseBaseline: Baseline | undefined;
 };
 
-export function summarize(spec: RatchetSpec, current: RatchetValues): string {
-  const counts = spec.rules.map(
-    (rule) => `${rule} ${String(current.get(rule)?.size ?? 0)}`,
+function sameTargets(left: Baseline, right: Baseline): boolean {
+  const leftTargets = left.targets ?? new Map<string, number>();
+  const rightTargets = right.targets ?? new Map<string, number>();
+  return (
+    leftTargets.size === rightTargets.size &&
+    [...leftTargets].every(([rule, value]) => rightTargets.get(rule) === value)
   );
-  const total = spec.rules.reduce(
-    (sum, rule) => sum + (current.get(rule)?.size ?? 0),
-    0,
-  );
-  return `${spec.name}: ${String(total)} entries (${counts.join(", ")})`;
 }
 
-async function applyUpdate(
-  run: RatchetRun,
-  baseline: Baseline,
-  current: RatchetValues,
-  flags: RatchetFlags,
-): Promise<number> {
-  const refused = refusedIncreases(run.spec, baseline, current, flags);
-  if (refused.length > 0) {
-    for (const increase of refused) {
-      run.log(`REFUSED ${describeIncrease(increase)}`);
+/** Groups with an entry that differs between two baselines. */
+export function changedBaselineGroups(
+  spec: RatchetSpec,
+  before: Baseline,
+  after: Baseline,
+): Set<string> {
+  const groups = new Set<string>();
+  for (const rule of sortedUnion(before.values.keys(), after.values.keys())) {
+    const was = before.values.get(rule) ?? new Map<string, number>();
+    const now = after.values.get(rule) ?? new Map<string, number>();
+    for (const key of sortedUnion(was.keys(), now.keys())) {
+      if (was.get(key) !== now.get(key)) {
+        groups.add(spec.groupOf(key));
+      }
     }
-    run.log(
-      `\n${run.spec.name} --update refused to write: the offenders above got worse. Fix them, or for a deliberate, reviewed increase add --allow-increase.`,
-    );
-    return 1;
   }
-  await Bun.write(run.baselinePath, serializeBaseline(run.spec, current));
-  run.log(`${run.baselinePath} updated`);
-  return 0;
+  return groups;
 }
 
-/** Run a ratchet check or update; returns the process exit code. */
-export async function runRatchet(run: RatchetRun): Promise<number> {
-  const flags = parseRatchetFlags(run.spec, run.argv);
-  const current = await run.measure();
-  const baseline = await readBaseline(run.baselinePath);
-  run.log(summarize(run.spec, current));
-  if (flags.update) {
-    return applyUpdate(run, baseline, current, flags);
+/**
+ * The groups a diff-scoped run judges, or undefined for every group: a
+ * change to the targets regenerates the whole baseline, so it is judged
+ * whole.
+ */
+export function judgedGroups(
+  spec: RatchetSpec,
+  scope: ChangeScope,
+  baseline: Baseline,
+): ReadonlySet<string> | undefined {
+  if (scope.baseBaseline === undefined) {
+    return scope.groups;
   }
-  const failures = compareToBaseline(run.spec, baseline, current);
-  if (failures.length === 0) {
-    run.log(`${run.spec.name} passed`);
-    return 0;
+  if (!sameTargets(scope.baseBaseline, baseline)) {
+    return undefined;
   }
-  for (const failure of failures) {
-    run.log(failure);
-  }
-  const worse = findIncreases(run.spec, baseline, current);
-  run.log(
-    worse.length === 0
-      ? `\nNothing got worse. Record the change with \`bun run ${run.spec.name} --update\`.`
-      : `\n${String(worse.length)} offender group(s) got worse. Bring them back under the baseline, or for a deliberate, reviewed increase run \`bun run ${run.spec.name} --update --allow-increase\`.`,
+  return new Set([
+    ...scope.groups,
+    ...changedBaselineGroups(spec, scope.baseBaseline, baseline),
+  ]);
+}
+
+/** Only the entries whose group is judged; every rule section is kept. */
+export function restrictValues(
+  spec: RatchetSpec,
+  values: RatchetValues,
+  groups: ReadonlySet<string>,
+): RatchetValues {
+  return new Map(
+    [...values].map(([rule, ruleValues]) => [
+      rule,
+      new Map([...ruleValues].filter(([key]) => groups.has(spec.groupOf(key)))),
+    ]),
   );
-  return 1;
+}
+
+/** The baseline with the judged groups replaced by their measurement. */
+export function mergeJudged(
+  spec: RatchetSpec,
+  baseline: RatchetValues,
+  current: RatchetValues,
+  groups: ReadonlySet<string>,
+): RatchetValues {
+  const merged: RatchetValues = new Map();
+  for (const rule of spec.rules) {
+    const kept = [...(baseline.get(rule) ?? new Map<string, number>())].filter(
+      ([key]) => !groups.has(spec.groupOf(key)),
+    );
+    const measured = [
+      ...(current.get(rule) ?? new Map<string, number>()),
+    ].filter(([key]) => groups.has(spec.groupOf(key)));
+    merged.set(rule, new Map([...kept, ...measured]));
+  }
+  return merged;
 }

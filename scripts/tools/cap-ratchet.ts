@@ -9,7 +9,12 @@
  * committed `.cap-baseline.json`: new code must meet the targets, an existing
  * offender may not grow, and a fixed offender must be removed from the
  * baseline with `bun run cap-ratchet --update`. See `value-ratchet.ts` for the
- * comparison and update rules.
+ * comparison and update rules and `change-scope.ts` for how the change is
+ * found.
+ *
+ * By default only files the change touches are judged: those that differ
+ * between the working tree and its merge base with `CI_CHANGED_BASE` (set by
+ * Woodpecker) or `origin/main`. `--all` judges the whole tree.
  *
  * Test files keep the preset's own test caps and are not measured here.
  */
@@ -17,9 +22,10 @@
 import path from "node:path";
 import { z } from "zod";
 import { run } from "../lib/run.ts";
+import { resolveChangeScope } from "./change-scope.ts";
+import { runRatchet } from "./ratchet-run.ts";
 import {
   compareKeys,
-  runRatchet,
   type RatchetSpec,
   type RatchetValues,
 } from "./value-ratchet.ts";
@@ -368,6 +374,13 @@ async function main(): Promise<void> {
         oxlint,
         cwd: repoRoot,
         tracked: await trackedFiles(repoRoot),
+      }),
+    changeScope: async () =>
+      resolveChangeScope({
+        name: CAP_SPEC.name,
+        repoRoot,
+        env: Bun.env,
+        baselineFile: CAP_BASELINE_FILE,
       }),
     log: (line) => {
       console.log(line);

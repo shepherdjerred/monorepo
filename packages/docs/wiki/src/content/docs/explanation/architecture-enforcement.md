@@ -191,10 +191,25 @@ another file, or any other deliberate increase, needs
 `--update --allow-increase`, and the increase shows up in the baseline diff for
 review.
 
-Tightening a target is one change: edit `CAP_TARGETS`, regenerate the baseline
-with `--update --allow-increase`, and review the result.
+The check judges only the files a change touches: those that differ between
+the working tree and its merge base with `CI_CHANGED_BASE` (the base Woodpecker
+computes for the pull request) or, locally, `origin/main`, plus any file whose
+baseline entries the change edits. Everything above holds for those files, and
+`--update` rewrites only their entries. Entries for other files are not judged,
+because a check that judged the whole tree would fail one change for another's
+drift: main moves several commits during a single CI run, every unrelated growth
+or fix there would fail every open pull request, and refreshing the baseline
+would never catch up. Every edit to a file passes through a change that touches
+it, so the scoped check holds the same line. A base that cannot be resolved
+fails the check rather than passing as a change that touches nothing.
 
-The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, so
+`bun run cap-ratchet --all` judges the whole tree, for an audit or after a change
+that alters what the probe measures (an oxlint upgrade or a new ignore pattern).
+Tightening a target is one change: edit `CAP_TARGETS`, regenerate the baseline
+with `--update --all --allow-increase`, and review the result.
+
+The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, with
+its driver in `ratchet-run.ts` and the change detection in `change-scope.ts`, so
 that later ratchets with the same `rule -> key -> value` shape share it.
 
 ## Related

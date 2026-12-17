@@ -561,19 +561,12 @@
         "!**/target/**"
       ]
     },
+    // The verdict depends on the merge base (CI_CHANGED_BASE or origin/main),
+    // which no input hash covers, so it is never cached. The probe is one
+    // oxlint pass of well under a second.
     "//#cap-ratchet": {
-      "inputs": [
-        ".cap-baseline.json",
-        "scripts/tools/cap-ratchet.ts",
-        "scripts/tools/value-ratchet.ts",
-        "scripts/lib/run.ts",
-        "packages/**/*.{ts,tsx,mts,cts}",
-        "scripts/**/*.{ts,tsx,mts,cts}",
-        "ci/**/*.{ts,tsx,mts,cts}",
-        "vitest.config.ts",
-        "!**/node_modules/**",
-        "!**/generated/**"
-      ]
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"]
     },
     "//#compliance-check": {
       "inputs": [
