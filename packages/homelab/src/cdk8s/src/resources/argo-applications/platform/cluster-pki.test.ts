@@ -151,4 +151,17 @@ describe("cluster PKI", () => {
       /^-----BEGIN CERTIFICATE-----\n[\s\S]+\n-----END CERTIFICATE-----\n$/u,
     );
   });
+
+  test("Argo CD can hot-load the homelab leaf for both origin hostnames", () => {
+    const leaf = render()("Certificate", "argocd-server-tls");
+    expect(leaf.metadata.namespace).toBe("argocd");
+    expect(leaf.spec).toMatchObject({
+      secretName: "argocd-server-tls",
+      dnsNames: [
+        "argocd-server.argocd.svc",
+        "argocd-server.argocd.svc.cluster.local",
+      ],
+      issuerRef: { name: HOMELAB_CLUSTER_ISSUER_NAME, kind: "ClusterIssuer" },
+    });
+  });
 });

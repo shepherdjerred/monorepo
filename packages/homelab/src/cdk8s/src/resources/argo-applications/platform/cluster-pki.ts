@@ -314,7 +314,8 @@ export function createHomelabIssuedCertificate(
 /**
  * The self-signed bootstrap Issuer, the root generations and their
  * ClusterIssuers, the issuing intermediate, `homelab-ca-issuer` and the trust
- * bundle.
+ * bundle. The Argo CD origin leaf also lives here so its CRD and issuer are
+ * ready before issuance, independently of the Argo CD bootstrap.
  */
 export function createClusterCertificateAuthority(chart: Chart): void {
   new Issuer(chart, "cert-manager-self-signed-issuer", {
@@ -360,4 +361,17 @@ export function createClusterCertificateAuthority(chart: Chart): void {
   });
 
   createCaBundle(chart);
+
+  createHomelabIssuedCertificate(chart, "argocd-server-tls", {
+    name: "argocd-server-tls",
+    namespace: "argocd",
+    secretName: "argocd-server-tls",
+    commonName: "argocd-server.argocd.svc",
+    // The tunnel controller uses the short Service name. The internal
+    // blackbox probe uses the fully qualified Service name.
+    dnsNames: [
+      "argocd-server.argocd.svc",
+      "argocd-server.argocd.svc.cluster.local",
+    ],
+  });
 }
