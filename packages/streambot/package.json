@@ -39,6 +39,7 @@
     "voice:corpus:verify": "bun run scripts/voice-corpus-verify.ts",
     "voice:corpus:evaluate": "bun run scripts/voice-corpus-evaluate.ts",
     "voice:human:evaluate": "bun run scripts/voice-human-holdout-evaluate.ts",
+    "voice:captures:evaluate": "bun run scripts/voice-capture-evaluate.ts",
     "voice:harness:prepare": "bun run scripts/voice-harness-prepare.ts",
     "voice:harness": "bun run scripts/voice-harness.ts",
     "voice:harness:evaluate": "bun run scripts/voice-harness-evaluate.ts",

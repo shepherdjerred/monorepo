@@ -20,6 +20,7 @@ import {
   VOICE_INSTRUCTIONS,
   VOICE_REALTIME_MODEL,
   VOICE_WAKE_PREFIXES,
+  VOICE_WAKE_TRANSCRIPT_TOLERANCE,
 } from "@shepherdjerred/streambot/voice/constants.ts";
 import type { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import type { StreamerLike } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
@@ -171,6 +172,7 @@ export function streambotRealtimeTurnOptions(
     instructions: VOICE_INSTRUCTIONS,
     transactionTimeoutMs: config.transactionTimeoutMs,
     wakePrefixes: VOICE_WAKE_PREFIXES,
+    wakeTranscriptTolerance: VOICE_WAKE_TRANSCRIPT_TOLERANCE,
     tools: ({ mutationGate, signal, attempt }) =>
       createStreambotVoiceTools(commands, mutationGate, signal, attempt),
     ...(routeVerifiedCommand === undefined ? {} : { routeVerifiedCommand }),
@@ -185,11 +187,15 @@ export function buildRealtimeSessionConfig() {
   });
 }
 
-/** Strict final wake gate against streambot's normalized wake-prefix variants. */
+/** Final wake gate against streambot's wake-prefix variants and near-miss tolerance. */
 export function verifyWakeTranscript(
   transcript: string,
 ): VerifiedWakeTranscript | null {
-  return verifyVoiceAssistantWakeTranscript(transcript, VOICE_WAKE_PREFIXES);
+  return verifyVoiceAssistantWakeTranscript(
+    transcript,
+    VOICE_WAKE_PREFIXES,
+    VOICE_WAKE_TRANSCRIPT_TOLERANCE,
+  );
 }
 
 /**

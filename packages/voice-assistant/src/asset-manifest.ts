@@ -26,20 +26,44 @@ export type VoiceAssetManifest = {
   };
 };
 
-/** Phrase-agnostic wake-verifier packaging manifest (`wake-verifier.json`). */
-export const WakeVerifierManifestSchema = z.strictObject({
-  version: z.literal(1),
-  threshold: z.number().min(0).max(1),
-  assets: z.strictObject({
-    melspectrogram: z.string().regex(/^[a-f0-9]{64}$/u),
-    embedding: z.string().regex(/^[a-f0-9]{64}$/u),
-    classifier: z.string().regex(/^[a-f0-9]{64}$/u),
-    smokePositive: z.string().regex(/^[a-f0-9]{64}$/u),
-  }),
-  training: z.strictObject({
-    positiveUtterances: z.number().int().min(20_000),
-    adversarialUtterances: z.number().int().min(40_000),
-    generalNegativeHours: z.number().min(25),
-    humanHoldoutIncluded: z.literal(false),
-  }),
+const WakeVerifierAssetsSchema = z.strictObject({
+  melspectrogram: z.string().regex(/^[a-f0-9]{64}$/u),
+  embedding: z.string().regex(/^[a-f0-9]{64}$/u),
+  classifier: z.string().regex(/^[a-f0-9]{64}$/u),
+  smokePositive: z.string().regex(/^[a-f0-9]{64}$/u),
 });
+
+const WakeVerifierTrainingSchema = z.strictObject({
+  positiveUtterances: z.number().int().min(20_000),
+  adversarialUtterances: z.number().int().min(40_000),
+  generalNegativeHours: z.number().min(25),
+  humanHoldoutIncluded: z.literal(false),
+});
+
+/**
+ * Phrase-agnostic wake-verifier packaging manifest (`wake-verifier.json`). Version 2 records a
+ * fine-tune on private real captures: aggregate provenance only, since the clips themselves are
+ * never committed or baked into an image.
+ */
+export const WakeVerifierManifestSchema = z.discriminatedUnion("version", [
+  z.strictObject({
+    version: z.literal(1),
+    threshold: z.number().min(0).max(1),
+    assets: WakeVerifierAssetsSchema,
+    training: WakeVerifierTrainingSchema,
+  }),
+  z.strictObject({
+    version: z.literal(2),
+    threshold: z.number().min(0).max(1),
+    assets: WakeVerifierAssetsSchema,
+    training: WakeVerifierTrainingSchema,
+    fineTune: z.strictObject({
+      realPositiveClips: z.number().int().min(1),
+      realNegativeClips: z.number().int().min(1),
+      speakers: z.number().int().min(1),
+      /** Held-out evaluation split real speakers into this many disjoint groups. */
+      speakerGroups: z.number().int().min(2),
+      capturesCommitted: z.literal(false),
+    }),
+  }),
+]);

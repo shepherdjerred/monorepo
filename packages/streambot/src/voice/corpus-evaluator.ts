@@ -25,7 +25,7 @@ import { VOICE_WAKE_WINDOW_MS } from "@shepherdjerred/voice-assistant/constants.
 /** The lifecycle ports the offline evaluator injects; phrase-specific via the profile. */
 export type VoiceLifecycleDeps = Pick<
   VoiceAudioLifecycleOptions,
-  "fragmentTailMs" | "metrics" | "observability"
+  "fragmentTailMs" | "metrics" | "observability" | "verificationWindowOffsetsMs"
 >;
 
 type ClipEvaluation = {
@@ -40,6 +40,10 @@ export type DiscordOpusPipelineEvaluation = {
   readonly candidate: boolean;
   readonly activated: boolean;
   readonly endpointMs: number | null;
+  /** Keyword fragment of the first candidate, or null when sherpa raised none. */
+  readonly fragment: string | null;
+  /** Decisive local phrase-verifier score of the first verified candidate. */
+  readonly verifierScore: number | null;
 };
 
 export type ConfusionMatrix = {
@@ -136,7 +140,11 @@ export async function evaluateDiscordOpusPackets(
   lifecycleDeps: VoiceLifecycleDeps = streambotVoiceLifecycleDeps(),
 ): Promise<DiscordOpusPipelineEvaluation> {
   let activated = false;
-  const candidate = { detected: false };
+  const candidate: {
+    detected: boolean;
+    fragment: string | null;
+    verifierScore: number | null;
+  } = { detected: false, fragment: null, verifierScore: null };
   const failure: { error: unknown } = { error: null };
   let packetTimeMs = 0;
   let endpointMs: number | null = null;
@@ -151,8 +159,12 @@ export async function evaluateDiscordOpusPackets(
     preRollMs: VOICE_WAKE_WINDOW_MS,
     maxUtteranceMs: 15_000,
     createSilenceTicker: inertSilenceTicker,
-    onCandidate: () => {
+    onCandidate: (evidence) => {
+      if (!candidate.detected) candidate.fragment = evidence.phrase;
       candidate.detected = true;
+    },
+    onLocalVerification: (evidence) => {
+      candidate.verifierScore ??= evidence.score;
     },
     onLocalVerificationScheduled: verification.onScheduled,
     onLocalVerificationError: (error) => {
@@ -184,7 +196,13 @@ export async function evaluateDiscordOpusPackets(
       ? failure.error
       : new Error("Local wake verification failed", { cause: failure.error });
   }
-  return { candidate: candidate.detected, activated, endpointMs };
+  return {
+    candidate: candidate.detected,
+    activated,
+    endpointMs,
+    fragment: candidate.fragment,
+    verifierScore: candidate.verifierScore,
+  };
 }
 
 async function evaluateClip(

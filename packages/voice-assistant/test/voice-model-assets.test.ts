@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import {
   validateVoiceAssets,
+  WakeVerifierManifestSchema,
   type VoiceAssetManifest,
 } from "@shepherdjerred/voice-assistant";
 
@@ -123,5 +124,47 @@ describe("voice verifier assets", () => {
     await expect(
       validateVoiceAssets(testManifest(undersized)),
     ).rejects.toThrow();
+  });
+
+  test("a real-capture fine-tune declares aggregate provenance and no committed captures", () => {
+    const base = {
+      threshold: 0.6,
+      assets: {
+        melspectrogram: "a".repeat(64),
+        embedding: "b".repeat(64),
+        classifier: "c".repeat(64),
+        smokePositive: "d".repeat(64),
+      },
+      training: {
+        positiveUtterances: 20_000,
+        adversarialUtterances: 40_000,
+        generalNegativeHours: 25,
+        humanHoldoutIncluded: false,
+      },
+    };
+    const fineTune = {
+      realPositiveClips: 45,
+      realNegativeClips: 9900,
+      speakers: 30,
+      speakerGroups: 2,
+      capturesCommitted: false,
+    };
+    expect(
+      WakeVerifierManifestSchema.parse({ ...base, version: 2, fineTune })
+        .version,
+    ).toBe(2);
+    expect(() =>
+      WakeVerifierManifestSchema.parse({ ...base, version: 2 }),
+    ).toThrow();
+    expect(() =>
+      WakeVerifierManifestSchema.parse({
+        ...base,
+        version: 2,
+        fineTune: { ...fineTune, capturesCommitted: true },
+      }),
+    ).toThrow();
+    expect(() =>
+      WakeVerifierManifestSchema.parse({ ...base, version: 1, fineTune }),
+    ).toThrow();
   });
 });

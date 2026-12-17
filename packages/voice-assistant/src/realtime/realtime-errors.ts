@@ -40,6 +40,41 @@ export function realtimeErrorToError(raw: unknown): Error {
   return new Error(safeStringify(raw) ?? "Unknown Realtime error");
 }
 
+const OpenAIErrorShapeSchema = z.object({
+  type: z.unknown().optional(),
+  code: z.unknown().optional(),
+});
+
+/** A provider identifier such as `server_error`; anything else is reported, never echoed. */
+function errorIdentifier(value: unknown): string {
+  if (value === undefined || value === null) return "missing";
+  return typeof value === "string" && /^[\w.-]{1,64}$/u.test(value)
+    ? value
+    : "unrecognized";
+}
+
+/**
+ * A Realtime `input_audio_transcription.failed` event, carrying only the OpenAI error's `type` and
+ * `code` identifiers. The provider's free-text message is never kept, so the error is safe to log,
+ * report, and record in a capture manifest without exposing speech content.
+ */
+export class OpenAIInputTranscriptionError extends Error {
+  readonly errorType: string;
+  readonly errorCode: string;
+
+  constructor(providerError: unknown) {
+    const parsed = OpenAIErrorShapeSchema.safeParse(providerError);
+    const errorType = errorIdentifier(parsed.data?.type);
+    const errorCode = errorIdentifier(parsed.data?.code);
+    super(
+      `OpenAI input transcription failed (type=${errorType}, code=${errorCode})`,
+    );
+    this.name = "OpenAIInputTranscriptionError";
+    this.errorType = errorType;
+    this.errorCode = errorCode;
+  }
+}
+
 /** JSON.stringify that never throws (bigint) and reports absence honestly. */
 function safeStringify(value: unknown): string | undefined {
   try {

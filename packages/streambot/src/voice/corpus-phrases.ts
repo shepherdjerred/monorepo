@@ -117,12 +117,15 @@ async function loadScoutFragmentTailMs(): Promise<
 }
 
 const STREAMBOT_KEYWORD_FRAGMENTS: readonly WakeKeywordFragment[] = [
-  { label: "HEY_STREAMBOT", text: "HEY STREAMBOT", boost: 2, threshold: 0.05 },
+  // The full phrase is boosted past the bare fragments: at the shared 2.0/0.05 it fired on only
+  // 24 of 45 labeled real wake clips. 4.0/0.02 lifted synthetic stress-positive candidates from
+  // 71 to 76 of 80 and lowered real noise candidates, with the phrase verifier still gating.
+  { label: "HEY_STREAMBOT", text: "HEY STREAMBOT", boost: 4, threshold: 0.02 },
   {
     label: "HEY_STREAM_BOT",
     text: "HEY STREAM BOT",
-    boost: 2,
-    threshold: 0.05,
+    boost: 4,
+    threshold: 0.02,
   },
   { label: "HEY", text: "HEY", boost: 2, threshold: 0.05 },
   { label: "STREAM", text: "STREAM", boost: 2, threshold: 0.05 },

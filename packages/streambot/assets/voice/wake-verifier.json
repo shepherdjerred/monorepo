@@ -1,10 +1,10 @@
 {
-  "version": 1,
-  "threshold": 0.6,
+  "version": 2,
+  "threshold": 0.5,
   "assets": {
     "melspectrogram": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
     "embedding": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
-    "classifier": "404f69d7aee7afe337462afe12a2959ef30f5e34b1efbca9c5f1900042286e98",
+    "classifier": "48d5821090f57f48b2109ed38b1d0af24c9fd51c3143000c89571b7572d8594a",
     "smokePositive": "fe442de18132b7b9eef760f5a9b162311d175ea90a646a794153ec67808f5d1e"
   },
   "training": {
@@ -12,5 +12,12 @@
     "adversarialUtterances": 120000,
     "generalNegativeHours": 2000,
     "humanHoldoutIncluded": false
+  },
+  "fineTune": {
+    "realPositiveClips": 45,
+    "realNegativeClips": 9915,
+    "speakers": 30,
+    "speakerGroups": 2,
+    "capturesCommitted": false
   }
 }

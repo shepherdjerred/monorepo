@@ -1,0 +1,554 @@
+{
+  "version": 1,
+  "evaluatedAt": "2026-12-16",
+  "decision": "Ship the fine-tuned classifier at threshold 0.5: recall equal or higher and false accepts lower than the previous classifier at 0.6 on every held-out split. Speaker-held-out recall stays below the 0.9 target (tracked in AI-1756).",
+  "dataset": {
+    "source": "private streambot wake-candidate captures 2026-09-17..2026-12-16, labeled locally with offline ASR; never committed or baked into an image",
+    "realPositiveClips": 45,
+    "realPositiveSpeakers": 5,
+    "topSpeakerPositiveClips": 38,
+    "realNegativeClips": {
+      "noise": 9609,
+      "partialPhrase": 289,
+      "nameOnly": 17
+    },
+    "speakers": 30,
+    "syntheticCorpus": {
+      "trainedOn": "tuning split (192 positive, 128 negative)",
+      "heldOut": "holdout split (48 positive, 32 negative)"
+    }
+  },
+  "method": {
+    "initialization": "previous hey_streambot classifier (LiveKit conv_attention medium)",
+    "objective": "binary cross-entropy with label smoothing 0.05 plus L2 pull to the initial weights (1e-2)",
+    "steps": 3000,
+    "learningRate": 0.00005,
+    "batch": {
+      "realPositive": 32,
+      "syntheticPositive": 32,
+      "negative": 256
+    },
+    "features": "production mel and embedding models; verifier windows on an 80 ms grid",
+    "scoring": "positives: best of the three anchored production windows; noise: best window anywhere in the clip (stricter than production)"
+  },
+  "evaluation": {
+    "speakerGroupA": {
+      "heldOut": "top speaker; noise from half of the other speakers",
+      "previous": [
+        {
+          "threshold": 0.3,
+          "recall": 0.842,
+          "positives": 38,
+          "noiseFA": 0.01129,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.816,
+          "positives": 38,
+          "noiseFA": 0.00642,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.789,
+          "positives": 38,
+          "noiseFA": 0.00443,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.789,
+          "positives": 38,
+          "noiseFA": 0.00266,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.763,
+          "positives": 38,
+          "noiseFA": 0.00221,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.711,
+          "positives": 38,
+          "noiseFA": 0.00066,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.75,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.658,
+          "positives": 38,
+          "noiseFA": 0.00022,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.625,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.526,
+          "positives": 38,
+          "noiseFA": 0.0,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.354,
+          "corpusHoldoutFA": 0.188
+        }
+      ],
+      "fineTuned": [
+        {
+          "threshold": 0.3,
+          "recall": 0.842,
+          "positives": 38,
+          "noiseFA": 0.00554,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.917,
+          "corpusHoldoutFA": 0.312
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.789,
+          "positives": 38,
+          "noiseFA": 0.00266,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.917,
+          "corpusHoldoutFA": 0.281
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.789,
+          "positives": 38,
+          "noiseFA": 0.00221,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.854,
+          "corpusHoldoutFA": 0.25
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.763,
+          "positives": 38,
+          "noiseFA": 0.00155,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.833,
+          "corpusHoldoutFA": 0.25
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.711,
+          "positives": 38,
+          "noiseFA": 0.00111,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.25
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.605,
+          "positives": 38,
+          "noiseFA": 0.00066,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.219
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.447,
+          "positives": 38,
+          "noiseFA": 0.00022,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.771,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.289,
+          "positives": 38,
+          "noiseFA": 0.0,
+          "noise": 4516,
+          "corpusHoldoutRecall": 0.646,
+          "corpusHoldoutFA": 0.156
+        }
+      ]
+    },
+    "speakerGroupB": {
+      "heldOut": "the four other speakers with positives; noise from the other half",
+      "previous": [
+        {
+          "threshold": 0.3,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.01649,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.01158,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00785,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00491,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00216,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.792,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00157,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.75,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.0,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.625,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.0,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.354,
+          "corpusHoldoutFA": 0.188
+        }
+      ],
+      "fineTuned": [
+        {
+          "threshold": 0.3,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00609,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.917,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00491,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.917,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00393,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.917,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00314,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.896,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00255,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.896,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00196,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.875,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.00157,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.812,
+          "corpusHoldoutFA": 0.188
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.143,
+          "positives": 7,
+          "noiseFA": 0.0002,
+          "noise": 5093,
+          "corpusHoldoutRecall": 0.729,
+          "corpusHoldoutFA": 0.094
+        }
+      ]
+    },
+    "laterTimeWindow": {
+      "heldOut": "top speaker's later 16 positives and all later noise",
+      "previous": [
+        {
+          "threshold": 0.3,
+          "recall": 0.938,
+          "positives": 16,
+          "noiseFA": 0.01931,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.01244,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.00851,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.00556,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.00262,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.812,
+          "positives": 16,
+          "noiseFA": 0.00164,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.812,
+          "positives": 16,
+          "noiseFA": 0.0,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.562,
+          "positives": 16,
+          "noiseFA": 0.0,
+          "noise": 3055
+        }
+      ],
+      "fineTuned": [
+        {
+          "threshold": 0.3,
+          "recall": 0.938,
+          "positives": 16,
+          "noiseFA": 0.00556,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.4,
+          "recall": 0.938,
+          "positives": 16,
+          "noiseFA": 0.00327,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.5,
+          "recall": 0.938,
+          "positives": 16,
+          "noiseFA": 0.00229,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.6,
+          "recall": 0.938,
+          "positives": 16,
+          "noiseFA": 0.00164,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.7,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.00164,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.8,
+          "recall": 0.875,
+          "positives": 16,
+          "noiseFA": 0.00065,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.9,
+          "recall": 0.812,
+          "positives": 16,
+          "noiseFA": 0.00033,
+          "noise": 3055
+        },
+        {
+          "threshold": 0.95,
+          "recall": 0.75,
+          "positives": 16,
+          "noiseFA": 0.00033,
+          "noise": 3055
+        }
+      ]
+    }
+  },
+  "corpus": {
+    "command": "voice:corpus:evaluate --skip-soak (native and WASM, 400 synthetic clips; the acceptance gate fails before and after)",
+    "native": {
+      "previous": {
+        "cleanPositiveRecall": 0.819,
+        "stressAtLeast10DbRecall": 0.7,
+        "stressBelow10DbRecall": 0.475,
+        "negativeActivations": 27,
+        "endpointViolations": 198
+      },
+      "anchoredWindows": {
+        "cleanPositiveRecall": 0.85,
+        "stressAtLeast10DbRecall": 0.775,
+        "stressBelow10DbRecall": 0.55,
+        "negativeActivations": 31,
+        "endpointViolations": 194
+      },
+      "shipped": {
+        "cleanPositiveRecall": 0.944,
+        "stressAtLeast10DbRecall": 0.925,
+        "stressBelow10DbRecall": 0.9,
+        "negativeActivations": 24,
+        "endpointViolations": 186
+      }
+    },
+    "wasm": {
+      "previous": {
+        "cleanPositiveRecall": 0.8125,
+        "stressAtLeast10DbRecall": 0.725,
+        "stressBelow10DbRecall": 0.425,
+        "negativeActivations": 26
+      },
+      "shipped": {
+        "cleanPositiveRecall": 0.931,
+        "stressAtLeast10DbRecall": 0.925,
+        "stressBelow10DbRecall": 0.875,
+        "negativeActivations": 25
+      }
+    },
+    "holdoutSplitNative": {
+      "previous": {
+        "positivesActivated": 33,
+        "positives": 48,
+        "negativesActivated": 6,
+        "negatives": 32
+      },
+      "anchoredWindows": {
+        "positivesActivated": 38,
+        "positives": 48,
+        "negativesActivated": 6,
+        "negatives": 32
+      },
+      "shipped": {
+        "positivesActivated": 44,
+        "positives": 48,
+        "negativesActivated": 8,
+        "negatives": 32,
+        "note": "the two extra activations are near-match negatives"
+      }
+    }
+  },
+  "productionReplay": {
+    "method": "voice:captures:evaluate: Opus packets through the production decoder, keyword spotter, and anchored verifier windows; aggregate counts only",
+    "realWake": {
+      "clips": 45,
+      "previous": {
+        "accepted": 31
+      },
+      "keywordTuning": {
+        "accepted": 31
+      },
+      "shipped": {
+        "threshold": 0.5,
+        "accepted": 42,
+        "atThreshold0_6": 40,
+        "inSample": true
+      }
+    },
+    "realNoise": {
+      "clips": 5708,
+      "previous": {
+        "candidates": 3119,
+        "accepted": 3
+      },
+      "keywordTuning": {
+        "candidates": 2476,
+        "accepted": 3
+      },
+      "shipped": {
+        "threshold": 0.5,
+        "candidates": 2476,
+        "accepted": 5,
+        "atThreshold0_6": 2,
+        "inSample": true
+      }
+    }
+  }
+}

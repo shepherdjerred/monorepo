@@ -36,3 +36,62 @@ artifact is present. It checksum-pins the mel, embedding, classifier, and a gene
 smoke WAV. Voice-enabled startup then requires both native and WASM runtimes to accept that smoke
 fixture. Packaging is not acceptance: the canonical corpus, untouched human holdout, Linux image,
 and live Discord gates must still pass.
+
+## Real-capture evaluation
+
+The synthetic corpus cannot show how the cascade behaves on Discord Opus audio from real
+speakers. Every wake candidate is already captured privately (see the voice diagnosis how-to), so
+tuning uses those captures as a labeled holdout:
+
+1. Download the capture prefix for the window under study into a directory under `.context/`
+   (`AWS_PROFILE=seaweedfs aws s3 sync s3://streambot-voice-captures/voice-captures/<YYYY/MM> ...`).
+2. Label each capture's `speaker.wav` locally — for example with an offline Whisper model — as
+   `wake` (the clip contains "hey streambot") or `no-wake` (no wake phrase or fragment of it), and
+   leave ambiguous clips out. Write the labels as
+   `{ "version": 1, "clips": [{ "capture": "YYYY/MM/DD/<id>", "expected": "wake" }] }`.
+3. Replay them through the production decode, keyword, and verifier path:
+
+```bash
+cd packages/streambot
+bun run voice:captures:evaluate --input-dir ../../.context/voice-captures \
+  --labels <labels.json> --assets-dir <prepared-assets> --report <report.json>
+```
+
+`--window-offsets-ms=-80,0,80` sweeps verifier window placement without a code change. The report
+holds only aggregate counts and score histograms. Transcripts, labels, and audio stay in
+`.context` and are deleted after the decision; never commit them or copy them into the image.
+
+## Keyword-spotter tuning
+
+The sherpa keyword file is stage 1: it only nominates candidates, and the phrase verifier gates
+every one of them. Tune only the full-phrase entries (`HEY_STREAMBOT`, `HEY_STREAM_BOT`) in
+`STREAMBOT_KEYWORD_FRAGMENTS` and regenerate the file with `voice:keywords:generate`. The bare
+`HEY`, `STREAM`, `STREAMBOT`, and `BOT` fragments are already permissive; loosening them only
+adds verifier load. Measure a change on the synthetic corpus (`sherpaCandidateConfusion`) and on
+labeled real captures, then re-run the real-noise replay above, because every new candidate is
+another chance for a verifier false accept.
+
+## Real-capture fine-tune
+
+`wake-verifier.json` version 2 marks a classifier fine-tuned on private real captures after the
+LiveKit run above. Its `fineTune` block holds aggregate provenance only; the captures, labels,
+and features never enter the repository or the image.
+
+The fine-tune starts from the packaged classifier weights and trains briefly with an L2 pull back
+toward them, on:
+
+- positives: verifier windows around the labeled phrase end in real wake clips, plus the
+  synthetic corpus `tuning` split (never its `holdout` split);
+- negatives: every window of labeled real non-wake clips (ordinary speech, partial phrases, and
+  the bare name) and of the corpus `tuning` negatives.
+
+Evaluate it on speakers it never saw (group speakers so none appears in both training and
+evaluation) and on a later time window, choose the threshold on those evaluation splits, and
+compare against the current classifier at its current threshold. Ship it only if it is no worse
+on recall and false accepts. Then run the corpus evaluation, the real-noise replay, and the image
+recognition smoke. The dated report in `reports/` records the result.
+
+`voice:verifier:package` packages LiveKit runs only and writes version 1. For a fine-tune, replace
+the classifier, then update `threshold`, `assets.classifier`, and the `fineTune` counts in
+`wake-verifier.json` from the report. The model loader and the image smoke check the checksums
+and schema.

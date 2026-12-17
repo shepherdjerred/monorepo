@@ -13,6 +13,9 @@ node_modules
 **/target
 **/*.log
 .claude
+# Operator scratch: private voice captures and holdouts live under .context and
+# must never reach an image build context.
+**/.context
 sandbox
 packages/docs/*
 !packages/docs/wiki
