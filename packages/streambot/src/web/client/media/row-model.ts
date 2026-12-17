@@ -4,6 +4,7 @@ import {
   type RowAction,
 } from "@shepherdjerred/streambot/web/shared/search-contracts.ts";
 import type { SportsArtworkSchema } from "@shepherdjerred/streambot/sports/artwork.ts";
+import type { ArtworkBadgeSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import type { z } from "zod";
 import type { MediaSelection } from "@shepherdjerred/streambot/web/client/commands.ts";
 import { formatTime } from "@shepherdjerred/streambot/web/client/room/position.ts";
@@ -19,6 +20,8 @@ export type MediaItem = {
   readonly subtitle?: string;
   readonly durationSeconds?: number;
   readonly artworkUrl?: string;
+  /** A corner label on the artwork, e.g. the voice an AI cover imitates. */
+  readonly badge?: z.infer<typeof ArtworkBadgeSchema>;
   readonly sportsArtwork?: z.infer<typeof SportsArtworkSchema>;
   readonly status?: "live" | "scheduled" | "unknown";
   readonly startsAt?: string;

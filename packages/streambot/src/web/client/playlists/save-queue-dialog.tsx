@@ -51,6 +51,9 @@ export function SaveQueueDialog(props: { slot: number; onClose: () => void }) {
               PlaylistPageSchema,
               () => {
                 const playback = playbackFor(remote, props.slot);
+                const transport = remote.room?.players.find(
+                  (player) => player.slot === props.slot,
+                )?.transport;
                 return playback === null
                   ? { ok: false, failure: NO_VOICE }
                   : {
@@ -59,6 +62,15 @@ export function SaveQueueDialog(props: { slot: number; onClose: () => void }) {
                         action: "save",
                         name: name.trim(),
                         playback: playback.playback,
+                        // A Listening player saves a Music playlist, a Watching one a Video one.
+                        ...(transport === undefined
+                          ? {}
+                          : {
+                              kind:
+                                transport === "listen"
+                                  ? ("music" as const)
+                                  : ("video" as const),
+                            }),
                       }),
                     };
               },

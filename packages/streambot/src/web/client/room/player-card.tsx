@@ -64,6 +64,23 @@ function StationBadge(props: { player: WebRoomPlayer }) {
   );
 }
 
+/** The picture beside what is playing: its art, a sports thumbnail, and any AI-cover badge. */
+function nowArtwork(
+  current: NonNullable<WebRoomPlayer["current"]>,
+  listen: boolean,
+) {
+  return {
+    kind: listen ? ("song" as const) : ("video" as const),
+    ...(current.artworkUrl === undefined
+      ? {}
+      : { artworkUrl: current.artworkUrl }),
+    ...(current.sportsArtwork === undefined
+      ? {}
+      : { sportsArtwork: current.sportsArtwork }),
+    ...(current.badge === undefined ? {} : { badge: current.badge }),
+  };
+}
+
 /**
  * One playback destination in the viewer's voice channel: what plays, its own controls, and its
  * own queue. The heading names the destination the way the play buttons do.
@@ -103,18 +120,7 @@ export function PlayerCard(props: {
         </p>
       ) : (
         <div className="now">
-          <Artwork
-            item={{
-              kind: listen ? "song" : "video",
-              ...(current.artworkUrl === undefined
-                ? {}
-                : { artworkUrl: current.artworkUrl }),
-              ...(current.sportsArtwork === undefined
-                ? {}
-                : { sportsArtwork: current.sportsArtwork }),
-            }}
-            shape="thumb"
-          />
+          <Artwork item={nowArtwork(current, listen)} shape="thumb" />
           <div className="now-text">
             <span className="now-title" title={current.title}>
               {current.title}

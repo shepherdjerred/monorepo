@@ -15,6 +15,7 @@
     "#architecture": "./architecture.config.ts",
     "#scripts/*": "./scripts/*",
     "#web-fixture": "./test/web/web-fixture.ts",
+    "#web-fixture-music": "./test/web/web-fixture-music.ts",
     "#numbered-fixture": "./test/session/numbered-fixture.ts",
     "#fake-cli": "./test/fixtures/fake-cli.ts"
   },

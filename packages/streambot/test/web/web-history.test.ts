@@ -90,3 +90,37 @@ test("history obeys server authorization and its existing feature gate", async (
   expect(disabled.status).toBe(403);
   expect(denied.status).toBe(403);
 });
+
+test("an AI cover in history carries its badge and a lazy album-art link", async () => {
+  history = new MediaHistoryStore(":memory:");
+  fixture = webFixture("http://127.0.0.1:8080", "/nonexistent", false, {
+    history,
+  });
+  const scope = { guildId: GUILD, channelId: CHANNEL, userId: USER };
+  const title =
+    "Mariah Carey - All I Want for Christmas Is You (Plankton Cover";
+  const media = {
+    title,
+    provider: "youtube" as const,
+    source: {
+      kind: "url" as const,
+      url: "https://www.youtube.com/watch?v=yXQViqx6GMY",
+    },
+    thumbnailUrl: "https://i.ytimg.com/vi/yXQViqx6GMY/hqdefault.jpg",
+  };
+  const requestId = history.recordQueueRequest({
+    scope,
+    media,
+    rawQuery: title,
+    intent: inferMediaIntent({ query: title }),
+  });
+  history.recordPlaybackStart({ scope, media, requestId });
+  const response = await fixture.handler(
+    new Request("http://127.0.0.1:8080/api/history?guildId=" + GUILD, {
+      headers: { cookie: fixture.cookie },
+    }),
+  );
+  const page = HistoryPageSchema.parse(await response.json());
+  expect(page.items[0]?.badge).toEqual({ kind: "ai-cover", label: "Plankton" });
+  expect(page.items[0]?.artworkUrl).toMatch(/^\/api\/artwork\/song\?/u);
+});

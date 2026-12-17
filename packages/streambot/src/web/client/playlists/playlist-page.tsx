@@ -4,12 +4,12 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { requestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { SkeletonRows } from "@shepherdjerred/streambot/web/client/media/media-row.tsx";
-import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
 import { AddLocal } from "./add-local.tsx";
 import { AddPlaying } from "./add-playing.tsx";
 import { PlaylistEntryRow } from "./playlist-entry.tsx";
 import { PlaylistHeader } from "./playlist-header.tsx";
+import { CoverDialog } from "./playlist-dialogs.tsx";
 import {
   navigationNotice,
   PAGE_SIZE,
@@ -92,6 +92,7 @@ function Items(props: {
   page: Page;
   playlist: PlaylistHandle;
   offset: number;
+  editing: boolean;
   onRemoved: () => void;
 }) {
   const { page } = props;
@@ -99,7 +100,9 @@ function Items(props: {
     return (
       <p className="empty-note">
         {page.owned
-          ? "This playlist is empty. Add local music, add what is playing, or import a link."
+          ? page.kind === "music"
+            ? "This playlist is empty. Choose Edit to add what is playing or local music, or import a link."
+            : "This playlist is empty. Choose Edit to add what is playing, or import a link."
           : "This playlist is empty."}
       </p>
     );
@@ -109,14 +112,57 @@ function Items(props: {
         <PlaylistEntryRow
           key={entry.id}
           entry={entry}
+          kind={page.kind}
           index={props.offset + index}
           count={page.count}
-          owned={page.owned}
+          editing={props.editing}
           playlist={props.playlist}
           onRemoved={props.onRemoved}
         />
       ))}
     </ul>
+  );
+}
+
+/** What Edit adds above the items: what is playing, local music, and the cover. */
+function EditTools(props: { page: Page; playlist: PlaylistHandle }) {
+  const { page } = props;
+  const remote = useRemote();
+  const [choosingCover, setChoosingCover] = useState(false);
+  const transport = page.kind === "music" ? "listen" : "watch";
+  // What plays in the viewer's room can only be added from inside the server being browsed, and
+  // only from the destination this playlist plays on.
+  const playing =
+    remote.target?.guildId === remote.guildId
+      ? (remote.room?.players.filter(
+          (player) => player.current !== null && player.transport === transport,
+        ) ?? [])
+      : [];
+  return (
+    <div className="edit-tools" role="group" aria-label="Edit playlist">
+      <div className="edit-tools-row btn-row">
+        <AddPlaying players={playing} playlist={props.playlist} />
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => {
+            setChoosingCover(true);
+          }}
+        >
+          Choose cover…
+        </button>
+      </div>
+      {page.kind === "music" && <AddLocal playlist={props.playlist} />}
+      {choosingCover && (
+        <CoverDialog
+          page={page}
+          playlist={props.playlist}
+          onClose={() => {
+            setChoosingCover(false);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -131,22 +177,20 @@ function Loaded(props: {
   const listen = remote.room?.capabilities.listen === true;
   const heading = useRef<HTMLHeadingElement>(null);
   const [imported, setImported] = useState("");
-  const whole = playlistListItem(page, listen, remote.guildId);
+  const [editingWanted, setEditing] = useState(false);
+  const editing = editingWanted && page.owned;
+  const whole = playlistListItem(page, listen);
   const notice = imported === "" ? props.notice : imported;
-  // What plays in the viewer's room can only be added from inside the server being browsed.
-  const playing =
-    page.owned && remote.target?.guildId === remote.guildId
-      ? (remote.room?.players.filter((player) => player.current !== null) ?? [])
-      : [];
   return (
     <>
       <PlaylistHeader
         page={page}
         playlist={props.playlist}
         whole={whole}
-        artworkUrl={musicArtworkUrl(page.cover, remote.guildId)}
         heading={heading}
         onImported={setImported}
+        editing={editing}
+        onEditingChange={setEditing}
       />
       {notice !== "" && (
         <p className="status" role="status">
@@ -156,15 +200,15 @@ function Loaded(props: {
       <section className="section" aria-labelledby="playlist-items">
         <div className="section-head">
           <h2 id="playlist-items" className="section-heading">
-            Items
+            {page.kind === "music" ? "Songs" : "Videos"}
           </h2>
-          <AddPlaying players={playing} playlist={props.playlist} />
         </div>
-        {page.owned && <AddLocal playlist={props.playlist} />}
+        {editing && <EditTools page={page} playlist={props.playlist} />}
         <Items
           page={page}
           playlist={props.playlist}
           offset={props.offset}
+          editing={editing}
           onRemoved={() => {
             heading.current?.focus();
           }}

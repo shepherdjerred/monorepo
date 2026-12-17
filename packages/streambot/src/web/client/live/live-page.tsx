@@ -123,8 +123,9 @@ export function LivePage() {
           label="Find a game"
           placeholder="A team, league, or matchup"
           value={filters.query}
-          onApply={(value) => {
-            update({ q: value });
+          auto
+          onApply={(value, options) => {
+            update({ q: value }, options);
           }}
         />
         <SelectFilter

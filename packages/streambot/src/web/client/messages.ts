@@ -107,6 +107,8 @@ export const API_WORDING: Readonly<
   file_missing: SERVER,
   playlist_empty: SERVER,
   playlist_import_link: SERVER,
+  playlist_kind: SERVER,
+  playlist_kind_required: SERVER,
   playlist_missing: SERVER,
   playlist_name: SERVER,
   playlist_owner: SERVER,

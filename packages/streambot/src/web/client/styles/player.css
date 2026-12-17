@@ -187,14 +187,25 @@
 
 .queue-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
+/* The heading keeps one line; in a narrow rail the actions move beneath it together. */
 .queue-heading {
-  flex: 1;
+  flex: 1 0 auto;
   font-size: var(--text-sm);
   font-weight: 650;
+  white-space: nowrap;
+}
+
+.queue-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }
 
 .queue-empty {
@@ -205,31 +216,73 @@
 /* About three entries show; a longer queue scrolls inside its own card. */
 .queue-items {
   display: grid;
-  max-block-size: 7.6rem;
+  max-block-size: 8.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* An open row menu would be clipped by the scrolling list, so the list shows in full meanwhile. */
+.queue-items:has(.menu) {
+  max-block-size: none;
+  overflow: visible;
+}
+
 .queue-item {
   display: grid;
-  grid-template-columns: 1.5em minmax(0, 1fr) auto;
+  grid-template-columns: auto 32px minmax(0, 1fr) auto;
   grid-template-areas:
-    "number text actions"
-    ". status status";
+    "handle art text actions"
+    ". . status status";
   align-items: center;
   gap: 0 var(--space-2);
   padding: 2px 0;
+  border-block-start: 2px solid transparent;
   font-size: var(--text-sm);
+}
+
+/* Where a dragged row will land: before this one when moving up, after it when moving down. */
+.queue-item-over-before {
+  border-block-start-color: var(--tone);
+}
+
+.queue-item-over-after {
+  border-block-end: 2px solid var(--tone);
 }
 
 .queue-item[aria-busy="true"] {
   opacity: 0.6;
 }
 
-.queue-number {
-  grid-area: number;
+.queue-item > .artwork-thumb {
+  grid-area: art;
+  inline-size: 32px;
+  block-size: 32px;
+  font-size: var(--text-sm);
+}
+
+.queue-handle,
+.queue-check {
+  grid-area: handle;
+}
+
+.queue-handle {
   color: var(--muted);
-  text-align: end;
+  letter-spacing: -0.2em;
+  cursor: grab;
+  user-select: none;
+}
+
+.queue-handle[draggable="false"] {
+  visibility: hidden;
+}
+
+.queue-check {
+  margin: 0;
+  accent-color: var(--tone);
+}
+
+.queue-number {
+  color: var(--muted);
 }
 
 .queue-text {
@@ -253,6 +306,21 @@
 .queue-actions {
   grid-area: actions;
   display: flex;
+  align-items: center;
+}
+
+.queue-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.queue-undo:not(:empty) {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--tint);
 }
 
 .queue-status {

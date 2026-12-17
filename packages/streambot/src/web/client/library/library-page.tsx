@@ -10,6 +10,7 @@ import {
   libraryEntry,
   libraryItem,
 } from "@shepherdjerred/streambot/web/client/media/media-items.ts";
+import { collectionLabel } from "@shepherdjerred/streambot/web/shared/collection-label.ts";
 import {
   requestFailure,
   useLoad,
@@ -56,7 +57,6 @@ export function LibraryPage() {
     LibraryBrowsePageSchema,
   );
   const page = Loaded.getOrElse(load.state, null);
-  const noun = inSeries ? "episodes" : "titles";
   return (
     <div className="page">
       <PageHeading
@@ -68,8 +68,9 @@ export function LibraryPage() {
           label="Filter by title"
           placeholder="A movie, show, or episode"
           value={filters.query}
-          onApply={(value) => {
-            update({ q: value });
+          auto
+          onApply={(value, options) => {
+            update({ q: value }, options);
           }}
         />
         <SelectFilter
@@ -79,7 +80,7 @@ export function LibraryPage() {
             { value: "", label: "All collections" },
             ...(page?.libraries ?? []).map((name) => ({
               value: name,
-              label: name,
+              label: collectionLabel(name),
             })),
           ]}
           onChange={(value) => {
@@ -103,7 +104,7 @@ export function LibraryPage() {
       </FilterBar>
       {page !== null && (
         <p className="section-note">
-          {page.total} {noun}
+          {countLabel(page.total, inSeries ? "episode" : "title")}
         </p>
       )}
       {inSeries && page !== null && !("view" in page) ? (
@@ -141,4 +142,8 @@ export function LibraryPage() {
       />
     </div>
   );
+}
+
+function countLabel(total: number, noun: string): string {
+  return `${String(total)} ${noun}${total === 1 ? "" : "s"}`;
 }

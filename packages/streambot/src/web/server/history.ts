@@ -1,3 +1,4 @@
+import { aiCoverBadge } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import type { MediaHistoryStore } from "@shepherdjerred/streambot/history/media-history.ts";
 import { PlaybackCommandBoundaryError } from "@shepherdjerred/streambot/commands/playback-command-errors.ts";
 import type {
@@ -125,7 +126,9 @@ export class WebHistory {
           run.source,
           params.get("guildId") ?? "",
           run.thumbnail_url ?? undefined,
+          run.title,
         );
+        const badge = aiCoverBadge(run.title);
         const key = run.guild_id + ":" + run.user_id;
         let name = names.get(key);
         if (name === undefined) {
@@ -145,6 +148,7 @@ export class WebHistory {
           mediaKind: null,
           replayAvailable: sportsPlayable(replay, today),
           ...(artworkUrl === undefined ? {} : { artworkUrl }),
+          ...(badge === undefined ? {} : { badge }),
           ...(run.source.kind !== "url" ||
           run.source.sportsEvent?.artwork === undefined
             ? {}

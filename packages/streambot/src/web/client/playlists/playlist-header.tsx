@@ -3,6 +3,7 @@ import { Artwork } from "@shepherdjerred/streambot/web/client/media/artwork.tsx"
 import { PlayActions } from "@shepherdjerred/streambot/web/client/media/play-actions.tsx";
 import type { MenuItem } from "@shepherdjerred/streambot/web/client/media/row-menu.tsx";
 import type { MediaItem } from "@shepherdjerred/streambot/web/client/media/row-model.ts";
+import { PLAYLIST_KIND_LABEL } from "@shepherdjerred/streambot/web/client/media/media-items.ts";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
 import { useControl } from "@shepherdjerred/streambot/web/client/use-control.ts";
 import { ChangeStatus } from "./change-status.tsx";
@@ -42,24 +43,27 @@ async function copyLink(url: string) {
 }
 
 /**
- * The playlist's header: artwork, name, count and state, and the Listen and Watch buttons. Its
- * `⋯` menu holds the play items, then what the viewer may do to the playlist; rename, import,
- * copy and delete each open their own dialog. Sharing and copying the link answer on the line
- * under the header.
+ * The playlist's header: cover, kind, name, count and state; Play in order and Shuffle on the
+ * playlist's destination; and, for the owner, Edit, which shows the add, cover and per-item
+ * controls below. Its `⋯` menu holds the other play items, then what the viewer may do to the
+ * playlist; rename, import, copy and delete each open their own dialog. Sharing and copying
+ * the link answer on the line under the header.
  */
 export function PlaylistHeader(props: {
   page: PlaylistPage;
   playlist: PlaylistHandle;
   whole: MediaItem;
-  artworkUrl: string | undefined;
   heading: RefObject<HTMLHeadingElement | null>;
   onImported: (notice: string) => void;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }) {
   const { page, playlist } = props;
   const remote = useRemote();
   const { edit } = usePlaylistEdit(playlist);
   const status = useControl();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
+
   const sharing = page.guildId === null;
   const open = (kind: DialogKind): MenuItem => ({
     key: kind,
@@ -115,13 +119,16 @@ export function PlaylistHeader(props: {
         <Artwork
           item={{
             kind: "playlist",
-            ...(props.artworkUrl === undefined
+            ...(page.artworkUrl === undefined
               ? {}
-              : { artworkUrl: props.artworkUrl }),
+              : { artworkUrl: page.artworkUrl }),
           }}
-          shape="thumb"
+          shape="poster"
         />
         <div className="playlist-title">
+          <p className={"kind-tag kind-" + page.kind}>
+            {PLAYLIST_KIND_LABEL[page.kind]} playlist
+          </p>
           <h1
             className="page-heading"
             id="page-heading"
@@ -131,8 +138,26 @@ export function PlaylistHeader(props: {
             {page.name}
           </h1>
           <p className="muted">{playlistDetail(page)}</p>
+          <PlayActions
+            item={props.whole}
+            playlistOrder
+            extraMenuItems={items}
+            trailing={
+              page.owned ? (
+                <button
+                  type="button"
+                  className="btn"
+                  aria-pressed={props.editing}
+                  onClick={() => {
+                    props.onEditingChange(!props.editing);
+                  }}
+                >
+                  {props.editing ? "Done" : "Edit"}
+                </button>
+              ) : undefined
+            }
+          />
         </div>
-        <PlayActions item={props.whole} extraMenuItems={items} />
       </header>
       <ChangeStatus control={status} onRefresh={playlist.refresh} />
       {dialog === "rename" && <RenameDialog {...shared} />}

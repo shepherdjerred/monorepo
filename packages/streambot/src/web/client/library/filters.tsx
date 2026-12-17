@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { withCurrent, type FilterOption } from "./filter-options.ts";
 import "@shepherdjerred/streambot/web/client/styles/browse.css";
 
@@ -11,23 +11,55 @@ export function FilterBar(props: { label: string; children: ReactNode }) {
   );
 }
 
-/** A text filter applied on Enter or the Filter button; `value` is what the address holds now. */
+/** How long typing pauses before an automatic filter applies. */
+export const AUTO_FILTER_DELAY_MS = 250;
+
+export type ApplyOptions = { readonly replace: boolean };
+
+/**
+ * A text filter; `value` is what the address holds now. Enter applies it at once. With `auto`, it
+ * also applies when typing pauses: the first change of a burst adds a history entry and later
+ * ones replace it, so Back leaves the filter instead of stepping through every keystroke.
+ */
 export function TextFilter(props: {
   label: string;
   placeholder: string;
   value: string;
-  onApply: (value: string) => void;
+  auto?: boolean;
+  onApply: (value: string, options: ApplyOptions) => void;
 }) {
-  const [draft, setDraft] = useState(props.value);
+  const { value, onApply } = props;
+  const auto = props.auto === true;
+  const [draft, setDraft] = useState(value);
+  const typing = useRef(false);
+  // The latest callback, so a parent re-render (room updates arrive often) never restarts the wait.
+  const apply = useRef(onApply);
   useEffect(() => {
-    setDraft(props.value);
-  }, [props.value]);
+    apply.current = onApply;
+  }, [onApply]);
+  useEffect(() => {
+    // The address changed elsewhere (Back, a link); a draft that already means it is kept as typed.
+    setDraft((current) => (current.trim() === value ? current : value));
+  }, [value]);
+  useEffect(() => {
+    const wanted = draft.trim();
+    if (!auto || wanted === value) return;
+    const timer = setTimeout(() => {
+      apply.current(wanted, { replace: typing.current });
+      typing.current = true;
+    }, AUTO_FILTER_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [auto, draft, value]);
   return (
     <form
       className="filter-text"
+      role={auto ? "search" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        props.onApply(draft.trim());
+        typing.current = false;
+        if (draft.trim() !== value) onApply(draft.trim(), { replace: false });
       }}
     >
       <label className="filter-field">
@@ -41,11 +73,16 @@ export function TextFilter(props: {
           onChange={(event) => {
             setDraft(event.target.value);
           }}
+          onBlur={() => {
+            typing.current = false;
+          }}
         />
       </label>
-      <button type="submit" className="btn">
-        Filter
-      </button>
+      {!auto && (
+        <button type="submit" className="btn">
+          Filter
+        </button>
+      )}
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { SongArtworkCache } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import {
   IdentitySchema,
   type WebIdentity,
@@ -26,6 +27,8 @@ export type WebSession = {
 
 export class WebSessionStore {
   private readonly database: Database;
+  /** Song album-art lookups, kept across restarts beside the sessions. */
+  readonly songArtwork: SongArtworkCache;
 
   constructor(filePath: string) {
     this.database = new Database(filePath, { create: true, strict: true });
@@ -33,6 +36,7 @@ export class WebSessionStore {
     this.database.run(
       "CREATE TABLE IF NOT EXISTS web_sessions (token_hash TEXT PRIMARY KEY, identity TEXT NOT NULL, csrf_hash TEXT NOT NULL, expires_at INTEGER NOT NULL)",
     );
+    this.songArtwork = new SongArtworkCache(this.database);
   }
 
   create(

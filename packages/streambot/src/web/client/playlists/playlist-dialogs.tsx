@@ -194,3 +194,88 @@ export function DeleteDialog(props: DialogProps) {
     />
   );
 }
+
+/**
+ * The owner picks the cover from the artwork of this page's items, or leaves it automatic (the
+ * first item with any artwork). A picked item that is later removed falls back to automatic.
+ */
+export function CoverDialog(props: DialogProps) {
+  const { edit } = usePlaylistEdit(props.playlist);
+  const control = useControl();
+  const { page } = props;
+  const choices = page.items.flatMap((item) =>
+    item.artworkUrl === undefined
+      ? []
+      : [
+          {
+            id: item.id,
+            title: item.music?.title ?? item.title,
+            url: item.artworkUrl,
+          },
+        ],
+  );
+  const [picked, setPicked] = useState<string>(page.coverItemId ?? "");
+  return (
+    <ActionDialog
+      title="Choose cover"
+      description={
+        choices.length === 0
+          ? "None of these items has artwork yet."
+          : "Pick an item’s artwork, or let the playlist use its first item that has any."
+      }
+      control={control}
+      submit="Use cover"
+      pendingLabel="Saving…"
+      onRefresh={props.playlist.refresh}
+      onClose={props.onClose}
+      onSubmit={(close) => {
+        edit(
+          control,
+          picked === ""
+            ? { action: "cover" }
+            : { action: "cover", itemId: picked },
+          "Cover updated.",
+          close,
+        );
+      }}
+    >
+      <fieldset className="cover-choices">
+        <legend className="visually-hidden">Cover</legend>
+        <label className="cover-choice cover-auto">
+          <input
+            type="radio"
+            name="playlist-cover"
+            value=""
+            checked={picked === ""}
+            onChange={() => {
+              setPicked("");
+            }}
+          />
+          <span className="cover-auto-label">Automatic</span>
+        </label>
+        {choices.map((choice) => (
+          <label key={choice.id} className="cover-choice" title={choice.title}>
+            <input
+              type="radio"
+              name="playlist-cover"
+              value={choice.id}
+              checked={picked === choice.id}
+              onChange={() => {
+                setPicked(choice.id);
+              }}
+            />
+            <img
+              src={choice.url}
+              alt=""
+              width={88}
+              height={88}
+              loading="lazy"
+              decoding="async"
+            />
+            <span className="visually-hidden">{choice.title}</span>
+          </label>
+        ))}
+      </fieldset>
+    </ActionDialog>
+  );
+}

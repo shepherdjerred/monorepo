@@ -27,6 +27,8 @@ const summary: PlaylistSummary = {
   revision: 4,
   count: 2,
   owned: true,
+  kind: "music",
+  coverItemId: null,
 };
 const ITEM = "0b0c7e3e-2c1c-4a63-9c8e-0a3f6f1c9d11";
 
@@ -80,8 +82,12 @@ describe("mutation requests", () => {
 
   test("a create names no playlist", () => {
     expect(
-      playlistRequest("9", null, { action: "create", name: "New" }),
-    ).toEqual({ action: "create", name: "New", guildId: "9" });
+      playlistRequest("9", null, {
+        action: "create",
+        name: "New",
+        kind: "video",
+      }),
+    ).toEqual({ action: "create", name: "New", kind: "video", guildId: "9" });
   });
 
   test("a copy name stays within the server limit", () => {
@@ -103,22 +109,39 @@ describe("moving items", () => {
 });
 
 describe("rows", () => {
-  test("a playlist row opens its page and plays whole", () => {
-    const item = playlistListItem(summary, true, "9");
+  test("a playlist row opens its page and plays whole on its kind's destination", () => {
+    const item = playlistListItem(
+      { ...summary, artworkUrl: "/api/music/artwork?id=x" },
+      true,
+    );
     expect(item.href).toBe("/playlists/p1");
     expect(item.selection).toEqual({
       kind: "playlist",
       id: "p1",
       revision: 4,
     });
-    expect(item.actions).toEqual(["listen", "watch"]);
+    expect(item.actions).toEqual(["listen"]);
+    expect(item.subtitle).toBe("Music · 2 songs");
+    expect(item.artworkUrl).toBe("/api/music/artwork?id=x");
+    const video = playlistListItem(
+      { ...summary, kind: "video", owned: false, count: 1 },
+      true,
+    );
+    expect(video.actions).toEqual(["watch"]);
+    expect(video.subtitle).toBe("Video · 1 video · Shared");
+    // Where Listen is off, a Music playlist still plays its songs' videos.
+    expect(playlistListItem(summary, false).actions).toEqual(["watch"]);
+    expect(playlistListItem({ ...summary, count: 0 }, true).actions).toEqual(
+      [],
+    );
   });
 
-  test("a music item listens, other media does both, quiet items do nothing", () => {
+  test("items play the way their playlist does; quiet items do nothing", () => {
     const music = {
       id: ITEM,
       title: "Daft Punk — Get Lucky",
       selectionId: "s1",
+      artworkUrl: "https://i.ytimg.com/vi/m/hqdefault.jpg",
       music: {
         provider: "youtube-music" as const,
         id: "m",
@@ -128,30 +151,25 @@ describe("rows", () => {
         durationSeconds: 369,
       },
     };
-    const song = entryItem(music, "9", true);
+    const song = entryItem(music, "music", true);
     expect(song.title).toBe("Get Lucky");
     expect(song.subtitle).toBe("Daft Punk");
     expect(song.actions).toEqual(["listen"]);
+    expect(song.artworkUrl).toBe("https://i.ytimg.com/vi/m/hqdefault.jpg");
     expect(song.selection).toEqual({ kind: "music", id: "s1" });
+    expect(entryItem(music, "video", true).actions).toEqual(["watch"]);
 
-    const video = entryItem(
-      { id: ITEM, title: "A talk", selectionId: "s2" },
-      "9",
-      true,
-    );
-    expect(video.actions).toEqual(["listen", "watch"]);
-    expect(
-      entryItem({ id: ITEM, title: "A talk", selectionId: "s2" }, "9", false)
-        .actions,
-    ).toEqual(["watch"]);
+    const talk = { id: ITEM, title: "A talk", selectionId: "s2" };
+    expect(entryItem(talk, "video", true).actions).toEqual(["watch"]);
+    expect(entryItem(talk, "music", false).actions).toEqual(["watch"]);
 
-    const quiet = entryItem({ id: ITEM, title: "A talk" }, "9", true);
+    const quiet = entryItem({ id: ITEM, title: "A talk" }, "video", true);
     expect(quiet.actions).toEqual([]);
     expect(quiet.selection).toBeNull();
 
     const local = entryItem(
       { id: ITEM, title: "Cover - Anthem", selectionId: "s3", local: "audio" },
-      "9",
+      "music",
       true,
     );
     expect(local).toMatchObject({
@@ -162,24 +180,31 @@ describe("rows", () => {
       selection: { kind: "music", id: "s3" },
     });
     expect(local.artworkUrl).toBeUndefined();
-    expect(
-      entryItem(
-        { id: ITEM, title: "Clip", selectionId: "s4", local: "video" },
-        "9",
-        true,
-      ).actions,
-    ).toEqual(["watch"]);
+
+    // A local audio file has no video, so Watch is not a fallback when Listen is unavailable.
+    const noListen = entryItem(
+      { id: ITEM, title: "Cover - Anthem", selectionId: "s3", local: "audio" },
+      "music",
+      false,
+    );
+    expect(noListen.actions).toEqual([]);
   });
 
   test("describes private, shared and others' playlists", () => {
     const base: Page = { ...summary, items: [] };
-    expect(playlistDetail(base)).toBe("2 items · Private");
+    expect(playlistDetail(base)).toBe("2 songs · Private");
     expect(playlistDetail({ ...base, guildId: "9" })).toBe(
-      "2 items · Shared with this server",
+      "2 songs · Shared with this server",
     );
     expect(
-      playlistDetail({ ...base, guildId: "9", owned: false, count: 1 }),
-    ).toBe("1 item · Shared");
+      playlistDetail({
+        ...base,
+        kind: "video",
+        guildId: "9",
+        owned: false,
+        count: 1,
+      }),
+    ).toBe("1 video · Shared");
   });
 });
 

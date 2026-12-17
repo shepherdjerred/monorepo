@@ -40,6 +40,8 @@ test("playlist refresh keeps its data on server failure and fails closed on conc
       revision: 4,
       count: 0,
       owned: true,
+      kind: "music",
+      coverItemId: null,
       items: [],
     }),
   );
@@ -96,6 +98,8 @@ test("playlist refresh keeps its data on server failure and fails closed on conc
       revision: 5,
       count: 0,
       owned: true,
+      kind: "music",
+      coverItemId: null,
       items: [],
     }),
   );

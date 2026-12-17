@@ -11,7 +11,11 @@ export type RequestBudget = keyof typeof REQUEST_BUDGETS;
  * that protects commands. Search is sized for a client issuing a request per group per keystroke.
  */
 export function requestBudget(pathname: string): RequestBudget {
-  if (pathname === "/api/artwork" || pathname === "/api/music/artwork")
+  if (
+    pathname === "/api/artwork" ||
+    pathname === "/api/artwork/song" ||
+    pathname === "/api/music/artwork"
+  )
     return "artwork";
   return pathname === "/api/search/v2" ||
     pathname === "/api/search/v2/suggest" ||

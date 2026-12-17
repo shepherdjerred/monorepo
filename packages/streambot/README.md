@@ -34,8 +34,8 @@ stores the file as a saved file source (no database migration), so a mixed
 playlist keeps its order across restarts.
 
 - **Web:** search results for an audio file offer Listen (channel 1). Open a
-  playlist you own and use _Add local music_ to search the library and add a
-  file. Local items show their title, no artwork, and no match picker.
+  Music playlist you own, choose _Edit_, and use _Add local music_ to search the
+  library and add a file. Local items show their title and no match picker.
 - **Discord:** `/music playlist add playlist:<name or ID> track:<file>`
   autocompletes from the `music` library.
 - **Playing:** a playlist plays local audio on channel 1 like any music. If a
@@ -352,8 +352,24 @@ enumerate metadata incrementally. Loading can be cancelled and is bound to the
 requester's voice channel, slot, and queue revision. External links create no
 saved import or synchronization state.
 
-The Playlists page creates private playlists, explicitly saves the current
-queue, imports public Spotify track/album/playlist links and YouTube playlist
+Every playlist is **Music** or **Video**, chosen when it is made and fixed
+after: a Music playlist plays with Listen and a Video playlist with Watch.
+Songs and audio files are music; local video files, live games and explicit
+video picks are video; a plain link can join either. Adding an item of the
+other kind is refused with `playlist_kind`, and a web create without a kind with
+`playlist_kind_required`. Discord and legacy saved-queue saves take the kind
+their items imply, and the `playlist-kind-v1` migration backfilled existing
+playlists the same way (all music → Music, anything else → Video). A playlist
+plays whole in its saved order or, with `order: "shuffle"` on the play command,
+with only its own items shuffled before they are queued. Its cover is the
+owner's pick (`cover` mutation, stored as `cover_item_id`) or else the first
+item with any artwork. The page shows its items read-only; the owner's _Edit_
+reveals adding, the cover picker, and per-item move and remove.
+
+The Playlists page lists your playlists, then the ones shared in the server,
+as covers; its _New playlist_ dialog creates an empty private playlist or
+imports one. A playlist can also save a player's current queue (_Save as
+playlist_ on the player). The remote imports public Spotify track/album/playlist links and YouTube playlist
 links as one-time snapshots, edits ordered tracks, and shares one playlist with
 a Discord server. Imported Spotify albums and playlists surface the same public
 metadata limitation (currently up to 100 tracks) in the completion notice, while

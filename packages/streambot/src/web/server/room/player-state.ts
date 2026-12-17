@@ -1,3 +1,4 @@
+import { aiCoverBadge } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import type { WebPlaybackDeps } from "@shepherdjerred/streambot/web/server/playback-deps.ts";
 import type { WebSession } from "@shepherdjerred/streambot/web/server/session-store.ts";
 import type { WebStation } from "@shepherdjerred/streambot/web/shared/contracts.ts";
@@ -72,7 +73,9 @@ export async function playerItem(
     item.source,
     guildId,
     item.thumbnailUrl ?? item.provenance?.thumbnailUrl,
+    item.source?.music === undefined ? item.title : undefined,
   );
+  const badge = aiCoverBadge(item.title);
   return {
     ...itemTitle(owner, item),
     music: item.source?.music !== undefined,
@@ -90,6 +93,7 @@ export async function playerItem(
     mediaKind: item.mediaKind,
     ...(token === null ? {} : { token }),
     ...(artworkUrl === undefined ? {} : { artworkUrl }),
+    ...(badge === undefined ? {} : { badge }),
     ...(item.source?.kind !== "url" ||
     item.source.sportsEvent?.artwork === undefined
       ? {}

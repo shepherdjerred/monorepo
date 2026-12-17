@@ -1,3 +1,4 @@
+import { collectionLabel } from "@shepherdjerred/streambot/web/shared/collection-label.ts";
 import { spotifyLink } from "@shepherdjerred/streambot/music/spotify.ts";
 import { sportsEventForSource } from "@shepherdjerred/streambot/sports/sports-resolver.ts";
 import type { Row } from "@shepherdjerred/streambot/web/shared/search-contracts.ts";
@@ -44,7 +45,10 @@ export async function libraryGroup(
         id: file.id,
         kind: "library",
         title: file.title,
-        subtitle: joined([file.library, file.year?.toString()]),
+        subtitle: joined([
+          collectionLabel(file.library),
+          file.year?.toString(),
+        ]),
         ...(file.artworkUrl === undefined
           ? {}
           : { artworkUrl: file.artworkUrl }),

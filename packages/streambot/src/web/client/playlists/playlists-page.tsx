@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import {
   PlaylistListSchema,
@@ -9,14 +9,17 @@ import { ItemSection } from "@shepherdjerred/streambot/web/client/media/item-sec
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
 import type { Control } from "@shepherdjerred/streambot/web/client/use-control.ts";
 import { useLoad } from "@shepherdjerred/streambot/web/client/use-load.ts";
-import { CreateForm, ImportForm } from "./link-forms.tsx";
+import { PageHeading } from "@shepherdjerred/streambot/web/client/library/page-heading.tsx";
+import {
+  NewPlaylistDialog,
+  type NewPlaylistChange,
+} from "./new-playlist-dialog.tsx";
 import { mutationTask, PLAYLISTS_URL } from "./playlist-api.ts";
 import {
   parsePlaylistsSearch,
   playlistListItem,
   playlistPath,
   playlistRequest,
-  type PlaylistChange,
 } from "./playlist-model.ts";
 import "@shepherdjerred/streambot/web/client/styles/home.css";
 import "@shepherdjerred/streambot/web/client/styles/playlists.css";
@@ -33,17 +36,27 @@ function useLegacyLink(playlist: string | null, guild: string | null): boolean {
   return playlist !== null;
 }
 
-function Heading() {
+function Heading(props: { onNew?: () => void }) {
   return (
-    <h1 className="page-heading" id="page-heading" tabIndex={-1}>
-      Playlists
-    </h1>
+    <PageHeading
+      title="Playlists"
+      aside={
+        props.onNew === undefined ? undefined : (
+          <button type="button" className="btn" onClick={props.onNew}>
+            <span className="glyph" aria-hidden="true">
+              +
+            </span>
+            New playlist
+          </button>
+        )
+      }
+    />
   );
 }
 
 /**
- * Your playlists and the ones shared in this server, with ways to start another: an empty one,
- * or an import from a Spotify or YouTube link. Each row opens the playlist's page.
+ * Your playlists, then the ones shared in this server, as covers. New playlist opens a dialog to
+ * start one (Music or Video, empty or imported from a link); a `?import=` link opens it filled in.
  */
 export function PlaylistsPage() {
   const remote = useRemote();
@@ -51,6 +64,7 @@ export function PlaylistsPage() {
   const [params] = useSearchParams();
   const search = parsePlaylistsSearch(params);
   const redirecting = useLegacyLink(search.playlist, search.guild);
+  const [creating, setCreating] = useState(search.importUrl !== "");
   const guildId = remote.room === null ? "" : remote.guildId;
   const enabled = remote.room?.capabilities.playlists === true;
   const listen = remote.room?.capabilities.listen === true;
@@ -72,10 +86,7 @@ export function PlaylistsPage() {
       </div>
     );
   /** Creating or importing opens the new playlist, with any import note carried along. */
-  const submit = (
-    control: Control,
-    change: PlaylistChange & { action: "create" | "import" },
-  ) => {
+  const submit = (control: Control, change: NewPlaylistChange) => {
     control.run(
       mutationTask(
         remote,
@@ -95,43 +106,35 @@ export function PlaylistsPage() {
   };
   return (
     <div className="page">
-      <Heading />
-      <section className="section" aria-labelledby="playlist-new">
-        <div className="section-head">
-          <h2 id="playlist-new" className="section-heading">
-            Start a playlist
-          </h2>
-        </div>
-        <CreateForm submit={submit} />
-        <ImportForm
+      <Heading
+        onNew={() => {
+          setCreating(true);
+        }}
+      />
+      {creating && (
+        <NewPlaylistDialog
           key={search.importUrl}
-          label="Import a playlist from a link"
           initialUrl={search.importUrl}
-          named
           submit={submit}
+          onClose={() => {
+            setCreating(false);
+          }}
         />
-        <p className="muted playlist-hint">
-          Import saves a one-time copy of a public Spotify playlist, album or
-          track, or a YouTube playlist. To save what is playing, use Save as
-          playlist on its player.
-        </p>
-      </section>
+      )}
       <ItemSection
         title="Your playlists"
+        layout="cards"
         load={mine.state}
         onRetry={mine.retry}
-        items={(data) =>
-          data.map((item) => playlistListItem(item, listen, guildId))
-        }
-        empty="You have no playlists yet. Start one above."
+        items={(data) => data.map((item) => playlistListItem(item, listen))}
+        empty="You have no playlists yet. Choose New playlist to start one."
       />
       <ItemSection
         title="Shared in this server"
+        layout="cards"
         load={server.state}
         onRetry={server.retry}
-        items={(data) =>
-          data.map((item) => playlistListItem(item, listen, guildId))
-        }
+        items={(data) => data.map((item) => playlistListItem(item, listen))}
         empty="Nobody has shared a playlist here yet."
       />
     </div>

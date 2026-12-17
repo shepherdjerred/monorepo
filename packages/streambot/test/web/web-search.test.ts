@@ -226,7 +226,7 @@ test("library files can only be watched", async () => {
   const result = await rows(f, "library", "arrival");
   expect(onlyRow(result.items, "Arrival")).toMatchObject({
     kind: "library",
-    subtitle: "movies · 2016",
+    subtitle: "Movies · 2016",
     actions: ["watch"],
   });
   expect(await items(f, "library", "nothingmatchesthis")).toEqual([]);

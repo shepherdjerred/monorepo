@@ -72,14 +72,7 @@ async function libraryRows(
 }
 
 function mutate(f: ReturnType<typeof webFixture>, payload: object) {
-  const request = f.command({ action: "volume", percent: 100 });
-  return f.handler(
-    new Request(ORIGIN + "/api/playlists", {
-      method: "POST",
-      headers: request.headers,
-      body: JSON.stringify({ ...payload, guildId: GUILD }),
-    }),
-  );
+  return f.playlist(payload);
 }
 
 async function page(response: Promise<Response>) {
@@ -101,7 +94,7 @@ test("audio library rows offer Listen and a playlist selection; video rows stay 
   );
   expect(audio).toMatchObject({
     kind: "library",
-    subtitle: "music",
+    subtitle: "Music",
     actions: ["listen"],
   });
   expect(audio.playlistSelectionId).toBeDefined();
@@ -116,7 +109,9 @@ test("a local file is added to a playlist beside a streaming song and shown as l
     await libraryRows(f, "Local Anthem"),
     "Cover - Local Anthem",
   );
-  const created = await page(mutate(f, { action: "create", name: "Mixed" }));
+  const created = await page(
+    mutate(f, { action: "create", name: "Mixed", kind: "music" }),
+  );
   const withLocal = await page(
     mutate(f, {
       action: "add",
@@ -147,7 +142,9 @@ test("a local file is added to a playlist beside a streaming song and shown as l
 test("playing a playlist with a removed local file fails with file_missing", async () => {
   const f = start();
   const gone = onlyRow(await libraryRows(f, "Vanished"), "Cover - Vanished");
-  const created = await page(mutate(f, { action: "create", name: "Gone" }));
+  const created = await page(
+    mutate(f, { action: "create", name: "Gone", kind: "music" }),
+  );
   const added = await page(
     mutate(f, {
       action: "add",

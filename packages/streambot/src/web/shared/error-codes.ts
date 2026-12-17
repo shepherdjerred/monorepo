@@ -49,6 +49,8 @@ export const WEB_API_ERROR_CODES = [
   "file_missing",
   "playlist_empty",
   "playlist_import_link",
+  "playlist_kind",
+  "playlist_kind_required",
   "playlist_missing",
   "playlist_name",
   "playlist_owner",

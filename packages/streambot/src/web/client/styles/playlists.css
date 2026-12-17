@@ -31,19 +31,153 @@
 
 .playlist-head {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.playlist-head > .artwork {
+  inline-size: 120px;
+  font-size: 2.5rem;
+}
+
+.playlist-title .row-actions {
+  justify-content: flex-start;
+  margin-block-start: var(--space-2);
+}
+
+.playlist-title .row-status {
+  margin-block-start: var(--space-1);
+}
+
+/* "Music playlist" / "Video playlist" above the name, in its destination's color. */
+.kind-tag {
+  justify-self: start;
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.kind-music {
+  background: var(--listen-soft);
+  color: var(--listen);
+}
+
+.kind-video {
+  background: var(--watch-soft);
+  color: var(--watch);
+}
+
+.edit-tools {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+
+.edit-tools-row {
+  align-items: start;
+}
+
+.kind-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kind-choice > legend {
+  margin-block-end: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.kind-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  gap: 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
-/* The play buttons sit in this header, not in a row's named areas. */
-.playlist-head > .row-actions,
-.playlist-head > .row-status {
+.kind-option:has(input:checked) {
+  border-color: var(--accent-strong);
+  background: var(--tint);
+}
+
+.kind-label {
+  justify-self: start;
+  padding: 0;
+  background: none;
+  font-weight: 650;
+}
+
+.kind-hint {
+  grid-column: 2;
+  font-size: var(--text-xs);
+}
+
+.cover-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--space-2);
+  max-block-size: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.cover-choice {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--tint);
+  cursor: pointer;
+}
+
+.cover-choice:has(input:checked) {
+  border-color: var(--accent-strong);
+}
+
+.cover-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cover-choice > input {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-start: var(--space-1);
+}
+
+.cover-choice > img {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.cover-auto-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The play buttons stack under the name, not in a row's named areas. */
+.playlist-title > .row-actions,
+.playlist-title > .row-status {
   grid-area: auto;
-}
-
-.playlist-head > .row-status {
-  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .playlist-title {
@@ -123,11 +257,10 @@
 
 @media (max-width: 640px) {
   .playlist-head {
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: 72px minmax(0, 1fr);
   }
 
-  .playlist-head > .row-actions {
-    grid-column: 1 / -1;
-    justify-self: start;
+  .playlist-head > .artwork {
+    inline-size: 72px;
   }
 }

@@ -69,6 +69,8 @@ export function playCommand(
     placement: Placement;
     /** Start a further simultaneous stream on the free extra slot. */
     anotherStream?: boolean;
+    /** For a whole playlist: shuffle its own items before queueing them. */
+    order?: "inOrder" | "shuffle";
   },
 ): WebCommand {
   const slot =
@@ -81,6 +83,7 @@ export function playCommand(
     selection: input.selection,
     placement: input.placement,
     transport: input.transport,
+    ...(input.order === undefined ? {} : { order: input.order }),
   };
 }
 

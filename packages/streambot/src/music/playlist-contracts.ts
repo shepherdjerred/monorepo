@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { MusicTrackSchema } from "./contracts.ts";
 
+/** Music plays with Listen and Video with Watch; chosen when the playlist is made. */
+export const PlaylistKindSchema = z.enum(["music", "video"]);
+export type PlaylistKind = z.infer<typeof PlaylistKindSchema>;
+/** How a whole playlist plays: in its saved order, or with its own items shuffled. */
+export const PlaylistOrderSchema = z.enum(["inOrder", "shuffle"]);
+
 export const PlaylistSummarySchema = z.strictObject({
   id: z.string().min(1),
   name: z.string(),
@@ -9,7 +15,11 @@ export const PlaylistSummarySchema = z.strictObject({
   revision: z.number().int().nonnegative(),
   count: z.number().int().nonnegative(),
   owned: z.boolean(),
-  cover: MusicTrackSchema.optional(),
+  kind: PlaylistKindSchema,
+  /** The item the owner picked as the cover; `null` uses the first item with artwork. */
+  coverItemId: z.string().nullable(),
+  /** The cover image: the picked item's artwork, or the first item that has any. */
+  artworkUrl: z.string().optional(),
 });
 export const PlaylistItemSchema = z.strictObject({
   id: z.uuid(),
@@ -19,6 +29,7 @@ export const PlaylistItemSchema = z.strictObject({
   matched: z.boolean().optional(),
   /** A local library file; audio plays as music, video as video. */
   local: z.enum(["audio", "video"]).optional(),
+  artworkUrl: z.string().optional(),
 });
 export const PlaylistPageSchema = PlaylistSummarySchema.extend({
   items: z.array(PlaylistItemSchema),
@@ -41,6 +52,7 @@ export const PlaylistMutationSchema = z.object({
     "remove",
     "move",
     "match",
+    "cover",
   ]),
   guildId: z.string().regex(/^\d+$/u),
   id: z.string().min(1).max(100).optional(),
@@ -51,6 +63,8 @@ export const PlaylistMutationSchema = z.object({
   position: z.number().int().positive().optional(),
   selectionId: z.string().optional(),
   playback: z.unknown().optional(),
+  /** Required to create; an import or save without one takes the kind its items imply. */
+  kind: PlaylistKindSchema.optional(),
 });
 
 /** Browser-safe check for public Spotify track/album/playlist URLs and playlist URLs. */
