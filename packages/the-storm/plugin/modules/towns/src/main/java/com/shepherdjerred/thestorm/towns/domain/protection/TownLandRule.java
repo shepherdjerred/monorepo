@@ -28,6 +28,21 @@ final class TownLandRule {
     };
   }
 
+  /**
+   * Picking up an item dropped on {@code claim}: anyone may, unless the claim has {@link
+   * ClaimFlag#PRIVATE_PICKUP} on. Then its members, the players it trusts and (with {@link
+   * ClaimFlag#FRIENDS} on) friends may, as for its containers.
+   */
+  Verdict decidePickup(Actor actor, Claim claim) {
+    if (!claim.flags().has(ClaimFlag.PRIVATE_PICKUP)) {
+      return Verdict.allow();
+    }
+    return switch (trust.trustOf(actor.player(), claim, ProtectionEngine.PICK_UP)) {
+      case OWNER, TRUSTED -> Verdict.allow();
+      case OUTSIDER -> new Verdict.Deny(new Denial.PrivatePickup(claim.townId(), claim.resident()));
+    };
+  }
+
   private static Verdict outsider(Act act, Claim claim) {
     return OutsiderAccess.opens(act.action(), claim.flags())
         ? Verdict.allow()

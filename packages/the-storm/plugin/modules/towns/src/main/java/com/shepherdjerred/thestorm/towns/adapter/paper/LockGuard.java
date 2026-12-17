@@ -140,36 +140,45 @@ final class LockGuard {
 
   /**
    * A locked machine may use its own inventory from redstone when its owner allowed redstone, or
-   * when it stands on a claim nobody but its owner can use and every redstone component that could
-   * power it stands on such a claim too, so nobody else can work its controls. A neighbouring claim
-   * of the same town counts only while it is private as well: its public switches would otherwise
-   * let anyone fire the machine. Both are judged when the machine fires, so it stops on its own
-   * once a claim is shared or a control on other land is wired to it. Only the owner can build on
-   * such a claim, so a trigger there that others can work (a trapped chest under a lock they may
-   * open, a sculk sensor) is the owner's own design, as in vanilla; the check looks one component
-   * deep and does not trace a circuit back to its source.
+   * when it stands on a claim where everyone who may work a switch may open the lock anyway (see
+   * {@link LockAccess#controlsOpenTo}) and every redstone component that could power it stands on
+   * such a claim too. A claim only its owner uses qualifies, and so does a town's shared land when
+   * the lock is shared with that town, as new locks are: an auto-locked dropper, dispenser or
+   * crafter runs from its town's levers without {@code /lock redstone}. A neighbouring claim of the
+   * same town counts only while it qualifies as well: its public switches would otherwise let
+   * anyone fire the machine. Both are judged when the machine fires, so it stops on its own once a
+   * claim is opened or a control on other land is wired to it. The check looks one component deep
+   * and does not trace a circuit back to its source.
    */
   boolean mayAutomate(Block block) {
     var lock = lockOf(block);
     return lock == null
         || lock.options().redstone()
-        || (onOwnersPrivateClaim(lock, block)
-            && !redstone.untrustedPistonPower(block, land -> ownersPrivate(lock, land)));
+        || (controlsOpenTo(lock, landAt(block))
+            && !redstone.untrustedPistonPower(block, land -> controlsOpenTo(lock, land)));
   }
 
-  /** True when {@code block} stands on a claim only {@code lock}'s owner can use. */
-  boolean onOwnersPrivateClaim(Lock lock, Block block) {
-    return ownersPrivate(
-        lock, towns.landAt(block.getWorld().getName(), block.getX(), block.getY(), block.getZ()));
+  /** True when {@code block} stands on a claim where {@code lock}'s machine runs from redstone. */
+  boolean controlsOpenTo(Lock lock, Block block) {
+    return controlsOpenTo(lock, landAt(block));
   }
 
-  private boolean ownersPrivate(Lock lock, Land land) {
+  private Land landAt(Block block) {
+    return towns.landAt(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+  }
+
+  /**
+   * True when {@code land} is a claim where everyone who may work a switch may open {@code lock}.
+   */
+  private boolean controlsOpenTo(Lock lock, Land land) {
     if (!(land instanceof Land.TownLand(var claim))) {
       return false;
     }
     return towns
         .town(claim.townId())
-        .filter(town -> LockAccess.privateTo(lock.owner(), claim, town.members().keySet()))
+        .filter(town ->
+            LockAccess.controlsOpenTo(
+                lock, claim, town.members().keySet(), claim.resident().orElseGet(town::owner)))
         .isPresent();
   }
 
@@ -339,7 +348,7 @@ final class LockGuard {
 
   /**
    * Every end of an item move out of {@code source} into {@code destination}. An inventory held by
-   * an entity (a hopper or chest minecart) is an end nobody can lock or mark with a placer. One
+   * an entity (a hopper or chest minecart) is unlocked, placed by whoever put it down by hand. One
    * with no place in the world (a plugin's menu) has no ends.
    */
   private List<LockAccess.TransferEnd> ends(Inventory source, Inventory destination) {
@@ -350,8 +359,12 @@ final class LockGuard {
   }
 
   private void addEnds(Inventory inventory, List<LockAccess.TransferEnd> ends) {
-    if (inventory.getHolder(false) instanceof Entity) {
-      ends.add(LockAccess.TransferEnd.unplaced());
+    if (inventory.getHolder(false) instanceof Entity cart) {
+      var placer = placers.placedBy(cart);
+      ends.add(
+          placer == null
+              ? LockAccess.TransferEnd.unplaced()
+              : LockAccess.TransferEnd.placedBy(placer));
       return;
     }
     for (var location : Chests.locations(inventory)) {
@@ -363,12 +376,45 @@ final class LockGuard {
     var block = Guard.world(location).getBlockAt(location);
     var lock = lockOf(block);
     if (lock != null) {
-      return LockAccess.TransferEnd.locked(lock.owner());
+      return sharedTown(lock)
+          .map(town -> LockAccess.TransferEnd.lockedSharedWith(lock.owner(), town))
+          .orElseGet(() -> LockAccess.TransferEnd.locked(lock.owner()));
     }
     var placer = placers.placedBy(block);
     return placer == null
         ? LockAccess.TransferEnd.unplaced()
         : LockAccess.TransferEnd.placedBy(placer);
+  }
+
+  /**
+   * The town {@code lock} is shared with: its owner's, while the owner shares it and none of its
+   * blocks stands on a personal chunk, where a town share opens nothing to other members.
+   */
+  private Optional<UUID> sharedTown(Lock lock) {
+    if (!lock.options().sharedWithTown()) {
+      return Optional.empty();
+    }
+    for (var block : lock.blocks()) {
+      if (towns.landAt(block.world(), block.x(), block.y(), block.z())
+              instanceof Land.TownLand(var claim)
+          && claim.resident().isPresent()) {
+        return Optional.empty();
+      }
+    }
+    return towns.townIdOf(lock.owner());
+  }
+
+  /**
+   * The players a refused move between {@code source} and {@code destination} concerns: the owners
+   * of its locked ends and whoever placed its unlocked ones.
+   */
+  Set<UUID> transferParties(Inventory source, Inventory destination) {
+    var parties = new HashSet<UUID>();
+    for (var end : ends(source, destination)) {
+      end.lockOwner().ifPresent(parties::add);
+      end.placedBy().ifPresent(parties::add);
+    }
+    return parties;
   }
 
   /**

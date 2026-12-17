@@ -273,7 +273,9 @@ public final class TownsPaper {
                 context.random(),
                 context.scheduler(),
                 services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
-                context.logger()));
+                context.logger()),
+            new LockListener.Alerting(server, context.time()));
+    var drops = new Drops(new NamespacedKey(plugin, "death_drop"));
     var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
     var areaModes = new AreaMessageModes(new NamespacedKey(plugin, "area_messages"));
     areaModes.bind(context);
@@ -282,19 +284,19 @@ public final class TownsPaper {
             new SpawnRegions(server, state, config),
             new BlockListener(guard, kinds),
             new InteractListener(guard, kinds, locks),
-            new EntityListener(guard),
+            new EntityListener(guard, drops),
             new CombatListener(guard, loaded.pvp()),
             new MovementListener(
                 guard,
                 kinds,
                 services.require(com.shepherdjerred.thestorm.core.players.VisitPass.class)),
-            new WorldListener(guard, kinds),
+            new WorldListener(guard, kinds, placers),
             new ParcelInventoryListener(guard),
             new FireListener(guard, kinds),
             new MobListener(
                 guard, kinds, new Neighbourhood(state, state), config.grief().raidRadiusChunks()),
             new WitherListener(state, culprits, config.grief().witherBufferChunks(), server),
-            new ContactListener(guard, server),
+            new ContactListener(guard, server, drops),
             new ArrivalListener(guard),
             new SpawnListener(guard),
             spawnComfort,

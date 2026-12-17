@@ -21,6 +21,18 @@ public final class ProtectionEngine {
 
   private static final Act FIGHT = new Act(Action.ATTACK_PLAYER, Subject.PLAYER);
 
+  /**
+   * Taking an item that is not anyone's to give away: someone else's death drop, or an NPC gift
+   * kept for someone else. It stays the land's, opened to outsiders by the public-entities flag.
+   */
+  public static final Act TAKE_KEPT_ITEM = new Act(Action.INTERACT_ENTITY, Subject.ENTITY);
+
+  /**
+   * Picking up an item dropped on a claim that keeps its items private. Trust counts as for the
+   * claim's containers, so members, players trusted on the chunk and friends may.
+   */
+  static final Act PICK_UP = new Act(Action.OPEN_CONTAINER, Subject.ENTITY);
+
   private final TownLandRule towns;
   private final PvpPreferences pvp;
 
@@ -57,6 +69,29 @@ public final class ProtectionEngine {
                       ? new Denial.NoPvp()
                       : new Denial.ByRegion(parcel.definition().name(), act.action()));
     };
+  }
+
+  /**
+   * Whether {@code actor} may pick up an item lying on {@code land}. Someone else's death drop or
+   * an NPC gift kept for someone else ({@code kept}) is the land's, as it always was: {@link
+   * #TAKE_KEPT_ITEM} decides it. Any other item on a town's claim is anyone's to pick up unless the
+   * claim keeps its items private; other land decides it as {@link #TAKE_KEPT_ITEM}.
+   */
+  public Verdict decidePickup(Actor actor, Land land, boolean kept) {
+    if (!kept && land instanceof Land.TownLand(var claim)) {
+      return actor.bypass() ? Verdict.allow() : towns.decidePickup(actor, claim);
+    }
+    return decide(actor, TAKE_KEPT_ITEM, land);
+  }
+
+  /**
+   * True when anything, a mob nobody controls included, may pick up an item that is not {@code
+   * kept} from {@code land}: a town's claim that does not keep its items private.
+   */
+  public static boolean opensPickup(Land land, boolean kept) {
+    return !kept
+        && land instanceof Land.TownLand(var claim)
+        && !claim.flags().has(ClaimFlag.PRIVATE_PICKUP);
   }
 
   /**

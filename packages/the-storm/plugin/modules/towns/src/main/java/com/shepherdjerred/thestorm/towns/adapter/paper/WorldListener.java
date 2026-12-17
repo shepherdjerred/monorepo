@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
+import com.shepherdjerred.thestorm.towns.domain.protection.Actor;
 import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent;
@@ -43,13 +44,17 @@ import org.bukkit.inventory.Inventory;
  */
 final class WorldListener implements Listener {
 
+  private static final Act OPEN = new Act(Action.OPEN_CONTAINER, Subject.CONTAINER);
+
   private final Guard guard;
   private final BlockKinds kinds;
   private final Redstone redstone;
+  private final Placers placers;
 
-  WorldListener(Guard guard, BlockKinds kinds) {
+  WorldListener(Guard guard, BlockKinds kinds, Placers placers) {
     this.guard = guard;
     this.kinds = kinds;
+    this.placers = placers;
     this.redstone = new Redstone(guard, kinds);
   }
 
@@ -140,11 +145,17 @@ final class WorldListener implements Listener {
    * A hopper or chest minecart loading from protected land is judged by where it was placed too,
    * not only where it stands: otherwise a cart rolled in on rails from outside fills up under a
    * town's chest and rolls away. Outsiders cannot place carts on a town's land, so a cart placed
-   * there is the town's. Only asked when the source is protected land.
+   * there is the town's. A cart put down elsewhere by a player who may open that land's containers
+   * loads too, so an owner's own cart rolled home from the wilderness works. Only asked when the
+   * source is protected land.
    */
   private boolean cartMayLoad(Inventory destination, Land fromLand) {
-    return !(destination.getHolder(false) instanceof Entity cart)
-        || Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, guard.land(Origins.of(cart)));
+    if (!(destination.getHolder(false) instanceof Entity cart)
+        || Guard.flows(WorldEffect.ITEM_TRANSFER, fromLand, guard.land(Origins.of(cart)))) {
+      return true;
+    }
+    var placer = placers.placedBy(cart);
+    return placer != null && guard.permitsQuietly(Actor.player(placer), OPEN, fromLand);
   }
 
   private boolean halvesMayTrade(Inventory source, Inventory destination) {

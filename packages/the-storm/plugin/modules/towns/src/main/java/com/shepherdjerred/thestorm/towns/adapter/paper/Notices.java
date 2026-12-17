@@ -99,6 +99,10 @@ final class Notices {
         return;
       }
     }
+    if (denial instanceof Denial.PrivatePickup pickup) {
+      tellPrivatePickup(player, pickup);
+      return;
+    }
     var message = render(denial);
     scheduler.runOnMainThread(() -> player.sendMessage(message));
   }
@@ -142,6 +146,53 @@ final class Notices {
             scheduler.mainThread());
   }
 
+  /**
+   * Tells {@code visitor} whose items they may not pick up, by the keeper's account name, and logs
+   * it as {@code pickup-denied}. Both happen once per throttle window, like any denial.
+   */
+  private void tellPrivatePickup(Player visitor, Denial.PrivatePickup denial) {
+    var town =
+        state
+            .town(denial.townId())
+            .orElseThrow(
+                () -> new IllegalStateException("claim held by unknown town " + denial.townId()));
+    var keeper = denial.resident().orElseGet(town::owner);
+    var at = Guard.position(visitor);
+    logger.info(
+        "pickup-denied {} {} {} {} {} {}",
+        visitor.getName(),
+        town.name(),
+        Guard.world(at).getName(),
+        at.getBlockX(),
+        at.getBlockY(),
+        at.getBlockZ());
+    var _ =
+        directory
+            .byId(keeper)
+            .whenCompleteAsync(
+                (found, failure) -> {
+                  if (!visitor.isOnline()) {
+                    return;
+                  }
+                  if (failure != null || found == null || found.isEmpty()) {
+                    logger.error(
+                        "Claim keeper {} is missing from the player directory", keeper, failure);
+                    visitor.sendMessage(render(denial));
+                    return;
+                  }
+                  visitor.sendMessage(
+                      error(PROTECTION, privatePickup(found.orElseThrow().lastName())));
+                },
+                scheduler.mainThread());
+  }
+
+  /** What a player who may not pick up items here is told, naming whose items they are. */
+  static String privatePickup(String keeper) {
+    return keeper
+        + " keeps dropped items on this claim private. Ask them to /claim trust you, or to turn"
+        + " off private-pickup.";
+  }
+
   private void logDenial(Player visitor, Town town, Action action) {
     var at = visitor.getLocation();
     var world = at == null ? null : at.getWorld();
@@ -172,6 +223,8 @@ final class Notices {
           error(PVP, "This player has PvP off. Ask them to use /pvp on if they want to fight.");
       case Denial.NotYourPet() -> error(PROTECTION, "That pet belongs to someone else.");
       case Denial.Locked() -> error(LOCKS, "That is locked.");
+      case Denial.PrivatePickup(var townId, _) ->
+          error(PROTECTION, privatePickup(townName(townId)));
     };
   }
 

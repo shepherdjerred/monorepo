@@ -1,9 +1,10 @@
 package com.shepherdjerred.thestorm.towns.domain.land;
 
 /**
- * A switch on one claimed chunk. Off is always the protective setting. There is no container flag:
- * unlocked containers still follow claim permissions, and public-build permits outsiders to open
- * them. Locks can restrict access further.
+ * A switch on one claimed chunk. Every flag starts off. Each one but {@link #PRIVATE_PICKUP} opens
+ * something to outsiders when on; that one closes dropped items, which anyone may pick up while it
+ * is off. There is no container flag: unlocked containers still follow claim permissions, and
+ * public-build permits outsiders to open them. Locks can restrict access further.
  */
 public enum ClaimFlag {
   /** Players may fight each other here. */
@@ -25,4 +26,9 @@ public enum ClaimFlag {
    * containers and use switches here. Teleports, homes and animals stay the town's own.
    */
   FRIENDS,
+  /**
+   * Only members, players trusted here and (with {@link #FRIENDS} on) friends may pick up items
+   * dropped here. Off, anyone may, apart from someone else's death drops and NPC gifts.
+   */
+  PRIVATE_PICKUP,
 }

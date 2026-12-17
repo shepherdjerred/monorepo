@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.domain.protection;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /** Why an act was refused, for the message the player sees. */
@@ -25,4 +26,12 @@ public sealed interface Denial {
 
   /** The container is locked and the player may not open or break it. */
   record Locked() implements Denial {}
+
+  /**
+   * The claim keeps items dropped on it for its own players (see {@code PRIVATE_PICKUP}).
+   *
+   * @param townId the town holding the claim
+   * @param resident the member whose personal chunk it is; empty on the town's shared land
+   */
+  record PrivatePickup(UUID townId, Optional<UUID> resident) implements Denial {}
 }

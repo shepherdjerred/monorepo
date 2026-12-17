@@ -37,6 +37,8 @@ settings:
   flag_entities_detail: "Allow outsiders to interact with or hurt protected entities."
   flag_friends: "Friend access"
   flag_friends_detail: "Friends of the resident, or the owner on shared land, can build, use containers and use switches."
+  flag_pickup: "Private pickup"
+  flag_pickup_detail: "Only members, trusted players and allowed friends can pick up items dropped here. Off, anyone can."
   trust_title: "Trusted players"
   trust_count: "Outsiders trusted on this chunk: {count}"
   trust_unavailable: "Could not load trusted players. Try again."

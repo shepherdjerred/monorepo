@@ -14,21 +14,27 @@ import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockProblem;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
+import com.shepherdjerred.thestorm.towns.domain.lock.TransferAlerts;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRules;
 import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.time.Duration;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Server;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Openable;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -45,6 +51,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -52,6 +59,7 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -76,6 +84,9 @@ final class LockListener implements Listener {
   private final Wallets wallets;
   private final ComponentLogger logger;
   private final LockTrace trace = new LockTrace();
+  private final TransferAlerts alerts = new TransferAlerts(TransferAlerts.COOLDOWN_MILLIS);
+  private final Server server;
+  private final InstantSource time;
   private final Map<BlockPos, UUID> pendingAutoLocks = new HashMap<>();
 
   record PlacementTools(
@@ -85,8 +96,18 @@ final class LockListener implements Listener {
       Wallets wallets,
       ComponentLogger logger) {}
 
-  LockListener(LockGuard locks, LockService service, BlockKinds kinds, PlacementTools tools) {
+  /** Who can be told that a lock rule stopped their machine, and the clock that throttles it. */
+  record Alerting(Server server, InstantSource time) {}
+
+  LockListener(
+      LockGuard locks,
+      LockService service,
+      BlockKinds kinds,
+      PlacementTools tools,
+      Alerting alerting) {
     this.locks = locks;
+    this.server = alerting.server();
+    this.time = alerting.time();
     this.service = service;
     this.kinds = kinds;
     this.wallets = tools.wallets();
@@ -223,6 +244,7 @@ final class LockListener implements Listener {
   @EventHandler(priority = EventPriority.LOW)
   void onQuit(PlayerQuitEvent event) {
     locks.forgetPasswords(event.getPlayer().getUniqueId());
+    alerts.forget(event.getPlayer().getUniqueId());
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -370,6 +392,23 @@ final class LockListener implements Listener {
     autoLockPlaced(event.getPlayer(), block, position);
   }
 
+  /**
+   * A hopper or chest minecart (or a chest boat) a player puts down remembers them, so it carries
+   * items to and from their own locks as a hopper they placed would.
+   */
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onEntityPlaced(EntityPlaceEvent event) {
+    var player = event.getPlayer();
+    var entity = event.getEntity();
+    if (player == null
+        || !(entity instanceof Vehicle)
+        || !(entity instanceof InventoryHolder)
+        || locks.isSealed(entity.getWorld())) {
+      return;
+    }
+    placers.record(entity, player.getUniqueId());
+  }
+
   private boolean extendJoinedChest(Player player, Block block, BlockPos position) {
     var partner = Chests.partner(block);
     if (partner.isEmpty()) {
@@ -492,8 +531,21 @@ final class LockListener implements Listener {
         + " this one to protect it.";
   }
 
+  /**
+   * A container that could not be locked is broken and given back, so it never stands unlocked
+   * where its placer expects a lock. A door, trapdoor or fence gate holds nothing to protect, so it
+   * stays where it was placed, unlocked, and its placer is told to lock it by hand.
+   */
   private void revokeUnstoredPlacement(
       Player player, Block block, BlockPos position, String reason) {
+    if (kinds.lockKind(block.getType()) == LockModes.Kind.DOOR) {
+      logger.info(LockTrace.kept(placed(player, block), reason));
+      player.sendMessage(
+          Notices.error(
+              Notices.LOCKS,
+              "That could not be locked, so it stays unlocked; use /lock on it to protect it."));
+      return;
+    }
     if (kinds.isLockable(block.getType()) && player.getUniqueId().equals(placers.placedBy(block))) {
       returnContainer(player, block, position, reason);
       return;
@@ -583,6 +635,38 @@ final class LockListener implements Listener {
             spot(destination) + " " + material(destination),
             reason);
     trace.moveOnce(site, line, reason).ifPresent(logger::info);
+    tellStopped(source, destination, site, refusal.orElseThrow());
+  }
+
+  /**
+   * Tells each online player the refused move concerns (the owners of its locks, the placers of its
+   * other ends) why their machine stopped, once per site in {@link TransferAlerts#COOLDOWN_MILLIS}.
+   */
+  private void tellStopped(
+      Inventory source, Inventory destination, String site, LockAccess.TransferRefusal refusal) {
+    var parties = locks.transferParties(source, destination);
+    if (parties.isEmpty()) {
+      return;
+    }
+    var now = time.millis();
+    var message =
+        Notices.error(
+            Notices.LOCKS,
+            LockTrace.stopped(
+                name(source) + " at " + spot(source),
+                name(destination) + " at " + spot(destination),
+                refusal));
+    for (var party : parties) {
+      var player = server.getPlayer(party);
+      if (player != null && player.isOnline() && alerts.shouldTell(party, site, now)) {
+        player.sendMessage(message);
+      }
+    }
+  }
+
+  /** What holds {@code inventory}, as a player reads it: {@code hopper minecart}, {@code chest}. */
+  private static String name(Inventory inventory) {
+    return material(inventory).toLowerCase(Locale.ROOT).replace('_', ' ');
   }
 
   private static String spot(Inventory inventory) {
@@ -600,6 +684,9 @@ final class LockListener implements Listener {
   }
 
   private static String material(Inventory inventory) {
+    if (inventory.getHolder(false) instanceof Entity holder) {
+      return holder.getType().name();
+    }
     var at = inventory.getLocation();
     if (at == null || at.getWorld() == null) {
       return "unknown";

@@ -88,9 +88,10 @@ final class ExplanationsTest {
     assertThat(Explanations.describe(ClaimFlags.of(ClaimFlag.PVP, ClaimFlag.PUBLIC_BUILD)))
         .isEqualTo(
             "pvp on, explosions off, fire-spread off, mob-griefing off, public-build on,"
-                + " public-switches off, public-entities off, friends off");
+                + " public-switches off, public-entities off, friends off, private-pickup off");
     assertThat(Explanations.flagName(ClaimFlag.PUBLIC_SWITCHES)).isEqualTo("public-switches");
     assertThat(Explanations.flagName(ClaimFlag.FRIENDS)).isEqualTo("friends");
+    assertThat(Explanations.flagName(ClaimFlag.PRIVATE_PICKUP)).isEqualTo("private-pickup");
   }
 
   @Test

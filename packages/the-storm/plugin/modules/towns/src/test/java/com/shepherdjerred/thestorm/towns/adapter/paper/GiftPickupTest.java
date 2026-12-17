@@ -21,7 +21,22 @@ final class GiftPickupTest extends AegisServer {
   }
 
   @Test
-  void anOutsiderCanCollectOnlyTheirOwnGiftOnProtectedLand() {
+  void aGiftKeptForSomeoneElseStaysTheirsOnAnOpenClaim() {
+    var item = world.dropItem(new Location(world, CLAIM_X, Y, Z), ItemStack.of(Material.BREAD));
+    assertThat(call(new PlayerAttemptPickupItemEvent(bob, item, 0)).isCancelled()).isFalse();
+
+    NpcGiftDrops.reserve(item, alice.getUniqueId());
+    assertThat(call(new PlayerAttemptPickupItemEvent(bob, item, 0)).isCancelled()).isTrue();
+
+    NpcGiftDrops.reserve(item, bob.getUniqueId());
+    assertThat(call(new PlayerAttemptPickupItemEvent(bob, item, 0)).isCancelled()).isFalse();
+  }
+
+  @Test
+  void anOutsiderCanCollectOnlyTheirOwnGiftOnAPrivateClaim() throws InterruptedException {
+    alice.teleport(new Location(world, CLAIM_X, Y, Z));
+    assertThat(server.dispatchCommand(alice, "claim flag private-pickup true")).isTrue();
+    awaitLine(alice, "private-pickup is now on here.");
     var item = world.dropItem(new Location(world, CLAIM_X, Y, Z), ItemStack.of(Material.BREAD));
     assertThat(call(new PlayerAttemptPickupItemEvent(bob, item, 0)).isCancelled()).isTrue();
 

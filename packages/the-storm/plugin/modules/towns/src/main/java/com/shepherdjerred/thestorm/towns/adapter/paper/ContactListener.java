@@ -4,7 +4,7 @@ import com.shepherdjerred.thestorm.core.world.NpcGiftDrops;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
-import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
+import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import io.papermc.paper.entity.Leashable;
 import io.papermc.paper.event.entity.EntityCollideWithEntityEvent;
@@ -29,27 +29,27 @@ import org.jspecify.annotations.Nullable;
  * Touching protected things without using them: players shoving animals and vehicles out of a town
  * by walking into them, picking up items lying on someone's land, and lightning turning a town's
  * villagers and pigs into witches and piglins.
+ *
+ * <p>Items dropped on a town's claim are anyone's to pick up unless the claim keeps them private
+ * ({@code PRIVATE_PICKUP}). Someone else's death drops and NPC gifts kept for someone else stay the
+ * land's wherever they lie (see {@link ProtectionEngine#decidePickup}).
  */
 final class ContactListener implements Listener {
 
   /** How far (in blocks) a death drop spawns from where its owner died. */
   private static final double DROP_REACH = 3.0;
 
-  /**
-   * Picking up an item lying on someone's land. Items on the ground are not in a container, so they
-   * stay the land's, opened to outsiders by the public-entities flag.
-   */
-  static final Act TAKE = new Act(Action.INTERACT_ENTITY, Subject.ENTITY);
-
   private final Guard guard;
   private final Server server;
+  private final Drops drops;
   private @Nullable Death lastDeath;
 
   private record Death(UUID player, Location at, int tick) {}
 
-  ContactListener(Guard guard, Server server) {
+  ContactListener(Guard guard, Server server, Drops drops) {
     this.guard = guard;
     this.server = server;
+    this.drops = drops;
   }
 
   /**
@@ -114,7 +114,8 @@ final class ContactListener implements Listener {
 
   /**
    * A mob (an allay, a fox, a villager) picking up an item lying on protected land takes it for
-   * whoever controls it, who must be allowed to; a mob nobody controls must come from that land.
+   * whoever controls it, who must be allowed to pick it up themselves. A mob nobody controls may
+   * take an item anyone may pick up there; anything else only when it comes from that land.
    */
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onMobPickup(EntityPickupItemEvent event) {
@@ -122,35 +123,42 @@ final class ContactListener implements Listener {
     if (picker instanceof Player) {
       return;
     }
-    var land = guard.land(event.getItem());
+    var item = event.getItem();
+    var land = guard.land(item);
     if (land instanceof Land.Wilderness) {
       return;
     }
     var controllers = guard.controllers(picker);
     var allowed =
         controllers.isEmpty()
-            ? Guard.flows(WorldEffect.ITEM_TRANSFER, land, guard.land(guard.origin(picker)))
-            : guard.allPermitQuietly(controllers, TAKE, land);
+            ? ProtectionEngine.opensPickup(land, drops.kept(item))
+                || Guard.flows(WorldEffect.ITEM_TRANSFER, land, guard.land(guard.origin(picker)))
+            : controllers.stream()
+                .allMatch(controller ->
+                    Drops.ownedBy(controller.id(), item)
+                        || guard.permitsPickupQuietly(
+                            controller, land, drops.keptFrom(controller.id(), item)));
     if (!allowed) {
       event.setCancelled(true);
     }
   }
 
   /**
-   * Items lying on someone's land belong to that land: only players who may open its containers
-   * pick them up. A player may also pick up their own drops, including death drops, and NPC gifts
-   * reserved for them.
+   * Items dropped on a town's claim are anyone's to pick up unless the claim keeps them private;
+   * then its members, trusted players and friends may, and anyone else is told whose they are.
+   * Someone else's death drop or NPC gift stays the land's, as before. A player may always pick up
+   * their own drops, including death drops, and NPC gifts reserved for them.
    */
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onPickup(PlayerAttemptPickupItemEvent event) {
     var player = event.getPlayer();
     var item = event.getItem();
-    if (player.getUniqueId().equals(item.getThrower())
-        || NpcGiftDrops.isFor(item, player.getUniqueId())) {
+    if (Drops.ownedBy(player.getUniqueId(), item)) {
       return;
     }
     var land = guard.land(item);
-    if (!(land instanceof Land.Wilderness) && !guard.permitsQuietly(player, TAKE, land)) {
+    if (!(land instanceof Land.Wilderness)
+        && !guard.permitsPickup(player, land, drops.keptFrom(player.getUniqueId(), item))) {
       event.setCancelled(true);
       event.setFlyAtPlayer(false);
     }
@@ -176,7 +184,7 @@ final class ContactListener implements Listener {
         || death.at().distance(item.getLocation()) > DROP_REACH) {
       return;
     }
-    item.setThrower(death.player());
+    drops.markDeath(item, death.player());
   }
 
   /** Lightning never turns a protected villager, pig or other creature on someone's land. */

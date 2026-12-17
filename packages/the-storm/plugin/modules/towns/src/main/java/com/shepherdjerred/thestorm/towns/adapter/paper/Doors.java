@@ -13,9 +13,13 @@ final class Doors {
 
   private Doors() {}
 
-  /** The top or bottom of the same door, when that half is the same block type. */
+  /**
+   * The top or bottom of the same door, when that half is the same block type. Only doors have two
+   * halves: a trapdoor is {@link Bisected} too, but its half says where it hangs in its own block,
+   * so a trapdoor stacked on another is a separate block, never the same door.
+   */
   static Optional<Block> otherHalf(Block block) {
-    if (!(block.getBlockData() instanceof Bisected half)) {
+    if (!(block.getBlockData() instanceof Door half)) {
       return Optional.empty();
     }
     var other =
