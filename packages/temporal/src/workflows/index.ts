@@ -354,8 +354,9 @@ export const {
   runDiscordArchiveChannelBackfill,
   runDiscordArchiveChannelOverlap,
   runDiscordArchiveDaily,
-  runDiscordArchivePublishStats,
-} = { ...discordArchive, ...discordArchivePublishStats };
+} = { ...discordArchive };
+export const runDiscordArchivePublishStats =
+  discordArchivePublishStats.runDiscordArchivePublishStats;
 
 export async function runGlitterContextRefresh(
   input: GlitterContextRefreshInput = {},
