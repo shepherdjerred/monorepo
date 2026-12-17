@@ -8,7 +8,6 @@ import {
   createDatabase,
   createPrismaErrorsRepository,
 } from "#infrastructure/db.ts";
-import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
 import {
   createMailOutboxClient,
   dispatchPendingOutbox,
@@ -30,14 +29,10 @@ for (const [key, value] of Object.entries(Bun.env)) {
 }
 
 const rawDbUrl = effectiveEnv["DATABASE_URL"];
-const hasDatabaseUrl = rawDbUrl !== undefined && rawDbUrl.trim().length > 0;
-if (!hasDatabaseUrl) {
-  effectiveEnv["DATABASE_URL"] =
-    "postgresql://smoke:smoke@127.0.0.1:15432/errors";
-  const rawMode = effectiveEnv["FEATURE_FLAGS_MODE"];
-  if (rawMode === undefined || rawMode.trim().length === 0) {
-    effectiveEnv["FEATURE_FLAGS_MODE"] = "disabled";
-  }
+if (rawDbUrl === undefined || rawDbUrl.trim().length === 0) {
+  throw new Error(
+    "DATABASE_URL is required: errors stores everything in PostgreSQL and has no in-memory production mode (local fixture data: bun run dev -- --fixture)",
+  );
 }
 
 const config = BootstrapSchema.parse(effectiveEnv);
@@ -72,18 +67,11 @@ const onCanonicalProjectConflicts = (
     );
   }
 };
-const repo = hasDatabaseUrl
-  ? createPrismaErrorsRepository(createDatabase(config.DATABASE_URL), {
-      publicIngestOrigin: config.PUBLIC_INGEST_ORIGIN,
-      consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
-      onCanonicalProjectConflicts,
-    })
-  : createInMemoryErrorsRepository({
-      publicIngestOrigin: config.PUBLIC_INGEST_ORIGIN,
-      consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
-      healthy: () => false,
-      onCanonicalProjectConflicts,
-    });
+const repo = createPrismaErrorsRepository(createDatabase(config.DATABASE_URL), {
+  publicIngestOrigin: config.PUBLIC_INGEST_ORIGIN,
+  consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
+  onCanonicalProjectConflicts,
+});
 
 const mailClient =
   config.MAIL_API_URL === undefined || config.MAIL_API_TOKEN === undefined

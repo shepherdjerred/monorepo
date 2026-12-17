@@ -9,6 +9,7 @@
         "src/domain",
         "src/infrastructure",
         "src/client",
+        "src/index.test.ts",
         "src/server/app.test.ts",
         "src/server/trpc.test.ts",
         "src/architecture-boundaries.test.ts",

@@ -99,4 +99,11 @@ across a full release of every caller (serve both, move callers, then delete).
 ```bash
 # Run standalone with seeded in-memory fixture data + Vite HMR:
 bun run dev -- --fixture
+
+# Or against a real database (the dev server refuses to start with neither):
+DATABASE_URL=postgresql://... bun run dev
 ```
+
+The production entry point (`bun src/index.ts`) always requires
+`DATABASE_URL` and exits with an error without it; only `dev.ts --fixture`
+builds the in-memory repository.
