@@ -396,16 +396,42 @@ export async function findMaintenanceReceipt(
   };
 }
 
-export function maintenanceResult(
-  logs: readonly { data: string | null; line: number }[],
-) {
-  const lines = logs
+type MaintenanceLogEntry = { data: string | null; line: number };
+const MaintenanceLogSchema = z.array(
+  z.object({ data: z.string().nullable(), line: z.number() }),
+);
+
+/** A step log's decoded lines, in order. */
+export function maintenanceLogLines(
+  logs: readonly MaintenanceLogEntry[],
+): string[] {
+  return logs
     .toSorted((a, b) => a.line - b.line)
     .map((entry) =>
       entry.data === null ? "" : decodeMaintenanceLog(entry.data),
     )
     .join("\n")
     .split(/\r?\n/u);
+}
+
+/** Reads one step's whole log from Woodpecker. */
+export async function maintenanceStepLog(
+  pipeline: number,
+  stepId: number,
+): Promise<string[]> {
+  return maintenanceLogLines(
+    MaintenanceLogSchema.parse(
+      await maintenanceApi(
+        `/${pipeline.toString()}/${stepId.toString()}`,
+        {},
+        "logs",
+      ),
+    ),
+  );
+}
+
+export function maintenanceResult(logs: readonly MaintenanceLogEntry[]) {
+  const lines = maintenanceLogLines(logs);
   const records = lines.filter((line) =>
     line.startsWith("CI_MAINTENANCE_RESULT "),
   );
@@ -440,14 +466,12 @@ async function maintenanceWasDeferred(
     );
   if (step === undefined)
     throw new Error("Maintenance receipt has no command step");
-  const logs = z
-    .array(z.object({ data: z.string().nullable(), line: z.number() }))
-    .parse(
-      await maintenanceApi(
-        `/${pipeline.number.toString()}/${step.id.toString()}`,
-        {},
-        "logs",
-      ),
-    );
+  const logs = MaintenanceLogSchema.parse(
+    await maintenanceApi(
+      `/${pipeline.number.toString()}/${step.id.toString()}`,
+      {},
+      "logs",
+    ),
+  );
   return maintenanceResult(logs).status === "deferred";
 }

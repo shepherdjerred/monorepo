@@ -87,6 +87,11 @@ export async function runWorkflowWithActivityWorker<T>(
     activityTaskQueue: string;
     workflowPath: string;
     activities: NonNullable<WorkerOptions["activities"]>;
+    /** Activities the Workflow routes to other task queues. */
+    otherActivityWorkers?: {
+      taskQueue: string;
+      activities: NonNullable<WorkerOptions["activities"]>;
+    }[];
     execute: () => Promise<T>;
   },
 ): Promise<T> {
@@ -96,13 +101,21 @@ export async function runWorkflowWithActivityWorker<T>(
     taskQueue: TASK_QUEUES.WORKFLOWS,
     workflowBundle: await workflowBundleFor(options.workflowPath),
   });
-  const activityWorker = await Worker.create({
-    connection: environment.nativeConnection,
-    namespace: options.namespace ?? "default",
-    taskQueue: options.activityTaskQueue,
-    activities: options.activities,
-  });
-  const activityRun = activityWorker.run();
+  const activityWorkers = await Promise.all(
+    [
+      { taskQueue: options.activityTaskQueue, activities: options.activities },
+      ...(options.otherActivityWorkers ?? []),
+    ].map(
+      async ({ taskQueue, activities }) =>
+        await Worker.create({
+          connection: environment.nativeConnection,
+          namespace: options.namespace ?? "default",
+          taskQueue,
+          activities,
+        }),
+    ),
+  );
+  const activityRuns = activityWorkers.map((worker) => worker.run());
   try {
     const observed = observeWorkflowResult(options.execute());
     try {
@@ -111,8 +124,8 @@ export async function runWorkflowWithActivityWorker<T>(
       return await observed.promise;
     }
   } finally {
-    activityWorker.shutdown();
-    await activityRun;
+    for (const worker of activityWorkers) worker.shutdown();
+    await Promise.all(activityRuns);
   }
 }
 

@@ -59,6 +59,21 @@ export type CiExtendedVerifySkipReason =
   | "deferred"
   | "superseded";
 
+/**
+ * The Workflow's input. The schedule passes none. `reportPipeline` skips
+ * submission and runs only the terminal decision and the Tracker report for
+ * an existing nightly pipeline, so the report path can be proven, or a report
+ * lost while Tracker writes were paused re-posted, without waiting for a night.
+ */
+export type CiExtendedVerifyInput = { reportPipeline?: number };
+
+/**
+ * How a night ended. `starved` means no required workflow reported a test
+ * verdict: the run hit the Workflow's own deadline, or every unfinished
+ * workflow was killed before turbo printed a summary (a long CI queue wait).
+ */
+export type ExtendedVerifyVerdict = "green" | "red" | "starved";
+
 export type CiExtendedVerifyResult =
   | {
       outcome: "verified";
@@ -67,7 +82,73 @@ export type CiExtendedVerifyResult =
       commit: string;
       durationMs: number;
     }
-  | { outcome: "skipped"; reason: CiExtendedVerifySkipReason; detail: string };
+  | { outcome: "skipped"; reason: CiExtendedVerifySkipReason; detail: string }
+  | {
+      /** A `reportPipeline` run: the verdict is reported, never thrown. */
+      outcome: "reported";
+      pipeline: number;
+      url: string;
+      verdict: ExtendedVerifyVerdict;
+      report: ExtendedVerifyReportOutcome;
+    };
+
+/** One required workflow that did not succeed, as its main step's log shows it. */
+export type ExtendedVerifyWorkflowFinding = {
+  name: string;
+  state: string;
+  /** Tasks on turbo's ` Failed:` summary line; empty without one. */
+  failedTasks: string[];
+  /** turbo's task total, when it printed a summary. */
+  totalTasks: number | null;
+  /** False when the workflow ended (or never ran) without a turbo verdict. */
+  finished: boolean;
+  detail: string;
+};
+
+export type ExtendedVerifyNightRef = {
+  pipeline: number;
+  url: string;
+  source: string;
+  /** UTC date of the pipeline's creation, `YYYY-MM-DD`. */
+  night: string;
+  status: string;
+};
+
+export type ExtendedVerifyCommitRange = {
+  base: string;
+  head: string;
+  total: number;
+  /** Newest first, capped; each squash subject carries its pull request. */
+  commits: { sha: string; subject: string }[];
+  compareUrl: string;
+};
+
+export type ExtendedVerifyEvidence = {
+  night: ExtendedVerifyNightRef;
+  /** Required workflows that did not succeed; empty on a green night. */
+  findings: ExtendedVerifyWorkflowFinding[];
+  lastGreen: ExtendedVerifyNightRef | null;
+  previousNight: ExtendedVerifyNightRef | null;
+  sinceLastGreen: ExtendedVerifyCommitRange | null;
+  sincePreviousNight: ExtendedVerifyCommitRange | null;
+};
+
+/** What the Workflow asks the Tracker report activity to record. */
+export type ExtendedVerifyNightReport = {
+  verdict: ExtendedVerifyVerdict;
+  /** Set when the Workflow's own deadline ended observation. */
+  deadline: { hours: number; status: string } | null;
+  evidence: ExtendedVerifyEvidence;
+};
+
+export type ExtendedVerifyReportOutcome =
+  | { action: "created"; issue: string }
+  | { action: "commented"; issue: string }
+  | { action: "closed"; issue: string }
+  | { action: "already-reported"; issue: string }
+  | { action: "none"; detail: string }
+  | { action: "paused"; detail: string }
+  | { action: "failed"; detail: string };
 
 /** The durable `ciExtendedVerify` memo a describe call exposes. */
 export type CiExtendedVerifyMemo = {
@@ -77,6 +158,9 @@ export type CiExtendedVerifyMemo = {
   url: string | null;
   status: string | null;
   observation: string;
+  /** Set at the terminal decision; `starved` nights are countable apart from red ones. */
+  outcome?: ExtendedVerifyVerdict | "skipped";
+  report?: ExtendedVerifyReportOutcome;
 };
 
 export function extendedVerifyMessage(requestId: string): string {
@@ -136,4 +220,27 @@ export function extendedVerifyFailureMessage(
       : problems.join(", ");
   const commit = (source ?? receipt.commit).slice(0, 12);
   return `Extended verify pipeline ${receipt.number.toString()} ended ${receipt.status} at ${commit} (${detail}): ${receipt.url}`;
+}
+
+/**
+ * A night with no test verdict at all was starved of CI capacity, not red:
+ * the Workflow's deadline ended it, or every unfinished workflow was killed
+ * (Woodpecker's own timeout) before turbo printed a summary.
+ */
+export function classifyRedNight(
+  findings: readonly ExtendedVerifyWorkflowFinding[],
+  deadlineHit: boolean,
+): Exclude<ExtendedVerifyVerdict, "green"> {
+  if (deadlineHit) return "starved";
+  return findings.length > 0 && findings.every((finding) => !finding.finished)
+    ? "starved"
+    : "red";
+}
+
+/** The failure text for a pipeline still not terminal at the Workflow's deadline. */
+export function extendedVerifyDeadlineMessage(
+  receipt: ExtendedVerifyReceipt,
+  hours: number,
+): string {
+  return `Extended verify pipeline ${receipt.number.toString()} did not finish within ${hours.toString()} hours of submission (status ${receipt.status}): ${receipt.url}`;
 }

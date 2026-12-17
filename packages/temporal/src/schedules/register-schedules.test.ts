@@ -641,9 +641,9 @@ const WORKFLOW_MAX_SLEEP_MS: Record<string, number> = {
   // Activity time and retries are covered by SLACK_MS below.
   runVacuumIfNotHome: 7 * ONE_MINUTE,
   // nightly extended verify: up to 6 × 10m deferrals behind a CI canary, a 1m
-  // read-back after an ambiguous write, then 2m polls for the life of the
-  // 90m verify-extended lane plus its Kueue admission wait.
-  runCiExtendedVerifyWorkflow: 3 * ONE_HOUR,
+  // read-back after an ambiguous write, then 2m polls until the pipeline ends
+  // or the Workflow's 5h deadline (one poll may start just before it).
+  runCiExtendedVerifyWorkflow: 6 * ONE_HOUR + 3 * ONE_MINUTE,
   scanStormWeeklyNews: 48 * ONE_HOUR,
   // The readiness/source poll and a queued protected Job can wait without a
   // finite upper bound; the Workflow must retain ownership until settlement.
