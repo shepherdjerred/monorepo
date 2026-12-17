@@ -469,6 +469,17 @@ describe("a red night has an owner", () => {
     });
   }, 60_000);
 
+  // The fixtures are histories main's pre-patch Workflow produced, so they must
+  // agree with today's green definition (`CI_EXTENDED_REQUIRED_WORKFLOWS`): a
+  // green fixture missing a required workflow is no longer green, and replay
+  // diverges. To re-record, copy the pre-patch `extended-verify.ts` and
+  // `shared/ci-extended-verify.ts` (`git show <pre-patch main>:...`) into a
+  // temporary directory here, point the copy's shared import at its sibling,
+  // run it in `TestWorkflowEnvironment.createTimeSkipping()` with a 4-hour
+  // execution timeout and no input (source `a`×40; receipt 77 at commit `b`×40
+  // listing every required workflow, submitted `created`, then polled
+  // `running` and `success` or `failure`), and write each history with
+  // `historyToJSON`, pretty-printed. Delete the temporary directory afterwards.
   test.each([
     { night: "red", history: failureBeforeOwner },
     { night: "green", history: successBeforeOwner },

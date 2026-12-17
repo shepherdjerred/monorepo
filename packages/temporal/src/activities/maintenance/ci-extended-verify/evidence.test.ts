@@ -135,6 +135,7 @@ const ALL_GREEN = [
   workflow("paper-smoke-nightly", "success", 12),
   workflow("verify-coverage-nightly", "success", 13),
   workflow("verify-browser-coverage-nightly", "success", 14),
+  workflow("scout-design-audit-nightly", "success", 15),
 ];
 
 beforeEach(() => {
@@ -153,6 +154,7 @@ test("a red night's evidence reads failed tasks, the previous and last green nig
         workflow("paper-smoke-nightly", "success", 22),
         workflow("verify-coverage-nightly", "success", 23),
         workflow("verify-browser-coverage-nightly", "success", 24),
+        workflow("scout-design-audit-nightly", "success", 25),
       ]),
     ],
     ["/250", night(250, "failure", PREVIOUS, ALL_GREEN)],
