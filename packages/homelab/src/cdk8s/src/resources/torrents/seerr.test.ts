@@ -106,7 +106,7 @@ describe("createSeerrDeployment", () => {
     );
   });
 
-  test("declares one-time replacement intent for the liveness handler change", () => {
+  test("applies ordinarily after the one-time probe handler replacement", () => {
     const app = new App();
     const chart = new Chart(app, "media", {
       namespace: "media",
@@ -118,47 +118,35 @@ describe("createSeerrDeployment", () => {
         .toJson()
         .find((manifest: { kind?: string }) => manifest.kind === "Deployment"),
     );
-    // Config persists on the separate claim, not in the Deployment, so a
-    // delete-and-recreate of the Deployment leaves it in place.
-    expect(target.spec.template.spec.volumes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          persistentVolumeClaim: expect.objectContaining({
-            claimName: expect.stringContaining("seerr-pvc"),
-          }),
-        }),
-      ]),
+    // The INC-137 Force/Replace intent was one-time; left in place, every sync
+    // would delete and recreate the Deployment instead of patching it.
+    expect(target.metadata.annotations ?? {}).not.toHaveProperty(
+      "argocd.argoproj.io/sync-options",
     );
 
-    // The live Deployment as #5617 left it: no sync options, httpGet liveness.
-    const { annotations: _annotations, ...liveMetadata } = target.metadata;
-    const live = structuredClone({ ...target, metadata: liveMetadata });
-    for (const container of live.spec.template.spec.containers) {
-      container.livenessProbe = {
-        httpGet: { path: "/api/v1/settings/public", port: 5055 },
-      };
-    }
-    const resource = (targetState: unknown) => ({
-      group: "apps",
-      kind: "Deployment",
-      namespace: "media",
-      name: target.metadata.name,
-      liveState: JSON.stringify(live),
-      targetState: JSON.stringify(targetState),
-    });
-
-    expect(target.metadata.annotations).toEqual(
-      expect.objectContaining({
-        "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
-      }),
-    );
-    expect(analyzeApplySafety([resource(target)])).toEqual([]);
-    // Without the intent the preflight refuses exactly as in INC-137.
+    // The live Deployment as the replacement left it: exec liveness, with the
+    // one-time annotation still present. Dropping it is an ordinary patch.
+    const live = {
+      ...target,
+      metadata: {
+        ...target.metadata,
+        annotations: {
+          "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
+        },
+      },
+    };
     expect(
-      analyzeApplySafety([resource({ ...target, metadata: liveMetadata })]),
-    ).toEqual([
-      `apps/Deployment media/${target.metadata.name} changes /spec/template/spec/containers/[name=main]/livenessProbe handler from httpGet to exec; use a resource-scoped replace`,
-    ]);
+      analyzeApplySafety([
+        {
+          group: "apps",
+          kind: "Deployment",
+          namespace: "media",
+          name: target.metadata.name,
+          liveState: JSON.stringify(live),
+          targetState: JSON.stringify(target),
+        },
+      ]),
+    ).toEqual([]);
   });
 
   test("its egress policy reaches the mail broker's SMTP listener", () => {
