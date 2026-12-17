@@ -1,0 +1,64 @@
+import type { Database } from "bun:sqlite";
+
+// Additive column migrations for databases created before a column existed. Each one is guarded,
+// so running them on a current database is a no-op.
+
+function columnNamesFor(db: Database, table: string): Set<string> {
+  const cols = db
+    .query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+    .all();
+  return new Set(cols.map((col) => col.name));
+}
+
+export function migratePlayerGameplayColumns(db: Database): void {
+  const names = columnNamesFor(db, "player_gameplay");
+
+  if (names.has("coins") && !names.has("crystals")) {
+    db.run(
+      "DROP INDEX IF EXISTS idx_gameplay_coins; ALTER TABLE player_gameplay RENAME COLUMN coins TO crystals;",
+    );
+  }
+  if (!names.has("rwf_credits")) {
+    db.run(
+      "ALTER TABLE player_gameplay ADD COLUMN rwf_credits INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
+  if (!names.has("town_kind")) {
+    db.run("ALTER TABLE player_gameplay ADD COLUMN town_kind TEXT;");
+  }
+  db.run(
+    "UPDATE player_gameplay SET town_role = 'assistant' WHERE town_role = 'officer';",
+  );
+  db.run(
+    "CREATE INDEX IF NOT EXISTS idx_gameplay_crystals ON player_gameplay(crystals DESC);",
+  );
+}
+
+export function migrateV3Columns(db: Database): void {
+  if (!columnNamesFor(db, "players").has("skin_texture_hash")) {
+    db.run("ALTER TABLE players ADD COLUMN skin_texture_hash TEXT;");
+  }
+  const combatCols = columnNamesFor(db, "combat_events");
+  if (!combatCols.has("mob_level")) {
+    db.run("ALTER TABLE combat_events ADD COLUMN mob_level INTEGER;");
+  }
+
+  const stateCols = columnNamesFor(db, "server_state");
+  if (!stateCols.has("health_json")) {
+    db.run("ALTER TABLE server_state ADD COLUMN health_json TEXT;");
+  }
+  if (!stateCols.has("economy_json")) {
+    db.run("ALTER TABLE server_state ADD COLUMN economy_json TEXT;");
+  }
+  if (!stateCols.has("domain_captured_at")) {
+    db.run("ALTER TABLE server_state ADD COLUMN domain_captured_at TEXT;");
+  }
+
+  const bounceCols = columnNamesFor(db, "connection_bounces");
+  if (!bounceCols.has("kick_cause")) {
+    db.run("ALTER TABLE connection_bounces ADD COLUMN kick_cause TEXT;");
+  }
+  if (!bounceCols.has("context_json")) {
+    db.run("ALTER TABLE connection_bounces ADD COLUMN context_json TEXT;");
+  }
+}

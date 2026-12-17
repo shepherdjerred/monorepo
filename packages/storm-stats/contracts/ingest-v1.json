@@ -146,7 +146,9 @@
       "playerName",
       "category",
       "reason",
-      "joinAddress"
+      "joinAddress",
+      "kickCause",
+      "context"
     ],
     "rwf_match_completed": [
       "type",
@@ -311,6 +313,18 @@
       "title"
     ]
   },
+  "connectionBounceContextFields": [
+    "platform",
+    "clientVersion",
+    "clientBrand",
+    "pingMs",
+    "world",
+    "x",
+    "y",
+    "z",
+    "lastTeleport",
+    "evidence"
+  ],
   "rwfMatchPlayerFields": [
     "uuid",
     "name",

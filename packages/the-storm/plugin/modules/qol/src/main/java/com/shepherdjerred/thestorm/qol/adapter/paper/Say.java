@@ -12,6 +12,7 @@ final class Say {
   static final String SLEEP = "Sleep";
   static final String SORT = "Sort";
   static final String STORM = "The Storm";
+  static final String BEACON = "Beacon";
 
   private Say() {}
 

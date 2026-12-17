@@ -43,8 +43,9 @@ function applyConnectionBounce(
 ): void {
   db.query(
     `INSERT INTO connection_bounces (
-      event_id, occurred_at, player_uuid, player_name, category, reason, join_address
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      event_id, occurred_at, player_uuid, player_name, category, reason, join_address,
+      kick_cause, context_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     event.eventId,
     event.occurredAt,
@@ -53,6 +54,8 @@ function applyConnectionBounce(
     event.category,
     event.reason,
     event.joinAddress,
+    event.kickCause ?? null,
+    event.context == null ? null : JSON.stringify(event.context),
   );
 
   if (event.playerUuid !== null) {

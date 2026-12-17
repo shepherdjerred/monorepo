@@ -199,7 +199,9 @@ public final class ConnectionFunnelListener extends PacketListenerAbstract {
             playerName,
             BounceCategory.CONFIG_DROP,
             ConnectionFunnel.formatConfigBounceReason(drop),
-            drop.client().joinAddress()));
+            drop.client().joinAddress(),
+            null,
+            null));
   }
 
   static String extractReasonText(@Nullable Component shadedReason) {

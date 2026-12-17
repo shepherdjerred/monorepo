@@ -103,6 +103,20 @@ export const CombatEventSchema = z.strictObject({
   mobLevel: MobLevelSchema.nullable(),
 });
 
+/** Where a kicked player was and what preceded the kick (additive in v3). */
+export const ConnectionBounceContextSchema = z.strictObject({
+  platform: PlatformSchema,
+  clientVersion: z.string().min(1).max(64).nullable(),
+  clientBrand: z.string().min(1).max(64).nullable(),
+  pingMs: NullablePingSchema,
+  world: z.string().min(1).max(64),
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+  lastTeleport: z.string().min(1).max(160).nullable(),
+  evidence: z.string().min(1).max(480).nullable(),
+});
+
 export const ConnectionBounceEventSchema = z.strictObject({
   type: z.literal("connection_bounce"),
   eventId: UuidSchema,
@@ -112,6 +126,9 @@ export const ConnectionBounceEventSchema = z.strictObject({
   category: BounceCategorySchema,
   reason: z.string().max(240),
   joinAddress: z.string().min(1).max(255).nullable(),
+  // Optional so storm-stats can deploy before plugins that send them.
+  kickCause: z.string().min(1).max(64).nullable().optional(),
+  context: ConnectionBounceContextSchema.nullable().optional(),
 });
 
 export const RwfMatchCompletedEventSchema = z.strictObject({

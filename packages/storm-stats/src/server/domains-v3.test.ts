@@ -61,6 +61,7 @@ import {
   AdvancementUnlockedEventSchema,
   ArenaRunCompletedEventSchema,
   CombatEventSchema,
+  ConnectionBounceContextSchema,
   ConnectionBounceEventSchema,
   IngestBatchSchema,
   PlayerGameplaySnapshotSchema,
@@ -74,6 +75,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import { createIngestApp } from "./app.ts";
+import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { initializeSchema } from "./schema.ts";
 import { StormStatsStore } from "./store.ts";
 import { openSeededTestApps, requestJson } from "./test-harness.ts";
@@ -115,6 +117,9 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   );
   expect(Object.keys(ConnectionBounceEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.connection_bounce,
+  );
+  expect(Object.keys(ConnectionBounceContextSchema.shape)).toEqual(
+    INGEST_CONTRACT.connectionBounceContextFields,
   );
   expect(Object.keys(RwfMatchCompletedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.rwf_match_completed,
@@ -892,5 +897,91 @@ test("migrates a creative_plots table with NOT NULL biome and keeps its rows", (
       )
       .all(),
   ).toEqual([]);
+  db.close();
+});
+
+test("adds kick cause and context to legacy connection_bounces and keeps old-shape bounces", () => {
+  const db = new Database(":memory:");
+  db.run(`
+    CREATE TABLE connection_bounces (
+      event_id TEXT PRIMARY KEY,
+      occurred_at TEXT NOT NULL,
+      player_uuid TEXT,
+      player_name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      join_address TEXT
+    );
+  `);
+  initializeSchema(db);
+  initializeSchema(db);
+
+  const context = {
+    platform: "bedrock",
+    clientVersion: "26.3",
+    clientBrand: "Geyser",
+    pingMs: 87,
+    world: "map2",
+    x: 325.5,
+    y: 70.12,
+    z: 512.25,
+    lastTeleport:
+      "PLUGIN world 0.0 64.0 0.0 -> map2 325.5 64.0 512.5 1200ms ago",
+    evidence: "damage=ENTITY_EXPLOSION 12.0 400ms ago",
+  } as const;
+  ingestBatchInTransaction(db, {
+    schemaVersion: 3,
+    batchId: "abababab-abab-4000-8000-000000000001",
+    serverName: "The Storm",
+    sentAt: "2026-12-16T19:06:00Z",
+    events: [
+      {
+        type: "connection_bounce",
+        eventId: "abababab-abab-4000-8000-000000000002",
+        occurredAt: "2026-12-16T19:05:01Z",
+        playerUuid: null,
+        playerName: "Kicked",
+        category: "kicked",
+        reason: "Flying is not enabled on this server",
+        joinAddress: null,
+        kickCause: "FLYING_PLAYER",
+        context,
+      },
+      {
+        type: "connection_bounce",
+        eventId: "abababab-abab-4000-8000-000000000003",
+        occurredAt: "2026-12-16T19:05:02Z",
+        playerUuid: null,
+        playerName: "Legacy",
+        category: "full",
+        reason: "Server full",
+        joinAddress: "ts-mc.net",
+      },
+    ],
+    playerSnapshots: [],
+    serverSnapshot: null,
+    domainSnapshots: null,
+  });
+
+  const rows = db
+    .query<
+      {
+        player_name: string;
+        kick_cause: string | null;
+        context_json: string | null;
+      },
+      []
+    >(
+      "SELECT player_name, kick_cause, context_json FROM connection_bounces ORDER BY occurred_at",
+    )
+    .all();
+  expect(rows).toEqual([
+    {
+      player_name: "Kicked",
+      kick_cause: "FLYING_PLAYER",
+      context_json: JSON.stringify(context),
+    },
+    { player_name: "Legacy", kick_cause: null, context_json: null },
+  ]);
   db.close();
 });
