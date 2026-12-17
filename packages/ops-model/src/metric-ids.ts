@@ -33,7 +33,6 @@ export const METRIC_IDS = {
 
   aiCostMonthToDateUsd: "ai.cost.month_to_date_usd",
   aiCostProjectedUsd: "ai.cost.projected_month_usd",
-  aiPaidTopUpsUsd: "ai.cash.top_ups_month_to_date_usd",
   aiCodexApiKeyEstimateUsd: "ai.cost.codex_api_key_catalog_month_to_date_usd",
   aiTokens24h: "ai.tokens_24h",
   aiQuotaMaxUsedRatio: "ai.quota.max_used_ratio",

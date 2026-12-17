@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { ErrorsIssue } from "@shepherdjerred/ops-clients/errors.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
-import { flagValueSchema } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import {
   mapAi,
   monthProgress,
@@ -303,10 +302,6 @@ describe("ai", () => {
     );
     expect(metrics["ai.cost.month_to_date_usd"]).toEqual([spent, "ok"]);
     expect(metrics["ai.cost.projected_month_usd"]?.[1]).toBe("ok");
-    expect(metrics["ai.cash.top_ups_month_to_date_usd"]).toEqual([
-      null,
-      "unknown",
-    ]);
     expect(metrics["ai.tokens_24h"]).toEqual([1000, "ok"]);
     // 85% of a session window that resets in three hours clears by itself.
     expect(metrics["ai.quota.max_used_ratio"]).toEqual([0.85, "info"]);
@@ -317,7 +312,6 @@ describe("ai", () => {
       usedRatio: 0.85,
       resetsAt: "2026-09-24T15:00:00.000Z",
     });
-    expect(result.signals.some((s) => s.id === "ai:budget")).toBe(false);
   });
 
   test("no token series at all is null, not zero", () => {
@@ -330,46 +324,7 @@ describe("ai", () => {
     ).toBe(true);
   });
 
-  test("counts paid charges across providers in the UTC month", () => {
-    const receipt = {
-      provider: "openai" as const,
-      transactionId: "r1",
-      purchasedAt: "2026-09-01T00:00:00Z",
-      amountCents: 2100,
-    };
-    const ledger = {
-      receiptsReconciledAt: now.toISOString(),
-      credits: {
-        openai: {
-          balanceCents: 0,
-          verifiedAt: hoursAgo(1),
-          renewsAt: "2026-10-12T00:00:00Z",
-        },
-        anthropic: {
-          balanceCents: 4300,
-          verifiedAt: hoursAgo(25),
-          renewsAt: "2026-10-03T00:00:00Z",
-        },
-      },
-      receipts: [
-        receipt,
-        { ...receipt, provider: "anthropic" as const },
-        {
-          ...receipt,
-          provider: "other" as const,
-          transactionId: "other-provider-charge-1",
-          amountCents: 900,
-        },
-        {
-          ...receipt,
-          transactionId: "r2",
-          purchasedAt: "2026-08-31T23:59:59Z",
-        },
-      ],
-    };
-    const parsedLedger = flagValueSchema("temporal-api-credit-ledger").parse(
-      JSON.stringify(ledger),
-    );
+  test("maps provider spend and project caps from billed samples", () => {
     const result = mapAi(
       ai({
         clusterMtd: [sample(1.5)],
@@ -393,25 +348,10 @@ describe("ai", () => {
         billed7d: [sample(72.5, { provider: "anthropic", account: "default" })],
       }),
       now,
-      parsedLedger,
     );
-    expect(
-      result.metrics.find((m) => m.id === "ai.cash.top_ups_month_to_date_usd"),
-    ).toMatchObject({ value: 51, severity: "error" });
     const signals = new Map(
       result.signals.map((signal) => [signal.id, signal]),
     );
-    expect(signals.get("ai:api-credit:openai")).toMatchObject({
-      severity: "warning",
-      attributes: { balanceUsd: 0, exhausted: true },
-    });
-    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
-      severity: "unknown",
-      attributes: { stale: true },
-    });
-    expect(
-      signals.get("ai:api-credit:anthropic")?.attributes,
-    ).not.toHaveProperty("balanceUsd");
     expect(signals.get("ai:api-provider-spend:anthropic")).toMatchObject({
       severity: "unknown",
     });
@@ -426,115 +366,9 @@ describe("ai", () => {
       remainingUsd: 17.5,
       capStatus: "api-managed",
     });
-    expect(signals.get("ai:budget")).toMatchObject({
-      severity: "error",
-      needsMe: true,
-    });
-    expect(
-      flagValueSchema("temporal-api-credit-ledger").safeParse(
-        JSON.stringify({ ...ledger, receipts: [receipt, receipt] }),
-      ).success,
-    ).toBe(false);
-    const afterRollover = mapAi(
-      ai({}),
-      new Date("2026-10-01T00:00:00Z"),
-      parsedLedger,
+    expect(result.signals.some((signal) => signal.kind === "api-credit")).toBe(
+      false,
     );
-    expect(
-      afterRollover.metrics.find(
-        (m) => m.id === "ai.cash.top_ups_month_to_date_usd",
-      )?.value,
-    ).toBeNull();
-  });
-});
-
-describe("ai credit debt and project caps", () => {
-  test("an expired grant is stale even if verified recently; missing renewal dates are supported", () => {
-    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
-      JSON.stringify({
-        receiptsReconciledAt: now.toISOString(),
-        credits: {
-          openai: {
-            balanceCents: 2000,
-            verifiedAt: hoursAgo(1),
-            expiresAt: now.toISOString(),
-          },
-          anthropic: { balanceCents: 0, verifiedAt: hoursAgo(1) },
-        },
-        receipts: [],
-      }),
-    );
-    const result = mapAi(ai({}), now, ledger);
-    const signals = new Map(
-      result.signals.map((signal) => [signal.id, signal]),
-    );
-    expect(signals.get("ai:api-credit:openai")).toMatchObject({
-      severity: "unknown",
-      attributes: { expiresAt: now.toISOString(), stale: true },
-    });
-    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
-      severity: "warning",
-      needsMe: true,
-      title: "Anthropic free API credits exhausted",
-      attributes: { balanceUsd: 0, exhausted: true },
-    });
-    expect(
-      signals.get("ai:api-credit:anthropic")?.attributes,
-    ).not.toHaveProperty("outstandingBalanceUsd");
-  });
-
-  test("warns on exhausted credits and unpaid balance due without counting debt as paid receipts", () => {
-    const ledger = flagValueSchema("temporal-api-credit-ledger").parse(
-      JSON.stringify({
-        receiptsReconciledAt: now.toISOString(),
-        credits: {
-          openai: {
-            balanceCents: 15_570,
-            outstandingBalanceCents: 25,
-            verifiedAt: hoursAgo(1),
-          },
-          anthropic: {
-            balanceCents: 0,
-            outstandingBalanceCents: 19,
-            verifiedAt: hoursAgo(1),
-            renewsAt: "2026-10-03T00:00:00Z",
-          },
-        },
-        receipts: [],
-      }),
-    );
-    const result = mapAi(ai({}), now, ledger);
-    const signals = new Map(
-      result.signals.map((signal) => [signal.id, signal]),
-    );
-    expect(signals.get("ai:api-credit:anthropic")).toMatchObject({
-      severity: "warning",
-      needsMe: true,
-      title: "Anthropic free API credits exhausted ($0.19 balance due)",
-      attributes: {
-        provider: "anthropic",
-        balanceUsd: 0,
-        exhausted: true,
-        outstandingBalanceUsd: 0.19,
-        stale: false,
-      },
-    });
-    expect(signals.get("ai:api-credit:openai")).toMatchObject({
-      severity: "warning",
-      needsMe: true,
-      title: "OpenAI free API credits ($0.25 balance due)",
-      attributes: {
-        provider: "openai",
-        balanceUsd: 155.7,
-        exhausted: false,
-        outstandingBalanceUsd: 0.25,
-        stale: false,
-      },
-    });
-    expect(
-      result.metrics.find((m) => m.id === "ai.cash.top_ups_month_to_date_usd"),
-    ).toMatchObject({ value: 0, severity: "ok" });
-    expect(signals.has("ai:budget")).toBe(false);
   });
 });
 

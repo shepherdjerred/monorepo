@@ -253,4 +253,12 @@ export const retiredFlagDeclarations = [
     namespace: "streambot",
     key: "streambot-assistant-v2-enabled",
   },
+  // API credit-balance tracking was dropped: neither provider exposes the
+  // remaining balance to an API key, so the manual ledger has no reader.
+  // temporal is a prod-only active deployment.
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-api-credit-ledger",
+  },
 ] as const;

@@ -2097,14 +2097,6 @@
         "count": 1
       }
     ],
-    "temporal-api-credit-ledger": [
-      {
-        "package": "@shepherdjerred/temporal",
-        "file": "packages/temporal/src/activities/ops/ai/credit-ledger.ts",
-        "kind": "constant",
-        "count": 1
-      }
-    ],
     "temporal-call-graph-tracing": [
       {
         "package": "@shepherdjerred/temporal",

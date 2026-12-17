@@ -1,10 +1,9 @@
-import { Temporal } from "@js-temporal/polyfill";
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { SignalSchema } from "@shepherdjerred/ops-model/snapshot.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PaidApiSpendPanel, ProviderApiSpendPanel } from "./ai-api-spend.tsx";
+import { ProviderApiSpendPanel } from "./ai-api-spend.tsx";
 import { fixtureOpsIngest } from "#test-fixtures/ops-snapshot";
 import { fixtureApiSpendSignals } from "#test-fixtures/ops-snapshot-ai";
 
@@ -24,34 +23,23 @@ function rowHtml(html: string, rowHeader: string): string {
 }
 
 describe("AI API spend panels", () => {
-  it("keeps paid charges, provider usage, credit debt, Codex estimate, and cap status distinct", () => {
+  it("shows provider usage, Codex catalog estimate, remaining allowances, and cap status", () => {
     const { snapshot } = fixtureOpsIngest(NOW);
     const section = findSection(snapshot, "ai");
-
-    const paidHtml = renderToStaticMarkup(
-      <PaidApiSpendPanel section={section} />,
-    );
-    expect(paidHtml).toContain("$12.50");
-    expect(paidHtml).toContain("of $50.00 budget");
-    expect(paidHtml).toContain("warns at $40.00");
 
     const providerHtml = renderToStaticMarkup(
       <ProviderApiSpendPanel section={section} />,
     );
     const openAiRow = rowHtml(providerHtml, "OpenAI");
     expect(openAiRow).toContain("$44.30");
-    expect(openAiRow).toContain("$155.70");
-    expect(openAiRow).toContain("$0.00");
-    expect(openAiRow).not.toContain("Balance due:");
 
     const anthropicRow = rowHtml(providerHtml, "Anthropic");
     expect(anthropicRow).toContain("$62.00");
-    expect(anthropicRow).toContain("Exhausted");
-    expect(anthropicRow).toContain("Balance due: $0.19");
 
     expect(providerHtml).toContain("API-key Codex catalog estimate this month");
     expect(providerHtml).toContain("$8.25");
     expect(providerHtml).toContain("Provider billing accounts (3)");
+    expect(providerHtml).toContain("1 attention");
 
     const renovateRow = rowHtml(providerHtml, "Temporal / renovate-enrichment");
     expect(renovateRow).toContain("<td>OpenAI</td>");
@@ -74,12 +62,10 @@ describe("AI API spend panels", () => {
     expect(defaultRow).toContain("Unverified");
   });
 
-  it("renders healthy provider credits without debt warnings when no balance is due", () => {
+  it("omits unverified cap warnings in the healthy fixture", () => {
     const { snapshot } = fixtureOpsIngest(NOW);
     const base = findSection(snapshot, "ai");
-    const healthySignals = fixtureApiSpendSignals(Temporal.Instant.from(NOW), {
-      healthy: true,
-    });
+    const healthySignals = fixtureApiSpendSignals({ healthy: true });
     const section = {
       ...base,
       signals: healthySignals.map((signal) => SignalSchema.parse(signal)),
@@ -88,10 +74,7 @@ describe("AI API spend panels", () => {
     const html = renderToStaticMarkup(
       <ProviderApiSpendPanel section={section} />,
     );
-    const anthropicRow = rowHtml(html, "Anthropic");
-    expect(anthropicRow).toContain("$138.00");
-    expect(anthropicRow).not.toContain("Exhausted");
-    expect(anthropicRow).not.toContain("Balance due:");
     expect(html).not.toContain("Unverified");
+    expect(html).not.toContain("attention");
   });
 });

@@ -1,37 +1,23 @@
 import { expect, test } from "@playwright/test";
 
-test("Hub AI separates purchases, provider usage, credit debt, catalog estimates, and cap verification", async ({
+test("Hub AI separates provider usage, catalog estimates, and cap verification", async ({
   page,
 }) => {
   await page.goto("/ai");
 
   await expect(
-    page
-      .getByLabel("Paid API charges", { exact: true })
-      .getByText("$12.50", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("of $50.00 budget")).toBeVisible();
-  await expect(page.getByText(/warns at \$40\.00/u)).toBeVisible();
-  await expect(
     page.getByText(/API-key Codex catalog estimate this month is \$8\.25/u),
   ).toBeVisible();
 
   const providers = page.getByRole("table", {
-    name: "Provider credits and usage",
+    name: "Provider API usage",
   });
-  const openai = providers.getByRole("row", { name: /^OpenAI/u });
-  await expect(openai).toContainText("$44.30");
-  await expect(openai).toContainText("$155.70");
-  await expect(openai).toContainText("$0.00");
-  await expect(openai).toContainText("$200.00");
-  await expect(openai).toContainText("Expires");
-
-  const anthropic = providers.getByRole("row", { name: /^Anthropic/u });
-  await expect(anthropic).toContainText("$62.00");
-  await expect(anthropic).toContainText("Exhausted");
-  await expect(anthropic).toContainText("$0.00");
-  await expect(anthropic).toContainText("Balance due: $0.19");
-  await expect(anthropic).toContainText("Renews");
+  await expect(providers.getByRole("row", { name: /^OpenAI/u })).toContainText(
+    "$44.30",
+  );
+  await expect(
+    providers.getByRole("row", { name: /^Anthropic/u }),
+  ).toContainText("$62.00");
 
   await page.getByText("Provider billing accounts (3)").click();
   const projects = page.getByRole("table", {

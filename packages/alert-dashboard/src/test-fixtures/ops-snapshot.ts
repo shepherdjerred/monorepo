@@ -196,7 +196,7 @@ function signals(now: Temporal.Instant): SignalInput[] {
     },
     ...quotaSignals(now),
     ...toolUsageSignals(),
-    ...fixtureApiSpendSignals(now),
+    ...fixtureApiSpendSignals(),
   ];
 }
 
@@ -349,12 +349,6 @@ function metrics(): FixtureMetric[] {
       METRIC_IDS.aiCodexApiKeyEstimateUsd,
       "API-key Codex estimate (MTD)",
       { value: 8.25, unit: "usd" },
-    ),
-    metric(
-      { section: "ai", source: "ai" },
-      METRIC_IDS.aiPaidTopUpsUsd,
-      "Paid API charges (MTD)",
-      { value: 12.5, unit: "usd" },
     ),
     metric(
       { section: "ai", source: "ai" },

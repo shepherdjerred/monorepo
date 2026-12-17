@@ -36,7 +36,7 @@ test("home answers what is wrong, where, and what waits on me", async ({
   await expect(houseTile).not.toHaveAttribute("data-sev", /./u);
   await expect(houseTile.getByRole("link")).toHaveAttribute("href", "/house");
   const waitingTile = figure(glance, /Waiting on you/u);
-  await expect(waitingTile).toContainText("6");
+  await expect(waitingTile).toContainText("5");
   await expect(waitingTile.getByRole("link")).toHaveAttribute(
     "href",
     "/?show=waiting",
@@ -64,13 +64,13 @@ test("home answers what is wrong, where, and what waits on me", async ({
   const all = filter.getByRole("radio", { name: /^All/u });
   const waiting = filter.getByRole("radio", { name: /^Waiting on you/u });
   await expect(all).toHaveAttribute("aria-checked", "true");
-  await expect(waiting).toContainText("6");
+  await expect(waiting).toContainText("5");
   await expect(attention.locator(".signal").first()).toContainText(
     "Velero backup is 41 hours old",
   );
   await waiting.click();
   await expect(waiting).toHaveAttribute("aria-checked", "true");
-  await expect(attention.locator(".signal")).toHaveCount(6);
+  await expect(attention.locator(".signal")).toHaveCount(5);
   await expect(page).toHaveURL(/\/\?show=waiting$/u);
   await all.click();
   await expect(all).toHaveAttribute("aria-checked", "true");
@@ -94,7 +94,7 @@ test("the waiting tile filters the attention panel and brings it into view", asy
       .getByRole("radiogroup", { name: "Needs attention filter" })
       .getByRole("radio", { name: /^Waiting on you/u }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(attention.locator(".signal")).toHaveCount(6);
+  await expect(attention.locator(".signal")).toHaveCount(5);
   await expect(heading).toBeInViewport();
 });
 
@@ -394,18 +394,15 @@ test("service detail joins signals, the change timeline, and drill-down links", 
   await expect(page.getByText("No service")).toBeVisible();
 });
 
-test("AI page shows quota windows, spend against budget, and charts", async ({
+test("AI page shows quota windows, provider usage, and charts", async ({
   page,
 }) => {
   await page.goto("/ai?range=24h");
   await expect(page).toHaveTitle("AI · Hub");
-  await expect(page.getByRole("meter")).toHaveCount(5);
+  await expect(page.getByRole("meter")).toHaveCount(4);
   await expect(
     page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   ).toHaveAttribute("aria-valuenow", "84");
-  await expect(
-    page.getByRole("meter", { name: "Paid API charges against budget" }),
-  ).toHaveAttribute("aria-valuemax", "50");
   const costChart = page.locator("figure", {
     has: page.getByRole("heading", { name: "AI cost by source" }),
   });
@@ -426,7 +423,7 @@ test("AI page explains its status, groups quota by provider and ranks tools", as
   const status = page.locator(".page-status");
   await expect(status).toContainText("Warning");
   await expect(status).toContainText(
-    "3 issues · 2 waiting on you · Metrics need attention",
+    "2 issues · 1 waiting on you · Metrics need attention",
   );
 
   const quota = page.getByRole("table", { name: /^Subscription quota/u });

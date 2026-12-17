@@ -115,7 +115,6 @@ describe.each(VARIANTS)("the %s volume fixture", (variant) => {
   test("has fourteen quota windows and the AI spend signals", () => {
     expect(ofKind(snapshot, "quota-window")).toHaveLength(14);
     expect(ofKind(snapshot, "tool-usage")).toHaveLength(5);
-    expect(ofKind(snapshot, "budget")).toHaveLength(1);
     expect(ofKind(snapshot, "provider-cost")).toHaveLength(1);
     const exhausted = signalById(snapshot, "ai:quota:claude-code:five-hour");
     expect(exhausted.attributes["usedRatio"]).toBe(1);

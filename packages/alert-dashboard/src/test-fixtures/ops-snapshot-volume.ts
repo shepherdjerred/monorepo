@@ -308,7 +308,7 @@ function quotaSignals(
 const AI_MONTH_TO_DATE_USD = 71.4;
 const AI_PROJECTED_USD = 118.2;
 
-function aiSpendSignals(now: Temporal.Instant): SignalInput[] {
+function aiSpendSignals(): SignalInput[] {
   const tools = [
     ["claude", 412.37],
     ["codex", 188.02],
@@ -317,16 +317,7 @@ function aiSpendSignals(now: Temporal.Instant): SignalInput[] {
     ["kimi", 3.94],
   ] as const;
   return [
-    ...fixtureApiSpendSignals(now, { healthy: true }),
-    {
-      id: "ai:budget",
-      source: "ai",
-      section: "ai",
-      kind: "budget",
-      severity: "warning",
-      needsMe: true,
-      title: "Paid API charges total $42.00 of $50 this month",
-    },
+    ...fixtureApiSpendSignals({ healthy: true }),
     {
       id: "ai:provider-billed-today",
       source: "ai",
@@ -376,7 +367,7 @@ export function volumeOpsIngest(
       ...errorSignals(now),
       ...productSignals(),
       ...quotaSignals(now, variant),
-      ...aiSpendSignals(now),
+      ...aiSpendSignals(),
       ...restoreSignals(now, variant),
       ...capacitySignals(),
       ...scheduleSignals(now),

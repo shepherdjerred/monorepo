@@ -250,15 +250,15 @@ test("per-update: Renovate approvals collapse into one expandable row", async ({
     name: /^Waiting on you/u,
   });
   await expect(filter).toHaveAttribute("aria-checked", "true");
-  await expect(filter).toContainText("124");
+  await expect(filter).toContainText("123");
 
-  // 124 signals are 25 entries, and the list shows the eight worst.
+  // 123 signals are 24 entries, and the list shows the eight worst.
   const entries = attentionEntries(page);
   await expect(entries).toHaveCount(8);
-  const showAll = waiting.getByRole("button", { name: "Show 17 more" });
+  const showAll = waiting.getByRole("button", { name: "Show 16 more" });
   await expect(showAll).toHaveAttribute("aria-expanded", "false");
   await showAll.click();
-  await expect(entries).toHaveCount(25);
+  await expect(entries).toHaveCount(24);
   const showFewer = waiting.getByRole("button", { name: "Show fewer" });
   await expect(showFewer).toHaveAttribute("aria-expanded", "true");
   // The button names the list it controls.
@@ -302,24 +302,18 @@ test("per-update: Renovate approvals collapse into one expandable row", async ({
   await showFewer.click();
   await expect(entries).toHaveCount(8);
   await expect(
-    waiting.getByRole("button", { name: "Show 17 more" }),
+    waiting.getByRole("button", { name: "Show 16 more" }),
   ).toHaveAttribute("aria-expanded", "false");
 });
 
-test("aggregate: the paid API warning leads, followed by one failed-restores group", async ({
+test("aggregate: one failed-restores group leads the waiting list", async ({
   page,
 }) => {
   await page.setViewportSize(VIEWPORTS.phone);
   await serveVolume(page, "aggregate");
   await page.goto("/?show=waiting");
   const entries = attentionEntries(page);
-  const budget = entries.first();
-  await expect(budget.locator(".signal-title")).toHaveText(
-    "Paid API charges total $42.00 of $50 this month",
-  );
-  await expect(budget).toContainText("Warning");
-
-  const restores = entries.nth(1);
+  const restores = entries.first();
   await expect(restores).toHaveClass("signal-group");
   // The group's row is its summary; its title is the disclosure button.
   await expect(restores).toContainText("10 failed Velero restores");
@@ -414,9 +408,9 @@ test("the AI page ranks tools by API-equivalent spend with a total", async ({
     "Kimi",
   ]);
   await expect(tools.locator("tfoot td")).toHaveText("$690.01");
-  // What is left is the budget and provider-billed signals, in one list.
+  // What is left is the provider-billed signal, in one list.
   const other = page.getByRole("region", { name: /^Other signals/u });
-  await expect(other.locator(".signal")).toHaveCount(2);
+  await expect(other.locator(".signal")).toHaveCount(1);
 });
 
 test("alerts are never collapsed", async ({ page }) => {
@@ -426,11 +420,11 @@ test("alerts are never collapsed", async ({ page }) => {
   const attention = attentionPanel(page);
   await expect(
     attentionFilter(page).getByRole("radio", { name: /^All/u }),
-  ).toContainText("143");
-  // 143 signals are 44 entries: the 100 approvals are one row, and each of
-  // the other 43 signals, every alert among them, keeps a row of its own.
-  await attention.getByRole("button", { name: "Show 36 more" }).click();
-  await expect(attention.locator(".signal")).toHaveCount(43);
+  ).toContainText("142");
+  // 142 signals are 43 entries: the 100 approvals are one row, and each of
+  // the other 42 signals, every alert among them, keeps a row of its own.
+  await attention.getByRole("button", { name: "Show 35 more" }).click();
+  await expect(attention.locator(".signal")).toHaveCount(42);
   const groups = attention.locator(".signal-group");
   await expect(groups).toHaveCount(1);
   // The group's row is its summary.
