@@ -182,23 +182,7 @@ export function addLlmPanels(
           legend: "{{account}} / {{api_key}} ({{model}})",
         },
       ],
-      gridPos: { x: 0, y: 74, w: 12, h: 8 },
-      unit: "currencyUSD",
-    }),
-  );
-
-  builder.withPanel(
-    createTimeseriesPanel({
-      title: "External Attributed Spend by Tool & Workload (7d)",
-      description:
-        "Out-of-cluster paid API spend pushed over tailnet otlp-metrics (Hermes sessions by source on jobs, local monorepo batch/CLI scripts like scout.tips).",
-      targets: [
-        {
-          query: `sum by (tool, workload, provider, model) (increase(llm_external_cost_usd_total[7d])) or on() vector(0)`,
-          legend: "{{tool}} / {{workload}} ({{model}})",
-        },
-      ],
-      gridPos: { x: 12, y: 74, w: 12, h: 8 },
+      gridPos: { x: 0, y: 74, w: 24, h: 8 },
       unit: "currencyUSD",
     }),
   );

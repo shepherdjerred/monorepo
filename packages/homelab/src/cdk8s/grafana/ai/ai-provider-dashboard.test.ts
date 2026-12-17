@@ -90,5 +90,8 @@ describe("AI Provider Health Grafana dashboard", () => {
 
     const joined = allExprs.join("\n");
     expect(joined).not.toContain("llm_gateway_");
+    expect(joined).not.toContain("ai_usage_");
+    expect(joined).not.toContain("ai_subscription_");
+    expect(joined).not.toContain("llm_external_");
   });
 });

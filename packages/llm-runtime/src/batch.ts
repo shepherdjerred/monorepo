@@ -23,10 +23,6 @@ import {
   type BatchUsageWireSchema,
 } from "./batch-schemas.ts";
 import {
-  pushExternalLlmMetrics,
-  summarizeBatchExternalUsage,
-} from "./external-metrics.ts";
-import {
   LLM_CALLER_HEADER,
   resolveGatewayConfig,
   type ResolvedGatewayConfig,
@@ -320,13 +316,10 @@ export type BatchClientOptions = {
   fetch?: RuntimeFetch | undefined;
   baseUrl?: string | undefined;
   sleep?: ((milliseconds: number) => Promise<void>) | undefined;
-  /** Calling tool/service name for out-of-cluster `llm_external_*` attribution. */
+  /** Optional calling tool/service metadata. */
   service?: string | undefined;
-  /** Workload name (e.g., `scout.tips`) for `llm_external_*` attribution. */
+  /** Optional workload metadata (e.g., `scout.tips`). */
   workload?: string | undefined;
-  /** Override OTLP/HTTP metrics endpoint; empty string disables pushing. */
-  externalMetricsUrl?: string | undefined;
-  externalMetricsFetch?: RuntimeFetch | undefined;
 };
 
 export type BatchClient = {
@@ -468,21 +461,6 @@ export function createAnthropicBatchClient(
       }
       return { ...outcome, costUsd: batchCostUsd(model, outcome.usage) };
     });
-
-    if (options.service !== undefined && options.workload !== undefined) {
-      await pushExternalLlmMetrics(
-        summarizeBatchExternalUsage({
-          service: options.service,
-          workload: options.workload,
-          models,
-          outcomes,
-        }),
-        {
-          url: options.externalMetricsUrl,
-          fetch: options.externalMetricsFetch,
-        },
-      );
-    }
 
     return outcomes;
   }

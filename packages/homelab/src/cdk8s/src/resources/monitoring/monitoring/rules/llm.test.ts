@@ -34,7 +34,7 @@ test("keeps LLM recording and runtime alert coverage together", () => {
   expect(serialized).toContain("llm:request_duration:p95_5m");
   expect(serialized).toContain("LlmStructuredOutputExhausted");
 
-  // Every gateway-era signal is gone with the gateway: its metrics are no
+  // Retired router/Brim/external-push signals are gone: their metrics are no
   // longer emitted, so a surviving rule would sit silently at zero.
   for (const retired of [
     "byok",
@@ -42,6 +42,9 @@ test("keeps LLM recording and runtime alert coverage together", () => {
     "upstream",
     "llm:cost_discrepancy:rate5m",
     "openai_usage_reconciliation_last_success_timestamp_seconds",
+    "ai_usage_",
+    "ai_subscription_",
+    "llm_external_",
   ]) {
     expect(serialized.toLowerCase()).not.toContain(retired.toLowerCase());
   }
@@ -105,6 +108,15 @@ test("alerts on live and provider-billed LLM spend", () => {
     expect(expr).toContain('llm_billed_cost_usd{window="today"}');
     expect(expr).not.toContain("llm_cost_usd_total");
   }
+
+  const unattributedExpr = alertNamed("LlmUnattributedBilledSpendHigh")?.expr
+    ?.value;
+  expect(unattributedExpr).toContain('llm_billed_cost_usd{window="7d"}');
+  expect(unattributedExpr).toContain(
+    'gateway_llm_cost_usd_total{billing_mode="api"}',
+  );
+  expect(unattributedExpr).toContain('llm_cost_usd_total{type="catalog"}');
+  expect(unattributedExpr).not.toContain("llm_external_cost_usd_total");
 
   // The spike alert needs both halves: a ratio alone fires on any burst from a
   // workload that costs fractions of a cent.

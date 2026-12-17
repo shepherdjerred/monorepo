@@ -202,8 +202,12 @@ describe("dashboard query health", () => {
     expect(dashboardJson).toContain(
       "llm_billed_reconciliation_last_success_timestamp_seconds",
     );
-    // The router and its Broadcast webhook are gone; their metric families
-    // are never emitted again, so a panel on them would read zero forever.
+    // The router, its Broadcast webhook, and retired Brim/external-push AI
+    // metrics are gone; their metric families are never emitted again, so
+    // panels on them would read zero forever.
     expect(dashboardJson).not.toContain("llm_router_attempts_total");
+    expect(dashboardJson).not.toContain("ai_usage_");
+    expect(dashboardJson).not.toContain("ai_subscription_");
+    expect(dashboardJson).not.toContain("llm_external_");
   });
 });
