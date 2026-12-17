@@ -2,7 +2,8 @@ import type { Bot } from "mineflayer";
 import { eventually } from "#e2e/harness/rwf-match.ts";
 import { AuthoredCombatHost } from "./wire.ts";
 import type { z } from "zod";
-import { setRwfFeatures, type RwfFeature } from "#e2e/harness/fake-brain.ts";
+import type { RwfFeature } from "#e2e/harness/brain/flags.ts";
+import { setRwfFeatures } from "#e2e/harness/fake-brain.ts";
 
 type Host = z.infer<typeof AuthoredCombatHost>;
 

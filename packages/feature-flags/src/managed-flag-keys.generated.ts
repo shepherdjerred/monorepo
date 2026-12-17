@@ -434,6 +434,8 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-snd-candidate-visits-enabled",
   "the-storm-rwf-candidate-visits-enabled",
   "the-storm-snd-host-settings-enabled",
+  "the-storm-snd-restart-enabled",
+  "the-storm-snd-bot-cheats-enabled",
   "the-storm-rwf-host-settings-enabled",
   "the-storm-snd-match-flow-enabled",
   "the-storm-rwf-match-flow-enabled",

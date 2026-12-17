@@ -45,7 +45,8 @@ final class SndExperienceTest {
   private SndHarness start() {
     var harness = SndHarness.prepare(directory);
     running = harness;
-    harness.features = new SndFeatures(true, true, true, true, true, true, true, true, false);
+    harness.features =
+        new SndFeatures(true, true, true, true, true, true, true, true, false, false, false);
     return harness.enable(directory);
   }
 
@@ -280,7 +281,8 @@ final class SndExperienceTest {
     var chat = new ChatExtensions();
     var harness = SndHarness.prepare(directory);
     running = harness;
-    harness.features = new SndFeatures(true, true, true, true, true, true, true, true, false);
+    harness.features =
+        new SndFeatures(true, true, true, true, true, true, true, true, false, false, false);
     harness.services.provide(ChannelRegistry.class, chat);
     harness.enable(directory);
     var alice = harness.loadedPlayer("Alice");

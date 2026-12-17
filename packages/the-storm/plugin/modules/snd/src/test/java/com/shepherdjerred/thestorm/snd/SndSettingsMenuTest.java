@@ -31,7 +31,7 @@ final class SndSettingsMenuTest {
     running = harness;
     harness.features =
         enabled
-            ? new SndFeatures(true, true, true, true, true, true, true, true, false)
+            ? new SndFeatures(true, true, true, true, true, true, true, true, false, false, false)
             : SndFeatures.NONE;
     return harness.enable(directory);
   }

@@ -3529,6 +3529,30 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-snd-restart-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-restart",
+      "purpose": "Dead or watching Search and Destroy players start a new match with /snd restart or a hotbar item once no living human remains",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-snd-bot-cheats-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-snd-bot-cheats",
+      "purpose": "Lobby host toggles individual Search and Destroy bot cheats: superhuman reflexes, wallhacks, stat buffs and no helpers for humans",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-host-settings-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -4971,6 +4995,22 @@
         },
         {
           "key": "the-storm-snd-host-settings-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-restart-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-snd-bot-cheats-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

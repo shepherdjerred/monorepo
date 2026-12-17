@@ -15,7 +15,8 @@ final class SndSpectatorVisibilityTest {
   void successiveDeathsLetSpectatorsSeeEachOtherWithoutReleasingStaffHides() {
     try (var harness = SndHarness.prepare(directory)) {
       harness.features =
-          new SndFeatures(false, false, false, false, true, false, false, false, false);
+          new SndFeatures(
+              false, false, false, false, true, false, false, false, false, false, false);
       harness.enable(directory);
       var first = harness.loadedPlayer("First");
       var second = harness.loadedPlayer("Second");

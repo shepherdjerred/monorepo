@@ -25,6 +25,8 @@ export const capacityFeatureReceiptFixture = {
     ["the-storm-snd-stats-enabled", false],
     ["the-storm-snd-host-settings-enabled", true],
     ["the-storm-snd-candidate-visits-enabled", true],
+    ["the-storm-snd-restart-enabled", false],
+    ["the-storm-snd-bot-cheats-enabled", false],
   ].map(([key, enabled]) => ({ key, enabled })),
 };
 

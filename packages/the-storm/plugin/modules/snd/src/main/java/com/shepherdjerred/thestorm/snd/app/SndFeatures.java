@@ -18,6 +18,9 @@ import java.util.concurrent.CompletableFuture;
  * @param stats {@code /snd stats}, {@code /snd top}, {@code /snd history} and the lobby leaderboard
  * @param hostSettings the first human hosts session bot population and difficulty settings
  * @param candidateVisits independent flying visits to prepared candidates before voting closes
+ * @param restart dead or watching humans start a new match with {@code /snd restart} or the ghost
+ *     hotbar item once no living human remains
+ * @param botCheats the lobby host toggles individual bot cheats on top of the difficulty
  */
 public record SndFeatures(
     boolean matchFlow,
@@ -28,15 +31,17 @@ public record SndFeatures(
     boolean bombEffects,
     boolean stats,
     boolean hostSettings,
-    boolean candidateVisits) {
+    boolean candidateVisits,
+    boolean restart,
+    boolean botCheats) {
 
   /** Every feature off: the match as it was. */
   public static final SndFeatures NONE =
-      new SndFeatures(false, false, false, false, false, false, false, false, false);
+      new SndFeatures(false, false, false, false, false, false, false, false, false, false, false);
 
   /** Every feature on. */
   public static final SndFeatures ALL =
-      new SndFeatures(true, true, true, true, true, true, true, true, true);
+      new SndFeatures(true, true, true, true, true, true, true, true, true, true, true);
 
   /** Reads the managed flags. A failure is an outage, not an answer: callers keep what they had. */
   @FunctionalInterface
