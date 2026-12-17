@@ -85,11 +85,20 @@ test("admission compares the complete defaulted spec with the only variable boun
     submitted.spec.template.spec.containers[0]?.command,
   );
   expect(expected.initContainers[0]?.env[0]?.value).toBe(intentId);
+  expect(expected.volumes).toContainEqual({
+    name: "ca",
+    configMap: {
+      name: "homelab-ca-bundle",
+      items: [{ key: "ca.crt", path: "ca.crt" }],
+      defaultMode: 420,
+    },
+  });
   const expression = imageRefreshPodSpecExpression(runnerImage);
   expect(expression).toContain(
     'object.metadata.annotations["delivery.shepherdjerred.com/request"]',
   );
   expect(expression).not.toContain(intentId);
+  expect(expression).toContain("homelab-ca-bundle");
   // Adding any extra container, volume, command, or environment value changes
   // the full spec rather than silently passing a partial field allowlist.
   const forged = structuredClone(expected);

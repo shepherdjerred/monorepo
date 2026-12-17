@@ -66,10 +66,9 @@ describe("Temporal server configuration", () => {
       .object({ "development.yaml": z.string() })
       .parse(configMap.data)["development.yaml"];
 
-    // Trust the stable CA (ca.crt), never the rotating leaf's own tls.crt:
-    // the leaf's key rotates on every cert-manager renewal while this
-    // long-running server only re-reads its trust file on restart.
-    expect(config).toContain('caFile: "/etc/temporal/postgres-tls/ca.crt"');
+    // Trust the cluster CA bundle, never the rotating leaf's own tls.crt.
+    // lib/pq re-reads it on each new connection (maxConnLifetime 1h).
+    expect(config).toContain('caFile: "/etc/temporal/homelab-ca/ca.crt"');
     expect(config).toContain("enableHostVerification: true");
     expect(config).not.toContain("enableHostVerification: false");
 

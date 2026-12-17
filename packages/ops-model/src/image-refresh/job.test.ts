@@ -75,7 +75,7 @@ test("reconstructs the exact approved Job and accepts bound queue admission", ()
 test("accepts Kubernetes default volume modes while rejecting different explicit modes", () => {
   const actual = job();
   for (const volume of actual.spec.template.spec.volumes) {
-    const source = volume.projected ?? volume.secret;
+    const source = volume.projected ?? volume.configMap;
     if (source !== undefined) Object.assign(source, { defaultMode: 420 });
   }
   expect(() => assertImageRefreshJob(actual, request, "job-uid")).not.toThrow();
@@ -99,6 +99,14 @@ test("rejects forged annotation with changed command or secret grants", () => {
     mountPath: "/workspace",
   });
   expect(() => assertImageRefreshJob(extra, request, "job-uid")).toThrow(
+    /pod specification/u,
+  );
+  const otherBundle = job();
+  const ca = otherBundle.spec.template.spec.volumes.find(
+    (volume) => volume.name === "ca",
+  );
+  Object.assign(ca!.configMap!, { name: "other-ca-bundle" });
+  expect(() => assertImageRefreshJob(otherBundle, request, "job-uid")).toThrow(
     /pod specification/u,
   );
 });
