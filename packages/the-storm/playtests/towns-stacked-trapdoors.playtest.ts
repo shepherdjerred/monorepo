@@ -26,12 +26,23 @@ export default defineScenario({
   },
   region: { min: { x: 418, y: -61, z: 18 }, max: { x: 424, y: -56, z: 24 } },
   timeoutMs: 90_000,
-  async run({ actors: { builder, stranger }, step, expect, sleep }) {
+  async run({ actors: { builder, stranger }, events, step, expect, sleep }) {
     await step("the builder stacks three trapdoors", async () => {
       for (const { at, state } of stack) {
+        const since = await events.cursor();
         await builder.place(at, state);
         await expect
-          .event({ type: "block_place", player: "builder", text: "trapdoor" })
+          .event(
+            {
+              type: "block_place",
+              player: "builder",
+              text: new RegExp(
+                `oak_trapdoor\\[.*\\] at ${String(at.x)},${String(at.y)},${String(at.z)}$`,
+                "u",
+              ),
+            },
+            { since },
+          )
           .within(2000);
         // Let the auto-lock save before the next placement extends nothing.
         await sleep(500);
