@@ -17,6 +17,17 @@ test("shows verified outreach replies and safely expands recorded and missing au
     outreach.getByText("Reddit challenge", { exact: true }),
   ).toBeVisible();
   await expect(
+    outreach.getByText("Site security challenge", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    outreach.getByText("Source: reddit-minecraftserver", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    outreach.getByText("https://old.reddit.com/r/MinecraftServer/new/", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
     outreach.getByText("Cooldown until", { exact: true }),
   ).toBeVisible();
   const rows = outreach.getByRole("row");

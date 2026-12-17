@@ -92,6 +92,29 @@
   font-size: 12px;
   font-weight: 400;
 }
+.p-outreach-hold-detail {
+  margin: 0 20px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-line);
+  border-inline-start: 3px solid var(--ui-sev-warning);
+  border-radius: 6px;
+  background: var(--ui-sev-warning-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.p-outreach-hold-meta,
+.p-outreach-hold-message,
+.p-outreach-hold-url {
+  margin: 0;
+}
+.p-outreach-hold-message {
+  margin-top: 4px;
+}
+.p-outreach-hold-url {
+  margin-top: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .p-outreach-run-counts,
 .p-outreach-breakdown,
 .p-outreach-receipts,

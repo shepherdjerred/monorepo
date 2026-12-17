@@ -82,7 +82,17 @@ export const redditOutreachFixture: Extract<
     nextRunAt: "2026-11-21T19:00:00Z",
   },
   publishing: "enabled",
-  account: { hold: "challenge", retryAt: "2026-11-21T19:15:00Z" },
+  account: {
+    hold: "challenge",
+    retryAt: "2026-11-21T19:15:00Z",
+    since: "2026-11-21T18:45:00Z",
+    detail: {
+      source: "reddit-minecraftserver",
+      url: "https://old.reddit.com/r/MinecraftServer/new/",
+      signal: "site-challenge",
+      message: "Reddit requires a browser security challenge",
+    },
+  },
   today: {
     day: "2026-11-21",
     inspected: 1282,

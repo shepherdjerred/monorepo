@@ -13,6 +13,10 @@ import {
   type Severity,
 } from "@shepherdjerred/console-ui";
 import { LinkOut, time } from "./ui.tsx";
+import {
+  AccountHoldCallout,
+  AccountStatusValue,
+} from "./reddit-account-hold.tsx";
 import { OutreachRunPosts } from "./reddit-outreach-posts.tsx";
 import { redditOutreachReasonLabels } from "./reddit-outreach-reasons.ts";
 
@@ -26,10 +30,6 @@ const publishingLabels = {
   enabled: "Enabled",
   disabled: "Disabled",
   unavailable: "Unavailable",
-} as const;
-const holdLabels = {
-  "logged-out": "Sign-in required",
-  challenge: "Reddit challenge",
 } as const;
 const runLabels = {
   recorded: "Recorded",
@@ -355,9 +355,7 @@ export function RedditOutreachPanel({
             <div>
               <dt>Account</dt>
               <dd>
-                {data.account.hold === null
-                  ? "No hold"
-                  : holdLabels[data.account.hold]}
+                <AccountStatusValue account={data.account} />
               </dd>
             </div>
             {data.account.retryAt !== null && (
@@ -369,6 +367,7 @@ export function RedditOutreachPanel({
               </div>
             )}
           </dl>
+          <AccountHoldCallout account={data.account} />
           <h3 className="p-subhead">
             Today <span className="p-muted">{data.today.day} Pacific</span>
           </h3>
