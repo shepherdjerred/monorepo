@@ -252,6 +252,12 @@
       "title": "Storm Account",
       "kind": "product",
       "package": "storm-account"
+    },
+    {
+      "id": "llm-gateway",
+      "title": "LLM Gateway",
+      "kind": "product",
+      "package": "llm-gateway"
     }
   ],
   "services": [
@@ -2977,6 +2983,34 @@
             "argoApp": "storm-account"
           }
         ]
+      }
+    },
+    {
+      "id": "llm-gateway",
+      "title": "LLM Gateway",
+      "package": "llm-gateway",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "llm-gateway",
+      "components": [
+        {
+          "name": "image:llm-gateway",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:llm-gateway",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["llm-gateway"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "llm-gateway": "inactive"
+        },
+        "charts": ["llm-gateway"]
       }
     }
   ],

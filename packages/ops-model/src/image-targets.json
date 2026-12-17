@@ -27,7 +27,8 @@
     "experiments": "@shepherdjerred/experiments",
     "analytics": "@shepherdjerred/analytics",
     "test-engine": "@shepherdjerred/test-engine",
-    "agents": "@shepherdjerred/agents"
+    "agents": "@shepherdjerred/agents",
+    "llm-gateway": "@shepherdjerred/llm-gateway"
   },
   "infrastructure": [
     "caddy-s3proxy",

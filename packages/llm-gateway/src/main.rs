@@ -1,0 +1,184 @@
+use axum::Router;
+use axum::http::header::CONTENT_TYPE;
+use axum::response::IntoResponse;
+use axum::routing::get;
+use llm_gateway::admin::{AdminState, router as admin_router};
+use llm_gateway::catalog::ModelCatalog;
+use llm_gateway::config::GatewayConfig;
+use llm_gateway::connect::{ConnectProxy, ConnectProxyState};
+use llm_gateway::db::{MemoryStore, PostgresStore};
+use llm_gateway::metrics::TelemetryPipeline;
+use llm_gateway::policy::PolicyEngine;
+use llm_gateway::reverse_proxy::{
+    ReverseProxyState, error_response, router as reverse_proxy_router,
+};
+use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
+use llm_gateway::types::{GatewayError, GatewayStore, TelemetrySink};
+use std::env;
+use std::process::ExitCode;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let args: Vec<String> = env::args().collect();
+    if args.iter().any(|arg| arg == "--smoke") {
+        let cfg = match GatewayConfig::from_env() {
+            Ok(c) => c,
+            Err(err) => {
+                eprintln!("smoke config error: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        if let Err(err) = ModelCatalog::from_file(&cfg.catalog_path) {
+            eprintln!("smoke catalog error: {err}");
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    tracing_subscriber::fmt().json().init();
+
+    if let Err(err) = run().await {
+        tracing::error!(error = %err, "llm-gateway exited with error");
+        return ExitCode::FAILURE;
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn install_crypto_provider() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
+async fn run() -> Result<(), GatewayError> {
+    install_crypto_provider();
+
+    let config = Arc::new(GatewayConfig::from_env()?);
+    let catalog = Arc::new(ModelCatalog::from_file(&config.catalog_path)?);
+    tracing::info!(
+        models = catalog.len(),
+        port = config.port,
+        proxy_port = config.proxy_port,
+        "loaded model catalog"
+    );
+
+    let store: Arc<dyn GatewayStore> = match &config.database_url {
+        Some(url) => Arc::new(PostgresStore::connect_and_migrate(url).await?),
+        None => {
+            tracing::warn!("DATABASE_URL not set; using ephemeral in-memory store");
+            Arc::new(MemoryStore::new())
+        }
+    };
+
+    let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
+    let telemetry_sink: Arc<dyn TelemetrySink> = telemetry.clone();
+
+    let policy = Arc::new(PolicyEngine::new(store.clone()));
+    let proxy_state = Arc::new(ReverseProxyState::new(
+        config.clone(),
+        store.clone(),
+        policy,
+        catalog.clone(),
+        telemetry_sink.clone(),
+    )?);
+    let admin_state = Arc::new(AdminState::new(config.clone(), store.clone()));
+
+    let metrics_pipeline = telemetry.clone();
+    let app: Router = Router::new()
+        .route(
+            "/metrics",
+            get(move || {
+                let metrics = metrics_pipeline.clone();
+                async move {
+                    match metrics.render_metrics() {
+                        Ok(body) => (
+                            [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
+                            body,
+                        )
+                            .into_response(),
+                        Err(err) => error_response(&err),
+                    }
+                }
+            }),
+        )
+        .merge(admin_router(admin_state))
+        .merge(reverse_proxy_router(proxy_state));
+
+    let cert_authority = match (&config.ca_cert_path, &config.ca_key_path) {
+        (Some(cert), Some(key)) => Arc::new(CertAuthority::from_pem_files(cert, key)?),
+        _ => {
+            tracing::warn!(
+                "CA_CERT_PATH/CA_KEY_PATH not set; generating ephemeral name-constrained CA"
+            );
+            let (_cert_pem, _key_pem, ca) =
+                CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
+            Arc::new(ca)
+        }
+    };
+
+    let connect_state = Arc::new(
+        ConnectProxyState::new(cert_authority, telemetry_sink, store)?.with_catalog(catalog),
+    );
+
+    let http_addr = format!("{}:{}", config.host, config.port);
+    let proxy_addr = format!("{}:{}", config.proxy_host, config.proxy_port);
+    let http_listener = TcpListener::bind(&http_addr)
+        .await
+        .map_err(|err| GatewayError::Internal(format!("failed to bind {http_addr}: {err}")))?;
+    let proxy_listener = TcpListener::bind(&proxy_addr)
+        .await
+        .map_err(|err| GatewayError::Internal(format!("failed to bind {proxy_addr}: {err}")))?;
+
+    tracing::info!(%http_addr, %proxy_addr, "llm-gateway listening");
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+
+    let mut http_shutdown = shutdown_rx.clone();
+    let http_handle = tokio::spawn(async move {
+        axum::serve(http_listener, app)
+            .with_graceful_shutdown(async move {
+                let _ = http_shutdown.changed().await;
+            })
+            .await
+            .map_err(|err| GatewayError::Internal(format!("http server error: {err}")))
+    });
+
+    let connect_shutdown = shutdown_rx;
+    let connect_handle = tokio::spawn(async move {
+        ConnectProxy::serve(proxy_listener, connect_state, connect_shutdown).await
+    });
+
+    wait_for_signal().await;
+    tracing::info!("shutdown signal received");
+    let _ = shutdown_tx.send(true);
+
+    let _ = http_handle.await;
+    let _ = connect_handle.await;
+    telemetry.abort_worker().await;
+    Ok(())
+}
+
+async fn wait_for_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        () = ctrl_c => {}
+        () = terminate => {}
+    }
+}

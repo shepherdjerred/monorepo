@@ -1,0 +1,14 @@
+{
+  "name": "@shepherdjerred/llm-gateway",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Rust LLM reverse proxy, TLS-terminating CONNECT proxy, policy engine, and observability gateway",
+  "scripts": {
+    "build": "mise exec rust sccache -- cargo build --locked",
+    "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked",
+    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "test": "mise exec rust sccache -- cargo test --workspace --locked",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  }
+}

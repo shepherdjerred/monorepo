@@ -34,7 +34,8 @@
         "experiments",
         "analytics",
         "test-engine",
-        "agents"
+        "agents",
+        "llm-gateway"
       ]
     },
     "infra": {
@@ -435,6 +436,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/agents:buildcache"
+      ],
+      "cache-to": []
+    },
+    "llm-gateway": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/llm-gateway/Dockerfile",
+      "tags": [
+        "llm-gateway:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/llm-gateway:buildcache"
       ],
       "cache-to": []
     },

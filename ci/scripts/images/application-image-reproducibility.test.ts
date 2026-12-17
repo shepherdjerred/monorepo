@@ -126,13 +126,7 @@ describe("application image reproducibility", () => {
         stage !== undefined &&
         (stage.instructions.includes("COPY --from=manifests /closure/ ./") ||
           copiesClosure(byName.get(stage.parent)));
-      const projection = byName
-        .get("manifests")
-        ?.instructions.find((instruction) =>
-          instruction.startsWith(PROJECTION_COMMAND),
-        );
-      expect(projection, file).toBeDefined();
-
+      const installing = stages.filter((stage) => installs(stage).length > 0);
       const leaks = stages
         .filter((stage) => stage.name !== "manifests")
         .flatMap((stage) => stage.instructions)
@@ -140,15 +134,6 @@ describe("application image reproducibility", () => {
           instruction.includes("packages/*/package.json"),
         );
       expect(leaks, file).toEqual([]);
-      // The root install inputs reach installs only as the closure's
-      // projection: the manifests stage reads the full files, nothing else
-      // copies them from the build context.
-      const manifestsCopy = byName
-        .get("manifests")
-        ?.instructions.find((instruction) =>
-          instruction.endsWith(" /workspace/"),
-        );
-      expect(manifestsCopy, file).toContain(" bun.lock patches/ ");
       const contextRootInputs = stages
         .filter((stage) => stage.name !== "manifests")
         .flatMap((stage) => stage.instructions)
@@ -159,7 +144,27 @@ describe("application image reproducibility", () => {
             / (?:bun\.lock|patches\/?)(?: |$)/.test(instruction),
         );
       expect(contextRootInputs, file).toEqual([]);
-      const installing = stages.filter((stage) => installs(stage).length > 0);
+      // Non-Bun application images (e.g. pure Rust services) have no Bun install
+      // stages and therefore do not project a Bun workspace manifest closure.
+      if (installing.length === 0) {
+        expect(byName.get("manifests"), file).toBeUndefined();
+        continue;
+      }
+      const projection = byName
+        .get("manifests")
+        ?.instructions.find((instruction) =>
+          instruction.startsWith(PROJECTION_COMMAND),
+        );
+      expect(projection, file).toBeDefined();
+      // The root install inputs reach installs only as the closure's
+      // projection: the manifests stage reads the full files, nothing else
+      // copies them from the build context.
+      const manifestsCopy = byName
+        .get("manifests")
+        ?.instructions.find((instruction) =>
+          instruction.endsWith(" /workspace/"),
+        );
+      expect(manifestsCopy, file).toContain(" bun.lock patches/ ");
       const unprojected = installing.filter((stage) => !copiesClosure(stage));
       expect(
         unprojected.map((stage) => stage.name),

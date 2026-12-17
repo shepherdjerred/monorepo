@@ -70,6 +70,13 @@ function spaProbeSmoke(
   return backgroundProbeSmoke(packageDir, "src/server/index.ts", probe);
 }
 
+function localEnv(
+  port: number,
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  return { HOST: "127.0.0.1", PORT: String(port), ...extra };
+}
+
 function healthProbeSmoke(packageDir: string, port: number): string {
   const probe = `const health = await fetch("http://127.0.0.1:${String(port)}/healthz"); if (!health.ok) process.exit(1);`;
   return backgroundProbeSmoke(packageDir, "src/index.ts", probe);
@@ -461,9 +468,7 @@ const commands: Record<string, SmokeCommand> = {
     command: healthProbeSmoke("artifacts", 17_440),
     // Both image smokes boot without backing services. The probe uses the
     // internal host class, which differs from the app and content origins.
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17440",
+    env: localEnv(17_440, {
       DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/artifacts",
       S3_ENDPOINT: "http://127.0.0.1:19000",
       AWS_ACCESS_KEY_ID: "smoke",
@@ -473,7 +478,7 @@ const commands: Record<string, SmokeCommand> = {
       ARTIFACTS_OPERATOR_LOGINS: "smoke@example.test",
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
-    },
+    }),
   },
   experiments: {
     command: "cd /app/packages/experiments && bun run smoke",
@@ -485,26 +490,17 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       `const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);`,
     ),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17460",
-      ANALYTICS_INGEST_PORT: "17461",
-    },
+    env: localEnv(17_460, { ANALYTICS_INGEST_PORT: "17461" }),
   },
   "test-engine": {
     command: healthProbeSmoke("test-engine", 17_466),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17466",
-    },
+    env: localEnv(17_466),
   },
   agents: {
     command: spaProbeSmoke("agents", 17_465),
-    env: {
+    env: localEnv(17_465, {
       AGENTS_DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/agents",
-      HOST: "127.0.0.1",
-      PORT: "17465",
-    },
+    }),
   },
   "storm-account": {
     command: backgroundProbeSmoke(
@@ -512,15 +508,17 @@ const commands: Record<string, SmokeCommand> = {
       "dist/server/index.js",
       `const health = await Promise.all([17424, 17425].map(port => fetch("http://127.0.0.1:" + port + "/healthz"))); if (health.some(response => !response.ok)) process.exit(1);`,
     ),
-    env: {
-      HOST: "127.0.0.1",
-      PORT: "17424",
+    env: localEnv(17_424, {
       STORM_ACCOUNT_INTERNAL_PORT: "17425",
       STORM_ACCOUNT_PUBLIC_ORIGIN: "http://127.0.0.1:17424",
       STORM_ACCOUNT_DATABASE_PATH: "/tmp/storm-account-smoke.sqlite",
       STORM_ACCOUNT_LOGIN_HMAC_KEY: "A".repeat(43),
       STORM_ACCOUNT_INTERNAL_TOKEN: "test-only-account-smoke-bearer-token",
-    },
+    }),
+  },
+  "llm-gateway": {
+    command: "/usr/local/bin/llm-gateway --smoke",
+    env: {},
   },
 };
 

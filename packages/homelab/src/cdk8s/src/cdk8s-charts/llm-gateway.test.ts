@@ -1,0 +1,157 @@
+import { beforeEach, expect, test } from "vitest";
+import { App } from "cdk8s";
+import { z } from "zod";
+import { createLlmGatewayChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/llm-gateway.ts";
+import { LLM_GATEWAY_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
+import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
+
+const Manifest = z.looseObject({
+  kind: z.string(),
+  metadata: z.looseObject({ name: z.string().optional() }).optional(),
+  spec: z.looseObject({}).optional(),
+});
+
+beforeEach(resetProbeRegistry);
+
+test("a prepared service renders only its activation marker", () => {
+  expect(LLM_GATEWAY_ACTIVE).toBe(false);
+  const resources = createLlmGatewayChart(new App()).toJson();
+  expect(resources).toHaveLength(1);
+  expect(resources[0]).toMatchObject({
+    kind: "ConfigMap",
+    data: { active: "false" },
+  });
+});
+
+test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and network policy", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createLlmGatewayChart(new App(), true).toJson());
+  const kinds = manifests.map((manifest) => manifest.kind);
+  expect(kinds).toEqual(
+    expect.arrayContaining([
+      "Namespace",
+      "Deployment",
+      "PodDisruptionBudget",
+      "NetworkPolicy",
+      "Service",
+      "Ingress",
+    ]),
+  );
+
+  const deployment = manifests.find((m) => m.kind === "Deployment");
+  expect(deployment).toMatchObject({
+    spec: {
+      replicas: 2,
+      template: {
+        spec: {
+          containers: [
+            {
+              ports: [
+                { name: "http", containerPort: 7480 },
+                { name: "proxy", containerPort: 8080 },
+              ],
+              env: expect.arrayContaining([
+                { name: "HOST", value: "0.0.0.0" },
+                { name: "PORT", value: "7480" },
+                { name: "PROXY_PORT", value: "8080" },
+                {
+                  name: "CATALOG_PATH",
+                  value: "/etc/llm-gateway/catalog.json",
+                },
+                {
+                  name: "OTLP_ENDPOINT",
+                  value:
+                    "http://alloy-gateway.observability.svc.cluster.local:4318",
+                },
+                {
+                  name: "SEAWEEDFS_ENDPOINT",
+                  value: "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
+                },
+                { name: "SEAWEEDFS_BUCKET", value: "llm-archive" },
+                { name: "OTEL_SERVICE_NAME", value: "llm-gateway" },
+              ]),
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  const pdb = manifests.find((m) => m.kind === "PodDisruptionBudget");
+  expect(pdb).toMatchObject({
+    spec: {
+      minAvailable: 1,
+      selector: { matchLabels: { app: "llm-gateway" } },
+    },
+  });
+
+  const gatewayService = manifests.find(
+    (m) => m.kind === "Service" && m.metadata?.name === "llm-gateway",
+  );
+  expect(gatewayService).toMatchObject({
+    spec: {
+      ports: [{ name: "http", port: 7480 }],
+    },
+  });
+
+  const proxyService = manifests.find(
+    (m) => m.kind === "Service" && m.metadata?.name === "llm-proxy",
+  );
+  expect(proxyService).toMatchObject({
+    metadata: {
+      annotations: { "tailscale.com/hostname": "llm-proxy" },
+    },
+    spec: {
+      type: "LoadBalancer",
+      loadBalancerClass: "tailscale",
+      selector: { app: "llm-gateway" },
+      ports: [{ name: "proxy", port: 8080, targetPort: 8080, protocol: "TCP" }],
+    },
+  });
+
+  const netpol = manifests.find(
+    (m) =>
+      m.kind === "NetworkPolicy" &&
+      m.metadata?.name === "llm-gateway-app-netpol",
+  );
+  expect(netpol).toMatchObject({
+    spec: {
+      policyTypes: ["Ingress", "Egress"],
+      ingress: [
+        {
+          from: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: {
+                  "kubernetes.io/metadata.name": "alert-dashboard",
+                },
+              },
+            },
+          ],
+          ports: [{ port: 7480, protocol: "TCP" }],
+        },
+        {
+          from: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
+              },
+            },
+          ],
+          ports: [{ port: 8080, protocol: "TCP" }],
+        },
+      ],
+    },
+  });
+});

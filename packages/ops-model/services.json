@@ -1015,6 +1015,23 @@
           "argoApp": "storm-account"
         }
       ]
+    },
+    {
+      "id": "llm-gateway",
+      "title": "LLM Gateway",
+      "kind": "product",
+      "package": "llm-gateway",
+      "aliases": [],
+      "namespaces": ["llm-gateway"],
+      "argoApps": [],
+      "charts": ["llm-gateway"],
+      "rootReleaseExclusions": { "llm-gateway": "inactive" },
+      "images": ["llm-gateway"],
+      "bootstrapImages": [],
+      "bugsinkProjects": [],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }
