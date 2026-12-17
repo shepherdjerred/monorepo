@@ -179,7 +179,7 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
               "OpenAI budget deferred Temporal workload {{ $labels.workload }}",
             ),
             description: escapePrometheusTemplate(
-              "OpenAI deferred new work with {{ $labels.code }} in the last hour. Check the workload project cap and provider credit balance in Hub Ops AI.",
+              "OpenAI deferred new work with {{ $labels.code }} in the last hour. Check the workload project cap in Hub Ops AI and remaining credits in the provider billing console.",
             ),
           },
         },

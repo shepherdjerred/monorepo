@@ -98,11 +98,6 @@ export function volumeMetrics(readings: VolumeReadings): FixtureMetric[] {
         reading(19.95, "ok", "usd"),
       ],
       [
-        m.aiPaidTopUpsUsd,
-        "Paid API charges (MTD)",
-        reading(42, "warning", "usd"),
-      ],
-      [
         m.aiCostMonthToDateUsd,
         "Catalog-priced usage (MTD)",
         reading(readings.aiMonthToDateUsd, "ok", "usd"),

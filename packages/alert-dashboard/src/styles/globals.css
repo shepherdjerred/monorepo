@@ -180,13 +180,6 @@
   padding: 0 var(--ui-gutter) var(--ui-space-2);
   margin: 0;
 }
-.credit-cell {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
 .spend-accounts-summary {
   cursor: pointer;
   padding: var(--ui-space-2) var(--ui-gutter);
@@ -408,9 +401,6 @@
     color: var(--ui-ink);
     font-weight: 700;
   }
-}
-.spend-meter {
-  margin: 0 var(--ui-gutter) var(--ui-space-3);
 }
 /* The trend table beside the incident tiles, which stack to its height. The
    daily review has no trends, and its incident panel takes the row. */

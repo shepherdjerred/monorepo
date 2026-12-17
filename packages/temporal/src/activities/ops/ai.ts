@@ -6,10 +6,6 @@ import {
   type Severity,
 } from "@shepherdjerred/ops-model/severity.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
-import {
-  mapApiCreditLedger,
-  type readApiCreditLedger,
-} from "./ai/credit-ledger.ts";
 import { mapProviderSpend } from "./ai/provider-spend.ts";
 import { metricsLink } from "./ops-links.ts";
 import { metric, type OpsCollection } from "./ops-types.ts";
@@ -247,20 +243,14 @@ function providerCostSignals(samples: AiSamples): SignalInput[] {
   return signals;
 }
 
-export function mapAi(
-  samples: AiSamples,
-  now: Date,
-  ledger?: Awaited<ReturnType<typeof readApiCreditLedger>>,
-): OpsCollection {
+export function mapAi(samples: AiSamples, now: Date): OpsCollection {
   const catalogCost = total(samples.clusterMtd);
   const { start, elapsed } = monthProgress(now);
   const projected =
     catalogCost !== null && elapsed > 0 ? catalogCost / elapsed : catalogCost;
-  const budget = mapApiCreditLedger(ledger, now);
   const windows = quotaWindows(samples.quotas, samples.quotaResets, now);
   const signals: SignalInput[] = [
     ...windows.map((window) => quotaSignal(window)),
-    ...budget.signals,
     ...mapProviderSpend(samples, start, now),
     ...providerCostSignals(samples),
   ];
@@ -281,7 +271,6 @@ export function mapAi(
   return {
     signals,
     metrics: [
-      budget.cashMetric,
       metric({
         section: "ai",
         source: "ai",

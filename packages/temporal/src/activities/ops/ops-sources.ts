@@ -30,7 +30,6 @@ import {
 } from "#activities/renovate/store.ts";
 import { readLatestRenovateEnrichment } from "./renovate-delta/s3-cache.ts";
 import { aiQueries, mapAi, monthToDateWindow } from "./ai.ts";
-import { readApiCreditLedger } from "./ai/credit-ledger.ts";
 import { mapAlerts } from "./alerts.ts";
 import { mapArgoApplications, updateOutOfSyncSince } from "./argocd.ts";
 import { mapBugsink, unresolvedByProject } from "./bugsink.ts";
@@ -421,7 +420,6 @@ export async function collectAi(
     billedFreshness,
     projectCaps,
     codexApiKeyMtd,
-    ledger,
     macCostMtd,
     macTokens24h,
     clusterTokens24h,
@@ -435,7 +433,6 @@ export async function collectAi(
     run("billedFreshness"),
     run("projectCaps"),
     run("codexApiKeyMtd"),
-    readApiCreditLedger(),
     run("macCostMtd"),
     run("macTokens24h"),
     run("clusterTokens24h"),
@@ -458,6 +455,5 @@ export async function collectAi(
       quotaResets,
     },
     context.now,
-    ledger,
   );
 }

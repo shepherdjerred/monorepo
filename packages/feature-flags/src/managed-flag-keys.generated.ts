@@ -350,7 +350,6 @@ export const TEMPORAL_VARIANT_FLAG_KEYS = [
   "the-storm-promotion-settings",
   "the-storm-reddit-outreach-settings",
   "temporal-code-review-settings",
-  "temporal-api-credit-ledger",
 ] as const;
 
 export type TemporalVariantFlagKey =

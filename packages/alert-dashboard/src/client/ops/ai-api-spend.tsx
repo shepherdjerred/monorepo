@@ -1,17 +1,8 @@
-import { Temporal } from "@js-temporal/polyfill";
-import {
-  Chip,
-  FigureStrip,
-  Meter,
-  Section as SectionBlock,
-  StatusGlyph,
-} from "@shepherdjerred/console-ui";
+import { Chip, Section as SectionBlock } from "@shepherdjerred/console-ui";
 import { findMetric } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
-import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import type { Section, Signal } from "@shepherdjerred/ops-model/snapshot.ts";
-import { formatValue, unitFormatter } from "#shared/ops-format";
-import { InstantTextSchema } from "#shared/time";
+import { formatValue } from "#shared/ops-format";
 
 const PROVIDERS = [
   ["openai", "OpenAI"],
@@ -19,7 +10,6 @@ const PROVIDERS = [
 ] as const;
 
 export const API_SPEND_SIGNAL_KINDS = new Set([
-  "api-credit",
   "api-provider-spend",
   "api-project-spend",
 ]);
@@ -52,89 +42,6 @@ function remainingAllowance(attrs: Signal["attributes"]): number | null {
     return Math.max(0, attrs["capUsd"] - attrs["monthToDateUsd"]);
   }
   return null;
-}
-
-function DateCell({ value }: { readonly value: unknown }): React.JSX.Element {
-  const instant = InstantTextSchema.safeParse(value);
-  if (!instant.success) return <>Unknown</>;
-  const date = Temporal.Instant.from(instant.data)
-    .toZonedDateTimeISO("UTC")
-    .toPlainDate();
-  return (
-    <time dateTime={instant.data}>
-      {date.toLocaleString("en-US", { dateStyle: "medium" })}
-    </time>
-  );
-}
-
-function CreditDates({
-  expiry,
-  renewal,
-}: {
-  readonly expiry: unknown;
-  readonly renewal: unknown;
-}): React.JSX.Element {
-  if (typeof expiry !== "string" && typeof renewal !== "string")
-    return <>Unknown</>;
-  return (
-    <>
-      {typeof expiry === "string" ? (
-        <div>
-          Expires <DateCell value={expiry} />
-        </div>
-      ) : null}
-      {typeof renewal === "string" ? (
-        <div>
-          Renews <DateCell value={renewal} />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function FreeCreditCell({
-  credit,
-}: {
-  readonly credit: Signal | undefined;
-}): React.JSX.Element {
-  const attrs = credit?.attributes;
-  if (attrs?.["stale"] === true) return <>Stale</>;
-  const balanceUsd = attrs?.["balanceUsd"];
-  const exhausted = attrs?.["exhausted"] === true || balanceUsd === 0;
-  if (exhausted) {
-    return (
-      <span className="credit-cell">
-        <Chip severity="warning">Exhausted</Chip>
-        <span>{money(typeof balanceUsd === "number" ? balanceUsd : 0)}</span>
-      </span>
-    );
-  }
-  const low =
-    typeof balanceUsd === "number" &&
-    balanceUsd <= OPS_POLICY.apiFreeCreditWarningUsd;
-  return (
-    <>
-      {low ? <>Low · </> : null}
-      {money(balanceUsd)}
-    </>
-  );
-}
-
-function BalanceDueCell({
-  credit,
-}: {
-  readonly credit: Signal | undefined;
-}): React.JSX.Element {
-  const attrs = credit?.attributes;
-  if (attrs?.["stale"] === true) return <>—</>;
-  const outstanding = attrs?.["outstandingBalanceUsd"];
-  if (typeof outstanding === "number" && outstanding > 0) {
-    return <Chip severity="warning">Balance due: {money(outstanding)}</Chip>;
-  }
-  if (typeof attrs?.["balanceUsd"] === "number") {
-    return <>{money(0)}</>;
-  }
-  return <>—</>;
 }
 
 function CapStatusChip({
@@ -247,49 +154,6 @@ function BillingAccountsTable({
   );
 }
 
-export function PaidApiSpendPanel({
-  section,
-}: {
-  readonly section: Section;
-}): React.JSX.Element {
-  const cash = findMetric(section, METRIC_IDS.aiPaidTopUpsUsd);
-  const spent = cash?.value ?? null;
-  const budget = OPS_POLICY.monthlyPaidApiBudgetUsd;
-  const warning = OPS_POLICY.paidApiBudgetWarningUsd;
-  const severity = cash?.severity ?? "unknown";
-  return (
-    <SectionBlock
-      title="Paid API charges this month"
-      actions={<StatusGlyph severity={severity} />}
-    >
-      <FigureStrip
-        label="Paid API charges"
-        figures={[
-          {
-            label: "Recorded charges",
-            value: spent === null ? "Not reconciled" : money(spent),
-            hint: `of ${money(budget)} budget`,
-          },
-        ]}
-      />
-      <div className="spend-meter">
-        <Meter
-          block
-          label="Paid API charges against budget"
-          value={spent}
-          max={budget}
-          format={unitFormatter("usd")}
-          severity={severity === "unknown" ? undefined : severity}
-        />
-      </div>
-      <p className="spend-summary">
-        Recorded API credit purchases and billed charges for the UTC month
-        (warns at {money(warning)}; excludes unpaid balance due).
-      </p>
-    </SectionBlock>
-  );
-}
-
 export function ProviderApiSpendPanel({
   section,
 }: {
@@ -301,31 +165,20 @@ export function ProviderApiSpendPanel({
   const codex =
     findMetric(section, METRIC_IDS.aiCodexApiKeyEstimateUsd)?.value ?? null;
   return (
-    <SectionBlock title="Provider API usage and credits">
+    <SectionBlock title="Provider API usage">
       <div
         className="ui-table-scroll"
         role="region"
-        aria-label="Provider credits and usage"
+        aria-label="Provider API usage"
         tabIndex={0}
       >
-        <table className="ui-table" aria-label="Provider credits and usage">
+        <table className="ui-table" aria-label="Provider API usage">
           <thead>
             <tr>
               <th scope="col">Provider</th>
               <th scope="col" className="ui-num">
                 Usage this month
               </th>
-              <th scope="col" className="ui-num">
-                Free credit left
-              </th>
-              <th scope="col" className="ui-num">
-                Balance due
-              </th>
-              <th scope="col" className="ui-num">
-                Allowance per cycle
-              </th>
-              <th scope="col">Credit dates (UTC)</th>
-              <th scope="col">Verified (UTC)</th>
             </tr>
           </thead>
           <tbody>
@@ -333,33 +186,11 @@ export function ProviderApiSpendPanel({
               const usage = section.signals.find(
                 (signal) => signal.id === `ai:api-provider-spend:${provider}`,
               );
-              const credit = section.signals.find(
-                (signal) => signal.id === `ai:api-credit:${provider}`,
-              );
-              const attrs = credit?.attributes;
               return (
                 <tr key={provider}>
                   <th scope="row">{label}</th>
                   <td className="ui-num">
                     {money(usage?.attributes["monthToDateUsd"])}
-                  </td>
-                  <td className="ui-num">
-                    <FreeCreditCell credit={credit} />
-                  </td>
-                  <td className="ui-num">
-                    <BalanceDueCell credit={credit} />
-                  </td>
-                  <td className="ui-num">
-                    {money(OPS_POLICY.monthlyApiCreditAllowanceUsd[provider])}
-                  </td>
-                  <td>
-                    <CreditDates
-                      expiry={attrs?.["expiresAt"]}
-                      renewal={attrs?.["renewsAt"]}
-                    />
-                  </td>
-                  <td>
-                    <DateCell value={attrs?.["verifiedAt"]} />
                   </td>
                 </tr>
               );

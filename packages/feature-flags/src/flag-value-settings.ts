@@ -1,54 +1,5 @@
 import { z } from "zod";
 
-const ApiCreditSnapshotSchema = z.strictObject({
-  balanceCents: z.number().int().nonnegative(),
-  outstandingBalanceCents: z.number().int().nonnegative().default(0),
-  verifiedAt: z.iso.datetime(),
-  renewsAt: z.iso.datetime().nullish(),
-  expiresAt: z.iso.datetime().nullish(),
-});
-
-export const ApiCreditLedgerSchema = z
-  .strictObject({
-    receiptsReconciledAt: z.iso.datetime().nullable(),
-    credits: z.strictObject({
-      openai: ApiCreditSnapshotSchema.nullable(),
-      anthropic: ApiCreditSnapshotSchema.nullable(),
-    }),
-    receipts: z.array(
-      z.strictObject({
-        provider: z.enum(["openai", "anthropic", "google", "other"]),
-        transactionId: z.string().min(1).max(120).regex(/^\S+$/u),
-        purchasedAt: z.iso.datetime(),
-        amountCents: z.number().int().positive(),
-      }),
-    ),
-  })
-  .superRefine(({ receipts, receiptsReconciledAt }, context) => {
-    const seen = new Set<string>();
-    receipts.forEach((receipt, index) => {
-      const id = `${receipt.provider}/${receipt.transactionId}`;
-      if (seen.has(id)) {
-        context.addIssue({
-          code: "custom",
-          path: ["receipts", index, "transactionId"],
-          message: "Duplicate provider transaction",
-        });
-      }
-      seen.add(id);
-      if (
-        receiptsReconciledAt === null ||
-        Date.parse(receipt.purchasedAt) > Date.parse(receiptsReconciledAt)
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["receipts", index, "purchasedAt"],
-          message: "Charge must be covered by the reconciliation time",
-        });
-      }
-    });
-  });
-
 /*
  * Decoded schemas for the JSON-encoded settings flags. Each mirrors the
  * consumer schema that reads the flag today (named per schema) minus parsing

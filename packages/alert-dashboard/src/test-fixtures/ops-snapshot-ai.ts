@@ -1,4 +1,3 @@
-import type { Temporal } from "@js-temporal/polyfill";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
 
 type FixtureApiSpendOptions = {
@@ -6,7 +5,6 @@ type FixtureApiSpendOptions = {
 };
 
 export function fixtureApiSpendSignals(
-  now: Temporal.Instant,
   options?: FixtureApiSpendOptions,
 ): SignalInput[] {
   const healthy = options?.healthy ?? false;
@@ -16,42 +14,6 @@ export function fixtureApiSpendSignals(
     severity: "ok",
     needsMe: false,
   } as const;
-  const verifiedAt = now.subtract({ hours: 3 }).toString();
-  const cycleDate = now.add({ hours: 480 }).toString();
-
-  const anthropicCredit: SignalInput = healthy
-    ? {
-        ...okFields,
-        id: "ai:api-credit:anthropic",
-        kind: "api-credit",
-        title: "Anthropic free API credits",
-        attributes: {
-          provider: "anthropic",
-          balanceUsd: 138,
-          exhausted: false,
-          stale: false,
-          verifiedAt,
-          renewsAt: cycleDate,
-        },
-      }
-    : {
-        source: "ai",
-        section: "ai",
-        id: "ai:api-credit:anthropic",
-        kind: "api-credit",
-        severity: "warning",
-        needsMe: true,
-        title: "Anthropic free API credits exhausted ($0.19 balance due)",
-        attributes: {
-          provider: "anthropic",
-          balanceUsd: 0,
-          exhausted: true,
-          outstandingBalanceUsd: 0.19,
-          stale: false,
-          verifiedAt,
-          renewsAt: cycleDate,
-        },
-      };
 
   const accounts: SignalInput[] = [
     {
@@ -115,26 +77,11 @@ export function fixtureApiSpendSignals(
     },
     {
       ...okFields,
-      id: "ai:api-credit:openai",
-      kind: "api-credit",
-      title: "OpenAI free API credits",
-      attributes: {
-        provider: "openai",
-        balanceUsd: 155.7,
-        exhausted: false,
-        stale: false,
-        verifiedAt,
-        expiresAt: cycleDate,
-      },
-    },
-    {
-      ...okFields,
       id: "ai:api-provider-spend:anthropic",
       kind: "api-provider-spend",
       title: "Anthropic API usage this month",
       attributes: { provider: "anthropic", monthToDateUsd: 62 },
     },
-    anthropicCredit,
     ...accounts,
   ];
 }

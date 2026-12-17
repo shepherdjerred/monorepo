@@ -11,7 +11,6 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { QuotaPanel } from "./ai-quota-table.tsx";
 import {
   API_SPEND_SIGNAL_KINDS,
-  PaidApiSpendPanel,
   ProviderApiSpendPanel,
 } from "./ai-api-spend.tsx";
 import { ToolSpendPanel } from "./ai-tool-spend.tsx";
@@ -51,7 +50,6 @@ function AiBody({
   );
   const tiles = section.metrics.filter(
     (metric) =>
-      metric.id !== METRIC_IDS.aiPaidTopUpsUsd &&
       metric.id !== METRIC_IDS.aiCodexApiKeyEstimateUsd &&
       metric.id !== METRIC_IDS.aiCostProjectedUsd &&
       metric.id !== METRIC_IDS.aiCostMonthToDateUsd,
@@ -69,10 +67,9 @@ function AiBody({
         </div>
       </PageHeading>
       <div className="ai-row">
-        <PaidApiSpendPanel section={section} />
+        <ProviderApiSpendPanel section={section} />
         {tiles.length === 0 ? null : <MetricStrip metrics={tiles} />}
       </div>
-      <ProviderApiSpendPanel section={section} />
       <div className="ai-row">
         <QuotaPanel signals={quotas} generatedAt={snapshot.generatedAt} />
         <ToolSpendPanel signals={tools} />
