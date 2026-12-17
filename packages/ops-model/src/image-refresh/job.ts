@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { normalizeKubernetesVolumeDefaults } from "@shepherdjerred/ops-model/kubernetes-volumes.ts";
+import {
+  HOMELAB_CA_BUNDLE,
+  HOMELAB_CA_BUNDLE_FILE,
+} from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 
 export const IMAGE_REFRESH_NAMESPACE = "delivery-image-refresh-jobs";
 export const IMAGE_REFRESH_QUEUE = "delivery";
-export const IMAGE_REFRESH_CA = "/var/run/image-refresh-ca/ca.crt";
+const IMAGE_REFRESH_CA_DIRECTORY = "/var/run/image-refresh-ca";
+export const IMAGE_REFRESH_CA = `${IMAGE_REFRESH_CA_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`;
 const PREFIX = "delivery.shepherdjerred.com/";
 const REQUEST = z
   .object({
@@ -100,9 +105,11 @@ export function imageRefreshJobManifest(raw: unknown) {
             },
             {
               name: "ca",
-              secret: {
-                secretName: "delivery-image-refresh-ca",
-                items: [{ key: "ca.crt", path: "ca.crt" }],
+              configMap: {
+                name: HOMELAB_CA_BUNDLE,
+                items: [
+                  { key: HOMELAB_CA_BUNDLE_FILE, path: HOMELAB_CA_BUNDLE_FILE },
+                ],
               },
             },
           ],
@@ -132,7 +139,7 @@ export function imageRefreshJobManifest(raw: unknown) {
                 },
                 {
                   name: "ca",
-                  mountPath: "/var/run/image-refresh-ca",
+                  mountPath: IMAGE_REFRESH_CA_DIRECTORY,
                   readOnly: true,
                 },
               ],

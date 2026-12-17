@@ -54,14 +54,6 @@ export async function assembleBundle(): Promise<void> {
   await mkdir("/tmp/storm-forum", { recursive: true });
   const path = "/tmp/storm-forum/private-release.zip";
   try {
-    const systemCa = await Bun.file(
-      "/etc/ssl/certs/ca-certificates.crt",
-    ).text();
-    const smtpCa = await Bun.file("/etc/storm-forum/smtp-ca/ca.crt").text();
-    await Bun.write(
-      "/tmp/storm-forum/ca-bundle.crt",
-      `${systemCa}\n${smtpCa}\n`,
-    );
     await Bun.write(path, client.file(env.BUNDLE_KEY));
     const digest = createHash("sha256");
     for await (const chunk of Bun.file(path).stream()) {

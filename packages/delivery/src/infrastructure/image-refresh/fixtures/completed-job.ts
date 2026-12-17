@@ -4,7 +4,7 @@ import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh
 export function completedJobFixture(intentId: string, runnerImage: string) {
   const manifest = imageRefreshJobManifest({ intentId, runnerImage });
   for (const volume of manifest.spec.template.spec.volumes) {
-    const source = volume.projected ?? volume.secret;
+    const source = volume.projected ?? volume.configMap;
     if (source !== undefined) Object.assign(source, { defaultMode: 420 });
   }
   return {

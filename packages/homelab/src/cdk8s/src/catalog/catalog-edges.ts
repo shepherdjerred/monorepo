@@ -62,8 +62,9 @@ const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   ["temporal-workers/prod", "temporal/prod"],
   // The upstream trust-manager chart issues its webhook certificate via cert-manager.
   ["cluster-trust-manager/prod", "cert-manager/prod"],
-  // The cluster CA issues the certificate Alertmanager requires for mail SMTP.
+  // Alertmanager and Temporal mount the CA bundle from cluster-platform.
   ["prometheus/prod", PLATFORM],
+  ["temporal/prod", PLATFORM],
   // CI and Delivery's stage Jobs run under the queues Kueue's service declares.
   ["woodpecker/prod", "kueue/prod"],
   ["delivery-control-plane/prod", "kueue/prod"],

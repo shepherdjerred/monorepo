@@ -3,7 +3,6 @@ import { tailnetService } from "homelab/src/platform-model.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { createAlertmanagerMailSmtpCa } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
 import { createMonitoringApiAuth } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import { createPrometheusNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-network-policies.ts";
 
@@ -66,7 +65,6 @@ export function createPrometheusResources(chart: Chart): {
   );
 
   const alertmanagerMailSmtp = createAlertmanagerMailSmtpSecret(chart);
-  createAlertmanagerMailSmtpCa(chart);
 
   const prometheusSecrets = onePasswordSecret(
     chart,

@@ -3590,7 +3590,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/17"
+      "configurationRevisionId": "prometheus/prod/18"
     },
     {
       "id": "prometheus-adapter/prod",
@@ -4883,11 +4883,6 @@
     },
     {
       "dependent": "prometheus/prod",
-      "prerequisite": "cert-manager/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "prometheus/prod",
       "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
@@ -5283,11 +5278,6 @@
     },
     {
       "dependent": "storm-forum/prod",
-      "prerequisite": "cert-manager/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "storm-forum/prod",
       "prerequisite": "cloudflare-operator/prod",
       "rule": "any-accepted"
     },
@@ -5354,11 +5344,6 @@
     {
       "dependent": "streambot/prod",
       "prerequisite": "argocd/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "streambot/prod",
-      "prerequisite": "cert-manager/prod",
       "rule": "any-accepted"
     },
     {
@@ -5594,6 +5579,11 @@
     {
       "dependent": "temporal/prod",
       "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal/prod",
+      "prerequisite": "cluster-platform/prod",
       "rule": "any-accepted"
     },
     {

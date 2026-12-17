@@ -6,7 +6,7 @@ import { createSeerrDeployment } from "./seerr.ts";
 beforeEach(resetProbeRegistry);
 
 describe("createSeerrDeployment", () => {
-  test("issues seerr-smtp-ca at sync-wave -1 and wires NODE_EXTRA_CA_CERTS", () => {
+  test("trusts the cluster CA bundle and restarts when it changes", () => {
     const app = new App();
     const chart = new Chart(app, "media", {
       namespace: "media",
@@ -15,44 +15,51 @@ describe("createSeerrDeployment", () => {
     createSeerrDeployment(chart);
     const manifests = chart.toJson();
 
+    expect(
+      manifests.filter(
+        (manifest: { kind?: string }) => manifest.kind === "Certificate",
+      ),
+    ).toEqual([]);
     expect(manifests).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          kind: "Certificate",
-          metadata: expect.objectContaining({
-            name: "seerr-smtp-ca",
-            namespace: "media",
-            annotations: { "argocd.argoproj.io/sync-wave": "-1" },
-          }),
-          spec: expect.objectContaining({
-            secretName: "seerr-smtp-ca",
-            commonName: "seerr-smtp-ca",
-            dnsNames: ["seerr.media.svc.cluster.local"],
-            issuerRef: { name: "homelab-ca-issuer", kind: "ClusterIssuer" },
-          }),
-        }),
         expect.objectContaining({
           kind: "Deployment",
           spec: expect.objectContaining({
             template: expect.objectContaining({
               spec: expect.objectContaining({
                 volumes: expect.arrayContaining([
-                  expect.objectContaining({
+                  {
                     name: "smtp-ca",
-                    secret: expect.objectContaining({
-                      secretName: "seerr-smtp-ca",
+                    configMap: {
+                      name: "homelab-ca-bundle",
                       items: [{ key: "ca.crt", path: "ca.crt" }],
-                    }),
-                  }),
+                    },
+                  },
                 ]),
                 containers: [
                   expect.objectContaining({
+                    // Node loads a copy taken at start...
+                    command: [
+                      "/bin/sh",
+                      "-c",
+                      "cp /etc/seerr/smtp-ca/ca.crt /tmp/homelab-ca-loaded.crt && exec npm start",
+                    ],
                     env: expect.arrayContaining([
                       {
                         name: "NODE_EXTRA_CA_CERTS",
-                        value: "/etc/seerr/smtp-ca/ca.crt",
+                        value: "/tmp/homelab-ca-loaded.crt",
                       },
                     ]),
+                    // ...and liveness fails once the bundle moves past it.
+                    livenessProbe: expect.objectContaining({
+                      exec: {
+                        command: [
+                          "/bin/sh",
+                          "-c",
+                          "cmp -s /etc/seerr/smtp-ca/ca.crt /tmp/homelab-ca-loaded.crt && wget -q -T 5 -O /dev/null http://127.0.0.1:5055/api/v1/settings/public",
+                        ],
+                      },
+                    }),
                     volumeMounts: expect.arrayContaining([
                       {
                         name: "smtp-ca",

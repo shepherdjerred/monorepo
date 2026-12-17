@@ -1,4 +1,5 @@
 import { JsonPatch, type Chart } from "cdk8s";
+import { ConfigMap, Volume } from "cdk8s-plus-31";
 import {
   Certificate,
   CertificateSpecPrivateKeyAlgorithm,
@@ -10,6 +11,10 @@ import {
 import { Bundle } from "@shepherdjerred/homelab/cdk8s/generated/imports/trust.cert-manager.io.ts";
 import { TRUST_MANAGER_TRUST_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/trust-manager.ts";
 import { RENOVATE_VERIFICATION_NAMESPACE } from "homelab/src/renovate-verification-policy.ts";
+import {
+  HOMELAB_CA_BUNDLE,
+  HOMELAB_CA_BUNDLE_FILE,
+} from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 
 /*
  * The homelab cluster PKI. The wiki explanation "Cluster PKI and CA rotation"
@@ -76,10 +81,6 @@ export type HomelabPkiTier = "root" | "issuing";
 
 export const HOMELAB_CLUSTER_ISSUER_NAME = "homelab-ca-issuer";
 export const HOMELAB_ISSUING_CA_SECRET = "homelab-issuing-ca";
-export const HOMELAB_CA_BUNDLE = "homelab-ca-bundle";
-export const HOMELAB_CA_BUNDLE_FILE = "ca.crt";
-/** The issuing CA cert-manager copies into every leaf secret. */
-export const HOMELAB_CLUSTER_CA_FILE = "ca.crt";
 export const HOMELAB_CLUSTER_TLS_CERTIFICATE_FILE = "tls.crt";
 export const HOMELAB_CLUSTER_TLS_PRIVATE_KEY_FILE = "tls.key";
 
@@ -236,6 +237,33 @@ function createCaBundle(chart: Chart): void {
     },
   });
   bundle.addJsonPatch(JsonPatch.remove("/metadata/namespace"));
+}
+
+/** Projects the bundle for charts that build a PodSpec from the Kubernetes imports. */
+export const HOMELAB_CA_BUNDLE_VOLUME_SOURCE = {
+  configMap: {
+    name: HOMELAB_CA_BUNDLE,
+    items: [{ key: HOMELAB_CA_BUNDLE_FILE, path: HOMELAB_CA_BUNDLE_FILE }],
+  },
+};
+
+/** The bundle as a cdk8s-plus Volume. */
+export function homelabCaBundleVolume(
+  chart: Chart,
+  id: string,
+  name = "homelab-ca",
+): Volume {
+  return Volume.fromConfigMap(
+    chart,
+    id,
+    ConfigMap.fromConfigMapName(chart, `${id}-config-map`, HOMELAB_CA_BUNDLE),
+    {
+      name,
+      items: {
+        [HOMELAB_CA_BUNDLE_FILE]: { path: HOMELAB_CA_BUNDLE_FILE },
+      },
+    },
+  );
 }
 
 export type HomelabIssuedCertificateOptions = {

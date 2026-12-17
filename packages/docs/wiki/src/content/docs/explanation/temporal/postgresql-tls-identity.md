@@ -3,23 +3,18 @@ title: Temporal PostgreSQL's TLS identity
 description: Why Temporal's PostgreSQL certificate is split into a stable CA and a rotating leaf, and how issuance, verification, renewal, and recovery work.
 ---
 
-Temporal's PostgreSQL connection has always been encrypted. Until the
-certificate described here existed, it could not be _verified_: the Zalando
-[postgres-operator](https://github.com/zalando/postgres-operator) issues a
-self-signed certificate per cluster whose Subject Alternative Names (SANs) do
-not cover the Kubernetes Service or Pod DNS names, so a client had no
-certificate it could check the server's hostname against. Every consumer
-therefore ran with host verification disabled — TLS bought confidentiality on
-the wire, not protection against a spoofed database endpoint.
+Temporal's server and schema migration Job verify PostgreSQL's hostname
+against the cluster CA bundle. By default, the Zalando
+[postgres-operator](https://github.com/zalando/postgres-operator) generates a
+self-signed certificate whose Subject Alternative Names (SANs) lack the
+Kubernetes Service and Pod DNS names that clients use.
 
 [`resources/postgres/temporal-db-tls.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/postgres/temporal-db-tls.ts)
 replaces the operator's self-signed certificate with a cert-manager-issued one
-whose SANs cover every hostname a client might dial (the cluster service, its
-namespaced and FQDN forms, and the single pod's equivalents), so verification
-becomes possible. Whether a given client turns verification on is a separate,
-per-client decision — see [Rollout status](#rollout-status).
+whose SANs cover the cluster service, its namespaced and FQDN forms, and the
+pod's equivalent names.
 
-## Why two certificates, not one
+## Why the leaf rotates independently
 
 The first version of this certificate issued a single self-signed leaf and
 had clients trust that same leaf as its own CA. That breaks the moment the
@@ -35,15 +30,16 @@ clients trust, and a leaf that PostgreSQL presents and that can rotate freely
 because rotating it never changes what clients trust.
 
 ```mermaid
-flowchart LR
+flowchart TB
   accTitle: Temporal PostgreSQL certificate issuance chain
-  accDescr: A self-signed Issuer issues one long-lived CA certificate with a stable key. A CA-typed Issuer signs from that CA certificate's secret. It issues the leaf certificate that PostgreSQL presents, which rotates its key on every renewal. Clients trust the CA certificate copied into the leaf's own secret.
+  accDescr: The Temporal PostgreSQL CA signs the leaf certificate that PostgreSQL presents. The homelab CA bundle includes that CA, so the Temporal server and schema migration Job can verify the leaf.
 
   SS[Self-signed Issuer] -->|issues, key never rotates| CA[CA certificate<br/>temporal-postgresql-ca]
   CA -->|backs| CAI[CA Issuer<br/>temporal-postgresql-ca-issuer]
   CAI -->|issues, key rotates every renewal| LEAF[Leaf certificate<br/>temporal-postgresql]
   LEAF -->|presented by| PG[Zalando PostgreSQL]
-  LEAF -->|ca.crt trusted by| CLIENTS[Temporal server / schema jobs]
+  CA -->|included in| BUNDLE["ConfigMap<br/>homelab-ca-bundle"]
+  BUNDLE -->|trusted by| CLIENTS["Temporal server<br/>and schema migration"]
 ```
 
 - **`temporal-postgresql-ca`** — a `Certificate` with `isCA: true`, issued by
@@ -61,7 +57,7 @@ flowchart LR
   renewal (`rotationPolicy: Always`), which is safe now because rotating it
   never invalidates what a client trusts.
 
-## What ends up in each Secret
+## What PostgreSQL and its clients mount
 
 cert-manager writes `tls.crt` (leaf certificate) and `tls.key` (leaf private
 key) into `temporal-postgresql-tls` as usual, but because the leaf is issued
@@ -71,13 +67,12 @@ leaf rotations — it does not change until the CA certificate itself is
 reissued, which given its ten-year duration should be a rare, deliberate
 event.
 
-This is why every client-trust configuration in this codebase points at
-`ca.crt` (`TEMPORAL_POSTGRES_TLS_CA_FILE`), never at `tls.crt`
-(`TEMPORAL_POSTGRES_TLS_CERTIFICATE_FILE`, which is only correct for
-PostgreSQL's own `certificateFile`/`privateKeyFile` — the leaf it presents to
-connecting clients). Trusting `tls.crt` anywhere is the exact bug this design
-avoids: it would work until the first leaf rotation, then fail with no code
-change to explain why.
+The Temporal server and schema migration Job mount the public trust bundle
+from the `homelab-ca-bundle` ConfigMap. It includes `temporal-postgresql-ca`
+and the cluster roots, so the clients can verify a leaf issued by either.
+The PostgreSQL private key stays in its own Secret.
+[Cluster PKI and CA rotation](/explanation/homelab/cluster-pki/) explains how
+trust-manager distributes the bundle.
 
 ## Verification
 
@@ -85,8 +80,7 @@ change to explain why.
   cluster: the bare service name, its namespaced and fully-qualified forms,
   and the equivalent pod-DNS forms for the single StatefulSet replica
   (`temporal-postgresql-0.temporal-postgresql...`). A client that dials any of
-  these and validates the presented leaf against the trusted `ca.crt` gets a
-  real hostname check, not a bypass.
+  these validates the presented leaf and the matching hostname.
 - The Zalando `Postgresql` resource
   ([`resources/postgres/temporal-db.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/postgres/temporal-db.ts))
   configures `spec.tls` to present the leaf and to trust `ca.crt` from the
@@ -95,39 +89,14 @@ change to explain why.
 
 ## Recovery
 
-The CA certificate is the single point of failure for this whole chain: if
-`temporal-postgresql-ca`'s secret is deleted or its key needs to be rotated
-for cause, every downstream consumer of `ca.crt` has to pick up the new CA
-certificate before verification will succeed again against a freshly issued
-leaf. Because the leaf is reissued from whatever the CA issuer currently
-points at, cert-manager will happily mint a leaf trusted by nobody if the CA
-secret is regenerated without also rolling the clients that cached the old
-`ca.crt`. There is no automatic reload wiring on either side (PostgreSQL or
-Temporal) — a manual restart of both is part of recovering from a CA
-regeneration, the same operational gap that motivated the stable-CA design in
-the first place.
-
-## Rollout status
-
-This certificate chain is a prerequisite, not a switch: cutting PostgreSQL
-over to a verifiable certificate and actually turning on host verification in
-a client are deliberately separate changes, staged so a verification bug in
-the client can be rolled back without touching the database's certificate at
-all.
-
-- **PostgreSQL side (this change):** issues the certificate chain and
-  configures the Zalando cluster to present it. Deploying this alone changes
-  nothing for existing clients — they keep connecting exactly as before.
-- **Temporal server side:** a follow-up change mounts
-  `temporal-postgresql-tls` into the Temporal server deployment and switches
-  it from `POSTGRES_TLS_DISABLE_HOST_VERIFICATION` /
-  `SQL_TLS_DISABLE_HOST_VERIFICATION` to real verification against `ca.crt`,
-  as part of the broader Temporal server version upgrade. That change must not
-  ship until cert-manager reports the certificate `Ready`, the PostgreSQL
-  cluster has rolled onto it successfully, and the live certificate's SANs
-  have been verified against a real connection.
+If the PostgreSQL CA key changes, the bundle must include the replacement
+CA before PostgreSQL presents its reissued leaf. Spilo checks the TLS files
+every five minutes and runs `pg_ctl reload` when they change. The Temporal
+server's lib/pq driver reads the bundle on each new connection, and pooled
+connections live at most an hour.
 
 ## Related
 
+- [Cluster PKI and CA rotation](/explanation/homelab/cluster-pki/)
 - [Connect to a homelab database](/how-to/connect-to-a-homelab-database/)
 - [Why Temporal](/explanation/temporal/overview/)

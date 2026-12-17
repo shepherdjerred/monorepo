@@ -15,7 +15,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { CI_CLUSTER_QUEUE } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
-import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   IMAGE_REFRESH_NAMESPACE,
   imageRefreshJobManifest,
@@ -71,9 +70,9 @@ export function defaultedImageRefreshPodSpec(runnerImage: string) {
       ...(volume.projected === undefined
         ? {}
         : { projected: { ...volume.projected, defaultMode: 420 } }),
-      ...(volume.secret === undefined
+      ...(volume.configMap === undefined
         ? {}
-        : { secret: { ...volume.secret, defaultMode: 420 } }),
+        : { configMap: { ...volume.configMap, defaultMode: 420 } }),
     })),
     dnsPolicy: "ClusterFirst",
     schedulerName: "default-scheduler",
@@ -214,17 +213,6 @@ export function createImageRefreshBoundary(
     ...metadata,
     name: "dockerhub-pull-delivery-image-refresh-jobs",
     type: "kubernetes.io/dockerconfigjson",
-  });
-  createHomelabIssuedCertificate(chart, "image-refresh-client-ca", {
-    name: "delivery-image-refresh-ca",
-    namespace: IMAGE_REFRESH_NAMESPACE,
-    secretName: "delivery-image-refresh-ca",
-    commonName:
-      "delivery-image-refresh-ca.delivery-image-refresh-jobs.svc.cluster.local",
-    dnsNames: [
-      "delivery-image-refresh-ca.delivery-image-refresh-jobs.svc.cluster.local",
-    ],
-    annotations: { "argocd.argoproj.io/sync-wave": "-1" },
   });
   new KubeNetworkPolicy(chart, "image-refresh-network", {
     metadata,
