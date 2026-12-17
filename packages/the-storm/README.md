@@ -71,9 +71,16 @@ chat and live chat/whisper commands (`/g`, `/war`, `/tc`, `/sc`, `/t`, `/me`, `/
 `/w`, `/r`) use two-stage moderation: Stage 1 synchronously blocks credential leaks,
 egregious slurs/threats/CSAM, repeated-link spam, and burst floods in under 1 ms while
 delivering ordinary speech and mild profanity with 0 ms hold and native chat signatures
-intact; Stage 2 screens delivered lines asynchronously through `storm-brain`,
-retroactively deleting signed Java messages (`Server.deleteMessage`), retracting relayed
-`#server` Discord messages, notifying the sender, and applying strikes/mutes when blocked.
+intact; Stage 2 screens delivered lines asynchronously through `storm-brain`. Only a
+`block` verdict retroactively deletes signed Java messages (`Server.deleteMessage`),
+retracts relayed `#server` Discord messages, notifies the sender with an appeal hint, and
+applies strikes/mutes; a `review` verdict leaves the line delivered, keeps the evidence
+and queues it for staff without telling or penalizing the author. Profanity, banter,
+venting and quotes are allowed; only clearly hostile content is blocked. In production
+the content-safety flag keeps its last answer (or its on default) during a Flags outage,
+and each flag evaluation retries once after a short jittered delay. Flag-provider
+failures and Stage-2 outcomes are `GameMetrics` counters exported on `/metrics`
+(`thestorm_flags_evaluation_failures_total`, `thestorm_safety_stage_two_total`).
 Persistent and world-visible surfaces — proposed signs and books, anvil and creative item
 names, name tags, nicknames, town names, mail/letters, tickets, other unknown-argument
 commands, and Discord ingress — remain pre-gated before publication. Commands containing
@@ -5101,6 +5108,7 @@ times (avg, p50, p95, max over the last 100 ticks), players, per-world chunks an
 online pings, and the endpoint reads that copy. `thestorm_health_sample_age_seconds` grows while
 the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, keepalive timeouts, world changes
 and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
-register with; every registered counter is exported. Production sets the variable in
+register with; every registered counter is exported, including Flags evaluation failures by reason
+and attempt and chat Stage-2 outcomes by decision and category. Production sets the variable in
 `packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts`; local
 servers and tests leave it unset, so several servers can share a host.

@@ -195,7 +195,7 @@ public final class TheStormPlugin extends JavaPlugin {
     analytics = analyticsPaper;
     var rollout =
         com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.remote(
-            requiredEnvironment("FLAGS_URL"), requiredEnvironment("FLAGS_DEPLOYMENT"));
+            requiredEnvironment("FLAGS_URL"), requiredEnvironment("FLAGS_DEPLOYMENT"), metrics);
     gameplay = rollout;
     services.provide(com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.class, rollout);
     services.provide(

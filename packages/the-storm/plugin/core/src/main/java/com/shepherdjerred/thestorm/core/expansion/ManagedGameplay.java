@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.core.expansion;
 
 import com.shepherdjerred.thestorm.core.flags.FlagsClient;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -97,7 +98,16 @@ public final class ManagedGameplay implements AutoCloseable {
   }
 
   public static ManagedGameplay remote(String url, String deployment) {
-    var client = FlagsClient.open(url, deployment);
+    return remote(url, deployment, new GameMetrics());
+  }
+
+  /**
+   * Production keeps the last successful answer, or the declared default, for each listed key while
+   * Flags is unreachable. Content safety is listed so a Flags rollout never switches chat back to
+   * unscreened legacy enforcement.
+   */
+  public static ManagedGameplay remote(String url, String deployment, GameMetrics metrics) {
+    var client = FlagsClient.open(url, deployment, metrics);
     var prod = "prod".equals(client.stage());
     return new ManagedGameplay(
         (key, actor) -> client.evaluate(key, Map.of("user", actor.toString())),
@@ -110,6 +120,7 @@ public final class ManagedGameplay implements AutoCloseable {
                     STAFF,
                     IDENTITY,
                     LETTERS,
+                    CONTENT_SAFETY,
                     ASYNC_CHAT_MODERATION,
                     STATS_EXPORT,
                     HOST_PRESENCE,

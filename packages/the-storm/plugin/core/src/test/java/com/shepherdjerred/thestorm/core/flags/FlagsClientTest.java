@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.expansion.FlagProviderUnavailableException;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -68,7 +70,7 @@ final class FlagsClientTest {
       assertThatThrownBy(() -> client.evaluateCompatible("new-key", "old-key", context).join())
           .isInstanceOf(CompletionException.class)
           .hasCauseInstanceOf(FlagProviderUnavailableException.class);
-      assertThat(requests).containsExactly("old-key:rwf");
+      assertThat(requests).containsExactly("old-key:rwf", "old-key:rwf");
       requests.clear();
 
       status.set(200);
@@ -142,6 +144,84 @@ final class FlagsClientTest {
           .hasRootCauseMessage("Flags evaluation returned HTTP 404");
     } finally {
       server.stop(0);
+    }
+  }
+
+  @Test
+  void retriesOneTransientFailureAndCountsEveryFailedAttempt() throws Exception {
+    var statuses = new ConcurrentLinkedQueue<Integer>();
+    var requests = new AtomicInteger();
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/v1/evaluate",
+        exchange -> {
+          requests.incrementAndGet();
+          var status = statuses.isEmpty() ? 200 : statuses.remove();
+          var bytes = (status == 200 ? "{\"enabled\":true}" : "busy").getBytes(UTF_8);
+          exchange.sendResponseHeaders(status, bytes.length);
+          try (var stream = exchange.getResponseBody()) {
+            stream.write(bytes);
+          }
+        });
+    server.start();
+    var metrics = new GameMetrics();
+    var jitter = new AtomicInteger();
+    try (var client =
+        new FlagsClient(
+            URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+            "minecraft/tsmc",
+            metrics,
+            () -> {
+              jitter.incrementAndGet();
+              return 0;
+            })) {
+      statuses.add(503);
+      assertThat(client.evaluate("key", Map.of()).join()).isTrue();
+      assertThat(requests.get()).isEqualTo(2);
+      assertThat(jitter.get()).isEqualTo(1);
+
+      requests.set(0);
+      statuses.add(429);
+      statuses.add(502);
+      assertThatThrownBy(() -> client.evaluate("key", Map.of()).join())
+          .isInstanceOf(CompletionException.class)
+          .hasCauseInstanceOf(FlagProviderUnavailableException.class)
+          .hasRootCauseMessage("Flags evaluation returned HTTP 502");
+      assertThat(requests.get()).as("one bounded retry, never more").isEqualTo(2);
+
+      requests.set(0);
+      statuses.add(404);
+      assertThatThrownBy(() -> client.evaluate("key", Map.of()).join())
+          .hasRootCauseMessage("Flags evaluation returned HTTP 404");
+      assertThat(requests.get()).as("contract failures are not retried").isEqualTo(1);
+
+      assertThat(FlagsClient.failures(metrics).values())
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.of(
+                  List.of("http_5xx", "first"), 1L,
+                  List.of("http_429", "first"), 1L,
+                  List.of("http_5xx", "retry"), 1L));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void retriesARefusedConnectionOnceBeforeReportingAnOutage() throws Exception {
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    var port = server.getAddress().getPort();
+    server.start();
+    server.stop(0);
+    var metrics = new GameMetrics();
+    try (var client =
+        new FlagsClient(
+            URI.create("http://127.0.0.1:" + port), "minecraft/tsmc", metrics, () -> 0)) {
+      assertThatThrownBy(() -> client.evaluate("key", Map.of()).join())
+          .isInstanceOf(CompletionException.class)
+          .hasCauseInstanceOf(FlagProviderUnavailableException.class);
+      assertThat(FlagsClient.failures(metrics).values())
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.of(List.of("io", "first"), 1L, List.of("io", "retry"), 1L));
     }
   }
 

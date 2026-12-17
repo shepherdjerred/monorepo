@@ -2,7 +2,9 @@ package com.shepherdjerred.thestorm.stats.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.flags.FlagsClient;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
+import com.shepherdjerred.thestorm.core.safety.StageTwoOutcomes;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +60,32 @@ final class PrometheusTextTest {
             "# TYPE thestorm_player_kicks_total counter",
             "thestorm_player_kicks_total{cause=\"timeout\"} 1");
     assertThat(body).contains("thestorm_jvm_heap_used_bytes ", "thestorm_jvm_threads ");
+  }
+
+  @Test
+  void rendersFlagsFailureAndStageTwoCountersFromTheSharedRegistry() {
+    var metrics = new GameMetrics();
+    FlagsClient.failures(metrics).increment("timeout", "first");
+    FlagsClient.failures(metrics).increment("http_5xx", "retry");
+    StageTwoOutcomes.counter(metrics).increment("block", "hate");
+    StageTwoOutcomes.counter(metrics).increment("review", "harassment");
+
+    var body =
+        PrometheusText.render(
+            new PrometheusText.Sources(null, new PingHistogram().snapshot(), metrics), AT);
+
+    assertThat(body.lines())
+        .contains(
+            "# HELP thestorm_flags_evaluation_failures_total Failed Flags evaluation attempts by"
+                + " reason and attempt (first or retry).",
+            "# TYPE thestorm_flags_evaluation_failures_total counter",
+            "thestorm_flags_evaluation_failures_total{reason=\"timeout\",attempt=\"first\"} 1",
+            "thestorm_flags_evaluation_failures_total{reason=\"http_5xx\",attempt=\"retry\"} 1",
+            "# HELP thestorm_safety_stage_two_total Delivered-chat Stage-2 moderation outcomes by"
+                + " decision and category.",
+            "# TYPE thestorm_safety_stage_two_total counter",
+            "thestorm_safety_stage_two_total{decision=\"block\",category=\"hate\"} 1",
+            "thestorm_safety_stage_two_total{decision=\"review\",category=\"harassment\"} 1");
   }
 
   @Test

@@ -25,6 +25,7 @@ Paper's tick loop is one thread, and a lag report is exactly the moment it is bu
 A scrape that waited on the main thread would fail when it matters most.
 So a 15-second main-thread task copies TPS, tick times, players, pings and per-world load into an immutable snapshot.
 A JDK HTTP server on virtual threads renders that snapshot and the core counters ([`StatsModule`](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java), [`MetricsServer`](https://github.com/shepherdjerred/monorepo/tree/main/packages/the-storm/plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/http/MetricsServer.java)).
+Any module can register a counter there; Flags evaluation failures and delivered-chat moderation outcomes are counted the same way, so a Flags rollout or a screening outage shows on the same scrape.
 
 The snapshot's age is itself a metric.
 When the main thread stalls, the endpoint keeps answering and the age climbs, which no tick-time gauge can show.

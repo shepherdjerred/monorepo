@@ -51,14 +51,14 @@ final class ManagedGameplayRemoteTest {
           assertThat(
                   flags
                       .enabledOrDefault(
-                          ManagedGameplay.CONTENT_SAFETY,
+                          ManagedGameplay.BEGINNERS_LUCK,
                           ACTOR,
                           false,
                           failure -> observed.set(true))
                       .join())
               .isFalse();
           assertThat(observed.get()).isTrue();
-          assertThat(flags.cachedEnabled(ManagedGameplay.CONTENT_SAFETY, ACTOR)).contains(false);
+          assertThat(flags.cachedEnabled(ManagedGameplay.BEGINNERS_LUCK, ACTOR)).contains(false);
         });
   }
 
@@ -71,10 +71,10 @@ final class ManagedGameplayRemoteTest {
         flags -> {
           assertThatThrownBy(() ->
                   flags
-                      .enabledOrDefault(ManagedGameplay.CONTENT_SAFETY, ACTOR, false, failure -> {})
+                      .enabledOrDefault(ManagedGameplay.BEGINNERS_LUCK, ACTOR, false, failure -> {})
                       .join())
               .hasRootCauseMessage("Flags evaluation returned HTTP %s", status);
-          assertThat(flags.cachedEnabled(ManagedGameplay.CONTENT_SAFETY, ACTOR)).isEmpty();
+          assertThat(flags.cachedEnabled(ManagedGameplay.BEGINNERS_LUCK, ACTOR)).isEmpty();
         });
   }
 
@@ -89,14 +89,14 @@ final class ManagedGameplayRemoteTest {
           assertThatThrownBy(() ->
                   flags
                       .enabledOrDefault(
-                          ManagedGameplay.CONTENT_SAFETY,
+                          ManagedGameplay.BEGINNERS_LUCK,
                           ACTOR,
                           false,
                           failure -> observed.set(true))
                       .join())
               .isInstanceOf(java.util.concurrent.CompletionException.class);
           assertThat(observed.get()).isFalse();
-          assertThat(flags.cachedEnabled(ManagedGameplay.CONTENT_SAFETY, ACTOR)).isEmpty();
+          assertThat(flags.cachedEnabled(ManagedGameplay.BEGINNERS_LUCK, ACTOR)).isEmpty();
         });
   }
 
@@ -109,7 +109,7 @@ final class ManagedGameplayRemoteTest {
             assertThat(
                     flags
                         .enabledOrDefault(
-                            ManagedGameplay.CONTENT_SAFETY,
+                            ManagedGameplay.BEGINNERS_LUCK,
                             ACTOR,
                             true,
                             failure -> {
@@ -129,10 +129,10 @@ final class ManagedGameplayRemoteTest {
       assertThat(flags.ipEnforcementDefault()).isFalse();
       assertThat(
               flags
-                  .enabledOrDefault(ManagedGameplay.CONTENT_SAFETY, ACTOR, false, failure -> {})
+                  .enabledOrDefault(ManagedGameplay.BEGINNERS_LUCK, ACTOR, false, failure -> {})
                   .join())
           .isFalse();
-      assertThat(flags.cachedEnabled(ManagedGameplay.CONTENT_SAFETY, ACTOR)).contains(false);
+      assertThat(flags.cachedEnabled(ManagedGameplay.BEGINNERS_LUCK, ACTOR)).contains(false);
       assertThat(flags.enabled(ManagedGameplay.ASYNC_CHAT_MODERATION, ACTOR).join()).isTrue();
       assertThat(flags.enabled(ManagedGameplay.STAFF, ACTOR).join()).isTrue();
     }
@@ -141,6 +141,74 @@ final class ManagedGameplayRemoteTest {
       assertThat(betaFlags.enabled(ManagedGameplay.ASYNC_CHAT_MODERATION, ACTOR).join()).isTrue();
       assertThatThrownBy(() -> betaFlags.enabled(ManagedGameplay.STAFF, ACTOR).join())
           .hasCauseInstanceOf(FlagProviderUnavailableException.class);
+    }
+  }
+
+  @Test
+  void productionContentSafetyKeepsItsLastAnswerThroughAProviderOutage() throws IOException {
+    var status = new java.util.concurrent.atomic.AtomicInteger(200);
+    var body = new java.util.concurrent.atomic.AtomicReference<>("{\"enabled\":false}");
+    var requests = new java.util.concurrent.atomic.AtomicInteger();
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/v1/evaluate",
+        exchange -> {
+          requests.incrementAndGet();
+          var bytes = body.get().getBytes(UTF_8);
+          exchange.sendResponseHeaders(status.get(), bytes.length);
+          try (var stream = exchange.getResponseBody()) {
+            stream.write(bytes);
+          }
+        });
+    server.start();
+    var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
+    var other = new UUID(2, 2);
+    try (var flags =
+        ManagedGameplay.remote(
+            "http://127.0.0.1:" + server.getAddress().getPort(), "minecraft/tsmc", metrics)) {
+      var unavailable = new AtomicBoolean();
+      assertThat(
+              flags
+                  .enabledOrDefault(
+                      ManagedGameplay.CONTENT_SAFETY,
+                      ACTOR,
+                      false,
+                      failure -> unavailable.set(true))
+                  .join())
+          .isFalse();
+
+      status.set(503);
+      body.set("temporarily unavailable");
+      requests.set(0);
+      assertThat(
+              flags
+                  .enabledOrDefault(
+                      ManagedGameplay.CONTENT_SAFETY,
+                      ACTOR,
+                      false,
+                      failure -> unavailable.set(true))
+                  .join())
+          .as("the last successful answer survives the outage")
+          .isFalse();
+      assertThat(
+              flags
+                  .enabledOrDefault(
+                      ManagedGameplay.CONTENT_SAFETY,
+                      other,
+                      false,
+                      failure -> unavailable.set(true))
+                  .join())
+          .as("an actor never read before gets the declared production default")
+          .isTrue();
+      assertThat(unavailable.get()).isFalse();
+      assertThat(requests.get()).as("each evaluation retries once").isEqualTo(4);
+      assertThat(
+              com.shepherdjerred.thestorm.core.flags.FlagsClient.failures(metrics)
+                  .values()
+                  .get(java.util.List.of("http_5xx", "retry")))
+          .isEqualTo(2L);
+    } finally {
+      server.stop(0);
     }
   }
 

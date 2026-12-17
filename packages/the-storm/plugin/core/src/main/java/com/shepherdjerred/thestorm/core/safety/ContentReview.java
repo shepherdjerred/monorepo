@@ -34,6 +34,11 @@ public record ContentReview(
     return decision.equals("allow");
   }
 
+  /** Only a block withdraws delivered content; a review stays visible for staff to judge. */
+  public boolean blocked() {
+    return decision.equals("block");
+  }
+
   public ContentReview withoutScreening() {
     return new ContentReview(
         decision, category, confidence, reason, model, costMicros, muteSeconds, scores, false);
