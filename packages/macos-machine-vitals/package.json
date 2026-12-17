@@ -7,6 +7,7 @@
     "test:macos": "swift test -Xswiftc -warnings-as-errors",
     "bundle:macos": "/bin/bash scripts/bundle.sh",
     "verify:macos": "bun run format:check && bun run test:macos && bun run bundle:macos",
-    "install:macos": "/bin/bash scripts/bundle.sh --install"
+    "install:macos": "/bin/bash scripts/bundle.sh --install",
+    "mac:release": "bun run scripts/release.ts"
   }
 }

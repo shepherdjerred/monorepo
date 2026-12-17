@@ -19,6 +19,7 @@ signing.
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `@shepherdjerred/native-release/runner`  | `ProcessRunner`, `bunRunner`, and the `run`, `capture` and `succeeds` helpers every other function goes through            |
 | `@shepherdjerred/native-release/apple`   | Identity and notary-profile preflight; codesign, notarize, staple and assess steps and their command builders              |
+| `@shepherdjerred/native-release/asc`     | `asc`-backed ephemeral `.p8` env staging, notarization, 1Password throwaway keychains, and release readiness checks        |
 | `@shepherdjerred/native-release/windows` | PowerShell 7 lookup, sign, verify and preflight wrappers, the NSIS signing rewrite, and the artifact-signing config schema |
 
 Consumers declare `"@shepherdjerred/native-release": "workspace:*"`.
