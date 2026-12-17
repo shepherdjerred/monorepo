@@ -57,6 +57,7 @@ const GPU_RESOURCE = "gpu.intel.com/i915";
 const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   // The self-hosted applications run on their operator-run data layers.
   ["delivery/prod", "delivery-data/prod"],
+  ["prometheus/prod", "grafana-db/prod"],
   ["temporal/prod", "temporal-data/prod"],
   // Central workers connect to Temporal Server on gRPC port 7233.
   ["temporal-workers/prod", "temporal/prod"],

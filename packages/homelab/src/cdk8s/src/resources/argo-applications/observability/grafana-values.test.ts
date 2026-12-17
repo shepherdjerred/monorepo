@@ -41,6 +41,26 @@ describe("Woodpecker I/O observability Helm values", () => {
   });
 });
 
+it("configures Grafana to verify PostgreSQL with the mounted CA", () => {
+  const values = createGrafanaValues("renderer-secret");
+  expect(values["grafana.ini"]).toMatchObject({
+    database: {
+      host: "grafana-postgresql:5432",
+      ssl_mode: "verify-full",
+      ca_cert_path: "/etc/grafana/postgres-ca/ca.crt",
+    },
+  });
+  expect(values["extraConfigmapMounts"]).toEqual([
+    {
+      name: "postgres-ca",
+      configMap: "homelab-ca-bundle",
+      mountPath: "/etc/grafana/postgres-ca",
+      readOnly: true,
+      items: [{ key: "ca.crt", path: "ca.crt" }],
+    },
+  ]);
+});
+
 describe("Grafana datasource provisioning", () => {
   const values = createGrafanaValues("renderer-secret");
 

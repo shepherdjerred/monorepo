@@ -4080,7 +4080,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
-      "configurationRevisionId": "prometheus/prod/19"
+      "configurationRevisionId": "prometheus/prod/20"
     },
     {
       "id": "prometheus-adapter/prod",
@@ -5462,6 +5462,11 @@
     {
       "dependent": "prometheus/prod",
       "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "prometheus/prod",
+      "prerequisite": "grafana-db/prod",
       "rule": "any-accepted"
     },
     {

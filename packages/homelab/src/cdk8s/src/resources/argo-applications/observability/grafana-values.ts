@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_AGENT_MAX_WORKFLOWS_LABEL } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
+import { GRAFANA_POSTGRES_SERVER_NAME } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/grafana-db.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import {
+  HOMELAB_CA_BUNDLE,
+  HOMELAB_CA_BUNDLE_FILE,
+} from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 
 type KubePrometheusStackValues = HelmValuesForChart<"kube-prometheus-stack">;
 type GrafanaValues = NonNullable<KubePrometheusStackValues["grafana"]>;
@@ -210,6 +215,8 @@ export function grafanaDatasourceConfigHash(): string {
     .slice(0, 12);
 }
 
+const POSTGRES_CA_DIRECTORY = "/etc/grafana/postgres-ca";
+
 export function createGrafanaValues(
   rendererSecretName: string,
 ): NonNullable<PrometheusValuesWithBlackbox["grafana"]> {
@@ -217,10 +224,11 @@ export function createGrafanaValues(
     "grafana.ini": {
       database: {
         type: "postgres",
-        host: "grafana-postgresql:5432",
+        host: `${GRAFANA_POSTGRES_SERVER_NAME}:5432`,
         name: "grafana",
         user: "grafana",
-        ssl_mode: "require",
+        ssl_mode: "verify-full",
+        ca_cert_path: `${POSTGRES_CA_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`,
         password: "$__file{/etc/secrets/postgres/password}",
       },
       feature_toggles: {
@@ -229,6 +237,15 @@ export function createGrafanaValues(
         grafanaAdvisor: true,
       },
     },
+    extraConfigmapMounts: [
+      {
+        name: "postgres-ca",
+        configMap: HOMELAB_CA_BUNDLE,
+        mountPath: POSTGRES_CA_DIRECTORY,
+        readOnly: true,
+        items: [{ key: HOMELAB_CA_BUNDLE_FILE, path: HOMELAB_CA_BUNDLE_FILE }],
+      },
+    ],
     defaultDashboardsEnabled: true,
     // Baseline request (no limits) so dashboards aren't BestEffort.
     // 30d peak ~55m / ~910Mi.

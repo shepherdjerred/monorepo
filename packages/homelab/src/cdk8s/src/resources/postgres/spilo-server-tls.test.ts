@@ -1,5 +1,6 @@
 import { App, Chart } from "cdk8s";
 import { describe, expect, it } from "vitest";
+import { createWoodpeckerServer } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/index.ts";
 import { createGrafanaPostgreSQLDatabase } from "./grafana-db.ts";
 import { createWoodpeckerPostgreSQLDatabase } from "./woodpecker-db.ts";
 
@@ -54,4 +55,50 @@ describe("Spilo server certificates", () => {
       ]),
     );
   });
+});
+
+it("configures Woodpecker to verify the absolute DNS name with the mounted CA", () => {
+  const chart = new Chart(new App(), "woodpecker", { namespace: "woodpecker" });
+  createWoodpeckerServer(chart);
+
+  expect(chart.toJson()).toContainEqual(
+    expect.objectContaining({
+      kind: "Deployment",
+      spec: expect.objectContaining({
+        template: expect.objectContaining({
+          spec: expect.objectContaining({
+            containers: [
+              expect.objectContaining({
+                name: "woodpecker-server",
+                env: expect.arrayContaining([
+                  {
+                    name: "WOODPECKER_DATABASE_DATASOURCE",
+                    value: expect.stringMatching(
+                      /@woodpecker-postgresql\.woodpecker\.svc\.cluster\.local\.:5432\/woodpecker_db\?sslmode=verify-full&sslrootcert=\/etc\/woodpecker\/postgres-ca\/ca\.crt$/,
+                    ),
+                  },
+                ]),
+                volumeMounts: expect.arrayContaining([
+                  {
+                    name: "homelab-ca",
+                    mountPath: "/etc/woodpecker/postgres-ca",
+                    readOnly: true,
+                  },
+                ]),
+              }),
+            ],
+            volumes: expect.arrayContaining([
+              {
+                name: "homelab-ca",
+                configMap: {
+                  name: "homelab-ca-bundle",
+                  items: [{ key: "ca.crt", path: "ca.crt" }],
+                },
+              },
+            ]),
+          }),
+        }),
+      }),
+    }),
+  );
 });

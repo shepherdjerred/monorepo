@@ -113,6 +113,39 @@ Use a high local port such as `15432` rather than `5432`, matching the
 convention used elsewhere in the repo, so the forward never collides with a
 local PostgreSQL install.
 
+## Verify Woodpecker or Grafana database TLS
+
+Use a fresh connection to verify the database's DNS name and cluster CA.
+When introducing verification, release the database certificate first. Apply
+the client release after the database passes this check. Adding TLS to the
+single-instance database can restart its pod.
+
+1. Port-forward the database service as above. Use the namespace, database and
+   user from the cluster table. Use `grafana-postgresql` for Grafana's TLS
+   hostname or `woodpecker-postgresql.woodpecker.svc.cluster.local` for
+   Woodpecker's.
+2. Read the cluster CA bundle from that namespace. In this Grafana example,
+   `hostaddr` directs traffic through the port-forward and `host` supplies the
+   name to verify. Use the application password when prompted.
+
+   ```bash
+   (
+     ca_file="$(mktemp)"
+     trap 'rm -f -- "$ca_file"' EXIT
+     kubectl get configmap -n prometheus homelab-ca-bundle \
+       -o jsonpath='{.data.ca\.crt}' > "$ca_file" &&
+       psql -X -v ON_ERROR_STOP=1 \
+         "host=grafana-postgresql hostaddr=127.0.0.1 port=15432
+          dbname=grafana user=grafana
+          sslmode=verify-full sslrootcert=$ca_file" \
+         -c 'select ssl, version from pg_stat_ssl
+             where pid = pg_backend_pid();'
+   )
+   ```
+
+3. Confirm the query returns `ssl = t`. After releasing the client, confirm
+   Grafana or Woodpecker becomes healthy and can read its database.
+
 ## Related
 
 - [Pull a Scout database into local dev](/how-to/pull-a-scout-database-into-local-dev/)
