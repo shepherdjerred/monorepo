@@ -1,7 +1,7 @@
 # macOS & Linux Cleanup Reference
 
-Detailed commands, gotchas, and recovery recipes for `macbook`, `karpathy`
-(macOS), and `jobs` (Linux), plus cross-platform lossless Git rescue recipes.
+Detailed commands, gotchas, and recovery recipes for `macbook`, `karpathy`, and
+`jobs` (macOS), plus Linux hosts and cross-platform lossless Git rescue recipes.
 
 ## 1. Full-Drive Accounting Commands
 

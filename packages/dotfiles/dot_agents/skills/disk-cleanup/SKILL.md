@@ -65,7 +65,7 @@ deletions. Account for APFS copy-on-write clones and NTFS hardlinks (e.g. Bun
 `node_modules`, shared Git packs) — real recovery comes from before/after OS
 free space, not nominal `dust` totals.
 
-- **macOS & Linux (`macbook`, `karpathy`, `jobs`):** See
+- **macOS (`macbook`, `karpathy`, `jobs`) & Linux:** See
   [references/macos-linux.md](references/macos-linux.md) for `df`/`diskutil`,
   APFS snapshots, TCC-hidden OrbStack VM measurement, checkout sprawl roots
   (`~/.herdr/worktrees`, `.claude/worktrees`, `/private/tmp`, `$TMPDIR`,
@@ -175,7 +175,7 @@ before mutations and resolve it afterward.
 
 ## References
 
-- macOS & Linux (`macbook`, `karpathy`, `jobs`), lossless Git rescue recipes,
+- macOS (`macbook`, `karpathy`, `jobs`) & Linux, lossless Git rescue recipes,
   OrbStack & Turborepo trims: [references/macos-linux.md](references/macos-linux.md)
 - Windows (`desktop`), NTFS worktree pitfalls, Temp triage, WSL2 compaction,
   and Docker Desktop wipe: [references/windows-wsl-docker.md](references/windows-wsl-docker.md)
