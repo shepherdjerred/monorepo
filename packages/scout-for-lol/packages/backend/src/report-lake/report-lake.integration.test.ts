@@ -320,7 +320,7 @@ describe("current-schema rebuild", () => {
                 ),
                 cause: expect.objectContaining({
                   message: expect.stringContaining(
-                    "Parquet COPY failed for raw-documents.ndjson.tmp (batch 1,",
+                    "Parquet COPY failed for raw-documents.ndjson.gz (batch 1,",
                   ),
                 }),
               })

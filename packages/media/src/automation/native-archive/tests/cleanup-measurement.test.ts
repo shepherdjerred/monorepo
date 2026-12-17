@@ -17,6 +17,7 @@ import {
   readArchiveManifest,
 } from "#automation/native-archive/cleanup/content.ts";
 import type { ArchiveFileContext } from "#automation/native-archive/execution.ts";
+import { rewriteObservably } from "#filesystem/fixtures/rewrite-observably.ts";
 
 const directories: string[] = [];
 const db = createDatabase(
@@ -142,7 +143,8 @@ test.each(["bytes", "absence", "ancestor"] as const)(
       ["/data/movies/video.mkv", "/data/movies/absent.mkv"],
       f.assertActive,
     );
-    if (drift === "bytes") await writeFile(f.filename, "changed content!");
+    if (drift === "bytes")
+      await rewriteObservably(f.filename, "changed content!");
     if (drift === "absence")
       await writeFile(path.join(f.movies.library, "absent.mkv"), "foreign");
     if (drift === "ancestor") {

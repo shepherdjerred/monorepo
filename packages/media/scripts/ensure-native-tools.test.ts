@@ -1,11 +1,12 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { verifyImageNativeToolsInputs } from "./ensure-native-tools.ts";
 import {
-  acquireAdvisoryLock,
+  acquireKernelLock,
+  acquirePidFileLock,
   dotnetRuntimeIdentifier,
   resolveLinkedToolPaths,
   resolveRegexOracleBinary,
@@ -88,7 +89,7 @@ describe("image evidence for Media native test tools", () => {
   });
 });
 
-describe("advisory lockfile", () => {
+describe("PID-file lock (Windows)", () => {
   let lockDir: string;
 
   beforeEach(async () => {
@@ -101,7 +102,7 @@ describe("advisory lockfile", () => {
 
   test("acquires lock with pid/createdAt metadata and removes lockfile on release", async () => {
     const lockFile = path.join(lockDir, ".lock");
-    const release = await acquireAdvisoryLock(lockFile);
+    const release = await acquirePidFileLock(lockFile);
     const payload = LockPayloadSchema.parse(
       JSON.parse(await readFile(lockFile, "utf8")),
     );
@@ -114,11 +115,11 @@ describe("advisory lockfile", () => {
 
   test("waits during contention and acquires once the holder releases", async () => {
     const lockFile = path.join(lockDir, ".lock");
-    const releaseFirst = await acquireAdvisoryLock(lockFile);
+    const releaseFirst = await acquirePidFileLock(lockFile);
 
     let acquiredSecond = false;
     const waitSecond = async () => {
-      const release = await acquireAdvisoryLock(lockFile, {
+      const release = await acquirePidFileLock(lockFile, {
         timeoutMs: 2000,
         pollIntervalMs: 10,
         isProcessAlive: () => true,
@@ -139,10 +140,10 @@ describe("advisory lockfile", () => {
 
   test("times out when held by an active process", async () => {
     const lockFile = path.join(lockDir, ".lock");
-    const release = await acquireAdvisoryLock(lockFile);
+    const release = await acquirePidFileLock(lockFile);
     try {
       await expect(
-        acquireAdvisoryLock(lockFile, {
+        acquirePidFileLock(lockFile, {
           timeoutMs: 40,
           pollIntervalMs: 10,
           isProcessAlive: () => true,
@@ -153,16 +154,21 @@ describe("advisory lockfile", () => {
     }
   });
 
-  test("evicts stale lockfile whose holder PID is dead (ESRCH)", async () => {
+  test.each([
+    // A non-existent PID, so real process.kill(pid, 0) fails with ESRCH.
+    [
+      "whose holder PID is dead (ESRCH)",
+      JSON.stringify({ pid: 2_000_000_001, createdAt: "2020-01-01T00:00:00Z" }),
+    ],
+    // The pre-#6328 kernel lock left this on the shared CI cache volume.
+    ["left empty by the pre-#6328 kernel lock", ""],
+  ])("evicts a stale lockfile %s", async (_, content) => {
     const lockFile = path.join(lockDir, ".lock");
-    // Write a lockfile owned by a non-existent PID so real process.kill(pid, 0) fails with ESRCH.
-    const deadPid = 2_000_000_001;
-    await Bun.write(
-      lockFile,
-      JSON.stringify({ pid: deadPid, createdAt: "2020-01-01T00:00:00.000Z" }),
-    );
+    await Bun.write(lockFile, content);
+    const legacyMtime = new Date("2026-11-22T10:17:48Z");
+    await utimes(lockFile, legacyMtime, legacyMtime);
 
-    const release = await acquireAdvisoryLock(lockFile, {
+    const release = await acquirePidFileLock(lockFile, {
       timeoutMs: 1000,
       pollIntervalMs: 10,
     });
@@ -174,6 +180,88 @@ describe("advisory lockfile", () => {
     } finally {
       await release();
     }
+  });
+
+  test("does not evict a just-created lock whose payload is not written yet", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    await Bun.write(lockFile, "");
+    await expect(
+      acquirePidFileLock(lockFile, { timeoutMs: 60, pollIntervalMs: 10 }),
+    ).rejects.toThrow(`Timed out waiting for native tools lock ${lockFile}`);
+    expect(await readFile(lockFile, "utf8")).toBe("");
+  });
+});
+
+async function settlesWithin(
+  promise: Promise<unknown>,
+  ms: number,
+): Promise<boolean> {
+  const settled = async () => {
+    await promise;
+    return true;
+  };
+  const timedOut = async () => {
+    await Bun.sleep(ms);
+    return false;
+  };
+  return Promise.race([settled(), timedOut()]);
+}
+
+describe.skipIf(process.platform === "win32")("kernel lock (POSIX)", () => {
+  let lockDir: string;
+
+  beforeEach(async () => {
+    lockDir = await mkdtemp(path.join(tmpdir(), "media-native-flock-"));
+  });
+
+  afterEach(async () => {
+    await rm(lockDir, { recursive: true, force: true });
+  });
+
+  test("acquires over an empty lock file left on a shared cache volume", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    await Bun.write(lockFile, "");
+    const legacyMtime = new Date("2026-11-22T10:17:48Z");
+    await utimes(lockFile, legacyMtime, legacyMtime);
+
+    const release = await acquireKernelLock(lockFile);
+    await release();
+  });
+
+  test("a second acquirer waits until the holder releases", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    const releaseFirst = await acquireKernelLock(lockFile);
+    const second = acquireKernelLock(lockFile);
+    expect(await settlesWithin(second, 200)).toBe(false);
+
+    await releaseFirst();
+    const releaseSecond = await second;
+    await releaseSecond();
+  });
+
+  test("the lock frees when its holder process is killed", async () => {
+    const lockFile = path.join(lockDir, ".lock");
+    const holder = Bun.spawn(
+      [
+        "python3",
+        "-c",
+        "import fcntl, os, sys; fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR); fcntl.flock(fd, fcntl.LOCK_EX); print('locked', flush=True); sys.stdin.read()",
+        lockFile,
+      ],
+      { stdin: "pipe", stdout: "pipe", windowsHide: true },
+    );
+    const reader = holder.stdout.getReader();
+    const { value } = await reader.read();
+    reader.releaseLock();
+    expect(new TextDecoder().decode(value)).toContain("locked");
+
+    const waiter = acquireKernelLock(lockFile);
+    expect(await settlesWithin(waiter, 200)).toBe(false);
+
+    holder.kill("SIGKILL");
+    await holder.exited;
+    const release = await waiter;
+    await release();
   });
 });
 
