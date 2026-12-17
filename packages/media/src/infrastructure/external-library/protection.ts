@@ -13,6 +13,7 @@ export async function externalLibraryProtected(
   const external = await tx.assetCoverage.count({
     where: {
       mediaId: { in: [...mediaIds] },
+      edition,
       current: true,
       asset: { owned: false },
     },

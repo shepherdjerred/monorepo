@@ -94,8 +94,12 @@ export function measureQuality(
     return;
   }
   const resolution = /-(720|1080|2160|480|576)p$/u.exec(quality)?.[1];
-  // An upscale cannot turn camera footage into an HD source.
-  if (resolution !== undefined && cameraSource(original)) return;
+  // An upscale cannot turn camera footage into an HD source; bare CAM/TELESYNC labels keep their camera quality.
+  if (
+    cameraSource(original) &&
+    (resolution !== undefined || quality === original.name)
+  )
+    return;
   const matched = definitions.filter(
     (item) =>
       item.quality.resolution === Number(resolution) &&

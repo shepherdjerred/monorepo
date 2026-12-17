@@ -315,6 +315,28 @@ describe("progressive quality", () => {
       chooseUpgrade({ ...input, candidate: foreign("wrong", ["rus"]) }).upgrade,
     ).toBe(false);
   });
+
+  test("HD fallbacks reject worse fallback distance while SD fallbacks still upgrade to HD", () => {
+    const low = release("low", 7, 3_479_977_980);
+    const uhd = release("2160p", 31, 53_160_957_706);
+    const sd = { ...release("sd", 8, 1_000_000_000), quality: "WEB-480p" };
+    expect(
+      chooseUpgrade({
+        candidate: uhd,
+        current: low,
+        profile,
+        mediaIds: ["ultron"],
+      }),
+    ).toMatchObject({ upgrade: false, reason: "no_fallback_improvement" });
+    expect(
+      chooseUpgrade({
+        candidate: low,
+        current: sd,
+        profile,
+        mediaIds: ["ultron"],
+      }),
+    ).toMatchObject({ upgrade: true, reason: "fallback_upgrade" });
+  });
 });
 describe("progressive upgrade guards", () => {
   test("accepts under-target and off-profile copies as fallbacks, and still rejects hard failures", () => {

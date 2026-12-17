@@ -145,3 +145,15 @@ test("a TV candidate cannot reserve an externally managed sibling that was not t
     await db.mediaIntent.findUniqueOrThrow({ where: targetWhere }),
   ).toEqual(passiveTarget);
 });
+
+test("an externally managed default cut does not block acquiring a distinct movie edition", async () => {
+  const db = h.database();
+  const f = await h.fixture("789", { kind: "movie" });
+  await unverifiedExternalAsset(db, f.media.id);
+  expect(await externalLibraryProtected(db, [f.media.id], "default")).toBe(
+    true,
+  );
+  expect(await externalLibraryProtected(db, [f.media.id], "extended_cut")).toBe(
+    false,
+  );
+});

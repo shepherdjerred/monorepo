@@ -191,7 +191,11 @@ export function progressiveUpgrade(
     return picture > 0 || next.evaluation.score >= current.evaluation.score
       ? "fallback_upgrade"
       : "no_fallback_improvement";
-  return picture > 0 ? "fallback_upgrade" : "no_fallback_improvement";
+  // Provisional camera/SD fallbacks have no guide size floor (distance 0), so
+  // any sharper release improves them; HD fallbacks must not regress distance.
+  return picture > 0 && (after <= before || currentRank < 7200)
+    ? "fallback_upgrade"
+    : "no_fallback_improvement";
 }
 
 function audioChange(next: ReleaseEvaluation, current: ReleaseEvaluation) {
