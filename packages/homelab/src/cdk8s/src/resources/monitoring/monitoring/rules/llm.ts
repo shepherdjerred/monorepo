@@ -57,6 +57,21 @@ export const LLM_WORKLOAD_SPIKE_RATIO = 5;
 export const LLM_WORKLOAD_SPIKE_FLOOR_USD_PER_HOUR = 0.5;
 
 /**
+ * LLM Gateway 5xx error ratio threshold and minimum 5m request floor.
+ *
+ * Requiring a minimum request count prevents a single failed request on a
+ * quiet provider/billing_mode from firing a 100% error-rate alert.
+ */
+export const LLM_GATEWAY_ERROR_RATE_WARNING_RATIO = 0.05;
+export const LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE = 5;
+
+/**
+ * Subscription quota utilization ratio (0.0 to 1.0) emitted by llm-gateway
+ * (`gateway_subscription_quota_used_ratio`) above which a warning fires.
+ */
+export const LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO = 0.9;
+
+/**
  * Live LLM cost, as one expression every live cost alert is built from.
  *
  * Providers return tokens, never dollars, so the live series is always the
@@ -127,6 +142,24 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
           record: "llm:request_duration:p95_5m",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             "histogram_quantile(0.95, sum by (le, service, workload, provider, model) (rate(llm_request_duration_seconds_bucket[5m])))",
+          ),
+        },
+        {
+          record: "gateway_llm:requests:rate5m",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "sum by (provider, model, billing_mode, caller, status) (rate(gateway_llm_requests_total[5m]))",
+          ),
+        },
+        {
+          record: "gateway_llm:cost_usd:rate5m",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "sum by (provider, model, billing_mode, caller) (rate(gateway_llm_cost_usd_total[5m]))",
+          ),
+        },
+        {
+          record: "gateway_llm:request_duration:p95_5m",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "histogram_quantile(0.95, sum by (le, provider, billing_mode) (rate(gateway_llm_request_duration_seconds_bucket[5m])))",
           ),
         },
       ],
@@ -313,6 +346,67 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
             description: escapePrometheusTemplate(
               "Workload {{ $labels.workload }} in {{ $labels.service }} is spending more than 5x its 24-hour average rate, risking unexpected LLM charges. Compare request rate against token cost on the AI Provider dashboard to check for traffic spikes, oversized prompts, or model changes.",
+            ),
+          },
+        },
+        {
+          alert: "LlmGatewayHighErrorRate",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `(sum by (provider, billing_mode) (rate(gateway_llm_requests_total{status=~"5.."}[5m])) / sum by (provider, billing_mode) (rate(gateway_llm_requests_total[5m]))) > ${LLM_GATEWAY_ERROR_RATE_WARNING_RATIO.toString()} and sum by (provider, billing_mode) (increase(gateway_llm_requests_total[5m])) >= ${LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE.toString()}`,
+          ),
+          for: "5m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "LLM Gateway 5xx error rate elevated for {{ $labels.provider }}",
+            ),
+            description: escapePrometheusTemplate(
+              "LLM Gateway returned 5xx responses on {{ $value | humanizePercentage }} of {{ $labels.billing_mode }} requests to {{ $labels.provider }} over the last 5 minutes. Check llm-gateway pod logs, provider status, and the LLM Gateway row on the AI Provider dashboard.",
+            ),
+          },
+        },
+        {
+          alert: "LlmGatewayBudgetRejected",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "sum by (provider, caller) (increase(gateway_budget_rejected_total[15m])) > 0",
+          ),
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "LLM Gateway rejected {{ $labels.caller }} on {{ $labels.provider }}",
+            ),
+            description: escapePrometheusTemplate(
+              "LLM Gateway rejected {{ $value | humanize }} requests from {{ $labels.caller }} to {{ $labels.provider }} in the last 15 minutes due to virtual key budget or rate limits. Inspect virtual key limits and spend in Hub Ops AI and the LLM Gateway row on the AI Provider dashboard.",
+            ),
+          },
+        },
+        {
+          alert: "LlmGatewaySubscriptionQuotaHigh",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (provider, host, window_id) (gateway_subscription_quota_used_ratio) >= ${LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO.toString()}`,
+          ),
+          for: "5m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "LLM Gateway {{ $labels.provider }} quota above 90% on {{ $labels.host }}",
+            ),
+            description: escapePrometheusTemplate(
+              "Subscription quota window {{ $labels.window_id }} for {{ $labels.provider }} on {{ $labels.host }} reached {{ $value | humanizePercentage }} utilization. Check time until reset on the AI Provider dashboard and throttle or shift subscription traffic if needed.",
+            ),
+          },
+        },
+        {
+          alert: "LlmGatewayApiDailySpendHigh",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `sum(sum by (provider, model, caller) (increase(gateway_llm_cost_usd_total{billing_mode="api"}[24h]))) > ${LLM_DAILY_SPEND_WARNING_USD.toString()}`,
+          ),
+          for: "15m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: `Rolling 24h LLM Gateway API spend exceeded $${LLM_DAILY_SPEND_WARNING_USD.toString()} warning ceiling`,
+            description: escapePrometheusTemplate(
+              `LLM Gateway API-billed 24-hour spend reached \${{ $value | humanize }}, exceeding the $${LLM_DAILY_SPEND_WARNING_USD.toString()} warning threshold. Inspect Gateway Cost Burn on the AI Provider dashboard by provider and caller to identify unexpected usage.`,
             ),
           },
         },

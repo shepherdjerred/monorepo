@@ -3,6 +3,9 @@ import {
   getLlmRuleGroups,
   LLM_DAILY_SPEND_CRITICAL_USD,
   LLM_DAILY_SPEND_WARNING_USD,
+  LLM_GATEWAY_ERROR_RATE_WARNING_RATIO,
+  LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE,
+  LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO,
   LLM_LONG_CONTEXT_DAILY_WARNING_USD,
   LLM_UNATTRIBUTED_WEEKLY_GAP_USD,
   LLM_WEEKLY_SPEND_CRITICAL_USD,
@@ -10,6 +13,11 @@ import {
   LLM_WORKLOAD_SPIKE_FLOOR_USD_PER_HOUR,
   LLM_WORKLOAD_SPIKE_RATIO,
 } from "./llm.ts";
+
+const GATEWAY_METRICS_RS = new URL(
+  "../../../../../../../../llm-gateway/src/metrics.rs",
+  import.meta.url,
+);
 
 function allRules() {
   return getLlmRuleGroups().flatMap(({ rules: groupRules }) => groupRules);
@@ -133,4 +141,86 @@ test("detects a billed reconciliation that stopped succeeding", () => {
   expect(String(stale).match(/absent\(/g)).toHaveLength(2);
   // The uptime side has no provider label; a plain `and` would never match.
   expect(stale).toContain("and on()");
+});
+
+test("covers llm-gateway recording and alert rules using exact metrics from metrics.rs", async () => {
+  const rules = allRules();
+  const serialized = JSON.stringify(getLlmRuleGroups());
+
+  for (const recordName of [
+    "gateway_llm:requests:rate5m",
+    "gateway_llm:cost_usd:rate5m",
+    "gateway_llm:request_duration:p95_5m",
+  ]) {
+    expect(rules.some((rule) => rule?.record === recordName)).toBe(true);
+  }
+
+  for (const [name, severity] of [
+    ["LlmGatewayHighErrorRate", "warning"],
+    ["LlmGatewayBudgetRejected", "warning"],
+    ["LlmGatewaySubscriptionQuotaHigh", "warning"],
+    ["LlmGatewayApiDailySpendHigh", "warning"],
+  ] as const) {
+    const rule = alertNamed(name);
+    expect(rule?.labels).toEqual({ severity, category: "llm" });
+    // Avoid apostrophes alongside escaped Go templates (breaks Helm YAML parsing).
+    for (const value of Object.values(rule?.annotations ?? {})) {
+      if (value.includes('{{ "{{" }}')) {
+        expect(value).not.toContain("'");
+      }
+    }
+  }
+
+  const errorRateExpr = alertNamed("LlmGatewayHighErrorRate")?.expr?.value;
+  expect(errorRateExpr).toContain('gateway_llm_requests_total{status=~"5.."}');
+  expect(errorRateExpr).toContain(
+    `> ${LLM_GATEWAY_ERROR_RATE_WARNING_RATIO.toString()}`,
+  );
+  expect(errorRateExpr).toContain(
+    `>= ${LLM_GATEWAY_MIN_REQUESTS_FOR_ERROR_RATE.toString()}`,
+  );
+  expect(alertNamed("LlmGatewayHighErrorRate")?.for).toBe("5m");
+
+  const budgetExpr = alertNamed("LlmGatewayBudgetRejected")?.expr?.value;
+  expect(budgetExpr).toContain("sum by (provider, caller)");
+  expect(budgetExpr).toContain("increase(gateway_budget_rejected_total[15m])");
+
+  const quotaExpr = alertNamed("LlmGatewaySubscriptionQuotaHigh")?.expr?.value;
+  expect(quotaExpr).toContain(
+    `max by (provider, host, window_id) (gateway_subscription_quota_used_ratio) >= ${LLM_GATEWAY_SUBSCRIPTION_QUOTA_WARNING_RATIO.toString()}`,
+  );
+  expect(alertNamed("LlmGatewaySubscriptionQuotaHigh")?.for).toBe("5m");
+
+  const spendExpr = alertNamed("LlmGatewayApiDailySpendHigh")?.expr?.value;
+  expect(spendExpr).toContain('gateway_llm_cost_usd_total{billing_mode="api"}');
+  expect(spendExpr).toContain(`> ${LLM_DAILY_SPEND_WARNING_USD.toString()}`);
+
+  // Cross-check every queried `gateway_*` metric against `packages/llm-gateway/src/metrics.rs`.
+  const metricsRs = await Bun.file(GATEWAY_METRICS_RS).text();
+  const registeredBases = new Set(
+    Array.from(
+      metricsRs.matchAll(/registry\.register\(\s*"([^"]+)"/gu),
+      (match) => match[1] ?? "",
+    ),
+  );
+  expect(registeredBases.size).toBe(7);
+
+  const queriedMetrics = new Set(
+    rules.flatMap((rule) => {
+      const expr = String(rule?.expr?.value ?? "");
+      return Array.from(
+        expr.matchAll(/\b(gateway_[a-z0-9_]+)\b/gu),
+        (match) => match[1] ?? "",
+      );
+    }),
+  );
+  expect(queriedMetrics.size).toBeGreaterThan(0);
+
+  for (const metric of queriedMetrics) {
+    const base = metric.replace(/(?:_total|_bucket|_sum|_count)$/u, "");
+    expect(registeredBases).toContain(base);
+  }
+
+  // Never query unemitted draft metric prefixes.
+  expect(serialized).not.toContain("llm_gateway_");
 });
