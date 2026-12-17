@@ -75,6 +75,11 @@ final class LockGuard {
     this.placers = parts.placers();
   }
 
+  /** Which materials lock, and what each one is as a protection subject. */
+  BlockKinds kinds() {
+    return kinds;
+  }
+
   /** True in a world a minigame sealed, where no container is ever locked. */
   boolean isSealed(World world) {
     return sealed.isSealed(world);

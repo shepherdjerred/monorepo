@@ -267,7 +267,6 @@ public final class TownsPaper {
         new LockListener(
             locks,
             loaded.locks(),
-            kinds,
             new LockListener.PlacementTools(
                 placers,
                 context.random(),

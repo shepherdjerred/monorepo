@@ -99,17 +99,12 @@ final class LockListener implements Listener {
   /** Who can be told that a lock rule stopped their machine, and the clock that throttles it. */
   record Alerting(Server server, InstantSource time) {}
 
-  LockListener(
-      LockGuard locks,
-      LockService service,
-      BlockKinds kinds,
-      PlacementTools tools,
-      Alerting alerting) {
+  LockListener(LockGuard locks, LockService service, PlacementTools tools, Alerting alerting) {
     this.locks = locks;
     this.server = alerting.server();
     this.time = alerting.time();
     this.service = service;
-    this.kinds = kinds;
+    this.kinds = locks.kinds();
     this.wallets = tools.wallets();
     this.placers = tools.placers();
     this.random = tools.random();
