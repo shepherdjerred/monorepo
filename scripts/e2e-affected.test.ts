@@ -1,9 +1,12 @@
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   dirtyTreeError,
   dockerRunArguments,
   finishLinuxRun,
   e2eAffectedEnvironment,
+  linuxCloneCommands,
+  linuxScratchRoot,
   packagesWithPlatformSnapshots,
   parseE2eAffectedArgs,
   pinnedPlaywrightImage,
@@ -146,6 +149,7 @@ describe("--linux", () => {
       hostUser: { uid: 1000, gid: 1001 },
     });
     expect(args.slice(0, 2)).toEqual(["run", "--rm"]);
+    expect(args).toContain("--shm-size=1g");
     expect(args).toContain("/clone:/workspace");
     expect(args.join(" ")).toContain("--platform linux/amd64");
     expect(args).toContain("CI=true");
@@ -178,6 +182,79 @@ describe("--linux", () => {
           hostUser,
         }),
       ).toThrow("non-negative integers");
+  });
+
+  test("omits chown trap when hostUser is undefined and uses win32 temp scratch + LF git flags", () => {
+    const winArgs = dockerRunArguments({
+      image: pinnedPlaywrightImage(digest),
+      cloneDir: String.raw`C:\Temp\e2e-linux\clone-1`,
+      changedBase: "",
+    });
+    expect(winArgs).toContain("--shm-size=1g");
+    expect(winArgs.at(-1)).not.toContain("chown -R");
+    expect(winArgs.at(-1)).toMatch(
+      /^MISE_TOOLCHAIN_SCOPE=postgres \. ci\/scripts\/toolchain\.sh && bun --no-install /u,
+    );
+
+    expect(
+      linuxScratchRoot("win32", String.raw`C:\repo`, String.raw`C:\Temp`),
+    ).toBe(path.join(String.raw`C:\Temp`, "e2e-linux"));
+    expect(linuxScratchRoot("linux", "/repo", "/tmp")).toBe(
+      path.join("/repo", ".turbo", "e2e-affected-linux"),
+    );
+
+    const winGitCommands = linuxCloneCommands({
+      repoRoot: String.raw`C:\repo`,
+      cloneDir: String.raw`C:\Temp\e2e-linux\clone-1`,
+      head: "deadbeef",
+      platform: "win32",
+    });
+    expect(winGitCommands).toEqual([
+      [
+        "git",
+        "-c",
+        "core.longpaths=true",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.eol=lf",
+        "clone",
+        "--quiet",
+        "--no-checkout",
+        String.raw`C:\repo`,
+        String.raw`C:\Temp\e2e-linux\clone-1`,
+      ],
+      [
+        "git",
+        "-C",
+        String.raw`C:\Temp\e2e-linux\clone-1`,
+        "-c",
+        "core.longpaths=true",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.eol=lf",
+        "checkout",
+        "--quiet",
+        "--detach",
+        "deadbeef",
+      ],
+    ]);
+
+    const posixGitCommands = linuxCloneCommands({
+      repoRoot: "/repo",
+      cloneDir: "/repo/.turbo/e2e-affected-linux/clone-1",
+      head: "deadbeef",
+      platform: "linux",
+    });
+    expect(posixGitCommands[0]).toEqual([
+      "git",
+      "clone",
+      "--quiet",
+      "--no-checkout",
+      "/repo",
+      "/repo/.turbo/e2e-affected-linux/clone-1",
+    ]);
   });
 
   describe("exit code", () => {

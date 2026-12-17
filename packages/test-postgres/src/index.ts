@@ -10,6 +10,7 @@ import * as templates from "./templates.ts";
 export type CommandRunner = binaries.CommandRunner;
 export type DiscoveredPostgresBinaries = binaries.DiscoveredPostgresBinaries;
 export type RunResult = binaries.RunResult;
+export type SyncStdio = binaries.SyncStdio;
 
 export type DatabaseOwner = owner.DatabaseOwner;
 export type OwnerProcessState = owner.OwnerProcessState;

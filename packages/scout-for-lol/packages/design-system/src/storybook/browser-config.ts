@@ -28,6 +28,13 @@ export function scoutBrowserTestConfig(options: {
       : Bun.env["CI_BROWSER_TEST_JUNIT_DIR"];
   const collectCoverage =
     typeof Bun === "undefined" ? false : Bun.env["CI_COLLECT_COVERAGE"] === "1";
+  const isCi =
+    typeof Bun === "undefined"
+      ? false
+      : Bun.env["CI"] !== undefined &&
+        Bun.env["CI"] !== "" &&
+        Bun.env["CI"] !== "false" &&
+        Bun.env["CI"] !== "0";
   const repoRoot = path.resolve(import.meta.dirname, "../../../../../..");
 
   const reporters: unknown[] =
@@ -56,6 +63,7 @@ export function scoutBrowserTestConfig(options: {
     test: {
       include: ["src/**/*.browser.test.{ts,tsx}"],
       env: { TZ: "UTC" },
+      ...(isCi ? { fileParallelism: false } : {}),
       reporters,
       ...(collectCoverage
         ? {

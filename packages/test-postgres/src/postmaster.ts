@@ -5,6 +5,7 @@ import {
   postgresBinaryPath,
   runCommandSync,
   type RunResult,
+  type SyncStdio,
 } from "./binaries.ts";
 import { processIsAlive } from "./owner.ts";
 import { readFileBytesSync, readFileTextSync } from "./read-sync.ts";
@@ -168,6 +169,9 @@ export function runAsPostgresOwner(
   cmd: readonly string[],
   options?: {
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly stdin?: SyncStdio | undefined;
+    readonly stdout?: SyncStdio | undefined;
+    readonly stderr?: SyncStdio | undefined;
   },
 ): RunResult {
   return runCommandSync(asPostgresOwner(cmd), options);
@@ -332,6 +336,20 @@ function ensureInitializedDataDir(dataDir: string): void {
   runInitdb(dataDir);
 }
 
+export function startClusterStdio(
+  platform: NodeJS.Platform = process.platform,
+): {
+  readonly stdin?: SyncStdio;
+  readonly stdout?: SyncStdio;
+  readonly stderr?: SyncStdio;
+} {
+  // On Windows, postgres.exe inherits open pipe handles from pg_ctl.exe and
+  // keeps Bun.spawnSync blocked until the server exits; pg_ctl -l writes logs.
+  return platform === "win32"
+    ? { stdin: "ignore", stdout: "ignore", stderr: "ignore" }
+    : {};
+}
+
 function startClusterOnce(
   port: number,
   dataDir: string,
@@ -352,7 +370,7 @@ function startClusterOnce(
       pgCtlOptionsForDurability(port, durability),
       "start",
     ],
-    { env: { TZ: "UTC" } },
+    { env: { TZ: "UTC" }, ...startClusterStdio() },
   );
 }
 
