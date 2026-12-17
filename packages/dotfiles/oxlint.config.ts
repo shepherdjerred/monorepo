@@ -38,6 +38,7 @@ export default recommended({
       files: [
         "scripts/worktree-naming.test.ts",
         "scripts/worktree-agents.test.ts",
+        "scripts/herdr-registry-subagents.test.ts",
       ],
       rules: {
         "custom-rules/require-ts-extensions": "off",

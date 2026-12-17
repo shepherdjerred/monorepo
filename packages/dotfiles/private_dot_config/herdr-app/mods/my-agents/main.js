@@ -25,6 +25,12 @@ import {
   exec,
   hc,
 } from "herdr";
+import {
+  REGISTRY_LIST_ARGS,
+  continueHcBranch,
+  registryAgentItems,
+  registrySubagents,
+} from "./registry-subagents.js";
 
 // Providers hidden in the filter menu ("agents.providerHidden") are excluded
 // from both my-agents and my-spaces. pollBrim() polls Brim into
@@ -602,6 +608,8 @@ export default class Agents extends View {
       return;
     }
     this.folded = new Set();
+    this.registryAgents = [];
+    this.registryPoll = false;
     this.hostName = "";
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -634,6 +642,9 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
     cx.timer.every(60000, (cx) => this.pollBrim(cx));
     this.pollBrim(cx);
+    // Off the render path. A failed poll keeps the last rows and hides nothing.
+    cx.timer.every(10000, (cx) => this.pollRegistry(cx));
+    this.pollRegistry(cx);
     cx.timer.every(5000, (cx) => this.pollPriorities(cx));
     this.pollPriorities(cx);
     // Machines can be renamed or added while the app runs; their icons follow.
@@ -884,6 +895,29 @@ export default class Agents extends View {
         JSON.stringify(quotas) !== JSON.stringify(shared("brim.quotas") ?? [])
       )
         setShared("brim.quotas", quotas);
+    });
+  }
+
+  // Active registry agents (status active, idle, or blocked). Spawned like
+  // pollBrim: a non-zero exit or bad payload leaves the previous list in place.
+  pollRegistry(cx) {
+    if (this.registryPoll) return;
+    this.registryPoll = true;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("toolkit", REGISTRY_LIST_ARGS);
+        if (r.code !== 0) return;
+        const items = registryAgentItems(JSON.parse(r.stdout));
+        if (items === null) return;
+        if (JSON.stringify(items) === JSON.stringify(this.registryAgents))
+          return;
+        this.registryAgents = items;
+        cx.notify();
+      } catch {
+        // Keep the previous registry rows. The hc tree is unchanged.
+      } finally {
+        this.registryPoll = false;
+      }
     });
   }
 
@@ -1411,13 +1445,21 @@ export default class Agents extends View {
   }
 
   subRow(t, s, shown) {
-    const k = s.t;
-    const st = kidStatus(k, this.listed);
-    const pic = icon(k.program, 14, t.foreground);
-    const on = k.address === shown;
-    const hasPane = this.listed.has(k.address);
+    const registry = s.registry ?? null;
+    const k = registry ? null : s.t;
+    const st = registry ? registry.herdrStatus : kidStatus(k, this.listed);
+    const pic = registry ? null : icon(k.program, 14, t.foreground);
+    const on = registry ? false : k.address === shown;
+    const hasPane = registry ? false : this.listed.has(k.address);
+    const label = registry
+      ? registry.name
+      : k.labels?.["herdr.agent-name"] ||
+        k.name ||
+        k.template ||
+        k.program?.name ||
+        k.address;
     return h_flex()
-      .id(`sub-${k.address}`)
+      .id(registry ? `sub-reg-${registry.key}` : `sub-${k.address}`)
       .pl(32)
       .pr(8)
       .rounded(8)
@@ -1428,15 +1470,21 @@ export default class Agents extends View {
       .text_size(12.5)
       .cursor_pointer()
       .when(on, (el) => el.bg(t.raised))
-      .hover((s) => s.bg(t.hover))
-      .on_click(() =>
-        hasPane
-          ? run("pane.focus", { terminal: k.address })
-          : this.peek(k.address),
+      .hover((el) => el.bg(t.hover))
+      .when(Boolean(registry), (el) =>
+        el.tooltip(`${registry.status} · click copies ${registry.key}`),
       )
+      .on_click((_e, cx) => {
+        if (registry) {
+          cx.write_to_clipboard(registry.key);
+          return;
+        }
+        if (hasPane) run("pane.focus", { terminal: k.address });
+        else this.peek(k.address);
+      })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        this.subAgentMenu(k);
+        if (!registry) this.subAgentMenu(k);
       })
       .children(
         s.lines.map((l) =>
@@ -1454,18 +1502,40 @@ export default class Agents extends View {
         ),
       )
       .when(Boolean(pic), (el) => el.child(div().mr(8).child(pic)))
-      .child(
-        div()
-          .flex_1()
-          .min_w(0)
-          .truncate()
-          .text_color(on ? t.foreground : t.muted)
+      .when(!registry, (el) =>
+        el.child(
+          div()
+            .flex_1()
+            .min_w(0)
+            .truncate()
+            .text_color(on ? t.foreground : t.muted)
+            .child(label),
+        ),
+      )
+      .when(Boolean(registry), (el) =>
+        el
           .child(
-            k.labels?.["herdr.agent-name"] ||
-              k.name ||
-              k.template ||
-              k.program?.name ||
-              k.address,
+            div()
+              .flex_none()
+              .max_w(120)
+              .truncate()
+              .text_color(t.muted)
+              .child(registry.name),
+          )
+          .child(
+            div()
+              .flex_1()
+              .min_w(0)
+              .truncate()
+              .text_color(t.dim)
+              .child(registry.key),
+          )
+          .child(
+            div()
+              .flex_none()
+              .text_size(11)
+              .text_color(t[registry.herdrStatus] ?? t.dim)
+              .child(registry.status),
           ),
       )
       .child(
@@ -1476,7 +1546,12 @@ export default class Agents extends View {
           .flex()
           .items_center()
           .justify_center()
-          .child(this.status(t, { address: k.address, status: st })),
+          .child(
+            this.status(
+              t,
+              registry ? { status: st } : { address: k.address, status: st },
+            ),
+          ),
       );
   }
 
@@ -1618,16 +1693,32 @@ export default class Agents extends View {
         detail.set(a.address, label(a));
     }
 
+    const childCache = new Map();
+    const childrenOf = (address) => {
+      const cached = childCache.get(address);
+      if (cached) return cached;
+      const hc = this.tree(all, address);
+      const extra = registrySubagents(
+        address,
+        this.registryAgents ?? [],
+        hc.map((row) => row.t.address),
+      );
+      const value = { hc, extra };
+      childCache.set(address, value);
+      return value;
+    };
     const urgency = new Map(
-      list.map((a) => [
-        a.address,
-        Math.max(
-          this.rank(a),
-          ...this.tree(all, a.address).map(
-            (s) => RANK[kidStatus(s.t, this.listed)] ?? 0,
+      list.map((a) => {
+        const { hc, extra } = childrenOf(a.address);
+        return [
+          a.address,
+          Math.max(
+            this.rank(a),
+            ...hc.map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0),
+            ...extra.map((row) => RANK[row.herdrStatus] ?? 0),
           ),
-        ),
-      ]),
+        ];
+      }),
     );
     const rankOf = (a) => urgency.get(a.address) ?? 0;
     const byUrgency = (x, y) =>
@@ -1694,7 +1785,9 @@ export default class Agents extends View {
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
     const fold = (a, subs) => {
-      const sts = subs.map((s) => kidStatus(s.t, this.listed));
+      const sts = subs.map((s) =>
+        s.registry ? s.registry.herdrStatus : kidStatus(s.t, this.listed),
+      );
       const top = sts.reduce(
         (m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m),
         null,
@@ -2037,7 +2130,16 @@ export default class Agents extends View {
     };
 
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const { hc, extra } = collapsed
+        ? { hc: [], extra: [] }
+        : childrenOf(a.address);
+      const subs = [
+        ...(extra.length > 0 ? continueHcBranch(hc) : hc),
+        ...extra.map((row, index) => ({
+          registry: row,
+          lines: [index === extra.length - 1 ? "└" : "├"],
+        })),
+      ];
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown))];
