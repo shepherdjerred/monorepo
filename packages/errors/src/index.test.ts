@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 const entrypoint = new URL("index.ts", import.meta.url).pathname;
 
 async function startWithEnv(env: Record<string, string>) {
-  const child = Bun.spawn([process.execPath, entrypoint], {
+  const child = Bun.spawn([process.execPath, "--no-env-file", entrypoint], {
     env,
     stdout: "pipe",
     stderr: "pipe",
+    windowsHide: true,
   });
   const [stderr, exitCode] = await Promise.all([
     new Response(child.stderr).text(),
