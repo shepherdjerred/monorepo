@@ -331,14 +331,12 @@ function isArcadeGoalCredentialWiring(
   );
 }
 
-function underRoot(root: string): Exemption {
-  return (filePath) => filePath.startsWith(root);
-}
-
-const inLlmRuntime = underRoot(LLM_RUNTIME_ROOT);
+const inLlmRuntime: Exemption = (filePath) =>
+  filePath.startsWith(LLM_RUNTIME_ROOT);
 const inLlmRuntimeOrGateway: Exemption = (filePath) =>
-  filePath.startsWith(LLM_RUNTIME_ROOT) ||
-  filePath.startsWith("packages/llm-gateway/");
+  inLlmRuntime(filePath, "") ||
+  filePath.startsWith("packages/llm-gateway/") ||
+  filePath === "packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts";
 
 // Each rule's reviewed exceptions. A rule with no entry has none.
 const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {

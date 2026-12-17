@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "llm-gateway",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "llm-gateway",
+  "chartComponent": "chart:llm-gateway",
+  "namespace": "llm-gateway",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.llm-gateway": "image:llm-gateway"
+  },
+  "verification": {
+    "url": "https://llm-gateway.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}

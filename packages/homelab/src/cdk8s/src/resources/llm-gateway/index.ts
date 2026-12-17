@@ -1,32 +1,43 @@
 import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
-import { Cpu, EnvValue } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Secret, Volume } from "cdk8s-plus-31";
 import {
   IntOrString,
   KubePodDisruptionBudget,
   KubeService,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  otelEnv,
+  seaweedfsS3,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxExporterPeer,
   dnsEgressRule,
   externalHttpsEgressRule,
   nsPeer,
   otlpEgress,
+  prometheusServerPeer,
   seaweedfsEgress,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const LLM_GATEWAY_ACTIVE = false;
+/** Activation gate for llm-gateway chart and Argo Application. */
+export const LLM_GATEWAY_ACTIVE = true;
 
-const LLM_GATEWAY_PORT = 7480;
+/** 1Password item in Homelab (Kubernetes) holding ADMIN_TOKEN, ca.pem, and ca-key.pem. */
+export const LLM_GATEWAY_VAULT_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
+
+const ANTHROPIC_VAULT_ITEM_ID = "m2xw5xzzb7ftfg3pgudagdfvje";
+const OPENAI_VAULT_ITEM_ID = "aqksmuq6o3qwe4qqiauqdu2pge";
+const GROQ_VAULT_ITEM_ID = "uaem4aeb4divtzkgtn3azu2wna";
+const LLM_GATEWAY_CA_MOUNT_PATH = "/etc/llm-gateway/ca";
+
 const LLM_PROXY_PORT = 8080;
 const LLM_GATEWAY_REPLICAS = 2;
 
@@ -35,55 +46,145 @@ const LLM_GATEWAY_RESOURCES = {
   memory: { request: Size.mebibytes(128), limit: Size.mebibytes(512) },
 };
 
-function buildLlmGatewayEnv(): Record<string, EnvValue> {
-  return {
-    HOME: EnvValue.fromValue("/tmp"),
-    HOST: EnvValue.fromValue("0.0.0.0"),
-    PORT: EnvValue.fromValue(String(LLM_GATEWAY_PORT)),
-    PROXY_PORT: EnvValue.fromValue(String(LLM_PROXY_PORT)),
-    CATALOG_PATH: EnvValue.fromValue("/etc/llm-gateway/catalog.json"),
-    OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
-    SEAWEEDFS_ENDPOINT: EnvValue.fromValue(
-      "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
-    ),
-    SEAWEEDFS_BUCKET: EnvValue.fromValue("llm-archive"),
-    OTEL_SERVICE_NAME: EnvValue.fromValue("llm-gateway"),
-  };
-}
+export function createLlmGatewayDeployment(
+  chart: Chart,
+  database: SingleAppDatabase,
+) {
+  let caVolume: Volume | undefined;
 
-export function createLlmGatewayDeployment(chart: Chart) {
   const webService = new FirstPartyWebService(
     chart,
     "llm-gateway-web-service",
     {
       name: "llm-gateway",
-      port: LLM_GATEWAY_PORT,
-      probes: { live: "/healthz", ready: "/healthz" },
+      port: LLM_GATEWAY_ENDPOINT.port,
+      probes: {
+        live: "/healthz",
+        ready: "/readyz",
+        startup: { failureThreshold: 18 },
+      },
       deployment: {
         automountServiceAccountToken: false,
       },
-      containers: () => ({
-        server: {
-          image: firstPartyImageRecipe("llm-gateway"),
-          securityContext: restrictedContainer(1000),
-          resources: LLM_GATEWAY_RESOURCES,
-          envVariables: buildLlmGatewayEnv(),
-        },
-      }),
+      containers: () => {
+        const gatewayItem = onePasswordSecret(
+          chart,
+          "llm-gateway-1p",
+          LLM_GATEWAY_VAULT_ITEM_ID,
+        );
+        const gatewaySecret = Secret.fromSecretName(
+          chart,
+          "llm-gateway-secret",
+          gatewayItem.name,
+        );
+        caVolume = Volume.fromSecret(
+          chart,
+          "llm-gateway-ca-volume",
+          gatewaySecret,
+          {
+            name: "llm-gateway-ca",
+            items: {
+              "ca.pem": { path: "ca.pem" },
+              "ca-key.pem": { path: "ca-key.pem" },
+            },
+            defaultMode: 0o400,
+          },
+        );
+
+        const s3Item = seaweedfsS3.item(chart, "llm-gateway-s3-1p");
+        const s3Secret = Secret.fromSecretName(
+          chart,
+          "llm-gateway-s3-secret",
+          s3Item.name,
+        );
+        const anthropicItem = onePasswordSecret(
+          chart,
+          "llm-gateway-anthropic-1p",
+          ANTHROPIC_VAULT_ITEM_ID,
+        );
+        const anthropicSecret = Secret.fromSecretName(
+          chart,
+          "llm-gateway-anthropic-secret",
+          anthropicItem.name,
+        );
+        const openaiItem = onePasswordSecret(
+          chart,
+          "llm-gateway-openai-1p",
+          OPENAI_VAULT_ITEM_ID,
+        );
+        const openaiSecret = Secret.fromSecretName(
+          chart,
+          "llm-gateway-openai-secret",
+          openaiItem.name,
+        );
+        const groqItem = onePasswordSecret(
+          chart,
+          "llm-gateway-groq-1p",
+          GROQ_VAULT_ITEM_ID,
+        );
+        const groqSecret = Secret.fromSecretName(
+          chart,
+          "llm-gateway-groq-secret",
+          groqItem.name,
+        );
+
+        return {
+          server: {
+            image: firstPartyImageRecipe("llm-gateway"),
+            securityContext: restrictedContainer(1000),
+            resources: LLM_GATEWAY_RESOURCES,
+            envVariables: {
+              ...database.env,
+              HOME: EnvValue.fromValue("/tmp"),
+              HOST: EnvValue.fromValue("0.0.0.0"),
+              PORT: EnvValue.fromValue(String(LLM_GATEWAY_ENDPOINT.port)),
+              PROXY_PORT: EnvValue.fromValue(String(LLM_PROXY_PORT)),
+              CATALOG_PATH: EnvValue.fromValue("/etc/llm-gateway/catalog.json"),
+              ADMIN_TOKEN: EnvValue.fromSecretValue({
+                secret: gatewaySecret,
+                key: "ADMIN_TOKEN",
+              }),
+              CA_CERT_PATH: EnvValue.fromValue(
+                `${LLM_GATEWAY_CA_MOUNT_PATH}/ca.pem`,
+              ),
+              CA_KEY_PATH: EnvValue.fromValue(
+                `${LLM_GATEWAY_CA_MOUNT_PATH}/ca-key.pem`,
+              ),
+              ...otelEnv("llm-gateway"),
+              SEAWEEDFS_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
+              ...seaweedfsS3.bucketEnv("SEAWEEDFS_BUCKET", "llm-gateway"),
+              SEAWEEDFS_REGION: EnvValue.fromValue("us-east-1"),
+              SEAWEEDFS_ACCESS_KEY: EnvValue.fromSecretValue({
+                secret: s3Secret,
+                key: "SEAWEEDFS_ACCESS_KEY_ID",
+              }),
+              SEAWEEDFS_SECRET_KEY: EnvValue.fromSecretValue({
+                secret: s3Secret,
+                key: "SEAWEEDFS_SECRET_ACCESS_KEY",
+              }),
+              ANTHROPIC_API_KEY: EnvValue.fromSecretValue({
+                secret: anthropicSecret,
+                key: "ANTHROPIC_API_KEY",
+              }),
+              OPENAI_API_KEY: EnvValue.fromSecretValue({
+                secret: openaiSecret,
+                key: "OPENAI_API_KEY",
+              }),
+              GROQ_API_KEY: EnvValue.fromSecretValue({
+                secret: groqSecret,
+                key: "credential",
+              }),
+            },
+          },
+        };
+      },
       serviceName: "llm-gateway",
       tailscale: {
-        probePath: "/healthz",
+        probePath: "/readyz",
         hosts: [
           {
             id: "llm-gateway-ingress",
-            // A prepared service renders nothing, so the platform model cannot
-            // declare its tailnet name yet. Activation declares "llm-gateway" in
-            // platform-model.json and replaces this with tailnetService("llm-gateway").
-            host: {
-              host: "llm-gateway",
-              namespace: "llm-gateway",
-              exposure: "ingress",
-            },
+            host: tailnetService("llm-gateway"),
           },
         ],
       },
@@ -95,10 +196,11 @@ export function createLlmGatewayDeployment(chart: Chart) {
             {
               from: [
                 nsPeer("tailscale"),
-                nsPeer("prometheus"),
+                prometheusServerPeer(),
+                blackboxExporterPeer(),
                 nsPeer("alert-dashboard"),
               ],
-              ports: [tcp(LLM_GATEWAY_PORT)],
+              ports: [LLM_GATEWAY_ENDPOINT.tcp()],
             },
             {
               from: [nsPeer("tailscale")],
@@ -107,6 +209,7 @@ export function createLlmGatewayDeployment(chart: Chart) {
           ],
           egress: [
             dnsEgressRule(),
+            database.egress,
             externalHttpsEgressRule(),
             otlpEgress(),
             seaweedfsEgress(),
@@ -121,10 +224,15 @@ export function createLlmGatewayDeployment(chart: Chart) {
   );
 
   const serverContainer = webService.deployment.containers[0];
-  if (serverContainer === undefined) {
-    throw new Error("Expected server container on llm-gateway Deployment");
+  if (serverContainer === undefined || caVolume === undefined) {
+    throw new Error(
+      "Expected server container and CA volume on llm-gateway Deployment",
+    );
   }
   serverContainer.addPort({ name: "proxy", number: LLM_PROXY_PORT });
+  serverContainer.mount(LLM_GATEWAY_CA_MOUNT_PATH, caVolume, {
+    readOnly: true,
+  });
 
   new KubePodDisruptionBudget(chart, "llm-gateway-pdb", {
     metadata: { name: "llm-gateway" },
@@ -138,10 +246,7 @@ export function createLlmGatewayDeployment(chart: Chart) {
     metadata: {
       name: "llm-proxy",
       annotations: {
-        // A prepared service renders nothing, so the platform model cannot
-        // declare its tailnet name yet. Activation declares "llm-proxy" in
-        // platform-model.json and replaces this with tailnetService("llm-proxy").host.
-        "tailscale.com/hostname": "llm-proxy",
+        "tailscale.com/hostname": tailnetService("llm-proxy").host,
       },
     },
     spec: {

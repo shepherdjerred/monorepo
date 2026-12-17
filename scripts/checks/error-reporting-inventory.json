@@ -689,5 +689,14 @@
         "source": "packages/test-engine/src/client/main.tsx"
       }
     }
+  },
+  "llm-gateway": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "unverified",
+        "reason": "Rust Errors SDK integration is deferred until after initial gateway activation; structured JSON error logs and OTLP spans are active."
+      }
+    }
   }
 }

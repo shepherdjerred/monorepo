@@ -373,6 +373,17 @@ spec:
               value: /var/run/hub-experiments-ingress
             - name: HUB_EXPERIMENTS_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
+            - name: LLM_GATEWAY_URL
+              value: http://llm-gateway.llm-gateway.svc.cluster.local:7480
+            - name: LLM_GATEWAY_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: ADMIN_TOKEN
+                  name: alert-dashboard-hub-llm-gateway-auth
+            - name: LLM_GATEWAY_INGRESS_IDENTITY_DIR
+              value: /var/run/hub-experiments-ingress
+            - name: LLM_GATEWAY_OPERATOR_LOGINS
+              value: shepherdjerred@gmail.com
             - name: AGENTS_INTERNAL_URL
               value: http://agents.agents.svc.cluster.local:7460
             - name: AGENTS_API_URL
@@ -654,6 +665,14 @@ metadata:
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/experiments-hub-auth
 ---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: alert-dashboard-hub-llm-gateway-auth
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/7kw3hhk64c5dwsmzgb2yf6usbi
+---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -910,6 +929,16 @@ spec:
           podSelector:
             matchLabels:
               app: agents
+    - ports:
+        - port: 7480
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm-gateway
+          podSelector:
+            matchLabels:
+              app: llm-gateway
   ingress:
     - from:
         - namespaceSelector:

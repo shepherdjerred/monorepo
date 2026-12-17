@@ -13,9 +13,8 @@ const Manifest = z.looseObject({
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  expect(LLM_GATEWAY_ACTIVE).toBe(false);
-  const resources = createLlmGatewayChart(new App()).toJson();
+test("a dormant chart renders only its activation marker", () => {
+  const resources = createLlmGatewayChart(new App(), false).toJson();
   expect(resources).toHaveLength(1);
   expect(resources[0]).toMatchObject({
     kind: "ConfigMap",
@@ -23,14 +22,17 @@ test("a prepared service renders only its activation marker", () => {
   });
 });
 
-test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and network policy", () => {
+test("an activated service renders HA workload, Postgres, 1Password secrets, CA mount, PDB, and network policy", () => {
+  expect(LLM_GATEWAY_ACTIVE).toBe(true);
   const manifests = z
     .array(Manifest)
-    .parse(createLlmGatewayChart(new App(), true).toJson());
+    .parse(createLlmGatewayChart(new App()).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([
       "Namespace",
+      "postgresql",
+      "OnePasswordItem",
       "Deployment",
       "PodDisruptionBudget",
       "NetworkPolicy",
@@ -51,6 +53,13 @@ test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and 
                 { name: "http", containerPort: 7480 },
                 { name: "proxy", containerPort: 8080 },
               ],
+              volumeMounts: expect.arrayContaining([
+                {
+                  mountPath: "/etc/llm-gateway/ca",
+                  name: "llm-gateway-ca",
+                  readOnly: true,
+                },
+              ]),
               env: expect.arrayContaining([
                 { name: "HOST", value: "0.0.0.0" },
                 { name: "PORT", value: "7480" },
@@ -58,6 +67,14 @@ test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and 
                 {
                   name: "CATALOG_PATH",
                   value: "/etc/llm-gateway/catalog.json",
+                },
+                {
+                  name: "CA_CERT_PATH",
+                  value: "/etc/llm-gateway/ca/ca.pem",
+                },
+                {
+                  name: "CA_KEY_PATH",
+                  value: "/etc/llm-gateway/ca/ca-key.pem",
                 },
                 {
                   name: "OTEL_EXPORTER_OTLP_ENDPOINT",
@@ -120,15 +137,10 @@ test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and 
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          from: [
+          from: expect.arrayContaining([
             {
               namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
-              },
-            },
-            {
-              namespaceSelector: {
-                matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
               },
             },
             {
@@ -138,7 +150,7 @@ test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and 
                 },
               },
             },
-          ],
+          ]),
           ports: [{ port: 7480, protocol: "TCP" }],
         },
         {

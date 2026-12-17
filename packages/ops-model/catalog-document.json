@@ -4,19 +4,22 @@
       "id": "delivery",
       "title": "Delivery",
       "kind": "platform",
-      "package": "delivery"
+      "package": "delivery",
+      "aliases": []
     },
     {
       "id": "delivery-data",
       "title": "Delivery data layer",
       "kind": "platform",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "arcade",
       "title": "Arcade",
       "kind": "product",
-      "package": "arcade"
+      "package": "arcade",
+      "aliases": []
     },
     {
       "id": "scout-for-lol",
@@ -43,7 +46,8 @@
       "id": "streambot",
       "title": "Streambot & media",
       "kind": "product",
-      "package": "streambot"
+      "package": "streambot",
+      "aliases": []
     },
     {
       "id": "static-sites",
@@ -56,13 +60,15 @@
       "id": "minecraft",
       "title": "Minecraft",
       "kind": "product",
-      "package": "the-storm"
+      "package": "the-storm",
+      "aliases": []
     },
     {
       "id": "tracker",
       "title": "Tracker",
       "kind": "product",
-      "package": "tracker"
+      "package": "tracker",
+      "aliases": []
     },
     {
       "id": "golink",
@@ -82,7 +88,8 @@
       "id": "glitter-boys-launcher",
       "title": "Glitter Boys launcher",
       "kind": "product",
-      "package": "glitter-boys-launcher"
+      "package": "glitter-boys-launcher",
+      "aliases": []
     },
     {
       "id": "temporal",
@@ -95,31 +102,36 @@
       "id": "cluster-admission",
       "title": "Cluster admission policies",
       "kind": "platform",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "cluster-platform",
       "title": "Cluster platform baseline",
       "kind": "platform",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "cluster-observability",
       "title": "Cluster observability baseline",
       "kind": "platform",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "temporal-data",
       "title": "Temporal data layer",
       "kind": "platform",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "delivery-control-plane",
       "title": "Delivery execution control plane",
       "kind": "platform",
-      "package": "temporal"
+      "package": "temporal",
+      "aliases": []
     },
     {
       "id": "ops-dashboard",
@@ -132,132 +144,155 @@
       "id": "storm-brain",
       "title": "Storm brain",
       "kind": "workload",
-      "package": "storm-brain"
+      "package": "storm-brain",
+      "aliases": []
     },
     {
       "id": "home",
       "title": "Home Assistant",
-      "kind": "workload"
+      "kind": "workload",
+      "aliases": []
     },
     {
       "id": "self-hosted-apps",
       "title": "Self-hosted apps",
       "kind": "workload",
-      "package": "homelab"
+      "package": "homelab",
+      "aliases": []
     },
     {
       "id": "gitops",
       "title": "GitOps & charts",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "observability",
       "title": "Observability stack",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "ci",
       "title": "CI (Woodpecker)",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "storage",
       "title": "Storage & backups",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "networking",
       "title": "Networking & edge",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "outbound-mail",
       "title": "Mail",
       "kind": "platform",
-      "package": "mail"
+      "package": "mail",
+      "aliases": []
     },
     {
       "id": "platform-services",
       "title": "Platform services",
-      "kind": "platform"
+      "kind": "platform",
+      "aliases": []
     },
     {
       "id": "flags",
       "title": "Flags",
       "kind": "product",
-      "package": "flags"
+      "package": "flags",
+      "aliases": []
     },
     {
       "id": "storm-stats",
       "title": "Storm Stats",
       "kind": "product",
-      "package": "storm-stats"
+      "package": "storm-stats",
+      "aliases": []
     },
     {
       "id": "feeds",
       "title": "Feeds",
       "kind": "product",
-      "package": "feeds"
+      "package": "feeds",
+      "aliases": []
     },
     {
       "id": "charts",
       "title": "Charts",
       "kind": "product",
-      "package": "charts"
+      "package": "charts",
+      "aliases": []
     },
     {
       "id": "ci-cache",
       "title": "CI cache",
       "kind": "product",
-      "package": "ci-cache"
+      "package": "ci-cache",
+      "aliases": []
     },
     {
       "id": "errors",
       "title": "Errors",
       "kind": "product",
-      "package": "errors"
+      "package": "errors",
+      "aliases": []
     },
     {
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
-      "package": "artifacts"
+      "package": "artifacts",
+      "aliases": []
     },
     {
       "id": "experiments",
       "title": "Experiments",
       "kind": "product",
-      "package": "experiments"
+      "package": "experiments",
+      "aliases": []
     },
     {
       "id": "analytics",
       "title": "Analytics",
       "kind": "product",
-      "package": "analytics"
+      "package": "analytics",
+      "aliases": []
     },
     {
       "id": "test-engine",
       "title": "Test Engine",
       "kind": "product",
-      "package": "test-engine"
+      "package": "test-engine",
+      "aliases": []
     },
     {
       "id": "agents",
       "title": "Agents",
       "kind": "product",
-      "package": "agents"
+      "package": "agents",
+      "aliases": []
     },
     {
       "id": "storm-account",
       "title": "Storm Account",
       "kind": "product",
-      "package": "storm-account"
+      "package": "storm-account",
+      "aliases": []
     },
     {
       "id": "llm-gateway",
       "title": "LLM Gateway",
       "kind": "product",
-      "package": "llm-gateway"
+      "package": "llm-gateway",
+      "aliases": []
     }
   ],
   "services": [
@@ -280,18 +315,22 @@
         {
           "name": "image:ci-image-refresh-verifier",
           "producer": "reference",
-          "optional": true,
           "source": {
             "service": "ci-image-refresh-verifier",
             "component": "image:ci-image-refresh-verifier",
             "mode": "pinned"
-          }
+          },
+          "optional": true
         }
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["delivery"],
-        "argoApps": ["delivery"]
+        "argoApps": ["delivery"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -315,7 +354,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["delivery-data"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["delivery-data"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -346,9 +390,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["arcade"],
         "argoApps": ["arcade"],
-        "analyticsSites": ["arcade"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["arcade"],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -391,6 +438,7 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["scout-beta", "scout-prod"],
         "argoApps": ["scout-beta", "scout-prod"],
         "bugsinkProjects": ["scout-for-lol", "sentinel"],
@@ -431,9 +479,11 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["tasknotes"],
         "argoApps": ["tasknotes"],
         "bugsinkProjects": ["tasknotes-api", "tasknotes-app"],
+        "analyticsSites": [],
         "grafanaDashboards": ["tasknotes-dashboard"]
       },
       "legacy": {
@@ -469,9 +519,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["starlight-karma-bot-beta", "starlight-karma-bot-prod"],
         "argoApps": ["starlight-karma-bot-beta", "starlight-karma-bot-prod"],
-        "bugsinkProjects": ["starlight"]
+        "bugsinkProjects": ["starlight"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -521,6 +574,7 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["media"],
         "argoApps": ["media"],
         "bugsinkProjects": ["streambot"],
@@ -556,8 +610,11 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["s3-static-sites"],
         "argoApps": ["s3-static-sites"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
         "grafanaDashboards": ["static-site-probes"]
       },
       "legacy": {
@@ -584,8 +641,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
         "bugsinkProjects": ["sjerred"],
-        "analyticsSites": ["sjer-red"]
+        "analyticsSites": ["sjer-red"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -602,7 +663,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["resume"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["resume"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -623,7 +689,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["webring"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["webring"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -640,8 +711,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
         "bugsinkProjects": ["better-skill-capped"],
-        "analyticsSites": ["better-skill-capped"]
+        "analyticsSites": ["better-skill-capped"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -658,7 +733,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["glitter-boys-ppl"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["glitter-boys-ppl"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -675,7 +755,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["cook"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["cook"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -692,7 +777,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["stocks"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["stocks"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -709,7 +799,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["wiki"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["wiki"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -726,7 +821,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["landing-pages"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["landing-pages"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -782,7 +882,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["glitter-boys"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["glitter-boys"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -799,7 +904,12 @@
       ],
       "ops": {
         "kind": "product",
-        "analyticsSites": ["cross-compilers"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": ["cross-compilers"],
+        "grafanaDashboards": []
       }
     },
     {
@@ -843,9 +953,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
         "argoApps": ["minecraft-tsmc", "mc-router", "mc-sandbox"],
-        "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["ts-mc", "ts-mc-docs", "storm-livemap"],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -853,14 +966,14 @@
           "minecraft-tsmc": "upstream",
           "minecraft-tsmc-companion": "inactive"
         },
-        "charts": ["minecraft", "minecraft-tsmc-companion"],
         "deploy": [
           {
             "name": "tsmc",
             "versionKey": "shepherdjerred/the-storm-server",
             "argoApp": "minecraft-tsmc"
           }
-        ]
+        ],
+        "charts": ["minecraft", "minecraft-tsmc-companion"]
       }
     },
     {
@@ -904,8 +1017,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["tracker"],
-        "argoApps": ["tracker"]
+        "argoApps": ["tracker"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -944,8 +1061,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["storm-forum"],
-        "argoApps": ["storm-forum"]
+        "argoApps": ["storm-forum"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -973,20 +1094,22 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["glitter-boys-launcher"],
-        "grafanaDashboards": ["glitter-boys-launcher"],
         "argoApps": ["glitter-boys-launcher"],
-        "analyticsSites": ["glitter-boys-launcher"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["glitter-boys-launcher"],
+        "grafanaDashboards": ["glitter-boys-launcher"]
       },
       "legacy": {
-        "charts": ["glitter-boys-launcher"],
         "deploy": [
           {
             "name": "default",
             "versionKey": "shepherdjerred/glitter-boys-launcher",
             "argoApp": "glitter-boys-launcher"
           }
-        ]
+        ],
+        "charts": ["glitter-boys-launcher"]
       }
     },
     {
@@ -1013,9 +1136,11 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["temporal"],
         "argoApps": ["temporal"],
         "bugsinkProjects": ["temporal"],
+        "analyticsSites": [],
         "grafanaDashboards": ["temporal-dashboard"]
       }
     },
@@ -1038,7 +1163,12 @@
       ],
       "ops": {
         "kind": "workload",
-        "argoApps": ["temporal-workers"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["temporal-workers"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -1064,7 +1194,13 @@
         }
       ],
       "ops": {
-        "kind": "platform"
+        "kind": "platform",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1095,7 +1231,13 @@
         }
       ],
       "ops": {
-        "kind": "platform"
+        "kind": "platform",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1112,7 +1254,13 @@
         }
       ],
       "ops": {
-        "kind": "platform"
+        "kind": "platform",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1135,7 +1283,13 @@
         }
       ],
       "ops": {
-        "kind": "platform"
+        "kind": "platform",
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": [],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1159,7 +1313,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["temporal-data"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["temporal-data"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1177,12 +1336,12 @@
         {
           "name": "image:ci-image-refresh-verifier",
           "producer": "reference",
-          "optional": true,
           "source": {
             "service": "ci-image-refresh-verifier",
             "component": "image:ci-image-refresh-verifier",
             "mode": "pinned"
-          }
+          },
+          "optional": true
         },
         {
           "name": "image:temporal-worker",
@@ -1196,13 +1355,17 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": [
           "delivery-tsmc-controller",
           "delivery-platform-jobs",
           "delivery-worker-jobs",
           "minecraft-tsmc-delivery-validation"
         ],
-        "argoApps": ["delivery-control-plane"]
+        "argoApps": ["delivery-control-plane"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1230,8 +1393,11 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["alert-dashboard"],
         "argoApps": ["alert-dashboard"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
         "grafanaDashboards": ["alert-dashboard"]
       },
       "legacy": {
@@ -1263,8 +1429,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["storm-brain"],
-        "argoApps": ["storm-brain"]
+        "argoApps": ["storm-brain"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -1290,9 +1460,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["home"],
         "argoApps": ["home"],
-        "bugsinkProjects": ["home-assistant-workflows"]
+        "bugsinkProjects": ["home-assistant-workflows"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1314,8 +1487,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["golink"],
-        "argoApps": ["golink"]
+        "argoApps": ["golink"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -1346,8 +1523,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["redlib"],
-        "argoApps": ["redlib"]
+        "argoApps": ["redlib"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -1374,8 +1555,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["stash"],
-        "argoApps": ["stash"]
+        "argoApps": ["stash"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1393,8 +1578,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["syncthing"],
-        "argoApps": ["syncthing"]
+        "argoApps": ["syncthing"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1422,8 +1611,12 @@
       ],
       "ops": {
         "kind": "workload",
+        "aliases": [],
         "namespaces": ["pinchtab"],
-        "argoApps": ["pinchtab"]
+        "argoApps": ["pinchtab"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1445,8 +1638,12 @@
       "appProjects": ["cluster", "workloads"],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["argocd"],
-        "argoApps": ["apps", "argocd"]
+        "argoApps": ["apps", "argocd"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1753,8 +1950,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["prometheus"],
-        "argoApps": ["prometheus"]
+        "argoApps": ["prometheus"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1778,7 +1979,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["prometheus-adapter"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["prometheus-adapter"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1800,7 +2006,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["blackbox-exporter"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["blackbox-exporter"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1823,7 +2034,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["service-probes"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["service-probes"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1841,7 +2057,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["grafana-db"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["grafana-db"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -1862,8 +2083,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["loki"],
-        "argoApps": ["loki"]
+        "argoApps": ["loki"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1891,8 +2116,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["tempo"],
-        "argoApps": ["tempo"]
+        "argoApps": ["tempo"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1920,8 +2149,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["pyroscope"],
-        "argoApps": ["pyroscope"]
+        "argoApps": ["pyroscope"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1945,8 +2178,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["alloy"],
-        "argoApps": ["alloy"]
+        "argoApps": ["alloy"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1972,8 +2209,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["alloy-gateway"],
-        "argoApps": ["alloy-gateway"]
+        "argoApps": ["alloy-gateway"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -1997,8 +2238,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["promtail"],
-        "argoApps": ["promtail"]
+        "argoApps": ["promtail"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2096,8 +2341,11 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["woodpecker", "woodpecker-ci"],
         "argoApps": ["woodpecker"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
         "grafanaDashboards": ["ci-capacity-dashboard"]
       }
     },
@@ -2116,18 +2364,21 @@
         {
           "name": "image:ci-image-refresh-verifier",
           "producer": "reference",
-          "optional": true,
           "source": {
             "service": "ci-image-refresh-verifier",
             "component": "image:ci-image-refresh-verifier",
             "mode": "pinned"
-          }
+          },
+          "optional": true
         }
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["buildkitd"],
         "argoApps": ["buildkitd"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
         "grafanaDashboards": ["buildkitd-dashboard"]
       }
     },
@@ -2149,8 +2400,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["kueue-system"],
-        "argoApps": ["kueue"]
+        "argoApps": ["kueue"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2211,8 +2466,11 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["openebs"],
         "argoApps": ["openebs"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
         "grafanaDashboards": ["zfs-dashboard"]
       },
       "legacy": {
@@ -2248,8 +2506,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["seaweedfs"],
-        "argoApps": ["seaweedfs"]
+        "argoApps": ["seaweedfs"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2298,8 +2560,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["velero"],
-        "argoApps": ["velero"]
+        "argoApps": ["velero"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2324,8 +2590,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["postgres-operator"],
-        "argoApps": ["postgres-operator"]
+        "argoApps": ["postgres-operator"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2351,8 +2621,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["tailscale"],
-        "argoApps": ["tailscale"]
+        "argoApps": ["tailscale"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2377,8 +2651,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["cloudflare-tunnel"],
-        "argoApps": ["cloudflare-tunnel"]
+        "argoApps": ["cloudflare-tunnel"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       }
     },
     {
@@ -2407,8 +2685,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["cloudflare-operator-system"],
-        "argoApps": ["cloudflare-operator"]
+        "argoApps": ["cloudflare-operator"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2433,8 +2715,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["cert-manager"],
-        "argoApps": ["cert-manager"]
+        "argoApps": ["cert-manager"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2456,15 +2742,19 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": [],
-        "argoApps": ["cluster-trust-manager"]
+        "argoApps": ["cluster-trust-manager"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
-        "charts": ["trust-manager"],
         "rootReleaseExclusions": {
           "trust-manager": "upstream",
           "cluster-trust-manager": "upstream"
-        }
+        },
+        "charts": ["trust-manager"]
       }
     },
     {
@@ -2486,8 +2776,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["mail"],
-        "argoApps": ["mail"]
+        "argoApps": ["mail"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2513,8 +2807,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["1password"],
-        "argoApps": ["1password"]
+        "argoApps": ["1password"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2536,8 +2834,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["intel-device-plugin-operator"],
-        "argoApps": ["intel-device-plugin-operator"]
+        "argoApps": ["intel-device-plugin-operator"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2559,7 +2861,12 @@
       ],
       "ops": {
         "kind": "platform",
-        "argoApps": ["intel-gpu-device-plugin"]
+        "aliases": [],
+        "namespaces": [],
+        "argoApps": ["intel-gpu-device-plugin"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2581,8 +2888,12 @@
       ],
       "ops": {
         "kind": "platform",
+        "aliases": [],
         "namespaces": ["node-feature-discovery"],
-        "argoApps": ["nfd"]
+        "argoApps": ["nfd"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -2609,8 +2920,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["flags"],
-        "argoApps": ["flags"]
+        "argoApps": ["flags"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2641,9 +2956,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["storm-stats"],
         "argoApps": ["storm-stats"],
-        "analyticsSites": ["storm-stats"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["storm-stats"],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2674,9 +2992,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["feeds"],
         "argoApps": ["feeds"],
-        "analyticsSites": ["feeds"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["feeds"],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2711,10 +3032,17 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["charts"],
-        "argoApps": ["charts"]
+        "argoApps": ["charts"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
+        "rootReleaseExclusions": {
+          "charts-bootstrap": "inactive"
+        },
         "deploy": [
           {
             "name": "default",
@@ -2722,10 +3050,7 @@
             "argoApp": "charts"
           }
         ],
-        "charts": ["charts-bootstrap"],
-        "rootReleaseExclusions": {
-          "charts-bootstrap": "inactive"
-        }
+        "charts": ["charts-bootstrap"]
       }
     },
     {
@@ -2747,8 +3072,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["ci-cache"],
-        "argoApps": ["ci-cache"]
+        "argoApps": ["ci-cache"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2779,8 +3108,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["errors"],
-        "argoApps": ["errors"]
+        "argoApps": ["errors"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2811,8 +3144,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["artifacts"],
-        "argoApps": ["artifacts"]
+        "argoApps": ["artifacts"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2843,8 +3180,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["experiments"],
-        "argoApps": ["experiments"]
+        "argoApps": ["experiments"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2875,8 +3216,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["analytics"],
-        "argoApps": ["analytics"]
+        "argoApps": ["analytics"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2907,8 +3252,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["test-engine"],
-        "argoApps": ["test-engine"]
+        "argoApps": ["test-engine"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2939,8 +3288,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["agents"],
-        "argoApps": ["agents"]
+        "argoApps": ["agents"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -2971,9 +3324,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["storm-account"],
         "argoApps": ["storm-account"],
-        "analyticsSites": ["storm-account"]
+        "bugsinkProjects": [],
+        "analyticsSites": ["storm-account"],
+        "grafanaDashboards": []
       },
       "legacy": {
         "deploy": [
@@ -3004,13 +3360,21 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["llm-gateway"]
+        "aliases": [],
+        "namespaces": ["llm-gateway"],
+        "argoApps": ["llm-gateway"],
+        "bugsinkProjects": [],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "llm-gateway": "inactive"
-        },
-        "charts": ["llm-gateway"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/llm-gateway",
+            "argoApp": "llm-gateway"
+          }
+        ]
       }
     }
   ],
@@ -3018,6 +3382,7 @@
     {
       "id": "storm-account/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "storm-account/prod/2",
@@ -3026,6 +3391,7 @@
     {
       "id": "delivery/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "delivery/5",
@@ -3034,6 +3400,7 @@
     {
       "id": "delivery-data/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "delivery-data/prod/2",
@@ -3042,6 +3409,7 @@
     {
       "id": "arcade/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "arcade/5",
@@ -3050,6 +3418,7 @@
     {
       "id": "scout-for-lol/beta",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "scout-beta/4",
@@ -3058,6 +3427,7 @@
     {
       "id": "scout-for-lol/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "required",
       "automatic": true,
       "promotionSourceEnvironmentId": "scout-for-lol/beta",
@@ -3067,6 +3437,7 @@
     {
       "id": "tasknotes-server/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tasknotes-server/prod/4",
@@ -3075,6 +3446,7 @@
     {
       "id": "starlight-karma-bot/beta",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "starlight-karma-bot/beta/3",
@@ -3083,6 +3455,7 @@
     {
       "id": "starlight-karma-bot/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "required",
       "automatic": true,
       "promotionSourceEnvironmentId": "starlight-karma-bot/beta",
@@ -3092,6 +3465,7 @@
     {
       "id": "streambot/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "streambot/prod/5",
@@ -3100,6 +3474,7 @@
     {
       "id": "static-site-proxy/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "static-site-proxy/prod/2",
@@ -3108,6 +3483,7 @@
     {
       "id": "sjer-red/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "sjer-red/prod/1",
@@ -3116,6 +3492,7 @@
     {
       "id": "resume/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "resume/prod/1",
@@ -3124,6 +3501,7 @@
     {
       "id": "webring/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "webring/prod/1",
@@ -3132,6 +3510,7 @@
     {
       "id": "webring/latest",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "webring/latest/1",
@@ -3140,6 +3519,7 @@
     {
       "id": "better-skill-capped/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "better-skill-capped/prod/1",
@@ -3148,6 +3528,7 @@
     {
       "id": "glitter-boys-ppl/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "glitter-boys-ppl/prod/1",
@@ -3156,6 +3537,7 @@
     {
       "id": "cook/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cook/prod/1",
@@ -3164,6 +3546,7 @@
     {
       "id": "stocks-sjer-red/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "stocks-sjer-red/prod/1",
@@ -3172,6 +3555,7 @@
     {
       "id": "wiki-sjer-red/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "wiki-sjer-red/prod/1",
@@ -3180,6 +3564,7 @@
     {
       "id": "landing-pages/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "landing-pages/prod/1",
@@ -3188,6 +3573,7 @@
     {
       "id": "statically-typed/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "statically-typed/prod/1",
@@ -3196,6 +3582,7 @@
     {
       "id": "scout-design-system/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "scout-design-system/prod/1",
@@ -3204,6 +3591,7 @@
     {
       "id": "ts-mc-docs/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "ts-mc-docs/prod/1",
@@ -3212,6 +3600,7 @@
     {
       "id": "glitter-boys/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "glitter-boys/prod/1",
@@ -3220,6 +3609,7 @@
     {
       "id": "cross-compilers/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cross-compilers/prod/1",
@@ -3228,6 +3618,7 @@
     {
       "id": "minecraft/sandbox",
       "role": "qualification",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "minecraft/sandbox/3",
@@ -3236,6 +3627,7 @@
     {
       "id": "minecraft/tsmc",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
@@ -3245,6 +3637,7 @@
     {
       "id": "mc-router/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "mc-router/prod/1",
@@ -3253,6 +3646,7 @@
     {
       "id": "tracker/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tracker/prod/3",
@@ -3261,6 +3655,7 @@
     {
       "id": "agents/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "agents/prod/2",
@@ -3269,6 +3664,7 @@
     {
       "id": "experiments/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "experiments/prod/2",
@@ -3277,6 +3673,7 @@
     {
       "id": "analytics/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "analytics/prod/2",
@@ -3285,6 +3682,7 @@
     {
       "id": "storm-stats/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "storm-stats/prod/3",
@@ -3293,6 +3691,7 @@
     {
       "id": "feeds/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "feeds/prod/3",
@@ -3301,6 +3700,7 @@
     {
       "id": "outbound-mail/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "outbound-mail/prod/3",
@@ -3309,6 +3709,7 @@
     {
       "id": "storm-forum/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "storm-forum/3",
@@ -3317,6 +3718,7 @@
     {
       "id": "temporal/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "temporal/5",
@@ -3325,6 +3727,7 @@
     {
       "id": "temporal-workers/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "temporal-workers/2",
@@ -3333,6 +3736,7 @@
     {
       "id": "cluster-admission/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "cluster-admission/prod/2",
@@ -3341,6 +3745,7 @@
     {
       "id": "cluster-nodes/liskov",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "cluster-nodes/liskov/1",
@@ -3349,6 +3754,7 @@
     {
       "id": "cluster-nodes/torvalds",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "cluster-nodes/torvalds/1",
@@ -3357,6 +3763,7 @@
     {
       "id": "cluster-platform/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cluster-platform/prod/2",
@@ -3365,6 +3772,7 @@
     {
       "id": "cluster-observability/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cluster-observability/prod/2",
@@ -3373,6 +3781,7 @@
     {
       "id": "temporal-data/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "temporal-data/prod/2",
@@ -3381,6 +3790,7 @@
     {
       "id": "delivery-control-plane/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "delivery-control-plane/4",
@@ -3389,6 +3799,7 @@
     {
       "id": "glitter-boys-launcher/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "glitter-boys-launcher/prod/3",
@@ -3397,6 +3808,7 @@
     {
       "id": "ops-dashboard/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "ops-dashboard/prod/4",
@@ -3405,6 +3817,7 @@
     {
       "id": "storm-brain/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "storm-brain/prod/3",
@@ -3413,6 +3826,7 @@
     {
       "id": "home/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "home/prod/3",
@@ -3421,6 +3835,7 @@
     {
       "id": "golink/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "golink/prod/4",
@@ -3429,6 +3844,7 @@
     {
       "id": "errors/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "errors/prod/3",
@@ -3437,6 +3853,7 @@
     {
       "id": "artifacts/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "artifacts/prod/2",
@@ -3445,6 +3862,7 @@
     {
       "id": "flags/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "flags/prod/3",
@@ -3453,6 +3871,7 @@
     {
       "id": "redlib/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "redlib/prod/3",
@@ -3461,6 +3880,7 @@
     {
       "id": "stash/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "stash/prod/2",
@@ -3469,6 +3889,7 @@
     {
       "id": "syncthing/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "syncthing/prod/3",
@@ -3477,6 +3898,7 @@
     {
       "id": "pinchtab/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "pinchtab/prod/4",
@@ -3485,14 +3907,16 @@
     {
       "id": "argocd/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/37"
+      "configurationRevisionId": "argocd/prod/38"
     },
     {
       "id": "tofu-anthropic/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
@@ -3501,6 +3925,7 @@
     {
       "id": "tofu-anthropic-federation/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-anthropic-federation/prod/1",
@@ -3509,6 +3934,7 @@
     {
       "id": "tofu-argocd/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-argocd/prod/1",
@@ -3517,6 +3943,7 @@
     {
       "id": "tofu-arr/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-arr/prod/1",
@@ -3525,6 +3952,7 @@
     {
       "id": "tofu-asuswrt/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-asuswrt/prod/1",
@@ -3533,6 +3961,7 @@
     {
       "id": "tofu-backblaze/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-backblaze/prod/1",
@@ -3541,6 +3970,7 @@
     {
       "id": "tofu-cloudflare/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-cloudflare/prod/1",
@@ -3549,6 +3979,7 @@
     {
       "id": "tofu-cloudflare-tokens/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-cloudflare-tokens/prod/1",
@@ -3557,6 +3988,7 @@
     {
       "id": "tofu-discord/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-discord/prod/1",
@@ -3565,6 +3997,7 @@
     {
       "id": "tofu-dockerhub/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-dockerhub/prod/2",
@@ -3573,6 +4006,7 @@
     {
       "id": "tofu-dockerhub-tokens/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-dockerhub-tokens/prod/1",
@@ -3581,6 +4015,7 @@
     {
       "id": "tofu-github/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-github/prod/1",
@@ -3589,6 +4024,7 @@
     {
       "id": "tofu-google/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-google/prod/1",
@@ -3597,6 +4033,7 @@
     {
       "id": "tofu-openai/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
@@ -3605,6 +4042,7 @@
     {
       "id": "tofu-seaweedfs/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-seaweedfs/prod/1",
@@ -3613,6 +4051,7 @@
     {
       "id": "tofu-tailscale/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-tailscale/prod/1",
@@ -3621,6 +4060,7 @@
     {
       "id": "prometheus/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/2",
@@ -3629,6 +4069,7 @@
     {
       "id": "prometheus-adapter/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus-adapter/prod/1",
@@ -3637,6 +4078,7 @@
     {
       "id": "blackbox-exporter/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "blackbox-exporter/prod/1",
@@ -3645,6 +4087,7 @@
     {
       "id": "service-probes/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "service-probes/prod/3",
@@ -3653,6 +4096,7 @@
     {
       "id": "grafana-db/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "grafana-db/prod/3",
@@ -3661,6 +4105,7 @@
     {
       "id": "loki/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "loki/prod/3",
@@ -3669,6 +4114,7 @@
     {
       "id": "tempo/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tempo/prod/3",
@@ -3677,6 +4123,7 @@
     {
       "id": "pyroscope/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "pyroscope/prod/3",
@@ -3685,6 +4132,7 @@
     {
       "id": "alloy/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy/prod/1",
@@ -3693,6 +4141,7 @@
     {
       "id": "alloy-gateway/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy-gateway/prod/2",
@@ -3701,6 +4150,7 @@
     {
       "id": "promtail/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "promtail/prod/1",
@@ -3709,6 +4159,7 @@
     {
       "id": "woodpecker/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "woodpecker/prod/2",
@@ -3717,6 +4168,7 @@
     {
       "id": "buildkitd/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "buildkitd/prod/3",
@@ -3725,6 +4177,7 @@
     {
       "id": "openebs/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "openebs/prod/1",
@@ -3733,6 +4186,7 @@
     {
       "id": "seaweedfs/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "seaweedfs/prod/2",
@@ -3741,6 +4195,7 @@
     {
       "id": "velero/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "velero/prod/2",
@@ -3749,6 +4204,7 @@
     {
       "id": "postgres-operator/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "postgres-operator/prod/1",
@@ -3757,6 +4213,7 @@
     {
       "id": "tailscale/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tailscale/prod/2",
@@ -3765,6 +4222,7 @@
     {
       "id": "cloudflare-tunnel/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cloudflare-tunnel/prod/2",
@@ -3773,6 +4231,7 @@
     {
       "id": "cloudflare-operator/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cloudflare-operator/prod/3",
@@ -3781,6 +4240,7 @@
     {
       "id": "cert-manager/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cert-manager/prod/1",
@@ -3789,6 +4249,7 @@
     {
       "id": "cluster-trust-manager/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "cluster-trust-manager/prod/2",
@@ -3797,6 +4258,7 @@
     {
       "id": "kueue/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "kueue/prod/2",
@@ -3805,6 +4267,7 @@
     {
       "id": "1password/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "1password/prod/1",
@@ -3813,6 +4276,7 @@
     {
       "id": "intel-device-plugin-operator/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "intel-device-plugin-operator/prod/1",
@@ -3821,6 +4285,7 @@
     {
       "id": "intel-gpu-device-plugin/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "intel-gpu-device-plugin/prod/2",
@@ -3829,6 +4294,7 @@
     {
       "id": "nfd/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "nfd/prod/1",
@@ -3837,6 +4303,7 @@
     {
       "id": "charts/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "charts/prod/5",
@@ -3845,6 +4312,7 @@
     {
       "id": "ci-cache/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "ci-cache/prod/3",
@@ -3853,10 +4321,20 @@
     {
       "id": "test-engine/prod",
       "role": "durable",
+      "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "test-engine/prod/2",
       "configurationRevisionId": "test-engine/prod/1"
+    },
+    {
+      "id": "llm-gateway/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "llm-gateway/prod/2",
+      "configurationRevisionId": "llm-gateway/prod/1"
     }
   ],
   "edges": [
@@ -4672,6 +5150,46 @@
     },
     {
       "dependent": "landing-pages/prod",
+      "prerequisite": "tofu-seaweedfs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "llm-gateway/prod",
       "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },
@@ -5873,39 +6391,40 @@
   ],
   "legacy": {
     "deliveryDelegations": {
-      "arcade": "arcade/prod",
-      "tasknotes": "tasknotes-server/prod",
-      "tracker": "tracker/prod",
-      "storm-account": "storm-account/prod",
       "agents": "agents/prod",
-      "experiments": "experiments/prod",
-      "analytics": "analytics/prod",
-      "delivery": "delivery/prod",
       "alert-dashboard": "ops-dashboard/prod",
-      "storm-brain": "storm-brain/prod",
-      "starlight-karma-bot-beta": "starlight-karma-bot/beta",
-      "starlight-karma-bot-prod": "starlight-karma-bot/prod",
-      "redlib": "self-hosted-apps/redlib",
-      "media": "streambot/prod",
-      "s3-static-sites": "static-sites/proxy",
-      "temporal": "temporal/prod",
-      "temporal-workers": "temporal-workers/prod",
-      "delivery-control-plane": "delivery-control-plane/prod",
-      "scout-beta": "scout-for-lol/beta",
-      "scout-prod": "scout-for-lol/prod",
-      "storm-forum": "storm-forum/prod",
-      "minecraft-tsmc": "minecraft/tsmc",
-      "glitter-boys-launcher": "glitter-boys-launcher/prod",
-      "golink": "golink/prod",
-      "flags": "flags/prod",
-      "storm-stats": "storm-stats/prod",
-      "mail": "outbound-mail/prod",
-      "feeds": "feeds/prod",
-      "errors": "errors/prod",
+      "analytics": "analytics/prod",
+      "arcade": "arcade/prod",
       "artifacts": "artifacts/prod",
       "charts": "charts/prod",
       "ci-cache": "ci-cache/prod",
-      "test-engine": "test-engine/prod"
+      "delivery": "delivery/prod",
+      "delivery-control-plane": "delivery-control-plane/prod",
+      "errors": "errors/prod",
+      "experiments": "experiments/prod",
+      "feeds": "feeds/prod",
+      "flags": "flags/prod",
+      "glitter-boys-launcher": "glitter-boys-launcher/prod",
+      "golink": "golink/prod",
+      "llm-gateway": "llm-gateway/prod",
+      "mail": "outbound-mail/prod",
+      "media": "streambot/prod",
+      "minecraft-tsmc": "minecraft/tsmc",
+      "redlib": "self-hosted-apps/redlib",
+      "s3-static-sites": "static-sites/proxy",
+      "scout-beta": "scout-for-lol/beta",
+      "scout-prod": "scout-for-lol/prod",
+      "starlight-karma-bot-beta": "starlight-karma-bot/beta",
+      "starlight-karma-bot-prod": "starlight-karma-bot/prod",
+      "storm-account": "storm-account/prod",
+      "storm-brain": "storm-brain/prod",
+      "storm-forum": "storm-forum/prod",
+      "storm-stats": "storm-stats/prod",
+      "tasknotes": "tasknotes-server/prod",
+      "temporal": "temporal/prod",
+      "temporal-workers": "temporal-workers/prod",
+      "test-engine": "test-engine/prod",
+      "tracker": "tracker/prod"
     },
     "platformDeliveryDelegated": true
   }

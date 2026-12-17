@@ -12,6 +12,7 @@ import {
   ERRORS_ADMIN_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
+  LLM_GATEWAY_ENDPOINT,
   MAIL_API_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -52,6 +53,7 @@ import {
   EXPERIMENTS_OPERATOR_LOGIN,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
+import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
 const HUB_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
@@ -82,6 +84,26 @@ function experimentsEnv(chart: Chart): Record<string, EnvValue> {
     HUB_EXPERIMENTS_OPERATOR_LOGINS: EnvValue.fromValue(
       EXPERIMENTS_OPERATOR_LOGIN,
     ),
+  };
+}
+
+function llmGatewayEnv(chart: Chart): Record<string, EnvValue> {
+  const secret = Secret.fromSecretName(
+    chart,
+    "hub-llm-gateway-auth-secret",
+    onePasswordSecret(chart, "hub-llm-gateway-auth", LLM_GATEWAY_VAULT_ITEM_ID)
+      .name,
+  );
+  return {
+    LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
+    LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
+      secret,
+      key: "ADMIN_TOKEN",
+    }),
+    LLM_GATEWAY_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
+      HUB_INGRESS_IDENTITY_DIR,
+    ),
+    LLM_GATEWAY_OPERATOR_LOGINS: EnvValue.fromValue(EXPERIMENTS_OPERATOR_LOGIN),
   };
 }
 
@@ -308,6 +330,7 @@ export function createAlertDashboardDeployment(
             ...otelEnv("alert-dashboard"),
             TELEMETRY_ENABLED: EnvValue.fromValue("true"),
             ...experimentsEnv(chart),
+            ...llmGatewayEnv(chart),
             ...(agentsEnabled
               ? {
                   AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
@@ -434,6 +457,10 @@ export function createAlertDashboardDeployment(
                 },
               ]
             : []),
+          {
+            to: [LLM_GATEWAY_ENDPOINT.peer()],
+            ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+          },
         ],
       },
     ],
