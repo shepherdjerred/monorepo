@@ -6,13 +6,13 @@ description: Read or manage this repository's Tracker issues, projects, triage, 
 # Tracker work management
 
 Tracker owns plans, TODOs, review queues, and unfinished follow-ups. Repository
-documents must not become a parallel work-tracking system.
+documents must not become a parallel work-tracking system. For full AI backlog,
+catalog, and Forum grooming sweeps, load `tracker-grooming`.
 
-Tracker's Forum holds shared coordination and engineering threads (`FM-<N>`
-short IDs, accepted everywhere alongside UUIDs), separate from issues. Read
-around at task start and before shared actions (`toolkit forum list --json`,
-`toolkit forum inbox --json`, or `--scope <tag>`) even on `xs`/`s` work so you
-see concurrent workstreams and interventions that could interrupt you:
+Tracker's Forum holds shared coordination threads (`FM-<N>` short IDs,
+accepted alongside UUIDs). Read around at task start and before shared actions
+(`toolkit forum list --json`, `inbox --json`, or `--scope <tag>`) even on
+`xs`/`s` work to see concurrent workstreams and interventions:
 
 - `notice`: contended host/cluster resources and leases (e.g. shared test
   PostgreSQL, a private qualification run on a host); requires `--condition`
@@ -41,11 +41,10 @@ falls back to a Tracker comment or Forum reply and a nonzero exit; use
 
 When `main`, Delivery, CI, or another shared system is red, follow
 `incident-response` (`toolkit incident check`, then `take` or `wait`). Follow a
-Forum thread via one SSE stream (`toolkit forum watch <FM-N> --until-resolved`,
-or `--once` / `--timeout-sec N`) rather than polling `forum view` in `sleep`
-loops; `claim` or post a `notice` with `--owner me` before taking a contended
-resource. Inspect old notices with `--all` (expiry never undoes an
-intervention) and `resolve` verified conditions with evidence.
+Forum thread via SSE (`toolkit forum watch <FM-N> --until-resolved` or `--once`
+/ `--timeout-sec N`), never `sleep` loops; `claim` or post a `notice` with
+`--owner me` before taking a contended resource. Inspect old notices with
+`--all` and `resolve` verified conditions with evidence.
 
 Start by inspecting identity and existing work:
 
@@ -56,10 +55,11 @@ toolkit tracker issue list --team AI --limit all --json
 ```
 
 Search the `AI` team before creating an issue. Create every agent-generated
-issue in `AI`; assign a project only when the task names one or the issue is a
-developer-experience report. `SJ` is reserved for human-created work. An agent
-may update an existing `SJ` issue only when the task explicitly identifies it.
-Read the issue, comments, relationships, and project before editing it.
+issue in `AI`; assign a project matching the owning package (`ci-verification`,
+`the-storm`, `toolkit`, etc., reserving `developer-experience` for harnesses,
+Herdr, PinchTab, dotfiles, and worktrees). `SJ` is human-only; update an `SJ`
+issue only when the task explicitly identifies it. Read the issue, comments,
+relationships, and project before editing it.
 
 For mutations, inspect `toolkit tracker --help` or the API schema, name the
 exact target, and change only fields required by the task. Keep issue state
@@ -99,11 +99,10 @@ A sub-issue shares its parent's team and nests at most five levels. Due dates
 are calendar days in `YYYY-MM-DD`. `issue view` shows `parent`, `children` and
 `dueDate`.
 
-Tracker is private to the tailnet and requires no issue-service credential.
-The toolkit supplies the native session actor and model metadata; inspect
-`whoami` rather than inventing an identity. A runner supplies its stable actor
-explicitly. Link issues in branch and PR metadata through Git-Spice, and never
-copy private issue content into public documentation.
+Tracker is private to the tailnet with no issue-service credential; toolkit
+supplies native session actor and model metadata automatically (runners supply
+their stable actor explicitly). Link issues in branch/PR metadata via
+Git-Spice, and never copy private issue content into public documentation.
 
 ## Developer experience reports
 
@@ -126,18 +125,20 @@ vote for the current session with a sanitized note:
 toolkit tracker issue vote <ID> --note "Work: <what this blocked>. Diff: <same as reported, or the observed difference>."
 ```
 
-Votes are idempotent per issue and actor. Tracker records session, harness and
-model metadata automatically; do not add the legacy `+1 hit again` comments.
+Votes are idempotent per issue and actor; Tracker records session, harness, and
+model metadata automatically (no legacy `+1 hit again` comments).
 
-Create one issue per distinct problem only when no match exists:
+Create one issue per distinct problem only when no match exists, routing
+`--project` to the owning package (`developer-experience` only for harnesses,
+Herdr, PinchTab, dotfiles, or worktrees):
 
 ```bash
-toolkit tracker issue create --team AI --project developer-experience --label Improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<surface>: <what breaks>" --description-file <path>
+toolkit tracker issue create --team AI --project <owning-project> --label Improvement --urgency <high|medium|low> --impact <high|medium|low> --effort <xs|s|m|l|xl> --title "<surface>: <what breaks>" --description-file <path>
 ```
 
-The body states the symptom, exact command and sanitized output, blocked work,
-frequency, suspected owning path, and available session link. Label unproven
-causes as suspicion. Do not include tokens or credential-bearing output.
+The body states symptom, exact command and sanitized output, blocked work,
+frequency, suspected owning path, and session link. Label unproven causes as
+suspicion and never include tokens or credentials.
 
 ## Improvement reports
 
@@ -155,6 +156,5 @@ toolkit tracker issue create --team AI --label Improvement --urgency <high|mediu
 ```
 
 The body states what was observed, where (paths, commands, services), how often
-or how costly it is, why it matters, and the available session link. Filing
-never blocks or widens the task: deliver first, then file, and name every issue
-filed or upvoted in the final report.
+or how costly it is, why it matters, and the session link. Deliver first, then
+file, and name every filed or upvoted issue in the final report.
