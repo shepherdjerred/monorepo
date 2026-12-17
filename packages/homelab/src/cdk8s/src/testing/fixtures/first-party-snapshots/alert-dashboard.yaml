@@ -400,6 +400,7 @@ spec:
               port: 7341
               scheme: HTTP
             periodSeconds: 30
+            timeoutSeconds: 5
           name: alert-dashboard
           ports:
             - containerPort: 7341
@@ -411,12 +412,13 @@ spec:
               port: 7341
               scheme: HTTP
             periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             limits:
-              cpu: 500m
+              cpu: 2000m
               memory: 1024Mi
             requests:
-              cpu: 50m
+              cpu: 250m
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
