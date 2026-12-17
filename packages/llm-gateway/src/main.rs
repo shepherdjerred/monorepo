@@ -75,6 +75,18 @@ async fn run() -> Result<(), GatewayError> {
     let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
     let telemetry_sink: Arc<dyn TelemetrySink> = telemetry.clone();
 
+    let cert_authority = match (&config.ca_cert_path, &config.ca_key_path) {
+        (Some(cert), Some(key)) => Arc::new(CertAuthority::from_pem_files(cert, key)?),
+        _ => {
+            tracing::warn!(
+                "CA_CERT_PATH/CA_KEY_PATH not set; generating ephemeral name-constrained CA"
+            );
+            let (_cert_pem, _key_pem, ca) =
+                CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
+            Arc::new(ca)
+        }
+    };
+
     let policy = Arc::new(PolicyEngine::new(store.clone()));
     let proxy_state = Arc::new(ReverseProxyState::new(
         config.clone(),
@@ -83,7 +95,10 @@ async fn run() -> Result<(), GatewayError> {
         catalog.clone(),
         telemetry_sink.clone(),
     )?);
-    let admin_state = Arc::new(AdminState::new(config.clone(), store.clone()));
+    let admin_state = Arc::new(
+        AdminState::new(config.clone(), store.clone())
+            .with_ca_cert_pem(cert_authority.ca_cert_pem().to_owned()),
+    );
 
     let metrics_pipeline = telemetry.clone();
     let app: Router = Router::new()
@@ -105,18 +120,6 @@ async fn run() -> Result<(), GatewayError> {
         )
         .merge(admin_router(admin_state))
         .merge(reverse_proxy_router(proxy_state));
-
-    let cert_authority = match (&config.ca_cert_path, &config.ca_key_path) {
-        (Some(cert), Some(key)) => Arc::new(CertAuthority::from_pem_files(cert, key)?),
-        _ => {
-            tracing::warn!(
-                "CA_CERT_PATH/CA_KEY_PATH not set; generating ephemeral name-constrained CA"
-            );
-            let (_cert_pem, _key_pem, ca) =
-                CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
-            Arc::new(ca)
-        }
-    };
 
     let connect_state = Arc::new(
         ConnectProxyState::new(cert_authority, telemetry_sink, store)?.with_catalog(catalog),

@@ -11,7 +11,7 @@
         "!**/*.test.tsx",
         "!target/**"
       ],
-      "outputs": ["!target/**"],
+      "outputs": [],
       "passThroughEnv": [
         "MISE_DATA_DIR",
         "CARGO_PROFILE_DEV_DEBUG",

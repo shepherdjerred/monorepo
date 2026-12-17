@@ -60,9 +60,9 @@ test("an activated service renders its HA workload, ports 7480 & 8080, PDB, and 
                   value: "/etc/llm-gateway/catalog.json",
                 },
                 {
-                  name: "OTLP_ENDPOINT",
+                  name: "OTEL_EXPORTER_OTLP_ENDPOINT",
                   value:
-                    "http://alloy-gateway.observability.svc.cluster.local:4318",
+                    "http://alloy-gateway.alloy-gateway.svc.cluster.local:4318",
                 },
                 {
                   name: "SEAWEEDFS_ENDPOINT",

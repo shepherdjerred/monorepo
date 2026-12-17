@@ -11,9 +11,11 @@ import {
   dnsEgressRule,
   externalHttpsEgressRule,
   nsPeer,
+  otlpEgress,
   seaweedfsEgress,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -40,9 +42,7 @@ function buildLlmGatewayEnv(): Record<string, EnvValue> {
     PORT: EnvValue.fromValue(String(LLM_GATEWAY_PORT)),
     PROXY_PORT: EnvValue.fromValue(String(LLM_PROXY_PORT)),
     CATALOG_PATH: EnvValue.fromValue("/etc/llm-gateway/catalog.json"),
-    OTLP_ENDPOINT: EnvValue.fromValue(
-      "http://alloy-gateway.observability.svc.cluster.local:4318",
-    ),
+    OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
     SEAWEEDFS_ENDPOINT: EnvValue.fromValue(
       "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
     ),
@@ -108,10 +108,7 @@ export function createLlmGatewayDeployment(chart: Chart) {
           egress: [
             dnsEgressRule(),
             externalHttpsEgressRule(),
-            {
-              to: [nsPeer("observability")],
-              ports: [tcp(4318)],
-            },
+            otlpEgress(),
             seaweedfsEgress(),
           ],
         },

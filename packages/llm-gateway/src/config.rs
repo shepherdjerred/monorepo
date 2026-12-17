@@ -76,7 +76,7 @@ impl GatewayConfig {
             database_url: non_empty_env("DATABASE_URL"),
             catalog_path,
             admin_token: non_empty_env("ADMIN_TOKEN"),
-            otlp_endpoint: non_empty_env("OTLP_ENDPOINT"),
+            otlp_endpoint: non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT"),
             seaweedfs_endpoint: non_empty_env("SEAWEEDFS_ENDPOINT"),
             seaweedfs_bucket: non_empty_env("SEAWEEDFS_BUCKET")
                 .unwrap_or_else(|| "llm-archive".to_owned()),

@@ -123,6 +123,11 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     cdk8sSource: "cdk8s-charts/glitter-boys-launcher.ts",
   },
   {
+    workspace: "packages/llm-gateway",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/llm-gateway",
+  },
+  {
     workspace: "packages/media",
     workloadClass: "hosted-web",
     cdk8sSource: "resources/media/application",

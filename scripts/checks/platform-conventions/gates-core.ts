@@ -65,6 +65,7 @@ const OTEL_INIT_PATTERNS = [
   "createConsoleServer",
   "opentelemetry_otlp",
   "tracing_opentelemetry",
+  "OtlpTraceExporter",
   "initObservability",
   "initializeTelemetry",
 ] as const;

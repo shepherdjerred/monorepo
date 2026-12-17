@@ -7,6 +7,7 @@ use crate::types::{
 };
 use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
+use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -22,13 +23,25 @@ use uuid::Uuid;
 pub struct AdminState {
     pub config: Arc<GatewayConfig>,
     pub store: Arc<dyn GatewayStore>,
+    pub ca_cert_pem: Option<String>,
 }
 
 impl AdminState {
     /// Construct [`AdminState`] from configuration and store.
     #[must_use]
     pub fn new(config: Arc<GatewayConfig>, store: Arc<dyn GatewayStore>) -> Self {
-        Self { config, store }
+        Self {
+            config,
+            store,
+            ca_cert_pem: None,
+        }
+    }
+
+    /// Attach the public CA certificate PEM served on `GET /ca.pem`.
+    #[must_use]
+    pub fn with_ca_cert_pem(mut self, ca_cert_pem: String) -> Self {
+        self.ca_cert_pem = Some(ca_cert_pem);
+        self
     }
 }
 
@@ -133,6 +146,7 @@ pub fn router(state: Arc<AdminState>) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
+        .route("/ca.pem", get(ca_pem))
         .nest("/admin/v1", admin_routes)
         .with_state(state)
 }
@@ -150,6 +164,20 @@ async fn require_admin_auth(
 
 async fn healthz() -> Response {
     (StatusCode::OK, Json(json!({ "status": "ok" }))).into_response()
+}
+
+async fn ca_pem(State(state): State<Arc<AdminState>>) -> Response {
+    match &state.ca_cert_pem {
+        Some(pem) => (
+            StatusCode::OK,
+            [(CONTENT_TYPE, "application/x-pem-file")],
+            pem.clone(),
+        )
+            .into_response(),
+        None => error_response(&GatewayError::NotFound(
+            "gateway CA certificate is not configured".to_owned(),
+        )),
+    }
 }
 
 async fn readyz(State(state): State<Arc<AdminState>>) -> Response {
@@ -498,6 +526,8 @@ mod tests {
         assert_eq!(health.status(), StatusCode::OK);
         let ready = client.get(format!("{base}/readyz")).send().await?;
         assert_eq!(ready.status(), StatusCode::OK);
+        let ca_missing = client.get(format!("{base}/ca.pem")).send().await?;
+        assert_eq!(ca_missing.status(), StatusCode::NOT_FOUND);
 
         // Unauthorized without bearer token
         let unauth = client.get(format!("{base}/admin/v1/keys")).send().await?;
@@ -618,6 +648,32 @@ mod tests {
             .await?;
         assert!(spend.is_empty());
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ca_pem_endpoint_serves_configured_certificate()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let store = Arc::new(MemoryStore::new());
+        let sample_pem = "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n";
+        let state = Arc::new(
+            AdminState::new(Arc::new(test_admin_config()), store)
+                .with_ca_cert_pem(sample_pem.to_owned()),
+        );
+        let app = router(state);
+
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let resp = reqwest::Client::new()
+            .get(format!("http://{addr}/ca.pem"))
+            .send()
+            .await?;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(resp.text().await?, sample_pem);
         Ok(())
     }
 }
