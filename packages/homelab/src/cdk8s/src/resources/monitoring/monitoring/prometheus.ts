@@ -17,6 +17,7 @@ import { getMailRuleGroups } from "./rules/mail.ts";
 import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
 import { getSiteHealthRuleGroups } from "./rules/platform/site-health.ts";
 import { getWebInsightsRuleGroups } from "./rules/platform/web-insights.ts";
+import { getClusterPkiRuleGroups } from "./rules/platform/cluster-pki.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
 import { getTasknotesRuleGroups } from "./rules/tasknotes.ts";
 import { getClusterHygieneRuleGroups } from "./rules/platform/cluster-hygiene.ts";
@@ -255,6 +256,18 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getSeaweedfsRuleGroups(),
+    },
+  });
+
+  // Create cluster PKI rules
+  new PrometheusRule(chart, "prometheus-cluster-pki-rules", {
+    metadata: {
+      name: "prometheus-cluster-pki-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getClusterPkiRuleGroups(),
     },
   });
 

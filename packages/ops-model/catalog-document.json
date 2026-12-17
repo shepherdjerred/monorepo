@@ -4203,6 +4203,11 @@
     },
     {
       "dependent": "cluster-platform/prod",
+      "prerequisite": "cluster-trust-manager/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "cluster-platform/prod",
       "prerequisite": "tailscale/prod",
       "rule": "any-accepted"
     },

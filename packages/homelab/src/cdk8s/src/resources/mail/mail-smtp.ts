@@ -6,7 +6,7 @@ import {
   HOMELAB_CLUSTER_CA_FILE,
   HOMELAB_CLUSTER_TLS_CERTIFICATE_FILE,
   HOMELAB_CLUSTER_TLS_PRIVATE_KEY_FILE,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 
 export const MAIL_SMTP_TLS_SECRET = "mail-smtp-tls";
 export const MAIL_SMTP_TLS_SERVER_NAME = MAIL_SMTP_ENDPOINT.host;

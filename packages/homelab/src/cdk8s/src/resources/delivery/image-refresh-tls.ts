@@ -1,6 +1,6 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Volume } from "cdk8s-plus-31";
-import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
+import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 
 export const IMAGE_REFRESH_TLS_HOST =
   "delivery-attestation.delivery.svc.cluster.local";
