@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
@@ -20,7 +21,7 @@ import {
   type RawOpItem,
 } from "./secret-read.ts";
 
-const repositoryRoot = new URL("../../../../", import.meta.url).pathname;
+const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const ALLOWED_OP_ENV_KEYS = [
   "PATH",
   "HOME",
@@ -132,6 +133,11 @@ export async function editVaultItemTemplate(options: {
   timeoutMs?: number;
   env?: Record<string, string | undefined>;
 }): Promise<OpItem> {
+  if (process.platform === "win32") {
+    throw new Error(
+      "1Password template writes require a POSIX host (/dev/fd/3) and are not supported on Windows.",
+    );
+  }
   const vaultId = options.vaultId ?? VAULT_ID;
   const dryRun = options.dryRun ?? false;
   const timeoutMs = options.timeoutMs ?? 20_000;
@@ -151,7 +157,7 @@ export async function editVaultItemTemplate(options: {
     "json",
   ];
 
-  const detached = process.platform !== "win32";
+  const detached = true;
   const child = spawn(
     "/bin/sh",
     ["-c", OP_TEMPLATE_PIPE_BRIDGE, opExecutable, ...args],

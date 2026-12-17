@@ -132,79 +132,79 @@ describe("AsusWRT Go toolchain resolution", () => {
     }
   });
 
-  test("prepareAsuswrtProvider stages mirror binary and writes TF_CLI_CONFIG_FILE", async () => {
-    const fixture = await mkdtemp(path.join(tmpdir(), "asuswrt-prepare-"));
-    let temporaryRoot: string | undefined;
-    try {
-      const binDir = path.join(fixture, "bin");
-      await mkdir(binDir, { recursive: true });
-      const expectedGo = await pinnedGoVersion();
-      await writeExecutable(
-        path.join(binDir, "mise"),
-        "#!/bin/sh\nexit 1\n",
-        "@exit /b 1\r\n",
-      );
-      await writeExecutable(
-        path.join(binDir, "go"),
-        [
-          "#!/bin/sh",
-          'if [ "$1" = "env" ] && [ "$2" = "GOVERSION" ]; then',
-          `  echo "${expectedGo}"`,
-          "  exit 0",
-          "fi",
-          'if [ "$1" = "env" ] && [ "$2" = "GOOS" ]; then echo linux; exit 0; fi',
-          'if [ "$1" = "env" ] && [ "$2" = "GOARCH" ]; then echo arm64; exit 0; fi',
-          'if [ "$1" = "build" ]; then',
-          '  while [ "$#" -gt 0 ]; do',
-          '    if [ "$1" = "-o" ]; then shift; printf "mock-provider" > "$1"; chmod 755 "$1"; exit 0; fi',
-          "    shift",
-          "  done",
-          "fi",
-          "exit 1",
-          "",
-        ].join("\n"),
-        [
-          "@echo off",
-          `if "%~1 %~2"=="env GOVERSION" (echo ${expectedGo}& exit /b 0)`,
-          'if "%~1 %~2"=="env GOOS" (echo linux& exit /b 0)',
-          'if "%~1 %~2"=="env GOARCH" (echo arm64& exit /b 0)',
-          'if not "%~1"=="build" exit /b 1',
-          ":find_output",
-          'if "%~1"=="" exit /b 1',
-          'if "%~1"=="-o" (shift & goto write_output)',
-          "shift",
-          "goto find_output",
-          ":write_output",
-          '>"%~1" echo mock-provider',
-          "exit /b 0",
-          "",
-        ].join("\r\n"),
-      );
-      if (process.platform === "win32") {
+  test.each([
+    { goos: "linux", goarch: "arm64", suffix: "" },
+    { goos: "windows", goarch: "amd64", suffix: ".exe" },
+  ])(
+    "prepareAsuswrtProvider stages $goos/$goarch mirror binary and writes TF_CLI_CONFIG_FILE",
+    async ({ goos, goarch, suffix }) => {
+      const fixture = await mkdtemp(path.join(tmpdir(), "asuswrt-prepare-"));
+      let temporaryRoot: string | undefined;
+      try {
+        const binDir = path.join(fixture, "bin");
+        await mkdir(binDir, { recursive: true });
+        const expectedGo = await pinnedGoVersion();
         await writeExecutable(
-          path.join(binDir, "mktemp"),
-          "",
-          `@echo off\r\nmkdir "${path.join(fixture, "provider-root")}"\r\necho ${path.join(fixture, "provider-root")}\r\n`,
+          path.join(binDir, "mise"),
+          "#!/bin/sh\nexit 1\n",
+          "@exit /b 1\r\n",
         );
+        await writeExecutable(
+          path.join(binDir, "go"),
+          [
+            "#!/bin/sh",
+            'if [ "$1" = "env" ] && [ "$2" = "GOVERSION" ]; then',
+            `  echo "${expectedGo}"`,
+            "  exit 0",
+            "fi",
+            `if [ "$1" = "env" ] && [ "$2" = "GOOS" ]; then echo ${goos}; exit 0; fi`,
+            `if [ "$1" = "env" ] && [ "$2" = "GOARCH" ]; then echo ${goarch}; exit 0; fi`,
+            'if [ "$1" = "build" ]; then',
+            '  while [ "$#" -gt 0 ]; do',
+            '    if [ "$1" = "-o" ]; then shift; printf "mock-provider" > "$1"; chmod 755 "$1"; exit 0; fi',
+            "    shift",
+            "  done",
+            "fi",
+            "exit 1",
+            "",
+          ].join("\n"),
+          [
+            "@echo off",
+            `if "%~1 %~2"=="env GOVERSION" (echo ${expectedGo}& exit /b 0)`,
+            `if "%~1 %~2"=="env GOOS" (echo ${goos}& exit /b 0)`,
+            `if "%~1 %~2"=="env GOARCH" (echo ${goarch}& exit /b 0)`,
+            'if not "%~1"=="build" exit /b 1',
+            ":find_output",
+            'if "%~1"=="" exit /b 1',
+            'if "%~1"=="-o" (shift & goto write_output)',
+            "shift",
+            "goto find_output",
+            ":write_output",
+            '>"%~1" echo mock-provider',
+            "exit /b 0",
+            "",
+          ].join("\r\n"),
+        );
+        const env: Record<string, string> = {
+          PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+          GOROOT: "/stale/goroot",
+          TMPDIR: fixture,
+        };
+        temporaryRoot = await prepareAsuswrtProvider(env);
+        const pin = await asuswrtProviderPin();
+        expect(env["TF_CLI_CONFIG_FILE"]).toBe(`${temporaryRoot}/tofu.tfrc`);
+        expect(
+          await Bun.file(
+            `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/asuswrt/${pin.version}/${goos}_${goarch}/terraform-provider-asuswrt_v${pin.version}${suffix}`,
+          ).exists(),
+        ).toBe(true);
+      } finally {
+        if (temporaryRoot !== undefined) {
+          await rm(temporaryRoot, { recursive: true, force: true });
+        }
+        await rm(fixture, { recursive: true, force: true });
       }
-      const env: Record<string, string> = {
-        PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
-        GOROOT: "/stale/goroot",
-        TMPDIR: fixture,
-      };
-      temporaryRoot = await prepareAsuswrtProvider(env);
-      const pin = await asuswrtProviderPin();
-      expect(env["TF_CLI_CONFIG_FILE"]).toBe(`${temporaryRoot}/tofu.tfrc`);
-      expect(
-        await Bun.file(
-          `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/asuswrt/${pin.version}/linux_arm64/terraform-provider-asuswrt_v${pin.version}`,
-        ).exists(),
-      ).toBe(true);
-    } finally {
-      if (temporaryRoot !== undefined) {
-        await rm(temporaryRoot, { recursive: true, force: true });
-      }
-      await rm(fixture, { recursive: true, force: true });
-    }
-  }, 30_000);
+    },
+    30_000,
+  );
 });

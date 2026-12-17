@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   assertRemoteBranchIsOurs,
   changedFilesInPaths,
@@ -35,13 +37,14 @@ describe("changedFilesInPaths (real git repo)", () => {
   let repoDir: string;
 
   beforeEach(async () => {
-    repoDir = await mkdtemp(`${tmpdir()}/porcelain-seam-`);
+    repoDir = await mkdtemp(path.join(tmpdir(), "porcelain-seam-"));
     await runCommand(["git", "init", "-q", "."], { cwd: repoDir });
     await runCommand(["git", "config", "user.email", "test@example.com"], {
       cwd: repoDir,
     });
     await runCommand(["git", "config", "user.name", "Test"], { cwd: repoDir });
-    await runCommand(["mkdir", "-p", "public", "src"], { cwd: repoDir });
+    await mkdir(path.join(repoDir, "public"), { recursive: true });
+    await mkdir(path.join(repoDir, "src"), { recursive: true });
     await Bun.write(`${repoDir}/public/img.png`, "original");
     await Bun.write(`${repoDir}/src/index.json`, "original");
     await runCommand(["git", "add", "public", "src"], { cwd: repoDir });
@@ -156,7 +159,9 @@ async function assertConcurrentUpdateIsPreserved(
   });
   expect(expectedRemoteSha).toMatch(/^[0-9a-f]{40}$/);
   await commitAs(repoDir, bot, "catalog.json", "regenerated");
-  const concurrentClone = await mkdtemp(`${tmpdir()}/branch-guard-race-`);
+  const concurrentClone = await mkdtemp(
+    path.join(tmpdir(), "branch-guard-race-"),
+  );
   try {
     await runCommand(
       ["git", "clone", "-q", "--branch", branch, remoteDir, "."],
@@ -241,7 +246,7 @@ async function seedGeneratedRemote(
   branch: string,
   bot: string,
 ): Promise<void> {
-  const seed = await mkdtemp(`${tmpdir()}/branch-guard-seed-`);
+  const seed = await mkdtemp(path.join(tmpdir(), "branch-guard-seed-"));
   try {
     await runCommand(["git", "clone", "-q", remoteDir, "."], { cwd: seed });
     await commitAs(seed, bot, "catalog.json", "original");
@@ -264,7 +269,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
   let repoDir: string;
 
   beforeEach(async () => {
-    remoteDir = await mkdtemp(`${tmpdir()}/branch-guard-remote-`);
+    remoteDir = await mkdtemp(path.join(tmpdir(), "branch-guard-remote-"));
     await runCommand(["git", "init", "-q", "--bare", "."], { cwd: remoteDir });
 
     // A seed clone stands in for the previous run: it publishes main and the
@@ -272,7 +277,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
     await seedGeneratedRemote(remoteDir, BRANCH, BOT);
 
     // The bot's own working clone: main only, exactly as the activities clone it.
-    repoDir = await mkdtemp(`${tmpdir()}/branch-guard-bot-`);
+    repoDir = await mkdtemp(path.join(tmpdir(), "branch-guard-bot-"));
     await runCommand(
       [
         "git",
@@ -283,7 +288,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
         "--single-branch",
         "--depth",
         "1",
-        `file://${remoteDir}`,
+        pathToFileURL(remoteDir).href,
         ".",
       ],
       { cwd: repoDir },
@@ -335,7 +340,9 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
 
   test("refuses when an operator has committed to the branch", async () => {
     // The real scenario: someone records an adjudication on the open PR.
-    const operatorClone = await mkdtemp(`${tmpdir()}/branch-guard-op-`);
+    const operatorClone = await mkdtemp(
+      path.join(tmpdir(), "branch-guard-op-"),
+    );
     await runCommand(
       [
         "git",
@@ -366,7 +373,9 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
   });
 
   test("refuses human edits beneath a later bot-authored tip", async () => {
-    const operatorClone = await mkdtemp(`${tmpdir()}/branch-guard-mixed-`);
+    const operatorClone = await mkdtemp(
+      path.join(tmpdir(), "branch-guard-mixed-"),
+    );
     await runCommand(
       ["git", "clone", "-q", "--branch", BRANCH, remoteDir, "."],
       { cwd: operatorClone },
@@ -392,7 +401,9 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
     // amender only as committer. Editing the generated commit in place is the
     // most natural way to tweak a proposal, and an author-only check waves it
     // straight through while destroying exactly the work it should protect.
-    const operatorClone = await mkdtemp(`${tmpdir()}/branch-guard-amend-`);
+    const operatorClone = await mkdtemp(
+      path.join(tmpdir(), "branch-guard-amend-"),
+    );
     await runCommand(
       [
         "git",
@@ -446,7 +457,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
     // against a hardcoded address would make the bot fail to recognise its own
     // commits and block every run forever.
     const deployBot = "deploy-bot@sjer.red";
-    const seed = await mkdtemp(`${tmpdir()}/branch-guard-seed2-`);
+    const seed = await mkdtemp(path.join(tmpdir(), "branch-guard-seed2-"));
     await runCommand(
       ["git", "clone", "-q", "--branch", "main", remoteDir, "."],
       { cwd: seed },

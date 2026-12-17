@@ -12,13 +12,14 @@ import { createChangeListener } from "#infrastructure/change-feed/listener.ts";
 import { hubGrid } from "#infrastructure/hub/grid.ts";
 import { HubGridSchema, HubOverviewSchema } from "#shared/hub/hub-contract.ts";
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+let database: Awaited<ReturnType<typeof createTestDatabase>>["database"];
 let delivery: Delivery;
 let fixture: Awaited<ReturnType<typeof seedDelivery>>;
-let feed: ReturnType<typeof createChangeListener>;
+let feed: ReturnType<typeof createChangeListener> | undefined;
 let app: ReturnType<typeof createHubTestApp>;
 /** A client of its own, so a count is one read's statements and nothing else's. */
-let counting: PrismaClient<"query">;
+let counting: PrismaClient<"query"> | undefined;
 let statements = 0;
 const headers = { "tailscale-user-login": testOperator.id };
 
@@ -42,7 +43,7 @@ function service(
  * environment bound to the seeded recipe and configuration.
  */
 async function registerWithEnvironment(serviceId: string, name: string) {
-  const db = cluster.database;
+  const db = database;
   const seeded = await db.environment.findUniqueOrThrow({
     where: { id: fixture.environment.id },
   });
@@ -60,31 +61,35 @@ async function registerWithEnvironment(serviceId: string, name: string) {
 }
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
-  delivery = new Delivery(cluster.database);
+  const created = await createTestDatabase();
+  cluster = created;
+  database = created.database;
+  delivery = new Delivery(database);
   fixture = await seedDelivery(delivery);
-  counting = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: cluster.url }),
+  const countingClient = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: created.url }),
     log: [{ emit: "event", level: "query" }],
   });
-  counting.$on("query", () => {
+  counting = countingClient;
+  countingClient.$on("query", () => {
     statements += 1;
   });
-  feed = createChangeListener(cluster.url);
-  await feed.start();
-  app = createHubTestApp(delivery, feed);
+  const startedFeed = createChangeListener(created.url);
+  feed = startedFeed;
+  await startedFeed.start();
+  app = createHubTestApp(delivery, startedFeed);
 }, 120_000);
 
 afterAll(async () => {
-  await counting.$disconnect();
-  await feed.stop();
-  await cluster.close();
+  await counting?.$disconnect();
+  await feed?.stop();
+  await cluster?.close();
 });
 
 describe("hub grid", () => {
   test("lists every active service under its catalog group, including a v2-only one", async () => {
     await registerWithEnvironment("nfd", "prod");
-    await cluster.database.service.update({
+    await database.service.update({
       where: { id: "starlight-karma-bot" },
       data: { lifecycle: "retired" },
     });
@@ -172,7 +177,7 @@ describe("hub grid", () => {
       },
       testExecutor,
     );
-    const finished = await cluster.database.deployment.findUniqueOrThrow({
+    const finished = await database.deployment.findUniqueOrThrow({
       where: { id: deployment.id },
     });
     expect(service(await grid(), "arcade")?.environments[0]).toEqual({
@@ -189,7 +194,7 @@ describe("hub grid", () => {
       promotesFrom: null,
     });
 
-    const environment = await cluster.database.environment.findUniqueOrThrow({
+    const environment = await database.environment.findUniqueOrThrow({
       where: { id: "arcade/prod" },
     });
     const next = await delivery.createDeployment(
@@ -237,10 +242,10 @@ describe("hub grid", () => {
 
 /** A failed, locking deployment of an environment, with the set revision it deployed. */
 async function failDeployment(serviceId: string, environmentId: string) {
-  const seeded = await cluster.database.environment.findUniqueOrThrow({
+  const seeded = await database.environment.findUniqueOrThrow({
     where: { id: fixture.environment.id },
   });
-  await cluster.database.versionSet.create({
+  await database.versionSet.create({
     data: {
       id: `${environmentId}/set`,
       serviceId,
@@ -248,7 +253,7 @@ async function failDeployment(serviceId: string, environmentId: string) {
       lineage: "attention",
     },
   });
-  await cluster.database.deployment.create({
+  await database.deployment.create({
     data: {
       id: `${environmentId}/failed`,
       requestId: `${environmentId}/failed-request`,
@@ -296,7 +301,7 @@ describe("hub attention across the pages", () => {
     );
     // A retired environment of a live service is on neither page, so neither
     // names its failure.
-    await cluster.database.environment.update({
+    await database.environment.update({
       where: { id: "nfd/prod" },
       data: { lifecycle: "retired" },
     });
@@ -306,7 +311,7 @@ describe("hub attention across the pages", () => {
       "Node feature discovery prod requires recovery",
     );
     // So is a retired service's, however its deployments ended.
-    await cluster.database.service.update({
+    await database.service.update({
       where: { id: "tracker" },
       data: { lifecycle: "retired" },
     });
@@ -327,6 +332,8 @@ describe("hub attention across the pages", () => {
 
 /** One grid read through the counting client: its statements and how many services it lists. */
 async function countedRead() {
+  if (counting === undefined)
+    throw new Error("The counting Prisma client starts in beforeAll");
   statements = 0;
   const overview = await hubGrid(counting);
   return {
@@ -338,7 +345,7 @@ async function countedRead() {
 describe("hub grid batching", () => {
   test("issues the same number of statements however many services it lists", async () => {
     const before = await countedRead();
-    const seeded = await cluster.database.environment.findUniqueOrThrow({
+    const seeded = await database.environment.findUniqueOrThrow({
       where: { id: "arcade/prod" },
     });
     const added = CATALOG_CORE.services
@@ -349,7 +356,7 @@ describe("hub grid batching", () => {
       await registerWithEnvironment(serviceId, "prod");
       // Each new service has an accepted set revision and the deployment
       // that accepted it, so the second round of reads grows with it too.
-      await cluster.database.versionSet.create({
+      await database.versionSet.create({
         data: {
           id: `${serviceId}/set`,
           serviceId,
@@ -357,7 +364,7 @@ describe("hub grid batching", () => {
           lineage: "grid",
         },
       });
-      await cluster.database.deployment.create({
+      await database.deployment.create({
         data: {
           id: `${serviceId}/deployment`,
           requestId: `${serviceId}/request`,
@@ -374,7 +381,7 @@ describe("hub grid batching", () => {
           finishedAt: new Date(),
         },
       });
-      await cluster.database.environment.update({
+      await database.environment.update({
         where: { id: `${serviceId}/prod` },
         data: {
           acceptedVersionSetRevisionId: `${serviceId}/set`,

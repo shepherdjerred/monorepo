@@ -161,7 +161,7 @@ describe("prepared outputs kept between stage Jobs", () => {
       );
     const toolkit = await stat(path.join(workspace.bin, "toolkit"));
     expect(toolkit.ino).toBe(kept.ino);
-    expect(toolkit.mode & 0o111).toBe(0o111);
+    if (process.platform !== "win32") expect(toolkit.mode & 0o111).toBe(0o111);
   });
 
   it("restores nothing for other inputs", async () => {
@@ -204,14 +204,6 @@ describe("prepared outputs kept between stage Jobs", () => {
       },
       "kept outputs were added or removed",
     ],
-    [
-      "a kept output became a symlink",
-      async () => {
-        await rm(path.join(workspace.prepared, "bin/toolkit"));
-        await symlink("/bin/sh", path.join(workspace.prepared, "bin/toolkit"));
-      },
-      "a kept output is not a regular file",
-    ],
   ])(
     "regenerates when %s, and links nothing",
     async (_name, damage, detail) => {
@@ -223,6 +215,23 @@ describe("prepared outputs kept between stage Jobs", () => {
         restored: false,
         reason: "changed",
         detail,
+      });
+      expect(await restoredFiles()).toEqual([]);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "regenerates when a kept output became a symlink, and links nothing",
+    async () => {
+      await prepare();
+      await keepPreparedOutputs(workspace, KEY);
+      await rm(path.join(workspace.prepared, "bin/toolkit"));
+      await symlink("/bin/sh", path.join(workspace.prepared, "bin/toolkit"));
+      await nextJob();
+      expect(await restorePreparedOutputs(workspace, KEY)).toEqual({
+        restored: false,
+        reason: "changed",
+        detail: "a kept output is not a regular file",
       });
       expect(await restoredFiles()).toEqual([]);
     },
@@ -260,26 +269,43 @@ describe("prepared outputs kept between stage Jobs", () => {
     });
   });
 
-  it("keeps nothing when an output is not a regular file", async () => {
-    await prepare();
-    await symlink(
-      "/bin/sh",
-      path.join(workspace.source, "packages/llm-models/dist/link"),
-    );
-    expect(await keepPreparedOutputs(workspace, KEY)).toEqual({
-      kept: false,
-      detail: "source/packages/llm-models/dist/link is not a regular file",
-    });
-    await expect(stat(workspace.prepared)).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-    await nextJob();
-    expect(await restorePreparedOutputs(workspace, KEY)).toEqual({
-      restored: false,
-      reason: "absent",
-    });
-  });
+  it.skipIf(process.platform === "win32")(
+    "keeps nothing when an output is not a regular file",
+    async () => {
+      await prepare();
+      await symlink(
+        "/bin/sh",
+        path.join(workspace.source, "packages/llm-models/dist/link"),
+      );
+      expect(await keepPreparedOutputs(workspace, KEY)).toEqual({
+        kept: false,
+        detail: "source/packages/llm-models/dist/link is not a regular file",
+      });
+      await expect(stat(workspace.prepared)).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await nextJob();
+      expect(await restorePreparedOutputs(workspace, KEY)).toEqual({
+        restored: false,
+        reason: "absent",
+      });
+    },
+  );
 });
+
+async function expectTrackedPathRejected(kept: string) {
+  expect(await restoreForged(kept, "model Forged {}\n")).toEqual({
+    restored: false,
+    reason: "changed",
+    detail: `${kept} is or lies under a tracked path`,
+  });
+  expect(await restoredFiles()).toEqual([]);
+  expect(
+    await Bun.file(
+      path.join(workspace.source, "packages/delivery/schema.prisma"),
+    ).text(),
+  ).toBe("model A {}\n");
+}
 
 describe("restoring a manifest that keepPreparedOutputs never wrote", () => {
   it.each([
@@ -313,31 +339,29 @@ describe("restoring a manifest that keepPreparedOutputs never wrote", () => {
     ["is a tracked file", "source/packages/delivery/schema.prisma"],
     ["is a tracked directory", "source/docs"],
     ["lies under a tracked file", "source/packages/delivery/schema.prisma/x"],
-    ["lies under a tracked symlink", "source/packages/linked/schema.prisma"],
   ])(
     "regenerates when a kept path %s, and links nothing",
     async (_name, kept) => {
-      // A tracked symlink to a tracked directory: writing through it would
-      // replace tracked content without naming a tracked path.
-      await symlink("delivery", path.join(workspace.source, "packages/linked"));
       await mkdir(path.join(workspace.source, "docs"));
       await writeFile(
         path.join(workspace.source, "docs/guide.md"),
         "# Guide\n",
       );
-      git(["add", "packages/linked", "docs"]);
+      git(["add", "docs"]);
+      git(["commit", "-q", "-m", "docs"]);
+      await expectTrackedPathRejected(kept);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "regenerates when a kept path lies under a tracked symlink, and links nothing",
+    async () => {
+      // A tracked symlink to a tracked directory: writing through it would
+      // replace tracked content without naming a tracked path.
+      await symlink("delivery", path.join(workspace.source, "packages/linked"));
+      git(["add", "packages/linked"]);
       git(["commit", "-q", "-m", "link"]);
-      expect(await restoreForged(kept, "model Forged {}\n")).toEqual({
-        restored: false,
-        reason: "changed",
-        detail: `${kept} is or lies under a tracked path`,
-      });
-      expect(await restoredFiles()).toEqual([]);
-      expect(
-        await Bun.file(
-          path.join(workspace.source, "packages/delivery/schema.prisma"),
-        ).text(),
-      ).toBe("model A {}\n");
+      await expectTrackedPathRejected("source/packages/linked/schema.prisma");
     },
   );
 });

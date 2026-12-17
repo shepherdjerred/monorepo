@@ -6,7 +6,7 @@
  * `TF_CLI_CONFIG_FILE`.
  */
 import path from "node:path";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { z } from "zod";
 import {
   run,
@@ -199,13 +199,13 @@ export async function prepareLocalProviders(
   }
 
   const goEnv = await resolveGoToolchainEnv(env, { repoRoot });
-  const temporaryRoot = await output(
-    ["mktemp", "-d", `${tmpBase()}/local-providers.XXXXXXXX`],
-    goEnv,
+  const baseTempDir =
+    goEnv["TMPDIR"] !== undefined && goEnv["TMPDIR"] !== ""
+      ? goEnv["TMPDIR"]
+      : tmpBase();
+  const temporaryRoot = await mkdtemp(
+    path.join(baseTempDir, "local-providers-"),
   );
-  if (temporaryRoot === "") {
-    throw new Error("mktemp returned no path for local providers");
-  }
 
   const addresses: string[] = [];
   for (const pin of pins) {
@@ -214,6 +214,7 @@ export async function prepareLocalProviders(
     addresses.push(address);
     const goos = await output(["go", "env", "GOOS"], goEnv, providerSource);
     const goarch = await output(["go", "env", "GOARCH"], goEnv, providerSource);
+    const binarySuffix = goos === "windows" ? ".exe" : "";
     const mirror = `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
     await mkdir(mirror, { recursive: true });
     await run(
@@ -223,7 +224,7 @@ export async function prepareLocalProviders(
         "-trimpath",
         "-buildvcs=false",
         "-o",
-        `${mirror}/${localProviderBinaryName(pin)}`,
+        `${mirror}/${localProviderBinaryName(pin)}${binarySuffix}`,
         ".",
       ],
       { env: goEnv, inheritEnv: false, cwd: providerSource },

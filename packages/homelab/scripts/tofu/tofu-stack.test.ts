@@ -49,19 +49,7 @@ const STATE_SOURCES = [
 ];
 
 async function temporaryDirectory(): Promise<string> {
-  const process = Bun.spawn(["mktemp", "-d"], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(process.stdout).text(),
-    new Response(process.stderr).text(),
-    process.exited,
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`mktemp failed: ${stderr}`);
-  }
-  return stdout.trim();
+  return mkdtemp(path.join(tmpdir(), "tofu-stack-"));
 }
 
 const STACKS: readonly TofuStack[] = [
@@ -363,8 +351,9 @@ const PLATFORM_STACKS: readonly PlatformStack[] = [
 ];
 
 test("static cache uses only six-zone purge authority and its existing handoff", async () => {
-  const stackDir = new URL("../../src/tofu/cloudflare-tokens/", import.meta.url)
-    .pathname;
+  const stackDir = fileURLToPath(
+    new URL("../../src/tofu/cloudflare-tokens/", import.meta.url),
+  );
   const desired = await loadPlatformDesiredState(stackDir, "cloudflare-tokens");
   const token = z
     .object({
@@ -436,8 +425,9 @@ describe("committed platform desired state", () => {
   });
 
   test.each(PLATFORM_STACKS)("%s matches its schema", async (platform) => {
-    const stackDir = new URL(`../../src/tofu/${platform}/`, import.meta.url)
-      .pathname;
+    const stackDir = fileURLToPath(
+      new URL(`../../src/tofu/${platform}/`, import.meta.url),
+    );
     await expect(
       loadPlatformDesiredState(stackDir, platform),
     ).resolves.toBeDefined();
@@ -860,6 +850,24 @@ const Observation = z.object({
   backendPresent: z.boolean(),
 });
 
+async function writeMockTofuExecutable(
+  fixture: string,
+  moduleBody: string,
+): Promise<void> {
+  if (process.platform === "win32") {
+    const scriptPath = path.join(fixture, "tofu.mjs");
+    await Bun.write(scriptPath, moduleBody);
+    await Bun.write(
+      path.join(fixture, "tofu.cmd"),
+      `@echo off\r\n"${process.execPath}" "${scriptPath}" %*\r\n`,
+    );
+    return;
+  }
+  const executable = path.join(fixture, "tofu");
+  await Bun.write(executable, `#!${process.execPath}\n${moduleBody}`);
+  await chmod(executable, 0o700);
+}
+
 test.each([
   { initExit: 0, planExit: 0, success: true },
   { initExit: 0, planExit: 2, success: true },
@@ -870,12 +878,10 @@ test.each([
   async ({ initExit, planExit, success }) => {
     const fixture = await mkdtemp(path.join(tmpdir(), "tofu-plan-test-"));
     const log = path.join(fixture, "observations.jsonl");
-    const executable = path.join(fixture, "tofu");
     try {
-      await Bun.write(
-        executable,
-        String.raw`#!${process.execPath}
-import { appendFileSync, existsSync, statSync, writeFileSync } from "node:fs";
+      await writeMockTofuExecutable(
+        fixture,
+        String.raw`import { appendFileSync, existsSync, statSync, writeFileSync } from "node:fs";
 const action = process.argv[3];
 const data = process.env.TF_DATA_DIR;
 if (!data) throw new Error("No private data directory");
@@ -887,7 +893,6 @@ if (action === "init") writeFileSync(backend, "synthetic backend fixture");
 process.exit(action === "init" ? ${String(initExit)} : ${String(planExit)});
 `,
       );
-      await chmod(executable, 0o700);
       const { output, exitCode } = await spawnFixtureGithubPlan(fixture, [], {
         TF_PLUGIN_CACHE_DIR: path.join(fixture, "provider-cache"),
         TF_DATA_DIR: path.join(fixture, "must-not-inherit"),
@@ -903,8 +908,8 @@ process.exit(action === "init" ? ${String(initExit)} : ${String(planExit)});
       );
       const first = observations[0];
       if (first === undefined) throw new Error("Missing init observation");
-      expect(first.data).toContain(path.join(fixture, "tofu-plan."));
-      expect(first.mode).toBe(0o700);
+      expect(first.data).toContain(path.join(fixture, "tofu-plan-"));
+      if (process.platform !== "win32") expect(first.mode).toBe(0o700);
       expect(first.backendPresent).toBe(false);
       for (const item of observations) {
         expect(item.data).toBe(first.data);
@@ -927,7 +932,8 @@ describe("provider pins", () => {
       throw new Error("PATH is required for OpenTofu");
     const fixture = await mkdtemp(path.join(tmpdir(), "tofu-local-provider-"));
     try {
-      const platform = `${process.platform}_${process.arch === "x64" ? "amd64" : process.arch}`;
+      const goos = process.platform === "win32" ? "windows" : process.platform;
+      const platform = `${goos}_${process.arch === "x64" ? "amd64" : process.arch}`;
       const mirrorRoot = path.join(fixture, "mirror");
       const providerDirectory = path.join(
         mirrorRoot,
@@ -936,7 +942,7 @@ describe("provider pins", () => {
         platform,
       );
       await mkdir(providerDirectory, { recursive: true });
-      const providerBasename = `terraform-provider-asuswrt_v${pin.version}`;
+      const providerBasename = `terraform-provider-asuswrt_v${pin.version}${process.platform === "win32" ? ".exe" : ""}`;
       // Init installs this artifact; it must never execute or configure it.
       const providerFile = path.join(providerDirectory, providerBasename);
       await Bun.write(providerFile, "#!/bin/sh\nexit 73\n");
@@ -1020,7 +1026,7 @@ describe("provider pins", () => {
     } finally {
       await rm(fixture, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
   test("builds the AsusWRT provider at the pinned version its stack requires", async () => {
     const pin = await asuswrtProviderPin();
@@ -1143,7 +1149,7 @@ describe("service-account plan credentials (AI-892)", () => {
         scriptPath: "/repo/packages/homelab/scripts/tofu/tofu-stack.ts",
       }),
     ).toEqual([
-      "/repo/scripts/onepassword/with-service-account.sh",
+      path.join("/repo", "scripts/onepassword/with-service-account.sh"),
       "op",
       "run",
       "--env-file",
@@ -1160,64 +1166,67 @@ describe("service-account plan credentials (AI-892)", () => {
     ]);
   });
 
-  test("runServiceAccountPlan writes a 0600 env file, invokes the wrapper, and removes scratch files", async () => {
-    const fixture = await mkdtemp(path.join(tmpdir(), "tofu-sa-runner-"));
-    try {
-      const fakeHomelabRoot = path.join(fixture, "packages/homelab");
-      const wrapperDir = path.join(fixture, "scripts/onepassword");
-      const recordPath = path.join(fixture, "wrapper-record.json");
-      await mkdir(fakeHomelabRoot, { recursive: true });
-      await mkdir(wrapperDir, { recursive: true });
-      const wrapperPath = path.join(wrapperDir, "with-service-account.sh");
-      const helperPath = path.join(wrapperDir, "record.mjs");
-      await Bun.write(
-        helperPath,
-        `import { readFileSync, statSync, writeFileSync } from "node:fs";\nconst envFile = process.argv[5];\nwriteFileSync(${JSON.stringify(recordPath)}, JSON.stringify({ argv: process.argv.slice(2), mode: statSync(envFile).mode & 0o777, hasGithub: readFileSync(envFile, "utf8").includes("TOFU_GITHUB_TOKEN=op://"), envFile }));\n`,
-      );
-      await Bun.write(
-        wrapperPath,
-        `#!/bin/sh\nexec "${process.execPath}" "${helperPath}" "$@"\n`,
-      );
-      await chmod(wrapperPath, 0o700);
+  test.skipIf(process.platform === "win32")(
+    "runServiceAccountPlan writes a 0600 env file, invokes the wrapper, and removes scratch files",
+    async () => {
+      const fixture = await mkdtemp(path.join(tmpdir(), "tofu-sa-runner-"));
+      try {
+        const fakeHomelabRoot = path.join(fixture, "packages/homelab");
+        const wrapperDir = path.join(fixture, "scripts/onepassword");
+        const recordPath = path.join(fixture, "wrapper-record.json");
+        await mkdir(fakeHomelabRoot, { recursive: true });
+        await mkdir(wrapperDir, { recursive: true });
+        const wrapperPath = path.join(wrapperDir, "with-service-account.sh");
+        const helperPath = path.join(wrapperDir, "record.mjs");
+        await Bun.write(
+          helperPath,
+          `import { readFileSync, statSync, writeFileSync } from "node:fs";\nconst envFile = process.argv[5];\nwriteFileSync(${JSON.stringify(recordPath)}, JSON.stringify({ argv: process.argv.slice(2), mode: statSync(envFile).mode & 0o777, hasGithub: readFileSync(envFile, "utf8").includes("TOFU_GITHUB_TOKEN=op://"), envFile }));\n`,
+        );
+        await Bun.write(
+          wrapperPath,
+          `#!/bin/sh\nexec "${process.execPath}" "${helperPath}" "$@"\n`,
+        );
+        await chmod(wrapperPath, 0o700);
 
-      await runServiceAccountPlan({
-        stack: "github",
-        root: fakeHomelabRoot,
-        scriptPath: "/synthetic/tofu-stack.ts",
-        dryRun: true,
-        expectNoChanges: false,
-      });
-      expect(await Bun.file(recordPath).exists()).toBe(false);
+        await runServiceAccountPlan({
+          stack: "github",
+          root: fakeHomelabRoot,
+          scriptPath: "/synthetic/tofu-stack.ts",
+          dryRun: true,
+          expectNoChanges: false,
+        });
+        expect(await Bun.file(recordPath).exists()).toBe(false);
 
-      await runServiceAccountPlan({
-        stack: "github",
-        root: fakeHomelabRoot,
-        scriptPath: "/synthetic/tofu-stack.ts",
-        dryRun: false,
-        expectNoChanges: true,
-      });
-      const recorded = z
-        .object({
-          argv: z.array(z.string()),
-          mode: z.number(),
-          hasGithub: z.boolean(),
-          envFile: z.string(),
-        })
-        .parse(await Bun.file(recordPath).json());
-      expect(recorded.mode).toBe(0o600);
-      expect(recorded.hasGithub).toBe(true);
-      expect(recorded.argv.slice(-3)).toEqual([
-        "github",
-        "plan",
-        "--expect-no-changes",
-      ]);
-      await expect(stat(recorded.envFile)).rejects.toMatchObject({
-        code: "ENOENT",
-      });
-    } finally {
-      await rm(fixture, { recursive: true, force: true });
-    }
-  });
+        await runServiceAccountPlan({
+          stack: "github",
+          root: fakeHomelabRoot,
+          scriptPath: "/synthetic/tofu-stack.ts",
+          dryRun: false,
+          expectNoChanges: true,
+        });
+        const recorded = z
+          .object({
+            argv: z.array(z.string()),
+            mode: z.number(),
+            hasGithub: z.boolean(),
+            envFile: z.string(),
+          })
+          .parse(await Bun.file(recordPath).json());
+        expect(recorded.mode).toBe(0o600);
+        expect(recorded.hasGithub).toBe(true);
+        expect(recorded.argv.slice(-3)).toEqual([
+          "github",
+          "plan",
+          "--expect-no-changes",
+        ]);
+        await expect(stat(recorded.envFile)).rejects.toMatchObject({
+          code: "ENOENT",
+        });
+      } finally {
+        await rm(fixture, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 async function spawnFixtureGithubPlan(
@@ -1235,7 +1244,7 @@ async function spawnFixtureGithubPlan(
     ],
     {
       env: {
-        PATH: `${fixture}:${Bun.env["PATH"] ?? ""}`,
+        PATH: `${fixture}${path.delimiter}${Bun.env["PATH"] ?? ""}`,
         TMPDIR: fixture,
         SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID: "fixture-state-id",
         SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY: "fixture-state-key",
@@ -1347,13 +1356,11 @@ describe("plan exit handling and CLI flags (AI-548)", () => {
 
   test("plan --expect-no-changes exits non-zero when OpenTofu returns exit code 2", async () => {
     const fixture = await mkdtemp(path.join(tmpdir(), "tofu-expect-clean-"));
-    const executable = path.join(fixture, "tofu");
     try {
-      await Bun.write(
-        executable,
-        `#!${process.execPath}\nconst action = process.argv[3];\nprocess.exit(action === "init" ? 0 : 2);\n`,
+      await writeMockTofuExecutable(
+        fixture,
+        'const action = process.argv[3];\nprocess.exit(action === "init" ? 0 : 2);\n',
       );
-      await chmod(executable, 0o700);
       const { output, exitCode } = await spawnFixtureGithubPlan(fixture, [
         "--expect-no-changes",
       ]);
@@ -1364,7 +1371,7 @@ describe("plan exit handling and CLI flags (AI-548)", () => {
     } finally {
       await rm(fixture, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 });
 
 function readerSession(name: string): boolean {

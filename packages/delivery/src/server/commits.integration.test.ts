@@ -34,9 +34,10 @@ const firstSeen = (position: number) =>
 /** What Woodpecker answers for each pipeline the qualifier asks about. */
 const pipelines = new Map<number, Record<string, unknown>>();
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+let database: Awaited<ReturnType<typeof createTestDatabase>>["database"];
 let delivery: Delivery;
-let feed: ReturnType<typeof createChangeListener>;
+let feed: ReturnType<typeof createChangeListener> | undefined;
 let app: ReturnType<typeof createApp>;
 let builds = 0;
 
@@ -50,7 +51,7 @@ async function ciBuild(options: {
   builds += 1;
   const pipelineNumber = options.pipelineNumber ?? builds;
   const id = `build-${String(builds)}`;
-  await cluster.database.build.create({
+  await database.build.create({
     data: {
       id,
       requestId: `ci/1/${String(pipelineNumber)}/${id}`,
@@ -122,7 +123,7 @@ async function qualify(buildId: string) {
 
 /** The arcade build of the commit at `position`. */
 async function buildOf(position: number) {
-  const build = await cluster.database.build.findFirstOrThrow({
+  const build = await database.build.findFirstOrThrow({
     where: { sourceRevision: sha(position), serviceId: "arcade" },
   });
   return build.id;
@@ -135,7 +136,7 @@ async function qualificationOf(position: number, requestId: string) {
 
 /** Every change published for the first record of a commit's title and author. */
 function sourceRecorded(revision: string) {
-  return cluster.database.audit.findMany({
+  return database.audit.findMany({
     where: {
       action: "build.source_recorded",
       metadata: { path: ["sourceRevision"], equals: revision },
@@ -151,13 +152,16 @@ function sourceRecorded(revision: string) {
 }
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
-  delivery = new Delivery(cluster.database);
-  feed = createChangeListener(cluster.url);
-  await feed.start();
+  const created = await createTestDatabase();
+  cluster = created;
+  database = created.database;
+  delivery = new Delivery(database);
+  const startedFeed = createChangeListener(created.url);
+  feed = startedFeed;
+  await startedFeed.start();
   app = createApp({
     delivery,
-    changeFeed: feed,
+    changeFeed: startedFeed,
     ciOrigin: "https://woodpecker.sjer.red",
     ciRepositoryId: 1,
     peerAddress: () => "127.0.0.1",
@@ -202,7 +206,7 @@ beforeAll(async () => {
   });
   // Neither an acquisition nor a build of a service outside the catalog is a
   // monorepo commit the hub can describe.
-  await cluster.database.build.create({
+  await database.build.create({
     data: {
       id: "acquired",
       requestId: "acquire/minecraft",
@@ -214,7 +218,7 @@ beforeAll(async () => {
       createdAt: new Date(BASE + 20_000 * MINUTE),
     },
   });
-  await registerTestService(cluster.database, "outside-the-catalog");
+  await registerTestService(database, "outside-the-catalog");
   await ciBuild({
     sourceRevision: "e".repeat(40),
     serviceId: "outside-the-catalog",
@@ -223,8 +227,8 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await feed.stop();
-  await cluster.close();
+  await feed?.stop();
+  await cluster?.close();
 });
 
 describe("commit list paging", () => {
@@ -278,7 +282,7 @@ describe("commit list paging", () => {
       const newest = await list();
       expect(newest.items[0]?.sha).toBe(added);
     } finally {
-      await cluster.database.build.deleteMany({
+      await database.build.deleteMany({
         where: {
           OR: [
             { sourceRevision: added },
@@ -343,12 +347,12 @@ describe("commit titles and authors", () => {
 
   test("a commit with no record offers the stored Woodpecker pipeline's message and author as a stand-in", async () => {
     const revision = sha(40);
-    const stored = await cluster.database.build.findFirstOrThrow({
+    const stored = await database.build.findFirstOrThrow({
       where: { sourceRevision: revision },
     });
     const number = stored.pipelineNumber ?? 0;
     const key = `1/${String(number)}`;
-    await cluster.database.integrationSnapshot.create({
+    await database.integrationSnapshot.create({
       data: {
         source: "woodpecker",
         key,
@@ -393,7 +397,7 @@ describe("commit titles and authors", () => {
       });
       expect(recorded.pipeline).toBeUndefined();
     } finally {
-      await cluster.database.integrationSnapshot.delete({
+      await database.integrationSnapshot.delete({
         where: { source_key: { source: "woodpecker", key } },
       });
     }
@@ -413,7 +417,7 @@ describe("commit titles and authors", () => {
         }),
       ),
     );
-    const recorded = await cluster.database.sourceCommit.findUniqueOrThrow({
+    const recorded = await database.sourceCommit.findUniqueOrThrow({
       where: { sourceRevision: revision },
     });
     await delivery.recordSourceCommit({
@@ -424,7 +428,7 @@ describe("commit titles and authors", () => {
       ...(await qualificationOf(20, "request-rerun")),
     });
     expect(
-      await cluster.database.sourceCommit.findMany({
+      await database.sourceCommit.findMany({
         where: { sourceRevision: revision },
       }),
     ).toEqual([recorded]);
@@ -449,7 +453,7 @@ describe("commit titles and authors", () => {
     // The commit two services built: each build reports it when qualified.
     const revision = sha(3);
     const arcade = await qualificationOf(3, "request-arcade");
-    const scout = await cluster.database.build.findFirstOrThrow({
+    const scout = await database.build.findFirstOrThrow({
       where: { sourceRevision: revision, serviceId: "scout-for-lol" },
     });
     expect(await sourceRecorded(revision)).toEqual([]);
@@ -477,9 +481,9 @@ describe("commit titles and authors", () => {
       requestId: "request-scout",
     });
     expect(await sourceRecorded(revision)).toEqual(published);
-    expect(
-      await cluster.database.audit.count({ where: { entityId: scout.id } }),
-    ).toBe(0);
+    expect(await database.audit.count({ where: { entityId: scout.id } })).toBe(
+      0,
+    );
   });
 
   test("a title is one bounded line; an empty message or author is recorded as absent", async () => {
@@ -538,7 +542,7 @@ describe("capture at qualification", () => {
     const buildId = await buildOf(33);
     const response = await qualify(buildId);
     const audited = () =>
-      cluster.database.audit.findMany({
+      database.audit.findMany({
         where: { entityId: buildId },
         select: {
           actor: true,
@@ -606,7 +610,7 @@ describe("capture at qualification", () => {
       author: null,
     });
     expect(
-      await cluster.database.sourceCommit.findUnique({
+      await database.sourceCommit.findUnique({
         where: { sourceRevision: sha(0) },
       }),
     ).toBeNull();

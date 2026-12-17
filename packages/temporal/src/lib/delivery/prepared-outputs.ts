@@ -103,7 +103,9 @@ async function regularFiles(root: string, tops: readonly string[]) {
       files.push(
         path.posix.join(
           top,
-          path.relative(base, path.join(entry.parentPath, entry.name)),
+          path
+            .relative(base, path.join(entry.parentPath, entry.name))
+            .replaceAll("\\", "/"),
         ),
       );
     }

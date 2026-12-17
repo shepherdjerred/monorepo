@@ -109,7 +109,22 @@ describe("local OpenTofu providers", () => {
           "exit 1",
           "",
         ].join("\n"),
-        "@exit /b 1\r\n",
+        [
+          "@echo off",
+          `if "%~1 %~2"=="env GOVERSION" (echo ${expectedGo}& exit /b 0)`,
+          'if "%~1 %~2"=="env GOOS" (echo darwin& exit /b 0)',
+          'if "%~1 %~2"=="env GOARCH" (echo arm64& exit /b 0)',
+          'if not "%~1"=="build" exit /b 1',
+          ":find_output",
+          'if "%~1"=="" exit /b 1',
+          'if "%~1"=="-o" (shift & goto write_output)',
+          "shift",
+          "goto find_output",
+          ":write_output",
+          '>"%~1" echo mock-provider',
+          "exit /b 0",
+          "",
+        ].join("\r\n"),
       );
 
       const env: Record<string, string> = {

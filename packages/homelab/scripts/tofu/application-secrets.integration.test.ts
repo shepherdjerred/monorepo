@@ -1,13 +1,15 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { capturedRead, parsePrivateJson } from "./secret-read.ts";
 import { assertAdoptionPlan } from "./adopt-application-secrets.ts";
 
-const stackDir = new URL("../../src/tofu/application-secrets/", import.meta.url)
-  .pathname;
+const stackDir = fileURLToPath(
+  new URL("../../src/tofu/application-secrets/", import.meta.url),
+);
 const EnforcedSchema = z.looseObject({ enforced: z.boolean() });
 const ConfigurationSchema = z.looseObject({
   terraform: z.looseObject({

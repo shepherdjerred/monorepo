@@ -6,7 +6,7 @@ import { createRequestLoad } from "./request-load.ts";
 
 const TRANSIENT_CODES = ["P1017", "P2024", "P2028", "P2034"];
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
 let app: ReturnType<typeof createTestApp>;
 let slowApp: ReturnType<typeof createTestApp>;
 let clock = 0;
@@ -14,9 +14,10 @@ const slowLines: string[] = [];
 const reported: Error[] = [];
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
+  const created = await createTestDatabase();
+  cluster = created;
   app = createTestApp(
-    new Delivery(cluster.database),
+    new Delivery(created.database),
     {
       machineCredentials: [],
       writesEnabled: async () => true,
@@ -39,7 +40,7 @@ beforeAll(async () => {
     });
   });
   slowApp = createTestApp(
-    new Delivery(cluster.database),
+    new Delivery(created.database),
     {
       machineCredentials: [],
       writesEnabled: async () => true,
@@ -64,7 +65,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await cluster.close();
+  await cluster?.close();
 });
 
 function prismaFailure(code: string, meta: unknown) {

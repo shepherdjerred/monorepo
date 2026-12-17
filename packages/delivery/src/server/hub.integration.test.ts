@@ -23,10 +23,11 @@ import {
   SourceChangeIntegrationSchema,
 } from "#shared/hub/integration-contract.ts";
 
-let cluster: Awaited<ReturnType<typeof createTestDatabase>>;
+let cluster: Awaited<ReturnType<typeof createTestDatabase>> | undefined;
+let database: Awaited<ReturnType<typeof createTestDatabase>>["database"];
 let delivery: Delivery;
 let fixture: Awaited<ReturnType<typeof seedDelivery>>;
-let feed: ReturnType<typeof createChangeListener>;
+let feed: ReturnType<typeof createChangeListener> | undefined;
 let app: ReturnType<typeof createHubTestApp>;
 const headers = { "tailscale-user-login": testOperator.id };
 
@@ -53,12 +54,15 @@ function snapshot(requestId: string) {
 }
 
 beforeAll(async () => {
-  cluster = await createTestDatabase();
-  delivery = new Delivery(cluster.database);
+  const created = await createTestDatabase();
+  cluster = created;
+  database = created.database;
+  delivery = new Delivery(database);
   fixture = await seedDelivery(delivery);
-  feed = createChangeListener(cluster.url);
-  await feed.start();
-  app = createHubTestApp(delivery, feed);
+  const startedFeed = createChangeListener(created.url);
+  feed = startedFeed;
+  await startedFeed.start();
+  app = createHubTestApp(delivery, startedFeed);
   const deployment = await delivery.createDeployment(
     {
       requestId: "hub-deploy",
@@ -84,8 +88,8 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await feed.stop();
-  await cluster.close();
+  await feed?.stop();
+  await cluster?.close();
 });
 
 describe("hub reads", () => {
@@ -351,7 +355,7 @@ describe("hub integrations", () => {
         "test",
         "publish",
       ]);
-    const cached = await cluster.database.integrationSnapshot.findUnique({
+    const cached = await database.integrationSnapshot.findUnique({
       where: { source_key: { source: "woodpecker", key: "1/1" } },
     });
     expect(cached?.final).toBe(true);
