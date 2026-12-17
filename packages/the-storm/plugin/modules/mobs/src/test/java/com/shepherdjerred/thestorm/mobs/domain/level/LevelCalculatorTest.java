@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.mobs.testing.FixedRandom;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -40,7 +41,9 @@ final class LevelCalculatorTest {
         MOON);
   }
 
-  static final LevelCalculator CALCULATOR = new LevelCalculator(rules(50));
+  static final Progression PROGRESSION = new Progression(Duration.ofHours(150), 2.0, 1.5);
+
+  static final LevelCalculator CALCULATOR = new LevelCalculator(rules(50), PROGRESSION);
 
   static Levelled level(SpawnSite site, FixedRandom random) {
     return CALCULATOR.level(site, random).orElseThrow();
@@ -153,6 +156,19 @@ final class LevelCalculatorTest {
     assertThat(levelled.level()).isEqualTo(50);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    // active hours, ceiling under a level-50 cap
+    "0, 1",
+    "12, 1",
+    "75, 13",
+    "150, 50",
+    "300, 50",
+  })
+  void theCeilingFollowsTheProgressionCurve(long hours, int ceiling) {
+    assertThat(CALCULATOR.capForPlaytime(Duration.ofHours(hours).toMillis())).isEqualTo(ceiling);
+  }
+
   @Test
   void aSmallerCapStillHoldsEverything() {
     var small =
@@ -163,9 +179,13 @@ final class LevelCalculatorTest {
             new DepthRule(62, 5, 0.05),
             MOON);
     var site = new SpawnSite("world", 0, -64, FULL_MOON, MIDNIGHT);
-    assertThat(new LevelCalculator(small).level(site, FixedRandom.highest()).orElseThrow().level())
+    assertThat(
+            new LevelCalculator(small, PROGRESSION)
+                .level(site, FixedRandom.highest())
+                .orElseThrow()
+                .level())
         .isEqualTo(5);
-    assertThat(new LevelCalculator(small).cap()).isEqualTo(5);
+    assertThat(new LevelCalculator(small, PROGRESSION).cap()).isEqualTo(5);
   }
 
   @Test

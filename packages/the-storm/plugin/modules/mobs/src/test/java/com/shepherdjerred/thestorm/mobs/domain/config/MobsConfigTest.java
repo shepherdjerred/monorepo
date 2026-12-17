@@ -16,6 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 final class MobsConfigTest {
 
@@ -73,6 +74,32 @@ final class MobsConfigTest {
     assertThat(config.beginnerLuck().calmFor()).isEqualTo(Duration.ofHours(6));
     assertThat(config.beginnerLuck().normalAfter()).isEqualTo(Duration.ofHours(12));
     assertThat(config.beginnerLuck().initialDamageMultiplier()).isEqualTo(0.1);
+    assertThat(config.progression().fullDifficultyAfter()).isEqualTo(Duration.ofHours(150));
+    assertThat(config.progression().easeExponent()).isEqualTo(2.0);
+    assertThat(config.progression().playerDamageAtFull()).isEqualTo(1.5);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"easeExponent: 2.0", "fullDifficultyAfter: PT150H", "playerDamageAtFull: 1.5"})
+  void everyProgressionKeyIsRequired(String entry) throws IOException {
+    var line = "  " + entry + "\n";
+    assertThat(shipped()).contains(line);
+    assertThat(problems(shipped().replace(line, "")))
+        .anySatisfy(problem ->
+            assertThat(problem.toString()).contains(entry.substring(0, entry.indexOf(':'))));
+  }
+
+  @Test
+  void progressionValuesAreValidated() throws IOException {
+    assertThat(
+            problems(shipped().replace("fullDifficultyAfter: PT150H", "fullDifficultyAfter: PT0S")))
+        .anySatisfy(problem -> assertThat(problem.toString()).contains("fullDifficultyAfter"));
+    assertThat(problems(shipped().replace("easeExponent: 2.0", "easeExponent: 0.5")))
+        .anySatisfy(problem -> assertThat(problem.toString()).contains("easeExponent"));
+    assertThat(problems(shipped().replace("playerDamageAtFull: 1.5", "playerDamageAtFull: 0.5")))
+        .anySatisfy(problem -> assertThat(problem.toString()).contains("playerDamageAtFull"));
+    assertThat(problems(shipped().replace("progression:\n", "progress:\n"))).isNotEmpty();
   }
 
   @Test

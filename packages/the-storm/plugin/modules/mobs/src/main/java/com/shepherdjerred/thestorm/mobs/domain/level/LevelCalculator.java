@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.mobs.domain.level;
 
-import java.time.Duration;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 
@@ -10,12 +9,12 @@ import java.util.random.RandomGenerator;
  */
 public final class LevelCalculator {
 
-  private static final long MILLIS_TO_FULL_DIFFICULTY = Duration.ofHours(100).toMillis();
-
   private final LevelRules rules;
+  private final Progression progression;
 
-  public LevelCalculator(LevelRules rules) {
+  public LevelCalculator(LevelRules rules, Progression progression) {
     this.rules = rules;
+    this.progression = progression;
   }
 
   /** The level for a mob spawning at {@code site}, or empty if its world never levels mobs. */
@@ -37,9 +36,8 @@ public final class LevelCalculator {
     return rules.cap();
   }
 
-  /** The level ceiling for a player's recorded active playtime. */
+  /** The level ceiling for a player's recorded active playtime, along the progression curve. */
   public int capForPlaytime(long activeMillis) {
-    var millis = Math.clamp(activeMillis, 0, MILLIS_TO_FULL_DIFFICULTY);
-    return 1 + (int) (millis * (cap() - 1) / MILLIS_TO_FULL_DIFFICULTY);
+    return progression.levelCeiling(Math.max(activeMillis, 0), cap());
   }
 }
