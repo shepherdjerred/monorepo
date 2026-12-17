@@ -320,7 +320,10 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
     minecraftServer: {
       eula: true,
-      difficulty: "hard",
+      // Vanilla Normal for newcomers. The Storm's mobs module raises mob
+      // damage to Hard's 1.5x as each player's active playtime progresses
+      // (mobs.yml `progression`).
+      difficulty: "normal",
       maxPlayers: 20,
       levelType: "NORMAL",
       levelSeed: "-7243611913275695076",

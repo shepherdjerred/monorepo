@@ -12,5 +12,6 @@ You can gather, craft, build, and explore as usual. The Storm adds shared-world 
 - **A shared home:** the worlds are permanent, so other players' builds and choices remain part of the landscape. Check who owns land before building and ask before changing another player's work. See [playing in a shared world](/survival/shared-world/).
 - **Sleep:** a quarter (25%) of the players in an overworld need to sleep to skip the night; AFK players are excluded unless they are in bed.
 - **Redstone and farms:** redstone, hoppers, mob and crop farms, ender pearl stasis chambers, hunger and weather work as in vanilla. Duplication glitches (TNT, carpet, rail and sand duping) and breaking bedrock or end portal frames are disabled. Monsters are stronger far from spawn and deep underground, and the mob caps are higher than vanilla.
+- **Difficulty:** the server runs on Normal. Monsters grow stronger and hit harder as your active playtime grows, reaching Hard-level damage after 150 active hours. Your first 12 hours also get [beginner's luck](/survival/beginners-luck/). See [levelled monsters](/survival/advanced/monsters/#damage-you-take).
 
 For the rules that keep shared worlds enjoyable, read [norms](/norms/).

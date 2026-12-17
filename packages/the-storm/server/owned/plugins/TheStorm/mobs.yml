@@ -3,10 +3,10 @@
 # unknown keys are errors. Mob types are entity keys without "minecraft:".
 #
 # Distance from spawn, depth and moon phase set a mob's potential level. The
-# lowest active playtime among nearby players sets its spawn ceiling, rising
-# from level 1 to the cap over 100 active hours. Beginner's Luck can lower this
-# further. Each eligible mob type gains one move at level 25 and a second at
-# level 50. The moves follow the mob's effective level.
+# lowest active playtime among nearby players sets its spawn ceiling (see
+# progression). Beginner's Luck can lower this further. Each eligible mob type
+# gains one move at level 25 and a second at level 50. The moves follow the
+# mob's effective level.
 
 # Everyone starts a fresh active-play allowance when the flag first enables.
 # AFK and offline time pause it; active minigame time still counts.
@@ -33,6 +33,29 @@ beginnerLuck:
   radius: 64.0
   maxAggro: 3
   finalMaxAggro: 8
+
+# The server runs vanilla Normal difficulty. Active playtime (AFK and offline
+# time pause it) unlocks difficulty along an ease-in curve:
+# progress = (activeTime / fullDifficultyAfter) ^ easeExponent, from 0 to 1.
+# With 150 hours and exponent 2, 12 hours is 0.64% of the way, 75 hours a
+# quarter, and 150 hours all of it. Progress sets:
+# - the spawn ceiling, 1 + floor(progress x (cap - 1)), using the least
+#   progressed player near the spawn;
+# - the damage creatures deal to each player, from x1 (Normal) to
+#   playerDamageAtFull, using that player's own progress. 1.5 is vanilla
+#   Hard's damage over Normal, so a fully progressed player takes the same
+#   damage as when the server ran Hard. Covers melee, projectiles, explosions
+#   and thrown potions caused by any non-player creature (bosses included),
+#   as vanilla's difficulty does, outside sealed minigame worlds. Beginner's
+#   Luck's damage reduction multiplies with it.
+# Hard's other effects are not restored: zombies breaking doors, zombie
+# reinforcements, every villager a zombie kills converting (Normal: half),
+# longer cave spider poison, more raid waves, lower regional difficulty (mob
+# gear), and starvation down to death (Normal stops at half a heart).
+progression:
+  fullDifficultyAfter: PT150H
+  easeExponent: 2.0
+  playerDamageAtFull: 1.5
 
 levels:
   cap: 100

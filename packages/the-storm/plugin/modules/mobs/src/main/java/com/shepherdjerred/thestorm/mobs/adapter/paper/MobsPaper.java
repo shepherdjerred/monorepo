@@ -95,7 +95,7 @@ public final class MobsPaper {
     var rules =
         new SpawnListener.Rules(
             new SpawnPolicy(config.exclusions(), config.adminRegions().policy()),
-            new LevelCalculator(config.levels()),
+            new LevelCalculator(config.levels(), config.progression()),
             sealed,
             hooks.activeMillis());
     var beginner =
@@ -129,6 +129,7 @@ public final class MobsPaper {
                 hooks.loot(),
                 context.random(),
                 new StrengthListener.Rules(sealed, config.exclusions(), kills)),
+            new ProgressionDamageListener(config.progression(), sealed, hooks.activeMillis()),
             beginnerListener,
             combat,
             new NpcDamageGuard(sealed, beginner::protectsFromNpcs));

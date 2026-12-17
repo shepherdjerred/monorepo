@@ -1864,13 +1864,36 @@ until the player frees inventory space.
 
 Distance from spawn, depth and the moon set the potential level of natural
 hostile spawns in survival worlds. The least playtime among players within
-128 blocks who can drive spawning sets the actual ceiling. It grows from
-level 1 to level 100 over 100 active hours. The mobs module counts activity
-through Essentials and pauses the clock during AFK and offline time. On first
-startup it seeds the clock from the larger of each player's locally saved
-Stats and Beginner's Luck active totals. Reaching 100 active hours makes
-level 100 possible in the hardest areas,
-including deep caves in the outer reaches of Map2 and the far Nether.
+128 blocks who can drive spawning sets the actual ceiling. The mobs module
+counts activity through Essentials and pauses the clock during AFK and offline
+time. On first startup it seeds the clock from the larger of each player's
+locally saved Stats and Beginner's Luck active totals.
+
+The server runs vanilla Normal difficulty; `mobs.yml` `progression` makes The
+Storm hard once a player has progressed. Progress is
+`(active / fullDifficultyAfter) ^ easeExponent` (150 hours, squared), so the
+early hours stay close to vanilla and the climb steepens later. Progress sets
+the spawn ceiling (`1 + floor(progress × 99)`) and, per player, the damage any
+non-player creature deals them outside sealed minigame worlds, from ×1
+(Normal) to `playerDamageAtFull` (×1.5, vanilla Hard's damage over Normal).
+`ProgressionDamageListener` applies the factor to melee, projectile, explosion
+and thrown-potion damage, mirroring the damage vanilla's difficulty scales.
+Beginner's Luck's reduction multiplies with it.
+
+| Active hours | Progress | Level ceiling (was) | Mob damage to the player (was) |
+| ------------ | -------- | ------------------- | ------------------------------ |
+| 0            | 0%       | 1 (1)               | ×1.00 (×1.5)                   |
+| 12           | 0.64%    | 1 (12)              | ×1.00 (×1.5)                   |
+| 50           | 11%      | 12 (50)             | ×1.06 (×1.5)                   |
+| 75           | 25%      | 25 (75)             | ×1.13 (×1.5)                   |
+| 100          | 44%      | 45 (100)            | ×1.22 (×1.5)                   |
+| 150 or more  | 100%     | 100 (100)           | ×1.50 (×1.5)                   |
+
+Reaching 150 active hours makes level 100 possible in the hardest areas,
+including deep caves in the outer reaches of Map2 and the far Nether. Hard's
+other effects are deliberately not restored: zombies breaking doors, zombie
+reinforcements, every villager a zombie kills converting, longer cave spider
+poison, more raid waves, higher regional difficulty and starvation to death.
 
 Health, damage, speed and armor grow gradually with level. Eligible mob types
 gain a distinct move at level 25 and a second at level 50. Both use the
@@ -1904,7 +1927,10 @@ fight. The cap grows with the ramp to `finalMaxAggro` (eight) and lifts at
 twelve hours. For six active hours, mobs within 64 blocks of a protected
 player, and existing mobs engaging them, become actual level one; incoming
 hostile melee, projectile and explosion damage is reduced by 90%.
-From hours six to twelve, levels and incoming damage rise to normal. Overlapping
+From hours six to twelve, levels and incoming damage rise to normal. Normal
+here is the wilderness progression's own damage and ceiling, which at twelve
+active hours are still level 1 and ×1.003 vanilla Normal, so the allowance hands
+over to a gentle start rather than to Hard. Overlapping
 beginners use the gentlest applicable level. Nearby veterans see and fight the
 same weaker mob, without receiving the beginner's personal damage reduction.
 Natural levels persist separately and return when protection stops applying.

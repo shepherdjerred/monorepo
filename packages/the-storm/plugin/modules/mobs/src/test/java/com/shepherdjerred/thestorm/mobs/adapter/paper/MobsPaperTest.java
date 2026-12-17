@@ -45,11 +45,13 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Drowned;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Slime;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -64,6 +66,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 /**
@@ -74,6 +77,7 @@ final class MobsPaperTest {
 
   static final Path SHIPPED = Path.of("../../../server/owned/plugins/TheStorm/mobs.yml");
   private static final long HOUR = 60L * 60 * 1_000;
+  private static final long FULL = 150 * HOUR;
 
   private static Consumer<JavaPlugin> enabling = plugin -> {};
 
@@ -229,7 +233,7 @@ final class MobsPaperTest {
 
   @Test
   void aNaturalZombieFarFromSpawnIsLevelledWithKeyedModifiersAndANameplate() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
 
     // Band 2500 rolls 12; at y 5 the shallower depth curve adds 3.
@@ -251,20 +255,63 @@ final class MobsPaperTest {
   }
 
   @Test
-  void theLeastExperiencedNearbyPlayerSetsTheCeilingUntilBothReach100Hours() {
+  void theLeastExperiencedNearbyPlayerSetsTheCeilingUntilBothReach150Hours() {
     var site = new Location(world, 11_000, -60, 0);
-    playerAt(site, 100 * HOUR);
-    var newcomer = playerAt(site.clone().add(0, 0, 96), 10 * HOUR);
+    playerAt(site, FULL);
+    var newcomer = playerAt(site.clone().add(0, 0, 96), 75 * HOUR);
     playerAt(site.clone().add(0, 0, 150), 0);
     playerAt(site.clone().add(100, 0, 100), 0);
     playerAt(site, 0).setGameMode(GameMode.SPECTATOR);
     playerAt(site, 0).setAffectsSpawning(false);
 
-    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(10);
-    playtime.put(newcomer.getUniqueId(), 100 * HOUR - 1);
+    // Half the time on the ease-in curve is a quarter of the way: 1 + floor(0.25 * 99).
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(25);
+    playtime.put(newcomer.getUniqueId(), 12 * HOUR);
+    assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(1);
+    playtime.put(newcomer.getUniqueId(), FULL - 1);
     assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(99);
-    playtime.put(newcomer.getUniqueId(), 100 * HOUR);
+    playtime.put(newcomer.getUniqueId(), FULL);
     assertThat(levels.levelOf(world.spawn(site, Zombie.class, SpawnReason.NATURAL))).hasValue(100);
+  }
+
+  EntityDamageByEntityEvent hit(LivingEntity cause, Player player, double damage) {
+    var source =
+        DamageSource.builder(DamageType.MOB_ATTACK)
+            .withCausingEntity(cause)
+            .withDirectEntity(cause)
+            .build();
+    player.setNoDamageTicks(0);
+    player.setHealth(20);
+    var event = ((PlayerMock) player).simulateDamage(damage, source);
+    assertThat(event).isInstanceOf(EntityDamageByEntityEvent.class);
+    return (EntityDamageByEntityEvent) event;
+  }
+
+  @Test
+  void mobDamageToAPlayerRisesFromNormalToHardWithTheirOwnProgression() {
+    var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.SPAWNER);
+    var newcomer = playerAt(at(3000), 0);
+    var halfway = playerAt(at(3000), 75 * HOUR);
+    var veteran = playerAt(at(3000), FULL);
+    var longtimer = playerAt(at(3000), 2 * FULL);
+
+    assertThat(hit(zombie, newcomer, 4).getDamage()).isEqualTo(4);
+    assertThat(hit(zombie, halfway, 4).getDamage()).isCloseTo(4.5, within(1e-9));
+    assertThat(hit(zombie, veteran, 4).getDamage()).isCloseTo(6, within(1e-9));
+    assertThat(hit(zombie, longtimer, 4).getDamage()).isCloseTo(6, within(1e-9));
+  }
+
+  @Test
+  void playerAttacksAndSealedWorldsKeepTheirDamage() {
+    var veteran = playerAt(at(3000), FULL);
+    var attacker = playerAt(at(3000), FULL);
+    assertThat(hit(attacker, veteran, 4).getDamage()).isEqualTo(4);
+
+    sealed.seal("arena");
+    var arena = server.addSimpleWorld("arena");
+    var zombie = arena.spawn(new Location(arena, 0, 5, 0), Zombie.class, SpawnReason.NATURAL);
+    veteran.teleport(new Location(arena, 1, 5, 0));
+    assertThat(hit(zombie, veteran, 4).getDamage()).isEqualTo(4);
   }
 
   @Test
@@ -275,7 +322,7 @@ final class MobsPaperTest {
 
   @Test
   void loadingSavedMobsRefreshesOldModifiersWithoutHealingOrRenaming() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var health = present(zombie.getAttribute(Attribute.MAX_HEALTH));
     var key = MobKeys.modifier(Stat.MAX_HEALTH);
@@ -343,7 +390,7 @@ final class MobsPaperTest {
 
   @Test
   void strippingPutsAMobBackToVanilla() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
 
     levels.strip(zombie);
@@ -378,7 +425,7 @@ final class MobsPaperTest {
   /** A level-100 zombie, with the lowest reward roll so every fraction rounds up. */
   Zombie capped() {
     var site = new Location(world, 40_000, -60, 0);
-    playerAt(site, 100 * HOUR);
+    playerAt(site, FULL);
     random.moveTo(0.1);
     var zombie = world.spawn(site, Zombie.class, SpawnReason.NATURAL);
     assertThat(levels.levelOf(zombie)).hasValue(100);
@@ -494,7 +541,7 @@ final class MobsPaperTest {
 
   @Test
   void aConvertedMobKeepsItsLevelUnderItsOwnName() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var drowned = world.spawn(at(3000), Drowned.class, SpawnReason.DROWNED);
     // Conversion copies the zombie's name and data onto the drowned.
@@ -514,7 +561,7 @@ final class MobsPaperTest {
 
   @Test
   void splitSlimesDropTheirInheritedLevel() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var slime = world.spawn(at(3000), Slime.class, SpawnReason.SLIME_SPLIT);
     slime.customName(zombie.customName());
@@ -532,7 +579,7 @@ final class MobsPaperTest {
 
   @Test
   void aConversionToAnExcludedTypeClearsTheInheritedLevel() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var converted = world.spawn(at(3000), ZombieVillager.class, SpawnReason.CUSTOM);
     converted.customName(zombie.customName());
@@ -550,7 +597,7 @@ final class MobsPaperTest {
 
   @Test
   void levelsSurviveAsModifiersNotBaseValues() {
-    playerAt(at(3000), 100 * HOUR);
+    playerAt(at(3000), FULL);
     var zombie = world.spawn(at(3000), Zombie.class, SpawnReason.NATURAL);
     var health = present(zombie.getAttribute(Attribute.MAX_HEALTH));
 
