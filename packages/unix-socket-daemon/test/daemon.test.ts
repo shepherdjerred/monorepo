@@ -18,6 +18,7 @@ import {
   pathExists,
   pidAlive,
   processCommand,
+  processCommandArgv,
   serveUnixDaemon,
   stopDaemonPid,
   terminateDaemonChild,
@@ -103,6 +104,65 @@ describe("parseTtl", () => {
 
   test.each(["", "4d", "-5m", "1.5h"])("rejects %j", (raw) => {
     expect(() => parseTtl(raw)).toThrow(/Invalid TTL/);
+  });
+});
+
+describe("pathExists", () => {
+  test("sees a live unix socket and its absence once removed", async () => {
+    // Short path: Windows caps AF_UNIX paths near 108 bytes. On Windows a live
+    // socket is a reparse point whose stat fails with EACCES.
+    const dir = await mkdtemp(path.join(tmpdir(), "usd-"));
+    const socketPath = path.join(dir, "d.sock");
+    const server = Bun.serve({
+      unix: socketPath,
+      fetch: () => new Response("ok"),
+    });
+    try {
+      expect(await pathExists(socketPath)).toBe(true);
+      await server.stop(true);
+      await rm(socketPath, { force: true });
+      expect(await pathExists(socketPath)).toBe(false);
+    } finally {
+      await server.stop(true);
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("sees regular files and rejects missing paths", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "usd-"));
+    try {
+      const file = path.join(dir, "state.json");
+      await writeFile(file, "{}", "utf8");
+      expect(await pathExists(file)).toBe(true);
+      expect(await pathExists(path.join(dir, "missing.sock"))).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("processCommandArgv", () => {
+  test("asks ps on macOS", () => {
+    expect(processCommandArgv(4242, "darwin")).toEqual([
+      "ps",
+      "-o",
+      "command=",
+      "-p",
+      "4242",
+    ]);
+  });
+
+  test("asks the Win32_Process CIM record on Windows", () => {
+    const argv = processCommandArgv(4242, "win32");
+    expect(argv.slice(0, 4)).toEqual([
+      "powershell",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+    ]);
+    expect(argv[4]).toBe(
+      '(Get-CimInstance Win32_Process -Filter "ProcessId = 4242").CommandLine',
+    );
   });
 });
 
@@ -232,10 +292,14 @@ describe("serveUnixDaemon", () => {
 
     const response = await fetch("http://daemon/status", { unix: socketPath });
     expect(await response.json()).toEqual({ path: "/status" });
-    const socketStat = await stat(socketPath);
-    const stateStat = await stat(statePath);
-    expect(socketStat.mode & 0o777).toBe(0o600);
-    expect(stateStat.mode & 0o777).toBe(0o600);
+    expect(await pathExists(socketPath)).toBe(true);
+    if (process.platform !== "win32") {
+      // Windows has no POSIX mode bits, and stat fails on a live AF_UNIX socket.
+      const socketStat = await stat(socketPath);
+      const stateStat = await stat(statePath);
+      expect(socketStat.mode & 0o777).toBe(0o600);
+      expect(stateStat.mode & 0o777).toBe(0o600);
+    }
     expect(JSON.parse(await readFile(statePath, "utf8"))).toEqual({
       pid: process.pid,
     });

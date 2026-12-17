@@ -22,9 +22,20 @@ export const LIVE_TOKEN_OP_REF = `op://${HOMELAB_VAULT_ID}/${STORM_BRAIN_ITEM}/$
  * Run from the repository root. The wrapper reads the Keychain-enrolled
  * 1Password service account, so starting the daemon needs no desktop approval.
  * The service account token is unset before `exec`, so the long-lived daemon
- * holds only the bridge token, never vault access.
+ * holds only the bridge token, never vault access. Windows has no Keychain
+ * service account, so there toolkit brokers the registered `MC_BRIDGE_TOKEN`
+ * credential into the daemon's environment alone.
  */
-export const LIVE_DAEMON_START_HINT = `scripts/onepassword/with-service-account.sh sh -c '${LIVE_TOKEN_ENV}="$(op read "${LIVE_TOKEN_OP_REF}")" && export ${LIVE_TOKEN_ENV} && unset OP_SERVICE_ACCOUNT_TOKEN && exec toolkit mc daemon start'`;
+export function liveDaemonStartHint(
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === "win32") {
+    return `toolkit run --env ${LIVE_TOKEN_ENV} -- toolkit mc daemon start`;
+  }
+  return `scripts/onepassword/with-service-account.sh sh -c '${LIVE_TOKEN_ENV}="$(op read "${LIVE_TOKEN_OP_REF}")" && export ${LIVE_TOKEN_ENV} && unset OP_SERVICE_ACCOUNT_TOKEN && exec toolkit mc daemon start'`;
+}
+
+export const LIVE_DAEMON_START_HINT = liveDaemonStartHint();
 
 /** Write flags, sent as headers on guarded `/targets/live/...` writes. */
 export const LIVE_HEADERS = {

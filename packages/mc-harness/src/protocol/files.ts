@@ -4,6 +4,7 @@
  * confined to an allowlist; the daemon re-checks the resolved path inside the
  * container so a symlink cannot escape it. Everything here is read-only.
  */
+import path from "node:path";
 import { z } from "zod";
 
 /** Every server image (itzg, the-storm-server) keeps its state here. */
@@ -101,10 +102,23 @@ export const DataPathSchema = z
   .brand<"DataPath">();
 export type DataPath = z.infer<typeof DataPathSchema>;
 
-/** Absolute local paths only: the daemon and the CLI share a machine, not a cwd. */
+/**
+ * Absolute local paths only: the daemon and the CLI share a machine, not a cwd.
+ * Judged by the host's path rules, so Windows drive paths (`C:\…`) qualify.
+ */
+export function isAbsoluteLocalPath(
+  value: string,
+  platformPath: Pick<typeof path, "isAbsolute"> = path,
+): boolean {
+  return platformPath.isAbsolute(value);
+}
+
 const LocalPathSchema = z
   .string()
-  .refine((value) => value.startsWith("/"), "must be an absolute local path");
+  .refine(
+    (value) => isAbsoluteLocalPath(value),
+    "must be an absolute local path",
+  );
 
 export const FileEntrySchema = z.strictObject({
   name: z.string(),

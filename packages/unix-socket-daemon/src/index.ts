@@ -6,12 +6,12 @@
  * live daemon or signalling a recycled PID.
  */
 import {
+  access,
   appendFile,
   chmod,
   mkdir,
   readFile,
   rm,
-  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -64,10 +64,14 @@ export function parseTtl(raw: string): number {
   return value * multiplier;
 }
 
-/** `Bun.file().exists()` is false for sockets, so check with stat. */
+/**
+ * Whether `target` exists, including unix sockets. `Bun.file().exists()` is
+ * false for sockets, and on Windows `stat`/`lstat` fail with EACCES on a live
+ * AF_UNIX socket (a reparse point), so check with `access` instead.
+ */
 export async function pathExists(target: string): Promise<boolean> {
   try {
-    await stat(target);
+    await access(target);
     return true;
   } catch {
     return false;
@@ -91,9 +95,30 @@ export function pidAlive(pid: number): boolean {
 }
 
 /**
+ * The command that prints `pid`'s command line on platforms without `/proc`:
+ * `ps` on macOS, and the process's CIM record on Windows, which ships no POSIX
+ * `ps` (Git Bash's MSYS `ps` rejects `-o`).
+ */
+export function processCommandArgv(
+  pid: number,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (platform === "win32") {
+    return [
+      "powershell",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `(Get-CimInstance Win32_Process -Filter "ProcessId = ${String(pid)}").CommandLine`,
+    ];
+  }
+  return ["ps", "-o", "command=", "-p", String(pid)];
+}
+
+/**
  * The process's full command line, or null when no such process exists.
  * Linux reads `/proc/<pid>/cmdline` (slim containers ship no `ps`); other
- * platforms ask `ps`.
+ * platforms ask `processCommandArgv`.
  */
 export async function processCommand(pid: number): Promise<string | null> {
   if (process.platform === "linux") {
@@ -107,7 +132,7 @@ export async function processCommand(pid: number): Promise<string | null> {
     const command = raw.replaceAll("\0", " ").trim();
     return command.length > 0 ? command : null;
   }
-  const ps = Bun.spawn(["ps", "-o", "command=", "-p", String(pid)], {
+  const ps = Bun.spawn(processCommandArgv(pid), {
     stdout: "pipe",
     stderr: "ignore",
     windowsHide: true,

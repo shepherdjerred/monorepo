@@ -14,8 +14,8 @@ toolkit mc live undo <journal-id> --reason "<why>"
 - Asleep: ask the user to join ts-mc.net. Never scale the StatefulSet, edit
   mc-router annotations, or touch the world-restoration lease.
 - No token (HTTP 412): restart the daemon from the repository root with the
-  printed `scripts/onepassword/with-service-account.sh` hint. It reads the
-  token through the Keychain service account; never print the token.
+  printed hint: `scripts/onepassword/with-service-account.sh` on macOS and
+  Linux, `toolkit run --env MC_BRIDGE_TOKEN` on Windows. Never print the token.
 - Tier 1 (WorldEdit, paste, restore, actor block actions) is snapshotted first
   and undoable. Tier 2 (huge regions, `stop`, `kill`, `co rollback`, `//regen`)
   is not undoable; scheduled Velero backups are the only backup, and dangerous

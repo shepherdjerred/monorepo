@@ -6,6 +6,7 @@ const OWNER_FILENAME = "owner.pid";
 const UNINITIALIZED_LOCK_GRACE_MS = 2000;
 const GUARD_WAIT_MS = 5000;
 const GUARD_REAP_STALE_MS = 5000;
+const WINDOWS_RENAME_RETRY_MS = 1000;
 
 type LockOwnerRecord = {
   pid: number;
@@ -45,12 +46,48 @@ function isErrorCode(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
+/**
+ * Windows reports a directory that another caller has open, still holds a
+ * file in, or is deleting as EPERM, EACCES or EBUSY. The lock directories sit
+ * beside stage directories this process just created, so there those codes
+ * mean contention, not a permission problem.
+ */
+function isWindowsSharingError(error: unknown): boolean {
+  return (
+    process.platform === "win32" &&
+    (isErrorCode(error, "EPERM") ||
+      isErrorCode(error, "EACCES") ||
+      isErrorCode(error, "EBUSY"))
+  );
+}
+
+/** Another caller holds or is replacing the directory. */
 function isContentionError(error: unknown): boolean {
   return (
     isErrorCode(error, "EEXIST") ||
     isErrorCode(error, "ENOTEMPTY") ||
-    isErrorCode(error, "ENOTDIR")
+    isErrorCode(error, "ENOTDIR") ||
+    isWindowsSharingError(error)
   );
+}
+
+/**
+ * Renames a lock directory. Windows refuses while a concurrent caller is
+ * reading its owner file, so retry those sharing errors briefly there.
+ */
+async function renameLockDirectory(from: string, to: string): Promise<void> {
+  const deadline = Date.now() + WINDOWS_RENAME_RETRY_MS;
+  for (;;) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      if (!isWindowsSharingError(error) || Date.now() >= deadline) {
+        throw error;
+      }
+      await Bun.sleep(10);
+    }
+  }
 }
 
 async function readProcessIdentity(pid: number): Promise<string | null> {
@@ -69,6 +106,11 @@ async function readProcessIdentity(pid: number): Promise<string | null> {
     } catch {
       return null;
     }
+  }
+  if (process.platform === "win32") {
+    // Windows has no cheap start-time source (no `/proc`, no POSIX `ps`), and
+    // this runs on every lock acquisition: owners are checked by PID liveness.
+    return null;
   }
   const ps = Bun.spawn(["ps", "-o", "lstart=,command=", "-p", String(pid)], {
     stdout: "pipe",
@@ -251,7 +293,7 @@ async function reapDeadGuard(guardPath: string): Promise<void> {
     }
     const deadGuard = `${guardPath}.dead-${randomUUID()}`;
     try {
-      await rename(guardPath, deadGuard);
+      await renameLockDirectory(guardPath, deadGuard);
     } catch (error) {
       if (isErrorCode(error, "ENOENT")) {
         return;
@@ -274,7 +316,7 @@ async function releaseGuardIfOwned(
   }
   const doneGuard = `${guardPath}.done-${guardToken}`;
   try {
-    await rename(guardPath, doneGuard);
+    await renameLockDirectory(guardPath, doneGuard);
     await rm(doneGuard, { recursive: true, force: true });
   } catch {
     // Already removed.
@@ -350,7 +392,7 @@ async function tryBreakStaleLock(
     }
     const target = `${lockPath}.stale-${randomUUID()}`;
     try {
-      await rename(lockPath, target);
+      await renameLockDirectory(lockPath, target);
       displaced = target;
     } catch (error) {
       if (!isErrorCode(error, "ENOENT")) {
@@ -376,7 +418,7 @@ async function releaseOwnedLock(
     }
     const target = `${lockPath}.done-${token}`;
     try {
-      await rename(lockPath, target);
+      await renameLockDirectory(lockPath, target);
       retiring = target;
     } catch (error) {
       if (!isErrorCode(error, "ENOENT")) {

@@ -15,7 +15,9 @@ import { DaemonError } from "#daemon/http.ts";
 import {
   DataPathSchema,
   FilesGetResponseSchema,
+  FilesGetRequestSchema,
   FilesListResponseSchema,
+  isAbsoluteLocalPath,
   normalizeDataPath,
   RwfListResponseSchema,
 } from "#protocol/files.ts";
@@ -30,6 +32,33 @@ import {
   type Spawn,
 } from "#src/files/data-files.ts";
 import { LIVE_CONTAINER, LIVE_POD, liveKubeTarget } from "#src/live/status.ts";
+
+describe("local output paths", () => {
+  it.each([
+    ["/tmp/out.log", path.posix, true],
+    ["out.log", path.posix, false],
+    [String.raw`C:\Users\me\out.log`, path.win32, true],
+    ["C:/Users/me/out.log", path.win32, true],
+    ["out.log", path.win32, false],
+    ["C:out.log", path.win32, false],
+  ] as const)("%s is absolute: %s", (value, platformPath, expected) => {
+    expect(isAbsoluteLocalPath(value, platformPath)).toBe(expected);
+  });
+
+  it("accepts this host's absolute paths for files get", () => {
+    const request = {
+      path: "logs/latest.log",
+      out: path.join(tmpdir(), "latest.log"),
+      force: false,
+      gunzip: false,
+    };
+    expect(FilesGetRequestSchema.safeParse(request).success).toBe(true);
+    expect(
+      FilesGetRequestSchema.safeParse({ ...request, out: "latest.log" })
+        .success,
+    ).toBe(false);
+  });
+});
 
 describe("data path allowlist", () => {
   it.each([
