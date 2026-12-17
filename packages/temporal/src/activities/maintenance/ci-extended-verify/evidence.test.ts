@@ -97,7 +97,7 @@ test("a workflow killed before turbo's summary did not finish; one with failed t
     workflowFinding("verify-browser-coverage-nightly", null, null, null),
   ).toMatchObject({
     state: "missing",
-    finished: false,
+    finished: true,
     detail: "no verify-browser-coverage-nightly workflow ran",
   });
 });

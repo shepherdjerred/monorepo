@@ -102,7 +102,9 @@ export function workflowFinding(
       state: "missing",
       failedTasks: [],
       totalTasks: null,
-      finished: false,
+      // A workflow absent from a terminal pipeline is a pipeline fault, not
+      // capacity starvation: starved is only a workflow that never finished.
+      finished: true,
       detail: `no ${name} workflow ran`,
     };
   if (step === null)
