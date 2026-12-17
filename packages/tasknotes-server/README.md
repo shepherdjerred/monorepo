@@ -22,10 +22,12 @@ Bun + Hono server implementing the Facet sync contract (`/api/v1/sync`), LLM-fri
   - `GET /api/v1/mutations` and `GET /api/v1/tasks/:id/mutations` — cursor-paginated, append-only mutation ledger recording `sync_seq`, `actor_kind`, `actor_name`, `token_id`, `token_prefix`, optional `x-facet-actor-metadata`, `source` (`sync` | `rest` | `mcp`), `changes` diff, `before`, and `after`.
 - `GET /api/health`, `GET /api/engine-status` (admin-only), `GET /metrics` — readiness, storage status, and Prometheus metrics (`tasknotes_mutations_total`, `tasknotes_tasks_*`, HTTP latency).
 
-When `DATABASE_URL` is set, `PrismaFacetStore` persists state in PostgreSQL.
-When `DATABASE_URL` is unset or empty (local UI/integration harnesses and
-container smoke tests), `InMemoryFacetStore` serves the identical protocol
-in-memory.
+`PrismaFacetStore` persists state in PostgreSQL, and `DATABASE_URL` is required:
+the server exits with `DATABASE_URL is required unless started with --fixture`
+when it is missing. Start with `--fixture` (local UI and integration harnesses)
+to serve the identical protocol from `InMemoryFacetStore`, which loses all data
+on restart. The container smoke test passes an unreachable URL and only waits
+for the listening line.
 
 ## Commands
 
@@ -45,12 +47,12 @@ bun run smoke          # Smoke-test the built image
 
 ## Configuration
 
-| Variable       | Required | Default     | Purpose                                                |
-| -------------- | -------- | ----------- | ------------------------------------------------------ |
-| `DATABASE_URL` | no       | empty       | PostgreSQL connection URL (`InMemoryFacetStore` unset) |
-| `AUTH_TOKEN`   | no       | empty       | Owner/admin bearer authentication token                |
-| `HOST`         | no       | `127.0.0.1` | HTTP bind address                                      |
-| `PORT`         | no       | `3000`      | HTTP port                                              |
-| `BUGSINK_DSN`  | no       | empty       | Optional Bugsink error reporting DSN                   |
+| Variable       | Required | Default     | Purpose                                            |
+| -------------- | -------- | ----------- | -------------------------------------------------- |
+| `DATABASE_URL` | yes\*    | none        | PostgreSQL connection URL (\*not with `--fixture`) |
+| `AUTH_TOKEN`   | no       | empty       | Owner/admin bearer authentication token            |
+| `HOST`         | no       | `127.0.0.1` | HTTP bind address                                  |
+| `PORT`         | no       | `3000`      | HTTP port                                          |
+| `BUGSINK_DSN`  | no       | empty       | Optional Bugsink error reporting DSN               |
 
 See [AGENTS.md](AGENTS.md) for scoped invariants.

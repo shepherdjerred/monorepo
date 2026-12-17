@@ -39,21 +39,24 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
   const markerArgument =
     runMarker === undefined ? [] : [`--tasknotes-server-ci-run=${runMarker}`];
 
-  const server = Bun.spawn(["bun", "run", "src/index.ts", ...markerArgument], {
-    cwd: serverPackage,
-    env: {
-      ...Bun.env,
-      AUTH_TOKEN: authToken,
-      DATABASE_URL: "",
-      HOST: "127.0.0.1",
-      PORT: String(port),
-      BUGSINK_DSN: "",
-      VAULT_PATH: scratch,
+  const server = Bun.spawn(
+    ["bun", "run", "src/index.ts", "--fixture", ...markerArgument],
+    {
+      cwd: serverPackage,
+      env: {
+        ...Bun.env,
+        AUTH_TOKEN: authToken,
+        DATABASE_URL: "",
+        HOST: "127.0.0.1",
+        PORT: String(port),
+        BUGSINK_DSN: "",
+        VAULT_PATH: scratch,
+      },
+      stdout: "inherit",
+      stderr: "inherit",
+      windowsHide: true,
     },
-    stdout: "inherit",
-    stderr: "inherit",
-    windowsHide: true,
-  });
+  );
 
   async function waitUntilHealthy(): Promise<void> {
     for (let attempt = 0; attempt < 100; attempt += 1) {

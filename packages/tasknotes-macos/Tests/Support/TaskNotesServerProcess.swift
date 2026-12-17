@@ -3,7 +3,7 @@ public import Foundation
 internal import Network
 internal import Synchronization
 
-/// Spawns an isolated `packages/tasknotes-server` HTTP instance (`DATABASE_URL=""` in-memory store)
+/// Spawns an isolated `packages/tasknotes-server` HTTP instance (`--fixture` in-memory store)
 /// on an ephemeral localhost port for end-to-end `/api/v1/sync` tests.
 public final class TaskNotesServerProcess {
     /// Scratch directory holding server logs and working state.
@@ -70,7 +70,7 @@ public final class TaskNotesServerProcess {
         process = Process()
         termination = TaskNotesProcessTermination(process: process)
         process.executableURL = bun
-        process.arguments = ["run", "src/index.ts"]
+        process.arguments = ["run", "src/index.ts", "--fixture"]
         process.currentDirectoryURL = Self.serverPackage
         let environment = Self.makeServerEnvironment(
             scratchPath: scratchDirectory.path(percentEncoded: false),

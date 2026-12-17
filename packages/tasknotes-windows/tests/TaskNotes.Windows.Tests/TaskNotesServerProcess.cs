@@ -24,7 +24,7 @@ namespace TaskNotes.Windows.Tests
 
             int port = ReserveEphemeralPort();
             BaseUrl = new Uri($"http://127.0.0.1:{port}", UriKind.Absolute);
-            ProcessStartInfo startInfo = new("bun", "run src/index.ts")
+            ProcessStartInfo startInfo = new("bun", "run src/index.ts --fixture")
             {
                 WorkingDirectory = ServerPackage,
                 UseShellExecute = false,

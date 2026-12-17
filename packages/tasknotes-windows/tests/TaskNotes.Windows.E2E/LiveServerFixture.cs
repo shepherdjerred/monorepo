@@ -262,7 +262,7 @@ internal sealed class LiveServerFixture : IAsyncDisposable
 
     private async Task StartProcessAsync(int port, CancellationToken cancellationToken)
     {
-        ProcessStartInfo startInfo = new("bun", "run src/index.ts")
+        ProcessStartInfo startInfo = new("bun", "run src/index.ts --fixture")
         {
             WorkingDirectory = _serverPackageDirectory,
             UseShellExecute = false,

@@ -2,8 +2,8 @@ import "./bugsink.ts";
 
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { createFacetApp } from "./app.ts";
-import { config, initTaskNotesBehavior } from "./config.ts";
-import { getDatabase } from "./infrastructure/database.ts";
+import { config, initTaskNotesBehavior, selectStore } from "./config.ts";
+import { createDatabase } from "./infrastructure/database.ts";
 import {
   LlmRuntimeVoiceNoteAnalyzer,
   OpenAiAudioTranscriber,
@@ -14,11 +14,11 @@ import { PrismaFacetStore } from "./v1/stores/prisma-store.ts";
 import { VoiceNoteProcessor } from "./v1/voice-notes/processor.ts";
 import { requireWebRoot, webIndexExists, webRootPath } from "./web-ui.ts";
 
-const hasDatabaseUrl =
-  Bun.env["DATABASE_URL"] !== undefined && Bun.env["DATABASE_URL"] !== "";
-const v1Store = hasDatabaseUrl
-  ? new PrismaFacetStore(getDatabase())
-  : new InMemoryFacetStore();
+const storeSelection = selectStore(Bun.env, Bun.argv.slice(2));
+const v1Store =
+  storeSelection.kind === "database"
+    ? new PrismaFacetStore(createDatabase(storeSelection.databaseUrl))
+    : new InMemoryFacetStore();
 
 const webRoot = webRootPath();
 if (Bun.env.NODE_ENV === "production") {

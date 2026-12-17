@@ -12,11 +12,12 @@ On mobile, Browse contains projects and other collections.
 
 ## Development
 
-Start the server on port 3000. Unset `DATABASE_URL` and `AUTH_TOKEN` for a
-disposable in-memory workspace that accepts a blank token.
+Start the server on port 3000. Pass `--fixture` and unset `AUTH_TOKEN` for a
+disposable in-memory workspace that accepts a blank token; without `--fixture`
+the server requires `DATABASE_URL`.
 
 ```bash
-bun run --cwd packages/tasknotes-server dev
+bun run --cwd packages/tasknotes-server dev --fixture
 bun run --cwd packages/tasknotes-web dev
 ```
 

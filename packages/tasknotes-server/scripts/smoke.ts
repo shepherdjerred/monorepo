@@ -2,8 +2,9 @@
 /**
  * Smoke test for the tasknotes-server image.
  *
- * The server starts in-memory when DATABASE_URL is unset, so success is a clean
- * boot — the server reaching its "listening" log line. We run the container
+ * The server refuses to start without DATABASE_URL, so the container gets an
+ * unreachable PostgreSQL URL and success is a clean boot — the server reaching
+ * its "listening" log line. We run the container
  * detached and poll its logs for that line, then tear the container down.
  *
  * Dependency-free: Bun.spawn only. Exits non-zero on failure and always removes
@@ -41,6 +42,8 @@ async function main(): Promise<void> {
     CONTAINER,
     "-e",
     "AUTH_TOKEN=smoke-test-token",
+    "-e",
+    "DATABASE_URL=postgresql://smoke:smoke@127.0.0.1:15432/tasknotes",
     "-e",
     "PORT=3000",
     IMAGE,
