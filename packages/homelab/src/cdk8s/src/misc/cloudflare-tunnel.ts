@@ -20,6 +20,9 @@ import {
 // This is created in cloudflare-operator.ts
 export const CLOUDFLARE_TUNNEL_SECRET_NAME = "cloudflare-tunnel-config";
 
+/** Filename projected under /etc/cloudflared/certs for Argo CD origin TLS verification. */
+export const ARGOCD_ORIGIN_CA_FILENAME = "argocd-origin-ca.pem";
+
 /**
  * Route a public hostname through the Cloudflare tunnel to a Service.
  *
