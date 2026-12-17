@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/cert-manager.io.ts";
 import { Bundle } from "@shepherdjerred/homelab/cdk8s/generated/imports/trust.cert-manager.io.ts";
 import { TRUST_MANAGER_TRUST_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/trust-manager.ts";
+import { RENOVATE_VERIFICATION_NAMESPACE } from "homelab/src/renovate-verification-policy.ts";
 
 /*
  * The homelab cluster PKI. The wiki explanation "Cluster PKI and CA rotation"
@@ -194,9 +195,12 @@ function createIssuingCa(chart: Chart): void {
 
 /**
  * `homelab-ca-bundle`: a ConfigMap of that name with key `ca.crt` in every
- * namespace, holding every listed root plus the legacy anchors. trust-manager
- * re-renders it within seconds of a source change and drops expired
- * certificates (`filterExpiredCertificates`).
+ * non-excluded namespace, holding every listed root plus the legacy anchors.
+ * `renovate-verification` is excluded because its ValidatingAdmissionPolicy
+ * (`renovate-verification-requests.sjer.red`) restricts ConfigMaps in that
+ * namespace to immutable `request.json` payloads owned by verification Jobs.
+ * trust-manager re-renders the bundle within seconds of a source change and
+ * drops expired certificates (`filterExpiredCertificates`).
  */
 function createCaBundle(chart: Chart): void {
   const bundle = new Bundle(chart, "homelab-ca-bundle", {
@@ -217,7 +221,18 @@ function createCaBundle(chart: Chart): void {
           },
         })),
       ],
-      target: { configMap: { key: HOMELAB_CA_BUNDLE_FILE } },
+      target: {
+        configMap: { key: HOMELAB_CA_BUNDLE_FILE },
+        namespaceSelector: {
+          matchExpressions: [
+            {
+              key: "kubernetes.io/metadata.name",
+              operator: "NotIn",
+              values: [RENOVATE_VERIFICATION_NAMESPACE],
+            },
+          ],
+        },
+      },
     },
   });
   bundle.addJsonPatch(JsonPatch.remove("/metadata/namespace"));
