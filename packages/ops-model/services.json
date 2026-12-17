@@ -1034,7 +1034,7 @@
       "deploy": [
         {
           "name": "prod",
-          "versionKey": "llm-gateway",
+          "versionKey": "shepherdjerred/llm-gateway",
           "argoApp": "llm-gateway"
         }
       ]

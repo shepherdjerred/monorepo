@@ -3371,7 +3371,7 @@
         "deploy": [
           {
             "name": "prod",
-            "versionKey": "llm-gateway",
+            "versionKey": "shepherdjerred/llm-gateway",
             "argoApp": "llm-gateway"
           }
         ]
@@ -4333,7 +4333,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "llm-gateway/prod/1",
+      "recipeRevisionId": "llm-gateway/prod/2",
       "configurationRevisionId": "llm-gateway/prod/1"
     }
   ],

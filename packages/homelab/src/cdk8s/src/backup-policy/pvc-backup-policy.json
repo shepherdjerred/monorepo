@@ -624,6 +624,12 @@
     "reason": "Tracker PostgreSQL database"
   },
   {
+    "namespace": "llm-gateway",
+    "name": "pgdata-llm-gateway-postgresql-0",
+    "backup": "enabled",
+    "reason": "LLM Gateway PostgreSQL database (virtual keys, budgets, aliases, kill switches, traces)"
+  },
+  {
     "namespace": "experiments",
     "name": "pgdata-experiments-postgresql-0",
     "backup": "enabled",
