@@ -1,0 +1,12 @@
+{
+  "workspaces": {
+    "@scout-for-lol/backend": {
+      "lines": 66.8,
+      "functions": 66.9
+    },
+    "scout-for-lol": {
+      "lines": 60.9,
+      "functions": 67.4
+    }
+  }
+}

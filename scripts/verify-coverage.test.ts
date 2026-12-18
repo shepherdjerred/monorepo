@@ -5,7 +5,9 @@ import {
   COVERAGE_TASK,
   COVERAGE_VITEST_MAX_WORKERS,
   coverageEnvironment,
+  coverageExitCode,
   coverageTurboCommand,
+  isScopedRun,
 } from "./verify-coverage.ts";
 
 describe("verify:coverage", () => {
@@ -62,6 +64,26 @@ describe("verify:coverage", () => {
       CI_COLLECT_COVERAGE: "1",
       CI_VITEST_MAX_WORKERS: "6",
     });
+  });
+});
+
+describe("verify:coverage ratchet wiring", () => {
+  test("a filtered or affected run is scoped; a full run requires every baseline", () => {
+    expect(isScopedRun([])).toBe(false);
+    expect(isScopedRun(["--output-logs=errors-only", "--summarize"])).toBe(
+      false,
+    );
+    expect(isScopedRun(["--filter=@scout-for-lol/backend"])).toBe(true);
+    expect(isScopedRun(["--filter", "scout-for-lol"])).toBe(true);
+    expect(isScopedRun(["-F", "scout-for-lol"])).toBe(true);
+    expect(isScopedRun(["--affected"])).toBe(true);
+  });
+
+  test("a failed Turbo run keeps its exit code; otherwise the ratchet decides", () => {
+    expect(coverageExitCode(0, true)).toBe(0);
+    expect(coverageExitCode(0, false)).toBe(1);
+    expect(coverageExitCode(2, true)).toBe(2);
+    expect(coverageExitCode(2, false)).toBe(2);
   });
 });
 
