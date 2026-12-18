@@ -3,7 +3,7 @@ import { z } from "zod";
 // Every external input to a disposable server is pinned by digest or hash so
 // a run is reproducible and a supply-chain swap fails loudly.
 export const serverImage =
-  "itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2";
+  "itzg/minecraft-server:2026.12.0-java25@sha256:a24eddcd8030a3d1debf24ab0a569203838481abf77bcf8225c9ee4254b066b1";
 
 export const paper = {
   version: "26.3",
