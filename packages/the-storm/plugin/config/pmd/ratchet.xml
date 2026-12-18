@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Rules that existing code still breaks. ruleset.xml is the hard gate with zero
+  tolerance; this ruleset runs in the per-source-set pmdRatchet* tasks
+  (storm.java-conventions), the only PMD tasks that ignore failures. The
+  package's scripts/pmd-ratchet.ts compares their XML reports with
+  ratchet-baseline.json: a new (rule, file) pair or a higher count fails, and a
+  lower count fails until the baseline is tightened with the script's update
+  flag. A rule moves into ruleset.xml once its baseline is empty.
+
+  File length is not here: the root quality ratchet's file-length entry already
+  pins every Java file over 500 lines.
+-->
+<ruleset name="the-storm-ratchet"
+    xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>The Storm size and error-handling limits that existing code still exceeds</description>
+
+  <!--
+    PMD 7 has no physical-length rule for methods. A declaration's own line attributes
+    are its name token, so the span runs from the name to the body's closing brace.
+  -->
+  <rule name="MethodLength"
+      language="java"
+      message="Method spans more than 100 lines"
+      class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+    <description>A method or constructor longer than 100 lines.</description>
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//(MethodDeclaration | ConstructorDeclaration)[Block/@EndLine - @BeginLine > 100]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+
+  <rule ref="category/java/design.xml/TooManyMethods">
+    <properties>
+      <property name="maxmethods" value="30"/>
+    </properties>
+  </rule>
+
+  <!-- The record form of the four-parameter cap in ruleset.xml's ExcessiveParameterList. -->
+  <rule name="RecordComponentCount"
+      language="java"
+      message="Record has more than 4 components"
+      class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+    <description>A record with more than four components.</description>
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//RecordDeclaration[count(RecordComponentList/RecordComponent) > 4]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+
+  <rule ref="category/java/errorprone.xml/AvoidCatchingGenericException"/>
+
+  <!--
+    A catch that returns a literal turns a failure into an ordinary-looking value
+    (false, null, 0, ""), so callers cannot tell the error from a real result.
+    Returns inside a lambda or anonymous class in the catch belong to that body.
+  -->
+  <rule name="CatchReturnsLiteral"
+      language="java"
+      message="Catch block returns a literal instead of reporting the failure"
+      class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+    <description>A catch block that returns a boolean, null, numeric, string or char literal.</description>
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause//ReturnStatement
+  [*[1][self::BooleanLiteral or self::NullLiteral or self::NumericLiteral
+        or self::StringLiteral or self::CharLiteral]]
+  [not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration][1]
+       >> ancestor::CatchClause[1])]
+        ]]></value>
+      </property>
+    </properties>
+  </rule>
+
+</ruleset>
