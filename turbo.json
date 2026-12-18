@@ -419,6 +419,26 @@
         "packages/woodpecker-config-extension/src/**"
       ]
     },
+    // Reads every tracked path (git ls-files outside sandbox/), the first line
+    // of extensionless files, each workspace's package.json and turbo.json,
+    // the Woodpecker lane sources, every oxlint config and the formatter and
+    // linter ignore lists, so any tracked file can change its verdict.
+    // Maps every tracked file to the tools that reach it, so any tracked path
+    // or config can change the verdict. Like check-suppressions above, it
+    // never caches and hashes only its own files: hashing the tracked tree
+    // grows the Turbo summary the CI diagnostics collector parses past what
+    // it accepts. One pass takes about three seconds.
+    "//#check-language-coverage": {
+      "cache": false,
+      "inputs": [
+        "scripts/checks/language-coverage/**",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/tools/hadolint.ts",
+        "scripts/misc/migration-core.ts",
+        "scripts/lib/run.ts",
+        "scripts/verify.ts"
+      ]
+    },
     "//#check-script-migrations": {
       "inputs": [
         "scripts/script-migrations.json",

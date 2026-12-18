@@ -292,6 +292,57 @@ the import rules, the figure covers only the workspace's own files: a nested
 workspace's sources count toward that workspace, not toward its parent. The
 commands are in the [CI test tiers reference](/reference/ci-test-tiers/).
 
+## Every file has an owner
+
+The gates above only judge the files their tools read, and a file no tool reads
+fails nothing. A TypeScript file left out of a workspace's lint path list, a Go
+module Turbo cannot see, or a new language nobody wired up is silently
+ungated. `bun run check-language-coverage`
+(`scripts/checks/language-coverage/`) makes those holes a committed list.
+
+The universe is `git ls-files` outside `sandbox/`, never a directory pattern:
+`packages/the-storm/plugin/dist/` is a hand-written Gradle module, and a rule
+that skipped every `dist/` would hide it. Each file gets a type from its
+extension, its name (`Dockerfile`, a chezmoi `dot_bashrc`) or, when it has no
+extension, its shebang. That rule lives in `quality-ratchet-files.ts`, so the
+quality ratchet and this check never disagree about what a file is; the
+ratchet folds the types into the comment syntax its patterns read. For each
+aspect, format and lint, the check works out
+which tools CI actually runs on it. It reads that from the same places the
+tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
+`ruff` and `pyright` scripts with their ignore lists (`.oxfmtrc.json`,
+`.markdownlint-cli2.jsonc`, `ruff.toml`, `pyrightconfig.json`); each workspace's
+scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
+Woodpecker lanes; and, for oxlint, the paths each `oxlint-run` names minus the
+ignore list of the config that applies. Nothing is declared twice, so a
+narrowed lint script or a new ignore pattern shows up as a hole.
+
+A file aspect with no tool needs an entry in
+`scripts/checks/language-coverage/exemptions.json`. `exemptions` are permanent
+and say why no tool should read the files: images, fonts, lock files,
+generated data, vendored code, JSON validated by its owning package,
+checksummed SQL migrations. `gaps` are the holes that a later change will
+close, one entry per file type and aspect, each naming the slice that closes
+it. The check runs in report mode: today's holes are all listed, and it prints
+a table of every file type with the tools that reach it.
+
+A gap is counted only where a contributor can act on it. When a tool exists
+for the type and aspect but does not reach some files, as with TypeScript
+outside a workspace's oxlint path, the entry counts files per workspace and
+only shrinks: a new file in the hole fails, and so does a count that falls
+until `--shrink` lowers it. When no tool exists anywhere for the pair, as for
+SQL lint, YAML lint or PHP, the entry carries no counts and the report prints
+its total: every new migration or YAML file would otherwise fail CI with
+nothing the author could fix. The check reads which pairs have a tool from its
+own tool table, not from a hand-written list. Once a slice adds the tool,
+`--shrink` records that day's counts and the pair is counted from then on.
+
+Some failures do not depend on a tool existing. A file with no type and no
+exemption fails, and so does a type and aspect with no entry. An entry with
+no hole left fails, as does an exemption that matches nothing any more, and a
+root tool missing from `VERIFY_TASKS`. Once `gaps` is empty, every file in the
+repository is formatted and linted or carries a reason it is not.
+
 ## Related
 
 - [Why the CI pipeline has so many steps](/explanation/ci-pipeline-shape/)
