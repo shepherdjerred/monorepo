@@ -7,7 +7,6 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   createDeliveryWorkers,
   quietDispatchActivities,
-  replayFixture,
 } from "#workflows/testing/delivery-workers.ts";
 import { setupWorkflowTestEnvironment } from "#workflows/test-support.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
@@ -245,26 +244,7 @@ describe("Delivery model step executor (T3)", () => {
     expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
   }, 60_000);
 
-  it("replays a deployment recorded before the model executor existed", async () => {
-    const environment = getEnvironment();
-    await replayFixture(environment, {
-      fixture: new URL(
-        "replay-fixtures/delivery-deployment-before-model.ts",
-        import.meta.url,
-      ),
-      workflowType: "deliveryDeploymentWorkflow",
-      workflowId: `deployment-before-model-${crypto.randomUUID()}`,
-      args: [{ deploymentId: "deployment-1" }],
-      activities: {
-        prepareDelivery: () => ({ status: "ready" }),
-        applyDelivery: () => Promise.resolve(),
-        verifyDelivery: () => [],
-        finishDelivery: () => Promise.resolve(),
-      },
-    });
-  }, 60_000);
-
-  it("replays a dispatch tick recorded before monitor observation, then observes monitors and drift", async () => {
+  it("every dispatch tick observes monitors and drift and removes targets", async () => {
     const environment = getEnvironment();
     const observed: string[] = [];
     const tick = {
@@ -284,19 +264,12 @@ describe("Delivery model step executor (T3)", () => {
         return { removed: 0 };
       },
     };
-    await replayFixture(environment, {
-      fixture: new URL(
-        "replay-fixtures/delivery-dispatch-before-monitor.ts",
-        import.meta.url,
-      ),
-      workflowType: "deliveryDispatchWorkflow",
-      workflowId: `dispatch-before-monitor-${crypto.randomUUID()}`,
-      activities: tick,
-    });
-    expect(observed).toEqual([]);
-    const current = await createDeliveryWorkers(environment, tick);
-    await current.workflows.runUntil(
-      current.activities.runUntil(
+    const { workflows, activities } = await createDeliveryWorkers(
+      environment,
+      tick,
+    );
+    await workflows.runUntil(
+      activities.runUntil(
         environment.client.workflow.execute("deliveryDispatchWorkflow", {
           workflowId: `dispatch-monitor-${crypto.randomUUID()}`,
           taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
@@ -387,43 +360,6 @@ describe("Delivery self-hosted handoff (D8)", () => {
       "handoff",
     ]);
     await replayDelivery(environment, workflowId);
-  }, 60_000);
-
-  it("replays a self-hosted deployment recorded before the handoff existed as it ran", async () => {
-    const environment = getEnvironment();
-    const calls: string[] = [];
-    await replayFixture(environment, {
-      fixture: new URL(
-        "replay-fixtures/delivery-deployment-before-handoff.ts",
-        import.meta.url,
-      ),
-      workflowType: "deliveryDeploymentWorkflow",
-      workflowId: `deployment-before-handoff-${crypto.randomUUID()}`,
-      args: [{ deploymentId: "deployment-7" }],
-      activities: {
-        ...modelActivities(calls),
-        planDeliveryModel: () => ({
-          keys: ["step-sync"],
-          resumeAt: 0,
-          platform: [],
-          handoff: true,
-        }),
-        settleDeliveryModel: () => {
-          calls.push("settle");
-          return null;
-        },
-        handOffDelivery: () => {
-          calls.push("handoff");
-        },
-      },
-    });
-    expect(calls).toEqual([
-      "lease",
-      "step-sync",
-      "accept",
-      "finish:succeeded",
-      "settle",
-    ]);
   }, 60_000);
 
   it("the successor claims the handoff before verifying acceptance, then finishes and settles", async () => {
@@ -614,47 +550,5 @@ describe("A self-hosted step interrupted by its own executor's replacement (D8)"
       "replaced",
       "finish:failed",
     ]);
-  }, 60_000);
-
-  it("replays a replaced self-hosted sync recorded before it resumed as it ran", async () => {
-    const environment = getEnvironment();
-    const calls: string[] = [];
-    const workflowId = `deployment-before-resume-${crypto.randomUUID()}`;
-    const connection = {
-      connection: environment.nativeConnection,
-      namespace: "default",
-    };
-    const before = await Worker.create({
-      ...connection,
-      taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-      workflowBundle: await workflowBundleFor(
-        new URL(
-          "replay-fixtures/delivery-deployment-before-executor-resume.ts",
-          import.meta.url,
-        ).pathname,
-      ),
-    });
-    const activities = await Worker.create({
-      ...connection,
-      taskQueue: TASK_QUEUES.DELIVERY,
-      activities: selfHostedActivities(
-        calls,
-        legacyThrownInterruptedSync(calls, 1),
-      ),
-    });
-    await expect(
-      before.runUntil(
-        activities.runUntil(executeDeployment(environment, workflowId)),
-      ),
-    ).rejects.toThrow("Workflow execution failed");
-    expect(calls).toEqual([
-      "lease",
-      "step-apply-safety",
-      "lease",
-      "step-sync",
-      "replaced",
-      "finish:failed",
-    ]);
-    await replayDelivery(environment, workflowId);
   }, 60_000);
 });

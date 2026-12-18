@@ -6,7 +6,6 @@ import { ApplicationFailure } from "@temporalio/common";
 import {
   createDeliveryWorkers,
   quietDispatchActivities,
-  replayFixture,
 } from "#workflows/testing/delivery-workers.ts";
 import { DELIVERY_WAIT_ROLLOVER_ITERATIONS } from "./delivery/admission.ts";
 import { DELIVERY_WORKER_RECOVERY_REFUSED } from "#shared/delivery-executor.ts";
@@ -532,29 +531,6 @@ describe("Delivery worker recovery retries", () => {
     });
     expect(outcome).toBe("failed");
     expect(calls).toEqual(["inspect", "retain-lock"]);
-  }, 60_000);
-
-  it("replays an inspection recorded before the retry schedule", async () => {
-    const environment = getEnvironment();
-    let failures = 2;
-    await replayFixture(environment, {
-      fixture: new URL(
-        "replay-fixtures/delivery-worker-recovery-before-retry.ts",
-        import.meta.url,
-      ),
-      workflowType: "deliveryWorkerRecoveryWorkflow",
-      workflowId: `recover-before-retry-${crypto.randomUUID()}`,
-      args: [{ intentId: "auto-deployment-42" }],
-      activities: {
-        inspectDeliveryWorkerRecovery: () => {
-          if (failures > 0) {
-            failures -= 1;
-            throw new Error("Unable to connect");
-          }
-        },
-        failDeliveryWorkerRecovery: () => Promise.resolve(),
-      },
-    });
   }, 60_000);
 
   it("fails the intent once a transient outage outlasts its attempts", async () => {

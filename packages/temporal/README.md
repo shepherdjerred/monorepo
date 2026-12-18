@@ -118,7 +118,6 @@ dispatch tick starts its one successor, `deliveryHandoffWorkflow` with ID
 orphan. The successor claims the marker before anything else, then verifies
 acceptance and finishes. A refused claim changes nothing; an unverified
 successor finishes recovery-required with the locks and barrier held.
-Histories recorded before `delivery-self-hosted-handoff-v1` accept as before.
 
 The sync that applies a self-hosted change can replace the Delivery worker
 running it. The SDK cancels that Activity with `WORKER_SHUTDOWN`, which kills
@@ -133,9 +132,7 @@ command) and settles the stage, so the deployment hands off instead of ending
 recovery-required. A Failed owned operation, a refused or failed guarded
 command, a lost lease, a requested cancellation, an ordinary deployment, and a
 fourth consecutive replacement of one step still fail as before. The
-classification runs on the outgoing worker, so it applies once the running
-Delivery worker carries it; histories recorded before
-`delivery-executor-replaced-resume-v1` finish failed as they did.
+classification runs on the outgoing worker.
 
 `scripts/rollout/delivery-settlement-recovery.ts` provides independent result
 settlement when an unavailable executor cannot finish its recorded result.

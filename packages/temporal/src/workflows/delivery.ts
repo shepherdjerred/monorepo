@@ -88,27 +88,6 @@ const retiredMutation = proxyActivities<RetiredTrmnlActivities>({
   retry: { maximumAttempts: 1 },
 });
 
-/**
- * Deployments of model recipes run the step executor (T3). Histories recorded
- * before it never reach this branch: their prepare result carries no `model`.
- */
-export const DELIVERY_MODEL_EXECUTOR_PATCH = "delivery-model-executor-v1";
-
-/**
- * Once per dispatch tick: monitors and self-heal drift are observed and
- * removed environments' Applications are deleted (4.19, T4, 4.10). Ticks
- * recorded before them replay without these Activities.
- */
-export const DELIVERY_DISPATCH_MODEL_PATCH = "delivery-dispatch-model-v1";
-
-/**
- * D8: a self-hosted service's outgoing executor hands off after applying
- * instead of accepting; its successor verifies and finishes. Histories
- * recorded before it accept as they always did.
- */
-export const DELIVERY_SELF_HOSTED_HANDOFF_PATCH =
-  "delivery-self-hosted-handoff-v1";
-
 type Ready = Extract<
   Awaited<ReturnType<DeliveryActivities["prepareDelivery"]>>,
   { status: "ready" }
@@ -162,10 +141,10 @@ export async function deliveryDeploymentWorkflow(input: {
 }): Promise<void> {
   let claimed = false;
   try {
-    const rolls = patched(DELIVERY_WAIT_ROLLOVER_PATCH);
+    deprecatePatch(DELIVERY_WAIT_ROLLOVER_PATCH);
     let ready = await metadata.prepareDelivery(input.deploymentId);
     for (let waits = 0; ready.status === "waiting"; waits++) {
-      if (rolls && admissionRolloverDue(waits))
+      if (admissionRolloverDue(waits))
         await continueAsNew<typeof deliveryDeploymentWorkflow>(input);
       await sleep("30 seconds");
       ready = await metadata.prepareDelivery(input.deploymentId);
@@ -173,7 +152,9 @@ export async function deliveryDeploymentWorkflow(input: {
     if (ready.status === "terminal") return;
     const readyState: Ready = ready;
     claimed = true;
-    if (readyState.model && patched(DELIVERY_MODEL_EXECUTOR_PATCH)) {
+    // Deployments of model recipes run the step executor (T3).
+    if (readyState.model) {
+      deprecatePatch("delivery-model-executor-v1");
       const outcome = await runModelRecipe(input.deploymentId);
       // The result is recorded, or the successor owns it now (D8); nothing
       // after this may rewrite it.
@@ -238,7 +219,8 @@ async function runModelRecipe(
   }
   // D8: the applied change may replace this executor; leave the deployment
   // owned with a frozen lease for the successor, which verifies acceptance.
-  if (plan.handoff && patched(DELIVERY_SELF_HOSTED_HANDOFF_PATCH)) {
+  if (plan.handoff) {
+    deprecatePatch("delivery-self-hosted-handoff-v1");
     await metadata.handOffDelivery(deploymentId);
     return "handed-off";
   }
@@ -321,10 +303,11 @@ export async function deliveryDispatchWorkflow() {
     qualified.status === "fulfilled"
       ? await Promise.allSettled([qualification.reconcileQualifiedReferences()])
       : [];
+  // Once per tick: monitors and self-heal drift are observed and removed
+  // environments' Applications are deleted (4.19, T4, 4.10).
+  deprecatePatch("delivery-dispatch-model-v1");
   const tickFailures = [
-    ...(patched(DELIVERY_DISPATCH_MODEL_PATCH)
-      ? await observeAcceptedSelections()
-      : []),
+    ...(await observeAcceptedSelections()),
     ...(await proposeDrainedRetirements()),
     ...(await reapSettledJobs()),
   ];
