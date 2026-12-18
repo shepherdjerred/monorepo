@@ -24,6 +24,15 @@ function contextualRemote(value: string, music: boolean): string {
  */
 import { parseTitleYear } from "@shepherdjerred/streambot/sources/normalize.ts";
 import type { PosterFetcher } from "@shepherdjerred/streambot/metadata/tmdb.ts";
+import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
+import {
+  audioSong,
+  type SongArtwork,
+} from "@shepherdjerred/streambot/music/song-artwork.ts";
+import {
+  isAudioPath,
+  type LibraryEntry,
+} from "@shepherdjerred/streambot/sources/library.ts";
 import {
   renderPlayerCard,
   type PlayerCardPayload,
@@ -127,8 +136,15 @@ export type PlayerCardManagerDeps = {
   readonly tickMs: number;
   /** Re-post once this many messages land beneath the card; `0` disables re-posting. */
   readonly repostAfterMessages: number;
-  /** Optional TMDB poster lookup; local files only, best-effort. */
+  /** Optional TMDB poster lookup; local video files only, best-effort. */
   readonly fetchPoster?: PosterFetcher;
+  /**
+   * The web remote's album-art lookup, for local audio files. A getter because the web server binds
+   * it after sessions exist; undefined (no web server) leaves songs without a thumbnail.
+   */
+  readonly songArtwork?: () => SongArtwork | undefined;
+  /** The scanned library, so a local song is named the way the web remote names it. */
+  readonly library?: () => readonly LibraryEntry[];
   readonly schedule?: IntervalScheduler;
 };
 
@@ -345,22 +361,25 @@ export class PlayerCardManager {
   }
 
   /**
-   * Best-effort TMDB poster for a local file, or null when none applies. Never throws — a missing
-   * poster is cosmetic and must not break the card.
+   * Best-effort artwork for a local file: the album cover for a song, the TMDB poster for a video,
+   * or null when none applies. Never throws — a missing poster is cosmetic and must not break the
+   * card.
    */
   private async lookupPoster(
     sourceId: string,
     trackTitle: string,
     view: PlaybackView,
   ): Promise<string | null> {
-    const fetchPoster = this.deps.fetchPoster;
-    if (fetchPoster === undefined || view.current?.kind !== "file") {
+    const source = view.current?.source;
+    if (view.current?.kind !== "file") {
       return null;
     }
-    const { title, year } = parseTitleYear(trackTitle);
     try {
-      const poster = await fetchPoster(title, year);
-      return this.trackKey === sourceId ? (poster?.posterUrl ?? null) : null;
+      const posterUrl =
+        source?.kind === "file" && isAudioPath(source.path)
+          ? await this.lookupSongCover(source.path)
+          : await this.lookupMoviePoster(trackTitle);
+      return this.trackKey === sourceId ? posterUrl : null;
     } catch (error) {
       log.warn("poster lookup failed", {
         sourceId,
@@ -368,6 +387,29 @@ export class PlayerCardManager {
       });
       return null;
     }
+  }
+
+  private async lookupMoviePoster(trackTitle: string): Promise<string | null> {
+    if (this.deps.fetchPoster === undefined) {
+      return null;
+    }
+    const { title, year } = parseTitleYear(trackTitle);
+    const poster = await this.deps.fetchPoster(title, year);
+    return poster?.posterUrl ?? null;
+  }
+
+  /** TMDB never knows a song, so a local audio file shows its album cover or nothing. */
+  private async lookupSongCover(filePath: string): Promise<string | null> {
+    const songs = this.deps.songArtwork?.();
+    const entry = this.deps.library?.().find((item) => item.path === filePath);
+    const song = entry === undefined ? null : audioSong(entry);
+    if (songs === undefined || song === null) {
+      return null;
+    }
+    const found = await songs.lookup(song);
+    return found.kind === "hit"
+      ? (musicArtworkUrl({ artworkId: found.releaseGroup }) ?? null)
+      : null;
   }
 
   /**

@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { Database } from "bun:sqlite";
+import { describe, expect, test, vi } from "vitest";
 import {
   PlayerCardManager,
   type CardOwner,
@@ -7,6 +8,12 @@ import {
 import type { PlayerCardPayload } from "@shepherdjerred/streambot/discord/player-card/player-card.ts";
 import type { PlaybackView } from "@shepherdjerred/streambot/machine/view.ts";
 import type { PosterInfo } from "@shepherdjerred/streambot/metadata/tmdb.ts";
+import {
+  SongArtwork,
+  SongArtworkCache,
+  songKey,
+} from "@shepherdjerred/streambot/music/song-artwork.ts";
+import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
 import {
   ChannelIdSchema,
   GuildIdSchema,
@@ -179,6 +186,8 @@ function harness(
       year: number | null,
     ) => Promise<PosterInfo | null>;
     statusChannelId?: typeof STATUS | null;
+    songArtwork?: SongArtwork;
+    library?: readonly LibraryEntry[];
   } = {},
 ) {
   const rec = recorder();
@@ -196,6 +205,12 @@ function harness(
     ...(options.fetchPoster === undefined
       ? {}
       : { fetchPoster: options.fetchPoster }),
+    ...(options.songArtwork === undefined
+      ? {}
+      : { songArtwork: () => options.songArtwork }),
+    ...(options.library === undefined
+      ? {}
+      : { library: () => options.library ?? [] }),
     schedule: (fn) => {
       tick = fn;
       return () => {
@@ -760,5 +775,111 @@ describe("card disabled by config", () => {
     ]);
     expect(h.rec.edits).toEqual([]);
     expect(h.rec.stripped).toEqual([]);
+  });
+});
+
+function playingFile(title: string, filePath: string): PlaybackView {
+  const base = streaming(title);
+  if (base.current === null) throw new Error("streaming needs a current item");
+  return {
+    ...base,
+    current: {
+      ...base.current,
+      sourceId: `file:${filePath}`,
+      source: { kind: "file", path: filePath, title },
+    },
+  };
+}
+
+function songArt(releaseGroups: readonly string[]) {
+  const cache = new SongArtworkCache(new Database(":memory:"));
+  const lookup = vi.fn(() => Promise.resolve(releaseGroups));
+  const art = new SongArtwork(cache, {
+    releaseGroups: lookup,
+    fetch: vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 307 })),
+  });
+  return { art, cache, lookup };
+}
+
+describe("song covers", () => {
+  const GROUP = "aa997ea0-2936-40bd-884d-3af8a0e064dc";
+  const SONG_PATH = "/data/music/Maroon 5 - Payphone (Plankton Cover).flac";
+  const SONG_TITLE = "Maroon 5 - Payphone (Plankton Cover)";
+  const LIBRARY: readonly LibraryEntry[] = [
+    {
+      title: SONG_TITLE,
+      path: SONG_PATH,
+      relativePath: "Maroon 5 - Payphone (Plankton Cover).flac",
+      library: "music",
+    },
+  ];
+
+  test("a local song shows its Cover Art Archive cover and never asks TMDB", async () => {
+    const fetchPoster = vi.fn(() =>
+      Promise.resolve({ posterUrl: "https://img/movie.jpg", tmdbTitle: "x" }),
+    );
+    const { art, lookup } = songArt([GROUP]);
+    const h = harness({ fetchPoster, songArtwork: art, library: LIBRARY });
+    h.setView(playingFile(SONG_TITLE, SONG_PATH));
+    h.manager.refresh();
+    await flush();
+
+    expect(fetchPoster).not.toHaveBeenCalled();
+    expect(lookup).toHaveBeenCalledWith(
+      "Maroon 5",
+      "Payphone",
+      expect.anything(),
+    );
+    expect(h.rec.edits.at(-1)?.payload.embed?.thumbnailUrl).toBe(
+      `https://coverartarchive.org/release-group/${GROUP}/front-250`,
+    );
+  });
+
+  test("a cached cover is used without asking MusicBrainz", async () => {
+    const { art, cache, lookup } = songArt([]);
+    cache.write(songKey({ artist: "Maroon 5", title: "Payphone" }), GROUP);
+    const h = harness({ songArtwork: art, library: LIBRARY });
+    h.setView(playingFile(SONG_TITLE, SONG_PATH));
+    h.manager.refresh();
+    await flush();
+
+    expect(lookup).not.toHaveBeenCalled();
+    expect(h.rec.edits.at(-1)?.payload.embed?.thumbnailUrl).toBe(
+      `https://coverartarchive.org/release-group/${GROUP}/front-250`,
+    );
+  });
+
+  test("a song with no cover gets no thumbnail rather than a movie poster", async () => {
+    const fetchPoster = vi.fn(() =>
+      Promise.resolve({ posterUrl: "https://img/movie.jpg", tmdbTitle: "x" }),
+    );
+    const { art } = songArt([]);
+    const h = harness({ fetchPoster, songArtwork: art, library: LIBRARY });
+    h.setView(playingFile(SONG_TITLE, SONG_PATH));
+    h.manager.refresh();
+    await flush();
+
+    expect(fetchPoster).not.toHaveBeenCalled();
+    expect(h.rec.posts[0]?.payload.embed?.thumbnailUrl).toBeNull();
+    expect(h.rec.edits).toEqual([]);
+  });
+
+  test("a local video still uses its TMDB poster", async () => {
+    const fetchPoster = vi.fn(() =>
+      Promise.resolve({ posterUrl: "https://img/heat.jpg", tmdbTitle: "Heat" }),
+    );
+    const { art, lookup } = songArt([GROUP]);
+    const h = harness({ fetchPoster, songArtwork: art, library: LIBRARY });
+    h.setView(playingFile("Heat (1995)", "/media/movies/Heat (1995).mkv"));
+    h.manager.refresh();
+    await flush();
+
+    expect(fetchPoster).toHaveBeenCalledWith("Heat", 1995);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(h.rec.edits.at(-1)?.payload.embed?.thumbnailUrl).toBe(
+      "https://img/heat.jpg",
+    );
   });
 });

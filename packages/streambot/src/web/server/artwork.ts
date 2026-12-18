@@ -11,6 +11,7 @@ import type { Source } from "@shepherdjerred/streambot/sources/source.ts";
 import { isRemoteArtworkUrl } from "@shepherdjerred/streambot/metadata/public-artwork.ts";
 import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
 import {
+  audioSong,
   parseSongTitle,
   type SongArtwork,
   type SongQuery,
@@ -58,17 +59,6 @@ function isYouTubeUrl(value: string): boolean {
   }
 }
 
-/** The song a local audio file holds: "Artist/Album/01 Title.flac", or an "Artist - Title" name. */
-function audioSong(entry: LibraryEntry): SongQuery | null {
-  const parts = entry.relativePath.split("/");
-  const artist = parts[0];
-  if (artist !== undefined && parts.length >= 2 && artist.trim() !== "") {
-    const title = entry.title.replace(/^\d{1,3}[\s._-]+/u, "").trim();
-    return title === "" ? null : { artist: artist.trim(), title };
-  }
-  return parseSongTitle(entry.title);
-}
-
 /** Poster lookup is lazy: browsing and playback never wait for image metadata. */
 export class WebArtwork {
   private key: Buffer = randomBytes(32);
@@ -80,6 +70,11 @@ export class WebArtwork {
     private readonly fetchPoster: PosterFetcher | undefined,
     private readonly plex?: LibraryArtworkProvider,
   ) {}
+
+  /** The song-art lookup bound by {@link connect}; the Discord player card shares it. */
+  get songArtwork(): SongArtwork | undefined {
+    return this.songs;
+  }
 
   /**
    * Binds the deployment's stable signing secret, so artwork URLs survive restarts and stay

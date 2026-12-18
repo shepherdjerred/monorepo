@@ -220,6 +220,15 @@ async function main(): Promise<void> {
     history,
     featureGate: mediaFeatureGate,
   });
+  // Built before sessions so the player card shares the web remote's song-art lookup, which the
+  // web server binds when it starts.
+  const webCatalog = new WebCatalog(() => library, discovery, {
+    ...(config.tmdb === undefined
+      ? {}
+      : { fetchPoster: createPosterFetcher(config.tmdb.apiKey) }),
+    sports,
+    ...(plexArtwork === undefined ? {} : { plexArtwork }),
+  });
   const sessions = new SessionManager({
     prepareSportsInput: sportsResolver.prepare.bind(sportsResolver),
     config,
@@ -235,6 +244,7 @@ async function main(): Promise<void> {
     announce: (channelId, message) => commandBot.announce(channelId, message),
     cards: commandBot.cards,
     library: () => library,
+    songArtwork: () => webCatalog.artwork.songArtwork,
     resolvePlaySource: (source, signal) =>
       resolveSource(config, source, signal, { sportsResolver, lol }),
     voiceModels,
@@ -331,13 +341,7 @@ async function main(): Promise<void> {
             bot: commandBot.web,
             featureGate: mediaFeatureGate,
             webEnabled: webUiEnabled,
-            catalog: new WebCatalog(() => library, discovery, {
-              ...(config.tmdb === undefined
-                ? {}
-                : { fetchPoster: createPosterFetcher(config.tmdb.apiKey) }),
-              sports,
-              ...(plexArtwork === undefined ? {} : { plexArtwork }),
-            }),
+            catalog: webCatalog,
             announce: (channelId, message) =>
               commandBot.announce(channelId, message),
             commands: {
