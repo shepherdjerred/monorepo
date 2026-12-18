@@ -20,11 +20,5 @@ export default recommended({
         "custom-rules/no-re-exports": "off",
       },
     },
-    {
-      files: ["src/type-converter.ts", "src/yaml-comments.ts"],
-      rules: {
-        "max-lines": ["error", { max: 600 }],
-      },
-    },
   ],
 });

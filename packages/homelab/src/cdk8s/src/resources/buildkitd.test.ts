@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { App, Chart } from "cdk8s";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -169,15 +168,16 @@ describe("buildkitd daemon image", () => {
   });
 });
 
+const BUILDKITD_DOCKERFILE = await Bun.file(
+  new URL("../../../../images/buildkitd/Dockerfile", import.meta.url),
+).text();
+
 describe("patched buildkitd image pins", () => {
   // The patched daemon rebuilds the catalog's moby/buildkit release at the
   // release's commit and overlays it on that release's image. All four must
   // name the same release, so a catalog bump fails here until the patch image
   // is upgraded with it.
-  const dockerfile = readFileSync(
-    new URL("../../../../images/buildkitd/Dockerfile", import.meta.url),
-    "utf8",
-  );
+  const dockerfile = BUILDKITD_DOCKERFILE;
   const pin = z
     .object({ tag: z.string(), digest: z.string() })
     .parse(

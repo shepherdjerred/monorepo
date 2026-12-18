@@ -1,5 +1,4 @@
 import { App, Chart, Size } from "cdk8s";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseAllDocuments } from "yaml";
 import { describe, expect, test } from "vitest";
@@ -200,15 +199,13 @@ describe("Velero client-side encryption", () => {
     expect(item?.metadata["namespace"]).toBe("velero");
   });
 
-  test("the provider, config value and variable match the plugin's Go source", () => {
-    const objectStore = readFileSync(
+  test("the provider, config value and variable match the plugin's Go source", async () => {
+    const objectStore = await Bun.file(
       path.join(PLUGIN_SOURCE, "object_store.go"),
-      "utf8",
-    );
-    const ageStream = readFileSync(
+    ).text();
+    const ageStream = await Bun.file(
       path.join(PLUGIN_SOURCE, "age_stream.go"),
-      "utf8",
-    );
+    ).text();
     expect(objectStore).toContain(
       `AgeObjectStoreName = "${AGE_OBJECT_STORE_PROVIDER}"`,
     );

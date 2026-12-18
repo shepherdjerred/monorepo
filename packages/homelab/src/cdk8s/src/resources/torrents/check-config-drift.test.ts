@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -48,10 +48,9 @@ Password_PBKDF2="@ByteArray(abc==:def==)"
 
 let dir: string;
 
-function write(name: string, content: string): string {
+async function write(name: string, content: string): Promise<string> {
   const p = path.join(dir, name);
-  // Synchronous so the file is on disk before the guard process reads it.
-  writeFileSync(p, content);
+  await Bun.write(p, content);
   return p;
 }
 
@@ -70,16 +69,16 @@ async function runGuard(
 }
 
 describe("check-config-drift.sh", () => {
-  beforeAll(() => {
-    dir = mkdtempSync(path.join(tmpdir(), "qbt-drift-"));
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "qbt-drift-"));
   });
-  afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
   });
 
   it("passes when the live conf matches the committed managed keys", async () => {
-    const seed = write("seed.conf", SEED);
-    const live = write("live-sync.conf", LIVE_IN_SYNC);
+    const seed = await write("seed.conf", SEED);
+    const live = await write("live-sync.conf", LIVE_IN_SYNC);
     const { code } = await runGuard(seed, live);
     expect(code).toBe(0);
   });
@@ -87,8 +86,8 @@ describe("check-config-drift.sh", () => {
   it("ignores runtime-only keys the app adds (password hash, cookies)", async () => {
     // LIVE_IN_SYNC contains Password_PBKDF2 + Cookies that the seed lacks; the
     // guard must still pass because those keys are not declared/managed.
-    const seed = write("seed2.conf", SEED);
-    const live = write("live-extra.conf", LIVE_IN_SYNC);
+    const seed = await write("seed2.conf", SEED);
+    const live = await write("live-extra.conf", LIVE_IN_SYNC);
     const { code, stderr } = await runGuard(seed, live);
     expect(code).toBe(0);
     expect(stderr).not.toContain("Password_PBKDF2");
@@ -96,8 +95,8 @@ describe("check-config-drift.sh", () => {
   });
 
   it("fails (exit 3) and names the key when a managed value drifts", async () => {
-    const seed = write("seed3.conf", SEED);
-    const live = write(
+    const seed = await write("seed3.conf", SEED);
+    const live = await write(
       "live-drift.conf",
       LIVE_IN_SYNC.replace(
         String.raw`Session\GlobalMaxRatio=1`,
@@ -112,8 +111,8 @@ describe("check-config-drift.sh", () => {
   });
 
   it("fails (exit 3) when the live conf drops a managed key", async () => {
-    const seed = write("seed4.conf", SEED);
-    const live = write(
+    const seed = await write("seed4.conf", SEED);
+    const live = await write(
       "live-missing.conf",
       LIVE_IN_SYNC.replace("Username=jerred\n", ""),
     );
@@ -135,8 +134,8 @@ WebUI\Username=jerred
     const legacyConfig = seedConfig
       .replace("[Preferences]\n", legacyWebUi)
       .replace(/\n\[WebUI\][\s\S]*$/u, "\n");
-    const seed = write("seed-modern.conf", seedConfig);
-    const live = write("live-legacy.conf", legacyConfig);
+    const seed = await write("seed-modern.conf", seedConfig);
+    const live = await write("live-legacy.conf", legacyConfig);
     const { code } = await runGuard(seed, live);
     expect(code).toBe(0);
   });
@@ -147,8 +146,8 @@ WebUI\Username=jerred
   ])(
     "uses the effective WebUI username at migration version $version",
     async ({ version, code }) => {
-      const seed = write("seed-effective.conf", SEED);
-      const live = write(
+      const seed = await write("seed-effective.conf", SEED);
+      const live = await write(
         "live-effective.conf",
         String.raw`${LIVE_IN_SYNC}
 [Meta]
@@ -164,8 +163,8 @@ WebUI\Username=changed
   );
 
   it("fails when a migrated config has only an obsolete copy of a managed key", async () => {
-    const seed = write("seed-modern-missing.conf", SEED);
-    const live = write(
+    const seed = await write("seed-modern-missing.conf", SEED);
+    const live = await write(
       "live-modern-missing.conf",
       String.raw`${LIVE_IN_SYNC.replace("Username=jerred\n", "")}
 [Meta]
@@ -186,11 +185,11 @@ WebUI\Username=jerred
       // Meta\MigrationVersion is in the committed seed but is bumped by the
       // linuxserver image on a qBittorrent version upgrade. It must NOT fail the
       // guard, otherwise a routine upgrade would crash-loop the pod.
-      const seed = write(
+      const seed = await write(
         "seed-meta.conf",
         `${SEED}\n[Meta]\nMigrationVersion=8\n`,
       );
-      const live = write(
+      const live = await write(
         "live-meta.conf",
         `${LIVE_IN_SYNC}\n[Meta]\nMigrationVersion=9\n`,
       );
@@ -201,7 +200,7 @@ WebUI\Username=jerred
   );
 
   it("passes when the live conf does not exist yet (fresh PVC)", async () => {
-    const seed = write("seed5.conf", SEED);
+    const seed = await write("seed5.conf", SEED);
     const { code } = await runGuard(seed, path.join(dir, "no-such-file.conf"));
     expect(code).toBe(0);
   });
@@ -209,8 +208,8 @@ WebUI\Username=jerred
   it("does not misclassify live keys when the seed is empty", async () => {
     // Guards the FNR==NR empty-first-file pitfall: an empty seed declares zero
     // managed keys, so nothing can drift.
-    const seed = write("seed-empty.conf", "");
-    const live = write("live-empty-seed.conf", LIVE_IN_SYNC);
+    const seed = await write("seed-empty.conf", "");
+    const live = await write("live-empty-seed.conf", LIVE_IN_SYNC);
     const { code } = await runGuard(seed, live);
     expect(code).toBe(0);
   });

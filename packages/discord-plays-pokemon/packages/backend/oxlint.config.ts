@@ -3,12 +3,6 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 export default recommended({
   overrides: [
     {
-      files: ["src/config/index.ts"],
-      rules: {
-        "no-restricted-imports": "off",
-      },
-    },
-    {
       // The goal benchmark worker is streamed as text and executed with its
       // working directory set to an arbitrary target checkout, so it cannot
       // import harness-owned helpers (they would module-not-found on comparison

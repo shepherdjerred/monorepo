@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { opsFacetResponseSchema } from "#shared/ops-schema";
-import { readAnalyticsSitesSync } from "#test-fixtures/analytics-sites-registry";
+import { readAnalyticsSiteCount } from "#test-fixtures/analytics-sites-registry";
 
 import {
   DESKTOP,
@@ -157,7 +157,7 @@ test("/product renders the Analytics sites table with sparklines, funnels, and c
     page.getByRole("article", { name: "The Storm player activation" }),
   ).toBeVisible();
 
-  const siteCount = readAnalyticsSitesSync().length;
+  const siteCount = await readAnalyticsSiteCount();
   const initialRowCount = Math.min(siteCount, 20);
   const sitesSection = page.getByRole("region", {
     name: "Site traffic & Core Web Vitals",

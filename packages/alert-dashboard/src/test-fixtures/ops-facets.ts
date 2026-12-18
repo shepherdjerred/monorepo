@@ -3,7 +3,7 @@ import {
   type OpsFacets,
   type AnalyticsSite,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { readAnalyticsSitesSync } from "./analytics-sites-registry.ts";
+import { readAnalyticsSites } from "./analytics-sites-registry.ts";
 import { CLUSTER_FIXTURE_FACETS } from "./ops-facets-cluster.ts";
 import { PLATFORM_FIXTURE_FACETS } from "./ops-facets-platform.ts";
 import {
@@ -57,43 +57,43 @@ const ANALYTICS_SITE_SAMPLES_BY_KEY = new Map(
   ANALYTICS_SITE_SAMPLES.map((sample) => [sample[0], sample]),
 );
 
-const analyticsSites: AnalyticsSite[] = readAnalyticsSitesSync().map(
-  (site, idx) => {
-    const sample = ANALYTICS_SITE_SAMPLES_BY_KEY.get(site.key);
-    const [
-      ,
-      host,
-      pageviews24h,
-      dau24h,
-      wau7d,
-      p75LcpMs,
-      p75InpMs,
-      exceptions24h,
-      rageclicks24h,
-    ] = sample ?? [site.key, site.hostname, 0, 0, 0, null, null, 0, 0];
-    return {
-      siteKey: site.key,
-      host,
-      pageviews24h,
-      dau24h,
-      wau7d,
-      dailySeries7d: Array.from({ length: 7 }, (_, day) =>
-        pageviews24h === 0
-          ? 0
-          : Math.max(
-              10,
-              Math.round(
-                pageviews24h * (0.78 + Math.sin((day + idx) * 0.9) * 0.24),
-              ),
+const registrySites = await readAnalyticsSites();
+
+const analyticsSites: AnalyticsSite[] = registrySites.map((site, idx) => {
+  const sample = ANALYTICS_SITE_SAMPLES_BY_KEY.get(site.key);
+  const [
+    ,
+    host,
+    pageviews24h,
+    dau24h,
+    wau7d,
+    p75LcpMs,
+    p75InpMs,
+    exceptions24h,
+    rageclicks24h,
+  ] = sample ?? [site.key, site.hostname, 0, 0, 0, null, null, 0, 0];
+  return {
+    siteKey: site.key,
+    host,
+    pageviews24h,
+    dau24h,
+    wau7d,
+    dailySeries7d: Array.from({ length: 7 }, (_, day) =>
+      pageviews24h === 0
+        ? 0
+        : Math.max(
+            10,
+            Math.round(
+              pageviews24h * (0.78 + Math.sin((day + idx) * 0.9) * 0.24),
             ),
-      ),
-      p75LcpMs,
-      p75InpMs,
-      exceptions24h,
-      rageclicks24h,
-    };
-  },
-);
+          ),
+    ),
+    p75LcpMs,
+    p75InpMs,
+    exceptions24h,
+    rageclicks24h,
+  };
+});
 
 function openPr(
   number: number,

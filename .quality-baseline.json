@@ -437,5 +437,712 @@
     "packages/ts-mc-docs/scripts/world_overviews.py": 963,
     "packages/ts-mc-docs/src/components/SeasonalCalendar.astro": 647,
     "packages/ts-mc-docs/src/styles/custom.css": 532
-  }
+  },
+  "config-suppressions": {
+    "packages/agent-identity/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/agents/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/router.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/server.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/shared/contract.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/alert-dashboard/oxlint.config.ts": {
+      "ignore architecture-fixtures/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore playwright-report/**": "legacy: unreviewed",
+      "ignore test-results/**": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ e2e/server.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ e2e/traces.spec.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ src/client/modules.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ src/server/modules.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "options no-restricted-imports sha256:54474389fb2f @ src/**/*.ts": "legacy: unreviewed",
+      "options no-restricted-imports sha256:54474389fb2f @ src/**/*.tsx": "legacy: unreviewed"
+    },
+    "packages/analytics/oxlint.config.ts": {
+      "ignore architecture-fixtures/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/arcade/oxlint.config.ts": {
+      "ignore packages/**": "legacy: unreviewed"
+    },
+    "packages/artifacts/oxlint.config.ts": {
+      "off custom-rules/no-use-effect @ src/client/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/astro-opengraph-images/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore examples/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore vitest.config.mts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
+      "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/better-skill-capped/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed"
+    },
+    "packages/charts/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore target/**": "legacy: unreviewed"
+    },
+    "packages/ci-cache/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore target/**": "legacy: unreviewed",
+      "ignore test-results/**": "legacy: unreviewed"
+    },
+    "packages/code-review/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/console-audit/oxlint.config.ts": {
+      "off typescript/consistent-type-definitions @ src/views.ts": "legacy: unreviewed"
+    },
+    "packages/console-client/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/testing.tsx": "legacy: unreviewed"
+    },
+    "packages/console-server/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/console-ui/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/cooklang-for-obsidian/oxlint.config.ts": {
+      "off regexp/no-misleading-capturing-group @ src/cook-parser.ts": "legacy: unreviewed",
+      "off regexp/no-misleading-unicode-character @ src/cook-parser.ts": "legacy: unreviewed",
+      "off regexp/no-obscure-range @ src/cook-parser.ts": "legacy: unreviewed",
+      "off unicorn/prefer-regexp-test @ src/syntax/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/cooklang-rich-preview/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/cross-compilers-site/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/delivery/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-mario-kart/oxlint.config.ts": {
+      "ignore packages/**": "legacy: unreviewed",
+      "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-mario-kart/packages/backend/oxlint.config.ts": {
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-mario-kart/packages/common/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-pokemon/oxlint.config.ts": {
+      "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-pokemon/packages/backend/oxlint.config.ts": {
+      "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "legacy: unreviewed"
+    },
+    "packages/discord-plays-pokemon/packages/common/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/docs/wiki/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ astro.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ astro.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ playwright.config.ts": "legacy: unreviewed"
+    },
+    "packages/dotfiles/oxlint.config.ts": {
+      "off custom-rules/no-parent-imports @ bin/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ scripts/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ scripts/*.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ scripts/herdr-registry-subagents.test.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ scripts/worktree-agents.test.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ scripts/worktree-naming.test.ts": "legacy: unreviewed",
+      "off no-console @ bin/*.ts": "legacy: unreviewed",
+      "off no-console @ scripts/**/*.ts": "legacy: unreviewed",
+      "off no-console @ scripts/*.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/*herdr_worktree_pool*.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/codex_theme_restart_identity.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_git_cleanup.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_new_worktree.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_takeover.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_install_hermes_light.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update_windows.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/git_cleanup_core.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_new_worktree_*.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_takeover_core.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_worker_cli.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/hermes_light_core.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_core.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_msys2.ts": "legacy: unreviewed"
+    },
+    "packages/errors/oxlint.config.ts": {
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/feature-flags/oxlint.config.ts": {
+      "off max-lines @ src/managed-flag-keys.generated.ts": "legacy: unreviewed"
+    },
+    "packages/feeds/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/flags/oxlint.config.ts": {
+      "off custom-rules/no-use-effect @ src/client/monaco/json-editor.tsx": "legacy: unreviewed",
+      "off import/default @ src/client/monaco/runtime.ts": "legacy: unreviewed"
+    },
+    "packages/glitter-boys/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/golink/oxlint.config.ts": {
+      "ignore architecture-fixtures/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore test-results/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/home-assistant/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ src/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ test/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ test/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/homelab-cdktn/oxlint.config.ts": {
+      "ignore cdktf.out/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/homelab/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/*/oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/cdk8s/generated/**": "legacy: unreviewed",
+      "ignore src/talos/update-image-id.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/homelab/src/cdk8s/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f1c86944e71f @ src/**/*.ts": "legacy: unreviewed"
+    },
+    "packages/homelab/src/helm-types/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/incidents/oxlint.config.ts": {
+      "ignore architecture-fixtures/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/landing-pages/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/leetcode/oxlint.config.ts": {
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/mc-harness/oxlint.config.ts": {
+      "ignore build/**/*": "legacy: unreviewed",
+      "off no-restricted-imports @ src/protocol/instance.ts": "legacy: unreviewed"
+    },
+    "packages/media/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore playwright-report/**": "legacy: unreviewed",
+      "ignore test-results/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ src/migration/regex-process.ts": "legacy: unreviewed"
+    },
+    "packages/monarch/oxlint.config.ts": {
+      "ignore scripts/**": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ src/lib/**/*.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/ops-model/oxlint.config.ts": {
+      "off custom-rules/no-type-guards @ src/images/image-selection-lockfile.ts": "legacy: unreviewed"
+    },
+    "packages/oxlint-config/oxlint.config.ts": {
+      "ignore dist/**/*": "legacy: unreviewed",
+      "off complexity @ src/astro-lint.ts": "legacy: unreviewed",
+      "off complexity @ src/astro-remap.ts": "legacy: unreviewed",
+      "off complexity @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off complexity @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off complexity @ src/plugins/*.ts": "legacy: unreviewed",
+      "off complexity @ src/rules/*.ts": "legacy: unreviewed",
+      "off complexity @ src/zod-types.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/rules/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/rules/plugin.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/astro-lint.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/astro-remap.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/plugins/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/rules/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-type-assertions @ src/zod-types.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ src/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/astro-lint.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/astro-remap.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/plugins/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/rules/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ src/zod-types.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
+      "off max-depth @ src/astro-lint.ts": "legacy: unreviewed",
+      "off max-depth @ src/astro-remap.ts": "legacy: unreviewed",
+      "off max-depth @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off max-depth @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off max-depth @ src/plugins/*.ts": "legacy: unreviewed",
+      "off max-depth @ src/rules/*.ts": "legacy: unreviewed",
+      "off max-depth @ src/zod-types.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/astro-lint.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/astro-remap.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/plugins/*.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/rules/*.ts": "legacy: unreviewed",
+      "off max-lines-per-function @ src/zod-types.ts": "legacy: unreviewed",
+      "off max-params @ src/astro-lint.ts": "legacy: unreviewed",
+      "off max-params @ src/astro-remap.ts": "legacy: unreviewed",
+      "off max-params @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off max-params @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off max-params @ src/plugins/*.ts": "legacy: unreviewed",
+      "off max-params @ src/rules/*.ts": "legacy: unreviewed",
+      "off max-params @ src/zod-types.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ oxlint.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ src/**/*.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/astro-lint.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/astro-remap.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/plugins/*.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/rules/*.ts": "legacy: unreviewed",
+      "off sonarjs/cognitive-complexity @ src/zod-types.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/astro-lint.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/astro-remap.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/plugins/*.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/rules/*.ts": "legacy: unreviewed",
+      "off typescript/no-deprecated @ src/zod-types.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/astro-lint.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/astro-remap.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/plugins/*.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/rules/*.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ src/zod-types.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/astro-lint.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/astro-remap.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/plugins/*.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/rules/*.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-enum-comparison @ src/zod-types.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/astro-lint.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/astro-remap.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/plugins/*.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/rules/*.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ src/zod-types.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/astro-lint.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/astro-remap.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/plugins/*.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/rules/*.ts": "legacy: unreviewed",
+      "off typescript/switch-exhaustiveness-check @ src/zod-types.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/astro-lint.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/astro-remap.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/plugins/*.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/rules/*.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ src/zod-types.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/astro-lint.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/astro-remap.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/astro-shadow.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/oxlint-run.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/plugins/*.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/rules/*.ts": "legacy: unreviewed",
+      "off unicorn/import-style @ src/zod-types.ts": "legacy: unreviewed",
+      "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed",
+      "off unicorn/prefer-export-from @ src/rules/index.ts": "legacy: unreviewed",
+      "off unicorn/prefer-export-from @ src/rules/plugin.ts": "legacy: unreviewed"
+    },
+    "packages/oxlint-config/src/index.ts": {
+      "ignore **/*.astro": "legacy: unreviewed",
+      "ignore **/*.cjs": "legacy: unreviewed",
+      "ignore **/*.js": "legacy: unreviewed",
+      "ignore **/*.md": "legacy: unreviewed",
+      "ignore **/*.mdx": "legacy: unreviewed",
+      "ignore **/*.mjs": "legacy: unreviewed",
+      "ignore **/.astro/**/*": "legacy: unreviewed",
+      "ignore **/.cache/**/*": "legacy: unreviewed",
+      "ignore **/architecture-fixtures/**/*": "legacy: unreviewed",
+      "ignore **/build/**/*": "legacy: unreviewed",
+      "ignore **/dist/**/*": "legacy: unreviewed",
+      "ignore **/generated/**/*": "legacy: unreviewed",
+      "ignore **/node_modules/**/*": "legacy: unreviewed",
+      "off constructor-super @ **/*.cts": "legacy: unreviewed",
+      "off constructor-super @ **/*.mts": "legacy: unreviewed",
+      "off constructor-super @ **/*.ts": "legacy: unreviewed",
+      "off constructor-super @ **/*.tsx": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ **/eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-relative-packages @ **/eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-relative-packages @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-relative-packages @ eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-relative-packages @ oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ **/eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ eslint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ **/*.test.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-zod-validation @ **/*.test.tsx": "legacy: unreviewed",
+      "off getter-return @ **/*.cts": "legacy: unreviewed",
+      "off getter-return @ **/*.mts": "legacy: unreviewed",
+      "off getter-return @ **/*.ts": "legacy: unreviewed",
+      "off getter-return @ **/*.tsx": "legacy: unreviewed",
+      "off no-class-assign @ **/*.cts": "legacy: unreviewed",
+      "off no-class-assign @ **/*.mts": "legacy: unreviewed",
+      "off no-class-assign @ **/*.ts": "legacy: unreviewed",
+      "off no-class-assign @ **/*.tsx": "legacy: unreviewed",
+      "off no-const-assign @ **/*.cts": "legacy: unreviewed",
+      "off no-const-assign @ **/*.mts": "legacy: unreviewed",
+      "off no-const-assign @ **/*.ts": "legacy: unreviewed",
+      "off no-const-assign @ **/*.tsx": "legacy: unreviewed",
+      "off no-dupe-class-members @ **/*.cts": "legacy: unreviewed",
+      "off no-dupe-class-members @ **/*.mts": "legacy: unreviewed",
+      "off no-dupe-class-members @ **/*.ts": "legacy: unreviewed",
+      "off no-dupe-class-members @ **/*.tsx": "legacy: unreviewed",
+      "off no-dupe-keys @ **/*.cts": "legacy: unreviewed",
+      "off no-dupe-keys @ **/*.mts": "legacy: unreviewed",
+      "off no-dupe-keys @ **/*.ts": "legacy: unreviewed",
+      "off no-dupe-keys @ **/*.tsx": "legacy: unreviewed",
+      "off no-func-assign @ **/*.cts": "legacy: unreviewed",
+      "off no-func-assign @ **/*.mts": "legacy: unreviewed",
+      "off no-func-assign @ **/*.ts": "legacy: unreviewed",
+      "off no-func-assign @ **/*.tsx": "legacy: unreviewed",
+      "off no-import-assign @ **/*.cts": "legacy: unreviewed",
+      "off no-import-assign @ **/*.mts": "legacy: unreviewed",
+      "off no-import-assign @ **/*.ts": "legacy: unreviewed",
+      "off no-import-assign @ **/*.tsx": "legacy: unreviewed",
+      "off no-new-native-nonconstructor @ **/*.cts": "legacy: unreviewed",
+      "off no-new-native-nonconstructor @ **/*.mts": "legacy: unreviewed",
+      "off no-new-native-nonconstructor @ **/*.ts": "legacy: unreviewed",
+      "off no-new-native-nonconstructor @ **/*.tsx": "legacy: unreviewed",
+      "off no-obj-calls @ **/*.cts": "legacy: unreviewed",
+      "off no-obj-calls @ **/*.mts": "legacy: unreviewed",
+      "off no-obj-calls @ **/*.ts": "legacy: unreviewed",
+      "off no-obj-calls @ **/*.tsx": "legacy: unreviewed",
+      "off no-redeclare @ **/*.cts": "legacy: unreviewed",
+      "off no-redeclare @ **/*.mts": "legacy: unreviewed",
+      "off no-redeclare @ **/*.ts": "legacy: unreviewed",
+      "off no-redeclare @ **/*.tsx": "legacy: unreviewed",
+      "off no-restricted-imports @ **/eslint.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ eslint.config.ts": "legacy: unreviewed",
+      "off no-restricted-imports @ oxlint.config.ts": "legacy: unreviewed",
+      "off no-setter-return @ **/*.cts": "legacy: unreviewed",
+      "off no-setter-return @ **/*.mts": "legacy: unreviewed",
+      "off no-setter-return @ **/*.ts": "legacy: unreviewed",
+      "off no-setter-return @ **/*.tsx": "legacy: unreviewed",
+      "off no-this-before-super @ **/*.cts": "legacy: unreviewed",
+      "off no-this-before-super @ **/*.mts": "legacy: unreviewed",
+      "off no-this-before-super @ **/*.ts": "legacy: unreviewed",
+      "off no-this-before-super @ **/*.tsx": "legacy: unreviewed",
+      "off no-undef @ **/*.cts": "legacy: unreviewed",
+      "off no-undef @ **/*.mts": "legacy: unreviewed",
+      "off no-undef @ **/*.ts": "legacy: unreviewed",
+      "off no-undef @ **/*.tsx": "legacy: unreviewed",
+      "off no-unreachable @ **/*.cts": "legacy: unreviewed",
+      "off no-unreachable @ **/*.mts": "legacy: unreviewed",
+      "off no-unreachable @ **/*.ts": "legacy: unreviewed",
+      "off no-unreachable @ **/*.tsx": "legacy: unreviewed",
+      "off no-unsafe-negation @ **/*.cts": "legacy: unreviewed",
+      "off no-unsafe-negation @ **/*.mts": "legacy: unreviewed",
+      "off no-unsafe-negation @ **/*.ts": "legacy: unreviewed",
+      "off no-unsafe-negation @ **/*.tsx": "legacy: unreviewed",
+      "off no-with @ **/*.cts": "legacy: unreviewed",
+      "off no-with @ **/*.mts": "legacy: unreviewed",
+      "off no-with @ **/*.ts": "legacy: unreviewed",
+      "off no-with @ **/*.tsx": "legacy: unreviewed",
+      "off react/react-in-jsx-scope @ **/*.jsx": "legacy: unreviewed",
+      "off react/react-in-jsx-scope @ **/*.tsx": "legacy: unreviewed",
+      "off typescript/await-thenable @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/await-thenable @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/await-thenable @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/consistent-type-definitions @ **/*.d.ts": "legacy: unreviewed",
+      "off typescript/no-confusing-void-expression @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-confusing-void-expression @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-confusing-void-expression @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-explicit-any @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-explicit-any @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-explicit-any @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-non-null-assertion @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-non-null-assertion @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-non-null-assertion @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unnecessary-condition @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-argument @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-argument @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-argument @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ **/eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-assignment @ oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ **/eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-call @ oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ **/eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-member-access @ oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ **/eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ **/oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ eslint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-return @ oxlint.config.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-type-assertion @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-type-assertion @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/no-unsafe-type-assertion @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/require-await @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/require-await @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/require-await @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/strict-boolean-expressions @ **/*.test.tsx": "legacy: unreviewed",
+      "off typescript/strict-void-return @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off typescript/strict-void-return @ **/*.test.ts": "legacy: unreviewed",
+      "off typescript/strict-void-return @ **/*.test.tsx": "legacy: unreviewed",
+      "warn custom-rules/no-use-effect": "legacy: unreviewed",
+      "warn regexp/confusing-quantifier": "legacy: unreviewed",
+      "warn regexp/no-empty-alternative": "legacy: unreviewed",
+      "warn regexp/no-lazy-ends": "legacy: unreviewed",
+      "warn regexp/no-potentially-useless-backreference": "legacy: unreviewed",
+      "warn regexp/no-useless-flag": "legacy: unreviewed",
+      "warn regexp/optimal-lookaround-quantifier": "legacy: unreviewed",
+      "warn typescript/strict-boolean-expressions": "legacy: unreviewed"
+    },
+    "packages/pr-fleet-controller/oxlint.config.ts": {
+      "ignore packages/**": "legacy: unreviewed",
+      "off no-restricted-imports @ src/runtime/synchronous-file-sink.ts": "legacy: unreviewed"
+    },
+    "packages/pr-fleet-controller/packages/web/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/scout-for-lol/oxlint.config.ts": {
+      "ignore **/src-tauri/target/**/*": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/backend/src/voice/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/arena/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/competitions/competition.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/core/discord.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/core/routes.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/matches/match-id.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/riot/league-account.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/report/src/browser.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/report/src/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/temporal/src/index.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ **/scripts/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/backend/prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/auth.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/routes.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.tsx": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ packages/report/**/*.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ scripts/**/*.ts": "legacy: unreviewed",
+      "off import/default @ packages/app/src/lib/scoutql/monaco-setup.ts": "legacy: unreviewed",
+      "off no-console @ **/scripts/**/*.ts": "legacy: unreviewed",
+      "off no-console @ packages/backend/prisma.config.ts": "legacy: unreviewed",
+      "off no-console @ packages/design-audit/src/static-token-check.ts": "legacy: unreviewed",
+      "off no-console @ packages/frontend/**/*.ts": "legacy: unreviewed",
+      "off no-console @ packages/frontend/**/*.tsx": "legacy: unreviewed",
+      "off no-console @ packages/report/**/*.ts": "legacy: unreviewed",
+      "off no-console @ scripts/**/*.ts": "legacy: unreviewed",
+      "off no-secrets/no-secrets @ **/*.integration.test.ts": "legacy: unreviewed",
+      "off no-secrets/no-secrets @ **/*.test.ts": "legacy: unreviewed",
+      "off no-secrets/no-secrets @ **/*.test.tsx": "legacy: unreviewed",
+      "off no-secrets/no-secrets @ **/example/**/*.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ packages/design-audit/src/page-checks.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ packages/design-audit/tests/**/*.ts": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f42fc2d5178d @ *": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/data/**/*.ts": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.ts": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.tsx": "legacy: unreviewed",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/temporal/**/*.ts": "legacy: unreviewed",
+      "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
+    },
+    "packages/security/oxlint.config.ts": {
+      "ignore architecture-fixtures/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "options max-lines [{\"max\":850,\"skipBlankLines\":false,\"skipComments\":true}] @ src/shared/contract.ts": "legacy: unreviewed"
+    },
+    "packages/sjer.red/oxlint.config.ts": {
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ astro.config.*": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.*": "legacy: unreviewed"
+    },
+    "packages/starlight-karma-bot/oxlint.config.ts": {
+      "ignore data/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/stocks-sjer-red/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/storm-livemap/oxlint.config.ts": {
+      "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
+    },
+    "packages/streambot/oxlint.config.ts": {
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/tasknotes-server/oxlint.config.ts": {
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/protocol/generated.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/tasknotes-web/oxlint.config.ts": {
+      "removed-by-option custom-rules/no-use-effect @ *": "legacy: unreviewed"
+    },
+    "packages/tasks-for-obsidian/oxlint.config.ts": {
+      "ignore **/.build/**/*": "legacy: unreviewed",
+      "ignore **/coverage/**/*": "legacy: unreviewed",
+      "ignore ios/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    },
+    "packages/test-engine/oxlint.config.ts": {
+      "ignore coverage/**": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+    },
+    "packages/test-postgres/oxlint.config.ts": {
+      "off no-restricted-imports @ src/read-sync.ts": "legacy: unreviewed"
+    },
+    "packages/the-storm/oxlint.config.ts": {
+      "ignore **/.venv/**": "legacy: unreviewed",
+      "off typescript/consistent-type-definitions @ tests/e2e/global-setup.ts": "legacy: unreviewed"
+    },
+    "packages/toolkit/oxlint.config.ts": {
+      "off no-console @ *": "legacy: unreviewed",
+      "off no-restricted-imports @ src/lib/spawn-forwarding.ts": "legacy: unreviewed"
+    },
+    "packages/tracker/oxlint.config.ts": {
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore generated/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore playwright-report/**": "legacy: unreviewed",
+      "ignore test-results/**": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+    },
+    "packages/ts-mc-docs/oxlint.config.ts": {
+      "ignore .astro/**": "legacy: unreviewed",
+      "ignore astro.config.ts": "legacy: unreviewed",
+      "ignore dist/**": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore src/env.d.ts": "legacy: unreviewed"
+    },
+    "packages/voice-assistant/oxlint.config.ts": {
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "packages/webring/oxlint.config.ts": {
+      "ignore **/example/**": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+    },
+    "scripts/oxlint.config.ts": {
+      "ignore observability/local-stack/**": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
+      "off custom-rules/no-relative-packages @ *": "legacy: unreviewed",
+      "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "legacy: unreviewed",
+      "off no-console @ *": "legacy: unreviewed"
+    }
+  },
+  "config-suppressions-unreviewed": 568
 }

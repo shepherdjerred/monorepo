@@ -14,7 +14,6 @@ export default recommended({
               "Bun globals are not available in Astro/Playwright config files. Use Node.js APIs instead.",
           },
         ],
-        "no-restricted-imports": "off",
         "custom-rules/prefer-bun-apis": "off",
       },
     },
