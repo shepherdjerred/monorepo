@@ -4053,7 +4053,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/13"
+      "configurationRevisionId": "tofu-openai/prod/14"
     },
     {
       "id": "tofu-seaweedfs/prod",

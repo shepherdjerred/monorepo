@@ -15,7 +15,7 @@ export const openAiLegacySpendLimitImport = {
 export function addOpenAiKeySpendLimits(
   scope: Construct,
   projectSpendLimit: ProjectSpendLimit,
-): void {
+): ProjectApiKeySpendLimit {
   const limits = new TerraformVariable(
     scope,
     "openai_project_api_key_spend_limits",
@@ -49,4 +49,5 @@ export function addOpenAiKeySpendLimits(
     },
   );
   keySpendLimit.overrideLogicalId("managed");
+  return keySpendLimit;
 }

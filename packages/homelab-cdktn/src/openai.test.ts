@@ -104,7 +104,7 @@ describe("openai", () => {
     });
   });
 
-  test("protects imported users and groups, and orders spend limits after alerts", () => {
+  test("protects imported users and groups, and orders spend alerts after hard limits", () => {
     const { resource } = openai();
     expect(resource["openai_organization_user"]?.["managed"]).toMatchObject({
       lifecycle: { prevent_destroy: true },
@@ -112,9 +112,16 @@ describe("openai", () => {
     expect(resource["openai_group"]?.["managed"]).toMatchObject({
       lifecycle: { prevent_destroy: true },
     });
+    // A raised alert above the live hard limit is a 400, so limits go first.
     expect(
       resource["openai_project_spend_limit"]?.["managed"]?.["depends_on"],
-    ).toEqual(["openai_project_spend_alert.managed"]);
+    ).toBeUndefined();
+    expect(
+      resource["openai_project_spend_alert"]?.["managed"]?.["depends_on"],
+    ).toEqual([
+      "openai_project_spend_limit.managed",
+      "openai_project_api_key_spend_limit.managed",
+    ]);
   });
 
   test("key caps follow the matching project cap", () => {

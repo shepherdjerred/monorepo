@@ -825,16 +825,7 @@
       "model_ids": ["gpt-5.4-mini", "gpt-4o-mini-transcribe"]
     }
   },
-  "openai_project_hosted_tool_permissions": {
-    "herdr-naming": {
-      "project_key": "herdr-naming",
-      "file_search_enabled": false,
-      "web_search_enabled": false,
-      "image_generation_enabled": false,
-      "mcp_enabled": false,
-      "code_interpreter_enabled": false
-    }
-  },
+  "openai_project_hosted_tool_permissions": {},
   "openai_project_spend_limits": {
     "temporal-workload-renovate-enrichment-monthly": {
       "project_key": "temporal-workload-renovate-enrichment",
