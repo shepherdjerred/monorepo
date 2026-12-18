@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Linux container toolchain that cross-compiles C, C++, Rust, .NET, and WinUI/MSIX projects for Windows",
   "scripts": {
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && cd samples/rust && mise exec rust -- cargo fmt --all -- --check",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
