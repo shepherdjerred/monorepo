@@ -51,17 +51,27 @@ export class ConsoleUnanswered extends Error {
   }
 }
 
+/** ANSI SGR sequences rcon-cli copies from the server's console formatting. */
+const SGR = new RegExp(`${String.fromCodePoint(0x1b)}\\[[0-9;]*m`, "gu");
+
 /**
- * Paper's `list` reply. The console counts every connected player, hidden
- * staff included, unlike the public Query feed, which omits them.
+ * Vanilla `minecraft:list`'s reply, with console colour codes removed. It
+ * counts every connection the server holds, vanished staff included. The
+ * Storm's own `/list` is not used: it hides vanished staff and adds the
+ * waking-hours virtual host, who has no connection to wait for.
  */
 export function parsePlayerList(output: string): PlayerCount {
+  const text = output.replaceAll(SGR, "").trim();
+  if (text === "")
+    throw new ConsoleUnanswered("The Storm console answered list with nothing");
   const match =
     /^There are (?<online>\d+) of a max of (?<maximum>\d+) players online:/u.exec(
-      output.trim(),
+      text,
     );
   if (match?.groups === undefined)
-    throw new Error("The Storm console answered list with an unknown reply");
+    throw new Error(
+      `The Storm console answered list with an unknown reply: ${JSON.stringify(text.slice(0, 200))}`,
+    );
   const online = Number(match.groups["online"]);
   const maximum = Number(match.groups["maximum"]);
   if (online > maximum)
@@ -79,7 +89,7 @@ async function readPlayers(command: Command): Promise<PlayerCount> {
     CONTAINER,
     "--",
     "rcon-cli",
-    "list",
+    "minecraft:list",
   ]);
   if (result.exitCode !== 0)
     throw new ConsoleUnanswered(
