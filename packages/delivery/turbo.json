@@ -7,14 +7,15 @@
     // read src/**, prisma/**, index.html, vite.config.ts and the manifests;
     // they never read the model document or the Playwright suite (the root
     // inputs already leave out agent guidance, the CI manifest and the lint
-    // config). Nothing outside the package imports docs/ or e2e/ (package
-    // exports point at src/ only).
+    // config). Nothing outside the package imports docs/, e2e/ or scripts/
+    // (package exports point at src/ only); scripts/ holds the lint-time
+    // requirement-trace check.
     "build": {
       "dependsOn": ["generate", "^build"],
-      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**"]
+      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**", "!scripts/**"]
     },
     "generate": {
-      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**"]
+      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**", "!scripts/**"]
     },
     // The server's upstream-artifact acquisition imports the version catalog,
     // so the tasks that see the server hash it (the version-catalog build hash
