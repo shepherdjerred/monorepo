@@ -1,5 +1,7 @@
 plugins { `kotlin-dsl` }
 
+kotlin { compilerOptions { allWarningsAsErrors = true } }
+
 dependencies {
   implementation(plugin(libs.plugins.errorprone))
   implementation(plugin(libs.plugins.spotless))
@@ -15,5 +17,6 @@ dependencies {
   implementation(libs.jackson.databind)
 }
 
-fun plugin(provider: Provider<PluginDependency>): Provider<String> =
-    provider.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}" }
+fun plugin(provider: Provider<PluginDependency>): Provider<String> = provider.map {
+  "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}"
+}

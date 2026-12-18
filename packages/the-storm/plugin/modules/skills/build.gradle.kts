@@ -1,6 +1,7 @@
 plugins { id("storm.jooq-conventions") }
 
-// Cross-module hooks (all accessed only through each module's app package and optional service lookup).
+// Cross-module hooks (all accessed only through each module's app package and optional service
+// lookup).
 dependencies {
   implementation(project(":arena"))
   implementation(project(":discord"))

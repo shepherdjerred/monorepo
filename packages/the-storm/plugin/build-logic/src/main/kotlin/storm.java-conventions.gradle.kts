@@ -60,7 +60,8 @@ tasks.withType<JavaCompile>().configureEach {
   // JOML 1.10.9, pulled in by the Paper API, is a Java 1.2 class file that
   // still carries type annotations. javac's classfile lint cannot be fixed here.
   options.compilerArgs.addAll(
-      listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-classfile", "-Werror", "-parameters"))
+      listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-classfile", "-Werror", "-parameters"),
+  )
   options.errorprone {
     enabled.set(!sidecarJarOnly)
     disableWarningsInGeneratedCode = true
@@ -101,7 +102,8 @@ val noSkippedTests =
       reports.from(
           layout.buildDirectory.dir("test-results/test").map { dir ->
             dir.asFileTree.matching { include("TEST-*.xml") }
-          })
+          },
+      )
     }
 
 tasks.test {

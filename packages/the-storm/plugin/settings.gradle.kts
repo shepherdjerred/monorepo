@@ -2,9 +2,10 @@ pluginManagement { includeBuild("build-logic") }
 
 // Citizens publishes mutable Maven snapshots. Use the same immutable, checksum-verified
 // Jenkins artifact as the server; Maven timestamp normalization breaks Gradle locking.
-val citizensPin = Regex("(?m)^citizens = \"([^\"]+-b(\\d+))\"$")
-    .find(file("gradle/libs.versions.toml").readText())
-    ?: error("Citizens must be pinned to a Jenkins build in libs.versions.toml")
+val citizensPin =
+    Regex("(?m)^citizens = \"([^\"]+-b(\\d+))\"$")
+        .find(file("gradle/libs.versions.toml").readText())
+        ?: error("Citizens must be pinned to a Jenkins build in libs.versions.toml")
 
 dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
@@ -26,7 +27,9 @@ dependencyResolutionManagement {
         includeGroupByRegex("org\\.enginehub.*")
       }
     }
-    ivy("https://ci.citizensnpcs.co/job/Citizens2/${citizensPin.groupValues[2]}/artifact/dist/target") {
+    ivy(
+        "https://ci.citizensnpcs.co/job/Citizens2/${citizensPin.groupValues[2]}/artifact/dist/target",
+    ) {
       patternLayout { artifact("Citizens-[revision].jar") }
       metadataSources { artifact() }
       content { includeModule("net.citizensnpcs", "citizens-main") }
@@ -129,4 +132,5 @@ modules.forEach { name ->
 // Offline tooling under tools/: not a gameplay module, so dist never shades it
 // and the architecture project (which analyses dist and modules/*) never sees it.
 include("rwfmap")
+
 project(":rwfmap").projectDir = file("tools/rwfmap")

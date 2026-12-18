@@ -28,7 +28,8 @@ tasks.test {
       .files(
           fileTree(layout.projectDirectory.dir("../../../server/owned/plugins/TheStorm")) {
             exclude("rwf/**/nav.sndnav")
-          })
+          },
+      )
       .withPathSensitivity(PathSensitivity.RELATIVE)
       .withPropertyName("ownedContent")
 }

@@ -3,11 +3,12 @@
 plugins { id("storm.module-conventions") }
 
 val moduleName = project.name
-val migrationModule = when (moduleName) {
-  "snd" -> "rwf"
-  "sndbots" -> "rwfbots"
-  else -> moduleName
-}
+val migrationModule =
+    when (moduleName) {
+      "snd" -> "rwf"
+      "sndbots" -> "rwfbots"
+      else -> moduleName
+    }
 
 val generateJooq =
     tasks.register<GenerateJooq>("generateJooq") {

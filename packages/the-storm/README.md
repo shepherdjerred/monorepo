@@ -2091,6 +2091,8 @@ until the ledger or database can be reconciled.
 - Error Prone with Picnic's checks; `-Xlint:all -Werror`. Warnings fail the build.
 - google-java-format via Spotless; PMD enforces the repository's complexity
   limits (cognitive 15, cyclomatic 20, depth 4, at most 4 parameters).
+- ktfmt via Spotless formats every `*.gradle.kts` and the build-logic Kotlin;
+  Kotlin build-script and Gradle warnings fail the build.
 - Expected failures return `Result`; exceptions mean a broken invariant.
 - Config and content parse strictly into records with `StrictYaml`: unknown
   keys, missing properties and nulls are errors, and records validate
