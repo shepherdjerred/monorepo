@@ -8,6 +8,7 @@ import {
   findComplianceErrors,
   invokesAmbiguousTypeScriptCompiler,
 } from "./compliance-check.ts";
+import { collectLintTargetErrors } from "./compliance-required-scripts.ts";
 import { isNoopScript } from "../misc/migration-core.ts";
 import type { TestManifest } from "../ci/test-manifest-schema.ts";
 
@@ -358,6 +359,10 @@ test("checks representative nested workspaces declared by the root", async () =>
       if (directory === "packages/discord-plays-pokemon/packages/backend") {
         delete scripts["build"];
       }
+      // Likewise for the lint path-list allowlist, which fails once stale.
+      if (directory === "packages/scout-for-lol/packages/backend") {
+        scripts["lint"] = "oxlint-run src";
+      }
       await writeWorkspacePackage(root, directory, {
         scripts,
         devDependencies: {
@@ -595,6 +600,150 @@ describe("turbo.json //#knip #generate sync", () => {
         }),
       );
       expect(await findComplianceErrors(root)).toEqual([]);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+});
+
+async function withNestedConfig(
+  lint: string,
+  nestedConfig: boolean,
+): Promise<string[]> {
+  const root = await mkdtemp(path.join(tmpdir(), "compliance-lint-"));
+  try {
+    await mkdir(`${root}/packages/app/packages/child`, { recursive: true });
+    if (nestedConfig) {
+      await Bun.write(
+        `${root}/packages/app/packages/child/oxlint.config.ts`,
+        "export default {};",
+      );
+    }
+    return await collectLintTargetErrors({
+      root,
+      directory: "packages/app",
+      scripts: { lint },
+      workspaces: ["packages/app", "packages/app/packages/child"],
+      allowlist: new Set(),
+    });
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+}
+
+describe("oxlint-run lint targets", () => {
+  const nothingAllowed: ReadonlySet<string> = new Set();
+  const lintErrors = async (
+    lint: string,
+    options: {
+      allowlist?: ReadonlySet<string>;
+      scripts?: Record<string, string>;
+    } = {},
+  ) =>
+    await collectLintTargetErrors({
+      root: "/nonexistent",
+      directory: "packages/app",
+      scripts: options.scripts ?? { lint },
+      workspaces: [],
+      allowlist: options.allowlist ?? nothingAllowed,
+    });
+
+  test.each([
+    "oxlint-run .",
+    "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
+    "oxlint-run . --max-warnings 0 --no-astro-check",
+    "astro check && oxlint-run --config=../oxlint.config.ts . --max-warnings=0",
+    "node ./dist/oxlint-run.js . --max-warnings=0",
+    "eslint src",
+  ])("accepts %s", async (lint) => {
+    expect(await lintErrors(lint)).toEqual([]);
+  });
+
+  test.each([
+    ["oxlint-run src", "[src]"],
+    ["oxlint-run . extra.ts", "[., extra.ts]"],
+    ["oxlint-run scripts src --max-warnings=0", "[scripts, src]"],
+    ["oxlint-run --max-warnings=0", "[]"],
+    ["bun run build && oxlint-run -c ../../oxlint.config.ts src", "[src]"],
+    ["oxlint-run . && oxlint-run test", "[test]"],
+  ])("rejects the path list in %s", async (lint, targets) => {
+    expect(await lintErrors(lint)).toEqual([
+      `packages/app lint script passes ${targets} to oxlint-run: lint exactly "." so new files are linted by default`,
+    ]);
+  });
+
+  test("covers prelint and lint:* scripts and ignores other scripts", async () => {
+    expect(
+      await lintErrors("", {
+        scripts: {
+          lint: "oxlint-run .",
+          prelint: "oxlint-run scripts",
+          "lint:bootstrap": "oxlint-run scripts/ci/*.ts",
+          "lint:ts": "oxlint-run .",
+          format: "oxlint-run src",
+        },
+      }),
+    ).toEqual([
+      expect.stringContaining("packages/app prelint script passes [scripts]"),
+      expect.stringContaining(
+        "packages/app lint:bootstrap script passes [scripts/ci/*.ts]",
+      ),
+    ]);
+  });
+
+  test("an allowlisted workspace may keep a path list", async () => {
+    expect(
+      await lintErrors("oxlint-run src", {
+        allowlist: new Set(["packages/app"]),
+      }),
+    ).toEqual([]);
+  });
+
+  test("an allowlisted workspace that already lints . is stale", async () => {
+    expect(
+      await lintErrors("oxlint-run . --max-warnings=0", {
+        allowlist: new Set(["packages/app"]),
+      }),
+    ).toEqual([
+      'stale lint path-list allowlist entry packages/app: its oxlint-run targets are already "."; remove it from lintPathListAllowlist',
+    ]);
+  });
+
+  describe("parent workspaces with nested oxlint configs", () => {
+    test("requires --disable-nested-config", async () => {
+      expect(await withNestedConfig("oxlint-run .", true)).toEqual([
+        'packages/app lint script lints "." in a workspace with nested oxlint configs: add --disable-nested-config',
+      ]);
+    });
+
+    test("accepts --disable-nested-config or an --ignore-pattern", async () => {
+      expect(
+        await withNestedConfig("oxlint-run . --disable-nested-config", true),
+      ).toEqual([]);
+      expect(
+        await withNestedConfig(
+          "oxlint-run . --ignore-pattern=packages/**",
+          true,
+        ),
+      ).toEqual([]);
+    });
+
+    test("ignores nested workspaces that own no oxlint config", async () => {
+      expect(await withNestedConfig("oxlint-run .", false)).toEqual([]);
+    });
+  });
+
+  test("findComplianceErrors fails a workspace whose lint passes a path list", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "compliance-lint-path-"));
+    try {
+      await writeRootManifest(root, ["packages/svc"]);
+      await writeWorkspacePackage(root, "packages/svc", {
+        scripts: { ...compliantScripts, lint: "oxlint-run src" },
+        devDependencies: { "@typescript/native": "npm:typescript@7.0.2" },
+      });
+      expect(await findComplianceErrors(root)).toEqual([
+        expect.stringContaining("packages/svc lint script passes [src]"),
+      ]);
     } finally {
       await rm(root, { force: true, recursive: true });
     }

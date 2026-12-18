@@ -27,4 +27,4 @@ export function registrySubagents(
 
 export function continueHcBranch<T extends { lines?: readonly string[] }>(
   subs: readonly T[],
-): Array<T & { lines: string[] }>;
+): (T & { lines: string[] })[];

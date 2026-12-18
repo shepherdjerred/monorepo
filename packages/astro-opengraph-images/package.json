@@ -22,7 +22,7 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "lint": "oxlint-run src",
+    "lint": "oxlint-run . --no-astro-check",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "build:runtime": "bun build src/index.ts src/types.ts src/util.ts src/extract.ts --outdir dist --target node --packages external",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
