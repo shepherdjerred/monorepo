@@ -154,6 +154,14 @@ export const SCHEDULER_SET_INTERVAL_ALLOWLIST: readonly AllowlistEntry[] = [
     removalCondition: "Retire only if SSE keepalive moves into console-server",
   },
   {
+    id: "packages/delivery/src/infrastructure/change-feed/listener.ts",
+    reason:
+      "Process-local LISTEN connection liveness heartbeat (SELECT 1 every 30s) that replaces a half-open socket; no recurring business work",
+    owner: "delivery",
+    removalCondition:
+      "Retire if the pg driver detects dead LISTEN sockets itself or the change feed stops holding a dedicated connection",
+  },
+  {
     id: "packages/delivery/src/server/index.ts",
     reason:
       "Process-local Delivery worker claim heartbeat / stale-lease watchdog",
