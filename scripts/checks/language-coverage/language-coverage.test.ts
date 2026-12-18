@@ -7,7 +7,7 @@ import {
   ExemptionsFileSchema,
   shrink,
 } from "./allowlist.ts";
-import { fileTypeOf, needsShebang } from "./file-types.ts";
+import { fileTypeOf, needsShebang } from "../../tools/quality-ratchet-files.ts";
 import { groupOf } from "./index.ts";
 import {
   configIgnores,

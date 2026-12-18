@@ -606,10 +606,7 @@
     "rust|format": {
       "closes": "A4, B4: cargo fmt for every crate",
       "files": {
-        "packages/errors-rust": 1,
-        "packages/facet-protocol": 1,
-        "packages/macos-cross-compiler": 1,
-        "packages/windows-cross-compiler": 2
+        "packages/errors-rust": 1
       }
     },
     "rust|lint": {

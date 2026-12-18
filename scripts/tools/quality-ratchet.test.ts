@@ -259,6 +259,28 @@ describe("the file universe", () => {
     expect(languageOf("packages/a/LICENSE", "MIT\n")).toBeUndefined();
   });
 
+  test.each([
+    ["packages/a/page.astro", "typescript"],
+    ["packages/a/tool.mjs", "typescript"],
+    ["packages/a/Build.kts", "java"],
+    ["packages/a/docs.mdx", "markdown"],
+    ["packages/a/main.tf", "hcl"],
+    ["packages/a/.terraform.lock.hcl", "hcl"],
+    ["packages/a/tray.pyw", "python"],
+    ["packages/a/dot_zshenv", "shell"],
+    ["packages/a/config.fish", undefined],
+    ["packages/a/App.csproj", undefined],
+    ["packages/a/Dockerfile.dockerignore", undefined],
+  ])("reads %s through its file type as %s", (path, expected) => {
+    expect(languageOf(path, "")).toBe(expected);
+  });
+
+  test("leaves a fish shebang unread", () => {
+    expect(
+      languageOf("packages/a/run", "#!/usr/bin/env fish\n"),
+    ).toBeUndefined();
+  });
+
   test("counts across files and skips binary content", async () => {
     const files = new Map([
       ["packages/a/x.sh", "a |" + "| true\nb |" + "| true\n"],

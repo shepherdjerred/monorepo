@@ -4,11 +4,12 @@
  * a linter that CI runs on it, or a recorded reason why not.
  *
  * The universe is `git ls-files`, never a directory exclusion. Each file gets
- * a type from its name or shebang (`file-types.ts`), and each aspect (format,
- * lint) gets the tools that reach it (`owners.ts`). A file aspect with no tool
- * must match an exemption or a counted gap in `exemptions.json`
- * (`allowlist.ts`). The check runs in report mode: today's holes are listed as
- * gaps, which only shrink.
+ * a type from its name or shebang (`fileTypeOf` in
+ * `scripts/tools/quality-ratchet-files.ts`, which the quality ratchet shares),
+ * and each aspect (format, lint) gets the tools that reach it (`owners.ts`).
+ * A file aspect with no tool must match an exemption or a counted gap in
+ * `exemptions.json` (`allowlist.ts`). The check runs in report mode: today's
+ * holes are listed as gaps, which only shrink.
  *
  *   bun run check-language-coverage           # report and check
  *   bun run check-language-coverage --shrink  # lower gap counts after a fix
@@ -27,7 +28,7 @@ import {
   ExemptionsFileSchema,
   shrink,
 } from "./allowlist.ts";
-import { fileTypeOf, needsShebang } from "./file-types.ts";
+import { fileTypeOf, needsShebang } from "../../tools/quality-ratchet-files.ts";
 import {
   configIgnores,
   oxlintReach,

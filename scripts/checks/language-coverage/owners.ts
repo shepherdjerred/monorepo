@@ -10,7 +10,10 @@
 
 import { isHadolintCandidate } from "../../tools/hadolint.ts";
 import { isShellcheckCandidate } from "../../misc/migration-core.ts";
-import { extensionOf, type FileType } from "./file-types.ts";
+import {
+  extensionOf,
+  type FileType,
+} from "../../tools/quality-ratchet-files.ts";
 import { targetCovers } from "./patterns.ts";
 
 export type Aspect = "format" | "lint";

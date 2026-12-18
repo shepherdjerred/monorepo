@@ -67,77 +67,229 @@ export function isInScope(path: string): boolean {
   return !path.includes("/") || SEARCH_ROOTS.some((r) => path.startsWith(r));
 }
 
-const EXTENSIONS: ReadonlyMap<string, Language> = new Map([
-  ["astro", "typescript"],
+/**
+ * What kind of file a path is. This is the repository's one definition of a
+ * file's type: the quality ratchet reads it through `Language`, and the
+ * language-coverage check (`scripts/checks/language-coverage/`) maps each type
+ * to the formatter and linter that reach it.
+ */
+export const FILE_TYPES = [
+  "astro",
+  "c-family",
+  "chezmoi-template",
+  "csharp",
+  "css",
+  "dockerfile",
+  "fish",
+  "go",
+  "html",
+  "java",
+  "javascript",
+  "json",
+  "kotlin",
+  "lua",
+  "markdown",
+  "mdx",
+  "msbuild",
+  "php",
+  "powershell",
+  "prisma",
+  "python",
+  "rust",
+  "shell",
+  "sql",
+  "svelte",
+  "swift",
+  "terraform",
+  "toml",
+  "typescript",
+  "vue",
+  "xaml",
+  "xml",
+  "yaml",
+] as const;
+
+export type FileType = (typeof FILE_TYPES)[number];
+
+const EXTENSIONS: ReadonlyMap<string, FileType> = new Map([
+  ["astro", "astro"],
   ["bash", "shell"],
   ["bats", "shell"],
-  ["cjs", "typescript"],
+  ["c", "c-family"],
+  ["cjs", "javascript"],
+  ["cpp", "c-family"],
   ["cs", "csharp"],
+  ["csproj", "msbuild"],
   ["css", "css"],
   ["cts", "typescript"],
+  ["entitlements", "xml"],
+  ["fish", "fish"],
   ["go", "go"],
-  ["hcl", "hcl"],
+  ["h", "c-family"],
+  ["hcl", "terraform"],
   ["html", "html"],
   ["java", "java"],
-  ["js", "typescript"],
+  ["js", "javascript"],
   ["json", "json"],
   ["jsonc", "json"],
-  ["jsx", "typescript"],
-  ["kt", "java"],
-  ["kts", "java"],
+  ["jsx", "javascript"],
+  ["kt", "kotlin"],
+  ["kts", "kotlin"],
   ["less", "css"],
   ["lua", "lua"],
+  ["m", "c-family"],
   ["md", "markdown"],
-  ["mdx", "markdown"],
-  ["mjs", "typescript"],
+  ["mdx", "mdx"],
+  ["mjs", "javascript"],
+  ["mobileconfig", "xml"],
   ["mts", "typescript"],
   ["php", "php"],
+  ["plist", "xml"],
+  ["prisma", "prisma"],
+  ["props", "msbuild"],
   ["ps1", "powershell"],
   ["psm1", "powershell"],
   ["py", "python"],
   ["pyi", "python"],
+  ["pyw", "python"],
   ["rs", "rust"],
   ["scss", "css"],
   ["sh", "shell"],
+  ["slnx", "msbuild"],
   ["sql", "sql"],
-  ["svelte", "typescript"],
+  ["svelte", "svelte"],
   ["swift", "swift"],
-  ["tf", "hcl"],
+  ["targets", "msbuild"],
+  ["tf", "terraform"],
+  ["tmpl", "chezmoi-template"],
   ["toml", "toml"],
   ["ts", "typescript"],
   ["tsx", "typescript"],
-  ["vue", "typescript"],
+  ["vue", "vue"],
   ["xaml", "xaml"],
+  ["xcprivacy", "xml"],
+  ["xml", "xml"],
+  ["xsl", "xml"],
   ["yaml", "yaml"],
   ["yml", "yaml"],
   ["zsh", "shell"],
 ]);
 
 /**
- * The language of a path by its name, `"unknown"` for an extensionless file
- * whose shebang decides, or `undefined` for a file no rule reads. A chezmoi
- * `.tmpl` suffix is ignored, so `dot_bashrc.tmpl` reads as its target would.
+ * The comment and suppression syntax the ratchet reads a file type as, or
+ * `undefined` for a type no ratchet rule reads.
  */
-export function languageOfPath(path: string): Language | "unknown" | undefined {
-  const name = (path.split("/").at(-1) ?? path).replace(/\.tmpl$/u, "");
-  if (
-    name === "Dockerfile" ||
-    name.startsWith("Dockerfile.") ||
-    /\.dockerfile$/iu.test(name)
-  ) {
-    return "dockerfile";
-  }
-  const dot = name.lastIndexOf(".");
-  if (dot <= 0) return "unknown";
-  return EXTENSIONS.get(name.slice(dot + 1).toLowerCase());
+const LANGUAGE_OF_TYPE: Readonly<Record<FileType, Language | undefined>> = {
+  astro: "typescript",
+  "c-family": undefined,
+  "chezmoi-template": undefined,
+  csharp: "csharp",
+  css: "css",
+  dockerfile: "dockerfile",
+  fish: undefined,
+  go: "go",
+  html: "html",
+  java: "java",
+  javascript: "typescript",
+  json: "json",
+  kotlin: "java",
+  lua: "lua",
+  markdown: "markdown",
+  mdx: "markdown",
+  msbuild: undefined,
+  php: "php",
+  powershell: "powershell",
+  prisma: undefined,
+  python: "python",
+  rust: "rust",
+  shell: "shell",
+  sql: "sql",
+  svelte: "typescript",
+  swift: "swift",
+  terraform: "hcl",
+  toml: "toml",
+  typescript: "typescript",
+  vue: "typescript",
+  xaml: undefined,
+  xml: undefined,
+  yaml: "yaml",
+};
+
+function basename(path: string): string {
+  return path.split("/").at(-1) ?? path;
 }
 
-export function languageOfShebang(firstLine: string): Language | undefined {
+/** The lower-cased extension, or `undefined` for `Makefile` and `.gitignore`. */
+export function extensionOf(path: string): string | undefined {
+  const name = basename(path);
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? undefined : name.slice(dot + 1).toLowerCase();
+}
+
+function isDockerfile(name: string): boolean {
+  return (
+    name === "Dockerfile" ||
+    (name.startsWith("Dockerfile.") && !name.endsWith(".dockerignore")) ||
+    /\.dockerfile$/iu.test(name)
+  );
+}
+
+/** A chezmoi source for a shell startup file, which carries no shebang. */
+const SHELL_STARTUP_FILE =
+  /^(?:private_)?dot_(?:bash_env|bash_profile|bashrc|profile|zlogin|zprofile|zshenv|zshrc)$/u;
+
+/**
+ * The file type of a path by its name, `"unknown"` for an extensionless file
+ * whose shebang decides, or `undefined` for a file no tool reads. A chezmoi
+ * `.tmpl` is its own type: its text is a Go template.
+ */
+export function fileTypeOfName(path: string): FileType | "unknown" | undefined {
+  const name = basename(path);
+  if (isDockerfile(name)) return "dockerfile";
+  if (SHELL_STARTUP_FILE.test(name)) return "shell";
+  const extension = extensionOf(name);
+  return extension === undefined ? "unknown" : EXTENSIONS.get(extension);
+}
+
+/** True when only the first line can tell what the file is. */
+export function needsShebang(path: string): boolean {
+  return fileTypeOfName(path) === "unknown";
+}
+
+export function fileTypeOfShebang(firstLine: string): FileType | undefined {
   if (!firstLine.startsWith("#!")) return undefined;
   if (/\bpython[\d.]*\b/u.test(firstLine)) return "python";
+  if (/\bfish\b/u.test(firstLine)) return "fish";
   if (/\b(?:ba|z|da|k)?sh\b/u.test(firstLine)) return "shell";
   if (/\b(?:bun|node|deno|tsx)\b/u.test(firstLine)) return "typescript";
   return undefined;
+}
+
+/** The file type of a path, reading `firstLine` when the name cannot tell. */
+export function fileTypeOf(
+  path: string,
+  firstLine: string | undefined,
+): FileType | undefined {
+  const byName = fileTypeOfName(path);
+  if (byName !== "unknown") return byName;
+  return firstLine === undefined ? undefined : fileTypeOfShebang(firstLine);
+}
+
+/**
+ * The language the ratchet reads a path as, by its name, `"unknown"` when the
+ * shebang decides, or `undefined` for a file no rule reads. A chezmoi `.tmpl`
+ * suffix is ignored, so `dot_bashrc.tmpl` reads as its target would.
+ */
+export function languageOfPath(path: string): Language | "unknown" | undefined {
+  const type = fileTypeOfName(path.replace(/\.tmpl$/u, ""));
+  return type === "unknown" || type === undefined
+    ? type
+    : LANGUAGE_OF_TYPE[type];
+}
+
+export function languageOfShebang(firstLine: string): Language | undefined {
+  const type = fileTypeOfShebang(firstLine);
+  return type === undefined ? undefined : LANGUAGE_OF_TYPE[type];
 }
 
 /** Test files, by each language's convention. */

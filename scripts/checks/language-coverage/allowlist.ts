@@ -11,7 +11,10 @@
  */
 
 import { z } from "zod";
-import { FILE_TYPES, type FileType } from "./file-types.ts";
+import {
+  FILE_TYPES,
+  type FileType,
+} from "../../tools/quality-ratchet-files.ts";
 import type { Aspect } from "./owners.ts";
 
 const ExemptionSchema = z

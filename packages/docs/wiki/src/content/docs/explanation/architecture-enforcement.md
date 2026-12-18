@@ -304,7 +304,10 @@ The universe is `git ls-files` outside `sandbox/`, never a directory pattern:
 `packages/the-storm/plugin/dist/` is a hand-written Gradle module, and a rule
 that skipped every `dist/` would hide it. Each file gets a type from its
 extension, its name (`Dockerfile`, a chezmoi `dot_bashrc`) or, when it has no
-extension, its shebang. For each aspect, format and lint, the check works out
+extension, its shebang. That rule lives in `quality-ratchet-files.ts`, so the
+quality ratchet and this check never disagree about what a file is; the
+ratchet folds the types into the comment syntax its patterns read. For each
+aspect, format and lint, the check works out
 which tools CI actually runs on it. It reads that from the same places the
 tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
 `ruff` and `pyright` scripts with their ignore lists (`.oxfmtrc.json`,
