@@ -74,6 +74,12 @@ tasks.withType<JavaCompile>().configureEach {
   }
 }
 
+// Every main package says whether NullAway checks it: NullMarked, or an explicit
+// NullUnmarked that the root java-null-unmarked quality ratchet holds so it can only fall.
+tasks.named<JavaCompile>("compileJava") {
+  options.errorprone { error("RequireExplicitNullMarking") }
+}
+
 spotless {
   java {
     target("src/**/*.java")
