@@ -1,21 +1,41 @@
 import path from "node:path";
 
 const packageRoot = path.resolve(import.meta.dir, "..");
-const passive = Bun.argv.includes("--check");
-const unknown = Bun.argv.slice(2).filter((argument) => argument !== "--check");
+const sourceRootFlag = "--source-root";
+let passive = false;
+const overrideRoots: string[] = [];
+const unknown: string[] = [];
+const rawArguments = Bun.argv.slice(2);
+for (let index = 0; index < rawArguments.length; index += 1) {
+  const argument = rawArguments[index];
+  if (argument === "--check") {
+    passive = true;
+  } else if (argument === sourceRootFlag) {
+    index += 1;
+    const value = rawArguments[index];
+    if (value === undefined) {
+      throw new Error(`${sourceRootFlag} requires a directory.`);
+    }
+    overrideRoots.push(value);
+  } else if (argument !== undefined) {
+    unknown.push(argument);
+  }
+}
 if (unknown.length > 0) {
   throw new Error(`Unknown XAML formatting arguments: ${unknown.join(", ")}`);
 }
 
-const sourceRoots = [
-  "src/TaskNotes.Windows.App",
-  "tests/TaskNotes.Windows.App.Tests",
-] as const;
+// --source-root replaces the handwritten roots so the gate test can point the
+// real script at a fixture directory instead of seeding the package sources.
+const sourceRoots =
+  overrideRoots.length > 0
+    ? overrideRoots
+    : ["src/TaskNotes.Windows.App", "tests/TaskNotes.Windows.App.Tests"];
 const files: string[] = [];
 for (const sourceRoot of sourceRoots) {
   const glob = new Bun.Glob("**/*.xaml");
   for await (const file of glob.scan({
-    cwd: path.join(packageRoot, sourceRoot),
+    cwd: path.resolve(packageRoot, sourceRoot),
     onlyFiles: true,
   })) {
     const normalized = file.split(path.sep).join("/");
@@ -27,7 +47,7 @@ for (const sourceRoot of sourceRoots) {
     ) {
       continue;
     }
-    files.push(`${sourceRoot}/${normalized}`);
+    files.push(path.join(sourceRoot, normalized));
   }
 }
 
