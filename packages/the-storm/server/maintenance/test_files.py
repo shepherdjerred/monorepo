@@ -23,8 +23,9 @@ class StoppedFilesTest(unittest.TestCase):
                 "import fcntl,sys; f=open(sys.argv[1],'r+b'); fcntl.lockf(f,fcntl.LOCK_EX);"
                 "print('locked',flush=True); sys.stdin.read()"
             )
-            process = subprocess.Popen([sys.executable, "-c", script, str(lock)],
-                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            process = subprocess.Popen(
+                [sys.executable, "-c", script, str(lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            )
             try:
                 if process.stdout is None:
                     raise RuntimeError("Lock fixture did not start")

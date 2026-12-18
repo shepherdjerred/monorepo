@@ -34,11 +34,14 @@ class TitleDateBackfillTest(unittest.TestCase):
         self.database.parent.mkdir(parents=True)
         with closing(sqlite3.connect(self.database)) as db, db:
             db.executescript(SCHEMA)
-            db.executemany("INSERT INTO titles_unlocks VALUES (?, ?, ?, ?)", [
-                (ALICE, "newcomer", OBSERVED_AT, 1),
-                (BOB, "newcomer", OBSERVED_AT, 1),
-                (ALICE, "traveler", OBSERVED_AT, 0),
-            ])
+            db.executemany(
+                "INSERT INTO titles_unlocks VALUES (?, ?, ?, ?)",
+                [
+                    (ALICE, "newcomer", OBSERVED_AT, 1),
+                    (BOB, "newcomer", OBSERVED_AT, 1),
+                    (ALICE, "traveler", OBSERVED_AT, 0),
+                ],
+            )
         self.save_player(ALICE, JOINED_AT)
         self.save_player(BOB, JOINED_AT)
 
@@ -59,11 +62,14 @@ class TitleDateBackfillTest(unittest.TestCase):
         repairs = load_manifest(manifest)
         self.assertEqual(summary["proposed"], {"newcomer": 2})
         self.assertEqual(patch_database(self.database, repairs), 2)
-        self.assertEqual(self.states(), [
-            (ALICE, "newcomer", JOINED_AT, 0),
-            (ALICE, "traveler", OBSERVED_AT, 0),
-            (BOB, "newcomer", JOINED_AT, 0),
-        ])
+        self.assertEqual(
+            self.states(),
+            [
+                (ALICE, "newcomer", JOINED_AT, 0),
+                (ALICE, "traveler", OBSERVED_AT, 0),
+                (BOB, "newcomer", JOINED_AT, 0),
+            ],
+        )
         self.assertEqual(patch_database(self.database, repairs), 0)
         self.assertEqual(patch_database(self.database, repairs, rollback=True), 2)
         self.assertEqual(self.states(), starting)
@@ -77,9 +83,12 @@ class TitleDateBackfillTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "generation changed"):
             patch_database(self.database, repairs)
         self.assertEqual(self.states(), starting)
-        self.assertEqual(repair_candidates(self.root)[1]["unresolved"], {
-            "no current account generation evidence": 1,
-        })
+        self.assertEqual(
+            repair_candidates(self.root)[1]["unresolved"],
+            {
+                "no current account generation evidence": 1,
+            },
+        )
 
     def test_advancement_threshold_requires_audited_history_and_correct_criteria(self):
         definitions = self.root / "definitions"
@@ -87,10 +96,15 @@ class TitleDateBackfillTest(unittest.TestCase):
         resource.mkdir(parents=True)
         saved = {}
         for index in range(10):
-            (resource / f"a{index}.json").write_text(json.dumps({
-                "criteria": {"one": {}, "alternate": {}, "two": {}},
-                "requirements": [["one", "alternate"], ["two"]],
-            }), encoding="utf-8")
+            (resource / f"a{index}.json").write_text(
+                json.dumps(
+                    {
+                        "criteria": {"one": {}, "alternate": {}, "two": {}},
+                        "requirements": [["one", "alternate"], ["two"]],
+                    }
+                ),
+                encoding="utf-8",
+            )
             saved[f"minecraft:story/a{index}"] = {
                 "criteria": {
                     "one": "2026-12-10 11:00:00 +0000",
@@ -109,18 +123,23 @@ class TitleDateBackfillTest(unittest.TestCase):
         manifest, _ = repair_candidates(self.root, definitions)
         self.assertNotIn("trailblazer", {repair.title_id for repair in load_manifest(manifest)})
         evidence = self.root / "reviewed.json"
-        evidence.write_text(json.dumps([{
-            "kind": "advancement_history",
-            "player_id": ALICE,
-            "generation": 0,
-            "started_at": JOINED_AT,
-            "reference": "fixture: retained account history and matching definitions",
-        }]), encoding="utf-8")
+        evidence.write_text(
+            json.dumps(
+                [
+                    {
+                        "kind": "advancement_history",
+                        "player_id": ALICE,
+                        "generation": 0,
+                        "started_at": JOINED_AT,
+                        "reference": "fixture: retained account history and matching definitions",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
         manifest, _ = repair_candidates(self.root, definitions, evidence)
         repaired = next(row for row in load_manifest(manifest) if row.title_id == "trailblazer")
-        self.assertEqual(
-            repaired.earned_at, milliseconds(datetime(2026, 12, 10, 12, 0, 9, tzinfo=UTC))
-        )
+        self.assertEqual(repaired.earned_at, milliseconds(datetime(2026, 12, 10, 12, 0, 9, tzinfo=UTC)))
         self.assertIn("minecraft:story/a9", repaired.evidence[0].reference)
 
     def test_log_first_join_requires_own_recent_auth_and_unambiguous_identity(self):

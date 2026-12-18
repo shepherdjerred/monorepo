@@ -17,10 +17,7 @@ import xml.etree.ElementTree as ET
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
-ExcInfo = (
-    tuple[type[BaseException], BaseException, TracebackType]
-    | tuple[None, None, None]
-)
+ExcInfo = tuple[type[BaseException], BaseException, TracebackType] | tuple[None, None, None]
 TestRecord = tuple[str, str, str, float, str | None]
 
 
@@ -67,13 +64,9 @@ class RecordingTestResult(_BaseTextTestResult):
         started = self._started_at.pop(test.id(), None)
         return 0.0 if started is None else max(0.0, time.monotonic() - started)
 
-    def _record(
-        self, test: unittest.TestCase, status: str, detail: str | None
-    ) -> None:
+    def _record(self, test: unittest.TestCase, status: str, detail: str | None) -> None:
         classname, name = _split_test_id(test.id())
-        self.records.append(
-            (classname, name, status, self._elapsed(test), detail)
-        )
+        self.records.append((classname, name, status, self._elapsed(test), detail))
 
     def addSuccess(self, test: unittest.TestCase) -> None:
         super().addSuccess(test)
@@ -113,9 +106,7 @@ class RecordingTestResult(_BaseTextTestResult):
         sub_id = subtest.id()
         suffix = sub_id.removeprefix(parent_id).strip()
         name = f"{base_name} {suffix}" if suffix else base_name
-        self.records.append(
-            (classname, name, "failed", self._elapsed(test), _format_exc_info(err))
-        )
+        self.records.append((classname, name, "failed", self._elapsed(test), _format_exc_info(err)))
 
 
 def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
@@ -151,11 +142,7 @@ def write_junit(path: str, suite_name: str, records: list[TestRecord]) -> None:
         )
         if status == "failed":
             summary = next(
-                (
-                    line.strip()
-                    for line in reversed((detail or "").splitlines())
-                    if line.strip()
-                ),
+                (line.strip() for line in reversed((detail or "").splitlines()) if line.strip()),
                 "unittest failure",
             )
             fail = ET.SubElement(
@@ -185,16 +172,12 @@ def main() -> int:
         discovered = loader.discover(start_dir=directory, pattern=args.pattern)
         combined.addTests(discovered)
 
-    runner = unittest.TextTestRunner(
-        verbosity=2, resultclass=RecordingTestResult
-    )
+    runner = unittest.TextTestRunner(verbosity=2, resultclass=RecordingTestResult)
     result = runner.run(combined)
     junit_path = (args.junit or "").strip()
     if junit_path:
         if not isinstance(result, RecordingTestResult):
-            raise TypeError(
-                f"Expected RecordingTestResult, got {type(result).__name__}"
-            )
+            raise TypeError(f"Expected RecordingTestResult, got {type(result).__name__}")
         suite_name = args.suite_name or ",".join(args.start_directory)
         write_junit(junit_path, suite_name, result.records)
 

@@ -68,25 +68,25 @@ model Feed {
 
 model Entry {
   /// Microsecond-epoch IDs allocated by the service, newest highest.
-  id              BigInt  @id
-  feedId          Int     @map("feed_id")
-  feed            Feed    @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  id              BigInt                   @id
+  feedId          Int                      @map("feed_id")
+  feed            Feed                     @relation(fields: [feedId], references: [id], onDelete: Cascade)
   guid            String
   url             String
   title           String
-  author          String  @default("")
-  contentHtml     String  @default("") @map("content_html")
-  publishedAt     BigInt  @map("published_at")
-  crawledAtMs     BigInt  @map("crawled_at_ms")
-  enclosuresJson  String  @default("[]") @map("enclosures_json")
-  categoriesJson  String  @default("[]") @map("categories_json")
-  isRead          Boolean @default(false) @map("is_read")
-  isStarred       Boolean @default(false) @map("is_starred")
-  autoReadMatched Boolean @default(false) @map("auto_read_matched")
+  author          String                   @default("")
+  contentHtml     String                   @default("") @map("content_html")
+  publishedAt     BigInt                   @map("published_at")
+  crawledAtMs     BigInt                   @map("crawled_at_ms")
+  enclosuresJson  String                   @default("[]") @map("enclosures_json")
+  categoriesJson  String                   @default("[]") @map("categories_json")
+  isRead          Boolean                  @default(false) @map("is_read")
+  isStarred       Boolean                  @default(false) @map("is_starred")
+  autoReadMatched Boolean                  @default(false) @map("auto_read_matched")
   /// The search vector of `title` and `author` as a tsvector literal built by
   /// src/server/search/search-tokens.ts, which tokenizes the way SQLite FTS5's
   /// unicode61 tokenizer did.
-  searchDocument  String  @default("") @map("search_document")
+  searchDocument  String                   @default("") @map("search_document")
   /// GENERATED ALWAYS AS (search_document::tsvector) STORED, GIN-indexed.
   searchVector    Unsupported("tsvector")? @default(dbgenerated()) @map("search_vector")
 

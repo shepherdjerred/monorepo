@@ -22,9 +22,7 @@ def prepare_source() -> None:
         archive.write_bytes(response.read())
     if hashlib.sha256(archive.read_bytes()).hexdigest() != pins["sourceArchiveSHA256"]:
         raise SystemExit("SwiftLint source archive checksum mismatch")
-    subprocess.run(
-        ["python3", "/swiftlint-input/extract-source.py", str(archive), "/swiftlint-source"], check=True
-    )
+    subprocess.run(["python3", "/swiftlint-input/extract-source.py", str(archive), "/swiftlint-source"], check=True)
     archive.unlink()
     licenses = pathlib.Path("/swiftlint-input/licenses")
     licenses.mkdir()
@@ -44,8 +42,15 @@ def compile_source() -> None:
     resource.setrlimit(resource.RLIMIT_AS, (8 * 1024**3, 8 * 1024**3))
     subprocess.run(
         [
-            "swift", "build", "--configuration", "release", "--product", "swiftlint",
-            "--jobs", "2", "--disable-automatic-resolution",
+            "swift",
+            "build",
+            "--configuration",
+            "release",
+            "--product",
+            "swiftlint",
+            "--jobs",
+            "2",
+            "--disable-automatic-resolution",
         ],
         check=True,
     )
@@ -74,13 +79,10 @@ def verify_runtime_dependencies(root: pathlib.Path) -> None:
         raise SystemExit("SwiftLint runtime has no shared libraries")
     environment = {**os.environ, "LD_LIBRARY_PATH": str(root / "lib")}
     for artifact in [root / "bin/swiftlint", *libraries]:
-        result = subprocess.run(
-            ["ldd", str(artifact)], capture_output=True, text=True, env=environment, check=False
-        )
+        result = subprocess.run(["ldd", str(artifact)], capture_output=True, text=True, env=environment, check=False)
         if result.returncode != 0 or "not found" in result.stdout or "not found" in result.stderr:
             raise SystemExit(
-                f"SwiftLint runtime dependencies are incomplete for {artifact}:\n"
-                f"{result.stdout}{result.stderr}"
+                f"SwiftLint runtime dependencies are incomplete for {artifact}:\n{result.stdout}{result.stderr}"
             )
 
 
@@ -91,8 +93,17 @@ def export_runtime() -> None:
     pathlib.Path("/runtime.manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
     subprocess.run(
         [
-            "tar", "--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner",
-            "-czf", "/runtime.tar.gz", "-C", "/", "opt/swiftlint",
+            "tar",
+            "--sort=name",
+            "--mtime=@0",
+            "--owner=0",
+            "--group=0",
+            "--numeric-owner",
+            "-czf",
+            "/runtime.tar.gz",
+            "-C",
+            "/",
+            "opt/swiftlint",
         ],
         check=True,
     )

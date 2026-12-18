@@ -47,9 +47,7 @@ def zfs_list_snapshots() -> Iterator[str]:
     ]
     # zfs list can be relatively slow (couple of seconds)
     # Use Popen to incrementally read from stdout to not waste further time
-    popen = subprocess.Popen(
-        cmd, stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL="C")
-    )
+    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL="C"))
     assert popen.stdout is not None
     for stdout_line in iter(popen.stdout.readline, ""):
         stdout_line = stdout_line.strip()
@@ -66,9 +64,7 @@ def aggregate_rows(
     index: int,
     operator: Callable[[Any, Any], Any],
 ) -> Iterator[AggregatedRow]:
-    return map(
-        lambda row: (row[0], reduce(operator, map(itemgetter(index), row[1]), 0)), rows
-    )
+    return map(lambda row: (row[0], reduce(operator, map(itemgetter(index), row[1]), 0)), rows)
 
 
 NAMESPACE = "zfs_snapshot"
@@ -95,11 +91,7 @@ def main():
     )
 
     snapshots = map(zfs_parse_line, zfs_list_snapshots())
-    per_fs = list(
-        map(
-            lambda row: (row[0], list(row[1])), groupby(snapshots, lambda row: row[0:2])
-        )
-    )
+    per_fs = list(map(lambda row: (row[0], list(row[1])), groupby(snapshots, lambda row: row[0:2])))
 
     space_used = aggregate_rows(per_fs, -2, add)
     latest_time = aggregate_rows(per_fs, -1, max)

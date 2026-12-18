@@ -240,11 +240,7 @@ def is_simplified(text: str) -> bool:
 
 def decoded_simplified(content: bytes | str) -> bool:
     if isinstance(content, bytes):
-        encodings = (
-            ("utf-16",)
-            if content.startswith((b"\xff\xfe", b"\xfe\xff"))
-            else ("utf-8-sig", "gb18030")
-        )
+        encodings = ("utf-16",) if content.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig", "gb18030")
         for encoding in encodings:
             try:
                 return is_simplified(content.decode(encoding))

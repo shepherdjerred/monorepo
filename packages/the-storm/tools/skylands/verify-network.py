@@ -19,10 +19,7 @@ def neighbours() -> list[tuple[str, str]]:
     links = [("H", f"I{i}") for i in range(1, 7)]
     links += [(f"I{i}", f"I{i % 6 + 1}") for i in range(1, 7)]
     links += [(f"O{i}", f"O{i % 12 + 1}") for i in range(1, 13)]
-    links += [
-        (f"O{i}", f"I{inner}")
-        for i, inner in enumerate([6, 1, 2, 2, 3, 3, 4, 4, 4, 5, 6, 6], 1)
-    ]
+    links += [(f"O{i}", f"I{inner}") for i, inner in enumerate([6, 1, 2, 2, 3, 3, 4, 4, 4, 5, 6, 6], 1)]
     return [route for a, b in links for route in [(a, b), (b, a)]]
 
 
@@ -37,7 +34,8 @@ class Harness:
         connection.sock.connect(str(self.daemon))
         try:
             connection.request(
-                "GET" if body is None else "POST", route,
+                "GET" if body is None else "POST",
+                route,
                 body=None if body is None else json.dumps(body),
                 headers={"Content-Type": "application/json"},
             )
@@ -70,9 +68,15 @@ class Pilot:
 
     def sample(self) -> dict[str, Any]:
         state = self.harness.client(self.name)
-        self.samples.append({"at": time.time(), **{
-            key: state.get(key) for key in ("position", "world", "health", "connected", "screen", "yaw", "pitch", "fps")
-        }})
+        self.samples.append(
+            {
+                "at": time.time(),
+                **{
+                    key: state.get(key)
+                    for key in ("position", "world", "health", "connected", "screen", "yaw", "pitch", "fps")
+                },
+            }
+        )
         if not state["connected"] or state["health"] <= 0:
             raise RuntimeError("Native pilot disconnected or died")
         return state
@@ -196,7 +200,7 @@ def main() -> None:
     count = len(args.clients)
     size = math.ceil(len(routes) / count)
     with concurrent.futures.ThreadPoolExecutor(max_workers=count) as pool:
-        futures = [pool.submit(run, name, routes[i * size:(i + 1) * size]) for i, name in enumerate(args.clients)]
+        futures = [pool.submit(run, name, routes[i * size : (i + 1) * size]) for i, name in enumerate(args.clients)]
         results = [result for future in futures for result in future.result()]
     if len(results) != len(routes) or any(result["status"] != "PASS" for result in results):
         raise RuntimeError("Native beacon network acceptance failed; inspect the private output")

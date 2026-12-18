@@ -444,9 +444,7 @@ class PolicyTests(unittest.TestCase):
             connection.close()
             policy.configure(path)
             connection = sqlite3.connect(database)
-            tag = connection.execute(
-                "SELECT tag FROM table_languages_profiles WHERE profileId = 2"
-            ).fetchone()
+            tag = connection.execute("SELECT tag FROM table_languages_profiles WHERE profileId = 2").fetchone()
             connection.close()
             self.assertEqual(tag, ("chinese",))
 
@@ -530,7 +528,7 @@ class ZimukuTests(unittest.TestCase):
         subtitle.target_episode = 3
         subtitle.target_release = "show.S01E03-RARBG"
         with zipfile.ZipFile(buffer) as archive:
-                self.assertEqual(zimuku.subtitle_from_archive(archive, subtitle), SRT)
+            self.assertEqual(zimuku.subtitle_from_archive(archive, subtitle), SRT)
 
     def test_target_metadata_survives_provider_search(self) -> None:
         provider = zimuku.ZimukuProvider()
@@ -563,7 +561,7 @@ class AssrtTests(unittest.TestCase):
                     "subs": [
                         {
                             "id": "subtitle",
-                            "filelist": [{"f": "Example.S01E04.chs.srt", "url": "https://example.test/wrong.srt"}]
+                            "filelist": [{"f": "Example.S01E04.chs.srt", "url": "https://example.test/wrong.srt"}],
                         }
                     ]
                 }
@@ -590,7 +588,7 @@ class AssrtTests(unittest.TestCase):
                     "subs": [
                         {
                             "id": "subtitle",
-                            "filelist": [{"f": "Example.S02E03.chs.srt", "url": "https://example.test/wrong.srt"}]
+                            "filelist": [{"f": "Example.S02E03.chs.srt", "url": "https://example.test/wrong.srt"}],
                         }
                     ]
                 }
@@ -640,9 +638,18 @@ class AssrtTests(unittest.TestCase):
 
     def test_detail_excludes_machine_labeled_files(self) -> None:
         response = SimpleNamespace(
-            json=lambda: {"sub": {"subs": [{"id": "subtitle", "filelist": [
-                {"f": "Example.S01E03.AI翻译.chs.srt", "url": "https://example.test/machine.srt"},
-            ]}]}},
+            json=lambda: {
+                "sub": {
+                    "subs": [
+                        {
+                            "id": "subtitle",
+                            "filelist": [
+                                {"f": "Example.S01E03.AI翻译.chs.srt", "url": "https://example.test/machine.srt"},
+                            ],
+                        }
+                    ]
+                }
+            },
             raise_for_status=lambda: None,
         )
         subtitle = assrt.AssrtSubtitle(
@@ -672,9 +679,7 @@ class AssrtTests(unittest.TestCase):
     def test_download_requires_simplified_subtitle_content(self) -> None:
         provider = assrt.AssrtProvider("fixture")
         provider.max_request_per_minute = 1000
-        subtitle = assrt.AssrtSubtitle(
-            Language("zho"), "subtitle", "Example.S01E03", provider.session, "fixture", 1000
-        )
+        subtitle = assrt.AssrtSubtitle(Language("zho"), "subtitle", "Example.S01E03", provider.session, "fixture", 1000)
         subtitle._detail = {"url": "https://example.test/subtitle.srt"}
         result = response(content=SRT)
         provider.session.get = lambda *args, **kwargs: result
@@ -685,9 +690,7 @@ class AssrtTests(unittest.TestCase):
     def test_download_rejects_traditional_subtitle_content(self) -> None:
         provider = assrt.AssrtProvider("fixture")
         provider.max_request_per_minute = 1000
-        subtitle = assrt.AssrtSubtitle(
-            Language("zho"), "subtitle", "Example.S01E03", provider.session, "fixture", 1000
-        )
+        subtitle = assrt.AssrtSubtitle(Language("zho"), "subtitle", "Example.S01E03", provider.session, "fixture", 1000)
         subtitle._detail = {"url": "https://example.test/subtitle.srt"}
         result = response(content="1\n00:00:01,000 --> 00:00:03,000\n這是繁體中文學習漢語。\n".encode())
         provider.session.get = lambda *args, **kwargs: result
@@ -699,15 +702,21 @@ class AssrtTests(unittest.TestCase):
         provider.max_request_per_minute = 1000
         release = "Nathan.for.You.S02E01.Mechanic.Realtor.1080p.AMZN.WEB-DL.DD+2.0.x264-SiGMA"
         search = {"fileid": 677682, "videoname": "S02", "m_title": "救援高手 第二季 Nathan For You Season 2"}
-        detail = {"id": 677682, "videoname": "S02", "native_name": search["m_title"],
-                  "lang": {"langlist": {"langchs": True, "langdou": True}}, "filelist": [
-                      {"f": release + ".@DBfansub.zip", "url": "https://example.test/episode.zip"},
-                      {"f": "Nathan.for.You.S02E02.1080p.AMZN.WEB-DL-SiGMA.zip", "url": "https://example.test/wrong.zip"},
-                  ]}
+        detail = {
+            "id": 677682,
+            "videoname": "S02",
+            "native_name": search["m_title"],
+            "lang": {"langlist": {"langchs": True, "langdou": True}},
+            "filelist": [
+                {"f": release + ".@DBfansub.zip", "url": "https://example.test/episode.zip"},
+                {"f": "Nathan.for.You.S02E02.1080p.AMZN.WEB-DL-SiGMA.zip", "url": "https://example.test/wrong.zip"},
+            ],
+        }
         archive = legacy_zip("简体双语." + release + ".电波字幕组.ass", ASS)
         calls = []
-        replies = iter([response({"sub": {"subs": [search]}}),
-                        response({"sub": {"subs": [detail]}}), response(content=archive)])
+        replies = iter(
+            [response({"sub": {"subs": [search]}}), response({"sub": {"subs": [detail]}}), response(content=archive)]
+        )
 
         def get(url: str, **kwargs: object) -> Response:
             calls.append(url)
@@ -721,15 +730,23 @@ class AssrtTests(unittest.TestCase):
             self.assertTrue({"series", "season", "episode", "release_group"}.issubset(subtitles[0].get_matches(video)))
             provider.download_subtitle(subtitles[0])
         self.assertEqual(subtitles[0].content, ASS)
-        self.assertEqual(calls, [assrt.server_url + "/sub/search", assrt.server_url + "/sub/detail",
-                                 "https://example.test/episode.zip"])
+        self.assertEqual(
+            calls,
+            [assrt.server_url + "/sub/search", assrt.server_url + "/sub/detail", "https://example.test/episode.zip"],
+        )
 
     def test_raw_machine_label_is_rejected_before_detail_lookup(self) -> None:
         provider = assrt.AssrtProvider("fixture")
         provider.max_request_per_minute = 1000
-        provider.session.get = lambda *args, **kwargs: response({"sub": {"subs": [
-            {"fileid": 677682, "m_title": "Example.S01E03.AI翻译"},
-        ]}})
+        provider.session.get = lambda *args, **kwargs: response(
+            {
+                "sub": {
+                    "subs": [
+                        {"fileid": 677682, "m_title": "Example.S01E03.AI翻译"},
+                    ]
+                }
+            }
+        )
         with patch.object(assrt, "sleep"):
             self.assertEqual(provider.query({Language("zho")}, Episode("Example.S01E03.mkv", "Example", 1, 3)), [])
 
@@ -756,10 +773,13 @@ class AssrtTests(unittest.TestCase):
     def test_ambiguous_episode_archives_do_not_choose_first(self) -> None:
         subtitle = assrt.AssrtSubtitle(Language("zho"), 1, "Example.S01", None, "fixture", 1000)
         subtitle._target_season, subtitle._target_episode = 1, 3
-        subtitle._metadata = {"lang": {"langlist": {"langchs": True}}, "filelist": [
-            {"f": "Example.S01E03-one.zip", "url": "https://example.test/one.zip"},
-            {"f": "Example.S01E03-two.zip", "url": "https://example.test/two.zip"},
-        ]}
+        subtitle._metadata = {
+            "lang": {"langlist": {"langchs": True}},
+            "filelist": [
+                {"f": "Example.S01E03-one.zip", "url": "https://example.test/one.zip"},
+                {"f": "Example.S01E03-two.zip", "url": "https://example.test/two.zip"},
+            ],
+        }
         with self.assertRaisesRegex(assrt.ProviderError, "ambiguous"):
             subtitle._get_detail()
 
@@ -767,9 +787,12 @@ class AssrtTests(unittest.TestCase):
         for name in ("Other.S01E03.chs.srt", "Example.S01E03E04.chs.srt"):
             with self.subTest(name=name):
                 subtitle = assrt.AssrtSubtitle(Language("zho"), 1, "Example.S01", None, "fixture", 1000)
-                subtitle._metadata = {"lang": {"langlist": {"langchs": True}}, "filelist": [
-                    {"f": name, "url": "https://example.test/wrong.srt"},
-                ]}
+                subtitle._metadata = {
+                    "lang": {"langlist": {"langchs": True}},
+                    "filelist": [
+                        {"f": name, "url": "https://example.test/wrong.srt"},
+                    ],
+                }
                 self.assertEqual(subtitle.get_matches(Episode("Example.S01E03.mkv", "Example", 1, 3)), set())
 
     def test_details_must_belong_to_requested_subtitle(self) -> None:
@@ -783,13 +806,21 @@ class AssrtTests(unittest.TestCase):
         subtitle = assrt.AssrtSubtitle(Language("zho"), 1, "Example.S01E03", provider.session, "fixture", 1000)
         subtitle._detail = {"url": "https://example.test/subtitle.srt"}
         closed = []
-        stream = SimpleNamespace(json=lambda: {}, raise_for_status=lambda: None,
-                                 iter_content=lambda **kwargs: iter([b"too large"]), close=lambda: closed.append(True))
+        stream = SimpleNamespace(
+            json=lambda: {},
+            raise_for_status=lambda: None,
+            iter_content=lambda **kwargs: iter([b"too large"]),
+            close=lambda: closed.append(True),
+        )
         provider.session.get = lambda *args, **kwargs: stream
-        with patch.object(assrt, "sleep"), patch.object(assrt, "MAX_DOWNLOAD", 2), \
-                self.assertRaisesRegex(assrt.ProviderError, "size limit"):
+        with (
+            patch.object(assrt, "sleep"),
+            patch.object(assrt, "MAX_DOWNLOAD", 2),
+            self.assertRaisesRegex(assrt.ProviderError, "size limit"),
+        ):
             provider.download_subtitle(subtitle)
         self.assertEqual(closed, [True])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,10 +49,12 @@ class EconomyRebalanceTest(unittest.TestCase):
             grant_digest = hashlib.md5(b"seasonal:winter:2026:a:finds:0", usedforsecurity=False).digest()
             key = uuid.UUID(bytes=grant_digest, version=3)
             with db:
-                db.execute("""INSERT INTO economy_ledger
+                db.execute(
+                    """INSERT INTO economy_ledger
                     (from_kind,from_id,to_kind,to_id,currency,amount,reason,at,idempotency_key)
                     VALUES ('server','server','player','a','crystals',75,'seasonal winter finds',1,?)""",
-                    (str(key),))
+                    (str(key),),
+                )
 
     def rows(self, sql: str) -> list[tuple[object, ...]]:
         with closing(sqlite3.connect(self.database)) as db:
@@ -89,7 +91,7 @@ class EconomyRebalanceTest(unittest.TestCase):
             json.dumps({"operation": "await-receipt", "volumeDigest": "a" * 64}),
             json.dumps({"operation": "await-receipt", "volumeDigest": volume_digest, "extra": True}),
             f'{{"operation":"none","operation":"await-receipt","volumeDigest":"{volume_digest}"}}',
-            '{',
+            "{",
         ]
         with patch.object(rebalance.time, "sleep") as sleep:
             for value in invalid:
@@ -157,7 +159,7 @@ class EconomyRebalanceTest(unittest.TestCase):
         rebalance.run(self.data, self.candidate, self.image, self.plan, True)
         rebalance.require_prepared_save(self.data)
         self.assertEqual(self.rows("SELECT balance FROM economy_account ORDER BY balance"), [(7,), (30,), (45,)])
-        self.assertEqual(self.rows("SELECT buy_price,sell_price FROM shops_shop"), [(30,1), (None,3), (75,2)])
+        self.assertEqual(self.rows("SELECT buy_price,sell_price FROM shops_shop"), [(30, 1), (None, 3), (75, 2)])
         self.assertEqual(self.rows("SELECT reward FROM quests_board"), [(0,), (30,)])
         self.assertEqual(
             self.rows("SELECT rewards FROM seasonal_reward_claims"), [("crystals:75;item:BREAD:2;crystals:6",)]

@@ -29,9 +29,9 @@ class CurriculumTest(unittest.TestCase):
                 self.subTest(error=error),
                 patch("sys.stdin", io.StringIO('{"id":1,"error":"' + error + '"}\n')),
                 patch("sys.stdout", io.StringIO()),
+                self.assertRaises(expected),
             ):
-                with self.assertRaises(expected):
-                    OwnerConsole().command("act")
+                OwnerConsole().command("act")
 
         class EndedConsole:
             def __init__(self) -> None:

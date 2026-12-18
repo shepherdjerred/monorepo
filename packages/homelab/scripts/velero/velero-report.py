@@ -38,12 +38,7 @@ console = Console()
 def run_command(cmd: list[str]) -> str:
     """Run a shell command and return output."""
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=True
-        )
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
         return result.stdout
     except subprocess.CalledProcessError as e:
         console.print(f"[red]Error running command: {' '.join(cmd)}[/red]")
@@ -55,10 +50,7 @@ def get_all_backups() -> list[dict[str, Any]]:
     """Get all Velero backups."""
     console.print("[cyan]Fetching all Velero backups...[/cyan]")
 
-    output = run_command([
-        "kubectl", "get", "backups", "-n", "velero",
-        "-o", "json"
-    ])
+    output = run_command(["kubectl", "get", "backups", "-n", "velero", "-o", "json"])
 
     if not output:
         return []
@@ -136,16 +128,9 @@ def get_backup_details(backup_name: str) -> dict[str, Any]:
     """Get detailed information about a backup including errors."""
     console.print(f"[dim]Fetching details for {backup_name}...[/dim]")
 
-    output = run_command([
-        "velero", "backup", "describe", backup_name, "--details"
-    ])
+    output = run_command(["velero", "backup", "describe", backup_name, "--details"])
 
-    details: dict[str, Any] = {
-        "errors": [],
-        "warnings": [],
-        "failed_volumes": [],
-        "full_logs": None
-    }
+    details: dict[str, Any] = {"errors": [], "warnings": [], "failed_volumes": [], "full_logs": None}
 
     if not output:
         return details
@@ -174,17 +159,15 @@ def get_backup_details(backup_name: str) -> dict[str, Any]:
         # Extract failed volume information
         if "Result:             failed" in line:
             # Look back for volume name
-            for j in range(max(0, i-10), i):
+            for j in range(max(0, i - 10), i):
                 if "pvc-" in lines[j]:
-                    volume_match = re.search(r'(pvc-[a-f0-9-]+)', lines[j])
+                    volume_match = re.search(r"(pvc-[a-f0-9-]+)", lines[j])
                     if volume_match:
                         details["failed_volumes"].append(volume_match.group(1))
                         break
 
     # Get full backup logs (last 200 lines with error context)
-    log_output = run_command([
-        "velero", "backup", "logs", backup_name
-    ])
+    log_output = run_command(["velero", "backup", "logs", backup_name])
     if log_output:
         # Extract error-related log lines
         log_lines = log_output.split("\n")
@@ -205,12 +188,7 @@ def get_backup_details(backup_name: str) -> dict[str, Any]:
 
 def get_volume_context(volume_id: str) -> dict[str, Any]:
     """Get additional context about a failing volume."""
-    context: dict[str, Any] = {
-        "pv_details": None,
-        "pvc_info": None,
-        "zfs_volume": None,
-        "pod_info": None
-    }
+    context: dict[str, Any] = {"pv_details": None, "pvc_info": None, "zfs_volume": None, "pod_info": None}
 
     # Get PV details
     pv_output = run_command(["kubectl", "get", "pv", volume_id, "-o", "json"])
@@ -230,9 +208,7 @@ def get_volume_context(volume_id: str) -> dict[str, Any]:
                 pvc_name = claim_ref.get("name")
                 pvc_namespace = claim_ref.get("namespace")
                 if pvc_name and pvc_namespace:
-                    pvc_output = run_command([
-                        "kubectl", "get", "pvc", pvc_name, "-n", pvc_namespace, "-o", "json"
-                    ])
+                    pvc_output = run_command(["kubectl", "get", "pvc", pvc_name, "-n", pvc_namespace, "-o", "json"])
                     if pvc_output:
                         try:
                             pvc_data = json.loads(pvc_output)
@@ -250,9 +226,7 @@ def get_volume_context(volume_id: str) -> dict[str, Any]:
             console.print(f"[yellow]Warning: unparseable PV JSON for {volume_id}: {e}[/yellow]")
 
     # Get ZFS volume info if it's a ZFS volume
-    zfs_output = run_command([
-        "kubectl", "get", "zfsvolume", volume_id, "-n", "openebs", "-o", "json"
-    ])
+    zfs_output = run_command(["kubectl", "get", "zfsvolume", volume_id, "-n", "openebs", "-o", "json"])
     if zfs_output:
         try:
             zfs_data = json.loads(zfs_output)
@@ -270,30 +244,23 @@ def get_volume_context(volume_id: str) -> dict[str, Any]:
 def get_openebs_logs() -> str:
     """Get recent OpenEBS plugin logs."""
     # Get OpenEBS ZFS plugin logs
-    output = run_command([
-        "kubectl", "logs", "-n", "openebs",
-        "-l", "app=openebs-zfs-node",
-        "--tail=100", "--timestamps"
-    ])
+    output = run_command(
+        ["kubectl", "logs", "-n", "openebs", "-l", "app=openebs-zfs-node", "--tail=100", "--timestamps"]
+    )
     return output if output else "Could not retrieve OpenEBS logs"
 
 
 def get_velero_logs() -> str:
     """Get recent Velero pod logs."""
-    output = run_command([
-        "kubectl", "logs", "-n", "velero",
-        "deployment/velero", "--tail=100", "--timestamps"
-    ])
+    output = run_command(["kubectl", "logs", "-n", "velero", "deployment/velero", "--tail=100", "--timestamps"])
     return output if output else "Could not retrieve Velero logs"
 
 
 def get_recent_events() -> list[str]:
     """Get recent Kubernetes events related to backups and volumes."""
-    output = run_command([
-        "kubectl", "get", "events", "-A",
-        "--sort-by='.lastTimestamp'",
-        "--field-selector=involvedObject.kind=Backup"
-    ])
+    output = run_command(
+        ["kubectl", "get", "events", "-A", "--sort-by='.lastTimestamp'", "--field-selector=involvedObject.kind=Backup"]
+    )
 
     events = []
     if output:
@@ -311,34 +278,30 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
 
     # Create subplots
     fig = make_subplots(
-        rows=3, cols=2,
+        rows=3,
+        cols=2,
         subplot_titles=(
             "Backup Status Over Time",
             "Errors & Warnings Over Time",
             "Volume Snapshot Success Rate",
             "Backup Duration Over Time",
             "Failures by Backup Type",
-            "Items Backed Up vs Total"
+            "Items Backed Up vs Total",
         ),
         specs=[
             [{"secondary_y": False}, {"secondary_y": False}],
             [{"secondary_y": False}, {"secondary_y": False}],
-            [{"type": "pie"}, {"secondary_y": False}]
+            [{"type": "pie"}, {"secondary_y": False}],
         ],
         vertical_spacing=0.12,
-        horizontal_spacing=0.15
+        horizontal_spacing=0.15,
     )
 
     # Sort by timestamp
     df_sorted = df.sort_values("timestamp")
 
     # 1. Backup Status Over Time
-    status_colors = {
-        "Completed": "green",
-        "PartiallyFailed": "orange",
-        "Failed": "red",
-        "InProgress": "blue"
-    }
+    status_colors = {"Completed": "green", "PartiallyFailed": "orange", "Failed": "red", "InProgress": "blue"}
 
     for status in df_sorted["phase"].unique():
         status_df = df_sorted[df_sorted["phase"] == status]
@@ -350,9 +313,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
                 name=status,
                 marker=dict(size=12, color=status_colors.get(status, "gray")),
                 text=status_df["name"],
-                hovertemplate="<b>%{text}</b><br>%{x}<extra></extra>"
+                hovertemplate="<b>%{text}</b><br>%{x}<extra></extra>",
             ),
-            row=1, col=1
+            row=1,
+            col=1,
         )
 
     # 2. Errors & Warnings Over Time
@@ -363,9 +327,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             mode="lines+markers",
             name="Errors",
             line=dict(color="red", width=2),
-            marker=dict(size=8)
+            marker=dict(size=8),
         ),
-        row=1, col=2
+        row=1,
+        col=2,
     )
 
     fig.add_trace(
@@ -375,9 +340,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             mode="lines+markers",
             name="Warnings",
             line=dict(color="orange", width=2),
-            marker=dict(size=8)
+            marker=dict(size=8),
         ),
-        row=1, col=2
+        row=1,
+        col=2,
     )
 
     # 3. Volume Snapshot Success Rate
@@ -387,9 +353,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["vol_snapshots_completed"],
             name="Successful Snapshots",
             marker=dict(color="green"),
-            hovertemplate="<b>Successful:</b> %{y}<extra></extra>"
+            hovertemplate="<b>Successful:</b> %{y}<extra></extra>",
         ),
-        row=2, col=1
+        row=2,
+        col=1,
     )
 
     fig.add_trace(
@@ -398,9 +365,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["failed_volumes"],
             name="Failed Snapshots",
             marker=dict(color="red"),
-            hovertemplate="<b>Failed:</b> %{y}<extra></extra>"
+            hovertemplate="<b>Failed:</b> %{y}<extra></extra>",
         ),
-        row=2, col=1
+        row=2,
+        col=1,
     )
 
     # 4. Backup Duration Over Time
@@ -414,9 +382,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
                 name="Duration (min)",
                 line=dict(color="purple", width=2),
                 marker=dict(size=8),
-                hovertemplate="<b>Duration:</b> %{y:.1f} min<extra></extra>"
+                hovertemplate="<b>Duration:</b> %{y:.1f} min<extra></extra>",
             ),
-            row=2, col=2
+            row=2,
+            col=2,
         )
 
     # 5. Failures by Backup Type (Pie Chart)
@@ -424,12 +393,7 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
     if not failed_df.empty:
         type_counts = failed_df["backup_type"].value_counts()
         fig.add_trace(
-            go.Pie(
-                labels=type_counts.index,
-                values=type_counts.values,
-                name="Failures by Type"
-            ),
-            row=3, col=1
+            go.Pie(labels=type_counts.index, values=type_counts.values, name="Failures by Type"), row=3, col=1
         )
 
     # 6. Items Backed Up vs Total
@@ -440,9 +404,10 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             mode="lines+markers",
             name="Items Backed Up",
             line=dict(color="blue", width=2),
-            marker=dict(size=8)
+            marker=dict(size=8),
         ),
-        row=3, col=2
+        row=3,
+        col=2,
     )
 
     fig.add_trace(
@@ -452,18 +417,15 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             mode="lines+markers",
             name="Total Items",
             line=dict(color="gray", width=2, dash="dash"),
-            marker=dict(size=8)
+            marker=dict(size=8),
         ),
-        row=3, col=2
+        row=3,
+        col=2,
     )
 
     # Update layout
     fig.update_layout(
-        height=1400,
-        width=1600,
-        title_text="Velero Backup Analysis Dashboard",
-        showlegend=True,
-        template="plotly_white"
+        height=1400, width=1600, title_text="Velero Backup Analysis Dashboard", showlegend=True, template="plotly_white"
     )
 
     # Update axes
@@ -490,12 +452,7 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
 
 def display_summary_table(df: pd.DataFrame):
     """Display a summary table of all backups."""
-    table = Table(
-        title="Velero Backup Summary",
-        box=box.ROUNDED,
-        show_header=True,
-        header_style="bold cyan"
-    )
+    table = Table(title="Velero Backup Summary", box=box.ROUNDED, show_header=True, header_style="bold cyan")
 
     table.add_column("Backup Name", style="white", width=30)
     table.add_column("Time", style="dim")
@@ -515,7 +472,7 @@ def display_summary_table(df: pd.DataFrame):
             "Completed": "[green]✓ Completed[/green]",
             "PartiallyFailed": "[yellow]⚠ Partial[/yellow]",
             "Failed": "[red]✗ Failed[/red]",
-            "InProgress": "[blue]⋯ Progress[/blue]"
+            "InProgress": "[blue]⋯ Progress[/blue]",
         }.get(row["phase"], row["phase"])
 
         # Format timestamp
@@ -540,7 +497,7 @@ def display_summary_table(df: pd.DataFrame):
             str(row["warnings"]) if row["warnings"] > 0 else "-",
             items_info,
             vol_info,
-            duration_str
+            duration_str,
         )
 
     console.print(table)
@@ -587,17 +544,18 @@ def display_failure_details(failed_backups: list[tuple[Any, dict[str, Any]]]):
         if not content:
             content.append("[dim]No detailed error information available[/dim]")
 
-        console.print(Panel(
-            "\n".join(content),
-            title=f"[bold]{backup_name}[/bold]",
-            border_style="red",
-            expand=False
-        ))
+        console.print(Panel("\n".join(content), title=f"[bold]{backup_name}[/bold]", border_style="red", expand=False))
 
 
-def generate_markdown_report(df: pd.DataFrame, failed_backups: list[tuple[Any, dict[str, Any]]], output_dir: Path,
-                            volume_contexts: dict[str, dict[str, Any]], openebs_logs: str, velero_logs: str,
-                            events: list[str]):
+def generate_markdown_report(
+    df: pd.DataFrame,
+    failed_backups: list[tuple[Any, dict[str, Any]]],
+    output_dir: Path,
+    volume_contexts: dict[str, dict[str, Any]],
+    openebs_logs: str,
+    velero_logs: str,
+    events: list[str],
+):
     """Generate a markdown report file."""
     report_path = output_dir / "velero-report.md"
 
@@ -638,8 +596,10 @@ def generate_markdown_report(df: pd.DataFrame, failed_backups: list[tuple[Any, d
             vol_info = f"{row['vol_snapshots_completed']}/{row['vol_snapshots_attempted']}"
             status_emoji = {"Completed": "✓", "PartiallyFailed": "⚠", "Failed": "✗"}.get(row["phase"], "?")
 
-            f.write(f"| {time_str} | {row['name'][:30]} | {status_emoji} {row['phase']} | "
-                   f"{row['backup_type']} | {row['errors']} | {row['warnings']} | {vol_info} |\n")
+            f.write(
+                f"| {time_str} | {row['name'][:30]} | {status_emoji} {row['phase']} | "
+                f"{row['backup_type']} | {row['errors']} | {row['warnings']} | {vol_info} |\n"
+            )
 
         # Failure details
         if failed_backups:
@@ -728,11 +688,13 @@ def generate_markdown_report(df: pd.DataFrame, failed_backups: list[tuple[Any, d
 
 def main():
     """Main function."""
-    console.print(Panel.fit(
-        "[bold cyan]Velero Backup Failure Report Generator[/bold cyan]\n"
-        "[dim]Analyzing backup history and generating visualizations...[/dim]",
-        border_style="cyan"
-    ))
+    console.print(
+        Panel.fit(
+            "[bold cyan]Velero Backup Failure Report Generator[/bold cyan]\n"
+            "[dim]Analyzing backup history and generating visualizations...[/dim]",
+            border_style="cyan",
+        )
+    )
 
     # Get all backups
     backups = get_all_backups()
@@ -810,8 +772,8 @@ def main():
 ├─ Failed: [red]{failed_count}[/red]
 ├─ Partially Failed: [yellow]{partial_count}[/yellow]
 ├─ Success Rate: [{"green" if success_rate > 80 else "yellow" if success_rate > 50 else "red"}]{success_rate:.1f}%[/]
-├─ Total Errors: [red]{df['errors'].sum()}[/red]
-└─ Total Warnings: [yellow]{df['warnings'].sum()}[/yellow]
+├─ Total Errors: [red]{df["errors"].sum()}[/red]
+└─ Total Warnings: [yellow]{df["warnings"].sum()}[/yellow]
 
 [bold cyan]Generated Files:[/bold cyan]
 ├─ velero-report.html (interactive dashboard)
@@ -831,5 +793,6 @@ if __name__ == "__main__":
     except Exception as e:
         console.print(f"\n[red]Error: {e}[/red]")
         import traceback
+
         console.print(traceback.format_exc())
         sys.exit(1)

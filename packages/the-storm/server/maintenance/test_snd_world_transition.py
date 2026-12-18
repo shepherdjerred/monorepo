@@ -110,9 +110,11 @@ class SndWorldTransitionTest(unittest.TestCase):
         players.mkdir(parents=True)
         name = "12345678-1234-1234-1234-123456789abc.dat"
         # Root compound, string Dimension, nested list of two string values.
-        payload = (b"\x0a\x00\x00\x08\x00\x09Dimension\x00\x0dminecraft:rwf"
-                   b"\x09\x00\x04more\x08\x00\x00\x00\x02\x00\x09rwf_lobby"
-                   b"\x00\x05other\x00")
+        payload = (
+            b"\x0a\x00\x00\x08\x00\x09Dimension\x00\x0dminecraft:rwf"
+            b"\x09\x00\x04more\x08\x00\x00\x00\x02\x00\x09rwf_lobby"
+            b"\x00\x05other\x00"
+        )
         (players / name).write_bytes(gzip.compress(payload))
         other = "87654321-4321-4321-4321-cba987654321.dat_old"
         (players / other).write_bytes(gzip.compress(b"\x0a\x00\x00\x00"))
@@ -121,10 +123,13 @@ class SndWorldTransitionTest(unittest.TestCase):
         receipt = json.loads((root / "stage.json").read_text(encoding="utf-8"))
         self.assertTrue(receipt["playerDataPresent"])
         self.assertEqual(receipt["playerNbtExactStringReferences"][other], [])
-        self.assertEqual(receipt["playerNbtExactStringReferences"][name], [
-            {"path": ["44696d656e73696f6e"], "value": "minecraft:rwf"},
-            {"path": ["6d6f7265", 0], "value": "rwf_lobby"},
-        ])
+        self.assertEqual(
+            receipt["playerNbtExactStringReferences"][name],
+            [
+                {"path": ["44696d656e73696f6e"], "value": "minecraft:rwf"},
+                {"path": ["6d6f7265", 0], "value": "rwf_lobby"},
+            ],
+        )
         self.assertEqual(files.files(players), files.files(root / "evidence/player-data"))
         self.assertEqual(before, files.files(self.data / "world"))
 
@@ -172,9 +177,11 @@ class SndWorldTransitionTest(unittest.TestCase):
         players = self.data / "world/players/data"
         players.mkdir(parents=True)
         name = "12345678-1234-1234-1234-123456789abc.dat"
-        payload = (b"\x0a\x00\x00\x08\x00\x09Dimension\x00\x0dminecraft:rwf"
-                   b"\x0a\x00\x11LastDeathLocation\x08\x00\x09dimension\x00\x09rwf_lobby\x00"
-                   b"\x08\x00\x05other\x00\x04keep\x00")
+        payload = (
+            b"\x0a\x00\x00\x08\x00\x09Dimension\x00\x0dminecraft:rwf"
+            b"\x0a\x00\x11LastDeathLocation\x08\x00\x09dimension\x00\x09rwf_lobby\x00"
+            b"\x08\x00\x05other\x00\x04keep\x00"
+        )
         original = gzip.compress(payload)
         (players / name).write_bytes(original)
         root = snd_world_transition.stage(self.data, "candidate")

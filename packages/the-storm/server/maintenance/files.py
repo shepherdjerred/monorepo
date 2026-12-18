@@ -37,7 +37,10 @@ def checked_manifest(value: Mapping[str, str]) -> dict[str, str]:
     for name, checksum in value.items():
         path = PurePosixPath(name)
         if (
-            not name or path.is_absolute() or ".." in path.parts or str(path) != name
+            not name
+            or path.is_absolute()
+            or ".." in path.parts
+            or str(path) != name
             or not re.fullmatch(r"[a-f0-9]{64}", checksum)
         ):
             raise ValueError("Invalid sealed file path or checksum")
@@ -88,7 +91,9 @@ def preserve_metadata(source: Path, destination: Path) -> None:
     shutil.copystat(source, destination, follow_symlinks=False)
     copied = destination.stat()
     if os.name != "nt" and (original.st_uid, original.st_gid, stat.S_IMODE(original.st_mode)) != (
-        copied.st_uid, copied.st_gid, stat.S_IMODE(copied.st_mode)
+        copied.st_uid,
+        copied.st_gid,
+        stat.S_IMODE(copied.st_mode),
     ):
         raise ValueError("Maintenance could not retain original file access metadata")
 

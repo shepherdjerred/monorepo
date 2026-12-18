@@ -11,23 +11,23 @@ datasource db {
 
 // One completed (non-battle) race, with one RaceResult row per human seat.
 model Race {
-  id         Int          @id @default(autoincrement())
-  gameId     String       @default("mk64")
-  roundId    String?      @unique
+  id          Int          @id @default(autoincrement())
+  gameId      String       @default("mk64")
+  roundId     String?      @unique
   engineClass String?
-  mirror     Boolean?
+  mirror      Boolean?
   // Discord guild this race was played in. Leaderboards are per-server: queries
   // always filter on `guildId` so server A's standings never leak into server B's.
-  guildId    String
-  finishedAt DateTime     @default(now())
+  guildId     String
+  finishedAt  DateTime     @default(now())
   // MK64 internal course id (0x00..0x13); names live in mk64-memory.ts.
-  courseId   Int
+  courseId    Int
   // "gp" | "time-trials" | "versus" — leaderboard aggregation excludes
   // time-trials (a solo run against a ghost is trivially "1st place").
-  gameMode   String
+  gameMode    String
   // Humans in the race (1..4) at race start.
-  humanCount Int
-  results    RaceResult[]
+  humanCount  Int
+  results     RaceResult[]
 
   @@index([guildId])
   @@index([guildId, gameId])
@@ -82,11 +82,11 @@ model WebSession {
 }
 
 model SmashMatch {
-  id         Int @id @default(autoincrement())
-  roundId    String @unique
+  id         Int           @id @default(autoincrement())
+  roundId    String        @unique
   guildId    String
   gameId     String
-  finishedAt DateTime @default(now())
+  finishedAt DateTime      @default(now())
   mode       String
   stageId    Int
   results    SmashResult[]
@@ -95,35 +95,35 @@ model SmashMatch {
 }
 
 model SmashResult {
-  id           Int @id @default(autoincrement())
-  matchId      Int
-  match        SmashMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  seat         Int
-  discordId    String?
-  playerName   String?
-  character    Int
-  placement    Int
-  winner       Boolean
-  kos          Int
-  falls        Int
+  id            Int        @id @default(autoincrement())
+  matchId       Int
+  match         SmashMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  seat          Int
+  discordId     String?
+  playerName    String?
+  character     Int
+  placement     Int
+  winner        Boolean
+  kos           Int
+  falls         Int
   selfDestructs Int
 
   @@index([discordId, matchId])
 }
 
 model PokemonMilestone {
-  id        String @id
-  guildId   String
-  at        DateTime
-  kind      String
-  title     String
-  text      String
+  id      String   @id
+  guildId String
+  at      DateTime
+  kind    String
+  title   String
+  text    String
 
   @@index([guildId, at])
 }
 
 model PokemonProgress {
-  guildId   String @id
+  guildId   String   @id
   updatedAt DateTime @updatedAt
   stateJson String
 }

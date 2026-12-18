@@ -644,7 +644,7 @@ model User {
   challengeDrafts      ChallengeDraft[]
   challengeRuns        ChallengeRun[]
   scoutClientDevices   ScoutClientDevice[]
-  scoutClientApprovals ScoutClientPairing[]  @relation("ScoutClientPairingApprover")
+  scoutClientApprovals ScoutClientPairing[]       @relation("ScoutClientPairingApprover")
   scoutCoachTurns      ScoutCoachTurn[]
   scoutCoachArtifacts  ScoutCoachArtifact[]
   scoutCoachTriggers   ScoutCoachTriggerReceipt[]
@@ -671,17 +671,17 @@ model RiotAccountPreference {
 
 /// Short-lived OAuth proof. Provider tokens and PKCE verifiers are never stored here.
 model RiotOAuthLinkAttempt {
-  stateDigest    String    @id
-  discordId      String
-  sessionDigest  String
-  expiresAt      DateTime
-  claimedAt      DateTime?
-  verifiedPuuid  String?
-  gameName       String?
-  tagLine        String?
-  verifiedAt     DateTime?
-  consumedAt     DateTime?
-  createdAt      DateTime  @default(now())
+  stateDigest   String    @id
+  discordId     String
+  sessionDigest String
+  expiresAt     DateTime
+  claimedAt     DateTime?
+  verifiedPuuid String?
+  gameName      String?
+  tagLine       String?
+  verifiedAt    DateTime?
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
 
   user User @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
 
@@ -716,8 +716,8 @@ model ScoutClientPairing {
   updatedAt       DateTime  @updatedAt
 
   approvedBy User?              @relation("ScoutClientPairingApprover", fields: [approvedById], references: [discordId], onDelete: SetNull)
-  device     ScoutClientDevice?          @relation("ScoutClientPairingDevice")
-  upgradeFor ScoutClientDevice?          @relation("ScoutClientScopeUpgrade", fields: [upgradeDeviceId], references: [id], onDelete: Cascade)
+  device     ScoutClientDevice? @relation("ScoutClientPairingDevice")
+  upgradeFor ScoutClientDevice? @relation("ScoutClientScopeUpgrade", fields: [upgradeDeviceId], references: [id], onDelete: Cascade)
 
   @@index([state, expiresAt])
   @@index([upgradeDeviceId, state])

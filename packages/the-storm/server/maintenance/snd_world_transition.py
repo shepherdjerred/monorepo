@@ -22,9 +22,7 @@ PLAYER_DATA = Path("world/players/data")
 LEGACY_IDS = {value.encode() for old in DIMENSIONS for value in (old, "minecraft:" + old)}
 PLAYER_UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 PLAYER_NBT = re.compile(PLAYER_UUID + r"\.dat(?:_old)?")
-PLAYER_BACKUP = re.compile(
-    PLAYER_UUID + r"(?:\.dat(?:_old)?\.walkthrough-\d{8}T\d{4}Z|\.pre-starter-\d{8}\.dat\.bak)"
-)
+PLAYER_BACKUP = re.compile(PLAYER_UUID + r"(?:\.dat(?:_old)?\.walkthrough-\d{8}T\d{4}Z|\.pre-starter-\d{8}\.dat\.bak)")
 
 
 def player_references(path: Path, *, rewrite: bool = False) -> tuple[list[dict[str, object]], bytes]:
@@ -42,8 +40,7 @@ def player_references(path: Path, *, rewrite: bool = False) -> tuple[list[dict[s
     reader.name()
     matches: list[dict[str, object]] = []
     replacements = []
-    known = {(b"Dimension".hex(),), (b"SpawnDimension".hex(),),
-             (b"LastDeathLocation".hex(), b"dimension".hex())}
+    known = {(b"Dimension".hex(),), (b"SpawnDimension".hex(),), (b"LastDeathLocation".hex(), b"dimension".hex())}
 
     def visit(tag: int, location: list[object], depth: int) -> None:
         if depth > 64:
@@ -57,7 +54,7 @@ def player_references(path: Path, *, rewrite: bool = False) -> tuple[list[dict[s
                     if tuple(location) not in known:
                         raise ValueError("Legacy player world reference at unknown NBT path")
                     prefix = b"minecraft:" if value.startswith(b"minecraft:") else b""
-                    old = value[len(prefix):].decode("ascii")
+                    old = value[len(prefix) :].decode("ascii")
                     new = prefix + DIMENSIONS[old].encode("ascii")
                     replacements.append((start, reader.stream.tell(), struct.pack(">H", len(new)) + new))
         elif tag == 9:
@@ -195,12 +192,16 @@ def generate_candidates(data: Path, request_id: str) -> Path:
         if files.files(players) != files.files(staged):
             raise ValueError("Player data changed during candidate generation")
         files.sync_directory(candidate_root)
-        files.save(root / "candidates.json", {
-            "schemaVersion": 1, "status": "REVIEW_ONLY",
-            "files": files.files(candidate_root),
-            "unparsedPlayerDataFiles": state["unparsedPlayerDataFiles"],
-            "inventoryComplete": state["playerNbtInventoryComplete"],
-        })
+        files.save(
+            root / "candidates.json",
+            {
+                "schemaVersion": 1,
+                "status": "REVIEW_ONLY",
+                "files": files.files(candidate_root),
+                "unparsedPlayerDataFiles": state["unparsedPlayerDataFiles"],
+                "inventoryComplete": state["playerNbtInventoryComplete"],
+            },
+        )
         return candidate_root
 
 

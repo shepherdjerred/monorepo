@@ -176,9 +176,7 @@ class NativeRoute(BaseModel):
         if (self.endpoint is None) == (self.endpoints is None):
             msg = "NativeRoute requires exactly one of endpoint or endpoints"
             raise ValueError(msg)
-        if self.endpoints is not None and len(set(self.endpoints)) != len(
-            self.endpoints
-        ):
+        if self.endpoints is not None and len(set(self.endpoints)) != len(self.endpoints):
             msg = "NativeRoute endpoints must be unique"
             raise ValueError(msg)
         return self
@@ -219,9 +217,7 @@ class ModelEntry(BaseModel):
     def pricing_only_has_no_routes(self) -> ModelEntry:
         routes = self.routes
         if self.pricingOnly and (
-            routes.native is not None
-            or routes.claudeAgentSdk is not None
-            or routes.codexSdk is not None
+            routes.native is not None or routes.claudeAgentSdk is not None or routes.codexSdk is not None
         ):
             raise ValueError(f"pricingOnly model {self.id!r} must declare no routes")
         if self.pricingPeriods:
@@ -233,23 +229,13 @@ class ModelEntry(BaseModel):
                         f"{period.pricing.modality!r} != {self.pricing.modality!r}"
                     )
                     raise ValueError(msg)
-                start = (
-                    period.effectiveFrom.timestamp()
-                    if period.effectiveFrom is not None
-                    else float("-inf")
-                )
-                end = (
-                    period.effectiveUntil.timestamp()
-                    if period.effectiveUntil is not None
-                    else float("inf")
-                )
+                start = period.effectiveFrom.timestamp() if period.effectiveFrom is not None else float("-inf")
+                end = period.effectiveUntil.timestamp() if period.effectiveUntil is not None else float("inf")
                 intervals.append((start, end))
             intervals.sort()
             for index in range(1, len(intervals)):
                 if intervals[index][0] < intervals[index - 1][1]:
-                    raise ValueError(
-                        f"model {self.id!r} has overlapping pricingPeriods"
-                    )
+                    raise ValueError(f"model {self.id!r} has overlapping pricingPeriods")
         return self
 
 

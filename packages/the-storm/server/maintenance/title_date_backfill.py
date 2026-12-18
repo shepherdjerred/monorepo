@@ -176,8 +176,7 @@ def repair_candidates(
             if first_day and (
                 saved_join is None
                 or any(
-                    at + 999 < saved_join.at
-                    or local_day(at, zone) != local_day(saved_join.at, zone)
+                    at + 999 < saved_join.at or local_day(at, zone) != local_day(saved_join.at, zone)
                     for at in first_day
                 )
             ):
@@ -270,8 +269,11 @@ def load_manifest(document: object) -> list[Repair]:
             at = integer(item.get("at"), "evidence timestamp")
             if at > observed_at:
                 raise ValueError("Evidence timestamp is later than observation")
-            sources.append(Evidence(at, nonempty_text(item.get("source"), "source"),
-                                    nonempty_text(item.get("reference"), "reference")))
+            sources.append(
+                Evidence(
+                    at, nonempty_text(item.get("source"), "source"), nonempty_text(item.get("reference"), "reference")
+                )
+            )
         if min(item.at for item in sources) != earned_at:
             raise ValueError("Earn timestamp does not match the supplied evidence")
         result.append(Repair(player, title, generation, observed_at, earned_at, sources))
@@ -287,7 +289,8 @@ def patch_database(path: Path, repairs: list[Repair], *, rollback: bool = False)
             current = db.execute(
                 "SELECT u.unlocked_at, u.backfilled, coalesce(e.generation, 0) "
                 "FROM titles_unlocks u LEFT JOIN core_account_epoch e ON e.player = u.player_id "
-                "WHERE u.player_id = ? AND u.title_id = ?", key,
+                "WHERE u.player_id = ? AND u.title_id = ?",
+                key,
             ).fetchone()
             before = (repair.observed_at, 1, repair.generation)
             after = (repair.earned_at, 0, repair.generation)
@@ -298,8 +301,8 @@ def patch_database(path: Path, repairs: list[Repair], *, rollback: bool = False)
             if current != before:
                 raise ValueError("Manifest is stale or target account generation changed; transaction aborted")
             db.execute(
-                "UPDATE titles_unlocks SET unlocked_at = ?, backfilled = ? "
-                "WHERE player_id = ? AND title_id = ?", (*after[:2], *key),
+                "UPDATE titles_unlocks SET unlocked_at = ?, backfilled = ? WHERE player_id = ? AND title_id = ?",
+                (*after[:2], *key),
             )
             changed += 1
         return changed

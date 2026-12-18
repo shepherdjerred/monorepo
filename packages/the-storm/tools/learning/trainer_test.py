@@ -216,9 +216,8 @@ class TrainerTest(unittest.TestCase):
         self.assertEqual(report["epochs_completed"], 0)
         for name, value in original.state_dict().items():
             torch.testing.assert_close(value, restored.state_dict()[name], rtol=0, atol=0)
-        with patch("train.time.monotonic", return_value=31):
-            with self.assertRaises(BudgetExpired):
-                score(original, data.validation, torch.device("cpu"), settings, deadline=30)
+        with patch("train.time.monotonic", return_value=31), self.assertRaises(BudgetExpired):
+            score(original, data.validation, torch.device("cpu"), settings, deadline=30)
 
     def test_recurrent_onnx_parity_and_dynamic_batches(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

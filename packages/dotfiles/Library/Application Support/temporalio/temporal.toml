@@ -19,20 +19,20 @@
 
 [profile]
 
-  [profile.default]
-    address = "localhost:7233"
-    namespace = "dev"
+[profile.default]
+address = "localhost:7233"
+namespace = "dev"
 
-  [profile.homelab]
-    address = "temporal.tailnet-1a49.ts.net:443"
-    namespace = "prod"
+[profile.homelab]
+address = "temporal.tailnet-1a49.ts.net:443"
+namespace = "prod"
 
-    [profile.homelab.tls]
-      disabled = false
+[profile.homelab.tls]
+disabled = false
 
-  [profile.beta]
-    address = "temporal.tailnet-1a49.ts.net:443"
-    namespace = "beta"
+[profile.beta]
+address = "temporal.tailnet-1a49.ts.net:443"
+namespace = "beta"
 
-    [profile.beta.tls]
-      disabled = false
+[profile.beta.tls]
+disabled = false

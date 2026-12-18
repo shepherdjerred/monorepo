@@ -80,9 +80,7 @@ def newest_schedule_digest() -> str:
 
 
 def should_skip_message(msg: dict[str, Any], patterns: list[str]) -> bool:
-    chat_haystack = " ".join(
-        str(msg.get(field) or "") for field in ("chat_id", "chat", "from", "sender")
-    )
+    chat_haystack = " ".join(str(msg.get(field) or "") for field in ("chat_id", "chat", "from", "sender"))
     if "hermes" in chat_haystack.lower():
         return True
     return any(pat in chat_haystack for pat in patterns)

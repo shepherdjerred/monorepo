@@ -120,7 +120,7 @@ class State:
         body = raw.get("body", "")
         if not isinstance(match, str) or not isinstance(body, str):
             raise ValueError("invalid Paper identity")
-        if match and str(UUID(match)) != match or body and str(UUID(body)) != body:
+        if (match and str(UUID(match)) != match) or (body and str(UUID(body)) != body):
             raise ValueError("noncanonical Paper identity")
         life = integer(raw.get("life", 0), 0, 2**31 - 1)
         tick = integer(raw.get("tick", 0), 0, 2**63 - 1)
@@ -263,10 +263,8 @@ def collect(
                 ),
                 deadline,
             )
-            if (
-                not state.tick <= following.tick <= state.tick + 1
-                or following.result == "live"
-                and following.tick != state.tick + 1
+            if not state.tick <= following.tick <= state.tick + 1 or (
+                following.result == "live" and following.tick != state.tick + 1
             ):
                 raise Discontinuity("Paper skipped a twenty-Hz observation")
             confirmed.update(following.used)

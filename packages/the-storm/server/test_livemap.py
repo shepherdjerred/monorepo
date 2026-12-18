@@ -18,9 +18,9 @@ DEFAULT_ENGINE_SCRIPT = (
     'const message="Failed to load BlueMap webapp!",alt="bluemap logo";'
     'const filename="bluemap-screenshot.png";'
     'async function load(){const i=new BlueMapApp(document.getElementById("map-container"));'
-    'window.bluemap=i,window.BlueMap=BlueMap;'
-    'const e=createApp(App,{i18nModule,render:n=>n(App)});'
-    'e.config.globalProperties.$bluemap=i,e.use(i18nModule),'
+    "window.bluemap=i,window.BlueMap=BlueMap;"
+    "const e=createApp(App,{i18nModule,render:n=>n(App)});"
+    "e.config.globalProperties.$bluemap=i,e.use(i18nModule),"
     'await loadLanguageSettings(),await e.mount("#app").$nextTick(),await i.load()}'
 )
 
@@ -75,7 +75,7 @@ class LiveMapTests(unittest.TestCase):
         (self.ui_dist / "storm" / "brand").mkdir(parents=True, exist_ok=True)
         (self.ui_dist / "index.html").write_text(
             '<!doctype html><html lang="en"><head>'
-            '<title>LiveMap</title>'
+            "<title>LiveMap</title>"
             '<link rel="icon" type="image/svg+xml" href="./storm/brand/favicon.svg" />'
             '<script type="module" crossorigin src="./assets/storm-livemap-abcd1234.js"></script>'
             '<link rel="stylesheet" crossorigin href="./assets/storm-livemap-abcd1234.css">'

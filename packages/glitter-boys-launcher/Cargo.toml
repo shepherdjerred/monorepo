@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/launcher-core", "crates/launcher-app", "crates/launcher-service"]
+members = [
+  "crates/launcher-core",
+  "crates/launcher-app",
+  "crates/launcher-service",
+]
 
 [workspace.package]
 version = "0.1.10"
@@ -11,11 +15,20 @@ publish = false
 
 [workspace.dependencies]
 directories = "6.0.0"
-eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.37.0", default-features = false, features = [
+  "accesskit",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
 fs2 = "0.4.3"
 hex = "0.4.3"
 open = "5.4.5"
-reqwest = { version = "0.13.1", default-features = false, features = ["json", "rustls"] }
+reqwest = { version = "0.13.1", default-features = false, features = [
+  "json",
+  "rustls",
+] }
 rfd = "0.18.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.154"
@@ -26,8 +39,16 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "time", "net"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
-tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter", "std"] }
-zip = { version = "9.0.0", default-features = false, features = ["deflate", "deflate64"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = [
+  "fmt",
+  "json",
+  "env-filter",
+  "std",
+] }
+zip = { version = "9.0.0", default-features = false, features = [
+  "deflate",
+  "deflate64",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

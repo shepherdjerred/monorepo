@@ -28,22 +28,22 @@ model User {
 }
 
 model Project {
-  id          String    @id @default(uuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id])
-  name        String
-  color       String    @default("charcoal")
-  parentId    String?
-  childOrder  Float     @default(0)
-  isInbox     Boolean   @default(false)
-  isFavorite  Boolean   @default(false)
-  isArchived  Boolean   @default(false)
-  isDeleted   Boolean   @default(false)
-  syncSeq     BigInt    @default(0)
-  tasks       Task[]
-  sections    Section[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  name       String
+  color      String    @default("charcoal")
+  parentId   String?
+  childOrder Float     @default(0)
+  isInbox    Boolean   @default(false)
+  isFavorite Boolean   @default(false)
+  isArchived Boolean   @default(false)
+  isDeleted  Boolean   @default(false)
+  syncSeq    BigInt    @default(0)
+  tasks      Task[]
+  sections   Section[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([userId, syncSeq])
 }
@@ -72,45 +72,45 @@ enum RecurrenceBasis {
 }
 
 model Task {
-  id             String      @id @default(uuid())
-  userId         String
-  user           User        @relation(fields: [userId], references: [id])
-  projectId      String
-  project        Project     @relation(fields: [projectId], references: [id])
-  sectionId      String?
-  section        Section?    @relation(fields: [sectionId], references: [id])
-  parentId       String?
-  title          String
-  description    String      @default("")
-  priority       String      @default("P4")
-  childOrder     Float       @default(0)
-  dueDate        DateTime?   @db.Date
-  dueDatetime    DateTime?   @db.Timestamptz
-  dueTimezone    String?
-  dueString      String?
-  isRecurring    Boolean     @default(false)
-  recurrenceRule String?
-  deadline       DateTime? @db.Date
+  id              String           @id @default(uuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id])
+  sectionId       String?
+  section         Section?         @relation(fields: [sectionId], references: [id])
+  parentId        String?
+  title           String
+  description     String           @default("")
+  priority        String           @default("P4")
+  childOrder      Float            @default(0)
+  dueDate         DateTime?        @db.Date
+  dueDatetime     DateTime?        @db.Timestamptz
+  dueTimezone     String?
+  dueString       String?
+  isRecurring     Boolean          @default(false)
+  recurrenceRule  String?
+  deadline        DateTime?        @db.Date
   recurrenceBasis RecurrenceBasis?
-  completed      Boolean     @default(false)
-  completedAt    DateTime?
-  isDeleted      Boolean     @default(false)
-  syncSeq        BigInt      @default(0)
-  labels         TaskLabel[]
-  comments       TaskComment[]
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  completed       Boolean          @default(false)
+  completedAt     DateTime?
+  isDeleted       Boolean          @default(false)
+  syncSeq         BigInt           @default(0)
+  labels          TaskLabel[]
+  comments        TaskComment[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@index([userId, syncSeq])
 }
 
 model TaskComment {
-  id String
-  taskId String
-  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  body String
-  createdAt DateTime
-  fileName String?
+  id         String
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  body       String
+  createdAt  DateTime
+  fileName   String?
   attachment Bytes?
 
   @@id([taskId, id])
