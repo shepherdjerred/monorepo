@@ -903,6 +903,7 @@ start: once it has held that long the step succeeds with "proceeding after 3h
 cap; sessions resume", because Streambot resumes interrupted sessions at their
 position after a restart. Cancelling the held deployment ends it at the
 gate's next check, before any sync.
+The `streambot/prod` gate is staged off (`STREAM_GATED_ENVIRONMENTS` is empty) until the live Delivery server runs a contract that knows `stream-idle`.
 
 **Monitoring.** After acceptance, the environment's monitor watches its
 alarms until the evidence threshold is met. Scout prod is the first

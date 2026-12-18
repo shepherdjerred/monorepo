@@ -87,6 +87,8 @@ and the catalog's `PLAYER_GATED_ENVIRONMENTS` and `STREAM_GATED_ENVIRONMENTS`.
 | `players-offline` | `minecraft/tsmc`                                | The console reports a connected player, or does not answer               | Nobody is connected, or the server is asleep or stopped          | None                                                                              |
 | `stream-idle`     | `streambot/prod`, the whole `media` Application | Streambot's `GET /busy` reports a voice room playing, or does not answer | No room plays, the metrics Service is absent, or no Pod is ready | `holdLimitMinutes` (180): then it proceeds, and sessions resume after the restart |
 
+The `streambot/prod` gate is staged off (`STREAM_GATED_ENVIRONMENTS` is empty) until the live Delivery server runs a contract that knows `stream-idle`.
+
 ## Prerequisite edge rules
 
 | Rule                      | Holds when the prerequisite environment has accepted              | Model                                                         |
