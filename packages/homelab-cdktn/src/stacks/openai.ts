@@ -354,38 +354,29 @@ export class OpenaiStack extends HomelabStack {
       },
     );
     projectSpendLimitResource.overrideLogicalId("managed");
-    const keySpendLimitResource = addOpenAiKeySpendLimits(
-      this,
-      projectSpendLimitResource,
-    );
+    const keyLimits = addOpenAiKeySpendLimits(this, projectSpendLimitResource);
 
     const projectSpendAlert = each(projectSpendAlerts);
-    const projectSpendAlertResource = new ProjectSpendAlert(
-      this,
-      "project_spend_alert_managed",
-      {
-        forEach: projectSpendAlert,
-        // OpenAI rejects concurrent hard-limit and alert writes, and any alert
-        // above the live hard limit (400). Writing limits first lets a raise
-        // apply in one plan; lowering a limit below its live alert must lower
-        // the alert in an earlier change.
-        dependsOn: [projectSpendLimitResource, keySpendLimitResource],
-        projectId: PROJECT_ID,
-        thresholdAmount: projectSpendAlert.getNumber("threshold_amount"),
-        currency: projectSpendAlert.getString("currency"),
-        interval: projectSpendAlert.getString("interval"),
-        notificationChannelType: projectSpendAlert.getString(
-          "notification_channel_type",
-        ),
-        notificationChannelRecipients: projectSpendAlert.getList(
-          "notification_channel_recipients",
-        ),
-        notificationChannelSubjectPrefix: Token.asString(
-          optional("notification_channel_subject_prefix"),
-        ),
-      },
-    );
-    projectSpendAlertResource.overrideLogicalId("managed");
+    new ProjectSpendAlert(this, "project_spend_alert_managed", {
+      forEach: projectSpendAlert,
+      // OpenAI rejects concurrent limit/alert writes and any alert above the
+      // live hard limit (400): limits go first, so lower an alert before a
+      // limit beneath it in an earlier change.
+      dependsOn: [projectSpendLimitResource, keyLimits],
+      projectId: PROJECT_ID,
+      thresholdAmount: projectSpendAlert.getNumber("threshold_amount"),
+      currency: projectSpendAlert.getString("currency"),
+      interval: projectSpendAlert.getString("interval"),
+      notificationChannelType: projectSpendAlert.getString(
+        "notification_channel_type",
+      ),
+      notificationChannelRecipients: projectSpendAlert.getList(
+        "notification_channel_recipients",
+      ),
+      notificationChannelSubjectPrefix: Token.asString(
+        optional("notification_channel_subject_prefix"),
+      ),
+    }).overrideLogicalId("managed");
 
     const rateLimit = each(projectRateLimits);
     new ProjectRateLimit(this, "project_rate_limit_managed", {
