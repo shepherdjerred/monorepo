@@ -18,10 +18,11 @@
     "start": "bun src/server/index.ts",
     "handover:tailscale": "bun src/server/handover-tailscale.ts",
     "dev": "bun src/server/dev.ts",
+    "dev:fixture": "bun src/server/dev.ts --fixture",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/domain src/infrastructure src/client src/server/app.test.ts --testTimeout 30000 --hookTimeout 30000",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/domain src/infrastructure src/client src/server/startup.test.ts src/server/app.test.ts --testTimeout 30000 --hookTimeout 30000",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"

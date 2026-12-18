@@ -41,24 +41,39 @@ const mockIngressHosts = parsedModel.tailnetServices.map(
 );
 const platformSites = await loadPlatformSites(modelPath);
 
+const useFixture = Bun.argv.slice(2).includes("--fixture");
 const databaseUrl = Bun.env["DATABASE_URL"]?.trim();
-const repo =
-  databaseUrl === undefined || databaseUrl === ""
-    ? createInMemoryManualLinkRepository({
-        initial: [
-          {
-            short: "ha",
-            targetUrl: `https://homeassistant.${tailnetDomain}/`,
-            createdBy: "jerred@tailnet",
-          },
-          {
-            short: "k8s",
-            targetUrl: `https://argocd.${tailnetDomain}/applications`,
-            createdBy: "jerred@tailnet",
-          },
-        ],
-      })
-    : createPrismaManualLinkRepository(createDatabase(databaseUrl));
+
+function createFixtureRepository() {
+  return createInMemoryManualLinkRepository({
+    initial: [
+      {
+        short: "ha",
+        targetUrl: `https://homeassistant.${tailnetDomain}/`,
+        createdBy: "jerred@tailnet",
+      },
+      {
+        short: "k8s",
+        targetUrl: `https://argocd.${tailnetDomain}/applications`,
+        createdBy: "jerred@tailnet",
+      },
+    ],
+  });
+}
+
+function createDevRepository() {
+  if (useFixture) {
+    return createFixtureRepository();
+  }
+  if (databaseUrl === undefined || databaseUrl === "") {
+    throw new Error(
+      "DATABASE_URL is required unless started with --fixture (bun run dev:fixture)",
+    );
+  }
+  return createPrismaManualLinkRepository(createDatabase(databaseUrl));
+}
+
+const repo = createDevRepository();
 
 const portRaw = Bun.env["PORT"]?.trim();
 const port =
@@ -85,8 +100,7 @@ console.warn(
   JSON.stringify({
     message: "golink_dev_api_started",
     url: `http://${host}:${String(listening.port)}`,
-    storage:
-      databaseUrl === undefined || databaseUrl === "" ? "memory" : "postgres",
+    storage: useFixture ? "memory" : "postgres",
   }),
 );
 
