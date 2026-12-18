@@ -2319,7 +2319,7 @@
     "scripts/misc/new-service/bun-runtime.ts": 450,
     "scripts/misc/new-service/k8s.ts": 426,
     "scripts/release/windows-cross-compiler.ts": 499,
-    "scripts/verify.ts": 402,
+    "scripts/verify.ts": 401,
     "vitest.config.ts": 458
   },
   "max-lines-per-function": {

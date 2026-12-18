@@ -636,7 +636,7 @@ describe("owners", () => {
   const context: ReachContext = {
     oxfmtIgnored: gitignoreMatcher(["**/bin/"]),
     markdownlintIgnored: () => false,
-    ruffExcluded: () => false,
+    ruffExcluded: gitignoreMatcher(["vendor"]),
     pyrightExcluded: () => false,
     oxlint: () => false,
     workspace: (path) =>
@@ -714,22 +714,32 @@ describe("owners", () => {
         context,
       ),
     ).toEqual(["ruff format"]);
-    // ruff format also formats stub files under its directory targets.
+    // The root `ruff format --check .` reaches stubs and every directory, but
+    // not what ruff.toml excludes.
     expect(
-      toolsReaching(
-        "packages/storm/tools/learning/a.pyi",
-        "python",
-        "format",
-        context,
-      ),
+      toolsReaching("packages/a/b.pyi", "python", "format", context),
     ).toEqual(["ruff format"]);
+    expect(toolsReaching("vendor/a.py", "python", "format", context)).toEqual(
+      [],
+    );
     expect(
       toolsReaching(
-        "packages/storm/tools/other/a.py",
-        "python",
+        "packages/a/prisma/schema.prisma",
+        "prisma",
         "format",
         context,
       ),
+    ).toEqual(["prisma format"]);
+    expect(
+      toolsReaching(
+        "packages/a/prisma/schema.prisma",
+        "prisma",
+        "lint",
+        context,
+      ),
+    ).toEqual(["prisma validate"]);
+    expect(
+      toolsReaching("sandbox/a/schema.prisma", "prisma", "lint", context),
     ).toEqual([]);
     expect(toolsReaching("scripts/a.sh", "shell", "lint", context)).toEqual([
       "shellcheck",
@@ -748,8 +758,9 @@ describe("owners", () => {
       hadolint: "x",
       ruff: "x",
       pyright: "x",
+      "check-prisma-schemas": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(5);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(8);
   });
 });

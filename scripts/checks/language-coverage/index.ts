@@ -20,7 +20,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { run } from "../../lib/run.ts";
-import { VERIFY_TASKS } from "../../verify.ts";
+import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import {
   ASPECTS,
   type ClassifiedFile,

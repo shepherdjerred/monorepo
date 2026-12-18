@@ -13,6 +13,7 @@
 
 import { isHadolintCandidate } from "../../tools/hadolint.ts";
 import { isShellcheckCandidate } from "../../misc/migration-core.ts";
+import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import {
   extensionOf,
   type FileType,
@@ -24,7 +25,6 @@ import {
   type SpotlessKotlin,
   spotlessKotlinCovers,
 } from "./gradle.ts";
-import { targetCovers } from "./patterns.ts";
 
 export type Aspect = "format" | "lint";
 
@@ -197,26 +197,11 @@ export const TOOLS: readonly Tool[] = [
     name: "ruff format",
     aspect: "format",
     types: ["python"],
-    // Path-scoped: `ruff format --check <dirs>` in the workspace's own script.
-    reaches: (path, context) => {
-      const workspace = context.workspace(path);
-      if (
-        workspace === undefined ||
-        !["py", "pyi"].includes(extensionOf(path) ?? "")
-      ) {
-        return false;
-      }
-      return workspace.commands.some((line) => {
-        const match = /\bruff format --check\s(.*)$/u.exec(line);
-        if (match === null) return false;
-        const targets = (match[1] ?? "")
-          .split(/\s+/u)
-          .filter((word) => word !== "" && !word.startsWith("-"));
-        return targets.some((target) =>
-          targetCovers(workspace.dir, target, path),
-        );
-      });
-    },
+    // `ruff format --check .` runs beside `ruff check .` in the ruff script.
+    rootScript: "ruff",
+    reaches: (path, context) =>
+      ["py", "pyi"].includes(extensionOf(path) ?? "") &&
+      !context.ruffExcluded(path),
   },
   {
     name: "gofumpt (golangci-lint)",
@@ -278,7 +263,20 @@ export const TOOLS: readonly Tool[] = [
   },
   gradleTool("PMD, Error Prone", "lint", ["java"], ["pmdMain", "lint"]),
   gradleTool("Gradle (compiled)", "lint", ["kotlin"]),
-  workspaceTool("prisma validate", "lint", ["prisma"], /\bprisma validate\b/u),
+  {
+    name: "prisma format",
+    aspect: "format",
+    types: ["prisma"],
+    rootScript: "check-prisma-schemas",
+    reaches: (path) => selectSchemas([path]).length > 0,
+  },
+  {
+    name: "prisma validate",
+    aspect: "lint",
+    types: ["prisma"],
+    rootScript: "check-prisma-schemas",
+    reaches: (path) => selectSchemas([path]).length > 0,
+  },
 ];
 
 /** The tools of one aspect that reach `path`. */

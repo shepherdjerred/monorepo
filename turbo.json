@@ -436,7 +436,8 @@
         "scripts/tools/hadolint.ts",
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
-        "scripts/verify.ts"
+        "scripts/checks/prisma/check-prisma-schemas.ts",
+        "scripts/verify-tasks.ts"
       ]
     },
     "//#check-script-migrations": {
@@ -920,16 +921,14 @@
         "!**/.venv/**"
       ]
     },
+    // Scans `git ls-files` for every schema and runs the prisma its owning
+    // package installed, so like the other tree scanners it never caches and
+    // hashes only its own files (see //#check-language-coverage).
     "//#check-prisma-schemas": {
+      "cache": false,
       "inputs": [
         "scripts/checks/prisma/check-prisma-schemas.ts",
-        "scripts/lib/run.ts",
-        "bun.lock",
-        "**/*.prisma",
-        "**/prisma.config.ts",
-        "**/package.json",
-        "!**/node_modules/**",
-        "!sandbox/**"
+        "scripts/lib/run.ts"
       ]
     },
     "//#pyright": {
