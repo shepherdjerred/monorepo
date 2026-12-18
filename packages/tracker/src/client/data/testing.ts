@@ -1,6 +1,23 @@
 import { QueryClient } from "@tanstack/react-query";
-import type { BootstrapData, Issue, IssueDetailData } from "./api.ts";
-import { bootstrapKey, issueKey, type IssueListData } from "./cache.ts";
+import {
+  trpc,
+  type BootstrapData,
+  type Issue,
+  type IssueDetailData,
+} from "./api.ts";
+import {
+  bootstrapKey,
+  issueKey,
+  issuesDetailKey,
+  listsKey,
+  type IssueListData,
+} from "./cache.ts";
+
+export const teamListKey = trpc.issues.list.infiniteQueryKey({ teamKey: "AI" });
+export const filteredTeamListKey = trpc.issues.list.infiniteQueryKey({
+  teamKey: "AI",
+  states: ["Todo"],
+});
 
 const at = "2026-01-01T00:00:00.000Z";
 const team = { id: "team-ai", key: "AI", name: "AI", issueCounter: 9 };
@@ -141,20 +158,17 @@ export function cacheFixture() {
   const client = new QueryClient();
   const first = issueFixture(1);
   client.setQueryData(bootstrapKey, workspaceFixture);
-  client.setQueryData<IssueListData>(["issues", { teamKey: "AI" }], {
+  client.setQueryData<IssueListData>(teamListKey, {
     pages: [
       { items: [first, issueFixture(2)], nextCursor: "issue-2" },
       { items: [issueFixture(3)], nextCursor: null },
     ],
     pageParams: [undefined, "issue-2"],
   });
-  client.setQueryData<IssueListData>(
-    ["issues", { teamKey: "AI", states: ["Todo"] }],
-    {
-      pages: [{ items: [first], nextCursor: null }],
-      pageParams: [undefined],
-    },
-  );
+  client.setQueryData<IssueListData>(filteredTeamListKey, {
+    pages: [{ items: [first], nextCursor: null }],
+    pageParams: [undefined],
+  });
   client.setQueryData(issueKey("AI-1"), detailFixture(first));
   return client;
 }
@@ -162,7 +176,7 @@ export function cacheFixture() {
 /** Everything the cache shows for the issues, for before/after comparisons. */
 export function cacheSnapshot(client: QueryClient) {
   return structuredClone({
-    lists: client.getQueriesData({ queryKey: ["issues"] }),
-    details: client.getQueriesData({ queryKey: ["issue"] }),
+    lists: client.getQueriesData({ queryKey: listsKey }),
+    details: client.getQueriesData({ queryKey: issuesDetailKey }),
   });
 }

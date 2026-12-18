@@ -1,5 +1,11 @@
 import { api, queryClient, type BootstrapData } from "./api.ts";
-import { bootstrapKey, listsKey, optimistic, type Outcome } from "./cache.ts";
+import {
+  bootstrapKey,
+  issuesDetailKey,
+  listsKey,
+  optimistic,
+  type Outcome,
+} from "./cache.ts";
 import { currentActor } from "./identity.ts";
 import { workspace } from "./mutations.ts";
 import { notify, notifyError } from "#client/ui/toast.ts";
@@ -102,7 +108,7 @@ export async function deleteLabel(teamKey: string, label: Label) {
       settle();
       // Issues carried the label too.
       void queryClient.invalidateQueries({ queryKey: listsKey });
-      void queryClient.invalidateQueries({ queryKey: ["issue"] });
+      void queryClient.invalidateQueries({ queryKey: issuesDetailKey });
     },
   });
   return finish(outcome, "Label deleted", "Label not deleted");

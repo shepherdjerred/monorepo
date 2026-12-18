@@ -4,7 +4,7 @@ import { usePageSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 import { activitySearch, ActivitySortSchema } from "#client/routes/search.ts";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import type { z } from "zod";
-import { api } from "#client/data/api.ts";
+import { useTRPC } from "#client/data/api.ts";
 import {
   FigureStrip,
   FilterBar,
@@ -31,12 +31,10 @@ const activitySortOptions: (PickerOption & { value: ActivitySort })[] = [
 ];
 
 export function GlobalActivity() {
+  const trpc = useTRPC();
   const write = useSearchWrite();
   const sort: ActivitySort = usePageSearch(activitySearch).sort ?? "newest";
-  const query = useQuery({
-    queryKey: ["global-events"],
-    queryFn: () => api.events.list.query({ limit: 100 }),
-  });
+  const query = useQuery(trpc.events.list.queryOptions({ limit: 100 }));
   const events = useMemo(() => {
     if (query.data === undefined) {
       return;

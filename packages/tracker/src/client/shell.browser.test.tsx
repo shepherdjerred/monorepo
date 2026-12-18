@@ -17,7 +17,8 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { describe, test, vi } from "vitest";
-import { queryClient } from "#client/data/api.ts";
+import { api, queryClient, TRPCProvider } from "#client/data/api.ts";
+import { bootstrapKey } from "#client/data/cache.ts";
 import { Shell } from "#client/shell/app.tsx";
 
 describe("Tracker Option A shell and accessibility", () => {
@@ -25,12 +26,15 @@ describe("Tracker Option A shell and accessibility", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       Promise.resolve(Response.json({ results: [], consoles: {}, items: [] })),
     );
-    queryClient.setQueryData(["bootstrap"], {
-      teams: [{ id: "t1", key: "AI", name: "Agent Improvement" }],
+    queryClient.setQueryData(bootstrapKey, {
+      teams: [
+        { id: "t1", key: "AI", name: "Agent Improvement", issueCounter: 0 },
+      ],
       projects: [],
       states: [
         {
           id: "s1",
+          teamId: "t1",
           name: "Backlog",
           type: "backlog",
           color: "#6b7280",
@@ -58,7 +62,9 @@ describe("Tracker Option A shell and accessibility", () => {
     await router.load();
     const unmount = await mountBrowserNode(
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <TRPCProvider trpcClient={api} queryClient={queryClient}>
+          <RouterProvider router={router} />
+        </TRPCProvider>
       </QueryClientProvider>,
     );
 

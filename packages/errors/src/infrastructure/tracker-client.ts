@@ -1,14 +1,9 @@
-import { z } from "zod";
+import { createTRPCClient, httpLink } from "@trpc/client";
+import type { AppRouter } from "@shepherdjerred/tracker/contract";
 import type { FetchLike } from "#infrastructure/fetch.ts";
 import type { CreateTrackerIssueInput } from "#shared/contract.ts";
 
-const TrackerTrpcCreateResponseSchema = z.object({
-  result: z.object({
-    data: z.object({
-      identifier: z.string().min(1),
-    }),
-  }),
-});
+const REQUEST_TIMEOUT_MS = 20_000;
 
 export type CreateTrackerIssueRequest = {
   readonly title: string;
@@ -39,46 +34,47 @@ export function createTrackerIssueClient(options: {
   const publicBase = new URL(options.publicUrl).toString().replace(/\/+$/u, "");
   const fetchFn = options.fetchFn ?? globalThis.fetch;
 
+  const trpc = createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${apiBase}/trpc`,
+        fetch: (input, init) => {
+          const target = input instanceof Request ? input.url : input;
+          const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+          const signal =
+            init?.signal === undefined || init.signal === null
+              ? timeoutSignal
+              : AbortSignal.any([init.signal, timeoutSignal]);
+          return fetchFn(target, { ...init, signal });
+        },
+      }),
+    ],
+  });
+
   const issueUrlForIdentifier = (identifier: string): string =>
     `${publicBase}/AI/issues/${encodeURIComponent(identifier)}`;
 
   return {
     issueUrlForIdentifier,
     createIssue: async (request) => {
-      const response = await fetchFn(`${apiBase}/trpc/issues.create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const created = await trpc.issues.create.mutate({
+        actor: {
+          kind: "runner",
+          key: "service:errors",
+          name: "Errors",
+          metadata: {},
         },
-        body: JSON.stringify({
-          actor: {
-            kind: "runner",
-            key: "service:errors",
-            name: "Errors",
-          },
-          teamKey: "AI",
-          title: request.title,
-          description: request.description,
-          urgency: request.urgency,
-          impact: request.impact,
-          effort: request.effort,
-          labels: ["Bug"],
-        }),
-        signal: AbortSignal.timeout(20_000),
+        teamKey: "AI",
+        title: request.title,
+        description: request.description,
+        urgency: request.urgency,
+        impact: request.impact,
+        effort: request.effort,
+        labels: ["Bug"],
       });
-
-      const bodyText = await response.text();
-      if (!response.ok) {
-        throw new Error(
-          `Tracker issues.create failed (${String(response.status)}): ${bodyText.slice(0, 300)}`,
-        );
-      }
-      const rawJson: unknown = JSON.parse(bodyText);
-      const parsed = TrackerTrpcCreateResponseSchema.parse(rawJson);
-      const identifier = parsed.result.data.identifier;
       return {
-        identifier,
-        url: issueUrlForIdentifier(identifier),
+        identifier: created.identifier,
+        url: issueUrlForIdentifier(created.identifier),
       };
     },
   };

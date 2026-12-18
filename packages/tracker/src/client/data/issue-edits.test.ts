@@ -2,7 +2,12 @@ import { describe, expect, test, vi } from "vitest";
 import type { QueryClient } from "@tanstack/react-query";
 import { resolveIssuePriority } from "#domain/issue.ts";
 import type { Issue, IssueDetailData } from "./api.ts";
-import { cachedIssue, issueKey, type IssueListData } from "./cache.ts";
+import {
+  cachedIssue,
+  issueKey,
+  listsKey,
+  type IssueListData,
+} from "./cache.ts";
 import { inverseChange } from "./issue-changes.ts";
 import { createIssueEdits, type IssueApi } from "./issue-edits.ts";
 import {
@@ -128,7 +133,7 @@ const detail = (client: QueryClient) =>
   client.getQueryData<IssueDetailData>(issueKey("AI-1"));
 const rows = (client: QueryClient) =>
   client
-    .getQueriesData<IssueListData>({ queryKey: ["issues"] })
+    .getQueriesData<IssueListData>({ queryKey: listsKey })
     .flatMap(([, data]) => data?.pages ?? [])
     .flatMap((page) => page.items)
     .filter((row) => row.identifier === "AI-1");

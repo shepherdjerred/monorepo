@@ -16,8 +16,13 @@ import {
   ShortcutSheet,
   ToastProvider,
 } from "@shepherdjerred/console-ui";
-import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
-import { bootstrapKey, listsKey } from "#client/data/cache.ts";
+import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
+import {
+  bootstrapKey,
+  forumPathKey,
+  issuesDetailKey,
+  listsKey,
+} from "#client/data/cache.ts";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import { NewIssue, type IssuePrefill } from "#client/issues/issue-form.tsx";
 import { ControlsLayer } from "#client/controls/bulk-bar.tsx";
@@ -71,9 +76,9 @@ import { useVisibleViews } from "#client/saved-views/view-params.ts";
 
 subscribeActor(() => {
   void queryClient.invalidateQueries({ queryKey: bootstrapKey });
-  void queryClient.invalidateQueries({ queryKey: ["issue"] });
+  void queryClient.invalidateQueries({ queryKey: issuesDetailKey });
   void queryClient.invalidateQueries({ queryKey: listsKey });
-  void queryClient.invalidateQueries({ queryKey: ["forum"] });
+  void queryClient.invalidateQueries({ queryKey: forumPathKey });
 });
 
 const headings = {
@@ -306,11 +311,9 @@ function PeekDialog({
 
 /** The persistent layout: navigation, overlays and shortcuts outlive every route. */
 export function Shell() {
+  const trpc = useTRPC();
   const railStatus = useHubRailStatus();
-  const bootstrap = useQuery({
-    queryKey: ["bootstrap"],
-    queryFn: () => api.meta.bootstrap.query(),
-  });
+  const bootstrap = useQuery(trpc.meta.bootstrap.queryOptions());
   const navigate = useGo();
   const { pathname } = usePageLocation();
   const search = useListSearch();

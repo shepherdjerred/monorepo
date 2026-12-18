@@ -6,10 +6,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 import { appRouter } from "./router.ts";
 import type { RouterContext } from "./rpc.ts";
-import {
-  registerEventsRoute,
-  type EventsRouteOptions,
-} from "./events-route.ts";
+import { createEventsStream, type EventsRouteOptions } from "./events-route.ts";
 import type { Attachments } from "#infrastructure/attachments.ts";
 import { TrackerError } from "#domain/error.ts";
 import { ActorSchema } from "#shared/actor.ts";
@@ -17,7 +14,7 @@ import { avatarSvg } from "#shared/avatar.ts";
 import { CLIENT_REQUEST_ID_HEADER } from "#shared/live-updates.ts";
 import { traceRequest, reportError } from "#infrastructure/observability.ts";
 
-type AppOptions = Omit<RouterContext, "requestId"> &
+type AppOptions = Omit<RouterContext, "requestId" | "liveEvents"> &
   EventsRouteOptions & {
     attachments: Attachments;
     attachmentMaxBytes: () => Promise<number>;
@@ -166,6 +163,7 @@ export function createApp(options: AppOptions) {
           );
     },
   );
+  const events = createEventsStream(options);
   app.all("/trpc/*", (c) =>
     fetchRequestHandler({
       endpoint: "/trpc",
@@ -176,11 +174,12 @@ export function createApp(options: AppOptions) {
       },
       createContext: () => ({
         ...options,
+        liveEvents: events.liveEvents,
         requestId: c.res.headers.get("x-request-id") ?? crypto.randomUUID(),
       }),
     }),
   );
-  const events = registerEventsRoute(app, options);
+  events.registerRoute(app);
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
   const clientRoot = options.clientRoot ?? builtClientRoot;
   // Vite names every asset after its content hash, so a URL never changes
