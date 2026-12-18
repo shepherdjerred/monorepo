@@ -1,4 +1,5 @@
 ---
+import { splashPresentation } from "@scout-for-lol/data/browser-assets";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { DuelHero } from "@scout-for-lol/design-system/domain/profile/duel-hero";
 import {
@@ -22,8 +23,14 @@ const { role } = matchup.context;
 
 <DuelHero
   aria-labelledby="matchup-h"
-  start={{ champion: champion.id }}
-  end={{ champion: opponent.id }}
+  start={{
+    champion: champion.id,
+    mirrored: splashPresentation(champion.id, "left").mirrored,
+  }}
+  end={{
+    champion: opponent.id,
+    mirrored: splashPresentation(opponent.id, "right").mirrored,
+  }}
   className="champions-duel"
 >
   <nav class="champions-crumb" aria-label="Breadcrumb">
