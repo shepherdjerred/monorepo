@@ -274,4 +274,12 @@ export const retiredFlagDeclarations = [
     namespace: "scout",
     key: "scout_durable_orchestration_enabled",
   },
+  // Delivery v2 admits by catalog lifecycle; #6520 removed the server wiring
+  // of v1's enable list, which nothing read. delivery is a prod-only active
+  // deployment.
+  {
+    environment: "prod",
+    namespace: "delivery",
+    key: "delivery-enabled-environments",
+  },
 ] as const;

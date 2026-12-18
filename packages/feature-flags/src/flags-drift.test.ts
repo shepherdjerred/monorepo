@@ -24,7 +24,7 @@ test("a projected document has no invalid values", () => {
 test("invalid live variant values are reported alongside drift, not thrown", () => {
   if (delivery === undefined) throw new Error("delivery/prod missing");
   const flags = projectDeploymentFlags(delivery).map((flag) =>
-    flag.key === "delivery-enabled-environments" && flag.type === "variant"
+    flag.key === "delivery-operator-logins" && flag.type === "variant"
       ? { ...flag, value: '["delivery/prod", 7]' }
       : flag.key === "delivery-lease-seconds" && flag.type === "variant"
         ? { ...flag, value: "soon" }
@@ -32,12 +32,12 @@ test("invalid live variant values are reported alongside drift, not thrown", () 
   );
   const diff = diffProjectedDeploymentFlags(delivery, { revision: 4, flags });
   expect(diff.drift.map((entry) => entry.key)).toEqual([
-    "delivery-enabled-environments",
+    "delivery-operator-logins",
     "delivery-lease-seconds",
   ]);
   expect(diff.invalid).toEqual([
     {
-      key: "delivery-enabled-environments",
+      key: "delivery-operator-logins",
       value: '["delivery/prod", 7]',
       issues: [
         {
@@ -56,7 +56,7 @@ test("invalid live variant values are reported alongside drift, not thrown", () 
     FlagsDiffResponseSchema.safeParse({ deployments: [diff] }).success,
   ).toBe(true);
   expect(diff.invalid.map((entry) => describeInvalidFlagValue(entry))).toEqual([
-    String.raw`delivery-enabled-environments: live value "[\"delivery/prod\", 7]" fails its value schema (/1: Invalid input: expected string, received number)`,
+    String.raw`delivery-operator-logins: live value "[\"delivery/prod\", 7]" fails its value schema (/1: Invalid input: expected string, received number)`,
     'delivery-lease-seconds: live value "soon" fails its value schema (Expected a decimal number, got "soon")',
   ]);
 });

@@ -82,7 +82,7 @@ describe("apply validation", () => {
       flags: [
         {
           type: "variant",
-          key: "delivery-enabled-environments",
+          key: "delivery-operator-logins",
           value: '["delivery/prod",""]',
         },
       ],
@@ -90,7 +90,7 @@ describe("apply validation", () => {
     expect(response.status).toBe(400);
     const body = InvalidValues.parse(await response.json());
     expect(body.issues.map(({ key, path }) => ({ key, path }))).toEqual([
-      { key: "delivery-enabled-environments", path: "/1" },
+      { key: "delivery-operator-logins", path: "/1" },
     ]);
   });
 

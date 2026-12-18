@@ -218,42 +218,4 @@ describe("agreement with the v1 definition sources", () => {
       "/helm/parameters/forum.xenforoVersion",
     ]);
   });
-
-  test("every environment the prod flag override admits is a catalog or v1 environment", async () => {
-    const InventorySchema = z.looseObject({
-      environments: z.array(
-        z.looseObject({
-          overrides: z
-            .array(z.looseObject({ key: z.string(), default: z.unknown() }))
-            .optional(),
-        }),
-      ),
-    });
-    const inventory = InventorySchema.parse(
-      await Bun.file(
-        new URL(
-          "../../../feature-flags/src/managed-flag-inventory.json",
-          import.meta.url,
-        ),
-      ).json(),
-    );
-    const admitted = inventory.environments
-      .flatMap((environment) => environment.overrides ?? [])
-      .filter((override) => override.key === "delivery-enabled-environments")
-      .flatMap((override) =>
-        z
-          .array(z.string())
-          .parse(JSON.parse(z.string().parse(override.default))),
-      );
-    expect(admitted.length).toBeGreaterThan(0);
-    // The v1 flag still admits the retired root until the window.
-    const v1 = new Set([
-      ...v1Environments.map((environment) => environment.id),
-      ...Object.keys(V1_ENVIRONMENT_RENAMES),
-      ...V1_RETIRED_ENVIRONMENTS,
-    ]);
-    expect(
-      admitted.filter((id) => !environments.has(id) && !v1.has(id)),
-    ).toEqual([]);
-  });
 });

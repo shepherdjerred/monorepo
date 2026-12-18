@@ -79,13 +79,13 @@ fields may use `.default()`. Consumers keep reading through
 `createFlagConfigSource` and use the registry in their definitions:
 
 ```ts
-enabledEnvironments: {
-  schema: flagValueSchema("delivery-enabled-environments"),
+operatorLogins: {
+  schema: flagValueSchema("delivery-operator-logins"),
   sources: ["flag", "default"],
   default: "[]",
-  names: { flag: "delivery-enabled-environments" },
+  names: { flag: "delivery-operator-logins" },
 },
-// kinds: { enabledEnvironments: flagValueKind("delivery-enabled-environments") }
+// kinds: { operatorLogins: flagValueKind("delivery-operator-logins") }
 ```
 
 `flagValueSchema(key)` accepts what config layers hand a key today (the string
