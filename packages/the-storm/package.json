@@ -132,7 +132,7 @@
     "test:learning": "bun run test:learning-python && bun --no-install --bun vitest run tools/learning --exclude '**/.cache/**' --config ../../vitest.config.ts",
     "lint:learning": "uv run --project tools/learning --locked ruff check tools/learning && uv run --project tools/learning --locked ruff format --check tools/learning",
     "typecheck:learning": "uv run --project tools/learning --locked pyright --project tools/learning",
-    "lint:jvm": "mise exec -- gradle -p plugin spotlessCheck pmdMain pmdTest --console=plain && mise exec -- gradle -p client spotlessCheck pmdMain pmdTest --console=plain",
+    "lint:jvm": "mise exec -- gradle -p plugin spotlessCheck lint --console=plain && mise exec -- gradle -p client lint --console=plain",
     "lint:ts": "oxlint-run . && bun run lint:learning && bun run check:managed-flags && bun run advancements:spells:check",
     "check:managed-flags": "bun scripts/check-managed-flags.ts",
     "typecheck:jvm": "mise exec -- gradle -p plugin compileJava compileTestJava --console=plain && mise exec -- gradle -p client compileJava compileTestJava --console=plain",

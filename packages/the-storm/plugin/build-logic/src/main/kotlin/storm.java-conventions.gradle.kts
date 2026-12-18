@@ -92,9 +92,21 @@ pmd {
 
 jacoco { toolVersion = version("jacoco") }
 
+// Generated jOOQ (storm.jooq-conventions) and copy-catalog (storm.module-conventions)
+// sources are not ours to lint. Exclude their output directories rather than name
+// patterns, so hand-written sources such as core's MiniCopy stay linted.
 tasks.withType<Pmd>().configureEach {
-  // Generated jOOQ and copy sources are not ours to lint.
-  exclude("**/generated/**", "**/*Copy.java")
+  val generatedSources = layout.buildDirectory.dir("generated/sources").get().asFile
+  exclude(InsideDirectory(generatedSources.resolve("jooq")))
+  exclude(InsideDirectory(generatedSources.resolve("copy")))
+}
+
+// Spotless and PMD over every source set (main, test, e2e, gametest, ...), so a
+// new source set is linted without editing the lint:jvm script.
+tasks.register("lint") {
+  group = "verification"
+  description = "Runs Spotless and PMD on every source set."
+  dependsOn(tasks.named("spotlessCheck"), tasks.withType<Pmd>())
 }
 
 val noSkippedTests =

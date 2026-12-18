@@ -2090,7 +2090,11 @@ until the ledger or database can be reconciled.
 - `@NullMarked` on every package; NullAway (JSpecify mode) runs as an error.
 - Error Prone with Picnic's checks; `-Xlint:all -Werror`. Warnings fail the build.
 - google-java-format via Spotless; PMD enforces the repository's complexity
-  limits (cognitive 15, cyclomatic 20, depth 4, at most 4 parameters).
+  limits (cognitive 15, cyclomatic 20, depth 4, at most 4 parameters) and bans
+  empty catch blocks, whatever the exception variable is named. Each
+  project's Gradle `lint` task runs Spotless and PMD on every source set
+  (`main`, `test`, `e2e`, `gametest`); only the generated jOOQ and
+  copy-catalog sources are skipped.
 - ktfmt via Spotless formats every `*.gradle.kts` and the build-logic Kotlin;
   Kotlin build-script and Gradle warnings fail the build.
 - Expected failures return `Result`; exceptions mean a broken invariant.
