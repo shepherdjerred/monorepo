@@ -21,10 +21,10 @@ export const STATIC_TRACKERS: readonly StaticTrackerSpec[] = [
     hostname: "resume.sjer.red",
   },
   {
-    path: "packages/webring/analytics.js",
-    entrypoint: "packages/webring/typedoc.json",
+    path: "packages/webring/scripts/analytics.ts",
+    entrypoint: "packages/webring/scripts/docs-browser.ts",
     hostname: "webring.sjer.red",
-    wiring: /"customJs"\s*:\s*["'][^"']*analytics\.js["']/,
+    wiring: /^import\s+["']\.\/analytics\.ts["'];?$/mu,
   },
   {
     path: "packages/better-skill-capped/index.html",

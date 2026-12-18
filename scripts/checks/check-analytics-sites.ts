@@ -26,6 +26,25 @@ function assertNoRetiredPostHogMarkers(path: string, source: string): void {
   }
 }
 
+/**
+ * Whether the tracker source sets `fragment`. A `data-*` attribute counts in
+ * markup (`data-site`) or through the DOM `dataset` property a TypeScript
+ * tracker uses (`dataset["site"]`, `dataset.allowedHosts`); any other
+ * fragment must appear literally.
+ */
+function configuresFragment(source: string, fragment: string): boolean {
+  if (source.includes(fragment)) return true;
+  if (!fragment.startsWith("data-")) return false;
+  const property = fragment
+    .slice("data-".length)
+    .replaceAll(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+  return (
+    source.includes(`dataset["${property}"]`) ||
+    source.includes(`dataset.${property} `) ||
+    source.includes(`dataset.${property}=`)
+  );
+}
+
 const registry = parseAnalyticsRegistry(
   JSON.parse(await Bun.file(registryPath).text()) as unknown,
 );
@@ -216,7 +235,7 @@ for (const tracker of staticTrackers) {
     "data-ingest",
     "data-allowed-hosts",
   ]) {
-    if (!trackerSource.includes(requiredFragment)) {
+    if (!configuresFragment(trackerSource, requiredFragment)) {
       throw new Error(
         `${tracker.path} must configure first-party tracker value ${requiredFragment}`,
       );
