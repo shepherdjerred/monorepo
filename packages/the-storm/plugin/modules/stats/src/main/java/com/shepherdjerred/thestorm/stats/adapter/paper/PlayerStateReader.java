@@ -439,14 +439,7 @@ public final class PlayerStateReader {
   private static long sumMaterials(Player player, Statistic statistic, List<Material> materials) {
     long total = 0L;
     for (var material : materials) {
-      try {
-        int value = player.getStatistic(statistic, material);
-        if (value > 0) {
-          total += value;
-        }
-      } catch (RuntimeException ignored) {
-        // Non-matching or unimplemented material statistic; skip.
-      }
+      total += materialStat(player, statistic, material);
     }
     return total;
   }
@@ -464,15 +457,17 @@ public final class PlayerStateReader {
   private static long sumEntities(Player player, Statistic statistic, List<EntityType> types) {
     long total = 0L;
     for (var type : types) {
-      try {
-        int value = player.getStatistic(statistic, type);
-        if (value > 0) {
-          total += value;
-        }
-      } catch (RuntimeException ignored) {
-        // Skip unsupported entity statistic.
-      }
+      total += entityStat(player, statistic, type);
     }
     return total;
+  }
+
+  private static long entityStat(Player player, Statistic statistic, EntityType type) {
+    try {
+      return Math.max(0L, player.getStatistic(statistic, type));
+    } catch (RuntimeException unsupported) {
+      // Unsupported entity statistic counts as zero.
+      return 0L;
+    }
   }
 }

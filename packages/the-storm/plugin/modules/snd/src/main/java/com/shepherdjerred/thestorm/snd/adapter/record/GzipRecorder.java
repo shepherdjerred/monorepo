@@ -333,8 +333,11 @@ public final class GzipRecorder implements Recorder {
       if (current != null) {
         try {
           current.close();
-        } catch (IOException ignored) {
-          // The write already failed; the original failure is reported.
+        } catch (IOException closeFailure) {
+          // The write already failed; report that failure and keep this one alongside it.
+          if (!closeFailure.equals(failure)) {
+            failure.addSuppressed(closeFailure);
+          }
         }
       }
       synchronized (open) {

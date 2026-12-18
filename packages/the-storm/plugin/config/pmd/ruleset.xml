@@ -44,5 +44,10 @@
   <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
   <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
   <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"/>
-  <rule ref="category/java/errorprone.xml/EmptyCatchBlock"/>
+  <!-- No name exemption: a catch named `ignored` or `expected` must still handle the exception. -->
+  <rule ref="category/java/errorprone.xml/EmptyCatchBlock">
+    <properties>
+      <property name="allowExceptionNameRegex" value="^$"/>
+    </properties>
+  </rule>
 </ruleset>

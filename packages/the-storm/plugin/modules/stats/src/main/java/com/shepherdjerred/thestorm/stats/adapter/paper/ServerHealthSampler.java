@@ -91,24 +91,30 @@ public final class ServerHealthSampler {
   }
 
   private double[] readTps() {
+    double[] raw;
     try {
-      var raw = server.getTPS();
-      if (raw.length >= 3) {
-        return new double[] {clampTps(raw[0]), clampTps(raw[1]), clampTps(raw[2])};
-      }
-    } catch (RuntimeException ignored) {
+      raw = server.getTPS();
+    } catch (RuntimeException unsupported) {
       // MockBukkit may not implement getTPS().
+      raw = new double[0];
+    }
+    if (raw.length >= 3) {
+      return new double[] {clampTps(raw[0]), clampTps(raw[1]), clampTps(raw[2])};
     }
     return new double[] {20.0, 20.0, 20.0};
   }
 
-  private MsptStats readMspt() {
-    double avg = 0.0;
+  private double readAverageTickTime() {
     try {
-      avg = clampMs(server.getAverageTickTime());
-    } catch (RuntimeException ignored) {
+      return clampMs(server.getAverageTickTime());
+    } catch (RuntimeException unsupported) {
       // MockBukkit may not implement getAverageTickTime().
+      return 0.0;
     }
+  }
+
+  private MsptStats readMspt() {
+    double avg = readAverageTickTime();
     try {
       var tickTimes = server.getTickTimes();
       return computeTickPercentiles(tickTimes, avg);

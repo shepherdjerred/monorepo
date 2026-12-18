@@ -177,8 +177,11 @@ public final class GzipTraceFiles implements TraceSink {
       if (open != null) {
         try {
           open.close();
-        } catch (IOException ignored) {
-          // The write already failed; the original failure is what gets reported.
+        } catch (IOException closeFailure) {
+          // The write already failed; report that failure and keep this one alongside it.
+          if (!closeFailure.equals(failure)) {
+            failure.addSuppressed(closeFailure);
+          }
         }
       }
       ended.set(true);
