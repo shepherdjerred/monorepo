@@ -36,6 +36,18 @@ bounded at 25 seconds (`src/server/drain.ts`). Executors need this journal durin
 release. Schema migrations must therefore remain compatible with the serving
 revision until its replacement passes readiness.
 
+`/readyz` also runs `SELECT 1` through the API's own connection pool on every
+probe, bounded at three seconds (`src/server/readiness.ts`), so a pool that
+stops answering takes the pod out of the Service. `/healthz`, the liveness
+probe, never touches the database, so a PostgreSQL outage does not restart the
+API. Every wait on PostgreSQL is bounded (`src/infrastructure/database.ts`):
+pool clients use TCP keepalive, acquisition waits at most Prisma's `maxWait`,
+the server cancels statements and idle transactions that outlive the longest
+transaction budget, and a query that gets no answer at all fails just after
+that. The pool closes any client released while still in a transaction instead
+of reusing it. The change-feed `LISTEN` connection sends a heartbeat query and
+reconnects when the heartbeat gets no answer.
+
 The API listens on port 7353 by default. `bun run dev` starts its watcher;
 `bun run dev:client` runs Vite on port 7354 and proxies API requests to the
 backend. The browser requires the same authenticated proxy as production.

@@ -66,7 +66,7 @@ test("a request the app serves while draining extends the drain; a probe does no
   expect(statuses).toEqual({ "/api/v1/overview": 403, "/readyz": 503 });
 });
 
-test("readiness verifies initial PostgreSQL connectivity once, then serves probes without holding pool connections", async () => {
+test("readiness asks PostgreSQL through the pool on every probe, so a pool that fails after startup turns unready", async () => {
   const delivery = new Delivery(cluster.database);
   const querySpy = vi.spyOn(delivery.database, "$queryRaw");
   try {
@@ -74,23 +74,19 @@ test("readiness verifies initial PostgreSQL connectivity once, then serves probe
       machineCredentials: [],
       writesEnabled: async () => true,
     });
-    querySpy.mockRejectedValueOnce(new Error("startup connection pending"));
-    const unready = await app.request("/readyz");
-    expect(unready.status).toBe(503);
-    expect(await unready.json()).toEqual({ status: "unavailable" });
-    expect(querySpy).toHaveBeenCalledTimes(1);
-
     const ready = await app.request("/readyz");
     expect(ready.status).toBe(200);
     expect(await ready.json()).toEqual({ status: "ok" });
-    expect(querySpy).toHaveBeenCalledTimes(2);
 
-    // Subsequent readiness ticks do not contend for a pool connection.
-    querySpy.mockRejectedValueOnce(new Error("pool contended"));
-    const steady = await app.request("/readyz");
-    expect(steady.status).toBe(200);
-    expect(await steady.json()).toEqual({ status: "ok" });
-    expect(querySpy).toHaveBeenCalledTimes(2);
+    // INC-147: the pool wedged hours after startup while readiness stayed 200.
+    querySpy.mockRejectedValueOnce(new Error("Query read timeout"));
+    const wedged = await app.request("/readyz");
+    expect(wedged.status).toBe(503);
+    expect(await wedged.json()).toEqual({ status: "unavailable" });
+
+    const recovered = await app.request("/readyz");
+    expect(recovered.status).toBe(200);
+    expect(querySpy).toHaveBeenCalledTimes(3);
   } finally {
     querySpy.mockRestore();
   }

@@ -69,6 +69,7 @@ import type { ChangeFeed } from "#infrastructure/change-feed/feed.ts";
 import type { Enrichment } from "#infrastructure/enrichment/enrichment.ts";
 import type { Drain } from "./drain.ts";
 import { trackRequest, type RequestLoad } from "./request-load.ts";
+import { registerReadinessRoute } from "./readiness.ts";
 
 type Options = {
   reportError?: (error: Error) => void;
@@ -140,25 +141,12 @@ export function createApp(options: Options) {
     for (const route of requestRoutes(c, procedures))
       requestCounts.record(c.req.method, route, c.res.status);
   });
-  let databaseReady = false;
-  let readinessProbe: Promise<boolean> | null = null;
-  async function probeDatabase(): Promise<boolean> {
-    try {
-      await options.delivery.database.$queryRaw`SELECT 1`;
-      databaseReady = true;
-      return true;
-    } catch {
-      return false;
-    } finally {
-      readinessProbe = null;
-    }
-  }
-  async function ensureDatabaseReady(): Promise<boolean> {
-    if (databaseReady) return true;
-    readinessProbe ??= probeDatabase();
-    return await readinessProbe;
-  }
+  // Liveness stays process-only: a database outage must not restart the API.
   app.get("/healthz", (c) => c.json({ status: "ok" }));
+  registerReadinessRoute(app, {
+    ping: () => options.delivery.database.$queryRaw`SELECT 1`,
+    drain: options.drain,
+  });
   const retainableQualifications = createRetainableQualificationCounters();
   app.get("/metrics", async (c) => {
     c.header("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
@@ -168,13 +156,6 @@ export function createApp(options: Options) {
         requests: requestCounts.snapshot(),
       }),
     );
-  });
-  app.get("/readyz", async (c) => {
-    if (options.drain?.draining() === true)
-      return c.json({ status: "draining" }, 503);
-    return (await ensureDatabaseReady())
-      ? c.json({ status: "ok" })
-      : c.json({ status: "unavailable" }, 503);
   });
   app.use("/api/*", async (c, next) => {
     const principal = await authenticate(
