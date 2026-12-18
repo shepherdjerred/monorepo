@@ -3468,7 +3468,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "streambot/prod/7",
+      "recipeRevisionId": "streambot/prod/8",
       "configurationRevisionId": "streambot/prod/1"
     },
     {

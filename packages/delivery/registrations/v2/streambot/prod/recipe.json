@@ -1,5 +1,5 @@
 {
-  "id": "streambot/prod/7",
+  "id": "streambot/prod/8",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -43,6 +43,12 @@
     },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
+      {
+        "kind": "stream-idle",
+        "instance": "application:media",
+        "pointOfNoReturn": false,
+        "holdLimitMinutes": 180
+      },
       {
         "kind": "apply-safety",
         "instance": "application:media",
