@@ -7,7 +7,7 @@
 import path from "node:path";
 import { z } from "zod";
 
-import { VERIFY_TASKS } from "../../verify.ts";
+import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import { openScanCache } from "./scan-cache.ts";
 import {
   BARE_SPECIFIER,

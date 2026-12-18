@@ -911,10 +911,25 @@
     "//#ruff": {
       "inputs": [
         "ruff.toml",
+        "**/ruff.toml",
+        "**/pyproject.toml",
         "scripts/tools/ruff-check.ts",
         "**/*.py",
+        "**/*.pyi",
         "!**/node_modules/**",
         "!**/.venv/**"
+      ]
+    },
+    "//#check-prisma-schemas": {
+      "inputs": [
+        "scripts/checks/prisma/check-prisma-schemas.ts",
+        "scripts/lib/run.ts",
+        "bun.lock",
+        "**/*.prisma",
+        "**/prisma.config.ts",
+        "**/package.json",
+        "!**/node_modules/**",
+        "!sandbox/**"
       ]
     },
     "//#pyright": {
