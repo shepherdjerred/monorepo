@@ -5,7 +5,18 @@
     "build": {
       "outputs": ["dist/**"]
     },
-    "typecheck": {},
+    /**
+     * `astro build`, `astro sync` (in `lint`) and `astro check` (in
+     * `typecheck`) all run Astro's content sync, which optimizes deps into the
+     * same `node_modules/.astro/vite-sync` cache and installs them with an
+     * atomic rename. The root `lint` and `typecheck` tasks do not depend on
+     * `build`, so turbo ran them here at once and the losing rename failed
+     * with `ENOTEMPTY: ... deps_temp_* -> deps` (pipeline 27997). Ordering
+     * both after `build` serialises the writers, as Scout's docs-site does;
+     * `test` needs the build anyway.
+     */
+    "lint": { "dependsOn": ["$TURBO_EXTENDS$", "build"] },
+    "typecheck": { "dependsOn": ["$TURBO_EXTENDS$", "build"] },
     // Static metadata and redirect assertions inspect the actual built files.
     "test": { "dependsOn": ["build", "^build", "generate"] },
     "test:ci": { "dependsOn": ["build", "^build", "generate"] },
