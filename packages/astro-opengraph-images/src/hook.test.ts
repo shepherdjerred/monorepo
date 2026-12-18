@@ -12,7 +12,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createElement } from "react";
 import { expect, test } from "vitest";
-import { buildDoneHook } from "./hook.ts";
+import {
+  buildDoneHook,
+  forEachWithConcurrency,
+  RENDER_CONCURRENCY,
+} from "./hook.ts";
 import { createConsoleLogger } from "astro/logger/console";
 import { astroOpenGraphImages } from "./integration.ts";
 import type {
@@ -192,6 +196,89 @@ test("the metadata-aware filter can skip a valid page", async () => {
 
   expect(filterCalls).toBe(1);
   expect(renderCalls).toBe(0);
+});
+
+test("forEachWithConcurrency runs every item once with bounded fan-out", async () => {
+  const items = Array.from({ length: 10 }, (_, index) => index);
+  const seen: number[] = [];
+  let active = 0;
+  let maxActive = 0;
+
+  await forEachWithConcurrency(items, 3, async (item) => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    seen.push(item);
+    active -= 1;
+  });
+
+  expect(seen.toSorted((a, b) => a - b)).toEqual(items);
+  expect(maxActive).toBe(3);
+});
+
+test("forEachWithConcurrency rejects with a task failure", async () => {
+  await expect(
+    forEachWithConcurrency([1, 2, 3], 2, (item) =>
+      item === 2
+        ? Promise.reject(new Error("page 2 failed"))
+        : Promise.resolve(),
+    ),
+  ).rejects.toThrow("page 2 failed");
+});
+
+test("forEachWithConcurrency accepts an empty list", async () => {
+  await expect(
+    forEachWithConcurrency([], 4, () => Promise.reject(new Error("unused"))),
+  ).resolves.toBeUndefined();
+});
+
+// Rendering every page at once held one jsdom document and Satori/Resvg
+// buffers per page in memory together and ran the Scout site build (1,900
+// pages) out of a 4 GiB heap (INC-142).
+test("the build hook renders a large site with bounded concurrency", async () => {
+  const pageCount = RENDER_CONCURRENCY * 3;
+  const pages = Array.from({ length: pageCount }, (_, index) => ({
+    pathname: `/page-${String(index)}/`,
+  }));
+  const outputDir = await createTempDir();
+  for (const { pathname } of pages) {
+    const name = pathname.slice(1, -1);
+    await mkdir(path.join(outputDir, name), { recursive: true });
+    await writeFile(
+      path.join(outputDir, name, "index.html"),
+      renderedPageHtml(name),
+    );
+  }
+  let active = 0;
+  let maxActive = 0;
+  const render: RenderFunction = async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active -= 1;
+    return createElement("div");
+  };
+
+  try {
+    await buildDoneHook({
+      pages,
+      dir: pathToFileURL(`${outputDir}/`),
+      assets: new Map(),
+      logger: createTestLogger(),
+      options: testOptions,
+      render,
+      filter: undefined,
+      pathFilter: undefined,
+    });
+    for (const { pathname } of pages) {
+      await access(path.join(outputDir, pathname, "index.png"));
+    }
+  } finally {
+    await rm(outputDir, { force: true, recursive: true });
+  }
+
+  expect(maxActive).toBeGreaterThan(1);
+  expect(maxActive).toBeLessThanOrEqual(RENDER_CONCURRENCY);
 });
 
 const testOptions: IntegrationOptions = {

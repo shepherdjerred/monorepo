@@ -14,6 +14,16 @@ import { fileURLToPath } from "node:url";
 import * as jsdom from "jsdom";
 import path from "node:path";
 
+/**
+ * How many pages are read, parsed, and rendered at once. Each in-flight page
+ * holds a parsed jsdom document, a Satori layout, and a Resvg pixmap, so an
+ * unbounded fan-out grows the heap linearly with the page count: 1,900 Scout
+ * pages at once peaked at 4 GiB of V8 heap and 12 GB RSS. Satori and Resvg are
+ * CPU-bound on the event loop thread, so more pages in flight add memory
+ * without adding throughput.
+ */
+export const RENDER_CONCURRENCY = 8;
+
 export async function buildDoneHook({
   logger,
   pages,
@@ -31,7 +41,7 @@ export async function buildDoneHook({
   pathFilter: PathFilterFunction | undefined;
 }) {
   logger.info("Generating Open Graph images");
-  const promises = pages.map((page) =>
+  await forEachWithConcurrency(pages, RENDER_CONCURRENCY, (page) =>
     handlePage({
       page,
       options,
@@ -43,7 +53,26 @@ export async function buildDoneHook({
       pathFilter,
     }),
   );
-  await Promise.all(promises);
+}
+
+/**
+ * Runs `task` over `items` with at most `limit` tasks in flight. Rejects with
+ * the first failure, as `Promise.all` does.
+ */
+export async function forEachWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<void>,
+): Promise<void> {
+  // Every worker pulls from one shared iterator, so each item runs once.
+  const queue = items.values();
+  const worker = async (): Promise<void> => {
+    for (const item of queue) {
+      await task(item);
+    }
+  };
+  const workerCount = Math.min(limit, items.length);
+  await Promise.all(Array.from({ length: workerCount }, worker));
 }
 
 type HandlePageInput = {
@@ -89,8 +118,38 @@ async function handlePage({
   // read the HTML file and parse it with jsdom
   const htmlBuffer = await fs.readFile(htmlFile);
   const html = htmlBuffer.toString();
-  const document = new jsdom.JSDOM(sanitizeHtml(html)).window.document;
+  const { window } = new jsdom.JSDOM(sanitizeHtml(html));
+  try {
+    await renderPage({
+      page,
+      options,
+      render,
+      dir,
+      base,
+      logger,
+      filter,
+      htmlFile,
+      document: window.document,
+    });
+  } finally {
+    window.close();
+  }
+}
 
+async function renderPage({
+  page,
+  options,
+  render,
+  dir,
+  base,
+  logger,
+  filter,
+  htmlFile,
+  document,
+}: Omit<HandlePageInput, "pathFilter"> & {
+  htmlFile: string;
+  document: Document;
+}) {
   // extract the OpenGraph properties from the HTML file
   const pageDetails = extract(document);
   const renderInput = { ...page, ...pageDetails, dir, document };
