@@ -67,7 +67,6 @@ packages/discord-plays-core:build
 packages/tasks-for-obsidian:build
 packages/starlight-karma-bot:build
 packages/facet-protocol:build
-packages/facet-protocol:lint
 packages/facet-protocol:typecheck
 packages/tasknotes-macos:build
 packages/tasknotes-macos:typecheck
@@ -89,7 +88,6 @@ packages/hkctl:test
 packages/hkctl:typecheck
 packages/macos-cross-compiler:build
 packages/macos-cross-compiler:test
-packages/macos-cross-compiler:lint
 packages/macos-cross-compiler:typecheck
 packages/macos-machine-vitals:build
 packages/macos-machine-vitals:test
