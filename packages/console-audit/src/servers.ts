@@ -331,7 +331,7 @@ export const SERVERS: readonly ServerSpec[] = [
       spawnHarness({
         id: "golink",
         cwd: "packages/golink",
-        command: () => ["bun", "src/server/dev.ts"],
+        command: () => ["bun", "src/server/dev.ts", "--fixture"],
         env: (port) => ({
           HOST: "127.0.0.1",
           PORT: String(port),
