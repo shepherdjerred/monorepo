@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,6 +20,26 @@ import {
   gatewayProxyStatus,
   resolveGatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
+
+const WINDOWS_PROFILE_URL = new URL(
+  "../../../../dotfiles-windows/Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
+  import.meta.url,
+);
+
+function caseVariantKeyPairs(record: Record<string, string>): string[] {
+  const firstByFold = new Map<string, string>();
+  const pairs: string[] = [];
+  for (const key of Object.keys(record)) {
+    const fold = key.toLowerCase();
+    const existing = firstByFold.get(fold);
+    if (existing === undefined) {
+      firstByFold.set(fold, key);
+    } else {
+      pairs.push(`${existing}/${key}`);
+    }
+  }
+  return pairs;
+}
 
 const SAMPLE_ROOT_PEM = `-----BEGIN CERTIFICATE-----\n${"AAAA".repeat(12)}\n-----END CERTIFICATE-----`;
 const SAMPLE_GATEWAY_CA_PEM = `-----BEGIN CERTIFICATE-----\n${"BBBB".repeat(12)}\n-----END CERTIFICATE-----`;
@@ -164,6 +184,110 @@ describe("formatGatewayProxyEnv", () => {
       .parse(JSON.parse(formatGatewayProxyEnv(sample, "json")));
     expect(parsed).toEqual(sample);
   });
+});
+
+describe("gateway proxy JSON and the Windows profile", () => {
+  const posixPaths = resolveGatewayProxyPaths({
+    homeDir: "/home/dev",
+    platform: "linux",
+  });
+
+  it("emits case-variant proxy keys and the profile parses them with -AsHashTable", async () => {
+    const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+    const parsed = z
+      .record(z.string(), z.string())
+      .parse(JSON.parse(formatGatewayProxyEnv(env, "json")));
+    expect(caseVariantKeyPairs(parsed)).toEqual([
+      "HTTPS_PROXY/https_proxy",
+      "HTTP_PROXY/http_proxy",
+      "NO_PROXY/no_proxy",
+    ]);
+    expect(parsed["https_proxy"]).toBe(DEFAULT_GATEWAY_PROXY_URL);
+    expect(parsed["SSL_CERT_FILE"]).toBe(posixPaths.caBundle);
+    expect(parsed["REQUESTS_CA_BUNDLE"]).toBe(posixPaths.caBundle);
+
+    const profile = await Bun.file(WINDOWS_PROFILE_URL).text();
+    const start = profile.indexOf("llm proxy env $Name --format json");
+    const end = profile.indexOf("$saved = @{}", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const block = profile
+      .slice(start, end)
+      .split(/\r?\n/u)
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .join("\n");
+    expect(block).toContain("ConvertFrom-Json -AsHashTable");
+    expect(block).not.toMatch(/ConvertFrom-Json(?! -AsHashTable)/u);
+  });
+
+  describe.skipIf(process.platform !== "win32")(
+    "PowerShell ConvertFrom-Json",
+    () => {
+      it("rejects those keys unless -AsHashTable is set", async () => {
+        const env = buildGatewayProxyEnv("muse", { paths: posixPaths });
+        const json = formatGatewayProxyEnv(env, "json");
+        const dir = await makeTempHome();
+        const jsonPath = path.join(dir, "proxy.json");
+        const scriptPath = path.join(dir, "parse.ps1");
+        await writeFile(jsonPath, json, "utf8");
+        await writeFile(
+          scriptPath,
+          [
+            "param([Parameter(Mandatory = $true)][string] $Path)",
+            "$ErrorActionPreference = 'Stop'",
+            "$json = (Get-Content -LiteralPath $Path -Raw).Trim()",
+            "$threw = $false",
+            "try { $null = $json | ConvertFrom-Json } catch {",
+            "    if ($_.Exception.Message -notlike '*different casing*') { throw }",
+            "    $threw = $true",
+            "}",
+            "if (-not $threw) { throw 'ConvertFrom-Json accepted keys that differ only by case' }",
+            "$parsed = $json | ConvertFrom-Json -AsHashTable",
+            "$names = @($parsed.Keys)",
+            "foreach ($required in @('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'NO_PROXY', 'no_proxy')) {",
+            "    $present = $false",
+            "    foreach ($name in $names) {",
+            "        if ([string]::Equals($name, $required, [StringComparison]::Ordinal)) { $present = $true }",
+            "    }",
+            '    if (-not $present) { throw "missing $required" }',
+            "}",
+            "$set = @{}",
+            "foreach ($key in $names) { $set[$key] = [string]$parsed[$key] }",
+            "@{",
+            "    HTTPS_PROXY = [string]$set['HTTPS_PROXY']",
+            "    HTTP_PROXY = [string]$set['HTTP_PROXY']",
+            "    NO_PROXY = [string]$set['NO_PROXY']",
+            "    SSL_CERT_FILE = [string]$set['SSL_CERT_FILE']",
+            "    REQUESTS_CA_BUNDLE = [string]$set['REQUESTS_CA_BUNDLE']",
+            "} | ConvertTo-Json -Compress",
+            "",
+          ].join("\n"),
+          "utf8",
+        );
+        const proc = Bun.spawnSync(
+          ["pwsh", "-NoLogo", "-NoProfile", "-File", scriptPath, jsonPath],
+          { stdout: "pipe", stderr: "pipe", windowsHide: true },
+        );
+        expect(proc.exitCode, proc.stderr.toString()).toBe(0);
+        const merged = z
+          .object({
+            HTTPS_PROXY: z.string(),
+            HTTP_PROXY: z.string(),
+            NO_PROXY: z.string(),
+            SSL_CERT_FILE: z.string(),
+            REQUESTS_CA_BUNDLE: z.string(),
+          })
+          .parse(JSON.parse(proc.stdout.toString()));
+        expect(merged).toEqual({
+          HTTPS_PROXY: DEFAULT_GATEWAY_PROXY_URL,
+          HTTP_PROXY: DEFAULT_GATEWAY_PROXY_URL,
+          NO_PROXY: GATEWAY_NO_PROXY,
+          SSL_CERT_FILE: posixPaths.caBundle,
+          REQUESTS_CA_BUNDLE: posixPaths.caBundle,
+        });
+      });
+    },
+  );
 });
 
 describe("syncGatewayCa", () => {
