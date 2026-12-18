@@ -561,6 +561,13 @@
         "!**/target/**"
       ]
     },
+    // The verdict depends on the merge base (CI_CHANGED_BASE or origin/main),
+    // which no input hash covers, so it is never cached. The probe is one
+    // oxlint pass of well under a second.
+    "//#cap-ratchet": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"]
+    },
     "//#compliance-check": {
       "inputs": [
         "package.json",
