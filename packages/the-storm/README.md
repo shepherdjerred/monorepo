@@ -2970,9 +2970,14 @@ activates the winning map's resources before bot arrivals and the selected
 preview. The host settings gate gives the first admitted human a comparator
 in hotbar slot 7. Members can also open that menu with `/snd options`; only
 the host can edit it. Auto fills the map target, Off disables bots, or a fixed
-count requests bots around admitted humans. Easy, Normal and Hard retain
-personality variation within their skill bands. Settings lock at vote close;
-later edits apply next round.
+count requests bots around admitted humans. The comparator cycles five
+difficulty tiers, Easy, Normal, Hard, Expert and Master, and a new lobby starts
+at Hard. Each tier is a skill band: a bot's drawn skill and every competence
+lever its personality offsets move stay inside the band, so personalities vary
+within a tier but never fall out of it. `/snd admin status`, the lobby's bot
+status line and the `bot_difficulty` property of `rwf_match_completed` name
+the tier the round's bots were drafted at (`none` when no host tier applied).
+Settings lock at vote close; later edits apply next round.
 
 Kills and assists use Red Warfare's responsibility shares: the damage log
 keeps each hit until the victim is back

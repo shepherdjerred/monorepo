@@ -204,7 +204,8 @@ public final class Director {
   }
 
   /**
-   * Explicit lobby difficulty replaces the adaptive skill shift, preserving personality offsets.
+   * Explicit lobby difficulty replaces the adaptive skill shift. Personality offsets vary each bot
+   * inside the tier, never out of it.
    */
   public static Pick inBand(Pick pick, BotDifficulty difficulty) {
     var bots =
@@ -213,8 +214,7 @@ public final class Director {
                 new Drafted(
                     bot.personality(),
                     bot.kit(),
-                    LeverCurves.at(
-                        difficulty.skill(bot.personality().skill()), offsets(bot.personality())),
+                    tiered(bot.personality(), bot.personality().skill(), difficulty),
                     bot.rating(),
                     bot.style()))
             .toList();
@@ -241,9 +241,19 @@ public final class Director {
     return new Drafted(
         bot.personality(),
         bot.kit(),
-        LeverCurves.at(difficulty.skill(varied), offsets(bot.personality())),
+        tiered(bot.personality(), varied, difficulty),
         bot.rating(),
         bot.style());
+  }
+
+  /**
+   * The levers of {@code personality} drawn at {@code base} skill inside {@code difficulty}: the
+   * skill is clamped to the tier, and so is every competence lever its offsets move.
+   */
+  static Levers tiered(Personality personality, double base, BotDifficulty difficulty) {
+    var skill = Math.clamp(difficulty.skill(base), difficulty.minimum(), difficulty.maximum());
+    return LeverCurves.within(
+        LeverCurves.at(skill, offsets(personality)), difficulty.minimum(), difficulty.maximum());
   }
 
   /** How far apart the best team split of humans plus {@code drafted} would be. */

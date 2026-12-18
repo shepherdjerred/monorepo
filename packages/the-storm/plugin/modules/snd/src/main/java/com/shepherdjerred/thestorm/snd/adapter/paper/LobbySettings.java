@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.adapter.content.SndConfig;
-import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.domain.match.Combatant;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -83,13 +82,7 @@ final class LobbySettings {
                     Math.max(0, config.match().maxCombatants() - runner.humans()));
             yield options.withCount(OptionalInt.of(count));
           }
-          case SettingsMenu.DIFFICULTY ->
-              options.withDifficulty(
-                  switch (options.difficulty()) {
-                    case EASY -> BotDifficulty.NORMAL;
-                    case NORMAL -> BotDifficulty.HARD;
-                    case HARD -> BotDifficulty.EASY;
-                  });
+          case SettingsMenu.DIFFICULTY -> options.withDifficulty(options.difficulty().next());
           default -> options;
         };
     if (!next.equals(options) && session.select(player.getUniqueId(), next)) {

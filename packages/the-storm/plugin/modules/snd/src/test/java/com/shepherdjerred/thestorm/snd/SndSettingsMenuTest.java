@@ -150,15 +150,44 @@ final class SndSettingsMenuTest {
   }
 
   @Test
-  void rolloutOnFreezesAnExplicitNormalDifficultyAtTheVoteClose() {
+  void rolloutOnFreezesAnExplicitHardDifficultyAtTheVoteClose() {
     var harness = start(true);
     var alice = harness.loadedPlayer("Alice");
     harness.enter(alice);
     harness.until(() -> harness.bots.lastDraft().isPresent());
-    assertThat(harness.bots.lastDraft().orElseThrow().difficulty()).contains(BotDifficulty.NORMAL);
+    assertThat(harness.bots.lastDraft().orElseThrow().difficulty()).contains(BotDifficulty.HARD);
     open(harness, alice);
-    click(harness, alice, 15);
     assertThat(label(alice, 15)).isEqualTo("Difficulty: Hard");
-    assertThat(harness.bots.lastDraft().orElseThrow().difficulty()).contains(BotDifficulty.NORMAL);
+    click(harness, alice, 15);
+    assertThat(label(alice, 15)).isEqualTo("Difficulty: Expert");
+    assertThat(harness.bots.lastDraft().orElseThrow().difficulty()).contains(BotDifficulty.HARD);
+  }
+
+  @Test
+  void theComparatorCyclesAllFiveTiersAndShowsEachTiersLore() {
+    var harness = start(true);
+    var alice = harness.loadedPlayer("Alice");
+    harness.enter(alice);
+    open(harness, alice);
+    var seen = new java.util.ArrayList<String>();
+    for (var i = 0; i < BotDifficulty.values().length; i++) {
+      click(harness, alice, 15);
+      seen.add(label(alice, 15));
+      assertThat(lore(alice, 15)).contains("Click to cycle Easy / Normal / Hard / Expert / Master");
+    }
+    assertThat(seen)
+        .containsExactly(
+            "Difficulty: Expert",
+            "Difficulty: Master",
+            "Difficulty: Easy",
+            "Difficulty: Normal",
+            "Difficulty: Hard");
+  }
+
+  private static java.util.List<String> lore(PlayerMock player, int slot) {
+    var item = requireNonNull(player.getOpenInventory().getTopInventory().getItem(slot));
+    return requireNonNull(item.getItemMeta().lore()).stream()
+        .map(line -> PlainTextComponentSerializer.plainText().serialize(line))
+        .toList();
   }
 }

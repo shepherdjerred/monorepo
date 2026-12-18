@@ -316,7 +316,7 @@ final class PlayerListener implements Listener {
       event.setUseItemInHand(Event.Result.DENY);
       event.setUseInteractedBlock(Event.Result.DENY);
       if (event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
-        runner.openSettings(player);
+        runner.lobbySettings().open(player);
       }
       return true;
     }

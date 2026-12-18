@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.snd.adapter.content.SndConfig;
 import com.shepherdjerred.thestorm.snd.app.BotBondView;
+import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.JoinGate;
 import com.shepherdjerred.thestorm.snd.app.SealedParticipants;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
@@ -316,7 +317,7 @@ final class SndCommands {
         .then(
             Commands.literal("options")
                 .requires(permission(SndPermissions.PLAY))
-                .executes(ctx -> asPlayer(ctx, runner::openSettings)))
+                .executes(ctx -> asPlayer(ctx, player -> runner.lobbySettings().open(player))))
         .then(
             Commands.literal("settings")
                 .requires(permission(SndPermissions.PLAY).or(permission(SndPermissions.SPECTATE)))
@@ -1019,6 +1020,14 @@ final class SndCommands {
             + (match.members().size() - runner.humans())
             + " bots, bot roster "
             + (bots.roster().isPresent() ? "present" : "absent"));
+    var session = runner.session();
+    Texts.info(
+        sender,
+        "Bot tier: "
+            + runner.population().tier().map(BotDifficulty::key).orElse("none")
+            + ", host selected: "
+            + session.selected().difficulty().key()
+            + (session.locked() ? " (next round)" : ""));
     Texts.info(
         sender,
         "Watchers: "

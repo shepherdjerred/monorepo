@@ -128,7 +128,27 @@ final class MatchAnalyticsTest {
         .containsEntry("map", "harbour")
         .containsEntry("kit", "longbow")
         .containsEntry("survived", true)
+        .containsEntry("bot_difficulty", "none")
         .containsKeys("kills", "assists", "duration_s", "map", "kit");
+  }
+
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(
+      com.shepherdjerred.thestorm.snd.app.BotDifficulty.class)
+  void aFinishedMatchReportsTheTierItsBotsWereDraftedAt(
+      com.shepherdjerred.thestorm.snd.app.BotDifficulty tier) {
+    var recording = new Recording();
+    var events = new SndAnalytics(recording);
+    events.botsDrafted(Optional.of(tier));
+    var match = start(events);
+    accept(events, match, new MatchEvent.Stop(), Samples.T0.plusSeconds(75));
+
+    assertThat(recording.games)
+        .filteredOn(entry -> entry.getKey() == ProductAnalytics.GameEvent.RWF_MATCH_COMPLETED)
+        .singleElement()
+        .satisfies(entry ->
+            assertThat(entry.getValue())
+                .containsEntry("bot_difficulty", tier.name().toLowerCase(java.util.Locale.ROOT)));
   }
 
   @Test

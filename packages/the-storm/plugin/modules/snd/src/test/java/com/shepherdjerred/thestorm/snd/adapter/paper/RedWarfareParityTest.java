@@ -21,6 +21,7 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 
@@ -151,6 +152,31 @@ final class RedWarfareParityTest {
         .containsExactly("", "Map: Harbour", "Players: 8", "", "Game starting in 41");
     assertThat(plain(Scoreboards.GAME_TITLE)).isEqualTo("Teams");
     assertThat(plain(Scoreboards.LOBBY_TITLE)).isEqualTo("Search and Destroy");
+  }
+
+  @Test
+  void theBotsTierTakesItsOwnSidebarLineSoNoEntryOverflows() {
+    var counting =
+        new LobbyStatus(
+                LobbyStatus.Stage.COUNTDOWN, Optional.empty(), 1, 0, 0, 80, 0.1, Optional.empty())
+            .withBotStatus("Bots join after voting closes in 12s" + BotPopulation.TIER_SEPARATOR + "Master");
+
+    var lines = Scoreboards.lobbyLines(counting);
+
+    assertThat(plain(lines))
+        .containsExactly(
+            "",
+            "Map: Voting..",
+            "Players: 1",
+            "Bots join after voting closes in 12s",
+            "Bot tier: Master",
+            "",
+            "Game starting in 80");
+    // Each sidebar entry carries a colour code and a line code: four characters of the 40.
+    assertThat(lines)
+        .allSatisfy(line -> assertThat(
+                LegacyComponentSerializer.legacySection().serialize(line).length() + 2)
+            .isLessThanOrEqualTo(40));
   }
 
   @Test

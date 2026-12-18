@@ -14,14 +14,27 @@ final class BotPopulation {
   private final MatchRunner runner;
   private final Bots bots;
   private final BotArrivals arrivals;
+  private final SndAnalytics product;
   private final int maximum;
   private int drafted;
+  private Optional<BotDifficulty> tier = Optional.empty();
 
-  BotPopulation(MatchRunner runner, Bots bots, BotArrivals arrivals, int maximum) {
+  /**
+   * What the population drafts with.
+   *
+   * @param bots the bot module's roster
+   * @param arrivals the scheduled walk-ins
+   * @param product where the drafted tier is reported
+   * @param maximum the most combatants a match admits
+   */
+  record Parts(Bots bots, BotArrivals arrivals, SndAnalytics product, int maximum) {}
+
+  BotPopulation(MatchRunner runner, Parts parts) {
     this.runner = runner;
-    this.bots = bots;
-    this.arrivals = arrivals;
-    this.maximum = maximum;
+    this.bots = parts.bots();
+    this.arrivals = parts.arrivals();
+    this.product = parts.product();
+    this.maximum = parts.maximum();
   }
 
   void draft(MapDefinition map, OptionalInt showcase) {
@@ -39,18 +52,40 @@ final class BotPopulation {
         configured ? Optional.of(options.difficulty()) : Optional.<BotDifficulty>empty();
     var added = bots.fill(new BotDraftRequest(match.matchId(), count, difficulty));
     drafted = existingBots + added.size();
+    tier = difficulty;
+    product.botsDrafted(difficulty);
     var now = runner.now();
     arrivals.schedule(added, match.seed(), now, RunnerRules.arrivalBudget(match, now));
   }
 
   void reset() {
     drafted = 0;
+    tier = Optional.empty();
   }
+
+  /**
+   * The tier this round's bots play at: the frozen draft's once drafted, else the host's selection
+   * while host settings are on.
+   */
+  Optional<BotDifficulty> tier() {
+    if (tier.isPresent() || drafted > 0) return tier;
+    return runner.features().hostSettings() && !runner.showcase()
+        ? Optional.of(runner.session().current().difficulty())
+        : Optional.empty();
+  }
+
+  /** Separates the bots' population from their tier in {@link #status()}. */
+  static final String TIER_SEPARATOR = " · ";
 
   String status() {
     var settings = runner.session().current();
     if (settings.count().isPresent() && settings.count().getAsInt() == 0) return "Bots off";
     if (bots.roster().isEmpty()) return "Bots unavailable";
+    var line = population();
+    return tier().map(level -> line + TIER_SEPARATOR + level.displayName()).orElse(line);
+  }
+
+  private String population() {
     if (arrivals.size() > 0) {
       var seconds =
           arrivals.nextIn(runner.now()).map(delay -> (delay.toMillis() + 999) / 1000).orElseThrow();
