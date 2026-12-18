@@ -210,7 +210,7 @@ const LANGUAGE_OF_TYPE: Readonly<Record<FileType, Language | undefined>> = {
   toml: "toml",
   typescript: "typescript",
   vue: "typescript",
-  xaml: undefined,
+  xaml: "xaml",
   xml: undefined,
   yaml: "yaml",
 };
