@@ -261,4 +261,17 @@ export const retiredFlagDeclarations = [
     namespace: "temporal",
     key: "temporal-api-credit-ledger",
   },
+  // The durable-orchestration cutover is complete: #5683 removed the last
+  // reader (orchestration-cutover.ts). It was a base inventory flag with beta
+  // and prod overrides, so it exists in both environments.
+  {
+    environment: "beta",
+    namespace: "scout",
+    key: "scout_durable_orchestration_enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "scout",
+    key: "scout_durable_orchestration_enabled",
+  },
 ] as const;

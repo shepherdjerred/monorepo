@@ -374,10 +374,6 @@
       "date": "2026-11-20T07:23:35.000Z",
       "onOrBefore": false
     },
-    "scout_durable_orchestration_enabled": {
-      "date": "2026-10-13T19:20:41.000Z",
-      "onOrBefore": false
-    },
     "scout_operations_console_enabled": {
       "date": "2026-09-14T19:37:48.000Z",
       "onOrBefore": false
