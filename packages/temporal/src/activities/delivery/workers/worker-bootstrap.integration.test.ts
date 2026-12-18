@@ -102,7 +102,6 @@ beforeAll(async () => {
         { token: "local-worker-executor", principal: testExecutor },
       ],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => ["temporal/prod"],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
     },

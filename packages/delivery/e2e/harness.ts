@@ -23,7 +23,6 @@ export async function serveHarness(options: {
   cluster: Awaited<ReturnType<typeof createTestDatabase>>;
   delivery: Delivery;
   port: number;
-  enabledEnvironments: string[];
   /** The images the ArgoCD double reports running, by Application name. */
   liveImages?: FixtureLiveImages;
   /** The run the Woodpecker double reports for a pipeline number. */
@@ -52,7 +51,6 @@ export async function serveHarness(options: {
       publicOrigin: origin,
       machineCredentials: options.machineCredentials ?? [],
       writesEnabled: () => Promise.resolve(true),
-      enabledEnvironments: () => Promise.resolve(options.enabledEnvironments),
       operatorLogins: () => Promise.resolve([testOperator.id]),
       trustedProxyAddresses: () => Promise.resolve(["127.0.0.1"]),
     },

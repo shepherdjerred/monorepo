@@ -4,23 +4,8 @@ import { catalogDocument } from "#testing/catalog-fixture.ts";
 import { publishCiRunner } from "#testing/model-fixture.ts";
 import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
 import type { EvidenceInput } from "#shared/contract.ts";
-import {
-  CHANNEL_PROD,
-  OPERATOR_PROD,
-  STACK_PROD,
-  seedOperatorRun,
-  seedWaitingPlan,
-  withStack,
-} from "./model-plan.ts";
-import {
-  HELD_PROD,
-  IDLE_FAILED,
-  INTERRUPTED,
-  RECOVERY_PROD,
-  seedHeldRetry,
-  seedRecovery,
-  withRecovery,
-} from "./model-recovery.ts";
+import { seedOperatorRun, seedWaitingPlan, withStack } from "./model-plan.ts";
+import { seedHeldRetry, seedRecovery, withRecovery } from "./model-recovery.ts";
 
 // The model state the browser specs read, built only through Delivery's own
 // catalog, publication, request, approval, execution, monitor and restore
@@ -30,19 +15,6 @@ export const MODEL_PROD = "arcade/prod";
 export const MODEL_BETA = "arcade/beta";
 /** The third release's image, the one both Arcade environments accepted. */
 export const MODEL_ACCEPTED_IMAGE = `docker.io/shepherdjerred/arcade@sha256:${"3".repeat(64)}`;
-export const MODEL_ENVIRONMENTS = [
-  MODEL_BETA,
-  MODEL_PROD,
-  "delivery/prod",
-  "sjer-red/prod",
-  STACK_PROD,
-  OPERATOR_PROD,
-  CHANNEL_PROD,
-  RECOVERY_PROD,
-  HELD_PROD,
-  IDLE_FAILED,
-  INTERRUPTED,
-];
 
 type Document = Awaited<ReturnType<typeof catalogDocument>>;
 type Recipe = Document["recipes"][number]["definition"];

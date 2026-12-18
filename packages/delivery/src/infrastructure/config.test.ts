@@ -16,11 +16,7 @@ test("behavior defaults decode through the flag value registry", async () => {
     value: false,
     source: "default",
   });
-  for (const key of [
-    "enabledEnvironments",
-    "operatorLogins",
-    "enrichmentSources",
-  ] as const) {
+  for (const key of ["operatorLogins", "enrichmentSources"] as const) {
     expect(await config.get(key)).toEqual({ value: [], source: "default" });
   }
   expect(await config.get("executorConcurrency")).toEqual({

@@ -316,7 +316,6 @@ describe("Delivery outbox dispatch over real PostgreSQL and HTTP", () => {
         publicOrigin: "http://localhost",
         machineCredentials: [{ token, principal: testExecutor }],
         writesEnabled: async () => writesEnabled,
-        enabledEnvironments: async () => [fixture.environment.id],
         operatorLogins: async () => [],
         trustedProxyAddresses: async () => [],
       },

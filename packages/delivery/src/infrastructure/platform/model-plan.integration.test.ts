@@ -118,7 +118,6 @@ test("a rejection is the deployment's one decision: it discards the plan, and th
   const app = createTestApp(context.delivery, {
     machineCredentials: [],
     writesEnabled: () => Promise.resolve(true),
-    enabledEnvironments: () => Promise.resolve(["tofu-cloudflare/prod"]),
   });
   const decide = (body: unknown) =>
     app.request(
@@ -231,7 +230,6 @@ test("an executor cannot record the plan approval its approve step waits on", as
   const app = createTestApp(context.delivery, {
     machineCredentials: [{ token, principal: testExecutor }],
     writesEnabled: () => Promise.resolve(true),
-    enabledEnvironments: () => Promise.resolve(["tofu-cloudflare/prod"]),
   });
   const write = (key: string) =>
     app.request(

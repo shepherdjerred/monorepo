@@ -40,10 +40,7 @@ let operator: ReturnType<typeof createDeliveryClient>;
 beforeAll(async () => {
   cluster = await createTestDatabase();
   fixture = await platformFixture(cluster.database);
-  ({ server, operator } = executionApiFixture(
-    fixture.delivery,
-    fixture.environmentIds,
-  ));
+  ({ server, operator } = executionApiFixture(fixture.delivery));
   vi.stubEnv("DELIVERY_API_URL", server.url.origin);
   vi.stubEnv("DELIVERY_EXECUTOR_TOKEN", "platform-test-executor");
 }, 60_000);

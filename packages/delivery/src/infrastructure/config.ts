@@ -122,12 +122,6 @@ export function behaviorConfig(stage: string) {
         default: false,
         names: { flag: "delivery-writes-enabled" },
       },
-      enabledEnvironments: {
-        schema: flagValueSchema("delivery-enabled-environments"),
-        sources: ["flag", "default"],
-        default: "[]",
-        names: { flag: "delivery-enabled-environments" },
-      },
       operatorLogins: {
         schema: flagValueSchema("delivery-operator-logins"),
         sources: ["flag", "default"],
@@ -165,7 +159,6 @@ export function behaviorConfig(stage: string) {
         },
         kinds: {
           writesEnabled: "boolean",
-          enabledEnvironments: flagValueKind("delivery-enabled-environments"),
           operatorLogins: flagValueKind("delivery-operator-logins"),
           enrichmentSources: flagValueKind("delivery-enrichment-sources"),
           executorConcurrency: flagValueKind("delivery-executor-concurrency"),
@@ -231,7 +224,6 @@ export type RuntimeConfig = {
   publicOrigin: string;
   machineCredentials: z.infer<typeof MachineCredentialSchema>[];
   writesEnabled: () => Promise<boolean>;
-  enabledEnvironments: () => Promise<string[]>;
   operatorLogins: () => Promise<string[]>;
   trustedProxyAddresses: () => Promise<string[]>;
 };

@@ -533,20 +533,6 @@
         "count": 1
       }
     ],
-    "delivery-enabled-environments": [
-      {
-        "package": "@shepherdjerred/delivery",
-        "file": "packages/delivery/src/infrastructure/config.ts",
-        "kind": "call-argument",
-        "count": 2
-      },
-      {
-        "package": "@shepherdjerred/delivery",
-        "file": "packages/delivery/src/infrastructure/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "delivery-enrichment-sources": [
       {
         "package": "@shepherdjerred/delivery",
@@ -2857,6 +2843,7 @@
     ]
   },
   "unreferenced": [
+    "delivery-enabled-environments",
     "mvp_votes_enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",

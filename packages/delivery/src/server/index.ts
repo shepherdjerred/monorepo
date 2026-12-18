@@ -206,8 +206,6 @@ const app = createApp({
     machineCredentials: bootstrap.DELIVERY_MACHINE_CREDENTIALS,
     writesEnabled: () =>
       behaviorConfig(bootstrap.ENVIRONMENT).value("writesEnabled"),
-    enabledEnvironments: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("enabledEnvironments"),
     operatorLogins: () =>
       behaviorConfig(bootstrap.ENVIRONMENT).value("operatorLogins"),
     trustedProxyAddresses: createTrustedProxyAddresses(),

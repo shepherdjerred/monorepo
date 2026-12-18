@@ -78,7 +78,6 @@ describe("Delivery API authorization and kill switch", () => {
         ],
         writesEnabled: async () => writes,
         // v2 admits by lifecycle; the enable list is not read (4.10).
-        enabledEnvironments: async () => [],
         operatorLogins: async () => ["operator@example.com"],
         trustedProxyAddresses: async () => ["127.0.0.1"],
       },

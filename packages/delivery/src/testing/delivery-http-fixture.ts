@@ -58,7 +58,6 @@ export function useDeliveryHttp(options: {
         publicOrigin: "http://delivery.test",
         machineCredentials: options.machineCredentials,
         writesEnabled: () => Promise.resolve(options.writesEnabled),
-        enabledEnvironments: () => Promise.resolve([]),
         trustedProxyAddresses: () => Promise.resolve([]),
         operatorLogins: () => Promise.resolve([]),
       },

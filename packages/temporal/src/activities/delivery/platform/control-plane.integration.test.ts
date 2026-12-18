@@ -73,7 +73,7 @@ beforeAll(async () => {
           (artifact) => artifact.id === original.priorChart.artifactId,
         ),
       });
-      const catalogApi = executionApiFixture(original.delivery, []);
+      const catalogApi = executionApiFixture(original.delivery);
       try {
         await verifyBootstrapControlPlane(selected, "/unused", (query) =>
           catalogApi.operator.findQualifiedArtifact(
@@ -130,7 +130,7 @@ beforeAll(async () => {
       expect(await cluster.database.deployment.count()).toBe(0);
     },
   );
-  api = executionApiFixture(fixture.delivery, [fixture.environment.id]);
+  api = executionApiFixture(fixture.delivery);
   vi.stubEnv("DELIVERY_API_URL", api.server.url.origin);
   vi.stubEnv("DELIVERY_EXECUTOR_TOKEN", "platform-test-executor");
 }, 60_000);

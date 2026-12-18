@@ -216,7 +216,6 @@ test("fresh runtime-equivalent imageB and later site-onlyC retain genuine image 
         { token: "fixture-publisher", principal: testPublisher },
       ],
       writesEnabled: async () => false,
-      enabledEnvironments: async () => [],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
     },

@@ -103,7 +103,6 @@ function api(readers?: WorkerRecoveryReaders) {
     config: {
       publicOrigin: "http://delivery.test",
       writesEnabled: async () => false,
-      enabledEnvironments: async () => [],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
       machineCredentials: [

@@ -197,7 +197,7 @@ export function createApp(options: Options) {
     }
     await next();
   });
-  // v2 admits by catalog lifecycle; the enable-list flag is no longer read.
+  // v2 admits by catalog lifecycle.
   async function enabled(environmentId: string) {
     await requireAdmitting(options.delivery.database, environmentId);
   }

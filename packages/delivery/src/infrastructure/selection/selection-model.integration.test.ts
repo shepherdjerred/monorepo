@@ -265,7 +265,6 @@ describe("selections (4.9, 4.12)", () => {
     const app = createTestApp(context.delivery, {
       machineCredentials: [],
       writesEnabled: () => Promise.resolve(true),
-      enabledEnvironments: () => Promise.resolve([env.id]),
     });
     const response = await app.request(
       `/api/v1/deployments/${overridden.id}/retry`,
@@ -1070,7 +1069,6 @@ describe("self-hosted handoff (D7, D8)", () => {
     const app = createTestApp(context.delivery, {
       machineCredentials: [{ token, principal: testExecutor }],
       writesEnabled: () => Promise.resolve(false),
-      enabledEnvironments: () => Promise.resolve([]),
     });
     const response = await app.request(`/api/v1/deployments/${id}/successor`, {
       method: "POST",

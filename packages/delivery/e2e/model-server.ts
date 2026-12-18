@@ -3,11 +3,7 @@ import { z } from "zod";
 import { Delivery } from "#infrastructure/delivery.ts";
 import { MachineCredentialSchema } from "#infrastructure/config.ts";
 import { serveHarness } from "./harness.ts";
-import {
-  MODEL_ACCEPTED_IMAGE,
-  MODEL_ENVIRONMENTS,
-  seedModelBrowser,
-} from "./model.ts";
+import { MODEL_ACCEPTED_IMAGE, seedModelBrowser } from "./model.ts";
 import { describeSeededCommits } from "./commits.ts";
 import { RECOVERY_LIVE_IMAGE } from "./model-recovery.ts";
 
@@ -34,7 +30,6 @@ try {
     cluster,
     delivery,
     port: harnessPort,
-    enabledEnvironments: MODEL_ENVIRONMENTS,
     // Both Arcade Applications run the image their environment accepted;
     // Streambot runs the image of the release recovery read back as applied.
     liveImages: {

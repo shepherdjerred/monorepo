@@ -40,7 +40,6 @@ beforeEach(async () => {
       },
     ],
     writesEnabled: () => Promise.resolve(writes),
-    enabledEnvironments: () => Promise.resolve(fixture.environmentIds),
   });
 });
 

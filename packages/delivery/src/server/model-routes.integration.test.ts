@@ -41,7 +41,6 @@ beforeEach(async () => {
     config: {
       publicOrigin: "http://delivery.test",
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
       operatorLogins: async () => [OPERATOR],
       trustedProxyAddresses: async () => ["127.0.0.1"],
       machineCredentials: Object.entries(principals).map(

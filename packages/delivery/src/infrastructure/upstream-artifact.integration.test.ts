@@ -313,7 +313,6 @@ test("acquisition and exact lookup use real HTTP auth, the committed catalog all
     config: {
       publicOrigin: "http://delivery.test",
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
       machineCredentials: [

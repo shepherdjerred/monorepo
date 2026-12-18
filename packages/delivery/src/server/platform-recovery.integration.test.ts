@@ -29,7 +29,6 @@ beforeEach(async () => {
   app = createTestApp(fixture.delivery, {
     machineCredentials: [{ token, principal: testExecutor }],
     writesEnabled: () => Promise.resolve(writes),
-    enabledEnvironments: () => Promise.resolve(fixture.environmentIds),
   });
 });
 async function recovery(stack = "github") {

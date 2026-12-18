@@ -655,9 +655,9 @@ environment selections.
 
 ## Reviewed registrations
 
-The registration catalog covers ordinary applications, static sites, and
-specialized releases. [Ordinary definitions](registrations/ordinary),
-[static-site definitions](registrations/static), and
+The registration catalog covers ordinary applications and specialized
+releases; static sites have only [model recipes](registrations/v2).
+[Ordinary definitions](registrations/ordinary) and
 [specialized definitions](registrations/specialized) declare their artifact
 components, execution adapter, verification and approval policy. The homelab's
 `delivery-target-policy.ts` checks the complete Application inventory against
@@ -765,8 +765,7 @@ returned by the identity endpoint. Health checks also require no Kubernetes acce
 
 Typed configuration resolves fresh flag snapshots for `delivery-writes-enabled`,
 `delivery-operator-logins` and `delivery-enrichment-sources`. Admission and the
-ownership handover read the catalog lifecycle, never
-`delivery-enabled-environments`; that flag is v1's enable list. Defaults deny writes, authorize no human logins
+ownership handover read the catalog lifecycle. Defaults deny writes, authorize no human logins
 and query no external integration. The enrichment flag is a JSON list drawn
 from `woodpecker`, `github` and `argocd`. The GitHub token is the
 `githubReader` 1Password item in the homelab Delivery activation, mounted as

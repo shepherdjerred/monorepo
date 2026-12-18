@@ -54,7 +54,6 @@ test("a request the app serves while draining extends the drain; a probe does no
     {
       machineCredentials: [],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
     },
     undefined,
     { drain },
@@ -74,7 +73,6 @@ test("readiness verifies initial PostgreSQL connectivity once, then serves probe
     const app = createTestApp(delivery, {
       machineCredentials: [],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
     });
     querySpy.mockRejectedValueOnce(new Error("startup connection pending"));
     const unready = await app.request("/readyz");
