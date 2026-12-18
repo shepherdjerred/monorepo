@@ -10,21 +10,30 @@
  * it allows, until the baseline is tightened. The rules, the languages they
  * read and the file universe (`git ls-files`) are in `quality-ratchet-rules.ts`
  * and `quality-ratchet-files.ts`.
+ *
+ * The `file-length` entry works the same way for length: a tracked source file
+ * over 500 physical lines, in any language but TypeScript, is pinned at its
+ * line count.
  */
 
 import { z } from "zod";
 import { run } from "../lib/run.ts";
 import {
   EXCLUDED_PATH_PREFIXES,
+  FILE_LENGTH_LIMIT,
   isInScope,
+  isLengthChecked,
   isTestPath,
   languageOfPath,
   languageOfShebang,
+  physicalLines,
   type Language,
 } from "./quality-ratchet-files.ts";
 import { READ_LANGUAGES, RULES, type Rule } from "./quality-ratchet-rules.ts";
 
 export const BASELINE_FILE = ".quality-baseline.json";
+/** The baseline entry for the file-length rule; it is not a pattern rule. */
+export const FILE_LENGTH_KEY = "file-length";
 
 const countMap = z.record(z.string(), z.number().int().positive());
 const BaselineSchema = z.record(z.string(), countMap);
@@ -34,7 +43,7 @@ export type Counts = Map<string, Map<string, number>>;
 
 export function parseBaseline(text: string, rules = RULES): Baseline {
   const baseline = BaselineSchema.parse(JSON.parse(text));
-  const expected = rules.map((rule) => rule.key).sort();
+  const expected = [...rules.map((rule) => rule.key), FILE_LENGTH_KEY].sort();
   const actual = Object.keys(baseline).sort();
   if (expected.join("\n") !== actual.join("\n")) {
     throw new Error(
@@ -92,6 +101,24 @@ export function isCandidate(path: string): boolean {
 
 const READ_BATCH = 256;
 
+/** Tracked files over the length limit, with their physical line counts. */
+export async function countLongFiles(
+  paths: readonly string[],
+  readBytes: (path: string) => Promise<Uint8Array>,
+): Promise<Map<string, number>> {
+  const long = new Map<string, number>();
+  const candidates = paths.filter((path) => isLengthChecked(path));
+  for (let start = 0; start < candidates.length; start += READ_BATCH) {
+    const batch = candidates.slice(start, start + READ_BATCH);
+    const all = await Promise.all(batch.map(async (path) => readBytes(path)));
+    for (const [index, path] of batch.entries()) {
+      const lines = physicalLines(all[index] ?? new Uint8Array());
+      if (lines > FILE_LENGTH_LIMIT) long.set(path, lines);
+    }
+  }
+  return long;
+}
+
 export async function countFiles(
   paths: readonly string[],
   read: (path: string) => Promise<string>,
@@ -139,6 +166,12 @@ async function readTracked(path: string): Promise<string> {
   return (await file.exists()) ? file.text() : "";
 }
 
+/** A tracked file's bytes, or none when the working tree has deleted it. */
+async function readTrackedBytes(path: string): Promise<Uint8Array> {
+  const file = Bun.file(path);
+  return (await file.exists()) ? file.bytes() : new Uint8Array();
+}
+
 /** Baseline exclusions that match no tracked path; a stale one must be removed. */
 export function staleExclusions(trackedPaths: readonly string[]): string[] {
   return EXCLUDED_PATH_PREFIXES.filter(
@@ -159,6 +192,25 @@ export function suppressionFiles(paths: readonly string[]): string[] {
     .sort();
 }
 
+/** What a count measures, where it is not matching lines (read by `judgeRule`). */
+const COUNT_UNITS: Readonly<Record<string, string>> = {
+  [FILE_LENGTH_KEY]: "lines",
+};
+
+function shrunkFailure(
+  key: string,
+  file: string,
+  actual: number,
+  allowed: number,
+): string | undefined {
+  if (actual >= allowed) return undefined;
+  const unit = COUNT_UNITS[key];
+  if (unit !== undefined && actual === 0) {
+    return `${file} no longer exceeds the limit but is allowed ${String(allowed)} ${unit} — remove the entry`;
+  }
+  return `${file} has ${String(actual)} ${unit ?? `${key} matches`} but ${String(allowed)} allowed — tighten to ${String(actual)}${actual === 0 ? " (remove the entry)" : ""}`;
+}
+
 /**
  * Compare one rule's counts with its allowance. With `only`, judge just
  * those files (a staged change); otherwise judge every file both ways.
@@ -176,7 +228,7 @@ export function judgeRule(
     const allowedForFile = allowed[file];
     if (allowedForFile === undefined) {
       failures.push(
-        `${key} found in unallowed file: ${file} (${String(count)} occurrences)`,
+        `${key} found in unallowed file: ${file} (${String(count)} ${COUNT_UNITS[key] ?? "occurrences"})`,
       );
     } else if (count > allowedForFile) {
       failures.push(
@@ -186,12 +238,13 @@ export function judgeRule(
   }
   for (const [file, allowedCount] of Object.entries(allowed)) {
     if (!judged(file)) continue;
-    const actual = current.get(file) ?? 0;
-    if (actual < allowedCount) {
-      failures.push(
-        `${file} has ${String(actual)} ${key} matches but ${String(allowedCount)} allowed — tighten to ${String(actual)}${actual === 0 ? " (remove the entry)" : ""}`,
-      );
-    }
+    const failure = shrunkFailure(
+      key,
+      file,
+      current.get(file) ?? 0,
+      allowedCount,
+    );
+    if (failure !== undefined) failures.push(failure);
   }
   return failures;
 }
@@ -217,6 +270,7 @@ export async function judgeTree(only?: ReadonlySet<string>): Promise<Verdict> {
   const paths =
     only === undefined ? tracked : tracked.filter((p) => only.has(p));
   const counts = await countFiles(paths, readTracked);
+  const long = await countLongFiles(paths, readTrackedBytes);
   const summary: string[] = [];
   for (const rule of RULES) {
     const current = counts.get(rule.key) ?? new Map<string, number>();
@@ -226,17 +280,57 @@ export async function judgeTree(only?: ReadonlySet<string>): Promise<Verdict> {
     );
     failures.push(...judgeRule(rule.key, current, allowed, only));
   }
+  const allowedLong = baseline[FILE_LENGTH_KEY] ?? {};
+  summary.push(
+    `  ${FILE_LENGTH_KEY}: ${String(long.size)} / ${String(Object.keys(allowedLong).length)} files over ${String(FILE_LENGTH_LIMIT)} lines allowed`,
+  );
+  failures.push(...judgeRule(FILE_LENGTH_KEY, long, allowedLong, only));
   return { failures, summary };
 }
 
+/**
+ * The file-length allowance lowered to today's counts: a file that shrank
+ * gets its new count, a file at or under the limit loses its entry. A file
+ * that grew keeps its old value (and still fails), and none is ever added.
+ */
+export function tightenLengths(
+  allowed: Readonly<Record<string, number>>,
+  current: ReadonlyMap<string, number>,
+): Record<string, number> {
+  const tightened: Record<string, number> = {};
+  for (const [file, limit] of Object.entries(allowed)) {
+    const actual = current.get(file);
+    if (actual !== undefined) tightened[file] = Math.min(actual, limit);
+  }
+  return tightened;
+}
+
+async function tightenFileLength(): Promise<void> {
+  const baseline = parseBaseline(await Bun.file(BASELINE_FILE).text());
+  const long = await countLongFiles(await trackedFiles(), readTrackedBytes);
+  const before = baseline[FILE_LENGTH_KEY] ?? {};
+  const after = tightenLengths(before, long);
+  await Bun.write(
+    BASELINE_FILE,
+    `${JSON.stringify({ ...baseline, [FILE_LENGTH_KEY]: after }, null, 2)}\n`,
+  );
+  console.log(
+    `${FILE_LENGTH_KEY}: ${String(Object.keys(before).length)} entries tightened to ${String(Object.keys(after).length)}`,
+  );
+}
+
 async function main() {
+  if (process.argv.includes("--tighten-file-length")) {
+    await tightenFileLength();
+    return;
+  }
   const { failures, summary } = await judgeTree();
   console.log("Suppression counts (current / allowed):");
   for (const line of summary) console.log(line);
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   if (failures.length > 0) {
     console.error(
-      `\nQuality ratchet failed. Fix the cause; a deliberate exception is a reviewed\nper-file entry in ${BASELINE_FILE}.`,
+      `\nQuality ratchet failed. Fix the cause; a deliberate exception is a reviewed\nper-file entry in ${BASELINE_FILE}.\nA file-length entry that is too high is lowered by --tighten-file-length.`,
     );
     process.exit(1);
   }

@@ -247,6 +247,33 @@ fails. A deliberate exception is a per-file baseline entry, reviewed in the
 pull request, never a skipped hook. Each rule's test seeds one violation per
 language and proves it is counted.
 
+## Source files may not grow past 500 lines
+
+The same ratchet holds a length limit for every language that oxlint does not
+cover. A tracked source file of more than 500 physical lines must be listed
+under `file-length` in `.quality-baseline.json` with its line count, and the
+count may only fall. A new file over the limit, or a listed file that grew,
+fails. A listed file that shrank, or dropped to 500 or fewer, fails too until
+its entry is lowered or removed, so the headroom is not spent later;
+`bun scripts/tools/quality-ratchet.ts --tighten-file-length` does that, and can
+only lower or drop entries, never add or raise one.
+
+Lines are physical: the file's newlines, plus one when the last line has no
+terminator. They are counted from bytes, so they do not depend on encoding or
+on how a language's linter treats comments. That is why TypeScript is left out:
+oxlint's `max-lines` skips comments and allows tests 1,500 lines, and the cap
+ratchet already holds that count, so a second rule that disagreed with it would
+freeze legal test files. The rule reads Java and Kotlin, Rust, Go, C#, Python,
+Swift, CSS, JavaScript, Astro, XAML, PHP, shell, PowerShell, Lua and
+Dockerfiles. It does not read data and prose: SQL migrations (immutable and
+checksummed), HTML, Markdown, JSON, YAML, TOML and HCL. Generated code (a
+`generated/` directory in any case, or a `.generated.` file name) and the
+vendored `discord-video-stream` fork are left out, and so is anything not
+tracked: build output never counts, while hand-written code under `dist/` does.
+
+The task's Turbo `inputs` list every one of those extensions, so a cached pass
+cannot hide a Java file that grew.
+
 ## Coverage may not fall
 
 Test coverage is enforced on the same terms: as a gate that can fail, scoped
