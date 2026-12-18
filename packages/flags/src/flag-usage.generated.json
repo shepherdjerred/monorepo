@@ -2879,7 +2879,6 @@
     ]
   },
   "unreferenced": [
-    "delivery-enabled-environments",
     "mvp_votes_enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",

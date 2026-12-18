@@ -86,10 +86,6 @@
       "date": "2026-08-26T01:11:52.000Z",
       "onOrBefore": true
     },
-    "delivery-enabled-environments": {
-      "date": "2026-10-18T06:37:51.000Z",
-      "onOrBefore": false
-    },
     "delivery-enrichment-sources": {
       "date": "2026-10-20T05:51:33.000Z",
       "onOrBefore": false

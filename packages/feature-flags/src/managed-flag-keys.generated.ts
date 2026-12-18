@@ -35,7 +35,6 @@ export type DeliveryBooleanFlagKey =
   (typeof DELIVERY_BOOLEAN_FLAG_KEYS)[number];
 
 export const DELIVERY_VARIANT_FLAG_KEYS = [
-  "delivery-enabled-environments",
   "delivery-enrichment-sources",
   "delivery-operator-logins",
   "delivery-executor-concurrency",
