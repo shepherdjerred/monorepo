@@ -53,10 +53,8 @@ import {
   WOODPECKER_CI_NAMESPACE,
   WOODPECKER_NAMESPACE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
-import {
-  CI_WORKSPACE_ROUTE_CONFIG_MAP,
-  workspaceRouteBootGateScript,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
+import { CI_WORKSPACE_ROUTE_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
+import { workspaceRouteBootGateScript } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route-boot-gate.ts";
 import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-clone-policy.ts";
 
 /**

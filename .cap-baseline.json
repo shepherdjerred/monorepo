@@ -1596,7 +1596,6 @@
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker-network-policies.ts": 421,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts": 499,
     "packages/homelab/src/cdk8s/src/resources/woodpecker/maintenance-worker.ts": 454,
-    "packages/homelab/src/cdk8s/src/resources/woodpecker/workspace-route.ts": 410,
     "packages/homelab/src/helm-types/src/type-converter.ts": 455,
     "packages/homelab/src/helm-types/src/yaml-comments.ts": 476,
     "packages/homelab/src/platform-model.ts": 479,

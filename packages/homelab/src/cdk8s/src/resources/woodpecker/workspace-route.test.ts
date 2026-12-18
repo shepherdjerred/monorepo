@@ -9,12 +9,14 @@ import {
   CI_RAM_ADMISSION_FREE_BYTES,
   CI_RAM_GOLDEN_CONFIG_MAP,
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
-  BOOT_GATE_DEGRADED_REASON,
   WORKSPACE_ROUTE_VARIABLES,
   createWorkspaceRoutePolicy,
-  workspaceRouteBootGateScript,
   workspaceRoutePublisherScript,
 } from "./workspace-route.ts";
+import {
+  BOOT_GATE_DEGRADED_REASON,
+  workspaceRouteBootGateScript,
+} from "./workspace-route-boot-gate.ts";
 import { CI_WORKSPACE_VOLUME_SIZE } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "./workspace-clone-policy.ts";
 

@@ -721,8 +721,9 @@ kubelet eviction, whatever the queue says.
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
-- RAM workspace route publisher, routing policy and agent boot gate:
-  `resources/woodpecker/workspace-route.ts`
+- RAM workspace route publisher and routing policy:
+  `resources/woodpecker/workspace-route.ts`; the agent boot gate:
+  `resources/woodpecker/workspace-route-boot-gate.ts`
 - RAM workspace agent pools: `resources/woodpecker/agent.ts`
 - Which workflows take a RAM workspace, and the ENOSPC trap:
   `packages/woodpecker-config-extension/src/pipeline/routing.ts` and

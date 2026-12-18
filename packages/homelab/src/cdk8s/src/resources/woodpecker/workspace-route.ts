@@ -15,6 +15,11 @@ import {
   CI_WORKSPACE_GOLDEN_CONFIG_MAP,
   CI_WORKSPACE_GOLDEN_SNAPSHOT_PREFIX,
 } from "./workspace-clone-policy.ts";
+import {
+  type KubectlApiClientPaths,
+  PRODUCTION_KUBECTL_API_CLIENT,
+  kubectlApiClient,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/kubectl-script-container.ts";
 
 const GIB = 1024 ** 3;
 
@@ -68,65 +73,12 @@ const PUBLISH_INTERVAL_SECONDS = 15;
  */
 export const CI_RAM_ROUTE_HEARTBEAT_PATH = "/tmp/heartbeat";
 export const CI_RAM_ROUTE_HEARTBEAT_MAX_AGE_SECONDS = 60;
-/** Bounds every API call, so a hung connection cannot stall the publisher. */
-const KUBECTL_REQUEST_TIMEOUT = "10s";
+/** Bounds every API call, so a hung connection cannot stall a route script. */
+export const KUBECTL_REQUEST_TIMEOUT = "10s";
+/** The node's boot ID, which every route decision records. */
+export const BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id";
 
-/** Where a pod's own API client finds the CI scripts' kubectl credentials. */
-type ApiClientPaths = {
-  /** kubectl's discovery cache; the scripts' root filesystems are read-only. */
-  readonly cacheDir: string;
-  /** The kubeconfig the script writes before its first API call. */
-  readonly kubeconfigPath: string;
-  /** The mounted ServiceAccount token and cluster CA. */
-  readonly serviceAccountDir: string;
-};
-
-const PRODUCTION_API_CLIENT: ApiClientPaths = {
-  cacheDir: "/tmp/kube-cache",
-  kubeconfigPath: "/tmp/kubeconfig",
-  serviceAccountDir: "/var/run/secrets/kubernetes.io/serviceaccount",
-};
-
-/**
- * Defines `api`: kubectl against the pod's own ServiceAccount, every call
- * bounded by `KUBECTL_REQUEST_TIMEOUT`.
- *
- * kubectl uses the in-cluster configuration only while no client flag
- * overrides it, and `--request-timeout` is such an override: without a
- * kubeconfig, a bounded call dials localhost:8080 instead of the API server.
- * So the script first writes the in-cluster server, CA and token file as an
- * explicit kubeconfig. client-go rereads a rotated `tokenFile`.
- */
-function apiClient(paths: ApiClientPaths): string {
-  return `
-api_host="$KUBERNETES_SERVICE_HOST"
-if [[ "$api_host" == *:* ]]; then api_host="[$api_host]"; fi
-cat > "${paths.kubeconfigPath}" <<KUBECONFIG
-apiVersion: v1
-kind: Config
-clusters:
-  - name: in-cluster
-    cluster:
-      server: https://$api_host:$KUBERNETES_SERVICE_PORT
-      certificate-authority: ${paths.serviceAccountDir}/ca.crt
-users:
-  - name: service-account
-    user:
-      tokenFile: ${paths.serviceAccountDir}/token
-contexts:
-  - name: in-cluster
-    context:
-      cluster: in-cluster
-      user: service-account
-current-context: in-cluster
-KUBECONFIG
-
-api() {
-  kubectl --kubeconfig="${paths.kubeconfigPath}" --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} "$@"
-}`.trim();
-}
-
-type PublisherPaths = ApiClientPaths & {
+type PublisherPaths = KubectlApiClientPaths & {
   readonly statusPath: string;
   readonly bootIdPath: string;
   readonly heartbeatPath: string;
@@ -138,13 +90,13 @@ type PublisherPaths = ApiClientPaths & {
  * A bash test that `snapshot` names an NVMe golden snapshot of the NVMe
  * workspace size, never a RAM one: the only snapshot a degraded claim clones.
  */
-const nvmeGoldenTest = (snapshot: string, size: string) =>
+export const nvmeGoldenTest = (snapshot: string, size: string) =>
   `[[ "$${snapshot}" == ${CI_WORKSPACE_GOLDEN_SNAPSHOT_PREFIX}* && "$${snapshot}" != ${CI_RAM_GOLDEN_SNAPSHOT_PREFIX}* && "$${size}" == "${CI_WORKSPACE_VOLUME_SIZE}" ]]`;
 
 const PRODUCTION_PATHS: PublisherPaths = {
-  ...PRODUCTION_API_CLIENT,
+  ...PRODUCTION_KUBECTL_API_CLIENT,
   statusPath: CI_RAM_POOL_STATUS_PATH,
-  bootIdPath: "/proc/sys/kernel/random/boot_id",
+  bootIdPath: BOOT_ID_PATH,
   heartbeatPath: CI_RAM_ROUTE_HEARTBEAT_PATH,
   once: false,
 };
@@ -190,7 +142,7 @@ NEED=${String(CI_RAM_ADMISSION_FREE_BYTES)}
 BUDGET=${String(residentBudgetBytes)}
 MAX_AGE=${String(CI_RAM_POOL_STATUS_MAX_AGE_SECONDS)}
 
-${apiClient(paths)}
+${kubectlApiClient(paths, KUBECTL_REQUEST_TIMEOUT)}
 
 configmap() {
   api -n "$NS" get configmap "$1" --ignore-not-found -o "jsonpath=$2"
@@ -286,111 +238,6 @@ ${
   sleep ${String(PUBLISH_INTERVAL_SECONDS)}
 done`
 }
-`.trim();
-}
-
-type BootGatePaths = ApiClientPaths & {
-  readonly bootIdPath: string;
-  readonly intervalSeconds: number;
-};
-
-const PRODUCTION_BOOT_GATE: BootGatePaths = {
-  ...PRODUCTION_API_CLIENT,
-  bootIdPath: PRODUCTION_PATHS.bootIdPath,
-  intervalSeconds: 5,
-};
-
-/** Why a boot gate degraded the route; degraded claims carry it. */
-export const BOOT_GATE_DEGRADED_REASON =
-  "the RAM pool route publisher has not published since this boot, so a RAM workspace agent boot gate degraded the route";
-
-/**
- * Starts a RAM workspace agent on a route for the node's current boot, without
- * ever waiting on the RAM pool's own pod.
- *
- * The route ConfigMap outlives a reboot, but the RAM pool, its golden snapshot
- * and every claim on it do not: a `ready` route from the previous boot would
- * send new claims to a snapshot that no longer exists. The publisher records
- * the node's boot ID with every decision, so the gate:
- *
- * - starts the agent when the route is for this boot;
- * - starts the agent when there is no route at all, which the routing policy
- *   already treats as degraded (every claim goes to NVMe);
- * - otherwise degrades the route in place, `absent` for this boot with the
- *   NVMe golden, and starts the agent. The patch carries the resourceVersion
- *   it read, so it never overwrites a route the publisher wrote in between; on
- *   that conflict the gate reads again. The publisher's next server-side apply
- *   takes the route back.
- *
- * A pool pod that cannot start (Pending on memory, an image pull, a failed
- * mount) therefore leaves RAM work on NVMe instead of stopping it, while
- * `CIRamPoolUnavailable` and `CIRamRouteStale` stay loud. Every API call is
- * bounded, and any other API error exits non-zero, so a broken grant shows as
- * a failing init container rather than a silent wait.
- */
-export function workspaceRouteBootGateScript(
-  paths: BootGatePaths = PRODUCTION_BOOT_GATE,
-): string {
-  const degraded = {
-    state: "absent",
-    reason: BOOT_GATE_DEGRADED_REASON,
-    route: DEGRADED_ROUTE,
-    storageClassName: CI_WORKSPACE_STORAGE_CLASS,
-    storage: CI_WORKSPACE_VOLUME_SIZE,
-    poolGuid: "",
-    freeBytes: "",
-    residentBytes: "",
-    allocBytes: "",
-  };
-  const fixed = Object.entries(degraded)
-    .map(([key, value]) => `"${key}":"${value}"`)
-    .join(",");
-  return `
-set -euo pipefail
-
-NS="${WOODPECKER_CI_NAMESPACE}"
-ROUTE="${CI_WORKSPACE_ROUTE_CONFIG_MAP}"
-
-${apiClient(paths)}
-
-kc() {
-  api -n "$NS" "$@"
-}
-
-boot="$(cat "${paths.bootIdPath}")"
-while true; do
-  route="$(kc get configmap "$ROUTE" --ignore-not-found -o 'jsonpath={.metadata.resourceVersion} {.data.bootId}')"
-  version="" published=""
-  read -r version published <<< "$route"
-  if [[ -z "$version" ]]; then
-    echo "$ROUTE does not exist yet, so the routing policy sends every claim to NVMe; starting the agent"
-    exit 0
-  fi
-  if [[ "$published" == "$boot" ]]; then
-    echo "the workspace route is published for this boot ($boot); starting the agent"
-    exit 0
-  fi
-  echo "$ROUTE was published for boot \${published:-none}, but this node booted as $boot; degrading it to NVMe for this boot"
-  nvme="$(kc get configmap ${CI_WORKSPACE_GOLDEN_CONFIG_MAP} --ignore-not-found -o 'jsonpath={.data.snapshot} {.data.restoreSize}')"
-  nvme_snapshot="" nvme_size=""
-  read -r nvme_snapshot nvme_size <<< "$nvme"
-  snapshot=""
-  if ${nvmeGoldenTest("nvme_snapshot", "nvme_size")}; then
-    snapshot="$nvme_snapshot"
-  fi
-  patch="$(printf '{"metadata":{"resourceVersion":"%s","labels":{"${CI_RAM_WORKSPACE_STATE_LABEL}":"absent"}},"data":{${fixed},"snapshot":"%s","bootId":"%s","publishedAt":"%s"}}' "$version" "$snapshot" "$boot" "$(date +%s)")"
-  if result="$(kc patch configmap "$ROUTE" --type merge -p "$patch" 2>&1)"; then
-    echo "$result"
-    echo "degraded the workspace route to NVMe for this boot ($boot); starting the agent"
-    exit 0
-  fi
-  if [[ "$result" != *"the object has been modified"* ]]; then
-    echo "$result" >&2
-    exit 1
-  fi
-  echo "$ROUTE changed while it was being degraded; reading it again"
-  sleep ${String(paths.intervalSeconds)}
-done
 `.trim();
 }
 

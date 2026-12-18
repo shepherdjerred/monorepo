@@ -7,7 +7,7 @@ import {
   CI_ADMISSION_BUDGET,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { createWoodpeckerAgent } from "./agent.ts";
-import { workspaceRouteBootGateScript } from "./workspace-route.ts";
+import { workspaceRouteBootGateScript } from "./workspace-route-boot-gate.ts";
 
 const ContainerSchema = z.object({
   name: z.string(),
