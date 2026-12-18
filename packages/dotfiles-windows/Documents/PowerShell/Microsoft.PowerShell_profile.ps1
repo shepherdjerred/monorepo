@@ -155,9 +155,11 @@ function Invoke-AgentCli {
         }
         $proxyJson = ($proxyLines -join "`n").Trim()
         if ($proxyJson) {
-            $proxyVars = $proxyJson | ConvertFrom-Json
-            foreach ($prop in $proxyVars.PSObject.Properties) {
-                $set[$prop.Name] = [string]$prop.Value
+            # ConvertFrom-Json's default object is case-insensitive and throws
+            # when the gateway map contains both HTTPS_PROXY and https_proxy.
+            $proxyVars = $proxyJson | ConvertFrom-Json -AsHashTable
+            foreach ($key in @($proxyVars.Keys)) {
+                $set[$key] = [string]$proxyVars[$key]
             }
         }
     }
