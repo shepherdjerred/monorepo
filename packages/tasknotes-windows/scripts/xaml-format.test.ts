@@ -9,17 +9,23 @@ const formattedSource = path.join(
   "tests/TaskNotes.Windows.App.Tests/TestWindow.xaml",
 );
 
-async function runGate(...extra: string[]) {
-  const child = Bun.spawn(
-    [process.execPath, "scripts/xaml-format.ts", "--check", ...extra],
-    { cwd: packageRoot, stdout: "pipe", stderr: "pipe", windowsHide: true },
-  );
+async function runScript(args: readonly string[]) {
+  const child = Bun.spawn([process.execPath, ...args], {
+    cwd: packageRoot,
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
     child.exited,
   ]);
   return { output: `${stdout}${stderr}`, exitCode };
+}
+
+async function runGate(...extra: string[]) {
+  return await runScript(["scripts/xaml-format.ts", "--check", ...extra]);
 }
 
 describe("xaml-format gate", () => {
@@ -29,6 +35,13 @@ describe("xaml-format gate", () => {
   let emptyDirectory = "";
 
   beforeAll(async () => {
+    // The gate runs XamlStyler from the local tool manifest. `format:check`
+    // restores it before running; a test task may run before any lint step
+    // in the same container, so restore it here too.
+    const restore = await runScript(["scripts/dotnet.ts", "tool", "restore"]);
+    if (restore.exitCode !== 0) {
+      throw new Error(`dotnet tool restore failed:\n${restore.output}`);
+    }
     fixtures = await mkdtemp(path.join(tmpdir(), "xaml-format-"));
     formattedDirectory = path.join(fixtures, "formatted");
     misformattedDirectory = path.join(fixtures, "misformatted");
@@ -46,7 +59,7 @@ describe("xaml-format gate", () => {
       path.join(misformattedDirectory, "Bad.xaml"),
       source.replaceAll(/^ +/gmu, ""),
     );
-  });
+  }, 300_000);
 
   afterAll(async () => {
     await rm(fixtures, { recursive: true, force: true });
