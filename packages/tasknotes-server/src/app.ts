@@ -2,7 +2,10 @@ import { Hono } from "hono";
 import { createAuthMiddleware } from "./middleware/auth.ts";
 import { loggerMiddleware } from "./middleware/logger.ts";
 import { metricsMiddleware } from "./middleware/metrics.ts";
-import { createHealthRoutes } from "./routes/health.ts";
+import {
+  createHealthRoutes,
+  type HealthRouteOptions,
+} from "./routes/health.ts";
 import { requireAdminPrincipal } from "./v1/request-context.ts";
 import { v1Routes } from "./v1/routes.ts";
 import type { FacetStore } from "./v1/types.ts";
@@ -14,6 +17,8 @@ export type CreateFacetAppOptions = {
   voiceNoteProcessor?: VoiceNoteProcessor | undefined;
   isVoiceNotesEnabled?: (() => Promise<boolean>) | undefined;
   getAuthToken?: (() => string) | undefined;
+  /** Dependency checks for `/readyz`; see `HealthRouteOptions.readyChecks`. */
+  readyChecks?: HealthRouteOptions["readyChecks"];
   enableRequestLogging?: boolean | undefined;
   /** Built `tasknotes-web` directory. Omitted when the client has not been built. */
   webRoot?: string | undefined;
@@ -39,6 +44,7 @@ export function createFacetApp(options: CreateFacetAppOptions): Hono {
     createHealthRoutes({
       store: options.store,
       getAuthToken: options.getAuthToken,
+      readyChecks: options.readyChecks,
     }),
   );
   app.route(

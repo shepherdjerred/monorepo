@@ -47,7 +47,7 @@ export function createTasknotesDeployment(chart: Chart) {
     port: 3000,
     probes: {
       live: "/api/health",
-      ready: "/api/health",
+      ready: "/readyz",
       startup: { failureThreshold: 12 },
     },
     deployment: {
