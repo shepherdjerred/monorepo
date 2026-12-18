@@ -99,7 +99,7 @@ describe("Discord archive schedules", () => {
     });
   });
 
-  test("TSMC registers paused awaiting first-snapshot approval even when configured", () => {
+  test("TSMC registers unpaused once its first snapshot is approved", () => {
     const schedule = findScheduleById("discord-archive-daily-tsmc");
     expect(schedule.workflowType).toBe("runDiscordArchiveDaily");
     expect(schedule.args).toEqual([{ guild: "tsmc" }]);
@@ -111,9 +111,7 @@ describe("Discord archive schedules", () => {
       expression: "15 5 * * *",
       timezone: "America/Los_Angeles",
     });
-    expect(schedule.initialPauseNote).toBe(
-      "Awaiting operator approval of first complete snapshot",
-    );
+    expect(schedule.initialPauseNote).toBeUndefined();
     expect(schedule.requiredEnvironment).toEqual([
       "STORM_DISCORD_BOT_TOKEN",
       "DISCORD_ARCHIVE_S3_BUCKET",
@@ -125,10 +123,7 @@ describe("Discord archive schedules", () => {
     ]);
     expect(
       buildScheduleState(schedule, configuredEnvironment(schedule)),
-    ).toEqual({
-      paused: true,
-      note: "Awaiting operator approval of first complete snapshot",
-    });
+    ).toEqual({ paused: false });
   });
 
   test("requires the profile's token and bucket plus the shared storage environment", () => {
