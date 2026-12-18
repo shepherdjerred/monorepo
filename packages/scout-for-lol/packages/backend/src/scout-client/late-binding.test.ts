@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   duelNeedsTimeline: vi.fn(),
   fetchTimeline: vi.fn(),
   processDuel: vi.fn(),
-  readLegacyCompletion: vi.fn(),
   effectsAllowed: vi.fn(),
 }));
 
@@ -29,9 +28,6 @@ vi.mock("#src/customs/riot-results.ts", () => ({
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-standard.ts", () => ({
   fetchPostmatchTimeline: mocks.fetchTimeline,
-}));
-vi.mock("#src/temporal/match/legacy-completion.ts", () => ({
-  readLegacyMatchCompletion: mocks.readLegacyCompletion,
 }));
 vi.mock("#src/progression/duels/results.ts", () => ({
   duelMatchNeedsTimeline: mocks.duelNeedsTimeline,
@@ -110,7 +106,6 @@ beforeEach(() => {
   });
   mocks.duelNeedsTimeline.mockResolvedValue(true);
   mocks.fetchTimeline.mockResolvedValue({ info: { frames: [] } });
-  mocks.readLegacyCompletion.mockResolvedValue({ completed: false });
 });
 
 test("leaves a new match for its ordinary workflow", async () => {
@@ -204,18 +199,15 @@ test("keeps ARCHIVE_ONLY late binding free of product and progression effects", 
 });
 
 test("replays binding projectors for a match the retired v1 pipeline owned", async () => {
+  // No stage receipts: the retired pipeline will never add them, so the
+  // owner alone marks the stages complete.
   mocks.readState.mockResolvedValue(pipelineState([], { owner: "legacy-v1" }));
-  mocks.readLegacyCompletion.mockResolvedValue({ completed: true });
 
   await expect(reconcileProcessedClientBinding(riotMatchId)).resolves.toBe(
     true,
   );
 
   expectBindingProjectors();
-  expect(mocks.readLegacyCompletion).toHaveBeenCalledWith({
-    stage: "beta",
-    riotMatchId,
-  });
 });
 
 test("an end-of-game record replays only the duel stage, which reviews it without a timeline", async () => {

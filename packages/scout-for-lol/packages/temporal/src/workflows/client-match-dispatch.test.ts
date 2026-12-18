@@ -53,9 +53,6 @@ type RoutedActivityHooks = {
   ) => void | Promise<void>;
   readonly onFanOut?: (riotMatchId: string) => void;
   readonly onRead?: (riotMatchId: string) => void | Promise<void>;
-  readonly legacyCompleted?: (
-    riotMatchId: string,
-  ) => boolean | Promise<boolean>;
   readonly readResult?: (
     riotMatchId: string,
   ) => ScoutMatchPipelineStateResult | undefined;
@@ -79,9 +76,6 @@ function routedMatchActivities(
         activitiesFor(input.riotMatchId).readMatchPipelineState()
       );
     },
-    readLegacyMatchCompletionV2: async (input: { riotMatchId: string }) => ({
-      completed: (await hooks.legacyCompleted?.(input.riotMatchId)) ?? false,
-    }),
     archiveMatchArtifacts: (input: { riotMatchId: string }) =>
       activitiesFor(input.riotMatchId).archiveMatchArtifacts(),
     prepareMatchEvidence: (input: { riotMatchId: string }) =>
@@ -562,68 +556,10 @@ test("Riot readiness wakes a matching client item immediately", async () => {
   await terminateDispatcher(workflowId, "test observed Riot readiness wake-up");
 }, 90_000);
 
-test("the shared dispatcher waits for authoritative legacy completion", async () => {
-  const legacyStore = createScoutMatchStore();
-  legacyStore.observed = true;
-  legacyStore.owner = { kind: "legacy-v1" };
-  const legacyWaiting = Promise.withResolvers<true>();
-  const releaseLegacyRead = Promise.withResolvers<true>();
-  const secondFanOut = Promise.withResolvers<true>();
-  const log: string[] = [];
-  let legacyReads = 0;
-  let legacyCompleted = false;
-  await harness.startWorkers({
-    ...routedMatchActivities(legacyStore, createScoutMatchStore(), {
-      legacyCompleted: () => legacyCompleted,
-      onRead: async (riotMatchId) => {
-        log.push(`${riotMatchId}:read`);
-        if (riotMatchId !== MATCH_ID) return;
-        legacyReads += 1;
-        if (legacyReads === 1) {
-          legacyWaiting.resolve(true);
-          return;
-        }
-        await releaseLegacyRead.promise;
-      },
-      onFanOut: (riotMatchId) => {
-        log.push(`${riotMatchId}:fan-out`);
-        if (riotMatchId === SECOND_MATCH_ID) secondFanOut.resolve(true);
-      },
-    }),
-  });
-  const workflowId = "client-match-dispatch-legacy-drain";
-  const dispatcher = await startDispatcher(workflowId);
-
-  await dispatcher.signal(dispatchScoutClientMatchesSignal, [
-    dispatchItem(MATCH_ID, 1),
-    dispatchItem(SECOND_MATCH_ID, 2),
-  ]);
-  await legacyWaiting.promise;
-  const overtook = await Promise.race([
-    secondFanOut.promise.then(() => true),
-    new Promise<false>((resolve) => setTimeout(() => resolve(false), 250)),
-  ]);
-  expect(overtook).toBe(false);
-
-  // No fail-open receipt or cursor-association fact is required. The owning
-  // legacy execution is the strict marker that all of those effects returned.
-  legacyCompleted = true;
-  releaseLegacyRead.resolve(true);
-  await secondFanOut.promise;
-  await terminateDispatcher(workflowId, "test observed legacy drain ordering");
-
-  expect(log).not.toContain(`${MATCH_ID}:fan-out`);
-  expect(legacyStore.calls).not.toContain("archiveMatchArtifacts");
-  expect(legacyStore.calls).not.toContain("commitMatchObservation");
-  expect(log.indexOf(`${MATCH_ID}:read`)).toBeLessThan(
-    log.indexOf(`${SECOND_MATCH_ID}:fan-out`),
-  );
-}, 90_000);
-
-test("the shared dispatcher advances past a legacy match the backend reports finished", async () => {
-  // The backend answers every legacy-v1 match complete now that v1 is gone,
-  // whatever its execution's terminal status was, so the serialized
-  // dispatcher never waits on a run that can no longer finish.
+test("the shared dispatcher advances past a legacy-v1 match without asking the backend", async () => {
+  // The retired v1 pipeline will never finish a legacy-v1 match, so the
+  // serialized dispatcher skips it outright rather than scheduling the
+  // legacy-completion Activity, whatever the v1 execution's status was.
   const legacyStore = createScoutMatchStore();
   legacyStore.observed = true;
   legacyStore.owner = { kind: "legacy-v1" };
@@ -631,7 +567,6 @@ test("the shared dispatcher advances past a legacy match the backend reports fin
   const log: string[] = [];
   await harness.startWorkers({
     ...routedMatchActivities(legacyStore, createScoutMatchStore(), {
-      legacyCompleted: () => true,
       onFanOut: (riotMatchId) => {
         log.push(`${riotMatchId}:fan-out`);
         if (riotMatchId === SECOND_MATCH_ID) secondFanOut.resolve(true);
@@ -647,6 +582,7 @@ test("the shared dispatcher advances past a legacy match the backend reports fin
     dispatchItem(SECOND_MATCH_ID, 2),
   ]);
   await secondFanOut.promise;
+  const history = await dispatcher.fetchHistory();
   await terminateDispatcher(
     workflowId,
     "test observed the legacy match skipped",
@@ -654,6 +590,13 @@ test("the shared dispatcher advances past a legacy match the backend reports fin
 
   expect(log).toEqual([`${SECOND_MATCH_ID}:fan-out`]);
   expect(legacyStore.calls).not.toContain("commitMatchObservation");
+  expect(
+    (history.events ?? []).flatMap((event) => {
+      const name =
+        event.activityTaskScheduledEventAttributes?.activityType?.name;
+      return name === undefined || name === null ? [] : [name];
+    }),
+  ).not.toContain("readLegacyMatchCompletionV2");
 }, 90_000);
 
 test("keeps the active frontier monotonic when mixed evidence has an earlier timestamp", async () => {
@@ -804,7 +747,6 @@ test("drains a recorded 108-item signal in completion order without repeating co
       fresh,
       createScoutMatchStore({ observed: true, owner: { kind: "legacy-v1" } }),
       {
-        legacyCompleted: () => true,
         onRead: (riotMatchId) => {
           read.push(riotMatchId);
         },
@@ -845,7 +787,6 @@ test("chunks a 108-match discovery and waits for every acknowledgement before ma
       fresh,
       createScoutMatchStore({ observed: true, owner: { kind: "legacy-v1" } }),
       {
-        legacyCompleted: () => true,
         onRead: (riotMatchId) => {
           read.push(riotMatchId);
         },

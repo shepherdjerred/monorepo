@@ -10,8 +10,9 @@ const logger = createLogger("legacy-match-completion");
 const logged = new Set<string>();
 
 /**
- * Whether a `legacy-v1` match is finished, for the client-match dispatcher
- * and late binding.
+ * Whether a `legacy-v1` match is finished, for a still-routed earlier bundle
+ * of the client-match dispatcher. The current dispatcher and late binding
+ * answer the same thing without asking.
  *
  * Always yes. The v1 pipeline is gone and every one of its executions has
  * closed, so nothing will ever process these matches again. A v1 ingestion

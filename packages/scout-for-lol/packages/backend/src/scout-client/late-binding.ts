@@ -8,7 +8,6 @@ import {
   duelMatchNeedsTimeline,
   processDuelResult,
 } from "#src/progression/duels/results.ts";
-import { readLegacyMatchCompletion } from "#src/temporal/match/legacy-completion.ts";
 import { resolveScoutMatchContext } from "#src/temporal/match/match-context.ts";
 import { readMatchPipelineState } from "#src/temporal/match/match-reads.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
@@ -78,16 +77,11 @@ export async function reconcileProcessedClientBinding(
     // match forever or blocking newer observations in the outbox.
     return false;
   }
-  let stagesComplete = clientBindingStagesAreComplete(state);
-  if (state.state.owner.kind === "legacy-v1") {
-    // The retired v1 pipeline will never touch it again; see
-    // `readLegacyMatchCompletion` for why that answers complete.
-    const legacyCompletion = await readLegacyMatchCompletion({
-      stage: configuration.environment,
-      riotMatchId,
-    });
-    stagesComplete = legacyCompletion.completed;
-  }
+  // The retired v1 pipeline will never touch a `legacy-v1` match again, so
+  // its stages are as complete as they will ever be.
+  const stagesComplete =
+    state.state.owner.kind === "legacy-v1" ||
+    clientBindingStagesAreComplete(state);
   if (!stagesComplete) {
     throw new ClientBindingReconciliationPending(riotMatchId);
   }
