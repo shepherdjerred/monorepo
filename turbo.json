@@ -424,14 +424,7 @@
     // the Woodpecker lane sources, every oxlint config and the formatter and
     // linter ignore lists, so any tracked file can change its verdict.
     "//#check-language-coverage": {
-      "inputs": [
-        "**/*",
-        "!.git",
-        "!.git/**",
-        "!**/node_modules/**",
-        "!**/.turbo/**",
-        "!sandbox/**"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "!sandbox/**"]
     },
     "//#check-script-migrations": {
       "inputs": [
