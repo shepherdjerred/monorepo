@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 const dotfilesRoot = path.resolve(import.meta.dir, "..");
 
-test("oxlint-run scripts avoid ** globs and dotfiles targets scripts directory directly", async () => {
+test("oxlint-run scripts avoid ** globs and dotfiles lints the whole workspace", async () => {
   const rawPkg: unknown = await Bun.file(
     path.join(dotfilesRoot, "package.json"),
   ).json();
@@ -31,5 +31,7 @@ test("oxlint-run scripts avoid ** globs and dotfiles targets scripts directory d
   const scriptsMap = new Map(Object.entries(rawScripts));
   const lintScript = scriptsMap.get("lint");
   expect(typeof lintScript).toBe("string");
-  expect(String(lintScript).split(/\s+/)).toContain("scripts");
+  // `.` reaches top-level scripts/*.ts without a shell glob; the root
+  // compliance check requires every oxlint-run target to be exactly `.`.
+  expect(String(lintScript).split(/\s+/)).toContain(".");
 });
