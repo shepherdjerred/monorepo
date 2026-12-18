@@ -7,7 +7,7 @@
     "generate": "bun packages/backend/src/runtime/generate-wire.ts",
     "build": "bun run generate",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "oxlint-run runtimes oxlint.config.ts",
+    "lint": "oxlint-run . --disable-nested-config",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run runtimes",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },

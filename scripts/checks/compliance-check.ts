@@ -1,11 +1,10 @@
 import { Glob } from "bun";
 import { z } from "zod";
-import { isNoopScript } from "../misc/migration-core.ts";
 import { loadLocalVerification } from "../lib/local-verification.ts";
 import {
+  collectLintTargetErrors,
+  collectRequiredScriptErrors,
   complianceExemptions as exemptions,
-  requiredScriptName,
-  satisfiedByTransitTask,
 } from "./compliance-required-scripts.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 
@@ -67,8 +66,6 @@ const RootPackageJsonSchema = z
     ]),
   })
   .loose();
-
-const requiredScripts = ["build", "test", "lint", "typecheck"] as const;
 
 const nativeTypeScriptPathAssignment =
   "PATH=node_modules/@typescript/native/bin:$PATH";
@@ -398,42 +395,6 @@ function resolveWorkspaceDirectories(
   );
 }
 
-async function collectRequiredScriptErrors(opts: {
-  root: string;
-  directory: string;
-  packageJson: z.infer<typeof PackageJsonSchema>;
-  scriptNames: Parameters<typeof requiredScriptName>[1];
-  usedExemptions: Set<string>;
-}): Promise<string[]> {
-  const errors: string[] = [];
-  for (const script of requiredScripts) {
-    const scriptName = requiredScriptName(script, opts.scriptNames);
-    const command = opts.packageJson.scripts?.[scriptName];
-    if (command !== undefined && !isNoopScript(command)) continue;
-    if (
-      await satisfiedByTransitTask(
-        opts.root,
-        opts.directory,
-        opts.packageJson.scripts,
-        script,
-      )
-    ) {
-      continue;
-    }
-    const key = `${opts.directory}:${script}`;
-    if (exemptions.has(key)) {
-      opts.usedExemptions.add(key);
-      continue;
-    }
-    errors.push(
-      command === undefined
-        ? `${opts.directory} missing ${scriptName} script`
-        : `${opts.directory} has no-op stub ${scriptName} script: ${command}`,
-    );
-  }
-  return errors;
-}
-
 export async function findComplianceErrors(root: string): Promise<string[]> {
   const rootPackageJson = RootPackageJsonSchema.parse(
     await Bun.file(`${root}/package.json`).json(),
@@ -465,10 +426,18 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
     errors.push(...collectTypeScriptToolchainErrors(directory, packageJson));
     if (directory === "scripts") continue;
     errors.push(
+      ...(await collectLintTargetErrors({
+        root,
+        directory,
+        scripts: packageJson.scripts,
+        workspaces: packages.keys(),
+      })),
+    );
+    errors.push(
       ...(await collectRequiredScriptErrors({
         root,
         directory,
-        packageJson,
+        scripts: packageJson.scripts,
         scriptNames: localVerification.scriptNames.get(directory),
         usedExemptions,
       })),

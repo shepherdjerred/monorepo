@@ -111,3 +111,157 @@ packages/scout-for-lol/packages/domain:build
     .trim()
     .split("\n"),
 );
+
+const requiredScripts = ["build", "test", "lint", "typecheck"] as const;
+
+export async function collectRequiredScriptErrors(opts: {
+  root: string;
+  directory: string;
+  scripts: Readonly<Record<string, string>> | undefined;
+  scriptNames: Parameters<typeof requiredScriptName>[1];
+  usedExemptions: Set<string>;
+}): Promise<string[]> {
+  const errors: string[] = [];
+  for (const script of requiredScripts) {
+    const scriptName = requiredScriptName(script, opts.scriptNames);
+    const command = opts.scripts?.[scriptName];
+    if (command !== undefined && !isNoopScript(command)) continue;
+    if (
+      await satisfiedByTransitTask(
+        opts.root,
+        opts.directory,
+        opts.scripts,
+        script,
+      )
+    ) {
+      continue;
+    }
+    const key = `${opts.directory}:${script}`;
+    if (complianceExemptions.has(key)) {
+      opts.usedExemptions.add(key);
+      continue;
+    }
+    errors.push(
+      command === undefined
+        ? `${opts.directory} missing ${scriptName} script`
+        : `${opts.directory} has no-op stub ${scriptName} script: ${command}`,
+    );
+  }
+  return errors;
+}
+
+/**
+ * Workspaces whose lint scripts still pass an `oxlint-run` path list instead of
+ * `.`. Shrink-only: convert a workspace, then delete its line. A listed
+ * workspace that already lints `.` fails as stale.
+ */
+export const lintPathListAllowlist: ReadonlySet<string> = new Set(
+  `
+packages/cooklang-for-obsidian
+packages/discord-plays-pokemon
+packages/homelab
+packages/scout-for-lol/packages/backend
+packages/scout-for-lol/packages/data
+packages/scout-for-lol/packages/design-audit
+packages/scout-for-lol/packages/frontend
+packages/scout-for-lol/packages/report
+packages/webring
+`
+    .trim()
+    .split("\n"),
+);
+
+/** oxlint-run flags whose value is the next argument rather than a target. */
+const OXLINT_RUN_VALUE_FLAGS = new Set([
+  "-c",
+  "--config",
+  "--tsconfig",
+  "-f",
+  "--format",
+  "--max-warnings",
+]);
+
+function lintScriptNameMatches(name: string): boolean {
+  return /^(?:pre|post)?lint(?::|$)/.test(name);
+}
+
+/** The arguments of every `oxlint-run` invocation in a shell command. */
+function oxlintRunInvocations(command: string): string[][] {
+  const invocations: string[][] = [];
+  for (const segment of command.split(/&&|\|\||;/)) {
+    const tokens = segment.trim().split(/\s+/);
+    const executable = tokens.findIndex((token) =>
+      /(?:^|\/)oxlint-run(?:\.js)?$/.test(token),
+    );
+    if (executable !== -1) invocations.push(tokens.slice(executable + 1));
+  }
+  return invocations;
+}
+
+function oxlintRunTargets(args: readonly string[]): string[] {
+  const targets: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (OXLINT_RUN_VALUE_FLAGS.has(arg)) index += 1;
+    else if (!arg.startsWith("-")) targets.push(arg);
+  }
+  return targets;
+}
+
+/**
+ * Every `oxlint-run` in a workspace's `lint`, `prelint`, `postlint` and
+ * `lint:*` scripts must lint exactly `.`, so a new file is linted by default
+ * instead of silently skipped. A parent workspace whose nested workspaces own
+ * an `oxlint.config.ts` also needs `--disable-nested-config` (or an
+ * `--ignore-pattern` that excludes them), because oxlint aborts on nested
+ * type-aware configs. Workspaces in `allowlist` are exempt and fail once they
+ * no longer need to be.
+ */
+export async function collectLintTargetErrors(opts: {
+  root: string;
+  directory: string;
+  scripts: Readonly<Record<string, string>> | undefined;
+  workspaces: Iterable<string>;
+  allowlist?: ReadonlySet<string>;
+}): Promise<string[]> {
+  const { root, directory } = opts;
+  const allowlist = opts.allowlist ?? lintPathListAllowlist;
+  const nestedWorkspaces = [...opts.workspaces].filter((workspace) =>
+    workspace.startsWith(`${directory}/`),
+  );
+  const nestedConfigs = await Promise.all(
+    nestedWorkspaces.map((workspace) =>
+      Bun.file(`${root}/${workspace}/oxlint.config.ts`).exists(),
+    ),
+  );
+  const hasNestedConfig = nestedConfigs.some(Boolean);
+  const errors: string[] = [];
+  for (const [name, command] of Object.entries(opts.scripts ?? {})) {
+    if (!lintScriptNameMatches(name)) continue;
+    for (const args of oxlintRunInvocations(command)) {
+      const targets = oxlintRunTargets(args);
+      if (targets.length !== 1 || targets[0] !== ".") {
+        errors.push(
+          `${directory} ${name} script passes [${targets.join(", ")}] to oxlint-run: lint exactly "." so new files are linted by default`,
+        );
+      } else if (
+        hasNestedConfig &&
+        !args.some(
+          (arg) =>
+            arg === "--disable-nested-config" ||
+            arg.startsWith("--ignore-pattern"),
+        )
+      ) {
+        errors.push(
+          `${directory} ${name} script lints "." in a workspace with nested oxlint configs: add --disable-nested-config`,
+        );
+      }
+    }
+  }
+  if (!allowlist.has(directory)) return errors;
+  return errors.length > 0
+    ? []
+    : [
+        `stale lint path-list allowlist entry ${directory}: its oxlint-run targets are already "."; remove it from lintPathListAllowlist`,
+      ];
+}
