@@ -145,7 +145,9 @@ export const PLAYER_GATED_ENVIRONMENTS: ReadonlySet<string> = new Set([
 export const STREAM_GATED_ENVIRONMENTS: Readonly<
   Record<string, { holdLimitMinutes: number }>
 > = {
-  "streambot/prod": { holdLimitMinutes: 180 },
+  // `streambot/prod: { holdLimitMinutes: 180 }` joins once the live Delivery
+  // knows the `stream-idle` step kind: the catalog reconcile validates the
+  // catalog with the deployed server's contract, and refuses an unknown kind.
 };
 
 /** The leading gate steps an environment's release holds at, in order. */
