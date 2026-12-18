@@ -19,6 +19,10 @@ import { MEDIUM_TIER } from "#src/pipeline/tiers.ts";
  * Keeps `commands[0]` as toolchain bootstrap and `commands[1]` as `bun-install.sh`
  * so `groupSmallChecks` can share one install step when small-check grouping is
  * enabled.
+ *
+ * Skips cleanly once `packages/alert-dashboard/prisma/schema.prisma` declares
+ * `provider = "postgresql"`, when Hub's database integration coverage moves to
+ * `verify-extended`.
  */
 export function alertDashboardSteps(images: CiImages): CiStep[] {
   const junitReport =
@@ -38,6 +42,10 @@ export function alertDashboardSteps(images: CiImages): CiStep[] {
         "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/alert-dashboard' --filter '@shepherdjerred/root-scripts'",
         diagnosticBodyCommand("alert-dashboard-sqlite", [
           "rm -rf .ci-reports/junit",
+          `if grep -Eq '^[[:space:]]*provider[[:space:]]*=[[:space:]]*"postgresql"[[:space:]]*$' packages/alert-dashboard/prisma/schema.prisma; then`,
+          '  echo "alert-dashboard schema uses PostgreSQL; skipping legacy SQLite lane (covered by verify-extended)"',
+          "  exit 0",
+          "fi",
           "mkdir -p .ci-reports/junit/shepherdjerred__alert-dashboard",
           "export DATABASE_URL='file:/tmp/alert-dashboard.db'",
           "bun --no-install run --cwd packages/alert-dashboard generate",
