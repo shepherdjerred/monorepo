@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  rwfFeatureFlags,
-  setRwfFeatures,
-  setRwfKits,
-} from "#e2e/harness/fake-brain.ts";
+import { rwfFeatureFlags } from "#e2e/harness/brain/flags.ts";
+import { setRwfFeatures, setRwfKits } from "#e2e/harness/fake-brain.ts";
 import { rwfTestSettings } from "#e2e/harness/rwf-settings.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import type { RwfOverlay } from "#e2e/harness/config-overlays.ts";

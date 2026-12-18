@@ -21,8 +21,8 @@ silently replacing live targeting.
 These flags live in catalog `the-storm` and project onto deployment
 `minecraft/tsmc`. Every declaration defaults to `false`, without targeting
 rules. Admission, kits, rewards and the seven original match features override
-both `beta` and `prod` to `true`. Host settings and candidate visits also
-override both `beta` and `prod` to `true`.
+both `beta` and `prod` to `true`. Host settings, candidate visits, restart and bot cheats
+also override both `beta` and `prod` to `true`.
 
 | Flag                                     | Enabled behavior                                                                                                                                                                                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -30,6 +30,8 @@ override both `beta` and `prod` to `true`.
 | `the-storm-snd-match-flow-enabled`       | Map voting with seeded tie-breaks, a selected-map preview for `previewLength` with kits open, and a spawn freeze for `freezeLength`. Candidate visits extend the voting opportunity when enabled.                                                                        |
 | `the-storm-snd-candidate-visits-enabled` | With match flow enabled, terrain for up to three candidates prepares serially before a 90-second voting opportunity. Members independently fly over candidates, switch maps or return. The winner's resources activate before bot arrivals and its selected-map preview. |
 | `the-storm-snd-host-settings-enabled`    | The first admitted human hosts bot settings: Auto, Off or a fixed bot count, plus Easy, Normal or Hard difficulty. Host ownership transfers to the oldest remaining human. Settings lock at vote close; later edits apply next round.                                    |
+| `the-storm-snd-restart-enabled`          | Once no living human remains in a live match, dead humans and watchers get a "Start new match" ghost hotbar item and `/snd restart`, which stops the match and queues them for the next lobby.                                                                           |
+| `the-storm-snd-bot-cheats-enabled`       | The lobby host can turn on individual bot cheats on top of the difficulty: superhuman reflexes, wallhacks, stat buffs and no helpers for humans.                                                                                                                         |
 | `the-storm-snd-carry-over-enabled`       | Humans retain their kits and held belongings into the next lobby after a natural finish, without `/snd join`. Bots and leavers are restored. A stop releases everyone.                                                                                                   |
 | `the-storm-snd-death-feed-enabled`       | Team-coloured death messages, tab-list kills, `Scored a kill assist worth n!`, `Stolen a kill!`, and the killer's remaining hearts for the victim. Assists need more than a tenth of the damage.                                                                         |
 | `the-storm-snd-team-chat-enabled`        | Plain chat goes to the team (`/t`); `@` or `/g` speaks globally. `/snd teamchat` changes the remembered default. Dead players and watchers share `/dead`.                                                                                                                |

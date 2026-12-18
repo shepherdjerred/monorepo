@@ -5,6 +5,8 @@ import { moderate } from "./brain/moderation.ts";
 import {
   expansionEvaluation,
   isCredentiallessFlagsRequest,
+  type RwfFeature,
+  rwfFeatureFlags,
   sndEvaluation,
   stargatesEvaluation,
 } from "./brain/flags.ts";
@@ -73,21 +75,6 @@ type BrainState = {
   /** Ticket triage calls this brain has failed, so a spec can wait for one. */
   failedTriages: number;
 };
-
-/** The managed Red Warfare match feature flags, server-wide. */
-export const rwfFeatureFlags = [
-  "the-storm-snd-match-flow-enabled",
-  "the-storm-snd-carry-over-enabled",
-  "the-storm-snd-death-feed-enabled",
-  "the-storm-snd-team-chat-enabled",
-  "the-storm-snd-spectator-tools-enabled",
-  "the-storm-snd-bomb-effects-enabled",
-  "the-storm-snd-stats-enabled",
-  "the-storm-snd-host-settings-enabled",
-  "the-storm-snd-candidate-visits-enabled",
-] as const;
-
-export type RwfFeature = (typeof rwfFeatureFlags)[number];
 
 // Test-only control hook (no auth): the kit suite opens the full kit list, the
 // shop and the killstreaks for its players; the server reads them as they join.

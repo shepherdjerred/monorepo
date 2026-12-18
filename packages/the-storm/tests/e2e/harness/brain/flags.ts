@@ -91,10 +91,31 @@ const rwfFeatureCanonicalMap = {
   "the-storm-snd-host-settings-enabled": "the-storm-snd-host-settings-enabled",
   "the-storm-snd-candidate-visits-enabled":
     "the-storm-snd-candidate-visits-enabled",
+  "the-storm-rwf-restart-enabled": "the-storm-snd-restart-enabled",
+  "the-storm-rwf-bot-cheats-enabled": "the-storm-snd-bot-cheats-enabled",
+  "the-storm-snd-restart-enabled": "the-storm-snd-restart-enabled",
+  "the-storm-snd-bot-cheats-enabled": "the-storm-snd-bot-cheats-enabled",
 } as const;
 
 export type CanonicalRwfFeature =
   (typeof rwfFeatureCanonicalMap)[keyof typeof rwfFeatureCanonicalMap];
+
+/** The managed Red Warfare match feature flags, server-wide. */
+export const rwfFeatureFlags = [
+  "the-storm-snd-match-flow-enabled",
+  "the-storm-snd-carry-over-enabled",
+  "the-storm-snd-death-feed-enabled",
+  "the-storm-snd-team-chat-enabled",
+  "the-storm-snd-spectator-tools-enabled",
+  "the-storm-snd-bomb-effects-enabled",
+  "the-storm-snd-stats-enabled",
+  "the-storm-snd-host-settings-enabled",
+  "the-storm-snd-candidate-visits-enabled",
+  "the-storm-snd-restart-enabled",
+  "the-storm-snd-bot-cheats-enabled",
+] as const;
+
+export type RwfFeature = (typeof rwfFeatureFlags)[number];
 
 const RwfFeatureFlagInputSchema = z.strictObject({
   deployment: ProdDeploymentSchema,
@@ -117,6 +138,10 @@ const RwfFeatureFlagInputSchema = z.strictObject({
     "the-storm-snd-stats-enabled",
     "the-storm-snd-host-settings-enabled",
     "the-storm-snd-candidate-visits-enabled",
+    "the-storm-rwf-restart-enabled",
+    "the-storm-rwf-bot-cheats-enabled",
+    "the-storm-snd-restart-enabled",
+    "the-storm-snd-bot-cheats-enabled",
   ]),
   context: z.strictObject({ world: z.string().min(1) }),
 });

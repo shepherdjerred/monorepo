@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  rwfFeatureFlags,
-  setRwfFeatures,
-  type RwfFeature,
-} from "#e2e/harness/fake-brain.ts";
+import { rwfFeatureFlags, type RwfFeature } from "#e2e/harness/brain/flags.ts";
+import { setRwfFeatures } from "#e2e/harness/fake-brain.ts";
 import { rwfTestSettings } from "#e2e/harness/rwf-settings.ts";
 import type { E2eProfile } from "#e2e/gameplay-fixtures.ts";
 

@@ -23,6 +23,8 @@ public final class FlagsSndFeatures implements SndFeatures.Source {
   private static final String STATS_FLAG_KEY = "the-storm-snd-stats-enabled";
   private static final String HOST_SETTINGS_FLAG_KEY = "the-storm-snd-host-settings-enabled";
   private static final String CANDIDATE_VISITS_FLAG_KEY = "the-storm-snd-candidate-visits-enabled";
+  private static final String RESTART_FLAG_KEY = "the-storm-snd-restart-enabled";
+  private static final String BOT_CHEATS_FLAG_KEY = "the-storm-snd-bot-cheats-enabled";
 
   private final FlagsClient client;
   private final String world;
@@ -38,7 +40,8 @@ public final class FlagsSndFeatures implements SndFeatures.Source {
     this.world = world;
     var defaultOn = "prod".equals(client.stage());
     this.lastKnown =
-        new SndFeatures(false, false, false, false, false, false, false, defaultOn, defaultOn);
+        new SndFeatures(
+            false, false, false, false, false, false, false, defaultOn, defaultOn, false, false);
   }
 
   @Override
@@ -53,7 +56,10 @@ public final class FlagsSndFeatures implements SndFeatures.Source {
     var stats = flag(STATS_FLAG_KEY, previous.stats());
     var host = flag(HOST_SETTINGS_FLAG_KEY, previous.hostSettings());
     var visits = flag(CANDIDATE_VISITS_FLAG_KEY, previous.candidateVisits());
-    return CompletableFuture.allOf(flow, carry, feed, chat, spectate, bombs, stats, host, visits)
+    var restart = flag(RESTART_FLAG_KEY, previous.restart());
+    var cheats = flag(BOT_CHEATS_FLAG_KEY, previous.botCheats());
+    return CompletableFuture.allOf(
+            flow, carry, feed, chat, spectate, bombs, stats, host, visits, restart, cheats)
         .thenApply(ignored -> {
           var resolved =
               new SndFeatures(
@@ -65,7 +71,9 @@ public final class FlagsSndFeatures implements SndFeatures.Source {
                   bombs.join(),
                   stats.join(),
                   host.join(),
-                  visits.join());
+                  visits.join(),
+                  restart.join(),
+                  cheats.join());
           lastKnown = resolved;
           return resolved;
         });

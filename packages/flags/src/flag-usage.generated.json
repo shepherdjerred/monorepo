@@ -2467,6 +2467,14 @@
         "count": 1
       }
     ],
+    "the-storm-snd-bot-cheats-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-snd-candidate-visits-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2546,6 +2554,14 @@
         "package": "@shepherdjerred/the-storm",
         "file": "packages/the-storm/tools/maps/combat/settings.ts",
         "kind": "array-element",
+        "count": 1
+      }
+    ],
+    "the-storm-snd-restart-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndFeatures.java",
+        "kind": "java",
         "count": 1
       }
     ],

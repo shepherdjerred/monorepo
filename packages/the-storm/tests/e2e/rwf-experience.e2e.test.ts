@@ -3,11 +3,8 @@ import { Vec3 } from "vec3";
 import { describe, expect } from "vitest";
 import { test } from "./fixtures.ts";
 import { waitUntil } from "./harness/bot.ts";
-import {
-  type RwfFeature,
-  rwfFeatureFlags,
-  setRwfFeatures,
-} from "./harness/fake-brain.ts";
+import { type RwfFeature, rwfFeatureFlags } from "./harness/brain/flags.ts";
+import { setRwfFeatures } from "./harness/fake-brain.ts";
 import {
   arrives,
   connectAll,

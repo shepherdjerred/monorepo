@@ -74,6 +74,8 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
       ["the-storm-snd-stats", "STATS_FLAG_KEY"],
       ["the-storm-snd-host-settings", "HOST_SETTINGS_FLAG_KEY"],
       ["the-storm-snd-candidate-visits", "CANDIDATE_VISITS_FLAG_KEY"],
+      ["the-storm-snd-restart", "RESTART_FLAG_KEY"],
+      ["the-storm-snd-bot-cheats", "BOT_CHEATS_FLAG_KEY"],
     ] as const
   ).map(([flagSource, keyConstant]) => ({
     flagSource,

@@ -2199,7 +2199,7 @@
     "packages/the-storm/scripts/bots/schema.ts": 484,
     "packages/the-storm/scripts/bots/skin-png.ts": 481,
     "packages/the-storm/scripts/bots/traits.ts": 467,
-    "packages/the-storm/tests/e2e/harness/fake-brain.ts": 418,
+    "packages/the-storm/tests/e2e/harness/fake-brain.ts": 406,
     "packages/the-storm/tests/e2e/harness/rwfbots.ts": 426,
     "packages/the-storm/tests/e2e/harness/server.ts": 494,
     "packages/the-storm/tools/captures/suite.ts": 452,
