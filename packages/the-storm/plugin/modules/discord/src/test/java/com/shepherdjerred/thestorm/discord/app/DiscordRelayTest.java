@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
+import com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -54,6 +55,7 @@ final class DiscordRelayTest {
               "Reopened #{id} {server} {category} {priority} {reporter} at {location}: {text}",
               "Triaged #{id} {server} {category} {priority} {reporter} at {location}: {text}"
                   + " | {evidence}",
+              "Warned {target} by {issuer} ({delivery}): {reason}",
               "**{player}** opened a Search and Destroy lobby",
               "Search and Destroy began on **{map}**: {players}",
               "S&D: {message}",
@@ -102,6 +104,10 @@ final class DiscordRelayTest {
 
   /** Notifying DMs as {@code <discord user> <text>}. */
   private final List<String> notified = new ArrayList<>();
+
+  /** What a confirmed DM completes with; tests may fail it. */
+  private java.util.concurrent.CompletableFuture<Void> confirmations =
+      java.util.concurrent.CompletableFuture.completedFuture(null);
 
   private final List<String> relayed = new ArrayList<>();
   private final List<Runnable> mainThread = new ArrayList<>();
@@ -188,6 +194,13 @@ final class DiscordRelayTest {
         @Override
         public void dmNotify(long discordUser, String text) {
           notified.add(discordUser + " " + text);
+        }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<Void> dmNotifyConfirmed(
+            long discordUser, String text) {
+          notified.add(discordUser + " " + text);
+          return confirmations;
         }
       };
 
@@ -383,6 +396,41 @@ final class DiscordRelayTest {
   }
 
   @Test
+  void tellsTheOwnerAboutOnlineAndOfflineWarningsOnly() {
+    var online =
+        relay.onStaffWarning(
+            new StaffWarningAlerts.Alert("cool_guy", "Moderator", "@everyone **spam**", true));
+    var offline =
+        relay.onStaffWarning(
+            new StaffWarningAlerts.Alert("Wanderer", "Console", "griefing near spawn", false));
+
+    assertThat(online).isCompleted();
+    assertThat(offline).isCompleted();
+    assertThat(posts).as("nothing reaches the channel").isEmpty();
+    assertThat(notified)
+        .containsExactly(
+            OWNER
+                + " Warned cool\\_guy by Moderator (shown to them now): @"
+                + ZWSP
+                + "everyone \\*\\*spam\\*\\*",
+            OWNER
+                + " Warned Wanderer by Console (offline; shown when they next join): griefing"
+                + " near spawn");
+  }
+
+  @Test
+  void aRefusedWarningDmFailsItsFuture() {
+    confirmations =
+        java.util.concurrent.CompletableFuture.failedFuture(
+            new IllegalStateException("Cannot send messages to this user"));
+
+    var sent =
+        relay.onStaffWarning(new StaffWarningAlerts.Alert("Rowdy", "Moderator", "caps", true));
+
+    assertThat(sent).isCompletedExceptionally();
+  }
+
+  @Test
   void saysWhenATicketHasNoLocation() {
     relay.onTicketOpened(
         new TicketDetails(8, "survival", "bug", "normal", "bob", "stuck", Optional.empty()));
@@ -429,6 +477,11 @@ final class DiscordRelayTest {
             });
 
     shippedRelay.onTicketOpened(TICKET);
+    assertThat(
+            shippedRelay.onStaffWarning(
+                new StaffWarningAlerts.Alert(
+                    "Wanderer", "Moderator", "griefing near spawn", false)))
+        .isCompleted();
 
     assertThat(posts).isEmpty();
     assertThat(notified)
@@ -439,7 +492,11 @@ final class DiscordRelayTest {
                 + "> @"
                 + ZWSP
                 + "everyone \\*\\*help\\*\\* my chest\n"
-                + "Review it in game: `/ticket view 7`");
+                + "Review it in game: `/ticket view 7`",
+            OWNER
+                + " **Moderator warned Wanderer** (offline; shown when they next join)\n"
+                + "> griefing near spawn\n"
+                + "Check it in game with `/history`");
   }
 
   @Test

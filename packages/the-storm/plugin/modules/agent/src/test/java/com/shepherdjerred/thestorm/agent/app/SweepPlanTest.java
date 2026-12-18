@@ -91,6 +91,15 @@ final class SweepPlanTest {
   }
 
   @Test
+  void feedbackNeverBreachesTheSlaButStillRedrives() {
+    var triaged = ticket("feedback", "open", true, Duration.ofDays(3));
+    var untriaged = ticket("feedback", "open", false, Duration.ofDays(3));
+
+    assertThat(plan(triaged)).isEmpty();
+    assertThat(plan(untriaged)).contains(new SweepPlan.Action.Redrive(untriaged));
+  }
+
+  @Test
   void flaggedTicketsSkipSlaButStillRedrive() {
     var untriaged = ticket("open", false, Duration.ofMinutes(241));
     var triaged = ticket("open", true, Duration.ofMinutes(241));
@@ -111,11 +120,16 @@ final class SweepPlanTest {
   }
 
   private static TicketSnapshot ticket(String status, boolean triaged, Duration age) {
+    return ticket("grief", status, triaged, age);
+  }
+
+  private static TicketSnapshot ticket(
+      String category, String status, boolean triaged, Duration age) {
     var at = NOW.minus(age);
     return new TicketSnapshot(
         1,
         ALICE,
-        "grief",
+        category,
         status,
         "normal",
         "my wall is gone",

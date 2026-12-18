@@ -149,6 +149,12 @@ final class HostPresenceServiceTest {
           }
 
           @Override
+          public java.util.concurrent.CompletableFuture<Void> dmNotifyConfirmed(
+              long discordUser, String text) {
+            throw new AssertionError("host presence never sends a confirmed DM");
+          }
+
+          @Override
           public void react(long channelId, long messageId, String unicodeEmoji) {
             reactions.add(channelId + ":" + messageId + ":" + unicodeEmoji);
           }

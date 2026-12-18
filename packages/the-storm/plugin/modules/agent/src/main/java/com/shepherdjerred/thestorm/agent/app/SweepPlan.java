@@ -15,6 +15,12 @@ public final class SweepPlan {
   /** {@code TicketStatus.OPEN.id()}; app code meets other modules through ids, not their enums. */
   private static final String OPEN = "open";
 
+  /**
+   * {@code TicketCategory.FEEDBACK.id()}. Feedback is an idea or opinion, not a problem waiting on
+   * staff, so it never breaches the SLA and never escalates to the owner a second time.
+   */
+  private static final String FEEDBACK = "feedback";
+
   /** Work a ticket again, or escalate it to a human. */
   public sealed interface Action permits Action.Redrive, Action.SlaBreach {
 
@@ -43,7 +49,9 @@ public final class SweepPlan {
       return Optional.empty();
     }
     var age = Duration.between(ticket.createdAt(), now);
-    if (!memories.slaFlagged() && !age.minusMinutes(sweep.slaAfterMinutes()).isNegative()) {
+    if (!FEEDBACK.equals(ticket.categoryId())
+        && !memories.slaFlagged()
+        && !age.minusMinutes(sweep.slaAfterMinutes()).isNegative()) {
       return Optional.of(new Action.SlaBreach(ticket));
     }
     if (ticket.triage().isEmpty() && !age.minusMinutes(sweep.redriveAfterMinutes()).isNegative()) {

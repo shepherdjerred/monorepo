@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.discord.app;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /** Posts to the bridged Discord channel. Thread-safe and non-blocking. */
 public interface DiscordGateway {
@@ -47,6 +48,13 @@ public interface DiscordGateway {
   default void dmNotify(long discordUser, String text) {
     dm(discordUser, text);
   }
+
+  /**
+   * Sends {@code text} like {@link #dmNotify}, for a caller that must know whether it arrived:
+   * completes once Discord accepts the message, and exceptionally when the bot is not connected or
+   * Discord refuses it.
+   */
+  CompletableFuture<Void> dmNotifyConfirmed(long discordUser, String text);
 
   /** Adds a unicode emoji reaction to a Discord message (best-effort confirmation). */
   default void react(long channelId, long messageId, String unicodeEmoji) {}

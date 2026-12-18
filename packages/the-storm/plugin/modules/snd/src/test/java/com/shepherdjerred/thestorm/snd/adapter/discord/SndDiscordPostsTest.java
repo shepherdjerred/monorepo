@@ -184,6 +184,12 @@ final class SndDiscordPostsTest {
 
       @Override
       public void dm(long discordUser, String text) {}
+
+      @Override
+      public java.util.concurrent.CompletableFuture<Void> dmNotifyConfirmed(
+          long discordUser, String text) {
+        throw new AssertionError("match posts never send a confirmed DM");
+      }
     };
   }
 

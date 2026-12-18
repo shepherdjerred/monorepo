@@ -66,6 +66,10 @@ public final class PaperHarness implements AutoCloseable {
 
   public final FakeClock clock = FakeClock.at("2026-09-25T12:00:00Z");
 
+  /** The plugin's counters, as dist provides them. */
+  public final com.shepherdjerred.thestorm.core.metrics.GameMetrics metrics =
+      new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
+
   private PaperHarness(ServerMock server, StormDatabase database) {
     this.server = server;
     this.database = database;
@@ -93,6 +97,7 @@ public final class PaperHarness implements AutoCloseable {
     services.provide(
         CatalogCommands.class, CatalogCommands.load(PaperHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
+    services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, harness.metrics);
     database.migrate("core", SqlPlayerDirectory.class.getClassLoader());
     services.provide(PlayerDirectory.class, harness.players);
     services.provide(Protection.class, new AllowAllProtection());

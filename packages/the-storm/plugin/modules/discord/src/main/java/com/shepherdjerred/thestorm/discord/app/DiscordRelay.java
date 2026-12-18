@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatAuthor;
 import com.shepherdjerred.thestorm.chat.app.ChatChannel;
 import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
+import com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.discord.domain.Advancements;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -348,6 +350,28 @@ public final class DiscordRelay {
    */
   public void notifyOwner(String text) {
     gateway.dmNotify(
+        config.owner().discordUserIdLong(), DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
+  }
+
+  /**
+   * Tells the owner that staff warned a player, by notifying direct message. Completes once Discord
+   * accepts it, exceptionally when it cannot be sent. A notification only.
+   */
+  public CompletableFuture<Void> onStaffWarning(StaffWarningAlerts.Alert alert) {
+    var text =
+        config
+            .messages()
+            .staffWarningTemplate()
+            .render(
+                Map.of(
+                    "target", DiscordText.forDiscord(alert.target()),
+                    "issuer", DiscordText.forDiscord(alert.issuer()),
+                    "reason", DiscordText.forDiscord(alert.reason()),
+                    "delivery",
+                        alert.deliveredNow()
+                            ? "shown to them now"
+                            : "offline; shown when they next join"));
+    return gateway.dmNotifyConfirmed(
         config.owner().discordUserIdLong(), DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
   }
 

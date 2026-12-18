@@ -85,6 +85,10 @@ ports directly into a Temporal activity if ticket state ever moves
 out-of-process. Until then, cadence lives in `agent.yml`, every sweep action
 lands in the decision log, and quiet sweeps stay out of the logs.
 
+Feedback tickets are exempt from the SLA. Ideas and opinions have no deadline,
+so escalating them would only DM the owner a second time about a note they
+already received when it was filed.
+
 ## Known answers never spend a model call
 
 Some tickets are asked every week: the starter kit, the rules, how to report

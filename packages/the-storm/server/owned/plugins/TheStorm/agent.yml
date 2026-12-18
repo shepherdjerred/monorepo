@@ -59,6 +59,7 @@ sweep:
   # How long a ticket rests after a re-drive attempt; 0 disables (0-10080).
   redriveBackoffMinutes: 60
   # How old an open ticket must be before the sweep escalates it (0-10080).
+  # Feedback tickets never escalate; the sweep only re-drives them.
   slaAfterMinutes: 240
 
 # The known-answer catalog. New tickets naming an entry's keyword get the

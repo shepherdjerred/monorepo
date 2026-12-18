@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -368,6 +369,20 @@ public final class JdaBridge implements DiscordGateway {
         .flatMap(dms -> notifyingMessage(dms.sendMessage(text)))
         .queue(
             sent -> {}, error -> logger.warn("A notifying Discord direct message failed", error));
+  }
+
+  @Override
+  public CompletableFuture<Void> dmNotifyConfirmed(long discordUser, String text) {
+    var client = jda.get();
+    if (client == null || channel == null) {
+      return CompletableFuture.failedFuture(
+          new IllegalStateException("Discord is not connected; the direct message was not sent"));
+    }
+    return client
+        .openPrivateChannelById(discordUser)
+        .flatMap(dms -> notifyingMessage(dms.sendMessage(text)))
+        .submit()
+        .thenAccept(sent -> {});
   }
 
   @Override
