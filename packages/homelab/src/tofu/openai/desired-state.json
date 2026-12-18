@@ -368,7 +368,7 @@
     },
     "temporal-workload-reddit-outreach-monthly": {
       "project_key": "temporal-workload-reddit-outreach",
-      "threshold_amount": 800,
+      "threshold_amount": 1600,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
@@ -377,7 +377,7 @@
     },
     "temporal-workload-storm-promotion-monthly": {
       "project_key": "temporal-workload-storm-promotion",
-      "threshold_amount": 1600,
+      "threshold_amount": 3200,
       "currency": "USD",
       "interval": "month",
       "notification_channel_type": "email",
@@ -850,13 +850,13 @@
     },
     "temporal-workload-reddit-outreach-monthly": {
       "project_key": "temporal-workload-reddit-outreach",
-      "threshold_amount": 1000,
+      "threshold_amount": 2000,
       "currency": "USD",
       "interval": "month"
     },
     "temporal-workload-storm-promotion-monthly": {
       "project_key": "temporal-workload-storm-promotion",
-      "threshold_amount": 2000,
+      "threshold_amount": 4000,
       "currency": "USD",
       "interval": "month"
     },
