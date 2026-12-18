@@ -4,7 +4,7 @@
   "steps": [
     {
       "runner": "vitest",
-      "args": ["src", "--exclude", "**/*.integration.test.ts"]
+      "args": ["src", "scripts", "--exclude", "**/*.integration.test.ts"]
     },
     {
       "runner": "vitest",
