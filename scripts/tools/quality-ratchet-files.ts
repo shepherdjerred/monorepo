@@ -29,6 +29,7 @@ export type Language =
   | "swift"
   | "toml"
   | "typescript"
+  | "xaml"
   | "yaml";
 
 /** Top-level directories searched; files directly in the repository root are searched too. */
@@ -106,6 +107,7 @@ const EXTENSIONS: ReadonlyMap<string, Language> = new Map([
   ["ts", "typescript"],
   ["tsx", "typescript"],
   ["vue", "typescript"],
+  ["xaml", "xaml"],
   ["yaml", "yaml"],
   ["yml", "yaml"],
   ["zsh", "shell"],
@@ -147,4 +149,58 @@ export function isTestPath(path: string): boolean {
     /(?:^|\/)test_[^/]*\.py$/u.test(path) ||
     /Tests?\.(?:swift|cs)$/u.test(path)
   );
+}
+
+/** A tracked file longer than this many physical lines must be in the baseline. */
+export const FILE_LENGTH_LIMIT = 500;
+
+/**
+ * Languages the file-length rule reads: hand-written source and its markup.
+ * Data and prose (SQL migrations, HTML, Markdown, JSON, YAML, TOML, HCL) are
+ * not source for this rule. TypeScript is left to oxlint's `max-lines` and
+ * the cap ratchet, which count lines the way the linter does.
+ */
+const LENGTH_LANGUAGES: ReadonlySet<Language> = new Set([
+  "csharp",
+  "css",
+  "dockerfile",
+  "go",
+  "java",
+  "lua",
+  "php",
+  "powershell",
+  "python",
+  "rust",
+  "shell",
+  "swift",
+  "typescript",
+  "xaml",
+]);
+
+const TYPESCRIPT_PATH = /\.(?:[cm]?ts|tsx)(?:\.tmpl)?$/iu;
+const GENERATED_PATH = /(?:^|\/)generated\/|\.generated\./iu;
+
+/**
+ * Whether the file-length rule reads this path. `typescript` is also the
+ * language of JavaScript, Astro, Svelte and Vue files, which stay in.
+ */
+export function isLengthChecked(path: string): boolean {
+  if (!isInScope(path) || GENERATED_PATH.test(path)) return false;
+  const language = languageOfPath(path);
+  if (language === undefined || language === "unknown") return false;
+  return (
+    LENGTH_LANGUAGES.has(language) &&
+    !(language === "typescript" && TYPESCRIPT_PATH.test(path))
+  );
+}
+
+/**
+ * Physical lines of a file's bytes: its newlines, plus one when the last line
+ * has no terminator. Bytes are counted, not decoded, so encoding cannot
+ * change the answer.
+ */
+export function physicalLines(bytes: Uint8Array): number {
+  let lines = 0;
+  for (const byte of bytes) if (byte === 0x0a) lines += 1;
+  return bytes.length > 0 && bytes.at(-1) !== 0x0a ? lines + 1 : lines;
 }

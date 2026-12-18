@@ -563,6 +563,10 @@
         "!**/dist/**"
       ]
     },
+    // The file-length rule reads every source file outside TypeScript, so each
+    // extension quality-ratchet-files.ts maps to those languages is an input:
+    // a cached pass must not hide a Java file that grew. Tracked Java lives
+    // under dist/, so dist is not negated.
     "//#quality-ratchet": {
       "cache": false,
       "inputs": [
@@ -570,7 +574,17 @@
         "scripts/tools/quality-ratchet.ts",
         "scripts/tools/quality-ratchet-rules.ts",
         "scripts/tools/quality-ratchet-files.ts",
-        "scripts/lib/run.ts"
+        "scripts/lib/run.ts",
+        "**/*.{astro,bash,bats,cjs,cs,css,go,java,js,jsx,kt,kts,less,lua,mjs,php,ps1,psm1,py,pyi,rs,scss,sh,svelte,swift,vue,xaml,zsh}",
+        "**/*.{bash,bats,cs,css,go,java,lua,php,ps1,py,rs,sh,swift,xaml,zsh}.tmpl",
+        "**/Dockerfile",
+        "**/Dockerfile.*",
+        "**/*.{Dockerfile,dockerfile}",
+        "!**/node_modules/**",
+        "!**/target/**",
+        "!**/generated/**",
+        "!sandbox/**",
+        "!packages/discord-video-stream/**"
       ]
     },
     // The verdict depends on the merge base (CI_CHANGED_BASE or origin/main),
