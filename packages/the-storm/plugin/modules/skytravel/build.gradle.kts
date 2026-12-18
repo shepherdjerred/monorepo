@@ -8,7 +8,8 @@ dependencies {
 }
 
 tasks.test {
-  inputs.file(rootProject.file("../server/owned/plugins/TheStorm/skytravel.json"))
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/skytravel.json"))
       .withPropertyName("shippedConfig")
       .withPathSensitivity(PathSensitivity.RELATIVE)
 }

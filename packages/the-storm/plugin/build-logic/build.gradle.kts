@@ -15,5 +15,6 @@ dependencies {
   implementation(libs.jackson.databind)
 }
 
-fun plugin(provider: Provider<PluginDependency>): Provider<String> =
-    provider.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}" }
+fun plugin(provider: Provider<PluginDependency>): Provider<String> = provider.map {
+  "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}"
+}

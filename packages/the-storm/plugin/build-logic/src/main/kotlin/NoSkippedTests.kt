@@ -9,8 +9,8 @@ import org.gradle.api.tasks.TaskAction
 import org.w3c.dom.Node
 
 /**
- * Fails the build when any test was skipped. MockBukkit reports unimplemented Paper APIs as
- * skipped (it throws an assumption failure), so a skip means the test proved nothing.
+ * Fails the build when any test was skipped. MockBukkit reports unimplemented Paper APIs as skipped
+ * (it throws an assumption failure), so a skip means the test proved nothing.
  */
 abstract class NoSkippedTests : DefaultTask() {
   @get:InputFiles
@@ -23,7 +23,9 @@ abstract class NoSkippedTests : DefaultTask() {
     val skipped =
         reports.files
             .filter { it.isFile }
-            .flatMap { file -> factory.newDocumentBuilder().parse(file).getElementsByTagName("testcase").toList() }
+            .flatMap { file ->
+              factory.newDocumentBuilder().parse(file).getElementsByTagName("testcase").toList()
+            }
             .filter { case -> case.childNodes.toList().any { it.nodeName == "skipped" } }
             .map { case ->
               val attributes = case.attributes
@@ -32,7 +34,8 @@ abstract class NoSkippedTests : DefaultTask() {
     if (skipped.isNotEmpty()) {
       throw GradleException(
           "Skipped tests are not allowed (a MockBukkit skip means an unimplemented API):\n" +
-              skipped.joinToString("\n") { "  - $it" })
+              skipped.joinToString("\n") { "  - $it" },
+      )
     }
   }
 

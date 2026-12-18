@@ -25,15 +25,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper
 @CacheableTask
 abstract class GenerateCopy : DefaultTask() {
 
-  @get:InputFile
-  @get:PathSensitive(PathSensitivity.NONE)
-  abstract val source: RegularFileProperty
+  @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val source: RegularFileProperty
 
-  @get:Input
-  abstract val moduleName: Property<String>
+  @get:Input abstract val moduleName: Property<String>
 
-  @get:OutputDirectory
-  abstract val destination: DirectoryProperty
+  @get:OutputDirectory abstract val destination: DirectoryProperty
 
   private sealed interface Entry {
     val keyPath: String
@@ -57,6 +53,7 @@ abstract class GenerateCopy : DefaultTask() {
 
   private sealed interface Segment {
     data class Literal(val text: String) : Segment
+
     data class Param(val name: String) : Segment
   }
 
@@ -65,8 +62,7 @@ abstract class GenerateCopy : DefaultTask() {
     val mod = moduleName.get()
     require(mod.matches(Regex("[a-z][a-z0-9]*"))) { "Invalid module name: $mod" }
     val yamlFile = source.get().asFile
-    val mapper =
-        YAMLMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build()
+    val mapper = YAMLMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build()
     val root = mapper.readTree(yamlFile)
     require(root != null && root.isObject) {
       "Copy file ${yamlFile.name} must be a YAML mapping at the root"
@@ -81,8 +77,7 @@ abstract class GenerateCopy : DefaultTask() {
     val packageName = "com.shepherdjerred.thestorm.$mod.domain"
     val outDir = destination.get().asFile
     outDir.deleteRecursively()
-    val outFile =
-        File(outDir, packageName.replace('.', '/') + "/$className.java")
+    val outFile = File(outDir, packageName.replace('.', '/') + "/$className.java")
     outFile.parentFile.mkdirs()
 
     val sb = StringBuilder()
@@ -154,7 +149,8 @@ abstract class GenerateCopy : DefaultTask() {
         }
         else -> {
           error(
-              "${yamlFile.name}: '$dotted' must be a string, list of strings, or nested mapping (found ${value.nodeType})")
+              "${yamlFile.name}: '$dotted' must be a string, list of strings, or nested mapping (found ${value.nodeType})",
+          )
         }
       }
     }
@@ -175,9 +171,17 @@ abstract class GenerateCopy : DefaultTask() {
       }
     }
     val paramList = params.joinToString(", ") { "Object $it" }
-    sb.append("  public static String ").append(entry.methodName).append("(").append(paramList).append(") {\n")
+    sb.append("  public static String ")
+        .append(entry.methodName)
+        .append("(")
+        .append(paramList)
+        .append(") {\n")
     for (p in params) {
-      sb.append("    Objects.requireNonNull(").append(p).append(", ").append(quoteJava(p)).append(");\n")
+      sb.append("    Objects.requireNonNull(")
+          .append(p)
+          .append(", ")
+          .append(quoteJava(p))
+          .append(");\n")
     }
     sb.append("    return ").append(formatExpression(segments)).append(";\n")
     sb.append("  }\n")
@@ -206,9 +210,17 @@ abstract class GenerateCopy : DefaultTask() {
       }
     }
     val paramList = params.joinToString(", ") { "Object $it" }
-    sb.append("  public static List<String> ").append(entry.methodName).append("(").append(paramList).append(") {\n")
+    sb.append("  public static List<String> ")
+        .append(entry.methodName)
+        .append("(")
+        .append(paramList)
+        .append(") {\n")
     for (p in params) {
-      sb.append("    Objects.requireNonNull(").append(p).append(", ").append(quoteJava(p)).append(");\n")
+      sb.append("    Objects.requireNonNull(")
+          .append(p)
+          .append(", ")
+          .append(quoteJava(p))
+          .append(");\n")
     }
     sb.append("    return List.of(\n")
     parsedLines.forEachIndexed { idx, segments ->
@@ -273,23 +285,23 @@ abstract class GenerateCopy : DefaultTask() {
     if (segments.size == 1 && segments[0] is Segment.Param) {
       return "String.valueOf(" + (segments[0] as Segment.Param).name + ")"
     }
-    val parts =
-        segments.mapIndexed { idx, seg ->
-          when (seg) {
-            is Segment.Literal -> quoteJava(seg.text)
-            is Segment.Param ->
-                if (idx == 0) "String.valueOf(${seg.name})" else seg.name
-          }
-        }
+    val parts = segments.mapIndexed { idx, seg ->
+      when (seg) {
+        is Segment.Literal -> quoteJava(seg.text)
+        is Segment.Param -> if (idx == 0) "String.valueOf(${seg.name})" else seg.name
+      }
+    }
     return parts.joinToString(" + ")
   }
 
   private fun toMethodName(path: List<String>): String {
     val words = path.flatMap { it.split('_') }.filter { it.isNotEmpty() }
     val raw =
-        words.mapIndexed { idx, w ->
-          if (idx == 0) w else w.replaceFirstChar { it.uppercaseChar() }
-        }.joinToString("")
+        words
+            .mapIndexed { idx, w ->
+              if (idx == 0) w else w.replaceFirstChar { it.uppercaseChar() }
+            }
+            .joinToString("")
     require(raw !in JAVA_KEYWORDS) { "Method name '$raw' is a Java keyword" }
     return raw
   }
@@ -315,12 +327,64 @@ abstract class GenerateCopy : DefaultTask() {
     private val PLACEHOLDER_NAME = Regex("[a-z][a-zA-Z0-9_]*")
     private val JAVA_KEYWORDS =
         setOf(
-            "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
-            "const", "continue", "default", "do", "double", "else", "enum", "extends", "final",
-            "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
-            "interface", "long", "native", "new", "package", "private", "protected", "public",
-            "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
-            "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false",
-            "null", "var", "record", "sealed", "permits", "yield")
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "extends",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "native",
+            "new",
+            "package",
+            "private",
+            "protected",
+            "public",
+            "return",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "transient",
+            "try",
+            "void",
+            "volatile",
+            "while",
+            "true",
+            "false",
+            "null",
+            "var",
+            "record",
+            "sealed",
+            "permits",
+            "yield",
+        )
   }
 }

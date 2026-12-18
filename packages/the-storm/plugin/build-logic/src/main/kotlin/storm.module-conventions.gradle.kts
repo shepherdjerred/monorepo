@@ -17,6 +17,7 @@ dependencies {
 }
 
 val copyFile = layout.projectDirectory.file("src/main/resources/copy/${project.name}.yml")
+
 if (copyFile.asFile.exists()) {
   val generateCopy =
       tasks.register<GenerateCopy>("generateCopy") {

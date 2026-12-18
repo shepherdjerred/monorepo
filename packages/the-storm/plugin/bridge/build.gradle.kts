@@ -23,6 +23,7 @@ dependencies {
   compileOnly(lib("log4j-core"))
   testImplementation(lib("paper-api"))
 }
+
 tasks.processResources {
   val pluginVersion = project.version.toString()
   inputs.property("version", pluginVersion)

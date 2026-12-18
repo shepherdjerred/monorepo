@@ -95,7 +95,8 @@ val verifyRwfMaps =
 
 mapFolders.forEach { folder ->
   val suffix = taskSuffix(folder.name)
-  val writer = registerNavManifestWriter("writeRwfNavManifest$suffix", "maps/${folder.name}/nav.sndnav")
+  val writer =
+      registerNavManifestWriter("writeRwfNavManifest$suffix", "maps/${folder.name}/nav.sndnav")
   val bake =
       tasks.register<JavaExec>("bakeRwfMap$suffix") {
         group = "rwf"
@@ -125,7 +126,11 @@ mapFolders.forEach { folder ->
         classpath = sourceSets.main.get().runtimeClasspath
         mainClass = mainClassName
         args("verify-details", folder.absolutePath)
-        inputs.files(folder.resolve("map.yml"), folder.resolve("blocks.schem"), folder.resolve("details.json"))
+        inputs.files(
+            folder.resolve("map.yml"),
+            folder.resolve("blocks.schem"),
+            folder.resolve("details.json"),
+        )
       }
   bakeRwfMaps { dependsOn(bake) }
   verifyRwfMaps { dependsOn(verify, verifyDetails) }
@@ -169,10 +174,14 @@ bakeRwfMaps { dependsOn(bakeRwfLobby) }
 // These suites declare the shipped terrain/navigation as inputs. When an operator explicitly
 // requests a rebake and tests in one invocation, finish generation before reading those inputs.
 listOf(":snd", ":sndbots").forEach { consumer ->
-  rootProject.project(consumer).tasks.matching { it.name == "test" }.configureEach {
-    mustRunAfter(bakeRwfMaps, bakeRwfLobby)
-    navManifestWriters.forEach { writer -> mustRunAfter(writer) }
-  }
+  rootProject
+      .project(consumer)
+      .tasks
+      .matching { it.name == "test" }
+      .configureEach {
+        mustRunAfter(bakeRwfMaps, bakeRwfLobby)
+        navManifestWriters.forEach { writer -> mustRunAfter(writer) }
+      }
 }
 
 verifyRwfMaps { dependsOn(verifyRwfLobby) }

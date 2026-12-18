@@ -14,19 +14,36 @@ abstract class GenerateLegacyItemKeys : DefaultTask() {
 
   @TaskAction
   fun generate() {
-    val entries = source.get().asFile.readLines(Charsets.UTF_8)
-      .filter { it.isNotBlank() && !it.startsWith("#") }
-      .map { line ->
-        val parts = line.split(',')
-        require(parts.size == 2 && parts[0].matches(Regex("[0-9]+:[0-9]+")) &&
-          parts[1].matches(Regex("minecraft:[a-z0-9_]+"))) { "Invalid legacy item: $line" }
-        parts[0] to parts[1]
-      }
+    val entries =
+        source
+            .get()
+            .asFile
+            .readLines(Charsets.UTF_8)
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { line ->
+              val parts = line.split(',')
+              require(
+                  parts.size == 2 &&
+                      parts[0].matches(Regex("[0-9]+:[0-9]+")) &&
+                      parts[1].matches(Regex("minecraft:[a-z0-9_]+")),
+              ) {
+                "Invalid legacy item: $line"
+              }
+              parts[0] to parts[1]
+            }
     require(entries.map { it.first }.distinct().size == entries.size) { "Duplicate legacy item" }
-    val file = destination.file("com/shepherdjerred/thestorm/core/material/LegacyItemKeys.java").get().asFile
+    val file =
+        destination
+            .file("com/shepherdjerred/thestorm/core/material/LegacyItemKeys.java")
+            .get()
+            .asFile
     file.parentFile.mkdirs()
-    val rows = entries.joinToString(",\n") { (key, value) -> "    java.util.Map.entry(\"$key\", \"$value\")" }
-    file.writeText("""
+    val rows =
+        entries.joinToString(",\n") { (key, value) ->
+          "    java.util.Map.entry(\"$key\", \"$value\")"
+        }
+    file.writeText(
+        """
       |package com.shepherdjerred.thestorm.core.material;
       |/** Generated from legacy-items.csv; the neutral registry is the source of truth. */
       |@org.jspecify.annotations.NullMarked
@@ -40,15 +57,21 @@ abstract class GenerateLegacyItemKeys : DefaultTask() {
       |    return java.util.Optional.ofNullable(ITEMS.get(key));
       |  }
       |}
-      |""".trimMargin(), Charsets.UTF_8)
+      |"""
+            .trimMargin(),
+        Charsets.UTF_8,
+    )
   }
 }
 
-val generateLegacyItemKeys = tasks.register<GenerateLegacyItemKeys>("generateLegacyItemKeys") {
-  source.set(layout.projectDirectory.file("src/main/resources/legacy-items.csv"))
-  destination.set(layout.buildDirectory.dir("generated/sources/legacyItems/java"))
-}
+val generateLegacyItemKeys =
+    tasks.register<GenerateLegacyItemKeys>("generateLegacyItemKeys") {
+      source.set(layout.projectDirectory.file("src/main/resources/legacy-items.csv"))
+      destination.set(layout.buildDirectory.dir("generated/sources/legacyItems/java"))
+    }
+
 sourceSets.main { java.srcDir(generateLegacyItemKeys.flatMap { it.destination }) }
+
 tasks.compileJava { dependsOn(generateLegacyItemKeys) }
 
 // The player settings catalog is shared with the account website; core bundles and validates it.

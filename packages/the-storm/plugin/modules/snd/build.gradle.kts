@@ -43,7 +43,8 @@ tasks.test {
       .files(
           fileTree(rootProject.file("../server/owned/plugins/TheStorm/snd")) {
             exclude("**/nav.sndnav")
-          })
+          },
+      )
       .withPropertyName("shippedContent")
       .withPathSensitivity(PathSensitivity.RELATIVE)
 }

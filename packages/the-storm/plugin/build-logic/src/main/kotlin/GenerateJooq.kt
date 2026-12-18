@@ -56,18 +56,23 @@ abstract class GenerateJooq : DefaultTask() {
                       .withDatabase(
                           Database()
                               .withName("org.jooq.meta.sqlite.SQLiteDatabase")
-                              .withExcludes("flyway_.*|sqlite_.*"))
+                              .withExcludes("flyway_.*|sqlite_.*"),
+                      )
                       .withGenerate(
                           Generate()
                               .withRecords(true)
                               .withImmutablePojos(false)
                               .withPojos(false)
                               .withJavaTimeTypes(true)
-                              .withGeneratedAnnotation(false))
+                              .withGeneratedAnnotation(false),
+                      )
                       .withTarget(
                           Target()
                               .withPackageName(packageName.get())
-                              .withDirectory(output.absolutePath))))
+                              .withDirectory(output.absolutePath),
+                      ),
+              ),
+      )
     } finally {
       thread.contextClassLoader = previous
       Files.deleteIfExists(scratch)

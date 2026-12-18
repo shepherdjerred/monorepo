@@ -5,7 +5,9 @@ import org.gradle.api.tasks.bundling.ZipEntryCompression
 
 class ReproducibleMinecraftJarProcessor : JarProcessor {
   override fun getId() = "storm:reproducible-minecraft-archive:v1:stored"
+
   override fun setup() = Unit
+
   override fun process(file: File) {
     ZipReprocessorUtil.reprocessZip(file.toPath(), true, false, ZipEntryCompression.STORED)
   }
@@ -17,6 +19,7 @@ plugins {
 }
 
 version = "1.0.0"
+
 group = "com.shepherdjerred.thestorm"
 
 // Fabric Loom registers its Fabric and Mojang (libraries.minecraft.net) repositories
@@ -39,13 +42,19 @@ configurations.configureEach {
       useVersion(libs.versions.security.netty.get())
       because("Patched Netty compression, HTTP, and handler advisories")
     }
-    if (requested.group == "at.yawk.lz4" && requested.name == "lz4-java" &&
-        requested.version == "1.10.1") {
+    if (
+        requested.group == "at.yawk.lz4" &&
+            requested.name == "lz4-java" &&
+            requested.version == "1.10.1"
+    ) {
       useVersion(libs.versions.security.lz4.get())
       because("CVE-2026-106451")
     }
-    if (requested.group == "com.google.guava" && requested.name == "guava" &&
-        requested.version == "33.6.0-jre") {
+    if (
+        requested.group == "com.google.guava" &&
+            requested.name == "guava" &&
+            requested.version == "33.6.0-jre"
+    ) {
       useVersion(libs.versions.security.guava.get())
       because("CVE-2026-102554")
     }
@@ -75,12 +84,15 @@ dependencies {
 // Stage the exact pinned Fabric API alongside the client mod for an isolated
 // Prism instance. Prism owns account authentication; no credentials are copied.
 val prismFabricApi = configurations.create("prismFabricApi") { isTransitive = false }
+
 dependencies { add(prismFabricApi.name, libs.fabric.api) }
+
 val prismModsDirProvider =
-  providers
-    .gradleProperty("prismModsDir")
-    .map { file(it) }
-    .orElse(layout.buildDirectory.dir("prism-mods").map { it.asFile })
+    providers
+        .gradleProperty("prismModsDir")
+        .map { file(it) }
+        .orElse(layout.buildDirectory.dir("prism-mods").map { it.asFile })
+
 tasks.register<Copy>("stagePrism") {
   dependsOn(tasks.jar)
   val minecraftVersion = libs.versions.client.minecraft
@@ -93,9 +105,11 @@ tasks.register<Copy>("stagePrism") {
   from(prismFabricApi) { rename { "fabric-api.jar" } }
   into(prismModsDirProvider)
   doLast {
-    destinationDir.resolve("metadata.json").writeText(
-      """{"minecraft":"${minecraftVersion.get()}","fabricLoader":"${fabricLoaderVersion.get()}","clientJar":"${clientJarName.get()}"}"""
-    )
+    destinationDir
+        .resolve("metadata.json")
+        .writeText(
+            """{"minecraft":"${minecraftVersion.get()}","fabricLoader":"${fabricLoaderVersion.get()}","clientJar":"${clientJarName.get()}"}""",
+        )
   }
 }
 
