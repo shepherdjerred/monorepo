@@ -58,3 +58,18 @@ test("ordinary HTTP 429 responses retain their retry headers and original body",
     error: { code: "rate_limit_exceeded" },
   });
 });
+
+test.each([
+  "Your API project has reached its spend limit.",
+  "This project has reached its configured enforced spend limit.",
+])(
+  "Codex Agent SDK project spend-limit text is a budget failure: %s",
+  (text) => {
+    const error = new Error("Codex Agent SDK run failed", {
+      cause: new Error(text),
+    });
+    expect(providerBudgetFailure(error)?.code).toBe(
+      "project_spend_limit_exceeded",
+    );
+  },
+);

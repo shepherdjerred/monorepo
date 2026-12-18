@@ -2153,7 +2153,7 @@
     "packages/temporal/src/event-bridge/triggers.ts": 416,
     "packages/temporal/src/lib/agent-chat-client.ts": 410,
     "packages/temporal/src/lib/agent-runner/claude.ts": 415,
-    "packages/temporal/src/lib/agent-runner/codex.ts": 500,
+    "packages/temporal/src/lib/agent-runner/codex.ts": 469,
     "packages/temporal/src/lib/delivery/content-recovery/forum-jobs.ts": 424,
     "packages/temporal/src/lib/delivery/job-manifest.ts": 453,
     "packages/temporal/src/lib/delivery/job-reaper.ts": 420,

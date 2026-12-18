@@ -599,3 +599,55 @@ async function runSubscriptionTurn(
 function shellQuoteForTest(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
+
+describe("runCodexAgentTurn SDK cancellation", () => {
+  test("a caller abort after a failed turn never reaches the SDK child signal", async () => {
+    let sdkSignal: AbortSignal | undefined;
+    mocks.createCodexConfig.mockReturnValue({
+      codexOptions: {},
+      routeModelId: "gpt-5.4",
+    });
+    mocks.startThread.mockReturnValue({
+      runStreamed: (_prompt: string, options: { signal: AbortSignal }) => {
+        sdkSignal = options.signal;
+        return Promise.resolve({
+          events: (async function* () {
+            yield {
+              type: "turn.failed",
+              error: {
+                message: "Your API project has reached its spend limit.",
+              },
+            };
+          })(),
+        });
+      },
+    });
+    const caller = new AbortController();
+    await withLifecycleDirectory("codex-sdk-abort", async ({ codexHome }) => {
+      await expect(
+        runCodexAgentTurn({
+          service: "temporal",
+          callSite: "storm-promotion",
+          prompt: "reply",
+          model: "gpt-5.4",
+          maxTurns: 4,
+          turnBudgetKind: "tool-steps",
+          cwd: "/work/session",
+          auth: { kind: "openai-api-key", apiKey: "fixture" },
+          env: { CODEX_HOME: codexHome },
+          signal: caller.signal,
+          sandboxPolicy: {
+            sandboxMode: "workspace-write",
+            networkAccessEnabled: true,
+            webSearchMode: "disabled",
+          },
+          beforeEvent: () => Promise.resolve(true),
+          onEvent: vi.fn(),
+        }),
+      ).rejects.toThrow("spend limit");
+    });
+    // Promotion activities abort their completion signal in `finally`.
+    caller.abort();
+    expect(sdkSignal?.aborted).toBe(false);
+  });
+});

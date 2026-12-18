@@ -13,7 +13,6 @@ import {
   SandboxPolicySchema,
   TurnBudgetKindSchema,
   type AgentTurnOutcome,
-  type AgentTurnUsage,
   type RunCodexAgentTurnInput,
   type TurnBudgetKind,
 } from "./contract.ts";
@@ -28,6 +27,8 @@ import {
 import type { ProviderHomeParentMode } from "./provider-home.ts";
 import { runSubscriptionCodexEvents } from "./codex-app-server/turn.ts";
 import { codexSubscriptionTokens } from "./codex-app-server/protocol.ts";
+import { runScopedSignal } from "./run-signal.ts";
+import { addUsage, normalizedUsage } from "./codex-usage.ts";
 import { createAgentTurnProgress, type AgentTurnProgress } from "./progress.ts";
 import {
   prepareProviderWorkspace,
@@ -175,40 +176,6 @@ async function prepareCodex(
     providerHomeDirectory: undefined,
     subscriptionHome: codexHome,
     subscriptionParentMode,
-  };
-}
-
-function emptyUsage(): AgentTurnUsage {
-  return {
-    inputTokens: 0,
-    cachedInputTokens: 0,
-    cacheWriteInputTokens: 0,
-    outputTokens: 0,
-    reasoningTokens: 0,
-  };
-}
-
-function normalizedUsage(usage: Usage | undefined): AgentTurnUsage {
-  if (usage === undefined) return emptyUsage();
-  return {
-    inputTokens: usage.input_tokens,
-    cachedInputTokens: usage.cached_input_tokens,
-    cacheWriteInputTokens: usage.cache_write_input_tokens,
-    outputTokens: usage.output_tokens,
-    reasoningTokens: usage.reasoning_output_tokens,
-  };
-}
-
-function addUsage(left: Usage | undefined, right: Usage): Usage {
-  if (left === undefined) return right;
-  return {
-    input_tokens: left.input_tokens + right.input_tokens,
-    cached_input_tokens: left.cached_input_tokens + right.cached_input_tokens,
-    cache_write_input_tokens:
-      left.cache_write_input_tokens + right.cache_write_input_tokens,
-    output_tokens: left.output_tokens + right.output_tokens,
-    reasoning_output_tokens:
-      left.reasoning_output_tokens + right.reasoning_output_tokens,
   };
 }
 
@@ -385,6 +352,7 @@ export async function runCodexAgentTurn(
   let subscriptionHome: string | undefined;
   let subscriptionParentMode: ProviderHomeParentMode | undefined;
   let runFailure: { cause: unknown } | undefined;
+  const sdkSignal = runScopedSignal(input.signal);
 
   try {
     const prepared = await prepareCodex(input);
@@ -442,7 +410,7 @@ export async function runCodexAgentTurn(
         ...(input.outputSchema === undefined
           ? {}
           : { outputSchema: input.outputSchema }),
-        signal: input.signal,
+        signal: sdkSignal.signal,
       });
     });
 
@@ -463,6 +431,8 @@ export async function runCodexAgentTurn(
     traceOutcome = input.signal.aborted ? "cancelled" : "error";
     runFailure = { cause: error };
   }
+  // Detach before cleanup awaits so a later caller abort cannot reach the SDK.
+  sdkSignal.detach();
 
   const cleanupFailure = await cleanupCodexRun({
     workdir: input.cwd,
