@@ -15,7 +15,37 @@ public final class MovementMotor {
 
   private MovementMotor() {}
 
-  public record Control(Vec3 heading, boolean sprint, boolean onGround, double slowdown) {}
+  /**
+   * One tick's steering input.
+   *
+   * @param heading where to go
+   * @param sprint whether to sprint
+   * @param onGround whether the body stands on ground
+   * @param slowdown the factor using an item or sneaking slows the body to, in (0, 1]
+   * @param pace the factor a cheating bot's Speed lifts its top speed and grip by, in [1, 2]
+   */
+  public record Control(
+      Vec3 heading, boolean sprint, boolean onGround, double slowdown, double pace) {
+
+    public Control {
+      if (!(pace >= 1 && pace <= 2)) {
+        throw new IllegalArgumentException("pace must be in [1, 2]: " + pace);
+      }
+    }
+
+    /** A body moving at a player's own pace. */
+    public Control(Vec3 heading, boolean sprint, boolean onGround, double slowdown) {
+      this(heading, sprint, onGround, slowdown, 1);
+    }
+  }
+
+  /** The pace Speed at {@code amplifier} gives a player: 20% faster a level. */
+  public static double speedPace(int amplifier) {
+    if (amplifier < 0) {
+      throw new IllegalArgumentException("a Speed amplifier is never negative: " + amplifier);
+    }
+    return 1 + 0.2 * (amplifier + 1);
+  }
 
   /** Steers towards a desired horizontal velocity while retaining knockback and gravity. */
   public static Vec3 steer(Vec3 velocity, Control control) {
@@ -35,8 +65,9 @@ public final class MovementMotor {
     if (!(slowdown > 0 && slowdown <= 1)) {
       throw new IllegalArgumentException("slowdown must be in (0, 1]");
     }
+    var pace = control.pace();
     var speed =
-        (swimming ? (sprint ? 0.2 : 0.17) : (sprint ? SPRINT_SPEED : WALK_SPEED)) * slowdown;
+        (swimming ? (sprint ? 0.2 : 0.17) : (sprint ? SPRINT_SPEED : WALK_SPEED)) * slowdown * pace;
     var horizontal = heading.horizontal();
     var target =
         horizontal.isZero()
@@ -46,7 +77,8 @@ public final class MovementMotor {
     var acceleration =
         (swimming ? 0.04 : onGround ? GROUND_ACCELERATION : AIR_ACCELERATION)
             * (sprint ? 1.3 : 1)
-            * slowdown;
+            * slowdown
+            * pace;
     var change = delta.length() > acceleration ? delta.normalized().scale(acceleration) : delta;
     return velocity.plus(change);
   }

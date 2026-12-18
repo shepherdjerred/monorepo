@@ -4,25 +4,38 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.OptionalInt;
 
-/** Session preferences: an absent count is automatic sizing, and a count of zero disables bots. */
-public record BotSettings(OptionalInt count, BotDifficulty difficulty) {
+/**
+ * Session preferences: an absent count is automatic sizing, and a count of zero disables bots. The
+ * cheats apply only while the bot-cheats flag is on.
+ */
+public record BotSettings(OptionalInt count, BotDifficulty difficulty, BotCheats cheats) {
   public static final BotSettings DEFAULT =
-      new BotSettings(OptionalInt.empty(), BotDifficulty.HARD);
+      new BotSettings(OptionalInt.empty(), BotDifficulty.HARD, BotCheats.NONE);
 
   public BotSettings {
     requireNonNull(count);
     requireNonNull(difficulty);
+    requireNonNull(cheats);
     if (count.isPresent() && count.getAsInt() < 0) {
       throw new IllegalArgumentException("bot count must not be negative");
     }
   }
 
+  /** Fair bots: no cheats. */
+  public BotSettings(OptionalInt count, BotDifficulty difficulty) {
+    this(count, difficulty, BotCheats.NONE);
+  }
+
   public BotSettings withCount(OptionalInt next) {
-    return new BotSettings(next, difficulty);
+    return new BotSettings(next, difficulty, cheats);
   }
 
   public BotSettings withDifficulty(BotDifficulty next) {
-    return new BotSettings(count, next);
+    return new BotSettings(count, next, cheats);
+  }
+
+  public BotSettings withCheats(BotCheats next) {
+    return new BotSettings(count, difficulty, next);
   }
 
   public String populationLabel() {

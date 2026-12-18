@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import org.bukkit.Server;
@@ -87,7 +88,8 @@ public final class LearningObservations implements ObservationSource {
                     field.radius()))
             .toList();
     var perceiver =
-        new Perception(new SenseContext(nav.grid(), nav.graph(), nav.regions(), levers, clouds));
+        new Perception(
+            new SenseContext(nav.grid(), nav.graph(), nav.regions(), levers, clouds, Set.of()));
     var percept =
         perceiver.perceive(
             memories.getOrDefault(player, PerceptionState.EMPTY),

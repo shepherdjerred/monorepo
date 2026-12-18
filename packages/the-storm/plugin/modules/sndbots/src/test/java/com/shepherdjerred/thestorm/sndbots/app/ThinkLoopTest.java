@@ -155,7 +155,8 @@ final class ThinkLoopTest {
         new Style(0.5, 0.5, 0.6, 0.5),
         Map.of(Role.PLANT, 1.0, Role.ESCORT, 0.8),
         Archetype.TACTICIAN,
-        Set.of(Quirk.ALWAYS_GG));
+        Set.of(Quirk.ALWAYS_GG),
+        Set.of());
   }
 
   private static WorldSnapshot snapshot(long tick) {

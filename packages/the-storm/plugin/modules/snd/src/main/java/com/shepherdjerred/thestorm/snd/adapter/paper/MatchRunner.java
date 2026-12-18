@@ -203,7 +203,7 @@ final class MatchRunner implements MatchView, MatchEvents {
             parts.context(),
             new KitPowers.Parts(
                 parts.kits(), parts.boards(), parts.keys(), parts.combat(), parts.killstreaks()));
-    this.kits = new KitBridge(this, powers);
+    this.kits = new KitBridge(this, powers, parts.bots());
     this.picker = new KitPicker(this, parts.menus());
     this.streakPicker =
         new StreakPicker(this, parts.context(), parts.streakStore(), parts.killstreaks());
@@ -775,6 +775,7 @@ final class MatchRunner implements MatchView, MatchEvents {
                       member.kit().filter(Medic.ID::equals).isPresent()));
       parts.recordings().event(now(), "joined", member.id(), member.team().orElseThrow().name());
     }
+    population.announceCheats();
   }
 
   /**

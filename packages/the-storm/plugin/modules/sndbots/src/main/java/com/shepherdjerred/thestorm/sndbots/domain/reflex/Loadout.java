@@ -81,6 +81,29 @@ public record Loadout(
         swordSlot, -1, gappleSlot, steakSlot, fuseSlot, kitItems, body, melee, Weapon.NONE);
   }
 
+  /**
+   * The same layout with its bow reaching full draw within {@code fullDrawTicks}, so the reflex
+   * releases a buffed bot's arrow as soon as it is fully drawn. Other ranged weapons keep theirs.
+   */
+  public Loadout withBowDraw(int fullDrawTicks) {
+    if (ranged.kind() != Weapon.Kind.BOW || ranged.chargeTicks() <= fullDrawTicks) return this;
+    return new Loadout(
+        swordSlot,
+        bowSlot,
+        gappleSlot,
+        steakSlot,
+        fuseSlot,
+        kitItems,
+        body,
+        melee,
+        new Weapon(
+            ranged.kind(),
+            ranged.minReach(),
+            ranged.maxReach(),
+            fullDrawTicks,
+            ranged.projectileSpeed()));
+  }
+
   /** The same layout using only {@code items} of its kit items. */
   public Loadout withKitItems(List<KitItem> items) {
     return new Loadout(

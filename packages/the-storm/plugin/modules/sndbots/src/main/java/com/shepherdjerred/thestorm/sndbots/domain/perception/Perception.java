@@ -29,7 +29,8 @@ import java.util.random.RandomGenerator;
  * with an error that grows with range. That places the attacker in memory and starts a {@link
  * Grudge}; where it goes afterwards the bot learns only by seeing or hearing it. Hostile killstreak
  * creatures are seen by the same sight rules; a creature's blow starts a grudge against the
- * creature, never its owner.
+ * creature, never its owner. A bot with wallhacks knows every revealed enemy within its awareness
+ * radius exactly, through walls and behind it, and sees (so fights) those a real line reaches.
  */
 public final class Perception {
 
@@ -115,10 +116,14 @@ public final class Perception {
       if (!isEnemy(self, other, suspicion)) {
         continue;
       }
-      if (canSee(self, other, now, random)) {
+      if (canSee(self, other, now, random) || wallhackSees(self, other)) {
         visible.add(other);
         memory =
             memory.remember(other.id(), new Sighting(other.pos(), other.vel(), now, 1, true, true));
+      } else if (wallhackPlaces(self, other)) {
+        memory =
+            memory.remember(
+                other.id(), new Sighting(other.pos(), other.vel(), now, 1, false, true));
       } else if (readsNameTag(self, other)) {
         memory =
             memory.remember(
@@ -189,6 +194,23 @@ public final class Perception {
       return false;
     }
     return hasLineOfSight(context, self.eye(), other);
+  }
+
+  /**
+   * Whether wallhacks reveal {@code other} to {@code self}: a revealed enemy within the full
+   * awareness radius, whatever the field of view, regions, crouching or invisibility.
+   */
+  private boolean wallhackPlaces(CombatantView self, CombatantView other) {
+    return context.revealed().contains(other.id())
+        && self.pos().distance(other.pos()) <= context.levers().awarenessRadius();
+  }
+
+  /**
+   * Whether wallhacks let {@code self} see {@code other} outright: revealed and with a real line to
+   * it, so the bot fights only what it could hit. Behind a wall the enemy is placed, not seen.
+   */
+  private boolean wallhackSees(CombatantView self, CombatantView other) {
+    return wallhackPlaces(self, other) && hasLineOfSight(context, self.eye(), other);
   }
 
   /**

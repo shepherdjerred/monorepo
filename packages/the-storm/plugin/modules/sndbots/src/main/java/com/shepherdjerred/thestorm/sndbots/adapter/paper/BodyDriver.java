@@ -573,7 +573,7 @@ public final class BodyDriver {
 
   private void fire(BotBody bot, Bodies.ActiveItem bow, Frame frame) {
     var drawn = bot.drawStart() < 0 ? bow.usedTicks() : frame.tick() - bot.drawStart();
-    var force = force(drawn);
+    var force = force(drawn, bot.fullDrawTicks());
     bodies.stopUsing(bot.uuid(), false);
     if (force < MIN_FORCE) {
       return;
@@ -632,7 +632,19 @@ public final class BodyDriver {
 
   /** Vanilla's arrow force for a bow held {@code drawTicks}: 0 at release, 1 from 20 ticks. */
   public static double force(long drawTicks) {
-    var f = Math.clamp(drawTicks, 0, FULL_DRAW_TICKS) / 20.0;
+    return force(drawTicks, FULL_DRAW_TICKS);
+  }
+
+  /**
+   * The arrow force for a bow held {@code drawTicks} that reaches full draw at {@code
+   * fullDrawTicks}: vanilla's curve compressed into the shorter draw a cheating bot's stat buffs
+   * give it.
+   */
+  public static double force(long drawTicks, int fullDrawTicks) {
+    if (fullDrawTicks < 1 || fullDrawTicks > FULL_DRAW_TICKS) {
+      throw new IllegalArgumentException("full draw must be 1.." + FULL_DRAW_TICKS + " ticks");
+    }
+    var f = Math.clamp(drawTicks, 0, fullDrawTicks) / (double) fullDrawTicks;
     return Math.min(1, (f * f + f * 2) / 3);
   }
 }

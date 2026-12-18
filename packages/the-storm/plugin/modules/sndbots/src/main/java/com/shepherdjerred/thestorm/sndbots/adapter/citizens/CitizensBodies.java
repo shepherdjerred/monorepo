@@ -55,6 +55,7 @@ public final class CitizensBodies implements Bodies, Listener {
   private final NPCRegistry registry;
   private final Map<UUID, NPC> npcs = new HashMap<>();
   private final Map<UUID, BodyMovement> movement = new HashMap<>();
+  private final Map<UUID, Double> paces = new HashMap<>();
   private final Set<UUID> known = new HashSet<>();
   private final Consumer<UUID> respawned;
   private final Logger logger;
@@ -170,6 +171,7 @@ public final class CitizensBodies implements Bodies, Listener {
   @Override
   public void despawn(UUID bot) {
     movement.remove(bot);
+    paces.remove(bot);
     var npc = npcs.remove(bot);
     if (npc == null) {
       return;
@@ -212,6 +214,18 @@ public final class CitizensBodies implements Bodies, Listener {
   }
 
   @Override
+  public void pace(UUID bot, double pace) {
+    if (!(pace >= 1 && pace <= 2)) {
+      throw new IllegalArgumentException("pace must be in [1, 2]: " + pace);
+    }
+    if (pace == 1) {
+      paces.remove(bot);
+    } else {
+      paces.put(bot, pace);
+    }
+  }
+
+  @Override
   public Optional<String> lastRefusal(UUID bot) {
     return Optional.ofNullable(movement.get(bot)).flatMap(BodyMovement::lastRefusal);
   }
@@ -224,7 +238,7 @@ public final class CitizensBodies implements Bodies, Listener {
         .map(player ->
             movement
                 .computeIfAbsent(bot, ignored -> new BodyMovement(survival))
-                .move(player, target))
+                .move(player, target, paces.getOrDefault(bot, 1.0)))
         .orElse(MovementSafety.Reason.BLOCKED);
   }
 

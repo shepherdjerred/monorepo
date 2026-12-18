@@ -90,14 +90,16 @@ public final class TeamBrain {
       WorldSnapshot snapshot,
       List<CombatantView> bots,
       Map<CombatantId, SlotFit.Member> members,
-      Map<CombatantId, Map<CombatantId, Double>> buddyAffinities) {
+      Map<CombatantId, Map<CombatantId, Double>> buddyAffinities,
+      boolean supportsHumans) {
 
+    /** A team whose bots look after its humans ({@link HumanSupport}) and have no buddies. */
     public TeamSituation(
         NavArtifact nav,
         WorldSnapshot snapshot,
         List<CombatantView> bots,
         Map<CombatantId, SlotFit.Member> members) {
-      this(nav, snapshot, bots, members, Map.of());
+      this(nav, snapshot, bots, members, Map.of(), true);
     }
 
     public TeamSituation {

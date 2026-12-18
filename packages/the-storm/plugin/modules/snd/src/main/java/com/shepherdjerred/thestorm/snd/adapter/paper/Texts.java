@@ -4,6 +4,7 @@ import static java.util.Map.entry;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.snd.app.ActionRefusal;
+import com.shepherdjerred.thestorm.snd.app.BotCheats;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.MatchRestart;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
@@ -508,5 +509,24 @@ final class Texts {
   static String difficultyCycle() {
     return String.join(
         " / ", Arrays.stream(BotDifficulty.values()).map(BotDifficulty::displayName).toList());
+  }
+
+  /** The host menu's one-line description of a bot cheat. */
+  static String describe(BotCheats.Cheat cheat) {
+    return switch (cheat) {
+      case SUPERHUMAN_REFLEXES -> "Instant reactions and pinpoint aim";
+      case WALLHACKS -> "Bots know where you are through walls";
+      case STAT_BUFFS -> "More damage, less taken, faster and quicker bows";
+      case NO_HUMAN_HELPERS -> "Your own team's bots never help you";
+    };
+  }
+
+  /**
+   * The cheats that are on, by name, such as {@code Wallhacks, Stat buffs}; {@code none} if none.
+   */
+  static String cheatList(BotCheats cheats) {
+    return cheats.any()
+        ? String.join(", ", cheats.active().stream().map(BotCheats.Cheat::displayName).toList())
+        : "none";
   }
 }

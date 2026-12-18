@@ -376,7 +376,9 @@ public final class BotTicker {
     return new ReflexContext(
         match.nav(),
         levers,
-        PaperLoadouts.available(bot.loadout(self.kit()), roster.bodies().entity(bot.uuid())),
+        PaperLoadouts.available(
+            bot.loadout(self.kit()).withBowDraw(bot.fullDrawTicks()),
+            roster.bodies().entity(bot.uuid())),
         habits);
   }
 

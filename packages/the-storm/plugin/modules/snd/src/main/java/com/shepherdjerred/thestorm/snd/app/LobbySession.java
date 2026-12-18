@@ -54,6 +54,14 @@ public final class LobbySession {
     return true;
   }
 
+  /**
+   * An operator's change, made without hosting: like the host's, it applies at the next vote close
+   * and resets when the lobby empties.
+   */
+  public void override(BotSettings settings) {
+    selected = requireNonNull(settings);
+  }
+
   public void lock() {
     if (!locked) {
       current = selected;

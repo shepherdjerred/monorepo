@@ -2979,6 +2979,28 @@ status line and the `bot_difficulty` property of `rwf_match_completed` name
 the tier the round's bots were drafted at (`none` when no host tier applied).
 Settings lock at vote close; later edits apply next round.
 
+With the `the-storm-snd-bot-cheats-enabled` flag on as well, the host menu has
+a Bot cheats submenu of four independent toggles on top of the tier.
+Bots on teams with no human cheat; when every team has a human, every bot
+does. Superhuman reflexes move each competence lever past its human-like best
+toward its `cheatLimit` in `sndbots.yml` (50 ms reaction, 0.05° aim error,
+180°/tick turning, 20 cps, 96-block awareness, 0.01 temperature, perfect
+prediction, coordination and technique), keeping the tier's order. Wallhacks
+place every enemy human within the awareness radius exactly, through walls and
+behind the bot; the bot sees (and fights) only those a real line reaches, and
+melee and bow checks are unchanged. Stat buffs (`cheats.statBuffs`) scale a
+cheating bot's weapon hits by 1.5 and the damage it takes by 0.6, move it as
+fast as Speed I moves a player, and bring its bow to full draw in 14 ticks
+instead of 20. Bot bodies are Citizens NPCs with no client connection, so Grim
+never checks them. No human helpers stops the bots on the humans' own teams
+from supporting or escorting them and turns bonding off for the match (no
+lever boost, no perks, no bond progress). Cheats lock at vote close with the
+other settings, reset when the lobby empties, are announced to the humans when
+the round goes live, show in `/snd admin status`, and travel in
+`rwf_match_completed` as `bot_cheats`, the sorted comma-joined cheat keys
+(empty when none). A match played with cheating bots does not update the
+personalities' ratings.
+
 Kills and assists use Red Warfare's responsibility shares: the damage log
 keeps each hit until the victim is back
 to full health and 10 seconds have passed; the killer gets a whole kill, and
@@ -3222,7 +3244,11 @@ and designed kits remain shipped for development and testing. `/snd settings`
 shows the current frozen experience and the next draft's preferences.
 
 Administrators can use `/snd admin settings preset relaxed|balanced|challenging`
-or set `difficulty`, `style`, `variety`, `maps` or `kits` individually. Map and
+or set `difficulty`, `style`, `variety`, `maps` or `kits` individually. With
+host settings and bot cheats on, `/snd admin settings cheats <cheat> on|off`
+(`superhuman_reflexes`, `wallhacks`, `stat_buffs`, `no_human_helpers`) sets a
+lobby's bot cheats as the host's menu does, without hosting; like the host's
+choice it applies at the next vote close and resets when the lobby empties. Map and
 kit pools accept IDs separated by spaces or commas, or `all`. A restricted kit
 pool must contain a universally available starter kit and still respects each
 human's unlocks. Overrides stay in memory until restart and apply to the next

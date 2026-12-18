@@ -2,49 +2,58 @@ package com.shepherdjerred.thestorm.sndbots.domain.difficulty;
 
 import java.util.Locale;
 
-/** The ten knobs that make a bot stronger or weaker, each with its legal range. */
+/**
+ * The ten knobs that make a bot stronger or weaker. Each has a human-like range, whose ends the
+ * skill curves run between, and a cheat limit past its best end that only a bot with superhuman
+ * reflexes reaches ({@link LeverCurves#cheating}).
+ */
 public enum Lever {
   /** How long after something happens the bot reacts to it. Lower is better. */
-  REACTION_MS(150, 450, true, 0.85),
+  REACTION_MS(150, 450, true, 0.85, 50),
   /** The standing deviation of the aim error. Lower is better. */
-  AIM_ERROR_DEG(0.5, 6, true, 1.3),
+  AIM_ERROR_DEG(0.5, 6, true, 1.3, 0.05),
   /** How fast the view can turn. */
-  TURN_RATE_DEG_PER_TICK(8, 45, false, 1.0),
+  TURN_RATE_DEG_PER_TICK(8, 45, false, 1.0, 180),
   /** Clicks per second when meleeing. */
-  CPS(5, 12, false, 1.0),
+  CPS(5, 12, false, 1.0, 20),
   /** How well target motion is predicted, 0 none to 1 perfect. */
-  PREDICTION_QUALITY(0, 1, false, 1.0),
+  PREDICTION_QUALITY(0, 1, false, 1.0, 1),
   /** Softmax temperature when choosing options. Lower is sharper. */
-  DECISION_TEMPERATURE(0.05, 1, true, 1.0),
+  DECISION_TEMPERATURE(0.05, 1, true, 1.0, 0.01),
   /** How far away enemies can be noticed, in blocks. */
-  AWARENESS_RADIUS(24, 64, false, 1.0),
+  AWARENESS_RADIUS(24, 64, false, 1.0, 96),
   /** How promptly and reliably sightings reach teammates, 0..1. */
-  COORDINATION(0, 1, false, 1.0),
+  COORDINATION(0, 1, false, 1.0, 1),
   /** W-taps, strafing and clean fuse work, 0..1. */
-  TECHNIQUE(0, 1, false, 1.2),
-  /** Willingness to take fights, 0..1. */
-  AGGRESSION(0, 1, false, 1.0);
+  TECHNIQUE(0, 1, false, 1.2, 1),
+  /** Willingness to take fights, 0..1. A style, not a skill: cheating leaves it alone. */
+  AGGRESSION(0, 1, false, 1.0, 1);
 
   private final double min;
   private final double max;
   private final boolean lowerIsBetter;
   private final double curveExponent;
+  private final double cheatLimit;
 
-  Lever(double min, double max, boolean lowerIsBetter, double curveExponent) {
+  Lever(double min, double max, boolean lowerIsBetter, double curveExponent, double cheatLimit) {
     this.min = min;
     this.max = max;
     this.lowerIsBetter = lowerIsBetter;
     this.curveExponent = curveExponent;
+    this.cheatLimit = cheatLimit;
   }
 
+  /** The low end of the human-like range. */
   public double min() {
     return min;
   }
 
+  /** The high end of the human-like range. */
   public double max() {
     return max;
   }
 
+  /** The width of the human-like range. */
   public double range() {
     return max - min;
   }
@@ -64,9 +73,17 @@ public enum Lever {
     return lowerIsBetter ? max : min;
   }
 
-  /** The value at the strong end of the range. */
+  /** The value at the strong end of the human-like range. */
   public double best() {
     return lowerIsBetter ? min : max;
+  }
+
+  /**
+   * The value at the strong end for a bot with superhuman reflexes: at or past {@link #best()},
+   * such as a one-tick reaction or 20 clicks a second.
+   */
+  public double cheatLimit() {
+    return cheatLimit;
   }
 
   /** The configuration key of this lever: lower camel case, such as {@code reactionMs}. */
@@ -96,7 +113,7 @@ public enum Lever {
     throw new IllegalArgumentException("unknown lever: " + key);
   }
 
-  /** {@code value} if it is inside this lever's range, otherwise an error. */
+  /** {@code value} if it is inside this lever's human-like range, otherwise an error. */
   public double check(double value) {
     if (!(value >= min && value <= max)) {
       throw new IllegalArgumentException(key() + " must be " + min + ".." + max + ": " + value);
@@ -104,6 +121,21 @@ public enum Lever {
     return value;
   }
 
+  /**
+   * {@code value} if a bot with superhuman reflexes may play it, from the worst end to the cheat
+   * limit, otherwise an error.
+   */
+  public double checkCheating(double value) {
+    var low = Math.min(min, cheatLimit);
+    var high = Math.max(max, cheatLimit);
+    if (!(value >= low && value <= high)) {
+      throw new IllegalArgumentException(
+          key() + " must be " + low + ".." + high + " when cheating: " + value);
+    }
+    return value;
+  }
+
+  /** {@code value} clamped into the human-like range. */
   public double clamp(double value) {
     return Math.clamp(value, min, max);
   }

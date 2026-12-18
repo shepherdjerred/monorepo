@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.snd.app.BotCheats;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.BotDraftRequest;
 import com.shepherdjerred.thestorm.snd.domain.map.MapDefinition;
@@ -18,6 +19,7 @@ final class BotPopulation {
   private final int maximum;
   private int drafted;
   private Optional<BotDifficulty> tier = Optional.empty();
+  private BotCheats cheats = BotCheats.NONE;
 
   /**
    * What the population drafts with.
@@ -50,10 +52,12 @@ final class BotPopulation {
     var count = configured ? Math.max(0, desired - existingBots) : desired;
     var difficulty =
         configured ? Optional.of(options.difficulty()) : Optional.<BotDifficulty>empty();
-    var added = bots.fill(new BotDraftRequest(match.matchId(), count, difficulty));
+    var frozen = configured && runner.features().botCheats() ? options.cheats() : BotCheats.NONE;
+    var added = bots.fill(new BotDraftRequest(match.matchId(), count, difficulty, frozen));
     drafted = existingBots + added.size();
     tier = difficulty;
-    product.botsDrafted(difficulty);
+    cheats = frozen;
+    product.botsDrafted(difficulty, frozen);
     var now = runner.now();
     arrivals.schedule(added, match.seed(), now, RunnerRules.arrivalBudget(match, now));
   }
@@ -61,6 +65,29 @@ final class BotPopulation {
   void reset() {
     drafted = 0;
     tier = Optional.empty();
+    cheats = BotCheats.NONE;
+  }
+
+  /** Tells every human at the start of a round played with bot cheats which ones are on. */
+  void announceCheats() {
+    var active = cheats();
+    if (!active.any()) return;
+    var line =
+        "Bot cheats this round: "
+            + Texts.cheatList(active)
+            + ". Bots on teams without a human cheat; if every team has one, every bot does.";
+    runner.humanEntities().forEach(player -> Texts.info(player, line));
+  }
+
+  /**
+   * The cheats this round's bots play with: the frozen draft's once drafted, else the host's
+   * selection while host settings and bot cheats are on.
+   */
+  BotCheats cheats() {
+    if (tier.isPresent() || drafted > 0) return cheats;
+    return runner.features().hostSettings() && runner.features().botCheats() && !runner.showcase()
+        ? runner.session().current().cheats()
+        : BotCheats.NONE;
   }
 
   /**

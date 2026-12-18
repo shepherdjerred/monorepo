@@ -31,7 +31,8 @@ import java.util.Optional;
  *
  * <p>Support is bounded so the playbook still works: never the planter, the anchors or a retake, at
  * most a third of the team ({@link #MAX_TOTAL} at most), and urgent help only from bots within
- * {@link #NEARBY}. Pure.
+ * {@link #NEARBY}. A team under the no-human-helpers cheat ({@link
+ * TeamBrain.TeamSituation#supportsHumans()}) deals no support at all. Pure.
  */
 public final class HumanSupport {
 
@@ -148,6 +149,7 @@ public final class HumanSupport {
    */
   public static List<Call> calls(
       Blackboard board, TeamBrain.TeamSituation situation, List<CombatantView> bots, Vec3 home) {
+    if (!situation.supportsHumans()) return List.of();
     var snapshot = situation.snapshot();
     var calls = new ArrayList<Call>();
     for (var human :
@@ -275,7 +277,7 @@ public final class HumanSupport {
   static boolean stale(
       Blackboard board, TeamBrain.TeamSituation situation, List<CombatantView> bots) {
     var humans = situation.humans(board.team());
-    if (humans.isEmpty() || bots.size() < 2) return false;
+    if (!situation.supportsHumans() || humans.isEmpty() || bots.size() < 2) return false;
     var snapshot = situation.snapshot();
     var served = served(board.plan());
     for (var human : humans) {

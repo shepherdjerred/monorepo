@@ -43,7 +43,65 @@ final class LobbySettings {
         context.server(),
         player,
         new SettingsMenu.View(
-            session.selected(), host, session.hosts(player.getUniqueId()), session.locked()));
+            session.selected(),
+            host,
+            session.hosts(player.getUniqueId()),
+            session.locked(),
+            runner.features().botCheats()));
+  }
+
+  /** Opens the bot cheats submenu, which exists only while bot cheats are on. */
+  void openCheats(Player player) {
+    var session = runner.session();
+    if (!cheatsOffered() || runner.memberOf(player.getUniqueId()).isEmpty()) {
+      return;
+    }
+    CheatsMenu.open(
+        context.server(),
+        player,
+        new CheatsMenu.View(
+            session.selected().cheats(), session.hosts(player.getUniqueId()), session.locked()));
+  }
+
+  /** A click in the bot cheats submenu: a toggle flips one cheat, Back returns to the settings. */
+  void cheatAction(Player player, int slot) {
+    var session = runner.session();
+    if (!cheatsOffered() || !player.isOnline() || runner.memberOf(player.getUniqueId()).isEmpty()) {
+      return;
+    }
+    if (slot == CheatsMenu.BACK) {
+      open(player);
+      return;
+    }
+    var cheat = CheatsMenu.cheatAt(slot);
+    if (cheat.isEmpty()) {
+      return;
+    }
+    if (!session.hosts(player.getUniqueId())) {
+      Texts.info(player, "Only the host can change settings.");
+      openCheats(player);
+      return;
+    }
+    var options = session.selected();
+    var cheats = options.cheats();
+    var toggled = cheat.orElseThrow();
+    if (session.select(
+        player.getUniqueId(), options.withCheats(cheats.with(toggled, !cheats.on(toggled))))) {
+      saved(player);
+    }
+    openCheats(player);
+  }
+
+  private boolean cheatsOffered() {
+    return runner.features().hostSettings() && runner.features().botCheats();
+  }
+
+  private void saved(Player player) {
+    Texts.info(
+        player,
+        runner.session().locked()
+            ? "Settings saved for the next round."
+            : "Settings saved for this round.");
   }
 
   void change(Player player, int slot, int step) {
@@ -51,6 +109,11 @@ final class LobbySettings {
     if (!runner.features().hostSettings()
         || !player.isOnline()
         || runner.memberOf(player.getUniqueId()).isEmpty()) {
+      return;
+    }
+    // Anyone may look at the cheats; only the host toggles them.
+    if (slot == SettingsMenu.CHEATS && cheatsOffered()) {
+      openCheats(player);
       return;
     }
     if (!session.hosts(player.getUniqueId())) {
@@ -86,11 +149,7 @@ final class LobbySettings {
           default -> options;
         };
     if (!next.equals(options) && session.select(player.getUniqueId(), next)) {
-      Texts.info(
-          player,
-          session.locked()
-              ? "Settings saved for the next round."
-              : "Settings saved for this round.");
+      saved(player);
     }
     open(player);
   }

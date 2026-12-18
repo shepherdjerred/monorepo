@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.adapter.paper;
 
 import com.shepherdjerred.thestorm.snd.app.BotBodies;
+import com.shepherdjerred.thestorm.snd.app.BotCheats;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.BotDraftRequest;
 import com.shepherdjerred.thestorm.snd.app.BotHandle;
@@ -51,6 +52,8 @@ public final class Roster implements BotBodies {
   private final com.shepherdjerred.thestorm.sndbots.app.CombatHarness harness =
       new com.shepherdjerred.thestorm.sndbots.app.CombatHarness();
   private Optional<BondRuntime> bonds = Optional.empty();
+  private Optional<UUID> cheatsMatch = Optional.empty();
+  private BotCheats cheats = BotCheats.NONE;
 
   public void bonding(BondRuntime runtime) {
     this.bonds = Optional.of(runtime);
@@ -105,7 +108,21 @@ public final class Roster implements BotBodies {
 
   @Override
   public List<BotHandle> fill(BotDraftRequest request) {
+    if (!cheatsMatch.filter(request.matchId()::equals).isPresent() || request.cheats().any()) {
+      cheatsMatch = Optional.of(request.matchId());
+      cheats = request.cheats();
+    }
     return fill(request.matchId(), request.slots(), request.difficulty());
+  }
+
+  /**
+   * The cheats the host froze into {@code matchId}'s draft; none for any other match and for a
+   * match the combat harness controls.
+   */
+  public BotCheats cheats(UUID matchId) {
+    return cheatsMatch.filter(matchId::equals).isPresent() && !harness.controlled(matchId)
+        ? cheats
+        : BotCheats.NONE;
   }
 
   private List<BotHandle> fill(UUID matchId, int slots, Optional<BotDifficulty> difficulty) {
@@ -303,6 +320,8 @@ public final class Roster implements BotBodies {
   public void clear() {
     bots.clear();
     session = null;
+    cheatsMatch = Optional.empty();
+    cheats = BotCheats.NONE;
     parts.bodies().despawnAll();
   }
 }

@@ -10,12 +10,13 @@ public final class BondLevers {
 
   /**
    * Returns {@code base} boosted by {@code level}'s proximity aura bonuses, clamped strictly within
-   * each lever's legal range.
+   * each lever's legal range. Superhuman levers are already past every boost and are kept.
    */
   public static Levers boosted(Levers base, BondLevel level) {
-    if (level.reactionBoostFrac() == 0.0
-        && level.aimBoostFrac() == 0.0
-        && level.coordinationBoost() == 0.0) {
+    if (base.superhuman()
+        || (level.reactionBoostFrac() == 0.0
+            && level.aimBoostFrac() == 0.0
+            && level.coordinationBoost() == 0.0)) {
       return base;
     }
     var reaction = Lever.REACTION_MS.clamp(base.reactionMs() * (1.0 - level.reactionBoostFrac()));
@@ -31,6 +32,7 @@ public final class BondLevers {
         base.awarenessRadius(),
         coordination,
         base.technique(),
-        base.aggression());
+        base.aggression(),
+        false);
   }
 }

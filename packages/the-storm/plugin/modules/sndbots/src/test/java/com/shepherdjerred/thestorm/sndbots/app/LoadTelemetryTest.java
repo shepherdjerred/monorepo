@@ -32,7 +32,8 @@ final class LoadTelemetryTest {
           new Style(0.5, 0.5, 0.5, 0.5),
           Map.of(Role.HUNT, 1.0),
           Archetype.HUNTER,
-          Set.of(Quirk.ALWAYS_GG));
+          Set.of(Quirk.ALWAYS_GG),
+          Set.of());
 
   private static WorldSnapshot snapshot(long tick) {
     return new WorldSnapshot(

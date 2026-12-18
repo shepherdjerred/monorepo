@@ -180,6 +180,20 @@ final class HumanSupportTest {
   }
 
   @Test
+  void underTheNoHumanHelpersCheatAnArmingHumanGetsNoSupport() {
+    var bots = sixWithTwoForward();
+    var human = Fixtures.combatant(HUMAN.value(), RED, ground(bomb("blue-1").plus(-2, 0, 0)));
+    var world = snapshot(0, bots, List.of(human), new BombState.Arming(RED, 0.2, 1));
+    var unhelped = new TeamBrain.TeamSituation(NAV, world, bots, members(bots), Map.of(), false);
+    var board =
+        TeamBrain.tick(Blackboard.open(RED, Strategy.RUSH), unhelped, new SplittableRandom(1));
+    assertThat(HumanSupport.calls(board, unhelped, bots, bomb("red-1"))).isEmpty();
+    assertThat(support(board.plan(), HUMAN)).isEmpty();
+    assertThat(board.plan().holderOf("plant-0")).isPresent();
+    assertThat(board.plan().slots()).hasSize(bots.size());
+  }
+
+  @Test
   void aHumanGuardingTheBombTheyLitKeepsTheirCover() {
     var bots = sixWithTwoForward();
     var human = Fixtures.combatant(HUMAN.value(), RED, ground(bomb("blue-1").plus(-5, 0, 0)));

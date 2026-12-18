@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.chat.ChatSettings;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Lever;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Lines;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Voice;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementMotor;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
 import java.time.Duration;
 import java.util.Arrays;
@@ -29,6 +30,7 @@ import java.util.regex.Pattern;
  * @param traces decision trace recording
  * @param chat what bots say in the match world
  * @param bonding bot-player bonding settings and rollout flag cadence
+ * @param cheats what the host's bot cheats do
  */
 public record SndBotsConfig(
     Think think,
@@ -38,7 +40,8 @@ public record SndBotsConfig(
     Awareness awareness,
     Traces traces,
     Chat chat,
-    Bonding bonding) {
+    Bonding bonding,
+    Cheats cheats) {
 
   public SndBotsConfig {
     levers = Map.copyOf(levers);
@@ -113,14 +116,17 @@ public record SndBotsConfig(
    * @param max the other end
    * @param exponent how the lever responds to skill
    * @param lowerIsBetter whether a smaller value is stronger
+   * @param cheatLimit the value superhuman reflexes reach at the strong end
    */
-  public record LeverCurve(double min, double max, double exponent, boolean lowerIsBetter) {
+  public record LeverCurve(
+      double min, double max, double exponent, boolean lowerIsBetter, double cheatLimit) {
 
     void pin(Lever lever) {
       if (min != lever.min()
           || max != lever.max()
           || exponent != lever.curveExponent()
-          || lowerIsBetter != lever.lowerIsBetter()) {
+          || lowerIsBetter != lever.lowerIsBetter()
+          || cheatLimit != lever.cheatLimit()) {
         throw new IllegalArgumentException(
             lever.key()
                 + " is pinned to the code: min "
@@ -130,8 +136,58 @@ public record SndBotsConfig(
                 + ", exponent "
                 + lever.curveExponent()
                 + ", lowerIsBetter "
-                + lever.lowerIsBetter());
+                + lever.lowerIsBetter()
+                + ", cheatLimit "
+                + lever.cheatLimit());
       }
+    }
+  }
+
+  /**
+   * The bot cheats a lobby host may turn on (managed flag {@code
+   * the-storm-snd-bot-cheats-enabled}). Superhuman reflexes use each lever's {@code cheatLimit};
+   * wallhacks and no human helpers have nothing to tune.
+   *
+   * @param statBuffs what the stat buffs cheat gives a cheating bot
+   */
+  public record Cheats(StatBuffs statBuffs) {}
+
+  /**
+   * The stat buffs of a cheating bot.
+   *
+   * @param damageDealtMultiplier its weapon hits deal this much more, 1..2
+   * @param damageTakenMultiplier it takes this share of incoming damage, 0.5..1
+   * @param speedAmplifier it moves as fast as Speed at this amplifier makes a player, 0..4
+   * @param bowFullDrawTicks its bow reaches full draw in this many ticks instead of 20, 1..20
+   */
+  public record StatBuffs(
+      double damageDealtMultiplier,
+      double damageTakenMultiplier,
+      int speedAmplifier,
+      int bowFullDrawTicks) {
+
+    public StatBuffs {
+      if (!(damageDealtMultiplier >= 1 && damageDealtMultiplier <= 2)) {
+        throw new IllegalArgumentException(
+            "cheats.statBuffs.damageDealtMultiplier must be 1..2: " + damageDealtMultiplier);
+      }
+      if (!(damageTakenMultiplier >= 0.5 && damageTakenMultiplier <= 1)) {
+        throw new IllegalArgumentException(
+            "cheats.statBuffs.damageTakenMultiplier must be 0.5..1: " + damageTakenMultiplier);
+      }
+      if (speedAmplifier < 0 || speedAmplifier > 4) {
+        throw new IllegalArgumentException(
+            "cheats.statBuffs.speedAmplifier must be 0..4: " + speedAmplifier);
+      }
+      if (bowFullDrawTicks < 1 || bowFullDrawTicks > 20) {
+        throw new IllegalArgumentException(
+            "cheats.statBuffs.bowFullDrawTicks must be 1..20: " + bowFullDrawTicks);
+      }
+    }
+
+    /** How much faster than a player a buffed bot moves. */
+    public double pace() {
+      return MovementMotor.speedPace(speedAmplifier);
     }
   }
 

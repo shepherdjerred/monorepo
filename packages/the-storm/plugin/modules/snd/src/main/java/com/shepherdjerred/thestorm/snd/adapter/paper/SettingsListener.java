@@ -29,6 +29,16 @@ final class SettingsListener implements Listener {
       }
       return;
     }
+    if (event.getView().getTopInventory().getHolder() instanceof CheatsMenu) {
+      event.setCancelled(true);
+      if (event.getWhoClicked() instanceof Player player
+          && event.getRawSlot() >= 0
+          && event.getRawSlot() < CheatsMenu.SIZE) {
+        var slot = event.getRawSlot();
+        context.scheduler().runOnMainThread(() -> runner.lobbySettings().cheatAction(player, slot));
+      }
+      return;
+    }
     if (!(event.getView().getTopInventory().getHolder() instanceof SettingsMenu)) {
       return;
     }
@@ -44,8 +54,10 @@ final class SettingsListener implements Listener {
 
   @EventHandler(priority = EventPriority.LOWEST)
   void onDrag(InventoryDragEvent event) {
-    if (event.getView().getTopInventory().getHolder() instanceof SettingsMenu
-        || event.getView().getTopInventory().getHolder() instanceof CandidateMenu) {
+    var holder = event.getView().getTopInventory().getHolder();
+    if (holder instanceof SettingsMenu
+        || holder instanceof CheatsMenu
+        || holder instanceof CandidateMenu) {
       event.setCancelled(true);
     }
   }
