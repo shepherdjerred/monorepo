@@ -7,13 +7,13 @@ import {
 } from "#shared/model/monitor-contract.ts";
 import { selfHealingApplications } from "#shared/model/recipe-view.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { evidence } from "#infrastructure/delivery-data.ts";
 import { lock, required, wire } from "#infrastructure/delivery-records.ts";
 import { DRIFT_EVIDENCE_PREFIX } from "#shared/evidence/scope.ts";
 
 /** Accepted deployments whose recipe asks ArgoCD to self-heal the accepted source (T4). */
-export async function selfHealing(this: Delivery) {
+export async function selfHealing(this: DeliveryContext) {
   const environments = await this.database.environment.findMany({
     where: { acceptedDeploymentId: { not: null }, lifecycle: "active" },
     include: { acceptedDeployment: true, service: true },
@@ -51,7 +51,7 @@ export async function selfHealing(this: Delivery) {
 
 /** Records one self-heal as drift evidence on the accepted deployment it reverted to (T4, V3). */
 export async function recordDrift(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: DriftObservation,
   actor: Principal,

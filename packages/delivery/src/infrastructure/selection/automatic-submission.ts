@@ -1,13 +1,14 @@
 import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
 import { audit, lock, required } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { createDeployment } from "#infrastructure/delivery-requests.ts";
 import { environment, id } from "#infrastructure/delivery-data.ts";
 import type { RetirementReplacement } from "./retirement-precedence.ts";
 import { releaseTerminalOwnership } from "#infrastructure/terminal-ownership.ts";
 
 export async function supersedeQueuedAutomatic(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   targetId: string,
   actor: Principal,
@@ -59,7 +60,7 @@ export async function supersedeQueuedAutomatic(
 }
 
 export async function lastTerminalId(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   environmentId: string,
 ) {
   const row = await database.deployment.findFirst({
@@ -74,13 +75,18 @@ export async function lastTerminalId(
 }
 
 export async function submitAutomatic(
-  delivery: Delivery,
-  input: Parameters<Delivery["createDeployment"]>[0],
+  delivery: DeliveryContext,
+  input: Parameters<typeof createDeployment>[0],
   actor: Principal,
   replacement?: RetirementReplacement,
 ) {
   try {
-    return await delivery.createDeployment(input, actor, replacement ?? true);
+    return await createDeployment.call(
+      delivery,
+      input,
+      actor,
+      replacement ?? true,
+    );
   } catch (error) {
     if (error instanceof DeliveryError && error.code === "CONFLICT")
       return null;

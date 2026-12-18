@@ -12,7 +12,7 @@ import {
 } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
 import { audit, fingerprint, lock } from "#infrastructure/delivery-records.ts";
 import { carrySelections } from "./carry.ts";
@@ -381,7 +381,7 @@ async function applyCatalogTransaction(options: {
  * here starts a deployment (C3).
  */
 export async function reconcileCatalog(
-  this: Delivery,
+  this: DeliveryContext,
   raw: unknown,
   actor: Principal,
   migration: CatalogMigration = V1_CATALOG_MIGRATION,
@@ -408,7 +408,7 @@ export async function reconcileCatalog(
  * reverting bindings, edges, or lineage.
  */
 export async function reconcileMainCatalog(
-  this: Delivery,
+  this: DeliveryContext,
   input: {
     raw: unknown;
     pipeline: { pipelineNumber: number; commitSha: string };

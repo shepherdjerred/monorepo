@@ -1,6 +1,6 @@
 import type { Deployment } from "#generated/prisma/client.ts";
 import type { Principal, WorkerRetirementClaim } from "#shared/contract.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
 import { audit, lock } from "#infrastructure/delivery-records.ts";
 import { admitControlPlaneUpgrade } from "#infrastructure/control-plane/lifecycle.ts";
@@ -9,7 +9,7 @@ import { validateWorkerRetirementClaim } from "#infrastructure/worker-pool/retir
 
 /** Recheck existing ownership and fresh external prerequisites before effects. */
 export async function readmitDeployment(
-  this: Delivery,
+  this: DeliveryContext,
   tx: Transaction,
   row: Deployment,
   input: {

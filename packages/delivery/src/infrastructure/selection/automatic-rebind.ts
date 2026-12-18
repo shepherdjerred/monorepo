@@ -4,7 +4,7 @@ import type { Principal } from "#shared/contract.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
 import { version } from "#infrastructure/delivery-data.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { rebindEligibility } from "./selection.ts";
 import {
   lastTerminalId,
@@ -13,7 +13,7 @@ import {
 } from "./automatic-submission.ts";
 
 type EnvironmentRow = Awaited<
-  ReturnType<Delivery["database"]["environment"]["findMany"]>
+  ReturnType<DeliveryContext["database"]["environment"]["findMany"]>
 >[number];
 
 type LastDeploymentRow = {
@@ -25,7 +25,7 @@ type LastDeploymentRow = {
 } | null;
 
 async function rebindVersionSetId(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   acceptedVersionSetId: string,
   serviceId: string,
 ) {
@@ -42,7 +42,7 @@ async function rebindVersionSetId(
 }
 
 async function automaticRebindBlocked(
-  this: Delivery,
+  this: DeliveryContext,
   input: {
     row: EnvironmentRow;
     accepted: {
@@ -100,7 +100,7 @@ async function automaticRebindBlocked(
 }
 
 async function requestAutomaticRebind(
-  this: Delivery,
+  this: DeliveryContext,
   row: EnvironmentRow,
   target: { versionSetId: string; recipeMoved: boolean; configMoved: boolean },
   actor: Principal,
@@ -137,7 +137,7 @@ async function requestAutomaticRebind(
  * requests an automatic `rebind` (C3, 4.12).
  */
 export async function reconcileAutomaticRebind(
-  this: Delivery,
+  this: DeliveryContext,
   input: {
     row: EnvironmentRow;
     definition: StoredRecipeDefinition;

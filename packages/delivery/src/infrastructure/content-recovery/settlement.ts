@@ -1,6 +1,6 @@
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit, fingerprint } from "#infrastructure/delivery-records.ts";
 import { evidence } from "#infrastructure/delivery-data.ts";
 import {
@@ -21,7 +21,7 @@ import { settleRecoveryTarget } from "#infrastructure/recovery-settlement.ts";
 import { contentRecoveryEvidencePrefix } from "#shared/evidence/scope.ts";
 
 export async function admitContentRecoveryRepair(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: AdmitContentRecoveryRepair,
   actor: Principal,
@@ -58,7 +58,7 @@ export async function admitContentRecoveryRepair(
 }
 
 export async function completeContentRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: CompleteContentRecovery,
   actor: Principal,

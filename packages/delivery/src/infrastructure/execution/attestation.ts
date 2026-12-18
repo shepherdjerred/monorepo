@@ -7,7 +7,7 @@ import {
 import { attestationStageKey } from "#shared/model/stage-keys.ts";
 import { recordStageIn } from "#infrastructure/execution/stages.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   fingerprint,
   required,
@@ -33,7 +33,7 @@ const OWNERSHIP_ACTIONS = [
  * declared stage is attested.
  */
 export async function attestStage(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: AttestationRequest,
   actor: Principal,

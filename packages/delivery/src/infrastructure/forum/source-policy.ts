@@ -5,7 +5,7 @@ import { forumBundlePolicyDigest } from "@shepherdjerred/ops-model/forum-bundle-
 import type { ArtifactVersion } from "#shared/contract.ts";
 import { PipelineRevisionSchema } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
 import { version, environment } from "#infrastructure/delivery-data.ts";
 import type { ForumPolicyReader } from "./policy-reader.ts";
@@ -92,7 +92,7 @@ export function requireBundlePolicy(
 
 /** Run before the PG admission transaction; qualified artifact identities and source revisions are immutable. */
 export async function verifyForumCandidateSource(
-  this: Delivery,
+  this: DeliveryContext,
   input: { kind: string; environmentId: string; versionSetRevisionId: string },
   read: ForumPolicyReader = createForumPolicyReader(),
 ) {

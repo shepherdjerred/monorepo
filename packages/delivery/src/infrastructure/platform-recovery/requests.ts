@@ -6,7 +6,8 @@ import {
 } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
 import {
   audit,
   lock,
@@ -22,7 +23,7 @@ import {
 } from "./context.ts";
 
 export async function requestPlatformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: RequestPlatformRecovery,
   actor: Principal,
@@ -95,15 +96,15 @@ export async function requestPlatformRecovery(
 }
 
 export async function platformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   actor: Principal,
 ) {
   requireScope(actor, "read");
   const row = await findIntent(this.database, intentId, "platform");
-  const detail = await this.detail(row.deploymentId);
+  const detail = await readDetail.call(this, row.deploymentId);
   const priorId = detail.environment.acceptedDeploymentId;
-  const prior = priorId === null ? null : await this.detail(priorId);
+  const prior = priorId === null ? null : await readDetail.call(this, priorId);
   const recoveryHistory = await this.database.recoveryIntent.findMany({
     where: { deploymentId: row.deploymentId, kind: "platform" },
     orderBy: { createdAt: "asc" },
@@ -118,7 +119,7 @@ export async function platformRecovery(
 }
 
 export async function pendingPlatformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   actor: Principal,
 ) {
   requireScope(actor, "execute");
@@ -131,7 +132,7 @@ export async function pendingPlatformRecovery(
 }
 
 export async function submittedPlatformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   workflowId: string,
   actor: Principal,

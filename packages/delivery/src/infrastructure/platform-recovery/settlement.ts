@@ -1,7 +1,8 @@
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { platformRecovery } from "./requests.ts";
 import { audit, fingerprint, lock } from "#infrastructure/delivery-records.ts";
 import type { Principal } from "#shared/contract.ts";
 import {
@@ -34,7 +35,7 @@ import {
  * recipe (an ordinary `deploy`) is owned by the reconciled catalog that
  * declared it, as its original apply was.
  */
-function requireRecoveryEffectOwner(delivery: Delivery, kind: string) {
+function requireRecoveryEffectOwner(delivery: DeliveryContext, kind: string) {
   if (kind === "upgrade-control-plane")
     requireControlPlaneOwner(delivery.catalog);
   else if (
@@ -48,12 +49,12 @@ function requireRecoveryEffectOwner(delivery: Delivery, kind: string) {
 }
 
 async function freshOwnershipProof(
-  delivery: Delivery,
+  delivery: DeliveryContext,
   input: AdmitPlatformRecoveryApply,
   intentId: string,
   admitting = false,
 ) {
-  const context = await delivery.platformRecovery(intentId, {
+  const context = await platformRecovery.call(delivery, intentId, {
     id: "internal-recovery-proof",
     kind: "machine",
     scopes: ["read"],
@@ -113,7 +114,7 @@ async function freshOwnershipProof(
 }
 
 export async function admitPlatformRecoveryApply(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, AdmitPlatformRecoveryApply, Principal]
 ) {
   const [id, raw, actor] = args;
@@ -184,7 +185,7 @@ export async function admitPlatformRecoveryApply(
 }
 
 export async function completePlatformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, CompletePlatformRecovery, Principal]
 ) {
   const [id, raw, actor] = args;
@@ -243,7 +244,7 @@ export async function completePlatformRecovery(
   });
 }
 export async function failPlatformRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, string, Principal]
 ) {
   const [id, message, actor] = args;

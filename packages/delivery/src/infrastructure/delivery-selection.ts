@@ -5,7 +5,9 @@ import {
   type StoredRecipeDefinition,
 } from "#shared/model/record-contract.ts";
 import { audit, lock, wire } from "./delivery-records.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
+import { requestMonitorRollback } from "./monitor/restoration.ts";
+import { openAutomaticRecoveryIntents } from "./execution/auto-recovery.ts";
 import { id, automaticTarget, type Transaction } from "./delivery-data.ts";
 import { reconcilePlatform } from "./platform/selection.ts";
 import { legacyPipelineOf } from "./execution/legacy-recipe.ts";
@@ -24,12 +26,12 @@ function specializedPipeline(stored: StoredRecipeDefinition) {
 }
 
 type EnvironmentRow = Awaited<
-  ReturnType<Delivery["database"]["environment"]["findMany"]>
+  ReturnType<DeliveryContext["database"]["environment"]["findMany"]>
 >[number];
 
 /** The automatic deployment one environment should receive now, if any (D2, D3, E0). */
 async function reconcileEnvironment(
-  this: Delivery,
+  this: DeliveryContext,
   row: EnvironmentRow,
   actor: Principal,
 ) {
@@ -106,7 +108,7 @@ function automaticKind(recipeKind: string): "deploy" | "channel-publish" {
 }
 
 async function alarmedAndLatest(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   row: { id: string; acceptedDeploymentId: string | null },
 ) {
   if (row.acceptedDeploymentId === null) return false;
@@ -122,7 +124,7 @@ async function alarmedAndLatest(
 
 /** W2: alarmed selections under `automatic` policy get their restoration rollback. */
 async function restoreAlarmed(
-  this: Delivery,
+  this: DeliveryContext,
   enabledEnvironments: string[],
   actor: Principal,
 ) {
@@ -140,7 +142,11 @@ async function restoreAlarmed(
     });
     if (asked !== null) continue;
     try {
-      const rollback = await this.requestMonitorRollback(alarmed.id, actor);
+      const rollback = await requestMonitorRollback.call(
+        this,
+        alarmed.id,
+        actor,
+      );
       if (rollback !== null) requested.push(rollback.id);
     } catch (error) {
       if (!(error instanceof DeliveryError) || error.code !== "CONFLICT")
@@ -156,7 +162,7 @@ async function restoreAlarmed(
  * nothing.
  */
 export async function activeEnvironmentIds(
-  database: Transaction | Delivery["database"],
+  database: Transaction | DeliveryContext["database"],
 ) {
   const rows = await database.environment.findMany({
     where: { lifecycle: "active" },
@@ -168,7 +174,7 @@ export async function activeEnvironmentIds(
 
 /** Refuses a deployment effect on an environment the catalog no longer keeps active. */
 export async function requireAdmitting(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   environmentId: string,
 ) {
   const env = await database.environment.findUnique({
@@ -188,7 +194,7 @@ export async function requireAdmitting(
 }
 
 export async function reconcile(
-  this: Delivery,
+  this: DeliveryContext,
   enabledEnvironments: string[],
   actor: Principal,
 ) {
@@ -225,7 +231,7 @@ export async function reconcile(
   );
   // A recovery-required deployment gets its independent reader without
   // waiting for a person (auto-recovery.ts).
-  const recovery = await this.openAutomaticRecoveryIntents();
+  const recovery = await openAutomaticRecoveryIntents.call(this);
   return {
     deployments: [...selected, ...platform.deployments],
     ...(recovery.opened.length === 0
@@ -242,7 +248,7 @@ export async function reconcile(
  * A running deployment whose lease lapsed without renewal is no longer
  * provably owned; it ends recovery-required with its locks retained (D7).
  */
-export async function expireLeases(this: Delivery, actor: Principal) {
+export async function expireLeases(this: DeliveryContext, actor: Principal) {
   const candidates = await this.database.deployment.findMany({
     where: { status: "running", leaseExpiresAt: { lt: new Date() } },
     select: { id: true },
@@ -289,7 +295,7 @@ export async function expireLeases(this: Delivery, actor: Principal) {
 }
 
 export async function automaticSelectionBlocked(
-  this: Delivery,
+  this: DeliveryContext,
   last: { id: string; status: string; versionSetRevisionId: string } | null,
   targetId: string,
   actor: Principal,
@@ -311,7 +317,7 @@ export async function automaticSelectionBlocked(
 }
 
 export async function requestAutomatic(
-  this: Delivery,
+  this: DeliveryContext,
   row: {
     id: string;
     generation: number;

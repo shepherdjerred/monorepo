@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import type { Principal } from "#shared/contract.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
+import { settleArgoIntent } from "./argo-settlement.ts";
 import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
-import { recoveryKindOf } from "./recovery-request.ts";
+import { recoveryKindOf, requestRecoveryIntent } from "./recovery-request.ts";
 
 /**
  * Delivery opens and settles recovery itself instead of waiting for a person
@@ -77,7 +79,7 @@ function notDue(
 }
 
 export async function openAutomaticRecoveryIntents(
-  this: Delivery,
+  this: DeliveryContext,
   now: Date = new Date(),
 ): Promise<AutoRecoveryResult> {
   const candidates = await this.database.deployment.findMany({
@@ -98,7 +100,7 @@ export async function openAutomaticRecoveryIntents(
       skipped.push({ deploymentId: id, reason: wait });
       continue;
     }
-    const detail = await this.detail(id);
+    const detail = await readDetail.call(this, id);
     const kind = recoveryKindOf(detail);
     if (OPERATOR_ONLY_KINDS.has(kind)) {
       skipped.push({
@@ -112,7 +114,8 @@ export async function openAutomaticRecoveryIntents(
         (intent) => intent.requestedBy === AUTO_RECOVERY_ACTOR.id,
       ).length + 1;
     try {
-      const intent = await this.requestRecoveryIntent(
+      const intent = await requestRecoveryIntent.call(
+        this,
         id,
         {
           requestId: automaticRequestId(id, attempt),
@@ -146,7 +149,7 @@ export async function openAutomaticRecoveryIntents(
  * cannot prove stays pending for the next tick.
  */
 export async function settleAutomaticArgoIntents(
-  this: Delivery,
+  this: DeliveryContext,
   inspect: ReturnType<typeof createRecoveryInspector>,
 ): Promise<string[]> {
   const pending = await this.database.recoveryIntent.findMany({
@@ -157,9 +160,10 @@ export async function settleAutomaticArgoIntents(
   const reason = "Settled automatically by independent Application readback";
   for (const intent of pending) {
     try {
-      const detail = await this.detail(intent.deploymentId);
+      const detail = await readDetail.call(this, intent.deploymentId);
       const evidence = await inspect(detail, { reason });
-      await this.settleArgoIntent(
+      await settleArgoIntent.call(
+        this,
         intent.id,
         reason,
         AUTO_RECOVERY_ACTOR,

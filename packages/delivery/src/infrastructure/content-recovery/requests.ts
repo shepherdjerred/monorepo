@@ -1,5 +1,6 @@
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
 import {
   audit,
   lock,
@@ -23,7 +24,7 @@ import {
 import { requireNoContentBarrier } from "./ownership.ts";
 
 export async function requestContentRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: RequestContentRecovery,
   actor: Principal,
@@ -97,17 +98,18 @@ export async function requestContentRecovery(
 }
 
 export async function contentRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   actor: Principal,
 ) {
   requireScope(actor, "read");
   const intent = await findIntent(this.database, id, "content");
-  const detail = await this.detail(intent.deploymentId);
+  const detail = await readDetail.call(this, intent.deploymentId);
   // The prior selection is the accepted deployment the failed one replaced,
   // named exactly by the request rather than reconstructed by matching.
   const priorId = detail.deployment.previousAcceptedDeploymentId;
-  const priorDetail = priorId === null ? null : await this.detail(priorId);
+  const priorDetail =
+    priorId === null ? null : await readDetail.call(this, priorId);
   const history = await this.database.recoveryIntent.findMany({
     where: { deploymentId: intent.deploymentId, kind: "content" },
     orderBy: { createdAt: "asc" },

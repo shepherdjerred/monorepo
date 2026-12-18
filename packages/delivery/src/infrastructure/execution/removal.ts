@@ -8,7 +8,7 @@ import {
   targetWithoutRemoval,
 } from "#shared/model/recipe-view.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
 import { audit, lock, wire } from "#infrastructure/delivery-records.ts";
 
@@ -41,7 +41,7 @@ function applicationWithoutLifecycle(definition: StoredRecipeDefinition) {
     : null;
 }
 
-type Reader = Transaction | Delivery["database"];
+type Reader = Transaction | DeliveryContext["database"];
 
 async function recipeDefinition(database: Reader, pipelineRevisionId: string) {
   return PipelineRevisionSchema.parse(
@@ -108,7 +108,7 @@ export async function unremovableTarget(
  * by their recipe's lifecycle policy (4.10, T2): the recipe of the accepted
  * deployment, else the declared one. Owned environments wait.
  */
-export async function pendingRemovals(this: Delivery) {
+export async function pendingRemovals(this: DeliveryContext) {
   const environments = await this.database.environment.findMany({
     where: {
       lifecycle: "removed",
@@ -144,7 +144,7 @@ export async function pendingRemovals(this: Delivery) {
 
 /** The executor observed every Application of a removed environment gone. */
 export async function recordTargetRemoved(
-  this: Delivery,
+  this: DeliveryContext,
   environmentId: string,
   raw: TargetRemoved,
   actor: Principal,

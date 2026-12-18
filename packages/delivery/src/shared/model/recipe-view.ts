@@ -7,10 +7,10 @@ import {
   type ApplicationBody,
   type ArtifactParameter,
   helmSource,
-  type KubernetesStep,
   type RecipeDefinition,
   referenceParameters,
 } from "./recipe-contract.ts";
+import type { KubernetesStep } from "./recipe-steps.ts";
 
 /**
  * Generation-agnostic views of a stored recipe. Pre-cutover rows hold v1

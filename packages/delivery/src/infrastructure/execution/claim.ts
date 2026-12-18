@@ -7,7 +7,8 @@ import type {
   WorkerRetirementClaim,
 } from "#shared/contract.ts";
 import { lock, required, audit } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
 import {
   id,
   environment,
@@ -105,7 +106,7 @@ async function admitRetirement(
 
 /** Admission of a queued deployment: generation, bound, prerequisites, then every lock. */
 async function admitQueued(
-  this: Delivery,
+  this: DeliveryContext,
   tx: Transaction,
   row: DeploymentRow,
   input: ClaimInput & { afterSelfHosted: Date | undefined },
@@ -194,7 +195,11 @@ async function admitQueued(
   return { status: "claimed" } as const;
 }
 
-async function admitClaim(this: Delivery, tx: Transaction, input: ClaimInput) {
+async function admitClaim(
+  this: DeliveryContext,
+  tx: Transaction,
+  input: ClaimInput,
+) {
   const { deploymentId, actor } = input;
   await lock(tx, "delivery:claim");
   await requireNoContentBarrier(tx);
@@ -246,7 +251,7 @@ async function admitClaim(this: Delivery, tx: Transaction, input: ClaimInput) {
  * (D7), within the global concurrency bound (D10).
  */
 export async function claim(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     deploymentId: string,
     actor: Principal,
@@ -272,5 +277,5 @@ export async function claim(
   );
   if (admission.status === "rejected")
     throw new DeliveryError("CONFLICT", admission.message);
-  return this.detail(deploymentId);
+  return readDetail.call(this, deploymentId);
 }

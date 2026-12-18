@@ -20,7 +20,7 @@ import {
   audit,
   validateFinish,
 } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   terminal,
   id,
@@ -117,7 +117,7 @@ async function acquireDeferredApplyLock(
 }
 
 export async function stage(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   request: StageRequest,
   actor: Principal,
@@ -283,7 +283,7 @@ function requireFinishable(row: DeploymentRow, input: FinishDeployment) {
 }
 
 export async function finish(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   request: FinishDeployment,
   actor: Principal,

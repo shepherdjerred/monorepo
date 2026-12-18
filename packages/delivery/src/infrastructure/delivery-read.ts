@@ -16,7 +16,7 @@ import type { Database } from "./database.ts";
 import { wire, required } from "./delivery-records.ts";
 import { approvalView } from "./selection/views.ts";
 import { selfHealingApplications } from "#shared/model/recipe-view.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import { readRecoveredForumRuntime } from "./forum/recovered-runtime.ts";
 import { platformIntentView } from "./platform-recovery/context.ts";
 import { contentIntentView } from "./content-recovery/context.ts";
@@ -55,7 +55,7 @@ async function qualifiedEntry(
 
 /** Resolve an exact component from the newest coherent automatic version set. */
 export async function latestQualifiedArtifact(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: LatestQualifiedArtifactQuery,
   repositoryId: number,
 ) {
@@ -171,7 +171,7 @@ async function resolveFallbackEntry(options: {
 }
 
 export async function latestRetainableArtifact(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: LatestRetainableArtifactQuery,
   repositoryId: number,
   qualifyPending?: QualifyPendingBuild,
@@ -234,7 +234,7 @@ export async function latestRetainableArtifact(
   return artifactView(row.artifact);
 }
 
-export async function detail(this: Delivery, deploymentId: string) {
+export async function detail(this: DeliveryContext, deploymentId: string) {
   const row = required(
     await this.database.deployment.findUnique({
       where: { id: deploymentId },
@@ -322,7 +322,7 @@ export async function detail(this: Delivery, deploymentId: string) {
   );
 }
 
-export async function versions(this: Delivery, serviceId?: string) {
+export async function versions(this: DeliveryContext, serviceId?: string) {
   const rows = await this.database.versionSet.findMany({
     ...(serviceId === undefined ? {} : { where: { serviceId } }),
     orderBy: { createdAt: "desc" },
@@ -331,11 +331,11 @@ export async function versions(this: Delivery, serviceId?: string) {
   return Promise.all(rows.map((entry) => readVersion(this.database, entry.id)));
 }
 
-export function version(this: Delivery, revisionId: string) {
+export function version(this: DeliveryContext, revisionId: string) {
   return readVersion(this.database, revisionId);
 }
 
-export async function overview(this: Delivery) {
+export async function overview(this: DeliveryContext) {
   const [
     environments,
     deployments,
@@ -349,7 +349,7 @@ export async function overview(this: Delivery) {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
-    this.versions(),
+    versions.call(this),
     this.database.artifact.findMany({
       where: { build: { status: "verified" } },
       orderBy: { createdAt: "desc" },

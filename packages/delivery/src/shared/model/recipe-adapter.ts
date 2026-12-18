@@ -2,13 +2,13 @@ import type { z } from "zod";
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type { PipelineDefinitionSchema } from "#shared/pipeline-contract.ts";
 import {
-  type KubernetesStep,
   type ProbeSchema,
   type RecipeDefinition,
   RecipeDefinitionSchema,
   referenceParameters,
   type TofuStepKindSchema,
 } from "./recipe-contract.ts";
+import type { KubernetesStep } from "./recipe-steps.ts";
 import type { RunnerReference } from "./recipe-target.ts";
 
 type PipelineDefinition = z.infer<typeof PipelineDefinitionSchema>;

@@ -1,18 +1,19 @@
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { contentRecovery } from "./requests.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { ContentRecoveryOwnership } from "#shared/contract.ts";
 import { requireContentQuiescence } from "./ownership.ts";
 import { recordedContentWorkerJobs } from "./context.ts";
 
 export async function inspectContentProof(
-  delivery: Delivery,
+  delivery: DeliveryContext,
   id: string,
   proof: ContentRecoveryOwnership,
   options: { activeRepairJobUIDs?: string[]; restoring?: boolean } = {},
 ) {
   const { activeRepairJobUIDs = [] } = options;
-  const context = await delivery.contentRecovery(id, {
+  const context = await contentRecovery.call(delivery, id, {
     id: "internal-content-proof",
     kind: "machine",
     scopes: ["read"],

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { retireWorker } from "./retirement.ts";
 import {
   WorkerPoolSnapshotSchema,
   type Principal,
@@ -45,7 +46,7 @@ export type RetirementCandidates = {
   }[];
 };
 
-async function idleWorkerEnvironments(database: Delivery["database"]) {
+async function idleWorkerEnvironments(database: DeliveryContext["database"]) {
   const environments = await database.environment.findMany({
     // An approval-gated environment's retirement stays an operator decision.
     where: {
@@ -80,7 +81,7 @@ type RetirementEnvironment = {
 
 /** Failed or canceled retirements suppress a host, except an audited preclaim supersession after acceptance advances. */
 async function attemptedRetirements(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   env: RetirementEnvironment,
 ): Promise<Set<string>> {
   const rows = await database.deployment.findMany({
@@ -123,7 +124,7 @@ async function attemptedRetirements(
 
 /** Whether no accepted routing or in-flight deployment still references a host. */
 async function unreferenced(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   worker: Awaited<ReturnType<typeof readWorkerVersions>>[number],
 ): Promise<boolean> {
   try {
@@ -139,7 +140,7 @@ async function unreferenced(
 
 /** One idle environment's offer, or null when it has no retirable host. */
 async function environmentCandidates(
-  database: Delivery["database"],
+  database: DeliveryContext["database"],
   env: RetirementEnvironment & {
     generation: number;
     acceptedDeploymentId: string | null;
@@ -183,7 +184,7 @@ async function environmentCandidates(
  * proves the exact host it proposes.
  */
 export async function retirementCandidates(
-  this: Delivery,
+  this: DeliveryContext,
   actor: Principal,
 ): Promise<RetirementCandidates> {
   requireScope(actor, "execute");
@@ -200,7 +201,7 @@ export async function retirementCandidates(
  * as `delivery/auto-retire`, with an idempotent request per host and environment generation.
  */
 export async function autoRetireWorker(
-  this: Delivery,
+  this: DeliveryContext,
   workerId: string,
   rawInput: unknown,
   actor: Principal,
@@ -249,7 +250,8 @@ export async function autoRetireWorker(
         "This host's retirement already failed; an operator decides",
       );
   }
-  return this.retireWorker(
+  return retireWorker.call(
+    this,
     workerId,
     {
       requestId: replay?.requestId ?? requestId,

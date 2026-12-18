@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit, fingerprint, lock } from "#infrastructure/delivery-records.ts";
 import type { Principal } from "#shared/contract.ts";
 import { findIntent } from "#infrastructure/recovery-intents.ts";
 import { contentIntentView } from "./context.ts";
 
 export async function failContentRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   message: string,
   actor: Principal,

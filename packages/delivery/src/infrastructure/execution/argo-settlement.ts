@@ -8,7 +8,7 @@ import {
   required,
   audit,
 } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   terminal,
   environment,
@@ -25,7 +25,7 @@ import { recoveryEvidencePrefix } from "#shared/evidence/scope.ts";
  * binding generation and keeps the deployment's original result (I3).
  */
 export async function settleArgoIntent(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     intentId: string,
     reason: string,

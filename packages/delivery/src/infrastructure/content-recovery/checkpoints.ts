@@ -1,7 +1,7 @@
 import { Prisma } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit, fingerprint } from "#infrastructure/delivery-records.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { nativeReceipt } from "#infrastructure/platform/policy.ts";
 
 export async function recordContentRecoveryNative(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: ContentRecoveryNativeReceipt,
   actor: Principal,
@@ -90,7 +90,7 @@ export async function recordContentRecoveryNative(
 }
 
 export async function recordContentRecoveryBarrier(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: DispatchBarrier,
   actor: Principal,

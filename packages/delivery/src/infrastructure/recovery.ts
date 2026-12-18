@@ -9,10 +9,10 @@ import {
 import type { z } from "zod";
 import {
   helmSource,
-  type KubernetesStep,
   type RecipeDefinition,
   RecipeDefinitionSchema,
 } from "#shared/model/recipe-contract.ts";
+import type { KubernetesStep } from "#shared/model/recipe-steps.ts";
 import { stepStageKey, subRecipeStageKey } from "#shared/model/stage-keys.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
 import { DeliveryError } from "#domain/error.ts";

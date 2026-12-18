@@ -771,6 +771,7 @@
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
         "@playwright/test": "1.65.2",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",

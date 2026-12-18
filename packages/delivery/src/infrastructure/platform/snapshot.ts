@@ -16,7 +16,7 @@ import {
 } from "#shared/platform-contract.ts";
 import type { z } from "zod";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { required } from "#infrastructure/delivery-records.ts";
 import {
   RETIRED_ROOT,
@@ -50,7 +50,7 @@ function prerequisites(
 
 export async function freezePlatformSnapshot(
   tx: Transaction,
-  delivery: Delivery,
+  delivery: DeliveryContext,
   input: CreatePlatformDeployment,
   definition: PipelineDefinition,
 ): Promise<PlatformReleaseSnapshot> {
