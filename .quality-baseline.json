@@ -28,6 +28,18 @@
     "packages/scout-for-lol/packages/desktop/crates/scout-voice/tests/resample.rs": 1
   },
   "java-suppressions": {},
+  "java-null-unmarked": {
+    "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/hud/package-info.java": 1,
+    "packages/the-storm/plugin/modules/advancements/src/main/java/com/shepherdjerred/thestorm/advancements/adapter/db/package-info.java": 1,
+    "packages/the-storm/plugin/modules/advancements/src/main/java/com/shepherdjerred/thestorm/advancements/adapter/paper/package-info.java": 1,
+    "packages/the-storm/plugin/modules/agent/src/main/java/com/shepherdjerred/thestorm/agent/adapter/paper/package-info.java": 1,
+    "packages/the-storm/plugin/modules/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/db/package-info.java": 1,
+    "packages/the-storm/plugin/modules/safety/src/main/java/com/shepherdjerred/thestorm/safety/adapter/db/package-info.java": 1,
+    "packages/the-storm/plugin/modules/safety/src/main/java/com/shepherdjerred/thestorm/safety/adapter/paper/package-info.java": 1,
+    "packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/db/package-info.java": 1,
+    "packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/package-info.java": 1,
+    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/inference/promotion/package-info.java": 1
+  },
   "swift-suppressions": {},
   "csharp-suppressions": {},
   "python-suppressions": {

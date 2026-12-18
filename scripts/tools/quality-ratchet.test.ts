@@ -56,6 +56,16 @@ const SEEDED: readonly (readonly [key: string, path: string, line: string])[] =
     ["java-suppressions", "packages/a/X.java", "int x; // NO" + "PMD"],
     ["java-suppressions", "packages/a/build.gradle.kts", "@Suppress" + '("x")'],
     [
+      "java-null-unmarked",
+      "packages/a/x/package-info.java",
+      "@Null" + "Unmarked",
+    ],
+    [
+      "java-null-unmarked",
+      "packages/a/X.java",
+      "@org.jspecify.annotations.Null" + "Unmarked",
+    ],
+    [
       "swift-suppressions",
       "packages/a/X.swift",
       "// swiftlint" + ":disable all",

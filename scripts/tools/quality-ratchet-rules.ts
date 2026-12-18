@@ -141,8 +141,17 @@ export const RULES: readonly Rule[] = [
       {
         languages: ["java"],
         pattern:
-          /@SuppressWarnings\b|@SuppressFBWarnings\b|\bNOPMD\b|CHECKSTYLE:\s*OFF|@NullUnmarked\b|\bcastToNonNull\(|spotless:off|@(?:file:)?Suppress\(/iu,
+          /@SuppressWarnings\b|@SuppressFBWarnings\b|\bNOPMD\b|CHECKSTYLE:\s*OFF|\bcastToNonNull\(|spotless:off|@(?:file:)?Suppress\(/iu,
       },
+    ],
+  },
+  {
+    // NullAway's RequireExplicitNullMarking makes every package declare
+    // @NullMarked or @NullUnmarked; each @NullUnmarked package-info is a
+    // package NullAway does not check yet, so this count may only fall.
+    key: "java-null-unmarked",
+    matchers: [
+      { languages: ["java"], pattern: /@(?:[\w.]+\.)?NullUnmarked\b/u },
     ],
   },
   {
