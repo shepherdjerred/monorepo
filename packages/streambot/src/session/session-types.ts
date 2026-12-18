@@ -12,6 +12,7 @@ import type {
   ResolvedSource,
 } from "@shepherdjerred/streambot/machine/types.ts";
 import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
+import type { SongArtwork } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import type { Source } from "@shepherdjerred/streambot/sources/source.ts";
 import type {
   LocalVoiceModels,
@@ -235,6 +236,8 @@ export type SessionManagerDeps = {
   /** Discord effects for the player card, plus its message → session routing table. */
   readonly cards: PlayerCardPort;
   readonly library?: () => readonly LibraryEntry[];
+  /** The web remote's album-art lookup, bound once the web server starts; see `PlayerCardManager`. */
+  readonly songArtwork?: () => SongArtwork | undefined;
   readonly resolvePlaySource?: (
     source: Source,
     signal: AbortSignal,

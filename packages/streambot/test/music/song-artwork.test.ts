@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test, vi } from "vitest";
 import {
   aiCoverBadge,
+  audioSong,
   parseSongTitle,
   SongArtwork,
   SongArtworkCache,
@@ -57,6 +58,84 @@ describe("parseSongTitle", () => {
     ],
   ])("%s", (raw, expected) => {
     expect(parseSongTitle(raw)).toEqual(expected);
+  });
+
+  test.each([
+    // A spaced "_" stands for "/", which a filename cannot hold.
+    [
+      "Boney M. - Mary's Boy Child _ Oh My Lord (Plankton Cover)",
+      "Boney M.",
+      "Mary's Boy Child Oh My Lord",
+    ],
+    // A trailing "_" stands for "?".
+    [
+      "Band Aid - Do They Know It's Christmas_ (Plankton Cover)",
+      "Band Aid",
+      "Do They Know It's Christmas",
+    ],
+    // An inner "_" stands for "/" or ":".
+    ["K_DA - POP_STARS (Plankton Cover)", "K DA", "POP STARS"],
+    ["Ed Sheeran - Shape of You – Stripped", "Ed Sheeran", "Shape of You"],
+    ["Queen - Don't Stop Me Now - Remastered", "Queen", "Don't Stop Me Now"],
+    ["Queen - Don't Stop Me Now - 2011 Remaster", "Queen", "Don't Stop Me Now"],
+    [
+      "The Beatles - Here Comes the Sun (Remastered 2009)",
+      "The Beatles",
+      "Here Comes the Sun",
+    ],
+    // `normalizeTitle` lifts the year out, leaving the group unclosed.
+    [
+      "The Beatles - Here Comes the Sun (Remastered (2009)",
+      "The Beatles",
+      "Here Comes the Sun",
+    ],
+    ["Wham! - Last Christmas - Single Version", "Wham!", "Last Christmas"],
+    ["Wham! - Last Christmas (Pudding Mix Version)", "Wham!", "Last Christmas"],
+    [
+      "Nirvana - Lake of Fire - Live at MTV Unplugged",
+      "Nirvana",
+      "Lake of Fire",
+    ],
+    ["Nirvana - Lake of Fire (Live)", "Nirvana", "Lake of Fire"],
+    // Words that only start like an edition stay in the title.
+    ["Oasis - Live Forever", "Oasis", "Live Forever"],
+    [
+      "Wham! - Club Tropicana - Liverpool",
+      "Wham!",
+      "Club Tropicana - Liverpool",
+    ],
+  ])("%s searches %s / %s", (raw, artist, title) => {
+    expect(parseSongTitle(raw)).toMatchObject({ artist, title });
+  });
+
+  test("a bare track number is not an artist", () => {
+    expect(parseSongTitle("01 - FIRESTARTER")).toBeNull();
+    expect(parseSongTitle("112 - Peaches & Cream")).toBeNull();
+    expect(
+      audioSong({
+        relativePath: "01 - FIRESTARTER.flac",
+        title: "01 - FIRESTARTER",
+      }),
+    ).toBeNull();
+  });
+
+  test("audio files name their song by folder or by title", () => {
+    expect(
+      audioSong({
+        relativePath: "The Prodigy/Fat of the Land/01 Firestarter.flac",
+        title: "01 Firestarter",
+      }),
+    ).toEqual({ artist: "The Prodigy", title: "Firestarter" });
+    expect(
+      audioSong({
+        relativePath: "Maroon 5 - Payphone (Plankton Cover).flac",
+        title: "Maroon 5 - Payphone (Plankton Cover)",
+      }),
+    ).toEqual({
+      artist: "Maroon 5",
+      title: "Payphone",
+      cover: { character: "Plankton" },
+    });
   });
 
   test("style covers are people playing, not an imitated voice", () => {
@@ -135,6 +214,31 @@ describe("SongArtwork", () => {
     expect(releaseGroups).toHaveBeenCalledTimes(1);
   });
 
+  test("checks up to six release groups for a front cover", async () => {
+    const groups = Array.from(
+      { length: 7 },
+      (_, index) => String(index) + GROUP.slice(1),
+    );
+    const fetcher = coverArt([groups[5] ?? ""]);
+    const art = new SongArtwork(
+      new SongArtworkCache(new Database(":memory:")),
+      { releaseGroups: () => Promise.resolve(groups), fetch: fetcher },
+    );
+    expect(await art.lookup(song)).toEqual({
+      kind: "hit",
+      releaseGroup: groups[5],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(6);
+
+    const beyond = coverArt([groups[6] ?? ""]);
+    const later = new SongArtwork(
+      new SongArtworkCache(new Database(":memory:")),
+      { releaseGroups: () => Promise.resolve(groups), fetch: beyond },
+    );
+    expect(await later.lookup(song)).toEqual({ kind: "miss" });
+    expect(beyond).toHaveBeenCalledTimes(6);
+  });
+
   test("a song without any front art is cached as a miss", async () => {
     const releaseGroups = vi.fn(() => Promise.resolve([GROUP]));
     const art = new SongArtwork(
@@ -194,46 +298,214 @@ describe("SongArtwork", () => {
   });
 });
 
+/** A release group id that reads as its label in failures. */
+function id(n: number): string {
+  return String(n).padStart(8, "0") + GROUP.slice(8);
+}
+
+/** A recording credited to `name` (nobody when empty) whose only release is `group`. */
+function credited(name: string, group: string) {
+  return {
+    "artist-credit": name === "" ? [] : [{ name }],
+    releases: [
+      {
+        status: "Official",
+        date: "2003",
+        "release-group": { id: group, "primary-type": "Album" },
+      },
+    ],
+  };
+}
+
 describe("MusicCatalog.songReleaseGroups", () => {
-  test("asks for the recording by artist and ranks official albums and singles first", async () => {
+  const STUDIO = id(1);
+  const SINGLE = id(2);
+  const LIVE = id(3);
+  const DJ_MIX = id(4);
+  const VARIOUS = id(5);
+  const REMIX = id(6);
+  const BOOTLEG = id(7);
+  const SOUNDTRACK = id(8);
+  const OTHER_ARTIST = id(9);
+
+  type Release = {
+    status?: string;
+    date?: string;
+    "artist-credit"?: { name: string }[];
+    "release-group": {
+      id: string;
+      "primary-type"?: string;
+      "secondary-types"?: string[];
+    };
+  };
+
+  async function rank(
+    artist: string,
+    recordings: {
+      "artist-credit": { name: string }[];
+      releases: Release[] | null;
+    }[],
+  ) {
     const urls: string[] = [];
     const fetcher = vi.fn<typeof fetch>().mockImplementation((input) => {
       urls.push(input instanceof Request ? input.url : input.toString());
-      return Promise.resolve(
-        Response.json({
-          recordings: [
-            {
-              releases: [
-                {
-                  status: "Official",
-                  "release-group": {
-                    id: OTHER_GROUP,
-                    "primary-type": "Album",
-                    "secondary-types": ["Compilation"],
-                  },
-                },
-                {
-                  status: "Official",
-                  "release-group": { id: GROUP, "primary-type": "Album" },
-                },
-              ],
-            },
-            { releases: null },
-          ],
-        }),
-      );
+      return Promise.resolve(Response.json({ recordings }));
     });
-    const catalog = new MusicCatalog(fetcher);
-    expect(
-      await catalog.songReleaseGroups(
-        'Mariah "Carey"',
-        "All I Want",
-        new AbortController().signal,
-      ),
-    ).toEqual([GROUP, OTHER_GROUP]);
-    const query = new URL(urls[0] ?? "").searchParams.get("query");
-    expect(query).toBe(
-      String.raw`recording:"All I Want" AND artist:"Mariah \"Carey\""`,
+    const groups = await new MusicCatalog(fetcher).songReleaseGroups(
+      artist,
+      "Bring Me to Life",
+      new AbortController().signal,
     );
+    return { groups, url: new URL(urls[0] ?? "") };
+  }
+
+  const evanescence = [{ name: "Evanescence" }];
+
+  test("asks for up to 100 recordings of the title by the artist", async () => {
+    const { url } = await rank('Mariah "Carey"', []);
+    expect(url.searchParams.get("query")).toBe(
+      String.raw`recording:"Bring Me to Life" AND artist:"Mariah \"Carey\""`,
+    );
+    expect(url.searchParams.get("limit")).toBe("100");
+  });
+
+  test("live albums, DJ mixes, remixes and compilations lose to the studio album and single", async () => {
+    const { groups } = await rank("Evanescence", [
+      {
+        "artist-credit": evanescence,
+        releases: [
+          {
+            status: "Bootleg",
+            date: "2004-06-05",
+            "release-group": { id: BOOTLEG, "primary-type": "Album" },
+          },
+          {
+            status: "Official",
+            date: "2004-06-05",
+            "release-group": {
+              id: LIVE,
+              "primary-type": "Album",
+              "secondary-types": ["Live"],
+            },
+          },
+          {
+            status: "Official",
+            date: "2003-01-01",
+            "release-group": {
+              id: DJ_MIX,
+              "primary-type": "Album",
+              "secondary-types": ["Compilation", "DJ-mix"],
+            },
+          },
+          {
+            status: "Official",
+            date: "2003-11-24",
+            "artist-credit": [{ name: "Various Artists" }],
+            "release-group": { id: VARIOUS, "primary-type": "Album" },
+          },
+          {
+            status: "Official",
+            date: "2003-03-04",
+            "release-group": { id: STUDIO, "primary-type": "Album" },
+          },
+          {
+            status: "Official",
+            date: "2003-04-07",
+            "release-group": { id: SINGLE, "primary-type": "Single" },
+          },
+          {
+            status: "Official",
+            date: "2003-02-01",
+            "release-group": { id: SOUNDTRACK, "primary-type": "Other" },
+          },
+        ],
+      },
+      {
+        "artist-credit": [{ name: "Evanescence" }, { name: "Paul McCoy" }],
+        releases: [
+          {
+            status: "Official",
+            date: "2003-01-01",
+            "release-group": {
+              id: REMIX,
+              "primary-type": "Single",
+              "secondary-types": ["Remix"],
+            },
+          },
+        ],
+      },
+    ]);
+    expect(groups).toEqual([
+      STUDIO,
+      SINGLE,
+      SOUNDTRACK,
+      BOOTLEG,
+      DJ_MIX,
+      REMIX,
+      VARIOUS,
+      LIVE,
+    ]);
+  });
+
+  test("the earliest release wins among equals; undated ones come last", async () => {
+    const { groups } = await rank("Evanescence", [
+      {
+        "artist-credit": evanescence,
+        releases: [
+          {
+            status: "Official",
+            "release-group": { id: id(10), "primary-type": "Album" },
+          },
+          {
+            status: "Official",
+            date: "2006",
+            "release-group": { id: id(11), "primary-type": "Album" },
+          },
+          {
+            status: "Official",
+            date: "2003-03-04",
+            "release-group": { id: id(12), "primary-type": "Album" },
+          },
+        ],
+      },
+    ]);
+    expect(groups).toEqual([id(12), id(11), id(10)]);
+  });
+
+  test("keeps only recordings credited to the artist, ignoring accents, case and punctuation", async () => {
+    const { groups } = await rank("BEYONCE", [
+      {
+        "artist-credit": [{ name: "Some Tribute Band" }],
+        releases: [
+          {
+            status: "Official",
+            date: "1999",
+            "release-group": { id: OTHER_ARTIST, "primary-type": "Single" },
+          },
+        ],
+      },
+      {
+        "artist-credit": [{ name: "Beyoncé" }, { name: "JAY-Z" }],
+        releases: [
+          {
+            status: "Official",
+            date: "2003",
+            "release-group": { id: STUDIO, "primary-type": "Album" },
+          },
+        ],
+      },
+      { "artist-credit": [{ name: "Beyoncé" }], releases: null },
+    ]);
+    expect(groups).toEqual([STUDIO]);
+  });
+
+  test("a recording with no credit never matches, and a punctuation-only artist still matches itself", async () => {
+    const none = await rank("Evanescence", [credited("", OTHER_ARTIST)]);
+    expect(none.groups).toEqual([]);
+    const bang = await rank("!!!", [
+      credited("", OTHER_ARTIST),
+      credited("!!!", STUDIO),
+    ]);
+    expect(bang.groups).toEqual([STUDIO]);
   });
 });

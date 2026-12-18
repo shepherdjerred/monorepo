@@ -77,6 +77,29 @@ import { createSportsResolver } from "@shepherdjerred/streambot/sources/create-s
 
 const LIBRARY_REFRESH_MS = 5 * 60 * 1000;
 
+/**
+ * Built before the sessions so the player card shares the web remote's song-art lookup, which the
+ * web server binds when it starts.
+ */
+function createWebCatalog(
+  library: () => readonly LibraryEntry[],
+  discovery: DiscoveryService,
+  options: {
+    readonly tmdbApiKey: string | undefined;
+    readonly sports: SportsService;
+    readonly plexArtwork: PlexArtwork | undefined;
+  },
+): WebCatalog {
+  const { tmdbApiKey, sports, plexArtwork } = options;
+  return new WebCatalog(library, discovery, {
+    ...(tmdbApiKey === undefined
+      ? {}
+      : { fetchPoster: createPosterFetcher(tmdbApiKey) }),
+    sports,
+    ...(plexArtwork === undefined ? {} : { plexArtwork }),
+  });
+}
+
 async function main(): Promise<void> {
   // Initialize before anything else so early failures are captured.
   const bugsink = initializeBugsink();
@@ -220,6 +243,11 @@ async function main(): Promise<void> {
     history,
     featureGate: mediaFeatureGate,
   });
+  const webCatalog = createWebCatalog(() => library, discovery, {
+    tmdbApiKey: config.tmdb?.apiKey,
+    sports,
+    plexArtwork,
+  });
   const sessions = new SessionManager({
     prepareSportsInput: sportsResolver.prepare.bind(sportsResolver),
     config,
@@ -235,6 +263,7 @@ async function main(): Promise<void> {
     announce: (channelId, message) => commandBot.announce(channelId, message),
     cards: commandBot.cards,
     library: () => library,
+    songArtwork: () => webCatalog.artwork.songArtwork,
     resolvePlaySource: (source, signal) =>
       resolveSource(config, source, signal, { sportsResolver, lol }),
     voiceModels,
@@ -331,13 +360,7 @@ async function main(): Promise<void> {
             bot: commandBot.web,
             featureGate: mediaFeatureGate,
             webEnabled: webUiEnabled,
-            catalog: new WebCatalog(() => library, discovery, {
-              ...(config.tmdb === undefined
-                ? {}
-                : { fetchPoster: createPosterFetcher(config.tmdb.apiKey) }),
-              sports,
-              ...(plexArtwork === undefined ? {} : { plexArtwork }),
-            }),
+            catalog: webCatalog,
             announce: (channelId, message) =>
               commandBot.announce(channelId, message),
             commands: {

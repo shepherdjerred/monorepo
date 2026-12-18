@@ -6,6 +6,10 @@ import {
   type MusicTrack,
 } from "./contracts.ts";
 import { MusicError } from "./errors.ts";
+import {
+  rankSongReleaseGroups,
+  SongRecordingSchema,
+} from "./song-release-ranking.ts";
 
 const OptionalText = z
   .string()
@@ -56,22 +60,6 @@ const MediumSchema = z.object({
       recording: RecordingSchema,
     }),
   ),
-});
-const SongRecordingSchema = z.object({
-  releases: z
-    .array(
-      z.object({
-        status: OptionalText,
-        "release-group": z
-          .object({
-            id: z.uuid(),
-            "primary-type": OptionalText,
-            "secondary-types": z.array(z.string()).nullish(),
-          })
-          .optional(),
-      }),
-    )
-    .nullish(),
 });
 /** A quoted Lucene phrase for a MusicBrainz search field. */
 function quoted(value: string): string {
@@ -379,8 +367,9 @@ export class MusicCatalog {
   }
 
   /**
-   * MusicBrainz release groups that hold a recording of this song, best first: official albums
-   * and singles before compilations, live albums and everything else.
+   * MusicBrainz release groups that hold a recording of this song by this artist, best first:
+   * the official studio album or single, earliest first, before live albums, DJ mixes, remixes,
+   * Various Artists compilations and unofficial releases.
    */
   async songReleaseGroups(
     artist: string,
@@ -392,31 +381,12 @@ export class MusicCatalog {
       new URLSearchParams({
         query: `recording:${quoted(title)} AND artist:${quoted(artist)}`,
         fmt: "json",
-        limit: "5",
+        limit: "100",
       }).toString();
     const data = z
       .object({ recordings: z.array(SongRecordingSchema) })
       .parse(await this.request(path, signal));
-    const ranked: { id: string; rank: number; order: number }[] = [];
-    let order = 0;
-    for (const recording of data.recordings)
-      for (const release of recording.releases ?? []) {
-        const group = release["release-group"];
-        if (group === undefined) continue;
-        const plain =
-          (group["primary-type"] === "Album" ||
-            group["primary-type"] === "Single") &&
-          (group["secondary-types"] ?? []).length === 0;
-        const rank = (release.status === "Official" ? 0 : 2) + (plain ? 0 : 1);
-        ranked.push({ id: group.id, rank, order: order++ });
-      }
-    return [
-      ...new Set(
-        ranked
-          .toSorted((a, b) => a.rank - b.rank || a.order - b.order)
-          .map((entry) => entry.id),
-      ),
-    ];
+    return rankSongReleaseGroups(data.recordings, artist);
   }
 }
 

@@ -118,6 +118,12 @@ export function createSession(
     ...(options.fetchPoster === undefined
       ? {}
       : { fetchPoster: options.fetchPoster }),
+    ...(options.deps.songArtwork === undefined
+      ? {}
+      : { songArtwork: options.deps.songArtwork }),
+    ...(options.deps.library === undefined
+      ? {}
+      : { library: options.deps.library }),
   });
 
   // A station starts, stops and records its recent items by reassigning `session.station`, which

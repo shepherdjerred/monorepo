@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
 
 /**
  * Real album art for songs that arrive without music metadata: YouTube uploads and local audio
@@ -58,6 +59,24 @@ const STYLE_WORDS = new Set([
 
 const DASH = /\s+[-–—]\s+/u;
 const FEATURE = /\s+(?:\(|\[)?(?:ft\.?|feat\.?|featuring)\s.*$/iu;
+/**
+ * An edition suffix the catalog does not title the song with: "– Stripped", "- Remastered 2011",
+ * "- Single Version", "- Live at …", or the unclosed "(Remastered" that `normalizeTitle` leaves
+ * when it lifts a year out of "(Remastered 2009)".
+ */
+const EDITION_SEPARATOR = / [-–—] | ?[([] ?/gu;
+const EDITION_WORDS =
+  /^(?:(?:19|20)\d{2} )?(?:remaster(?:ed)?|stripped|live)\b|^[^-–—()[\]]*\bversion\b/iu;
+/** The title before its first edition suffix; whitespace is already collapsed to single spaces. */
+function withoutEdition(title: string): string {
+  for (const match of title.matchAll(EDITION_SEPARATOR))
+    if (EDITION_WORDS.test(title.slice(match.index + match[0].length)))
+      return title.slice(0, match.index);
+  return title;
+}
+
+/** "01 - FIRESTARTER": the "artist" is a track number. */
+const TRACK_NUMBER = /^\d{1,3}$/u;
 
 function coverCharacter(group: string): string | null {
   const text = group.trim();
@@ -77,13 +96,14 @@ function coverCharacter(group: string): string | null {
 
 /**
  * Splits "Artist - Title (Plankton Cover)" into a song to look up. Bracketed groups (closed or a
- * trailing unclosed one), "| …" suffixes and featured artists are dropped from the lookup; a
- * cover group is remembered as the character. Titles without an "Artist - Title" dash are not
- * songs this can identify.
+ * trailing unclosed one), "| …" suffixes, edition suffixes and featured artists are dropped from
+ * the lookup; a cover group is remembered as the character. Filenames spell the characters a
+ * filesystem forbids ("/", "?", ":") as "_", so "_" searches as a space. Titles without an
+ * "Artist - Title" dash, or whose "artist" is a track number, are not songs this can identify.
  */
 export function parseSongTitle(raw: string): SongQuery | null {
   const groups = /\(([^()]*)\)|\[([^[\]]*)\]|[([]([^()[\]]*)$/gu;
-  const normalized = raw.normalize("NFKC").trim();
+  const normalized = raw.normalize("NFKC").replaceAll("_", " ").trim();
   const character =
     [...normalized.matchAll(groups)]
       .map((match) => coverCharacter(match[1] ?? match[2] ?? match[3] ?? ""))
@@ -96,17 +116,30 @@ export function parseSongTitle(raw: string): SongQuery | null {
   const dash = DASH.exec(text);
   if (dash === null) return null;
   const artist = text.slice(0, dash.index).replace(FEATURE, "").trim();
-  const title = text
-    .slice(dash.index + dash[0].length)
-    .replace(FEATURE, "")
+  const title = withoutEdition(
+    text.slice(dash.index + dash[0].length).replace(FEATURE, ""),
+  )
     .replaceAll(/^["“”']+|["“”']+$/gu, "")
     .trim();
-  if (artist === "" || title === "") return null;
+  if (artist === "" || title === "" || TRACK_NUMBER.test(artist)) return null;
   return {
     artist,
     title,
     ...(character === null ? {} : { cover: { character } }),
   };
+}
+
+/** The song a local audio file holds: "Artist/Album/01 Title.flac", or an "Artist - Title" name. */
+export function audioSong(
+  entry: Pick<LibraryEntry, "relativePath" | "title">,
+): SongQuery | null {
+  const parts = entry.relativePath.split("/");
+  const artist = parts[0];
+  if (artist !== undefined && parts.length >= 2 && artist.trim() !== "") {
+    const title = entry.title.replace(/^\d{1,3}[\s._-]+/u, "").trim();
+    return title === "" ? null : { artist: artist.trim(), title };
+  }
+  return parseSongTitle(entry.title);
 }
 
 /** The web badge for an AI cover title, or undefined for anything else. */
@@ -178,6 +211,11 @@ export type SongArtworkLookup =
 
 /** Lookups wait behind MusicBrainz's one-request-per-second queue; keep most of it for search. */
 const MAX_PENDING = 3;
+/**
+ * Release groups checked for a front cover, best first. Popular songs fan out across compilations
+ * without art: none of "Maroon 5 - Payphone"'s top three groups has a front cover.
+ */
+const CANDIDATE_GROUPS = 6;
 
 export class SongArtwork {
   private readonly pending = new Map<string, Promise<SongArtworkLookup>>();
@@ -226,7 +264,7 @@ export class SongArtwork {
         song.title,
         signal,
       );
-      for (const group of groups.slice(0, 3))
+      for (const group of groups.slice(0, CANDIDATE_GROUPS))
         if (await this.hasFront(group, signal)) {
           this.cache.write(key, group);
           return { kind: "hit", releaseGroup: group };
