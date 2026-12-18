@@ -25,14 +25,22 @@ const FRESH_NOW = new Date(GENERATED + 2 * 60_000);
 const STALE_NOW = new Date(GENERATED + 60 * 60_000);
 const freshFixture = applyFreshness(fixture, FRESH_NOW);
 const responseText = JSON.stringify({
-  ...freshFixture,
-  receivedAt: fixture.generatedAt,
-  newSignalIds: [],
+  result: {
+    data: {
+      ...freshFixture,
+      receivedAt: fixture.generatedAt,
+      newSignalIds: [],
+    },
+  },
 });
 const staleResponseText = JSON.stringify({
-  ...applyFreshness(fixture, STALE_NOW),
-  receivedAt: fixture.generatedAt,
-  newSignalIds: [],
+  result: {
+    data: {
+      ...applyFreshness(fixture, STALE_NOW),
+      receivedAt: fixture.generatedAt,
+      newSignalIds: [],
+    },
+  },
 });
 
 type Route = { status: number; body: string };
@@ -69,22 +77,34 @@ describe("ops snapshot client", () => {
   test("requests the cursor-free snapshot view and validates the snapshot", async () => {
     route = { status: 200, body: responseText };
     await expect(fetchOpsSnapshot(baseUrl())).resolves.toEqual(freshFixture);
-    expect(new URL(lastUrl).pathname).toBe("/api/v1/ops/snapshot");
-    expect(new URL(lastUrl).searchParams.has("consumer")).toBe(false);
+    expect(new URL(lastUrl).pathname).toBe("/trpc/ops.snapshot");
+    expect(new URL(lastUrl).searchParams.has("input")).toBe(false);
     expect(opsSnapshotUrl("https://ops.example/")).toBe(
-      "https://ops.example/api/v1/ops/snapshot",
+      "https://ops.example/trpc/ops.snapshot",
     );
   });
 
   test("a non-200 response is an error carrying the status", async () => {
-    route = { status: 503, body: '{"error":"snapshot unavailable"}' };
+    route = {
+      status: 503,
+      body: JSON.stringify({
+        error: {
+          message: "snapshot unavailable",
+          code: -32_603,
+          data: { code: "SERVICE_UNAVAILABLE", httpStatus: 503 },
+        },
+      }),
+    };
     await expect(fetchOpsSnapshot(baseUrl())).rejects.toThrow(
       /HTTP 503.*snapshot unavailable/,
     );
   });
 
   test("a snapshot that breaks the contract is an error", async () => {
-    route = { status: 200, body: JSON.stringify({ schemaVersion: 2 }) };
+    route = {
+      status: 200,
+      body: JSON.stringify({ result: { data: { schemaVersion: 2 } } }),
+    };
     await expect(fetchOpsSnapshot(baseUrl())).rejects.toThrow(
       /does not match the ops-model contract/,
     );

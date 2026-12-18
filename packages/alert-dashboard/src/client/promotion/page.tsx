@@ -2,6 +2,7 @@ import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PromotionOverviewSchema } from "@shepherdjerred/ops-model/promotion/model.ts";
+import { trpcClient } from "#client/trpc.ts";
 import { RunPanel } from "./run-panel.tsx";
 import { SourceGroups } from "./source-groups.tsx";
 import { HistoryPanel } from "./history-panel.tsx";
@@ -10,6 +11,7 @@ import { PromotionSpendSummary } from "./spend-summary.tsx";
 import { sourceTimingSummary } from "./source-timing.ts";
 import { ActivityLegend } from "./activity-strip.tsx";
 import { RedditOutreachPanel } from "./reddit-outreach.tsx";
+import { usePromotionTransport } from "./transport.tsx";
 
 /**
  * The promotion report itself, without any app chrome: the Hub shell frames
@@ -20,10 +22,14 @@ export function PromotionContent() {
     new URLSearchParams(location.search).get("source") ?? "";
   const [source, setSource] = useState(initialSource);
   const [showHistory, setShowHistory] = useState(initialSource !== "");
+  const transport = usePromotionTransport();
   const overview = useQuery({
-    queryKey: ["promotion", "run-summary"],
-    queryFn: async () => {
-      const response = await fetch("/api/v1/promotion");
+    queryKey: ["promotion", "run-summary", transport],
+    queryFn: async ({ signal }) => {
+      if (transport === "trpc") {
+        return trpcClient.promotion.overview.query(undefined, { signal });
+      }
+      const response = await fetch("/api/v1/promotion", { signal });
       if (!response.ok) throw new Error("Could not read promotion results.");
       return PromotionOverviewSchema.parse(await response.json());
     },

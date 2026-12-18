@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { DeliveryReadinessPanel } from "./service-views/delivery-readiness-panel.tsx";
-import { OpsApiError, serviceQuery } from "./ops-api.ts";
+import { isServiceNotFound, serviceQuery } from "./ops-api.ts";
 import {
   ChangeTimeline,
   ExternalLinkButton,
@@ -193,8 +193,7 @@ export function ServicePage({
         fallback={<State kind="loading">Loading service…</State>}
         renderError={(errors) => {
           const error = errors[0].error;
-          return error instanceof OpsApiError &&
-            error.code === "service_not_found" ? (
+          return isServiceNotFound(error) ? (
             <State kind="empty">
               No service <code>{id}</code> in the catalog.{" "}
               <RouterLink href="/services">All services</RouterLink>

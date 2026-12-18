@@ -21,16 +21,16 @@ describe("hub retention & starlight karma recap activities", () => {
                 : input.url;
           seenAuth = new Headers(init?.headers).get("authorization") ?? "";
           return Promise.resolve(
-            Response.json({ webhookDeliveries: 3, snapshotRuns: 1 }),
+            Response.json({
+              result: { data: { webhookDeliveries: 3, snapshotRuns: 1 } },
+            }),
           );
         },
         { preconnect: fetch.preconnect },
       ),
     });
 
-    expect(seenUrl).toBe(
-      "http://hub.internal:7341/internal/v1/retention/purge",
-    );
+    expect(seenUrl).toBe("http://hub.internal:7341/trpc/retention.purge");
     expect(seenAuth).toBe("Bearer test-token");
     expect(result).toEqual({ webhookDeliveries: 3, snapshotRuns: 1 });
   });

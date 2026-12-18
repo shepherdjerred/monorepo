@@ -42,11 +42,8 @@ import {
 import { SignalList } from "#client/ops/signal-list.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { FacetStatus } from "#client/ops/service-views/platform-facet.tsx";
-import {
-  ChangeListResponseSchema,
-  type ChangeView,
-  type SeriesRange,
-} from "#shared/ops-schema";
+import { trpcClient } from "#client/trpc.ts";
+import type { ChangeView, SeriesRange } from "#shared/ops-schema";
 import "#styles/product.css";
 
 export const STORM_SERVICE_IDS = [
@@ -61,14 +58,10 @@ function stormChangesQuery() {
   return queryOptions({
     queryKey: [...opsKeys.all, "changes", "storm"] as const,
     queryFn: async ({ signal }): Promise<readonly ChangeView[]> => {
-      const response = await fetch("/api/v1/ops/changes?limit=50", {
-        headers: { accept: "application/json" },
-        signal,
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${String(response.status)}`);
-      }
-      const parsed = ChangeListResponseSchema.parse(await response.json());
+      const parsed = await trpcClient.ops.changes.query(
+        { limit: 50 },
+        { signal },
+      );
       return parsed.items.filter(
         (change) =>
           change.service !== undefined && STORM_SERVICE_SET.has(change.service),

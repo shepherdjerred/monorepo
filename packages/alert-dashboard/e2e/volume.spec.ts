@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { expect, test, type Page } from "@playwright/test";
-import { figure } from "./helpers.ts";
+import { figure, routeTrpcProcedure } from "./helpers.ts";
 
 import {
   volumeSnapshotResponse,
@@ -131,15 +131,13 @@ async function serveVolume(page: Page, variant: VolumeVariant): Promise<void> {
     Temporal.Now.instant().toString(),
     variant,
   );
-  const body = JSON.stringify({
+  const payload = {
     ...snapshot,
     newSignalIds: snapshot.sections.flatMap((section) =>
       section.signals.map((signal) => signal.id),
     ),
-  });
-  await page.route("**/api/v1/ops/snapshot*", (route) =>
-    route.fulfill({ contentType: "application/json", body }),
-  );
+  };
+  await routeTrpcProcedure(page, "ops.snapshot", () => payload);
 }
 
 async function open(page: Page, budget: PageBudget): Promise<void> {

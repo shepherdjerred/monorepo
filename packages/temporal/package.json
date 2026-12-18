@@ -116,6 +116,7 @@
   },
   "devDependencies": {
     "@scout-for-lol/data": "workspace:*",
+    "@shepherdjerred/alert-dashboard": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/toolkit": "workspace:*",

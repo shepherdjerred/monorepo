@@ -1,4 +1,4 @@
-import type { HubFederatedSearchItem } from "@shepherdjerred/console-client";
+import type { HubFederatedSearchItem } from "@shepherdjerred/console-client/hub-search";
 import { EXPERIMENTS_OPERATOR_HEADER } from "@shepherdjerred/experiments/contract";
 import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";

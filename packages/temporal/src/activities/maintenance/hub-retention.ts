@@ -1,6 +1,8 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
 
+import { createHubTrpcClient, extractTrpcHttpStatus } from "#lib/hub-client.ts";
+
 const DEFAULT_HUB_URL =
   "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341";
 
@@ -32,26 +34,34 @@ export async function purgeHubRetention(options?: {
       ? configuredUrl
       : DEFAULT_HUB_URL
   ).replace(/\/+$/u, "");
-  const response = await fetchFn(`${baseUrl}/internal/v1/retention/purge`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
+
+  let lastStatus: number | undefined;
+  const client = createHubTrpcClient({
+    baseUrl,
+    token,
+    timeoutMs: 30_000,
+    fetchImpl: async (input, init) => {
+      const response = await fetchFn(input, init);
+      lastStatus = response.status;
+      return response;
     },
-    signal: AbortSignal.timeout(30_000),
   });
-  if (response.status === 401 || response.status === 403) {
-    throw ApplicationFailure.nonRetryable(
-      `Hub retention purge rejected credentials (${String(response.status)})`,
-      "HubRetentionAuthError",
-    );
-  }
-  if (!response.ok) {
+  try {
+    const result = await client.retention.purge.mutate();
+    return RetentionPurgeResultSchema.parse(result);
+  } catch (error) {
+    const status = lastStatus ?? extractTrpcHttpStatus(error);
+    if (status === 401 || status === 403) {
+      throw ApplicationFailure.nonRetryable(
+        `Hub retention purge rejected credentials (${String(status)})`,
+        "HubRetentionAuthError",
+      );
+    }
     throw new Error(
-      `Hub retention purge failed with HTTP ${String(response.status)}`,
+      `Hub retention purge failed with HTTP ${String(status ?? "error")}`,
+      { cause: error },
     );
   }
-  const body: unknown = await response.json();
-  return RetentionPurgeResultSchema.parse(body);
 }
 
 export const hubRetentionActivities = { purgeHubRetention };

@@ -1,6 +1,10 @@
 import { parseArgs } from "node:util";
-import { z } from "zod";
+import type { HubToolkitRouter } from "#lib/hub/trpc-contract.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { z } from "zod";
+
+import { timedFetch } from "#lib/trpc-link.ts";
 
 export const PROMOTION_NEWS_USAGE = `toolkit promotion news list
 toolkit promotion news show DRAFT_ID
@@ -85,28 +89,38 @@ export async function promotionNewsRequest(args: string[]) {
       : parsed.data;
   return {
     dryRun: values["dry-run"],
-    url: new URL("/api/v1/promotion/news/review", APP_HOSTS.hub).href,
+    url: new URL("/trpc/promotion.newsReview", APP_HOSTS.hub).href,
     input,
   };
 }
-const ErrorSchema = z.object({ error: z.string() });
+
+const TrpcErrorDataSchema = z.object({ httpStatus: z.number().optional() });
 
 export async function requestPromotionNews(
   request: Awaited<ReturnType<typeof promotionNewsRequest>>,
 ) {
-  const response = await fetch(request.url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: new URL(APP_HOSTS.hub).origin,
-    },
-    body: JSON.stringify(request.input),
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
+  const origin = new URL(request.url).origin;
+  const client = createTRPCClient<HubToolkitRouter>({
+    links: [
+      httpLink({
+        url: `${origin}/trpc`,
+        headers: { Origin: origin },
+        fetch: timedFetch(15_000),
+      }),
+    ],
   });
-  if (response.ok) return await response.text();
-  const error = ErrorSchema.safeParse(await response.json().catch(() => null));
-  throw new Error(
-    `Promotion news request failed (${String(response.status)}): ${error.success ? error.data.error : "Hub returned an unrecognized response"}`,
-  );
+  try {
+    const result = await client.promotion.newsReview.mutate(request.input);
+    return JSON.stringify(result);
+  } catch (error) {
+    if (error instanceof TRPCClientError) {
+      const data: unknown = error.data;
+      const status = TrpcErrorDataSchema.safeParse(data).data?.httpStatus;
+      throw new Error(
+        `Promotion news request failed (${String(status ?? error.message)}): ${error.message}`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 }

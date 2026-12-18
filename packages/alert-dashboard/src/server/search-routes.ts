@@ -3,8 +3,11 @@ import {
   HubFederatedSearchResponseSchema,
   HubRailStatusResponseSchema,
   type HubFederatedSearchItem,
+  type HubFederatedSearchResponse,
   type HubRailStatusEntry,
-} from "@shepherdjerred/console-client";
+} from "@shepherdjerred/console-client/hub-search";
+
+type HubRailStatusResponse = z.infer<typeof HubRailStatusResponseSchema>;
 import { tailnetReadOnlyCors } from "@shepherdjerred/console-server";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -28,7 +31,7 @@ import {
   type InternalRequestFn,
 } from "./search-sources.ts";
 
-const SEARCH_SCOPES = [
+export const SEARCH_SCOPES = [
   "all",
   "services",
   "tracker",
@@ -41,10 +44,11 @@ const SEARCH_SCOPES = [
 
 export type SearchScope = (typeof SEARCH_SCOPES)[number];
 
-const SearchQuerySchema = z.object({
+export const SearchQuerySchema = z.object({
   q: z.string().trim().max(200).default(""),
   scope: z.enum(SEARCH_SCOPES).default("all"),
 });
+export type SearchQueryInput = z.input<typeof SearchQuerySchema>;
 
 const SOURCE_TIMEOUT_MS = 1200;
 
@@ -96,6 +100,15 @@ export type SearchRoutesOptions = {
   readonly internalRequest?: InternalRequestFn | undefined;
   readonly verifyOperator?: SearchOperatorVerifier | undefined;
   readonly now?: (() => string) | undefined;
+};
+
+export type SearchHandlers = {
+  readonly search: (
+    input: SearchQueryInput,
+    rawRequest: Request,
+    parentSignal: AbortSignal,
+  ) => Promise<HubFederatedSearchResponse>;
+  readonly railStatus: () => Promise<HubRailStatusResponse>;
 };
 
 async function runSource(params: {
@@ -241,11 +254,6 @@ function deriveRailStatusFromOps(
   return consoles;
 }
 
-/**
- * Registers Hub's read-only cross-console CORS endpoints:
- * - `GET /api/v1/search?q=<query>&scope=<scope>`
- * - `GET /api/v1/rail-status`
- */
 function enqueueUpstreamSearches(params: {
   readonly scope: SearchScope;
   readonly query: string;
@@ -326,11 +334,10 @@ function enqueueUpstreamSearches(params: {
   }
 }
 
-export function registerSearchRoutes(
+export function createSearchHandlers(
   app: Hono,
   options: SearchRoutesOptions,
-): void {
-  const cors = tailnetReadOnlyCors(APP_HOSTS);
+): SearchHandlers {
   const services = options.services ?? new ServiceIndex();
   const upstreams = options.upstreams ?? {};
   const fetchImpl: FetchLike = upstreams.fetch ?? globalThis.fetch;
@@ -341,7 +348,7 @@ export function registerSearchRoutes(
     ((path: string, signal: AbortSignal) =>
       Promise.resolve(
         app.request(
-          new Request(new URL(path, "http://hub.internal"), {
+          new Request(new URL(path, "http://hub.internal").toString(), {
             method: "GET",
             headers: { accept: "application/json" },
             signal,
@@ -349,113 +356,140 @@ export function registerSearchRoutes(
         ),
       ));
 
+  return {
+    async search(input, rawRequest, parentSignal) {
+      const parsed = SearchQuerySchema.parse(input);
+      if (parsed.q === "") {
+        return HubFederatedSearchResponseSchema.parse({
+          results: [],
+          degradedSources: [],
+        });
+      }
+
+      const scope = parsed.scope;
+      const include = (target: SearchScope): boolean =>
+        scope === "all" || scope === target;
+      const degraded: string[] = [];
+      const tasks: Promise<readonly HubFederatedSearchItem[]>[] = [];
+
+      const add = (
+        name: string,
+        load: (
+          signal: AbortSignal,
+        ) => Promise<readonly HubFederatedSearchItem[]>,
+      ): void => {
+        tasks.push(
+          runSource({ name, parentSignal, timeoutMs, degraded, load }),
+        );
+      };
+
+      if (include("services")) {
+        tasks.push(Promise.resolve(searchCatalogServices(services, parsed.q)));
+      }
+
+      if (include("incidents")) {
+        add("incidents", (signal) =>
+          searchInternalIncidents(internalRequest, parsed.q, signal),
+        );
+      }
+
+      if (scope === "all") {
+        add("security", (signal) =>
+          searchInternalSecurity(internalRequest, parsed.q, signal),
+        );
+        add("traces", (signal) =>
+          searchInternalTraces(internalRequest, parsed.q, signal),
+        );
+      }
+
+      enqueueUpstreamSearches({
+        scope,
+        query: parsed.q,
+        upstreams,
+        fetchImpl,
+        verifyOperator: options.verifyOperator,
+        rawRequest,
+        add,
+      });
+
+      // Dispatch local SQLite alert search after async network/internal sources
+      // are in flight so synchronous SQLite scans do not delay upstream socket
+      // dispatch or starve sibling deadlines.
+      if (include("alerts")) {
+        const deferToNetworkDispatch =
+          tasks.length > (include("services") ? 1 : 0);
+        add("alerts", async () => {
+          if (deferToNetworkDispatch) {
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, 0);
+            });
+          }
+          const { items } = await options.service.listAlerts({
+            search: parsed.q,
+            scope: "all",
+            limit: PER_SOURCE_LIMIT,
+          });
+          return items.map((alert) => ({
+            id: `alert:${alert.id}`,
+            category:
+              alert.labels["category"] === "household" ? "House" : "Alerts",
+            label: alert.summary,
+            detail: `${alert.alertname} · ${alert.lifecycleState}`,
+            href: absoluteHref(
+              APP_HOSTS.hub,
+              `/alerts/${encodeURIComponent(alert.id)}`,
+            ),
+            icon: "bell-ring",
+          }));
+        });
+      }
+
+      const settled = await Promise.all(tasks);
+      return HubFederatedSearchResponseSchema.parse({
+        results: settled.flat(),
+        degradedSources: degraded,
+      });
+    },
+
+    async railStatus() {
+      const [summary, snapshot] = await Promise.all([
+        options.service.summary(),
+        options.ops.freshSnapshot(true),
+      ]);
+      return HubRailStatusResponseSchema.parse({
+        generatedAt: now(),
+        consoles: deriveRailStatusFromOps(summary, snapshot),
+      });
+    },
+  };
+}
+
+/**
+ * Registers Hub's read-only cross-console CORS endpoints:
+ * - `GET /api/v1/search?q=<query>&scope=<scope>`
+ * - `GET /api/v1/rail-status`
+ */
+export function registerSearchRoutes(
+  app: Hono,
+  options: SearchRoutesOptions,
+  handlers: SearchHandlers = createSearchHandlers(app, options),
+): void {
+  const cors = tailnetReadOnlyCors(APP_HOSTS);
+
   app.use("/api/v1/search", cors);
   app.use("/api/v1/rail-status", cors);
 
   app.get("/api/v1/search", async (context) => {
-    const parsed = SearchQuerySchema.parse(context.req.query());
-    if (parsed.q === "") {
-      return context.json(
-        HubFederatedSearchResponseSchema.parse({
-          results: [],
-          degradedSources: [],
-        }),
-      );
-    }
-
-    const scope = parsed.scope;
-    const include = (target: SearchScope): boolean =>
-      scope === "all" || scope === target;
-    const degraded: string[] = [];
-    const parentSignal = context.req.raw.signal;
-    const tasks: Promise<readonly HubFederatedSearchItem[]>[] = [];
-
-    const add = (
-      name: string,
-      load: (signal: AbortSignal) => Promise<readonly HubFederatedSearchItem[]>,
-    ): void => {
-      tasks.push(runSource({ name, parentSignal, timeoutMs, degraded, load }));
-    };
-
-    if (include("services")) {
-      tasks.push(Promise.resolve(searchCatalogServices(services, parsed.q)));
-    }
-
-    if (include("incidents")) {
-      add("incidents", (signal) =>
-        searchInternalIncidents(internalRequest, parsed.q, signal),
-      );
-    }
-
-    if (scope === "all") {
-      add("security", (signal) =>
-        searchInternalSecurity(internalRequest, parsed.q, signal),
-      );
-      add("traces", (signal) =>
-        searchInternalTraces(internalRequest, parsed.q, signal),
-      );
-    }
-
-    enqueueUpstreamSearches({
-      scope,
-      query: parsed.q,
-      upstreams,
-      fetchImpl,
-      verifyOperator: options.verifyOperator,
-      rawRequest: context.req.raw,
-      add,
-    });
-
-    // Dispatch local SQLite alert search after async network/internal sources
-    // are in flight so synchronous SQLite scans do not delay upstream socket
-    // dispatch or starve sibling deadlines.
-    if (include("alerts")) {
-      const deferToNetworkDispatch =
-        tasks.length > (include("services") ? 1 : 0);
-      add("alerts", async () => {
-        if (deferToNetworkDispatch) {
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, 0);
-          });
-        }
-        const { items } = await options.service.listAlerts({
-          search: parsed.q,
-          scope: "all",
-          limit: PER_SOURCE_LIMIT,
-        });
-        return items.map((alert) => ({
-          id: `alert:${alert.id}`,
-          category:
-            alert.labels["category"] === "household" ? "House" : "Alerts",
-          label: alert.summary,
-          detail: `${alert.alertname} · ${alert.lifecycleState}`,
-          href: absoluteHref(
-            APP_HOSTS.hub,
-            `/alerts/${encodeURIComponent(alert.id)}`,
-          ),
-          icon: "bell-ring",
-        }));
-      });
-    }
-
-    const settled = await Promise.all(tasks);
-    return context.json(
-      HubFederatedSearchResponseSchema.parse({
-        results: settled.flat(),
-        degradedSources: degraded,
-      }),
+    const payload = await handlers.search(
+      context.req.query(),
+      context.req.raw,
+      context.req.raw.signal,
     );
+    return context.json(payload);
   });
 
   app.get("/api/v1/rail-status", async (context) => {
-    const [summary, snapshot] = await Promise.all([
-      options.service.summary(),
-      options.ops.freshSnapshot(true),
-    ]);
-    const payload = HubRailStatusResponseSchema.parse({
-      generatedAt: now(),
-      consoles: deriveRailStatusFromOps(summary, snapshot),
-    });
+    const payload = await handlers.railStatus();
     context.header("Cache-Control", "private, max-age=30");
     return context.json(payload);
   });

@@ -1,15 +1,10 @@
+import { trpcErrorCode } from "@shepherdjerred/console-client";
 import type { DigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
-import {
-  DigestRunDetailSchema,
-  IncidentMailDetailSchema,
-  ReportRunDetailSchema,
-  ReportsFeedResponseSchema,
-  ReportsOverviewResponseSchema,
-  type ReportsFeedQueryInput,
-} from "#shared/reports-schema";
+import { trpcClient } from "#client/trpc.ts";
+import type { ReportsFeedQueryInput } from "#shared/reports-schema";
 
 const ApiErrorBodySchema = z.object({
   error: z.string(),
@@ -26,7 +21,10 @@ export class ReportsApiError extends Error {
 }
 
 export function isReportsNotFound(error: unknown): boolean {
-  return error instanceof ReportsApiError && error.status === 404;
+  if (error instanceof ReportsApiError && error.status === 404) {
+    return true;
+  }
+  return trpcErrorCode(error) === "NOT_FOUND";
 }
 
 export async function fetchReportsJson<T extends z.ZodType>(
@@ -99,25 +97,26 @@ export function reportsOverviewQuery() {
   return queryOptions({
     queryKey: reportsKeys.overview(),
     queryFn: ({ signal }) =>
-      fetchReportsJson(
-        "/api/v1/reports/overview",
-        ReportsOverviewResponseSchema,
-        signal,
-      ),
+      trpcClient.reports.overview.query(undefined, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }
 
 export function reportsFeedQuery(query: ReportsFeedQueryInput) {
-  const suffix = buildFeedSearchString(query);
+  const normalized = Object.fromEntries(
+    Object.entries(query).flatMap(([key, value]) => {
+      if (value === undefined) return [];
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        return trimmed.length === 0 ? [] : [[key, trimmed]];
+      }
+      return [[key, value]];
+    }),
+  );
   return queryOptions({
     queryKey: reportsKeys.feed(query),
     queryFn: ({ signal }) =>
-      fetchReportsJson(
-        `/api/v1/reports/feed${suffix}`,
-        ReportsFeedResponseSchema,
-        signal,
-      ),
+      trpcClient.reports.feed.query(normalized, { signal }),
     placeholderData: keepPreviousData,
     refetchInterval: REFRESH_MS,
   });
@@ -127,11 +126,7 @@ export function reportRunDetailQuery(id: string) {
   return queryOptions({
     queryKey: reportsKeys.run(id),
     queryFn: ({ signal }) =>
-      fetchReportsJson(
-        `/api/v1/reports/runs/${encodeURIComponent(id)}`,
-        ReportRunDetailSchema,
-        signal,
-      ),
+      trpcClient.reports.runById.query({ id }, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }
@@ -140,11 +135,7 @@ export function digestRunDetailQuery(kind: DigestKind, periodKey: string) {
   return queryOptions({
     queryKey: reportsKeys.digest(kind, periodKey),
     queryFn: ({ signal }) =>
-      fetchReportsJson(
-        `/api/v1/reports/digests/${encodeURIComponent(kind)}/${encodeURIComponent(periodKey)}`,
-        DigestRunDetailSchema,
-        signal,
-      ),
+      trpcClient.reports.digestByPeriod.query({ kind, periodKey }, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }
@@ -153,11 +144,7 @@ export function incidentMailDetailQuery(id: string) {
   return queryOptions({
     queryKey: reportsKeys.incident(id),
     queryFn: ({ signal }) =>
-      fetchReportsJson(
-        `/api/v1/reports/incidents/${encodeURIComponent(id)}`,
-        IncidentMailDetailSchema,
-        signal,
-      ),
+      trpcClient.reports.incidentById.query({ id }, { signal }),
     refetchInterval: REFRESH_MS,
   });
 }

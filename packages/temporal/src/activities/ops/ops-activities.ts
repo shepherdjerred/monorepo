@@ -321,7 +321,6 @@ async function assembleAndPublishOpsSnapshot(input: {
     ingest,
     dashboardUrl: requiredEnvironment("OPS_DASHBOARD_URL"),
     token: requiredEnvironment("OPS_INGEST_TOKEN"),
-    post: postJson,
   });
 }
 
@@ -499,7 +498,6 @@ export const opsActivities = {
       kind,
       dashboardUrl: requiredEnvironment("OPS_DASHBOARD_URL"),
       token: requiredEnvironment("OPS_INGEST_TOKEN"),
-      post: postJson,
     });
   },
 };

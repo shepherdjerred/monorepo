@@ -15,8 +15,6 @@ import type {
 } from "./platform/module.ts";
 import type { ThemePreference } from "./theme.ts";
 import { trpcClient } from "./trpc.ts";
-import { OpsFacetsResponseSchema } from "#shared/ops-schema";
-import { ReportsFeedResponseSchema } from "#shared/reports-schema";
 
 /**
  * The theme store reads `matchMedia` when it loads, so it is imported on use:
@@ -45,12 +43,8 @@ async function loadFacets(): Promise<OpsFacets | null> {
   }
   const promise = (async (): Promise<OpsFacets | null> => {
     try {
-      const response = await globalThis.fetch("/api/v1/ops/facets", {
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) return null;
-      const parsed = OpsFacetsResponseSchema.safeParse(await response.json());
-      return parsed.success ? parsed.data.facets : null;
+      const response = await trpcClient.ops.facets.query();
+      return response.facets;
     } catch {
       return null;
     }
@@ -228,21 +222,12 @@ async function searchReports(
   signal: AbortSignal,
 ): Promise<ModuleSearchResult[]> {
   try {
-    const params = new URLSearchParams({
-      q: query,
-      limit: String(REPORT_LIMIT),
-    });
-    const response = await globalThis.fetch(
-      `/api/v1/reports/feed?${params.toString()}`,
-      {
-        headers: { accept: "application/json" },
-        signal,
-      },
+    const response = await trpcClient.reports.feed.query(
+      { q: query, limit: REPORT_LIMIT },
+      { signal },
     );
-    if (!response.ok || signal.aborted) return [];
-    const parsed = ReportsFeedResponseSchema.safeParse(await response.json());
-    if (!parsed.success) return [];
-    return parsed.data.items.slice(0, REPORT_LIMIT).map((item) => ({
+    if (signal.aborted) return [];
+    return response.items.slice(0, REPORT_LIMIT).map((item) => ({
       id: `report:${item.kind}:${item.id}`,
       group: "Reports",
       label: item.subject,

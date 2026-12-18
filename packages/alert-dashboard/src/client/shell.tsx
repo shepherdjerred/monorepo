@@ -1,7 +1,4 @@
-import {
-  fetchHubRailStatus,
-  type HubRailStatusEntry,
-} from "@shepherdjerred/console-client";
+import type { HubRailStatusEntry } from "@shepherdjerred/console-client";
 import { ConsoleShell, type RailStatusMap } from "@shepherdjerred/console-ui";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +16,7 @@ import {
   SWITCHER_APPS,
 } from "./shell-nav.tsx";
 import { themeStore } from "./theme.ts";
+import { useTRPC } from "./trpc.ts";
 
 function makeShellNav(
   groups: readonly ResolvedNavGroup[],
@@ -53,19 +51,14 @@ export function Shell({
 }: {
   readonly groups: readonly ResolvedNavGroup[];
 }): React.JSX.Element {
-  const railStatus = useQuery({
-    queryKey: ["hub-rail-status"],
-    queryFn: ({ signal }) =>
-      fetchHubRailStatus({
-        ...("location" in globalThis
-          ? { hubOrigin: globalThis.location.origin }
-          : {}),
-        signal,
-      }),
-    staleTime: 30_000,
-    retry: false,
-  });
-  const mappedRailStatus = toRailStatusMap(railStatus.data);
+  const trpc = useTRPC();
+  const railStatus = useQuery(
+    trpc.search.railStatus.queryOptions(undefined, {
+      staleTime: 30_000,
+      retry: false,
+    }),
+  );
+  const mappedRailStatus = toRailStatusMap(railStatus.data?.consoles);
 
   return (
     <>

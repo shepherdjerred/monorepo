@@ -13,6 +13,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import "@shepherdjerred/console-ui/styles/index.css";
 import "#styles/globals.css";
@@ -27,124 +28,202 @@ installHubJsdomGlobals();
 
 const { mount, cleanup } = createHubMountHarness();
 
-function mockInvestigateResponse(url: string): Response | null {
-  if (url.includes("/api/v1/investigate/metrics")) {
-    return Response.json({
-      query: "sum(rate(http_requests_total[5m]))",
-      fromMs: 1_765_840_000_000,
-      toMs: 1_765_861_600_000,
-      stepSeconds: 60,
-      series: [
-        {
-          name: "scout-for-lol",
-          points: [
-            [1_765_840_000, 1.2],
-            [1_765_850_800, 2.8],
-            [1_765_861_600, 1.9],
-          ],
-        },
-      ],
-      grafanaExploreUrl:
-        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22range%22%3A%7B%22from%22%3A%221765840000000%22%2C%22to%22%3A%221765861600000%22%7D%7D%7D",
-    });
-  }
-  if (url.includes("/api/v1/investigate/logs")) {
-    return Response.json({
-      query: '{namespace="scout"}',
-      fromMs: 1_765_840_000_000,
-      toMs: 1_765_861_600_000,
-      entries: [
-        {
-          id: "log-1",
-          timestampMs: 1_765_861_500_000,
-          severity: "error",
-          service: "scout-for-lol",
-          message: "upstream timeout talking to Riot API",
-          labels: { namespace: "scout" },
-        },
-      ],
-      grafanaExploreUrl:
-        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22loki%22%7D%7D",
-    });
-  }
-  if (url.includes("/api/v1/investigate/traces")) {
-    return Response.json({
-      query: "{ }",
-      fromMs: 1_765_840_000_000,
-      toMs: 1_765_861_600_000,
-      truncated: false,
-      traces: [
-        {
-          traceId: "abc123def4560000abc123def4560000",
-          rootServiceName: "scout-for-lol",
-          rootTraceName: "GET /api/matches",
-          startedAtMs: 1_765_861_400_000,
-          durationMs: 184,
-          spanCount: 2,
-          errorCount: 0,
-        },
-      ],
-      grafanaExploreUrl:
-        "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%7D%7D",
-    });
-  }
-  return null;
-}
-
-function mockCoreHubResponse(url: string): Response | null {
-  if (url.includes("/api/v1/rail-status")) {
-    return Response.json({
-      generatedAt: "2026-12-16T06:00:00.000Z",
-      consoles: {
-        hub: { tone: "error", count: 1, label: "1 firing alert" },
-        tracker: { tone: "warning", count: 2, label: "2 triage issues" },
-        delivery: { tone: "ok", count: 0 },
+function mockHubTrpcProcedure(
+  procedure: string,
+  input: unknown,
+):
+  | { readonly ok: true; readonly data: unknown }
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code: string;
+      readonly message: string;
+    }
+  | null {
+  if (procedure === "investigate.metrics") {
+    return {
+      ok: true,
+      data: {
+        query: "sum(rate(http_requests_total[5m]))",
+        fromMs: 1_765_840_000_000,
+        toMs: 1_765_861_600_000,
+        stepSeconds: 60,
+        series: [
+          {
+            name: "scout-for-lol",
+            points: [
+              [1_765_840_000, 1.2],
+              [1_765_850_800, 2.8],
+              [1_765_861_600, 1.9],
+            ],
+          },
+        ],
+        grafanaExploreUrl:
+          "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22range%22%3A%7B%22from%22%3A%221765840000000%22%2C%22to%22%3A%221765861600000%22%7D%7D%7D",
       },
-    });
+    };
   }
-  if (url.includes("/api/v1/search")) {
-    return Response.json({
-      results: [
-        {
-          id: "tracker:AI-1698",
-          category: "Tracker",
-          label: "AI-1698 · Fix event-exporter Loki port",
-          detail: "P1 · Triage",
-          href: "https://tracker.tailnet-1a49.ts.net/issues/AI-1698",
-          icon: "list-todo",
-        },
-        {
-          id: "service:scout-for-lol",
-          category: "Services",
-          label: "Scout for LoL",
-          detail: "scout-for-lol · ok",
-          href: "https://hub.tailnet-1a49.ts.net/services/scout-for-lol",
-          icon: "house",
-        },
-      ],
-      degradedSources: [],
-    });
+  if (procedure === "investigate.logs") {
+    return {
+      ok: true,
+      data: {
+        query: '{namespace="scout"}',
+        fromMs: 1_765_840_000_000,
+        toMs: 1_765_861_600_000,
+        entries: [
+          {
+            id: "log-1",
+            timestampMs: 1_765_861_500_000,
+            severity: "error",
+            service: "scout-for-lol",
+            message: "upstream timeout talking to Riot API",
+            labels: { namespace: "scout" },
+          },
+        ],
+        grafanaExploreUrl:
+          "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22loki%22%7D%7D",
+      },
+    };
   }
-  if (url.includes("/api/v1/ops/services/delivery")) {
+  if (procedure === "investigate.traces") {
+    return {
+      ok: true,
+      data: {
+        query: "{ }",
+        fromMs: 1_765_840_000_000,
+        toMs: 1_765_861_600_000,
+        truncated: false,
+        traces: [
+          {
+            traceId: "abc123def4560000abc123def4560000",
+            rootServiceName: "scout-for-lol",
+            rootTraceName: "GET /api/matches",
+            startedAtMs: 1_765_861_400_000,
+            durationMs: 184,
+            spanCount: 2,
+            errorCount: 0,
+          },
+        ],
+        grafanaExploreUrl:
+          "https://grafana.tailnet-1a49.ts.net/explore?panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%7D%7D",
+      },
+    };
+  }
+  if (procedure === "search.railStatus") {
+    return {
+      ok: true,
+      data: {
+        generatedAt: "2026-12-16T06:00:00.000Z",
+        consoles: {
+          hub: { tone: "error", count: 1, label: "1 firing alert" },
+          tracker: { tone: "warning", count: 2, label: "2 triage issues" },
+          delivery: { tone: "ok", count: 0 },
+        },
+      },
+    };
+  }
+  if (procedure === "search.query") {
+    return {
+      ok: true,
+      data: {
+        results: [
+          {
+            id: "tracker:AI-1698",
+            category: "Tracker",
+            label: "AI-1698 · Fix event-exporter Loki port",
+            detail: "P1 · Triage",
+            href: "https://tracker.tailnet-1a49.ts.net/issues/AI-1698",
+            icon: "list-todo",
+          },
+          {
+            id: "service:scout-for-lol",
+            category: "Services",
+            label: "Scout for LoL",
+            detail: "scout-for-lol · ok",
+            href: "https://hub.tailnet-1a49.ts.net/services/scout-for-lol",
+            icon: "house",
+          },
+        ],
+        degradedSources: [],
+      },
+    };
+  }
+  if (
+    procedure === "ops.serviceDetail" &&
+    typeof input === "object" &&
+    input !== null &&
+    "id" in input &&
+    input.id === "delivery"
+  ) {
     const delivery = new ServiceIndex().byId("delivery");
     if (delivery === undefined) {
       throw new Error("Expected delivery in ServiceIndex");
     }
-    return Response.json({
-      service: delivery,
-      snapshotGeneratedAt: "2026-12-16T06:00:00.000Z",
-      signals: [],
-      changes: [],
-      links: [],
-    });
+    return {
+      ok: true,
+      data: {
+        service: delivery,
+        snapshotGeneratedAt: "2026-12-16T06:00:00.000Z",
+        signals: [],
+        changes: [],
+        links: [],
+      },
+    };
   }
-  if (url.includes("/api/v1/ops/facets/")) {
-    return Response.json(
-      { code: "facet_unavailable", error: "Unavailable in test" },
-      { status: 404 },
-    );
+  if (procedure === "ops.facet") {
+    return {
+      ok: false,
+      status: 404,
+      code: "NOT_FOUND",
+      message: "Unavailable in test",
+    };
+  }
+  if (procedure === "ops.facets") {
+    return {
+      ok: true,
+      data: { generatedAt: null, receivedAt: null, stale: false, facets: {} },
+    };
+  }
+  if (procedure === "alerts.list") {
+    return { ok: true, data: { items: [], nextCursor: null } };
+  }
+  if (procedure === "reports.feed") {
+    return { ok: true, data: { items: [] } };
   }
   return null;
+}
+
+function mockHubTrpcRequest(rawUrl: string): Response | null {
+  const parsed = new URL(rawUrl, "http://localhost");
+  if (!parsed.pathname.startsWith("/trpc/")) return null;
+  const procedures = parsed.pathname.slice("/trpc/".length).split(",");
+  const isBatch = parsed.searchParams.get("batch") === "1";
+  const rawInput = parsed.searchParams.get("input");
+  const parsedInput: unknown =
+    rawInput === null ? undefined : JSON.parse(rawInput);
+  const batchInputs = isBatch
+    ? z.record(z.string(), z.unknown()).safeParse(parsedInput).data
+    : undefined;
+
+  const results = procedures.map((proc, index) => {
+    const procInput =
+      batchInputs === undefined ? parsedInput : batchInputs[String(index)];
+    return mockHubTrpcProcedure(proc, procInput);
+  });
+  if (results.some((entry) => entry === null)) return null;
+
+  const entries = results.map((entry) => {
+    if (entry === null) throw new Error("unreachable");
+    if (entry.ok) return { result: { data: entry.data } };
+    return {
+      error: {
+        message: entry.message,
+        code: -32_004,
+        data: { code: entry.code, httpStatus: entry.status },
+      },
+    };
+  });
+  return Response.json(isBatch ? entries : entries[0]);
 }
 
 function installMockHubApi(): ReturnType<typeof vi.spyOn> {
@@ -156,7 +235,7 @@ function installMockHubApi(): ReturnType<typeof vi.spyOn> {
         : input instanceof URL
           ? input.toString()
           : input.url;
-    const mocked = mockCoreHubResponse(url) ?? mockInvestigateResponse(url);
+    const mocked = mockHubTrpcRequest(url);
     if (mocked !== null) return Promise.resolve(mocked);
     return realFetch(input, init);
   });
