@@ -1,5 +1,6 @@
 import type { Chart } from "cdk8s";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { COLLECTOR_PIP_PACKAGES } from "./collector-packages.ts";
 import { createHostTextfileCollector } from "./textfile-collector.ts";
 
 export async function createZfsSnapshotsMonitoring(chart: Chart) {
@@ -29,7 +30,7 @@ export async function createZfsSnapshotsMonitoring(chart: Chart) {
     shellScript: `
       # Install dependencies - exit on failure to trigger pod restart
       apk add --no-cache zfs || exit 1
-      pip install prometheus_client || exit 1
+      pip install ${COLLECTOR_PIP_PACKAGES.prometheusClient} || exit 1
 
       # Create textfile collector directory
       mkdir -p /host/var/lib/node_exporter/textfile_collector
