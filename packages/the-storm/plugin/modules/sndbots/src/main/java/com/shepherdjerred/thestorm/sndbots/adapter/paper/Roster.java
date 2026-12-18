@@ -193,11 +193,19 @@ public final class Roster implements BotBodies {
   }
 
   /**
+   * The kit ids the match offers now, by rwf's rules: the ones anyone here may pick. A pick of any
+   * other kit is refused as locked.
+   */
+  public Set<String> kitsOnOffer() {
+    return parts.view().kitsOnOffer();
+  }
+
+  /**
    * The configured kits the match offers now: bots only play the kits the players here can, the
    * full list once it is on for anyone.
    */
   private Set<Kit> offered(Set<Kit> configured) {
-    var onOffer = parts.view().kitsOnOffer();
+    var onOffer = kitsOnOffer();
     var kits = EnumSet.noneOf(Kit.class);
     for (var kit : configured) {
       if (onOffer.contains(kit.name().toLowerCase(Locale.ROOT))) {

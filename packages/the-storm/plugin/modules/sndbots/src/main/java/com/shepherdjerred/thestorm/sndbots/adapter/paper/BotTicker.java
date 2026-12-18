@@ -40,6 +40,7 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -382,7 +383,9 @@ public final class BotTicker {
   /**
    * Reports a bot standing frozen while its decision sends it somewhere ({@link FrozenWatch}) and
    * has the think loop drop the plan it froze on, so the bot rethinks or recovers instead of
-   * standing there for the rest of its plan's life.
+   * standing there for the rest of its plan's life. Frozen still at the next report, the body is
+   * moved onto the nearest walkable node ({@link FrozenWatch#rescue}): a body that cannot take a
+   * step re-plans the same way out.
    */
   private void watchFrozen(
       BotBody bot, BotProfile profile, ReflexInput input, List<BodyCommand> commands) {
@@ -414,6 +417,42 @@ public final class BotTicker {
         bot.lastMovementProblem().orElse("none"),
         bot.lastStuck().orElse("none"));
     loop.abandonPlan(profile.id());
+    // A harness-controlled match measures the bots as they are.
+    roster
+        .session()
+        .filter(match -> !roster.harness().controlled(match.matchId()))
+        .flatMap(match ->
+            FrozenWatch.rescue(step.frozen().orElseThrow(), self.pos(), match.nav().graph()))
+        .ifPresent(feet -> rescue(bot, profile, self.pos(), feet));
+  }
+
+  /**
+   * Moves a body that stayed frozen after its plan was dropped onto the walkable node at {@code
+   * to}.
+   */
+  private void rescue(BotBody bot, BotProfile profile, Vec3 from, Vec3 to) {
+    roster
+        .bodies()
+        .entity(bot.uuid())
+        .ifPresent(player -> {
+          var at = Places.at(player);
+          var _ =
+              roster
+                  .bodies()
+                  .move(
+                      bot.uuid(),
+                      new Location(
+                          player.getWorld(), to.x(), to.y(), to.z(), at.getYaw(), at.getPitch()));
+          stillness.remove(bot.uuid());
+          logger.warn(
+              "sndbots: {} (bot {}) still frozen after its plan was dropped; moved it {} blocks"
+                  + " from {} onto the walkable node at {}",
+              profile.personalityId(),
+              profile.id().value(),
+              Math.round(from.distance(to) * 100) / 100.0,
+              from,
+              to);
+        });
   }
 
   /** What a body breaking contact weighs before pulling a door shut behind itself. */

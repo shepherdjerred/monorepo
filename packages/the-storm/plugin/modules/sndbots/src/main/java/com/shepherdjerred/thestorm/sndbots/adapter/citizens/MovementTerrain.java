@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -42,22 +43,126 @@ final class MovementTerrain implements MovementSafety.Terrain {
   private final World world;
   private final Optional<GridBounds> bounds;
   private final Predicate<BoundingBox> collisions;
-  private final boolean standing;
+  private final Body mover;
+  // The blocks the body already overlaps where it stands, read on the first collision.
+  private Optional<Lodging> lodging = Optional.empty();
 
+  /**
+   * The body moving.
+   *
+   * @param standing whether it stands on the ground now
+   * @param at where it stands now, for a live body: blocks it already overlaps there do not stop it
+   *     moving out of them
+   */
+  record Body(boolean standing, Optional<Vec3> at) {}
+
+  /**
+   * Blocks a body overlaps where it stands, and by how much.
+   *
+   * @param cells the blocks whose collision boxes the body overlaps
+   * @param overlap the volume of the body inside them
+   */
+  private record Lodging(Set<BlockPos> cells, double overlap) {}
+
+  /**
+   * The terrain one body moves through.
+   *
+   * @param world the body's world
+   * @param bounds the map's bounds, when it has a nav grid
+   * @param collisions whether a box collides, judged for this body
+   * @param body the body moving
+   */
   MovementTerrain(
-      World world,
-      Optional<GridBounds> bounds,
-      Predicate<BoundingBox> collisions,
-      boolean standing) {
+      World world, Optional<GridBounds> bounds, Predicate<BoundingBox> collisions, Body body) {
     this.world = world;
     this.bounds = bounds;
     this.collisions = collisions;
-    this.standing = standing;
+    this.mover = body;
   }
 
+  /**
+   * Whether a body at {@code feet} collides with nothing, as vanilla moves it: a block it already
+   * overlaps where it stands (a kit teleport or a push left it inside a lamp post or under a slab)
+   * does not stop it, so long as it goes no deeper into such blocks and meets no new one. Without
+   * that, the body's own spot read as a wall and every step out of it was refused (perfect-balance:
+   * bots stood inside lamp posts for up to 32 seconds).
+   */
   @Override
   public boolean clear(Vec3 feet) {
-    return inside(feet) && !collisions.test(box(feet));
+    if (!inside(feet)) return false;
+    var body = box(feet);
+    if (!collisions.test(body)) return true;
+    var lodged = lodging();
+    return !lodged.cells().isEmpty() && withinLodging(body, lodged);
+  }
+
+  private Lodging lodging() {
+    if (lodging.isEmpty()) {
+      var cells = new HashSet<BlockPos>();
+      var overlap = 0.0;
+      var occupied = mover.at();
+      if (occupied.isPresent() && collisions.test(box(occupied.orElseThrow()))) {
+        var here = box(occupied.orElseThrow());
+        for (var cell : cells(here)) {
+          var inside = overlap(block(cell), here);
+          if (inside > 0) {
+            cells.add(cell);
+            overlap += inside;
+          }
+        }
+      }
+      lodging = Optional.of(new Lodging(Set.copyOf(cells), overlap));
+    }
+    return lodging.orElseThrow();
+  }
+
+  /**
+   * Whether {@code body} overlaps no block but those the body is lodged in, and those no more than
+   * where it stands.
+   */
+  private boolean withinLodging(BoundingBox body, Lodging lodged) {
+    var overlap = 0.0;
+    for (var cell : cells(body)) {
+      var inside = overlap(block(cell), body);
+      if (inside <= 0) continue;
+      if (!lodged.cells().contains(cell)) return false;
+      overlap += inside;
+    }
+    return overlap <= lodged.overlap() + EPSILON * EPSILON;
+  }
+
+  /**
+   * The cells whose blocks may reach into {@code body}, from the cell under it (a fence or wall
+   * stands a block and a half tall).
+   */
+  private static List<BlockPos> cells(BoundingBox body) {
+    var cells = new ArrayList<BlockPos>();
+    for (var x = (int) Math.floor(body.getMinX()); x < Math.ceil(body.getMaxX()); x++) {
+      for (var y = (int) Math.floor(body.getMinY()) - 1; y < Math.ceil(body.getMaxY()); y++) {
+        for (var z = (int) Math.floor(body.getMinZ()); z < Math.ceil(body.getMaxZ()); z++) {
+          cells.add(new BlockPos(x, y, z));
+        }
+      }
+    }
+    return cells;
+  }
+
+  /** The volume of {@code body} inside {@code block}'s collision boxes. */
+  private static double overlap(Block block, BoundingBox body) {
+    var volume = 0.0;
+    for (var box : block.getCollisionShape().getBoundingBoxes()) {
+      var x =
+          Math.min(body.getMaxX(), block.getX() + box.getMaxX())
+              - Math.max(body.getMinX(), block.getX() + box.getMinX());
+      var y =
+          Math.min(body.getMaxY(), block.getY() + box.getMaxY())
+              - Math.max(body.getMinY(), block.getY() + box.getMinY());
+      var z =
+          Math.min(body.getMaxZ(), block.getZ() + box.getMaxZ())
+              - Math.max(body.getMinZ(), block.getZ() + box.getMinZ());
+      if (x > 0 && y > 0 && z > 0) volume += x * y * z;
+    }
+    return volume;
   }
 
   @Override
@@ -107,7 +212,7 @@ final class MovementTerrain implements MovementSafety.Terrain {
 
   @Override
   public boolean grounded(Vec3 feet) {
-    if (standing && supportAt(feet, EPSILON, false)) return true;
+    if (mover.standing() && supportAt(feet, EPSILON, false)) return true;
     // A body whose footprint rests on a block edge is standing, though nothing is under its
     // centre: vanilla holds it up, and treating the spot as floorless refused every way off it.
     for (var dx : new double[] {-FOOTPRINT, FOOTPRINT}) {

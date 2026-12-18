@@ -175,8 +175,8 @@ final class ObjectivePolicyTest {
         .contains(nuke);
     assertThat(nuke.threatens(BLUE)).isFalse();
     var memory = TacticalMemory.EMPTY.blocked(nuke.pos(), 100);
-    assertThat(memory.excludes(nuke.pos(), 199)).isTrue();
-    assertThat(memory.excludes(nuke.pos(), 200)).isFalse();
+    assertThat(memory.excludes(nuke.pos(), 100 + TacticalMemory.BLOCK_TICKS - 1)).isTrue();
+    assertThat(memory.excludes(nuke.pos(), 100 + TacticalMemory.BLOCK_TICKS)).isFalse();
   }
 
   @Test

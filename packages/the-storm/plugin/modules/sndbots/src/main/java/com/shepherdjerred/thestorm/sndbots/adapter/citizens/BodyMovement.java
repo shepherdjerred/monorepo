@@ -207,7 +207,7 @@ final class BodyMovement {
         player.getWorld(),
         bounds,
         body -> collisions.test(player, body),
-        SnapshotCapture.onGround(player));
+        new MovementTerrain.Body(SnapshotCapture.onGround(player), Optional.of(feet(player))));
   }
 
   private static Optional<Vec3> bankExit(

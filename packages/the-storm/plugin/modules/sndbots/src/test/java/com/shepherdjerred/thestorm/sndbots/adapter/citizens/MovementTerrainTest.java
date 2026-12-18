@@ -31,7 +31,7 @@ final class MovementTerrainTest {
             world,
             Optional.of(new GridBounds(new BlockPos(0, 0, 0), 5, 8, 5)),
             world::collides,
-            false);
+            new MovementTerrain.Body(false, Optional.empty()));
   }
 
   @AfterEach
@@ -139,7 +139,7 @@ final class MovementTerrainTest {
             world,
             Optional.of(new GridBounds(new BlockPos(0, 0, 0), 5, 8, 5)),
             world::collides,
-            false);
+            new MovementTerrain.Body(false, Optional.empty()));
     assertThat(edge.grounded(perched)).isTrue();
     assertThat(
             com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.choose(
@@ -459,6 +459,142 @@ final class MovementTerrainTest {
                     terrain, request)
                 .destination())
         .isNotEqualTo(Optional.of(new Vec3(1.5, 2, 2.5)));
+  }
+
+  /**
+   * perfect-balance's lava-channel railing, running north to south at {@code x}: iron bars under
+   * bottom slabs, and a lamp post at {@code lampZ} (a block under the lamp, a slab on top). Stairs
+   * rising east line the channel side at {@code x + 1} when {@code stairs}, and lava runs beyond
+   * them. Floor everywhere a block down.
+   */
+  private void railing(int x, int lampZ, boolean stairs) {
+    for (var cx = 0; cx < 8; cx++) {
+      for (var z = 0; z < 8; z++) world.getBlockAt(cx, 0, z).setType(Material.STONE);
+    }
+    for (var z = 0; z < 8; z++) {
+      if (z == lampZ) {
+        world.getBlockAt(x, 1, z).setType(Material.STONE);
+        world.getBlockAt(x, 2, z).setType(Material.REDSTONE_LAMP);
+        world.getBlockAt(x, 3, z).setType(Material.STONE_SLAB);
+      } else {
+        world.getBlockAt(x, 1, z).setType(Material.IRON_BARS);
+        world.getBlockAt(x, 2, z).setType(Material.STONE_SLAB);
+      }
+      if (stairs) {
+        world.getBlockAt(x + 1, 1, z).setType(Material.SANDSTONE_STAIRS);
+        world.getBlockAt(x + 2, 1, z).setType(Material.LAVA);
+      }
+    }
+  }
+
+  private MovementTerrain lodged(Optional<Vec3> body) {
+    return new MovementTerrain(
+        world,
+        Optional.of(new GridBounds(new BlockPos(0, 0, 0), 8, 8, 8)),
+        world::collides,
+        new MovementTerrain.Body(true, body));
+  }
+
+  /**
+   * The live reports: a walk from where the body stands is refused at its first sample, the body
+   * itself, as the gate judged it before it knew where the body was; knowing that, the body walks
+   * out.
+   */
+  private void walksOut(Vec3 body, Vec3 target) {
+    var request =
+        new com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Request(
+            body, target, Hop.WALK);
+    var unaware = lodged(Optional.empty());
+    assertThat(
+            com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.choose(
+                    unaware, request)
+                .reason())
+        .isEqualTo(com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Reason.BLOCKED);
+    assertThat(
+            com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.explain(
+                unaware, request))
+        .startsWith("walk sample 0/5")
+        .endsWith("collides");
+    var terrain = lodged(Optional.of(body));
+    var walk =
+        com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.choose(terrain, request);
+    assertThat(walk.reason().refused())
+        .as(
+            com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.explain(
+                terrain, request))
+        .isFalse();
+    assertThat(walk.destination())
+        .hasValueSatisfying(to -> assertThat(to.x()).isGreaterThan(body.x()));
+  }
+
+  @Test
+  void aBodyInsideALampPostWalksOutOfIt() {
+    // perfect-balance, 2026-12-16: a body stood inside a railing's lamp post (feet in the lamp,
+    // head in the slab on top) for 16 s; every walk sample 0/5 collided, at the body's own spot.
+    railing(2, 2, true);
+    walksOut(new Vec3(2.6126423020987, 2.0, 2.649258882646), new Vec3(3.5, 2.0, 3.5));
+  }
+
+  @Test
+  void aBodyOnAStairBesideALampPostWalksOutOfIt() {
+    // perfect-balance: a body on a channel stair's low half, its west side 0.15 into a lamp post,
+    // stood 640 ticks (32 s) with every walk refused at its own spot.
+    railing(2, 2, true);
+    walksOut(new Vec3(3.1461287627326, 1.5, 2.415084299015), new Vec3(3.5, 2.0, 1.5));
+  }
+
+  @Test
+  void aBodyUnderARailingsSlabWalksOutFromUnderIt() {
+    // perfect-balance: a body flush against a railing's bars, its head inside the slab capping
+    // them, beside the lamp post.
+    railing(2, 2, false);
+    walksOut(new Vec3(2.8625000119, 1.0, 3.3000000119), new Vec3(3.5, 1.0, 2.5));
+  }
+
+  @Test
+  void aLodgedBodyStillMayNotWalkIntoANewBlockOrDeeperIntoItsOwn() {
+    railing(2, 2, false);
+    var body = new Vec3(2.8625000119, 1.0, 3.3000000119);
+    var terrain = lodged(Optional.of(body));
+    assertThat(terrain.clear(body)).as("its own spot").isTrue();
+    assertThat(terrain.clear(body.plus(0.3, 0, 0))).as("out from under the slab").isTrue();
+    assertThat(terrain.clear(body.plus(-0.1, 0, 0))).as("into the bars").isFalse();
+    assertThat(terrain.clear(body.plus(0, 0, -0.1))).as("into the lamp post").isFalse();
+    assertThat(
+            com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.choose(
+                    terrain,
+                    new com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Request(
+                        body, new Vec3(0.5, 1, 3.5), Hop.WALK))
+                .reason())
+        .as("through the railing")
+        .isEqualTo(com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Reason.BLOCKED);
+  }
+
+  @Test
+  void aLodgedBodyMayNotWalkDeeperIntoTheBlockItIsIn() {
+    railing(2, 2, true);
+    var body = new Vec3(3.1461287627326, 1.5, 2.415084299015);
+    var terrain = lodged(Optional.of(body));
+    // Short of the stair's tall half, which it walks up rather than into.
+    assertThat(terrain.clear(body.plus(0.05, 0, 0))).as("out of the lamp post").isTrue();
+    assertThat(terrain.clear(body.plus(-0.1, 0, 0))).as("deeper into the lamp post").isFalse();
+    assertThat(
+            com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.choose(
+                    terrain,
+                    new com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Request(
+                        body, new Vec3(0.5, 1, 2.5), Hop.WALK))
+                .reason())
+        .as("through the lamp post")
+        .isEqualTo(com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety.Reason.BLOCKED);
+  }
+
+  @Test
+  void aBodyClearOfTheRailingStillCannotWalkUnderItsSlab() {
+    railing(2, 2, false);
+    var body = new Vec3(3.5, 1, 3.5);
+    var terrain = lodged(Optional.of(body));
+    assertThat(terrain.clear(body)).isTrue();
+    assertThat(terrain.clear(new Vec3(2.9, 1, 3.5))).as("the head in the slab").isFalse();
   }
 
   @Test

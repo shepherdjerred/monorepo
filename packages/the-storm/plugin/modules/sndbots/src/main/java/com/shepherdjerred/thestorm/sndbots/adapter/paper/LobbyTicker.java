@@ -121,7 +121,8 @@ public final class LobbyTicker {
             ThinkLoop.seed(MatchSession.seedOf(state.matchId()), bot.uuid().hashCode(), 0));
     var plan =
         KitPlan.plan(
-            new KitPlan.Choice(drafted, parts.config().draft().kits()),
+            KitPlan.Choice.offered(
+                drafted, parts.config().draft().kits(), parts.roster().kitsOnOffer()),
             temperament,
             window,
             random);

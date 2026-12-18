@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
@@ -76,6 +78,47 @@ final class KitPlanTest {
     }
 
     assertThat(troll).isGreaterThan(rusher);
+  }
+
+  @Test
+  void aBotOnlyTriesTheKitsTheMatchOffers() {
+    // tsmc: bots planned lobby picks from all 51 configured kits while the match offered 24, and
+    // rwf refused 246 picks in one session as KIT_LOCKED.
+    var configured =
+        List.of("trooper", "longbow", "shortbow", "rewind", "scavenger", "ravager", "maceguard");
+    var pool = Set.of("trooper", "longbow", "shortbow", "rewind");
+    var tried = new HashSet<String>();
+    for (var archetype : Archetype.values()) {
+      var temperament = LobbyTemperamentTest.of(archetype);
+      for (var seed = 0; seed < 200; seed++) {
+        var drafted = KITS.get(seed % KITS.size());
+        var plan =
+            KitPlan.plan(
+                KitPlan.Choice.offered(drafted, configured, pool),
+                temperament,
+                Duration.ofSeconds(60),
+                new SplittableRandom(seed));
+
+        assertThat(plan.first()).as("seed %d", seed).isIn(pool);
+        assertThat(plan.switches())
+            .as("seed %d", seed)
+            .allSatisfy(change -> assertThat(change.kit()).isIn(pool));
+        assertThat(plan.last()).isEqualTo(drafted);
+        tried.add(plan.first());
+        plan.switches().forEach(change -> tried.add(change.kit()));
+      }
+    }
+
+    assertThat(tried).as("still tries the whole pool").isEqualTo(pool);
+  }
+
+  @Test
+  void theDraftedKitStaysAChoiceThoughTheOfferNarrowedSinceTheDraft() {
+    var choice =
+        KitPlan.Choice.offered(
+            "rewind", List.of("trooper", "rewind", "ravager"), Set.of("trooper"));
+
+    assertThat(choice.kits()).containsExactly("trooper", "rewind");
   }
 
   @Test
