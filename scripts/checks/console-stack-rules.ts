@@ -350,8 +350,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@prisma/adapter-pg"],
     "Prisma on SQLite until Hub's PostgreSQL move",
   ),
-  // Mail: raw SQLite.
-  ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.
   ...entries("flags", "missing", PRISMA, DATABASE),
   // Feeds: a hand-rolled router and REST; it is on Prisma.

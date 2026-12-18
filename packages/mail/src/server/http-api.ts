@@ -140,7 +140,7 @@ function registerSubmissionRestRoutes(
     return c.json(outcome.response, outcome.response.deduplicated ? 200 : 202);
   });
 
-  app.get("/v1/messages/:id", (c) => {
+  app.get("/v1/messages/:id", async (c) => {
     const authenticated = authenticateBearerClient(
       c.req.header("authorization"),
       deps.clients,
@@ -154,7 +154,7 @@ function registerSubmissionRestRoutes(
       client_id: authenticated.clientId,
     });
 
-    const receipt = deps.store.getReceipt(
+    const receipt = await deps.store.getReceipt(
       authenticated.clientId,
       c.req.param("id"),
     );

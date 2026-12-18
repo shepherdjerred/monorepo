@@ -19,14 +19,14 @@ import {
   type SmtpServerContext,
   type SmtpSession,
 } from "./smtp-session-state.ts";
-import type { MailStore } from "./store.ts";
+import type { MailRepository } from "./store-types.ts";
 import type { TlsCertificateLoader } from "./tls-loader.ts";
 
 export type StartSmtpServerOptions = {
   readonly hostname: string;
   readonly port: number;
   readonly smtpHostname: string;
-  readonly store: MailStore;
+  readonly store: MailRepository;
   readonly clients: MailClientsMap;
   readonly tlsLoader?: TlsCertificateLoader;
   readonly getSettings: () => Promise<MailSettings>;

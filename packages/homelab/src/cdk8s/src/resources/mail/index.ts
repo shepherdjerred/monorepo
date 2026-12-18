@@ -1,6 +1,12 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  Secret,
+  Volume,
+} from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
@@ -9,8 +15,16 @@ import {
   MAIL_SMTP_ENDPOINT,
   MAIL_UI_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import {
+  FirstPartyWebService,
+  type FirstPartyInitContainer,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import {
   alertmanagerPeer,
   blackboxProbeIngressRule,
@@ -31,8 +45,53 @@ import {
 
 export const MAIL_ACTIVE = true;
 
-export function createMailDeployment(chart: Chart) {
+const MAIL_DATA_PATH = "/var/lib/mail";
+const MAIL_SQLITE_PATH = `${MAIL_DATA_PATH}/mail.sqlite`;
+
+/**
+ * Copies Mail's SQLite outbox and raw MIME payloads into PostgreSQL and
+ * verifies row-count, SHA-256 raw-byte, and read-path parity before the server
+ * starts. The Recreate strategy stops the previous pod first so the SQLite PVC
+ * is quiescent, and the volume is mounted read-only. Once PostgreSQL holds the
+ * cutover marker, this container exits 0 without touching SQLite.
+ */
+function buildMailSqliteImportContainer(
+  dbEnv: Record<string, EnvValue>,
+): FirstPartyInitContainer {
+  return {
+    name: "sqlite-import",
+    image: firstPartyImageRecipe("mail"),
+    command: [
+      "bun",
+      "src/migration/import-sqlite.ts",
+      "--from",
+      MAIL_SQLITE_PATH,
+      "--cutover",
+    ],
+    securityContext: restrictedContainer(1000),
+    resources: {
+      cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
+      memory: { request: Size.mebibytes(256), limit: Size.mebibytes(1024) },
+    },
+    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
+  };
+}
+
+export function createMailDeployment(
+  chart: Chart,
+  database: SingleAppDatabase,
+) {
   const smtpTlsVolume = createMailSmtpTlsVolume(chart);
+  // Preserved read-only for the one-shot SQLite -> PostgreSQL cutover import;
+  // removed in step 2 once live cutover parity and a Velero backup succeed.
+  const mailDataVolume = new ZfsNvmeVolume(chart, "mail-data", {
+    storage: Size.gibibytes(2),
+  });
+  const sqliteSourceVolume = Volume.fromPersistentVolumeClaim(
+    chart,
+    "mail-data-volume",
+    mailDataVolume.claim,
+  );
 
   const webService = new FirstPartyWebService(chart, "mail-web-service", {
     name: "mail",
@@ -42,11 +101,6 @@ export function createMailDeployment(chart: Chart) {
       strategy: DeploymentStrategy.recreate(),
       automountServiceAccountToken: false,
       securityContext: { fsGroup: 1000 },
-    },
-    data: {
-      id: "mail-data",
-      storage: Size.gibibytes(2),
-      path: "/var/lib/mail",
     },
     containers: () => {
       const secretsItem = onePasswordSecret(
@@ -61,6 +115,14 @@ export function createMailDeployment(chart: Chart) {
         secretsItem.name,
       );
       return {
+        init: [
+          prismaMigrateInitContainer({
+            image: firstPartyImageRecipe("mail"),
+            securityContext: restrictedContainer(1000),
+            dbEnv: database.env,
+          }),
+          buildMailSqliteImportContainer(database.env),
+        ],
         server: {
           image: firstPartyImageRecipe("mail"),
           securityContext: restrictedContainer(1000),
@@ -72,6 +134,7 @@ export function createMailDeployment(chart: Chart) {
             },
           },
           envVariables: {
+            ...database.env,
             ...MAIL_SMTP_TLS_ENV,
             ...flagsEnv({ deployment: "mail/prod" }),
             ENVIRONMENT: EnvValue.fromValue("production"),
@@ -83,7 +146,6 @@ export function createMailDeployment(chart: Chart) {
             PORT: EnvValue.fromValue(String(MAIL_UI_ENDPOINT.port)),
             MAIL_API_PORT: EnvValue.fromValue(String(MAIL_API_ENDPOINT.port)),
             MAIL_SMTP_PORT: EnvValue.fromValue(String(MAIL_SMTP_ENDPOINT.port)),
-            MAIL_DATABASE_PATH: EnvValue.fromValue("/var/lib/mail/mail.sqlite"),
             FASTMAIL_SMTP_HOST: EnvValue.fromValue("smtp.fastmail.com"),
             FASTMAIL_SMTP_PORT: EnvValue.fromValue("587"),
             FASTMAIL_SMTP_REQUIRE_TLS: EnvValue.fromValue("true"),
@@ -161,6 +223,7 @@ export function createMailDeployment(chart: Chart) {
         egress: [
           dnsEgressRule(),
           flagsEgress(),
+          database.egress,
           {
             to: [ERRORS_INGEST_ENDPOINT.peer()],
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],
@@ -173,6 +236,16 @@ export function createMailDeployment(chart: Chart) {
         ],
       },
     ],
+  });
+
+  const sqliteImportContainer = webService.deployment.initContainers.find(
+    (container) => container.name === "sqlite-import",
+  );
+  if (sqliteImportContainer === undefined) {
+    throw new Error("Expected sqlite-import init container on mail Deployment");
+  }
+  sqliteImportContainer.mount(MAIL_DATA_PATH, sqliteSourceVolume, {
+    readOnly: true,
   });
 
   const serverContainer = webService.deployment.containers[0];

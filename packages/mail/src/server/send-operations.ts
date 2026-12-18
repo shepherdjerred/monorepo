@@ -12,13 +12,13 @@ import type { MailSettings } from "./config.ts";
 import type { MailMetrics } from "./metrics.ts";
 import { synthesizeMimeMessage } from "./mime.ts";
 import { MAX_SMTP_MESSAGE_BYTES } from "./smtp-protocol.ts";
-import type { MailStore } from "./store.ts";
+import type { MailRepository } from "./store-types.ts";
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 /** What the REST send route and the `messages.send` procedure both need. */
 export type SendDependencies = {
-  readonly store: MailStore;
+  readonly store: MailRepository;
   readonly clients: MailClientsMap;
   readonly getSettings: () => Promise<MailSettings>;
   readonly onMessageQueued: () => void;
@@ -98,7 +98,7 @@ export async function submitMessage(
   }
 
   if (data.idempotencyKey !== undefined) {
-    const existing = deps.store.findByIdempotencyKey(
+    const existing = await deps.store.findByIdempotencyKey(
       client.clientId,
       data.idempotencyKey,
     );
@@ -120,7 +120,7 @@ export async function submitMessage(
   const now = (deps.now ?? (() => new Date()))();
   const sinceIso = new Date(now.getTime() - TEN_MINUTES_MS).toISOString();
   if (
-    deps.store.countClientMessagesSince(client.clientId, sinceIso) >=
+    (await deps.store.countClientMessagesSince(client.clientId, sinceIso)) >=
     settings.maxPerClientPerTenMinutes
   ) {
     return refuse(429, "Rate limit exceeded");
@@ -139,7 +139,7 @@ export async function submitMessage(
     return refuse(400, "Synthesized MIME exceeds 25 MiB maximum size");
   }
 
-  const enqueued = deps.store.enqueueMessage({
+  const enqueued = await deps.store.enqueueMessage({
     clientId: client.clientId,
     protocol: "http",
     idempotencyKey: data.idempotencyKey ?? null,

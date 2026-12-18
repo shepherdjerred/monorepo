@@ -262,14 +262,14 @@ export async function finalizeSmtpDataMessage(
   const now = ctx.now();
   const sinceIso = new Date(now.getTime() - TEN_MINUTES_MS).toISOString();
   if (
-    ctx.store.countClientMessagesSince(authClient.clientId, sinceIso) >=
+    (await ctx.store.countClientMessagesSince(authClient.clientId, sinceIso)) >=
     settings.maxPerClientPerTenMinutes
   ) {
     sendSmtpReply(socket, session, "451 4.7.1 Rate limit exceeded\r\n");
     return;
   }
 
-  const enqueued = ctx.store.enqueueMessage({
+  const enqueued = await ctx.store.enqueueMessage({
     clientId: authClient.clientId,
     protocol: "smtp",
     idempotencyKey: null,
