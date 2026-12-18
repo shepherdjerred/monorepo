@@ -68,6 +68,7 @@ final class SndCommands {
   private final Stats stats;
   private final Spectating spectating;
   private final TeamChat teamChat;
+  private final MatchRestarts restarts;
   private final ExperienceCommands experience;
 
   /**
@@ -84,6 +85,8 @@ final class SndCommands {
    * @param stats statistics and match history
    * @param spectating the dead's and watchers' tools
    * @param teamChat the auto team chat toggle
+   * @param quarantines the maps taken out of the rotation
+   * @param restarts starting a new match once no human is left fighting
    */
   record Parts(
       PaperContext context,
@@ -97,7 +100,8 @@ final class SndCommands {
       Stats stats,
       Spectating spectating,
       TeamChat teamChat,
-      com.shepherdjerred.thestorm.snd.app.store.QuarantineStore quarantines) {}
+      com.shepherdjerred.thestorm.snd.app.store.QuarantineStore quarantines,
+      MatchRestarts restarts) {}
 
   SndCommands(Parts parts) {
     this.context = parts.context();
@@ -112,6 +116,7 @@ final class SndCommands {
     this.stats = parts.stats();
     this.spectating = parts.spectating();
     this.teamChat = parts.teamChat();
+    this.restarts = parts.restarts();
     this.experience = new ExperienceCommands(runner, kits);
   }
 
@@ -191,6 +196,10 @@ final class SndCommands {
               .requires(permission(SndPermissions.PLAY).or(permission(SndPermissions.SPECTATE)))
               .executes(ctx -> asPlayer(ctx, this::leave)));
     }
+    root.then(
+        Commands.literal("restart")
+            .requires(permission(SndPermissions.PLAY).or(permission(SndPermissions.SPECTATE)))
+            .executes(ctx -> asPlayer(ctx, restarts::request)));
     for (var alias : List.of("spectate", "spec", "s")) {
       root.then(spectate(alias));
     }
@@ -605,8 +614,9 @@ final class SndCommands {
   private static int usage(CommandSender sender) {
     Texts.info(
         sender,
-        "/snd join, /snd leave, /snd kit <kit>, /snd kits, /snd buy <kit>, /snd rotation, /snd"
-            + " credits, /snd maps, /snd visit <map>, /snd return, /snd vote <map>, /snd time,"
+        "/snd join, /snd leave, /snd restart, /snd kit <kit>, /snd kits, /snd buy <kit>, /snd"
+            + " rotation, /snd credits, /snd maps, /snd visit <map>, /snd return, /snd vote <map>,"
+            + " /snd time,"
             + " /snd who, /snd size, /snd teamchat, /snd stats, /snd top, /snd history, /snd"
             + " bonds [bot], /snd recording, /snd settings, /snd options, /snd killstreaks, /snd"
             + " spectate [next|previous], /snd goto <player>, /suicide");
@@ -761,7 +771,8 @@ final class SndCommands {
   }
 
   /**
-   * The managed flag decides, off the main thread; the match decides after. A match already under
+   * The managed flag decides, off the main thread; the match decides after. Someone who left the
+   * match under way goes back to their team, dead, to watch it out; otherwise a match already under
    * way makes the player a watcher who joins the next one.
    */
   private void join(Player player) {
@@ -779,6 +790,10 @@ final class SndCommands {
             Texts.error(player, "Leave the sealed world before joining Search and Destroy.");
             return;
           }
+          if (rejoins(player)) {
+            rejoin(player).ifPresent(message -> Texts.error(player, message));
+            return;
+          }
           if (watchers.watching(player.getUniqueId())) {
             watchers.join(player).ifPresent(message -> Texts.error(player, message));
             return;
@@ -794,6 +809,19 @@ final class SndCommands {
           runner.admit(player).ifPresent(message -> Texts.error(player, message));
         },
         "evaluate the rwf join flag for " + player.getName());
+  }
+
+  /** Whether {@code player} left the match under way and may come back to their team, dead. */
+  private boolean rejoins(Player player) {
+    return runner.ready() && RunnerRules.mayRejoin(runner.match(), player.getUniqueId());
+  }
+
+  /**
+   * Back to the team they left, under the snapshot they watched with if they were watching. Joining
+   * a match the player left takes them back to it.
+   */
+  private Optional<String> rejoin(Player player) {
+    return watchers.watching(player.getUniqueId()) ? watchers.rejoin(player) : runner.admit(player);
   }
 
   /** Watching is behind the same managed flag as joining: it shows the game. */

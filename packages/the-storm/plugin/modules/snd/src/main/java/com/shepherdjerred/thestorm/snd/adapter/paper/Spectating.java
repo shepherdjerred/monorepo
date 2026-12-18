@@ -68,6 +68,9 @@ final class Spectating implements Listener {
   /** The hotbar slot of the "Join next game" item. */
   static final int NEXT_GAME_SLOT = 8;
 
+  /** The hotbar slot of the "Start new match" item, held while no human is left fighting. */
+  static final int RESTART_SLOT = 7;
+
   /** The kits whose {@code getHiddenKit} showed the enemy the default Trooper: Spy, Sacrificial. */
   static final Set<String> HIDDEN_AS_TROOPER = Set.of("spy", "sacrificial");
 
@@ -85,6 +88,12 @@ final class Spectating implements Listener {
 
   /** Opens the kit layout editor for a player; absent until kits have layouts to edit. */
   private Optional<Consumer<Player>> kitLayouts = Optional.empty();
+
+  /** Asks to start a new match for a player, as {@code /snd restart} does. */
+  private Optional<Consumer<Player>> restarts = Optional.empty();
+
+  /** Whether the match offers a new start now, so human ghosts hold the item. */
+  private boolean restartOffered;
 
   private final MatchRunner runner;
   private final Watchers watchers;
@@ -165,6 +174,9 @@ final class Spectating implements Listener {
       moved.getInventory().setItem(KIT_LAYOUT_SLOT, kitLayoutItem());
     }
     moved.getInventory().setItem(NEXT_GAME_SLOT, nextGameItem());
+    if (restartOffered && !runner.isBot(id)) {
+      moved.getInventory().setItem(RESTART_SLOT, restartItem());
+    }
     hideFromTheLiving(moved);
     return moved;
   }
@@ -172,6 +184,33 @@ final class Spectating implements Listener {
   /** Lets the dead edit their kit layouts with the original's star; PR D's layout editor. */
   void kitLayouts(Consumer<Player> editor) {
     kitLayouts = Optional.of(editor);
+  }
+
+  /** Lets the fallen start a new match with the "Start new match" item. */
+  void restarts(Consumer<Player> request) {
+    restarts = Optional.of(request);
+  }
+
+  /**
+   * The match started or stopped offering a new start: every human ghost gains or loses the item.
+   */
+  void offerRestart(boolean offered) {
+    restartOffered = offered;
+    for (var id : ghosts) {
+      var ghost = context.server().getPlayer(id);
+      if (ghost == null || runner.isBot(id)) {
+        continue;
+      }
+      var inventory = ghost.getInventory();
+      if (offered) {
+        inventory.setItem(RESTART_SLOT, restartItem());
+      } else {
+        var held = inventory.getItem(RESTART_SLOT);
+        if (held != null && keys.isRestart(held)) {
+          inventory.setItem(RESTART_SLOT, null);
+        }
+      }
+    }
   }
 
   /** GameManager's spectator compass, word for word. */
@@ -207,6 +246,23 @@ final class Spectating implements Listener {
     return stack;
   }
 
+  /** This port's "Start new match" item: the fallen stop a match only bots still fight. */
+  private ItemStack restartItem() {
+    var stack = new ItemStack(Material.EMERALD);
+    stack.editMeta(meta -> {
+      meta.displayName(
+          Component.text(Texts.RESTART_ITEM, NamedTextColor.GREEN)
+              .decoration(TextDecoration.ITALIC, false));
+      meta.lore(
+          List.of(
+              Component.text("No player is left fighting.", NamedTextColor.GRAY)
+                  .decoration(TextDecoration.ITALIC, false),
+              clickLore("RIGHT-CLICK ", "to stop this match and join the next")));
+    });
+    keys.tagRestart(stack);
+    return stack;
+  }
+
   /** GameManager's "Change kit layout" star. */
   private ItemStack kitLayoutItem() {
     var stack = new ItemStack(Material.NETHER_STAR);
@@ -227,7 +283,8 @@ final class Spectating implements Listener {
   /**
    * The dead's other items. The original's "Join next game" moved the player to the next server of
    * the game; here the next match opens on this server, so the item queues them for it: they stay
-   * through the end screen and are carried into the next lobby. The star opens the layout editor.
+   * through the end screen and are carried into the next lobby. The star opens the layout editor,
+   * and "Start new match" asks for a new match as {@code /snd restart} does.
    */
   @EventHandler(priority = EventPriority.HIGH)
   void onDeadItem(PlayerInteractEvent event) {
@@ -239,6 +296,9 @@ final class Spectating implements Listener {
     if (keys.isNextGame(item)) {
       event.setCancelled(true);
       watchers.queueForNext(player);
+    } else if (keys.isRestart(item)) {
+      event.setCancelled(true);
+      restarts.ifPresent(request -> request.accept(player));
     } else if (keys.isKitLayout(item)) {
       event.setCancelled(true);
       kitLayouts.ifPresent(editor -> editor.accept(player));

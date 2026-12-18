@@ -76,4 +76,6 @@ public enum NoticeKind {
   PREVIEW,
   /** "Get ready: the match starts in {seconds} seconds" */
   FREEZE,
+  /** "You rejoined {team} as a spectator until the next match." */
+  REJOINED,
 }

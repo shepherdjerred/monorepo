@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
+import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.Combatant;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
 import com.shepherdjerred.thestorm.snd.domain.match.Phase;
 import com.shepherdjerred.thestorm.snd.domain.match.SndMatch;
@@ -32,6 +34,20 @@ final class RunnerRules {
       }
     }
     return true;
+  }
+
+  /**
+   * Whether {@code player} left {@code at} while it was under way and may still come back to their
+   * team, dead, to watch it out.
+   */
+  static boolean mayRejoin(SndMatch at, UUID player) {
+    return (at.phase() instanceof Phase.Live || at.phase() instanceof Phase.Freeze)
+        && at.departed().stream().anyMatch(gone -> gone.id().uuid().equals(player));
+  }
+
+  /** Who {@code event} takes back into the match, if anyone. */
+  static @Nullable CombatantId rejoining(MatchEvent event) {
+    return event instanceof MatchEvent.Rejoin(var back) ? back : null;
   }
 
   /** Whether {@code phase} is one a match reaches only by going live first. */

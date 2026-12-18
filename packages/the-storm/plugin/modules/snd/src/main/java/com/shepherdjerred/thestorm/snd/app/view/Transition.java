@@ -32,6 +32,9 @@ public record Transition(Change change, List<Effect> effects, MatchState after) 
     /** A combatant left or disconnected. */
     record Left(UUID uuid) implements Change {}
 
+    /** A combatant who left the match under way came back to their team, dead, to watch it. */
+    record Rejoined(UUID uuid) implements Change {}
+
     /** A combatant picked a kit. */
     record KitPicked(UUID uuid, String kitId) implements Change {}
 
@@ -146,6 +149,7 @@ public record Transition(Change change, List<Effect> effects, MatchState after) 
       case MatchEvent.Join join -> new Change.Joined(join.id().uuid(), join.name());
       case MatchEvent.Leave leave -> new Change.Left(leave.id().uuid());
       case MatchEvent.Disconnect gone -> new Change.Left(gone.id().uuid());
+      case MatchEvent.Rejoin rejoin -> new Change.Rejoined(rejoin.id().uuid());
       case MatchEvent.PickKit pick -> new Change.KitPicked(pick.id().uuid(), pick.kitId());
       case MatchEvent.ForceKit force -> new Change.KitPicked(force.id().uuid(), force.kitId());
       case MatchEvent.BallotOpened opened ->

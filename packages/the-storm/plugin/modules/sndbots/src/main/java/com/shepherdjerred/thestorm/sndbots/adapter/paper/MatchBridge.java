@@ -125,6 +125,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
       case Transition.Change.Damaged damaged ->
           parts.bonds().onDamaged(damaged.victim(), damaged.attacker());
       case Transition.Change.KitPicked _,
+          Transition.Change.Rejoined _,
           Transition.Change.Ticked _,
           Transition.Change.ForceStarted _,
           Transition.Change.Stopped _,

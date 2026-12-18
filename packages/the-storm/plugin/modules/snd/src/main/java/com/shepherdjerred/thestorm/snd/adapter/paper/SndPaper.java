@@ -332,6 +332,12 @@ public final class SndPaper {
             .flatMap(member -> member.kit())
             .flatMap(com.shepherdjerred.thestorm.snd.domain.kit.KitBook::byId)
             .ifPresent(kit -> menus.editLayout(player, kit)));
+    // The fallen's "Start new match" item asks as /snd restart does, and follows the match.
+    var restarts =
+        new MatchRestarts(
+            new MatchRestarts.Parts(runner, watchers, spectating, context, app.gate()));
+    spectating.restarts(restarts::request);
+    var _ = runner.subscribe(restarts::onTransition);
     var teamChat =
         new TeamChat(
             new TeamChat.Parts(
@@ -412,7 +418,8 @@ public final class SndPaper {
                 stats,
                 spectating,
                 teamChat,
-                app.quarantines()));
+                app.quarantines(),
+                restarts));
     module
         .lifecycle()
         .registerEventHandler(

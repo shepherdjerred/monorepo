@@ -59,6 +59,31 @@ final class Roster {
     return Optional.empty();
   }
 
+  /**
+   * {@code id} left this match while it was under way and comes back to the team they fought for,
+   * exactly as they left: dead, with their forfeit and leaving time kept, so the payout and the
+   * standings do not change. They watch the rest as a fallen member and count as a human again.
+   */
+  static Optional<MatchError> rejoin(Draft draft, CombatantId id) {
+    if (draft.member(id).isPresent()) {
+      return Optional.of(MatchError.ALREADY_JOINED);
+    }
+    if (!(draft.phase instanceof Phase.Live || draft.phase instanceof Phase.Freeze)) {
+      return Optional.of(MatchError.NOT_LIVE);
+    }
+    var gone = draft.departed(id);
+    if (gone.isEmpty()) {
+      return Optional.of(MatchError.NOT_A_MEMBER);
+    }
+    var member = gone.orElseThrow();
+    var team = member.team().orElseThrow(() -> new IllegalStateException("departed with no team"));
+    draft.undepart(member);
+    draft.effect(new MatchEffect.CaptureSnapshot(id));
+    draft.effect(new MatchEffect.Spectate(id, draft.map().spectatorPoint()));
+    draft.tell(id, Notice.of(NoticeKind.REJOINED, "team", team.displayName()));
+    return Optional.empty();
+  }
+
   /** A disconnect is a leave that cannot be refused. */
   static void disconnect(Draft draft, CombatantId id, Instant now) {
     draft.member(id).ifPresent(member -> depart(draft, member, now));

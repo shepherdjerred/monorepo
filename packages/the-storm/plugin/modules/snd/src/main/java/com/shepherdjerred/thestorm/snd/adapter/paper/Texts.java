@@ -4,6 +4,7 @@ import static java.util.Map.entry;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.snd.app.ActionRefusal;
+import com.shepherdjerred.thestorm.snd.app.MatchRestart;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchError;
@@ -95,7 +96,8 @@ final class Texts {
           entry(NoticeKind.MAP_CHOSEN, "{map} by {author} won the vote with {votes} votes."),
           entry(NoticeKind.MAP_FAILED, "{map} could not be loaded; the vote goes on without it."),
           entry(NoticeKind.PREVIEW, "Previewing {map} by {author}. Change kit while you look."),
-          entry(NoticeKind.FREEZE, "Get ready: the match starts in {seconds} seconds."));
+          entry(NoticeKind.FREEZE, "Get ready: the match starts in {seconds} seconds."),
+          entry(NoticeKind.REJOINED, "You rejoined {team} as a spectator until the next match."));
 
   private static final Map<MatchError, String> ERRORS =
       Map.ofEntries(
@@ -160,6 +162,28 @@ final class Texts {
           entry(
               ActionRefusal.NO_LANDING,
               com.shepherdjerred.thestorm.snd.domain.ability.kits.Rewind.NO_LANDING));
+
+  /** The name of the item that starts a new match, as the hotbar and the hints call it. */
+  static final String RESTART_ITEM = "Start new match";
+
+  /** What a fallen member asking to join or watch is told while starting a new match is on. */
+  static final String OUT_OF_MATCH =
+      "You are out of this match. Once no player is left fighting, start a new one with /snd"
+          + " restart or the "
+          + RESTART_ITEM
+          + " item in your hotbar.";
+
+  private static final Map<MatchRestart.Refusal, String> RESTART_REFUSALS =
+      Map.ofEntries(
+          entry(MatchRestart.Refusal.DISABLED, "Starting a new match is not open yet."),
+          entry(
+              MatchRestart.Refusal.NOT_UNDER_WAY,
+              "No match is being fought; /snd join plays the next one."),
+          entry(MatchRestart.Refusal.SHOWCASE, "A bot showcase plays on until it ends."),
+          entry(MatchRestart.Refusal.HUMAN_FIGHTING, "A player is still fighting."),
+          entry(
+              MatchRestart.Refusal.NOT_OUT,
+              "Only players out of this match, or watching it, can start a new one."));
 
   private Texts() {}
 
@@ -458,6 +482,10 @@ final class Texts {
   /** The fixed wording for a refusal. */
   static String describe(MatchError error) {
     return Objects.requireNonNull(ERRORS.get(error), "every error has wording");
+  }
+
+  static String describe(MatchRestart.Refusal refusal) {
+    return Objects.requireNonNull(RESTART_REFUSALS.get(refusal), "every refusal has wording");
   }
 
   static String describe(ActionRefusal refusal) {

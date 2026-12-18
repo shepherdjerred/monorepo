@@ -2868,7 +2868,11 @@ MockBukkit suites paste a small test lobby
 make block data for the build's walls, panes and lanterns.
 
 Commands: `/snd join` (joining a match already under way watches it until the
-next lobby opens), `/snd leave`, `/snd kit <id>`, `/snd kits` (the kit menu), `/snd buy
+next lobby opens; someone who left the match under way goes back to their team
+as a dead spectator instead), `/snd leave`, `/snd restart` (behind
+`the-storm-snd-restart-enabled`: once no human is left fighting, a fallen
+member or a watcher stops the match and everyone out of it joins the next
+lobby), `/snd kit <id>`, `/snd kits` (the kit menu), `/snd buy
 <kit>`, `/snd rotation`, `/snd credits`, `/snd who`, `/snd size`,
 `/snd maps` (candidate descriptions, visits and voting), `/snd visit <map>`,
 `/snd return`, `/snd vote <map>`, `/snd time`, `/snd teamchat`, `/snd stats [player]`,
@@ -2999,7 +3003,13 @@ What every match looks like, whatever the flags, follows the original:
   leaves, obsidian, gold) as a per-viewer hat, and each fighter carries the
   team chestplate in slot 8. Eating a steak plays the original's eat sound.
 - The dead get the spectator compass, the kit layout star once kits have
-  layouts, and "Join next game", which queues them for the next lobby.
+  layouts, and "Join next game", which queues them for the next lobby. With
+  `the-storm-snd-restart-enabled` on, a fallen human also holds "Start new
+  match" in slot 7 while no human is left fighting; it runs `/snd restart`,
+  appears and goes as the last living human dies, leaves or comes back, and
+  cannot be dropped or moved. Watchers cannot use items in spectator mode, so
+  they are sent a clickable line instead. A fallen member's `/snd join` points
+  to it. `noHumansAbort` still stops a match nobody is in.
 - At the end everyone still fighting takes off and flies, and fireworks in the
   winners' colour go off around them every half second.
 - Nothing hurts before the match goes live, the void included: anyone who drops
@@ -3226,6 +3236,14 @@ stay through every phase and move to each new map's spectator point, and
 restores them. A member cannot watch; a watcher who joins the lobby keeps the
 snapshot taken when they started watching, so no second snapshot overwrites
 it.
+
+Leaving a live match (`/snd leave` or a disconnect) forfeits it and restores
+the player. Until the match ends, `/snd join` from that player, watching or
+not, puts them back on the team they left as a dead spectator
+(`MatchEvent.Rejoin`): the forfeit and the leaving time stand, so the payout
+and the match record are what they were, and they count as a human again,
+which clears the `noHumansAbort` clock. Once the match has ended or is
+resetting, `/snd join` watches and joins the next match as before.
 
 `/snd admin showcase [count]` (default `targetCombatants`) starts a bots-only
 match from a lobby with no humans in it. It needs the `rwfbots` roster and

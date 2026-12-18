@@ -125,6 +125,7 @@ public record SndMatch(
         switch (event) {
           case MatchEvent.Join join -> Roster.join(draft, join);
           case MatchEvent.Leave leave -> Roster.leave(draft, leave.id(), leave.now());
+          case MatchEvent.Rejoin rejoin -> Roster.rejoin(draft, rejoin.id());
           case MatchEvent.Disconnect disconnect -> {
             Roster.disconnect(draft, disconnect.id(), disconnect.now());
             yield Optional.empty();

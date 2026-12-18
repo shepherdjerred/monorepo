@@ -1047,6 +1047,70 @@ describe("Watching Search and Destroy", () => {
   );
 });
 
+describe("Leaving a Search and Destroy match and coming back", () => {
+  test(
+    "a player who left rejoins their team as a dead spectator, counts as a human again and keeps the leaver's pay",
+    { timeout: 150_000 },
+    async ({ rcon, server }) => {
+      await waitForLobby(rcon);
+      const names = ["r", "s", "u"].map(
+        (prefix) => `${prefix}_${randomBytes(4).toString("hex")}`,
+      );
+      const humans = await connectAll(server, names);
+      try {
+        const teams = await playTogether(rcon, humans);
+        const live = await status(rcon);
+        expect([live.phase, live.humans]).toEqual(["Live", 3]);
+        const pairTeam =
+          teams.filter((team) => team === "Red").length === 2 ? "Red" : "Blue";
+        const [leaver, mate] = humans.filter(
+          (_, index) => teams[index] === pairTeam,
+        );
+        const lone = humans.find((_, index) => teams[index] !== pairTeam);
+        if (leaver === undefined || mate === undefined || lone === undefined) {
+          throw new Error("the teams did not split two against one");
+        }
+
+        leaver.bot.chat("/snd leave");
+        await mate.log.until(
+          new RegExp(`${leaver.bot.username} left the match`, "u"),
+        );
+        const gone = await status(rcon);
+        expect(gone.humans).toBe(2);
+
+        // A pending restore of what they left with delays the rejoin, never refuses it.
+        leaver.bot.chat("/snd join");
+        await leaver.log.until(
+          new RegExp(
+            `You rejoined ${pairTeam} Team as a spectator until the next match\\.`,
+            "u",
+          ),
+          20_000,
+        );
+        const back = await status(rcon);
+        expect([back.phase, back.humans]).toEqual(["Live", 3]);
+        await waitUntil(
+          "the rejoiner spectating",
+          () => leaver.bot.game.gameMode === "spectator",
+        );
+
+        await rcon.command(`damage ${lone.bot.username} 999 out_of_world`);
+        await mate.log.until(new RegExp(`${pairTeam} Team wins!`, "u"), 15_000);
+        const settled = await settledMatch(server, live.matchId);
+        const row = rowOf(settled, leaver.bot);
+        expect([row?.team, row?.result, row?.credits_owed]).toEqual([
+          pairTeam.toUpperCase(),
+          "LEFT",
+          0,
+        ]);
+        await waitForLobby(rcon);
+      } finally {
+        await disconnectAll(humans);
+      }
+    },
+  );
+});
+
 describe("Healing in Search and Destroy", () => {
   test(
     "steak heals eight at once and is refused at full health, and a golden apple eats as vanilla",

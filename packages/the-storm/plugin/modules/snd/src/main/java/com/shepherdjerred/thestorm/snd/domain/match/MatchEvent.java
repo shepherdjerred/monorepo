@@ -53,6 +53,14 @@ public sealed interface MatchEvent {
   record Leave(CombatantId id, Instant now) implements MatchEvent {}
 
   /**
+   * A combatant who left the match under way comes back to their team, still dead, to watch it out.
+   * Their forfeit stands, so what the match pays them does not change.
+   *
+   * @param id who
+   */
+  record Rejoin(CombatantId id) implements MatchEvent {}
+
+  /**
    * A combatant disconnected.
    *
    * @param id who

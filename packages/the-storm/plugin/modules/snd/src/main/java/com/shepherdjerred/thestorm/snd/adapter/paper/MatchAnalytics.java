@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.analytics.GameActivity;
 import com.shepherdjerred.thestorm.snd.app.MatchNotification;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEffect;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
 import java.util.List;
 import java.util.UUID;
@@ -20,12 +21,7 @@ final class MatchAnalytics {
 
   void accept(MatchNotification notification) {
     var after = notification.after();
-    for (var effect : notification.effects()) {
-      if (effect instanceof MatchEffect.EnterLobby(var id)
-          && id instanceof CombatantId.Human human) {
-        activity.joined(human.uuid());
-      }
-    }
+    joins(notification);
     var humans =
         after.combatants().stream()
             .map(MatchSnapshot.CombatantView::id)
@@ -44,5 +40,19 @@ final class MatchAnalytics {
     }
     phase = after.phase();
     participants = humans;
+  }
+
+  /** Humans entering the lobby, or coming back to a match they left, join the game. */
+  private void joins(MatchNotification notification) {
+    if (notification.event() instanceof MatchEvent.Rejoin(var back)
+        && back instanceof CombatantId.Human human) {
+      activity.joined(human.uuid());
+    }
+    for (var effect : notification.effects()) {
+      if (effect instanceof MatchEffect.EnterLobby(var id)
+          && id instanceof CombatantId.Human human) {
+        activity.joined(human.uuid());
+      }
+    }
   }
 }
