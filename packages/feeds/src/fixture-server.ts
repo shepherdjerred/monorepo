@@ -8,6 +8,8 @@
  * The console trusts a loopback proxy that sends
  * `tailscale-user-login: fixture@example.com`.
  */
+import { createConsoleClient } from "@shepherdjerred/console-server/caller";
+import type { AppRouter } from "@shepherdjerred/feeds/trpc-contract";
 import { startServer } from "./server.ts";
 import { createMigratedTestDatabase } from "./server/postgres/test-database.ts";
 
@@ -56,14 +58,12 @@ const starting = startServer(port, "127.0.0.1", {
 
 async function seed(): Promise<void> {
   const server = await starting;
-  const refresh = await fetch(
-    `http://127.0.0.1:${String(server.port)}/internal/refresh`,
-    { method: "POST", headers: { authorization: `Bearer ${MACHINE_TOKEN}` } },
-  );
-  await refresh.body?.cancel();
-  if (!refresh.ok) {
-    throw new Error(`fixture refresh failed: ${String(refresh.status)}`);
-  }
+  const client = createConsoleClient<AppRouter>({
+    url: `http://127.0.0.1:${String(server.port)}`,
+    token: MACHINE_TOKEN,
+    timeoutMs: 60_000,
+  });
+  await client.internal.refresh.mutate();
   console.warn(`feeds fixture server on :${String(server.port)}`);
 }
 

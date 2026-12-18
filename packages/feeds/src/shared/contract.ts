@@ -182,6 +182,32 @@ export const UpdateUserFeedBodySchema = z.strictObject({
 });
 export type UpdateUserFeedBody = z.infer<typeof UpdateUserFeedBodySchema>;
 
+export const EntriesListInputSchema = z.strictObject({
+  view: EntryViewSchema.default("unread"),
+  category: z.string().min(1).optional(),
+  feedId: z.number().int().positive().optional(),
+  q: z.string().optional(),
+  cursor: z.number().int().positive().nullish(),
+  direction: z.enum(["forward", "backward"]).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+});
+export type EntriesListInput = z.infer<typeof EntriesListInputSchema>;
+
+export const UpdatedCountResponseSchema = z.strictObject({
+  updated: z.number().int().nonnegative(),
+});
+export type UpdatedCountResponse = z.infer<typeof UpdatedCountResponseSchema>;
+
+export const FeedIdResponseSchema = z.strictObject({
+  id: z.number().int().positive(),
+});
+export type FeedIdResponse = z.infer<typeof FeedIdResponseSchema>;
+
+export const DeletedResponseSchema = z.strictObject({
+  deleted: z.literal(true),
+});
+export type DeletedResponse = z.infer<typeof DeletedResponseSchema>;
+
 export const PollRunSummarySchema = z.strictObject({
   skippedByFlag: z.boolean(),
   polled: z.number().int().nonnegative(),

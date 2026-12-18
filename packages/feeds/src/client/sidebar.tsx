@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type MouseEvent, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   ActivityIcon,
   CheckCheckIcon,
@@ -9,6 +9,10 @@ import {
   RefreshCwIcon,
   StarIcon,
 } from "lucide-react";
+import {
+  RouterLink,
+  useConsolePaletteNavigate,
+} from "@shepherdjerred/console-client";
 import {
   Button,
   ConsoleCommandPalette,
@@ -32,7 +36,7 @@ import type {
   CategorySummary,
   SummaryResponse,
 } from "@shepherdjerred/feeds/shared/contract.ts";
-import { isSameNavTarget, routeHref, type Route } from "./model.ts";
+import { isSameNavTarget, type Route } from "./model.ts";
 
 const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
@@ -45,21 +49,9 @@ const PALETTE_LABEL = "Search Feeds and platform";
 const paletteStore = createCommandPaletteStore();
 const hubSearch = createPlatformSearchFetcher(PLATFORM_SURFACES);
 
-function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
-
 function makeLinkRenderer(
-  onNavigate: ((href: string) => void) | undefined,
   close: (() => void) | undefined,
-): ((props: SidebarLinkProps) => React.JSX.Element) | undefined {
-  if (onNavigate === undefined) return undefined;
+): (props: SidebarLinkProps) => React.JSX.Element {
   return function renderNavLink({
     href,
     className,
@@ -67,20 +59,14 @@ function makeLinkRenderer(
     children,
   }: SidebarLinkProps): React.JSX.Element {
     return (
-      <a
+      <RouterLink
         href={href}
         className={className}
         aria-current={ariaCurrent}
-        onClick={(event) => {
-          if (isPlainLeftClick(event)) {
-            event.preventDefault();
-            onNavigate(href);
-            close?.();
-          }
-        }}
+        {...(close === undefined ? {} : { onClick: close })}
       >
         {children}
-      </a>
+      </RouterLink>
     );
   };
 }
@@ -93,23 +79,14 @@ export type FeedsShellProps = {
   readonly summary: SummaryResponse | undefined;
   readonly route: Route | undefined;
   readonly theme: ThemeStore;
-  readonly onNavigate?: ((href: string) => void) | undefined;
   readonly children: ReactNode;
 };
 
 function makeFeedsNav(
   summary: SummaryResponse | undefined,
   route: Route | undefined,
-  onNavigate: ((href: string) => void) | undefined,
 ): (close?: () => void) => React.JSX.Element {
-  return (close) => (
-    <FeedsNav
-      summary={summary}
-      route={route}
-      onNavigate={onNavigate}
-      close={close}
-    />
-  );
+  return (close) => <FeedsNav summary={summary} route={route} close={close} />;
 }
 
 /** The app frame: sidebar and phone drawer share one declared navigation. */
@@ -117,19 +94,9 @@ export function FeedsShell({
   summary,
   route,
   theme,
-  onNavigate,
   children,
 }: FeedsShellProps): React.JSX.Element {
-  const handleNavigate = useCallback(
-    (href: string): void => {
-      if (onNavigate !== undefined && href.startsWith("/")) {
-        onNavigate(href);
-      } else if ("location" in globalThis) {
-        globalThis.location.assign(href);
-      }
-    },
-    [onNavigate],
-  );
+  const handleNavigate = useConsolePaletteNavigate();
   const summaryCategories = summary?.categories;
   const localSections = useMemo<PaletteSections<undefined>>(() => {
     const categories: readonly CategorySummary[] = summaryCategories ?? [];
@@ -231,7 +198,7 @@ export function FeedsShell({
         theme={theme}
         navLabel="Feeds navigation"
         palette={{ store: paletteStore, label: PALETTE_LABEL }}
-        nav={makeFeedsNav(summary, route, onNavigate)}
+        nav={makeFeedsNav(summary, route)}
       >
         {children}
       </ConsoleShell>
@@ -242,12 +209,10 @@ export function FeedsShell({
 function FeedsNav({
   summary,
   route,
-  onNavigate,
   close,
 }: {
   readonly summary: SummaryResponse | undefined;
   readonly route: Route | undefined;
-  readonly onNavigate: ((href: string) => void) | undefined;
   readonly close: (() => void) | undefined;
 }): React.JSX.Element {
   const categories: readonly CategorySummary[] = summary?.categories ?? [];
@@ -255,8 +220,7 @@ function FeedsNav({
     summary !== undefined && summary.stats.failingFeeds > 0
       ? summary.stats.failingFeeds
       : undefined;
-  const renderLink = makeLinkRenderer(onNavigate, close);
-  const linkProp = renderLink === undefined ? {} : { renderLink };
+  const renderLink = makeLinkRenderer(close);
 
   return (
     <>
@@ -267,14 +231,14 @@ function FeedsNav({
           icon={InboxIcon}
           {...countProp(summary?.views.unread)}
           current={isSameNavTarget(route, { kind: "entries", view: "unread" })}
-          {...linkProp}
+          renderLink={renderLink}
         />
         <SidebarItem
           href="/all"
           label="All"
           icon={ListIcon}
           current={isSameNavTarget(route, { kind: "entries", view: "all" })}
-          {...linkProp}
+          renderLink={renderLink}
         />
         <SidebarItem
           href="/starred"
@@ -282,7 +246,7 @@ function FeedsNav({
           icon={StarIcon}
           {...countProp(summary?.views.starred)}
           current={isSameNavTarget(route, { kind: "entries", view: "starred" })}
-          {...linkProp}
+          renderLink={renderLink}
         />
         <SidebarItem
           href="/auto-read"
@@ -293,7 +257,7 @@ function FeedsNav({
             kind: "entries",
             view: "auto-read",
           })}
-          {...linkProp}
+          renderLink={renderLink}
         />
         <SidebarItem
           href="/feeds"
@@ -301,7 +265,7 @@ function FeedsNav({
           icon={ActivityIcon}
           {...countProp(failingCount)}
           current={isSameNavTarget(route, { kind: "feeds" })}
-          {...linkProp}
+          renderLink={renderLink}
         />
       </SidebarGroup>
       {categories.length === 0 ? null : (
@@ -318,7 +282,7 @@ function FeedsNav({
                 view: "unread",
                 category: category.label,
               })}
-              {...linkProp}
+              renderLink={renderLink}
             />
           ))}
         </SidebarGroup>
@@ -382,11 +346,10 @@ export function FeedsHeader({
   title,
   route,
   summary,
-  query,
   hasEntries,
   isRefreshing,
   isMarkingRead,
-  onNavigate,
+  onSelectCategoryView,
   onRefresh,
   onMarkViewRead,
   onAddFeed,
@@ -394,11 +357,12 @@ export function FeedsHeader({
   readonly title: string;
   readonly route: Route | undefined;
   readonly summary: SummaryResponse | undefined;
-  readonly query: string;
   readonly hasEntries: boolean;
   readonly isRefreshing: boolean;
   readonly isMarkingRead: boolean;
-  readonly onNavigate: (href: string) => void;
+  readonly onSelectCategoryView?:
+    | ((nextView: "unread" | "all") => void)
+    | undefined;
   readonly onRefresh: () => void;
   readonly onMarkViewRead: () => void;
   readonly onAddFeed: () => void;
@@ -424,9 +388,7 @@ export function FeedsHeader({
         ]}
         value={route.view === "all" ? "all" : "unread"}
         onChange={(nextView) => {
-          onNavigate(
-            routeHref({ kind: "entries", view: nextView, category }, query),
-          );
+          onSelectCategoryView?.(nextView);
         }}
       />
     ) : undefined;
@@ -444,6 +406,7 @@ export function FeedsHeader({
   return (
     <HeaderBar
       title={title}
+      titleId="main-heading"
       tabs={tabs}
       meta={meta}
       actions={headerActions({

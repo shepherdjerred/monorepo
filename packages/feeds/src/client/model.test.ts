@@ -6,45 +6,21 @@ import {
   entryHostname,
   feedHealthStatus,
   formatAutoReadBadge,
-  parseRoute,
-  parseSearch,
+  parseFeedIdParam,
   routeHref,
   routePath,
-  searchSuffix,
   toCreateUserFeedBody,
   toUpdateUserFeedBody,
   userFeedSchema,
 } from "./model.ts";
 
-test("parses all console routes and query modifiers", () => {
-  expect(parseRoute("/")).toEqual({ kind: "entries", view: "unread" });
-  expect(parseRoute("/all")).toEqual({ kind: "entries", view: "all" });
-  expect(parseRoute("/starred")).toEqual({ kind: "entries", view: "starred" });
-  expect(parseRoute("/auto-read")).toEqual({
-    kind: "entries",
-    view: "auto-read",
-  });
-  expect(parseRoute("/category/Repo%20Stack")).toEqual({
-    kind: "entries",
-    view: "unread",
-    category: "Repo Stack",
-  });
-  expect(parseRoute("/category/Blogs", "?view=all&q=rust")).toEqual({
-    kind: "entries",
-    view: "all",
-    category: "Blogs",
-  });
-  expect(parseRoute("/feed/42")).toEqual({
-    kind: "entries",
-    view: "all",
-    feedId: 42,
-  });
-  expect(parseRoute("/feeds")).toEqual({ kind: "feeds" });
-
-  expect(parseRoute("/feed/0")).toBeUndefined();
-  expect(parseRoute("/feed/not-a-number")).toBeUndefined();
-  expect(parseRoute("/unknown")).toBeUndefined();
-  expect(parseRoute("/category/a/b")).toBeUndefined();
+test("validates positive integer feed ID route params", () => {
+  expect(parseFeedIdParam("1")).toBe(1);
+  expect(parseFeedIdParam("42")).toBe(42);
+  expect(parseFeedIdParam("0")).toBeUndefined();
+  expect(parseFeedIdParam("-5")).toBeUndefined();
+  expect(parseFeedIdParam("not-a-number")).toBeUndefined();
+  expect(parseFeedIdParam("12abc")).toBeUndefined();
 });
 
 test("builds route paths and preserves ?q= and ?view=all query parameters", () => {
@@ -60,13 +36,6 @@ test("builds route paths and preserves ?q= and ?view=all query parameters", () =
     "/feed/9",
   );
   expect(routePath({ kind: "feeds" })).toBe("/feeds");
-
-  expect(parseSearch("?q=sqlite+fts5")).toBe("sqlite fts5");
-  expect(parseSearch("")).toBe("");
-
-  expect(searchSuffix("  bun  ")).toBe("?q=bun");
-  expect(searchSuffix("", "?view=all&q=old")).toBe("?view=all");
-  expect(searchSuffix("new", "?view=all&q=old")).toBe("?view=all&q=new");
 
   expect(
     routeHref(

@@ -1,5 +1,6 @@
-import { useRef, type MouseEvent, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { CircleCheckIcon, CircleIcon, StarIcon } from "lucide-react";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   Button,
   Chip,
@@ -17,16 +18,6 @@ import type {
   EntryView,
 } from "@shepherdjerred/feeds/shared/contract.ts";
 import { entryHostname, type EntriesRoute } from "./model.ts";
-
-function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
 
 export type SearchToolbarProps = {
   readonly pathname: string;
@@ -112,7 +103,6 @@ export type EntryTableProps = {
   readonly onToggleRead: (entry: EntryListItem) => void;
   readonly onToggleStar: (entry: EntryListItem) => void;
   readonly onLoadMore?: (() => void) | undefined;
-  readonly onNavigate?: ((href: string) => void) | undefined;
 };
 
 export function EntryTable({
@@ -127,7 +117,6 @@ export function EntryTable({
   onToggleRead,
   onToggleStar,
   onLoadMore,
-  onNavigate,
 }: EntryTableProps): React.JSX.Element {
   const showAutoReadBadge = view === "all" || view === "auto-read";
 
@@ -201,25 +190,18 @@ export function EntryTable({
                     </div>
                   </th>
                   <td className="fd-cell-feed" data-label="Feed">
-                    <a
+                    <RouterLink
                       href={feedHref}
                       className="fd-feed-chip-link"
                       onClick={(event) => {
                         event.stopPropagation();
-                        if (
-                          onNavigate !== undefined &&
-                          isPlainLeftClick(event)
-                        ) {
-                          event.preventDefault();
-                          onNavigate(feedHref);
-                        }
                       }}
                     >
                       <Chip
                         label={entry.feed.category}
                         value={entry.feed.title}
                       />
-                    </a>
+                    </RouterLink>
                   </td>
                   <td className="fd-cell-meta" data-label="Published">
                     <div className="fd-meta-stack">
@@ -313,7 +295,6 @@ export type EntriesSectionProps = {
   readonly onToggleRead: (entry: EntryListItem) => void;
   readonly onToggleStar: (entry: EntryListItem) => void;
   readonly onLoadMore: () => void;
-  readonly onNavigate: (href: string) => void;
 };
 
 export function EntriesSection(props: EntriesSectionProps): React.JSX.Element {
@@ -371,7 +352,6 @@ export function EntriesSection(props: EntriesSectionProps): React.JSX.Element {
                 onToggleRead={props.onToggleRead}
                 onToggleStar={props.onToggleStar}
                 onLoadMore={props.onLoadMore}
-                onNavigate={props.onNavigate}
               />
             )}
           </>
