@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.domain.lock;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import java.util.Optional;
 
 /**
@@ -22,12 +23,10 @@ public final class JoinShareNotice {
     if (shared == 0) {
       return Optional.empty();
     }
-    var mates = "Your " + (camp ? "camp" : "town") + " can now open " + shared + " of your locks";
+    var group = camp ? TownsCopy.lockJoinShareCamp() : TownsCopy.lockJoinShareTown();
     return Optional.of(
         shared == 1
-            ? mates + ", but never break it. Look at it and use /lock share off to keep it private."
-            : mates
-                + ", but never break them. Look at one and use /lock share off to keep it"
-                + " private.");
+            ? TownsCopy.lockJoinShareOne(group, shared)
+            : TownsCopy.lockJoinShareMany(group, shared));
   }
 }

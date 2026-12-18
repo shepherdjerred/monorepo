@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.area.Area;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaMessageMode;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaNotice;
@@ -46,7 +47,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class AreaNotices implements Listener {
 
-  static final String LABEL = "Land";
+  static final String LABEL = TownsCopy.labelLand();
 
   private static final Title.Times TIMES =
       Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(2), Duration.ofMillis(500));

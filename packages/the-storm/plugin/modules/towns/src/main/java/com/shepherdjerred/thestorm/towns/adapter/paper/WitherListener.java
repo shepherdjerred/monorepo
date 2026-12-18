@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.world.Neighbourhood;
 import java.util.UUID;
@@ -56,9 +57,7 @@ final class WitherListener implements Listener {
     if (onSoul && nearForeignLand(player.getUniqueId(), block.getLocation())) {
       event.setCancelled(true);
       player.sendMessage(
-          Notices.error(
-              Notices.PROTECTION,
-              "You can't build a wither within " + radius + " chunks of land that isn't yours."));
+          Notices.error(Notices.PROTECTION, TownsCopy.denialWitherNearForeign(radius)));
       return;
     }
     lastSkull = new Placement(player.getUniqueId(), block.getLocation(), server.getCurrentTick());

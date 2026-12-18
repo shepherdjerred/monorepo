@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
 import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore.KnownPlayer;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -80,10 +81,7 @@ final class SessionListener implements Listener {
               && playedBefore
               && player.isOnline()
               && !arrival.welcomedElsewhere().test(player.getUniqueId())) {
-            Say.info(
-                player,
-                Say.HOMES,
-                "Welcome back! Use /homes to find your homes, /home to return, /town to check your town, or /rtp to explore somewhere new.");
+            Say.info(player, Say.HOMES, EssentialsCopy.sessionWelcomeBack());
           }
           if (first && !playedBefore && player.isOnline()) {
             welcome(player);

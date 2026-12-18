@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.domain.moderation;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.Optional;
 
 /**
@@ -33,13 +34,11 @@ public final class Exemption {
   public static Optional<String> refusal(Sender sender, Target target) {
     return switch (target) {
       case Target.Online(var exempt) ->
-          exempt ? Optional.of("That player is exempt.") : Optional.empty();
+          exempt ? Optional.of(EssentialsCopy.adminModerationTargetExempt()) : Optional.empty();
       case Target.Offline() ->
           switch (sender) {
             case CONSOLE -> Optional.empty();
-            case PLAYER ->
-                Optional.of(
-                    "That player is offline, so their exemption can't be checked. Use the console.");
+            case PLAYER -> Optional.of(EssentialsCopy.adminModerationTargetOfflineExempt());
           };
     };
   }

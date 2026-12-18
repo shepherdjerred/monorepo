@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.area.AreaMessageMode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -42,12 +43,7 @@ final class AreaMessageCommands {
     player.sendMessage(
         HouseStyle.info(
             AreaNotices.LABEL,
-            Component.text(
-                "Area messages: "
-                    + modes.read(player).id()
-                    + ". Change with /"
-                    + NAME
-                    + " <chat|title|actionbar|off>.")));
+            Component.text(TownsCopy.areaCommandStatus(modes.read(player).id()))));
   }
 
   void set(Player player, AreaMessageMode mode) {
@@ -57,10 +53,10 @@ final class AreaMessageCommands {
 
   static String confirmation(AreaMessageMode mode) {
     return switch (mode) {
-      case CHAT -> "Entering and leaving areas will show in chat.";
-      case TITLE -> "Entering and leaving areas will show as a title.";
-      case ACTIONBAR -> "Entering and leaving areas will show above your hotbar.";
-      case OFF -> "Area messages are off. Turn them back on with /" + NAME + " chat.";
+      case CHAT -> TownsCopy.areaCommandSetChat();
+      case TITLE -> TownsCopy.areaCommandSetTitle();
+      case ACTIONBAR -> TownsCopy.areaCommandSetActionbar();
+      case OFF -> TownsCopy.areaCommandSetOff();
     };
   }
 }

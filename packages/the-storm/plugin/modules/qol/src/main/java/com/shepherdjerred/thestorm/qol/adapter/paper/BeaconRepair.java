@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.beacon.BeaconEffects;
 import com.shepherdjerred.thestorm.qol.domain.beacon.BeaconPyramid;
 import java.util.OptionalInt;
@@ -68,10 +69,7 @@ final class BeaconRepair implements Listener {
             repaired.primary(),
             repaired.secondary());
     if (event.getPlayer() instanceof Player player) {
-      Say.info(
-          player,
-          Say.BEACON,
-          "This beacon's pyramid can't power its old effects, so they were cleared. Pick new ones.");
+      Say.info(player, Say.BEACON, QolCopy.beaconEffectsCleared());
     }
   }
 

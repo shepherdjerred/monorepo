@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -104,7 +105,7 @@ final class RtpCommands {
     if (context.getSource().getSender() instanceof Player player) {
       action.accept(player);
     } else {
-      context.getSource().getSender().sendMessage(Messages.error("Only players can do that."));
+      context.getSource().getSender().sendMessage(Messages.error(QolCopy.commandPlayersOnly()));
     }
     return Command.SINGLE_SUCCESS;
   }

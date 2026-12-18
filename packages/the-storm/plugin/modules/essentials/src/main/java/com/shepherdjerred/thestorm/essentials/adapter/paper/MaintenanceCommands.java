@@ -7,6 +7,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -79,8 +80,7 @@ final class MaintenanceCommands implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST)
   void onLogin(PlayerConnectionValidateLoginEvent event) {
     if (owner.isPresent()) {
-      event.kickMessage(
-          Component.text("The Storm is undergoing maintenance. Please try again shortly."));
+      event.kickMessage(Component.text(EssentialsCopy.maintenanceKick()));
     }
   }
 }

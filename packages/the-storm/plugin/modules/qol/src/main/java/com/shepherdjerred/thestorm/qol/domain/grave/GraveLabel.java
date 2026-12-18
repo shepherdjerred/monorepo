@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.domain.grave;
 
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.text.DurationText;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,13 +36,14 @@ public record GraveLabel(String title, String status, State state) {
 
   /** The label for {@code grave} at {@code now}. */
   public static GraveLabel of(Grave grave, GravePolicy policy, Instant now) {
-    var title = "☠ " + grave.ownerName() + "'s grave";
+    var title = QolCopy.gravesLabelTitle(grave.ownerName());
     return switch (policy.status(grave, now)) {
       case GravePolicy.Status.Locked(var remaining) ->
-          new GraveLabel(title, "Owner only · unlocks in " + minutes(remaining), State.LOCKED);
+          new GraveLabel(title, QolCopy.gravesLabelLocked(minutes(remaining)), State.LOCKED);
       case GravePolicy.Status.Open(var remaining) ->
-          new GraveLabel(title, "Open to everyone · expires in " + minutes(remaining), State.OPEN);
-      case GravePolicy.Status.Expired() -> new GraveLabel(title, "Breaking open", State.EXPIRED);
+          new GraveLabel(title, QolCopy.gravesLabelOpen(minutes(remaining)), State.OPEN);
+      case GravePolicy.Status.Expired() ->
+          new GraveLabel(title, QolCopy.gravesLabelExpired(), State.EXPIRED);
     };
   }
 

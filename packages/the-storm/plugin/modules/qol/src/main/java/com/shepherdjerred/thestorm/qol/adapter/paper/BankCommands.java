@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
@@ -129,7 +130,7 @@ final class BankCommands {
       action.accept(player);
       return Command.SINGLE_SUCCESS;
     }
-    Say.error(context.getSource().getSender(), Banks.LABEL, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Banks.LABEL, QolCopy.commandPlayersOnly());
     return 0;
   }
 }

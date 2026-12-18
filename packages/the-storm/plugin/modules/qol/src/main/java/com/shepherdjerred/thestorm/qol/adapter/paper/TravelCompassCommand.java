@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import org.bukkit.entity.Player;
 
@@ -25,7 +26,7 @@ final class TravelCompassCommand {
                 context
                     .getSource()
                     .getSender()
-                    .sendMessage(Messages.error("Only players can do that."));
+                    .sendMessage(Messages.error(QolCopy.commandPlayersOnly()));
               }
               return Command.SINGLE_SUCCESS;
             })

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.town.CampPolicy;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 
@@ -10,7 +11,7 @@ final class CampText {
 
   /** "1 day" or "{@code count} days". */
   static String days(long count) {
-    return count(count, "day");
+    return count(count, TownsCopy.campTextDay());
   }
 
   /** How long {@code camp} is kept after its last visit, such as "14 days". */
@@ -26,15 +27,15 @@ final class CampText {
     return policy
         .nextTier(camp.activeDays())
         .map(step ->
-            " After "
-                + count(step.activeDays() - camp.activeDays(), "more active day")
-                + " it rises to "
-                + days(step.days())
-                + ".")
+            TownsCopy.campTextNextTier(
+                count(step.activeDays() - camp.activeDays(), TownsCopy.campTextMoreActiveDay()),
+                days(step.days())))
         .orElse("");
   }
 
   private static String count(long count, String noun) {
-    return count + " " + noun + (count == 1 ? "" : "s");
+    return count == 1
+        ? TownsCopy.campTextPluralSingle(count, noun)
+        : TownsCopy.campTextPluralMany(count, noun);
   }
 }

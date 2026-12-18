@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.domain.text;
 
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import java.time.Duration;
 
 /**
@@ -19,14 +20,18 @@ public final class DurationText {
     var minutes = seconds % 3_600 / 60;
     var secs = seconds % 60;
     if (days > 0) {
-      return days + "d" + (hours > 0 ? " " + hours + "h" : "");
+      return hours > 0 ? QolCopy.durationDaysHours(days, hours) : QolCopy.durationDays(days);
     }
     if (hours > 0) {
-      return hours + "h" + (minutes > 0 ? " " + minutes + "m" : "");
+      return minutes > 0
+          ? QolCopy.durationHoursMinutes(hours, minutes)
+          : QolCopy.durationHours(hours);
     }
     if (minutes > 0) {
-      return minutes + "m" + (secs > 0 ? " " + secs + "s" : "");
+      return secs > 0
+          ? QolCopy.durationMinutesSeconds(minutes, secs)
+          : QolCopy.durationMinutes(minutes);
     }
-    return secs + "s";
+    return QolCopy.durationSeconds(secs);
   }
 }

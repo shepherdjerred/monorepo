@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.shops.app.ShopTexts;
 import com.shepherdjerred.thestorm.shops.app.TradeOutcome;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -16,7 +17,7 @@ import org.bukkit.entity.Player;
 /** Shop messages in the house style, and the one way this adapter waits on a future. */
 final class Replies {
 
-  static final String LABEL = "Shop";
+  static final String LABEL = ShopsCopy.label();
 
   private final Server server;
   private final Executor mainThread;
@@ -56,7 +57,7 @@ final class Replies {
             (value, failure) -> {
               if (failure != null) {
                 logger.error("A shop operation failed", failure);
-                tell(player, error("Something went wrong with the shop; nothing changed."));
+                tell(player, error(ShopsCopy.errorOperationFailed()));
                 return;
               }
               onValue.accept(value);

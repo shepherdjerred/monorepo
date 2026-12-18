@@ -5,6 +5,7 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.catalog.CatalogEntry;
 import com.shepherdjerred.thestorm.shops.domain.catalog.DailyAllowance;
@@ -134,8 +135,7 @@ public final class CatalogTrades {
     }
     if (!open(order.catalog())) {
       return completedFuture(
-          new TradeOutcome.Refused(
-              new TradeProblem.ShopClosed("it opens only during its seasonal event.")));
+          new TradeOutcome.Refused(new TradeProblem.ShopClosed(ShopsCopy.closedSeasonalClosed())));
     }
     var price = order.entry().prices().forDirection(order.direction());
     if (price.isEmpty()) {

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.domain.place;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -20,7 +21,7 @@ public final class DurationText {
   public static Result<Duration, String> parse(String input) {
     var text = input.strip().toLowerCase(Locale.ROOT);
     if (!WHOLE.matcher(text).matches()) {
-      return Result.err("'" + input + "' is not a duration; use for example 30m, 12h, 7d or 1d12h");
+      return Result.err(EssentialsCopy.durationInvalid(input));
     }
     var total = Duration.ZERO;
     var matcher = PART.matcher(text);
@@ -29,7 +30,7 @@ public final class DurationText {
       total = total.plus(unit(matcher.group(2).charAt(0)).multipliedBy(amount));
     }
     if (total.isZero()) {
-      return Result.err("A duration must be longer than zero");
+      return Result.err(EssentialsCopy.durationMustBePositive());
     }
     return Result.ok(total);
   }
@@ -40,7 +41,7 @@ public final class DurationText {
    */
   public static String format(Duration duration) {
     if (duration.isNegative() || duration.isZero()) {
-      return "0s";
+      return EssentialsCopy.durationZero();
     }
     var seconds = duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0);
     var days = seconds / 86_400;
@@ -48,10 +49,10 @@ public final class DurationText {
     var minutes = seconds % 3_600 / 60;
     var rest = seconds % 60;
     var out = new StringBuilder();
-    append(out, days, "d");
-    append(out, hours, "h");
-    append(out, minutes, "m");
-    append(out, rest, "s");
+    append(out, days, EssentialsCopy.durationUnitDays());
+    append(out, hours, EssentialsCopy.durationUnitHours());
+    append(out, minutes, EssentialsCopy.durationUnitMinutes());
+    append(out, rest, EssentialsCopy.durationUnitSeconds());
     return out.toString();
   }
 

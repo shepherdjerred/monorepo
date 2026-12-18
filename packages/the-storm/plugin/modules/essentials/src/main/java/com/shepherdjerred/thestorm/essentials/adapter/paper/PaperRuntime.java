@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.time.InstantSource;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -64,7 +65,7 @@ public record PaperRuntime(
         then,
         failure -> {
           if (player.isOnline()) {
-            Say.error(player, Say.STORM, "Could not complete that request. Please try again.");
+            Say.error(player, Say.STORM, EssentialsCopy.errorRequestFailed());
           }
         });
   }

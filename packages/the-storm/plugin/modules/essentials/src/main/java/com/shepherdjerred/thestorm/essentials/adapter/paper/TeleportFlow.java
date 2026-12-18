@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments.Charge;
 import com.shepherdjerred.thestorm.essentials.app.TeleportRefusal;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.back.BackEntry;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
@@ -53,7 +54,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class TeleportFlow implements TeleportTravel {
 
-  private static final String FAILED = "Something went wrong with that teleport. Try again.";
+  private static final String FAILED = EssentialsCopy.teleportFailed();
 
   private final PaperRuntime runtime;
   private final Services services;
@@ -171,9 +172,7 @@ final class TeleportFlow implements TeleportTravel {
               if (safe.isEmpty()) {
                 release(prepared);
                 Say.error(
-                    prepared.payer(),
-                    Say.TELEPORT,
-                    "Teleport cancelled: there is nowhere safe to stand.");
+                    prepared.payer(), Say.TELEPORT, EssentialsCopy.teleportCancelledNoSafeSpot());
                 return;
               }
               deliver(prepared, null, safe.orElseThrow());
@@ -185,7 +184,7 @@ final class TeleportFlow implements TeleportTravel {
   private boolean reserve(Ticket ticket) {
     var mover = ticket.mover();
     if (isBusy(mover.getUniqueId())) {
-      Say.error(mover, Say.TELEPORT, "A teleport is already under way.");
+      Say.error(mover, Say.TELEPORT, EssentialsCopy.teleportAlreadyUnderWay());
       return false;
     }
     if (services.sealed().isSealed(mover.getWorld())) {
@@ -278,7 +277,7 @@ final class TeleportFlow implements TeleportTravel {
     var ticket =
         Ticket.self(player, kind, Destination.fixed(Positions.current(player), description));
     if (isBusy(player.getUniqueId())) {
-      Say.error(player, Say.TELEPORT, "A teleport is already under way.");
+      Say.error(player, Say.TELEPORT, EssentialsCopy.teleportAlreadyUnderWay());
       return;
     }
     if (services.sealed().isSealed(player.getWorld())) {
@@ -357,13 +356,13 @@ final class TeleportFlow implements TeleportTravel {
     var mover = ticket.mover();
     var payer = ticket.payer();
     if (isBusy(mover.getUniqueId()) || isBusy(payer.getUniqueId())) {
-      Say.error(payer, Say.TELEPORT, "A teleport is already under way.");
+      Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportAlreadyUnderWay());
       notifyAcceptor(ticket, false);
       return;
     }
     var destination = ticket.destination().resolve();
     if (destination.isEmpty()) {
-      Say.error(payer, Say.TELEPORT, "Teleport cancelled: the destination is no longer there.");
+      Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportCancelledDestinationMissing());
       notifyAcceptor(ticket, false);
       return;
     }
@@ -388,14 +387,14 @@ final class TeleportFlow implements TeleportTravel {
   void moved(Player player, Location to) {
     var pending = warmingUp.get(player.getUniqueId());
     if (pending != null && Warmup.interruptedBy(pending.start(), Positions.of(to))) {
-      cancel(player.getUniqueId(), "you moved");
+      cancel(player.getUniqueId(), EssentialsCopy.teleportReasonMoved());
     }
   }
 
   /** Cancels a warmup because {@code player} took damage. */
   void damaged(Player player) {
     if (warmingUp.containsKey(player.getUniqueId())) {
-      cancel(player.getUniqueId(), "you took damage");
+      cancel(player.getUniqueId(), EssentialsCopy.teleportReasonDamaged());
     }
   }
 
@@ -403,7 +402,8 @@ final class TeleportFlow implements TeleportTravel {
   void left(UUID player) {
     List.copyOf(warmingUp.values()).stream()
         .filter(p -> involves(p.ticket(), player))
-        .forEach(p -> cancel(p.ticket().mover().getUniqueId(), "a player left"));
+        .forEach(p ->
+            cancel(p.ticket().mover().getUniqueId(), EssentialsCopy.teleportReasonPlayerLeft()));
     var ticket = busy.get(player);
     if (ticket != null) {
       release(ticket);
@@ -438,23 +438,23 @@ final class TeleportFlow implements TeleportTravel {
     displayed.put(ticket.mover().getUniqueId(), quote);
     var mover = ticket.mover();
     if (quote.cost() == 0 || ticket.paidByOther()) {
-      Say.info(mover, Say.TELEPORT, "Teleporting.");
+      Say.info(mover, Say.TELEPORT, EssentialsCopy.teleportStartingFree());
     }
     if (quote.cost() > 0) {
       var again =
           quote.cooldown().isZero()
               ? ""
-              : ". Ready again in " + DurationText.format(quote.cooldown());
+              : EssentialsCopy.teleportCooldownSuffix(DurationText.format(quote.cooldown()));
       Say.info(
           ticket.payer(),
           Say.TELEPORT,
-          label(ticket.kind()) + ": " + quote.cost() + " crystals" + again + ".");
+          EssentialsCopy.teleportStartingPaid(label(ticket.kind()), quote.cost(), again));
     }
     if (warmup.isZero() || atSpawn(mover)) {
       land(ticket);
       return;
     }
-    Say.info(mover, Say.TELEPORT, "Don't move for " + DurationText.format(warmup) + ".");
+    Say.info(mover, Say.TELEPORT, EssentialsCopy.teleportWarmupHold(DurationText.format(warmup)));
     var id = mover.getUniqueId();
     var task =
         runtime
@@ -479,7 +479,7 @@ final class TeleportFlow implements TeleportTravel {
     var destination = ticket.destination().resolve();
     if (destination.isEmpty()) {
       release(ticket);
-      Say.error(ticket.payer(), Say.TELEPORT, "Teleport cancelled: the destination is gone.");
+      Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportCancelledDestinationGone());
       return;
     }
     var target = destination.orElseThrow();
@@ -509,9 +509,7 @@ final class TeleportFlow implements TeleportTravel {
       Say.error(
           ticket.payer(),
           Say.TELEPORT,
-          "Teleport cancelled: there is nowhere safe to stand at "
-              + ticket.destination().describe()
-              + ".");
+          EssentialsCopy.teleportCancelledNoSafeSpotAt(ticket.destination().describe()));
       return;
     }
     if (refused(ticket, safe.orElseThrow())) {
@@ -535,7 +533,7 @@ final class TeleportFlow implements TeleportTravel {
           } else {
             release(ticket);
             Say.error(
-                ticket.payer(), Say.TELEPORT, "Teleport cancelled: that home is no longer shared.");
+                ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportCancelledNoLongerShared());
           }
         });
   }
@@ -560,10 +558,7 @@ final class TeleportFlow implements TeleportTravel {
                   java.util.Objects.requireNonNull(displayed.get(ticket.mover().getUniqueId()));
               if (finalQuote.cost() > shown.cost()) {
                 release(ticket);
-                Say.error(
-                    ticket.payer(),
-                    Say.TELEPORT,
-                    "Your price changed. Run the command again for a new quote. /tpinfo");
+                Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportPriceChanged());
               } else {
                 next(
                     services.payments().charge(ticket.payer().getUniqueId(), finalQuote),
@@ -597,12 +592,12 @@ final class TeleportFlow implements TeleportTravel {
             "rechecking a shared home before arrival",
             stillShared -> {
               if (stillShared) deliverChecked(ticket, payment, safe);
-              else cancel(ticket, payment, "that home is no longer shared");
+              else cancel(ticket, payment, EssentialsCopy.teleportReasonNoLongerShared());
             },
-            failure -> cancel(ticket, payment, "the shared home could not be checked"));
+            failure -> cancel(ticket, payment, EssentialsCopy.teleportReasonSharedCheckFailed()));
       } catch (RuntimeException error) {
         runtime.report("rechecking a shared home before arrival", error);
-        cancel(ticket, payment, "the shared home could not be checked");
+        cancel(ticket, payment, EssentialsCopy.teleportReasonSharedCheckFailed());
       }
       return;
     }
@@ -611,11 +606,11 @@ final class TeleportFlow implements TeleportTravel {
 
   private void deliverChecked(Ticket ticket, @Nullable Charge payment, Location safe) {
     if (!active(ticket) || !bothOnline(ticket)) {
-      abort(ticket, payment, "a player left");
+      abort(ticket, payment, EssentialsCopy.teleportReasonPlayerLeft());
       return;
     }
     if (refused(ticket, safe)) {
-      abort(ticket, payment, "travel protection changed");
+      abort(ticket, payment, EssentialsCopy.teleportReasonProtectionChanged());
       return;
     }
     var mover = ticket.mover();
@@ -636,7 +631,7 @@ final class TeleportFlow implements TeleportTravel {
         services.visits().consumePluginTeleport(mover.getUniqueId());
       }
       runtime.report("teleporting a player", e);
-      cancel(ticket, payment, "the teleport failed");
+      cancel(ticket, payment, EssentialsCopy.teleportReasonFailed());
       return;
     }
     runtime.onMain(
@@ -648,7 +643,7 @@ final class TeleportFlow implements TeleportTravel {
           }
           landed(ticket, payment, left, Boolean.TRUE.equals(moved));
         },
-        failure -> cancel(ticket, payment, "the teleport failed"));
+        failure -> cancel(ticket, payment, EssentialsCopy.teleportReasonFailed()));
   }
 
   /** Complimentary trips only unlock. Paid trips refund. */
@@ -661,7 +656,7 @@ final class TeleportFlow implements TeleportTravel {
   private void cancel(Ticket ticket, @Nullable Charge payment, String why) {
     if (payment == null) {
       release(ticket);
-      Say.error(ticket.payer(), Say.TELEPORT, "Teleport cancelled: " + why + ".");
+      Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportCancelled(why));
       return;
     }
     refundAndRelease(ticket, payment, why);
@@ -669,7 +664,7 @@ final class TeleportFlow implements TeleportTravel {
 
   private void landed(Ticket ticket, @Nullable Charge payment, Position left, boolean moved) {
     if (!moved) {
-      cancel(ticket, payment, "the teleport was blocked");
+      cancel(ticket, payment, EssentialsCopy.teleportReasonBlocked());
       return;
     }
     var mover = ticket.mover();
@@ -677,7 +672,8 @@ final class TeleportFlow implements TeleportTravel {
     recordInteraction(ticket);
     if (payment == null) {
       release(ticket, true);
-      if (mover.isOnline()) Say.success(mover, Say.TELEPORT, "Teleported.");
+      if (mover.isOnline())
+        Say.success(mover, Say.TELEPORT, EssentialsCopy.teleportArrivedSimple());
       return;
     }
     runtime.onMain(
@@ -687,17 +683,16 @@ final class TeleportFlow implements TeleportTravel {
           release(ticket, true);
           if (mover.isOnline()) {
             Say.success(
-                mover, Say.TELEPORT, "Teleported to " + ticket.destination().describe() + ".");
+                mover,
+                Say.TELEPORT,
+                EssentialsCopy.teleportArrivedAt(ticket.destination().describe()));
           }
         },
         failure -> {
           bookkeepingFailed.add(ticket.payer().getUniqueId());
           release(ticket, true);
           if (ticket.payer().isOnline()) {
-            Say.error(
-                ticket.payer(),
-                Say.TELEPORT,
-                "The teleport completed, but payment bookkeeping failed. Tell staff.");
+            Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportBookkeepingFailed());
           }
         });
   }
@@ -710,18 +705,18 @@ final class TeleportFlow implements TeleportTravel {
         "refunding a teleport",
         refunded -> {
           release(ticket);
-          var suffix =
-              payment.quote().cost() == 0
-                  ? "."
-                  : "; your " + payment.quote().cost() + " crystals were refunded.";
-          Say.error(payer, Say.TELEPORT, "Teleport cancelled: " + why + suffix);
+          if (payment.quote().cost() == 0) {
+            Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportCancelled(why));
+          } else {
+            Say.error(
+                payer,
+                Say.TELEPORT,
+                EssentialsCopy.teleportCancelledRefunded(why, payment.quote().cost()));
+          }
         },
         failure -> {
           release(ticket);
-          Say.error(
-              payer,
-              Say.TELEPORT,
-              "Teleport cancelled: " + why + ", and the refund failed. Tell staff.");
+          Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportCancelledRefundFailed(why));
         });
   }
 
@@ -757,9 +752,9 @@ final class TeleportFlow implements TeleportTravel {
     }
     pending.task().cancel();
     release(pending.ticket());
-    Say.error(pending.ticket().mover(), Say.TELEPORT, "Teleport cancelled: " + why + ".");
+    Say.error(pending.ticket().mover(), Say.TELEPORT, EssentialsCopy.teleportCancelled(why));
     if (pending.ticket().paidByOther()) {
-      Say.error(pending.ticket().payer(), Say.TELEPORT, "Teleport cancelled: " + why + ".");
+      Say.error(pending.ticket().payer(), Say.TELEPORT, EssentialsCopy.teleportCancelled(why));
     }
   }
 
@@ -768,7 +763,8 @@ final class TeleportFlow implements TeleportTravel {
     if (refusal.isEmpty()) {
       return false;
     }
-    var message = Component.text("You can't teleport there: ").append(refusal.orElseThrow());
+    var message =
+        Component.text(EssentialsCopy.teleportRefusedPrefix()).append(refusal.orElseThrow());
     var mover = ticket.mover();
     var toMover =
         services.sealed().isSealed(mover.getWorld()) ? message.append(exitHint(mover)) : message;
@@ -796,7 +792,7 @@ final class TeleportFlow implements TeleportTravel {
     player.sendMessage(
         HouseStyle.error(
             Say.TELEPORT,
-            Component.text("You can't teleport out of this world.").append(exitHint(player))));
+            Component.text(EssentialsCopy.teleportSealedOrigin()).append(exitHint(player))));
   }
 
   /** The sentence naming the way out of {@code player}'s world, or nothing. */
@@ -810,10 +806,10 @@ final class TeleportFlow implements TeleportTravel {
 
   private Optional<Component> refusal(Ticket ticket, Location destination) {
     if (services.sealed().isSealed(ticket.mover().getWorld())) {
-      return Optional.of(Component.text("you can't teleport out of this world."));
+      return Optional.of(Component.text(EssentialsCopy.teleportRefusedSealedOrigin()));
     }
     if (services.sealed().isSealed(destination)) {
-      return Optional.of(Component.text("that world is closed to teleports."));
+      return Optional.of(Component.text(EssentialsCopy.teleportRefusedSealedDestination()));
     }
     var mover = ticket.mover().getUniqueId();
     var guard = services.guards().check(mover, destination);
@@ -822,7 +818,7 @@ final class TeleportFlow implements TeleportTravel {
     }
     var visit = ticket.visit();
     if (visit.isPresent() && !visit.orElseThrow().stillFriends().getAsBoolean()) {
-      return Optional.of(Component.text("that home is no longer shared with you."));
+      return Optional.of(Component.text(EssentialsCopy.teleportRefusedNoLongerShared()));
     }
     if (ticket.entersClaims()) {
       return Optional.empty();
@@ -857,12 +853,12 @@ final class TeleportFlow implements TeleportTravel {
 
   private static String label(TeleportKind kind) {
     return switch (kind) {
-      case SPAWN -> "Spawn";
-      case HOME -> "Home";
-      case TPA -> "Tpa";
-      case BACK -> "Back";
-      case WARP -> "Warp";
-      case RTP -> "Wilderness";
+      case SPAWN -> EssentialsCopy.teleportKindSpawn();
+      case HOME -> EssentialsCopy.teleportKindHome();
+      case TPA -> EssentialsCopy.teleportKindTpa();
+      case BACK -> EssentialsCopy.teleportKindBack();
+      case WARP -> EssentialsCopy.teleportKindWarp();
+      case RTP -> EssentialsCopy.teleportKindRtp();
     };
   }
 
@@ -877,9 +873,9 @@ final class TeleportFlow implements TeleportTravel {
     var message =
         switch (refusal) {
           case TeleportRefusal.Cooldown(var cooldown) ->
-              "You can teleport again in " + DurationText.format(cooldown.remaining()) + ".";
+              EssentialsCopy.teleportRefusedCooldown(DurationText.format(cooldown.remaining()));
           case TeleportRefusal.CannotAfford(var balance, var required) ->
-              "This teleport costs " + required + " crystals; you have " + balance + ".";
+              EssentialsCopy.teleportRefusedCannotAfford(required, balance);
         };
     Say.error(ticket.payer(), Say.TELEPORT, message);
   }
@@ -938,9 +934,9 @@ final class TeleportFlow implements TeleportTravel {
         .ifPresent(player -> {
           if (player.isOnline()) {
             if (arrived) {
-              Say.success(player, Say.TELEPORT, "The teleport request completed.");
+              Say.success(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCompleted());
             } else {
-              Say.error(player, Say.TELEPORT, "The teleport request was cancelled.");
+              Say.error(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCancelled());
             }
           }
         });

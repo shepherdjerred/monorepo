@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.function.Consumer;
@@ -48,7 +49,7 @@ final class SortCommands {
       action.accept(player);
       return Command.SINGLE_SUCCESS;
     }
-    Say.error(context.getSource().getSender(), Say.SORT, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Say.SORT, QolCopy.commandPlayersOnly());
     return 0;
   }
 }

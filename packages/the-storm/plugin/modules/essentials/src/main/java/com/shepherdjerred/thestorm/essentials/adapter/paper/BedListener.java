@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.home.Home;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeError;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeRules;
@@ -76,11 +77,11 @@ final class BedListener implements Listener {
           switch (result) {
             case Result.Ok<HomeRules.Change, HomeError> ignored -> {
               beds.keep(player, position);
-              Say.success(player, Say.HOMES, "Respawn point set.");
+              Say.success(player, Say.HOMES, EssentialsCopy.bedRespawnSet());
               homesSaved.saved(player.getUniqueId());
             }
             case Result.Err<HomeRules.Change, HomeError> ignored ->
-                Say.error(player, Say.HOMES, "Could not save that respawn point.");
+                Say.error(player, Say.HOMES, EssentialsCopy.bedRespawnSaveFailed());
           }
         });
   }

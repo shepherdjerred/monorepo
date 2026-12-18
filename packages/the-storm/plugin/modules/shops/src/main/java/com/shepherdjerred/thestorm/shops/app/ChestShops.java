@@ -5,6 +5,7 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopLevy;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.CreationAttempt;
@@ -414,11 +415,10 @@ public final class ChestShops {
   /** Why a shop that passed the first checks can no longer trade, if it cannot. */
   private Optional<TradeProblem> stillTrading(SignShop shop) {
     if (!effects.tradeAllowed(shop)) {
-      return Optional.of(
-          new TradeProblem.ShopClosed("the plot lease has expired or recovery is in progress."));
+      return Optional.of(new TradeProblem.ShopClosed(ShopsCopy.closedPlotLease()));
     }
     if (registry.byId(shop.id()).isEmpty()) {
-      return Optional.of(new TradeProblem.ShopClosed("it was just removed."));
+      return Optional.of(new TradeProblem.ShopClosed(ShopsCopy.closedJustRemoved()));
     }
     return registry.closure(shop.id()).map(TradeProblem.ShopClosed::new);
   }
@@ -464,8 +464,7 @@ public final class ChestShops {
   private Optional<TradeProblem> refusal(
       SignShop shop, Direction direction, Customer customer, boolean tradingOwnStock) {
     if (!effects.tradeAllowed(shop)) {
-      return Optional.of(
-          new TradeProblem.ShopClosed("the plot lease has expired or recovery is in progress."));
+      return Optional.of(new TradeProblem.ShopClosed(ShopsCopy.closedPlotLease()));
     }
     var closure = registry.closure(shop.id());
     if (closure.isPresent()) {

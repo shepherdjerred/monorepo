@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.config.KitSettings;
 import com.shepherdjerred.thestorm.essentials.domain.kit.KitGuide;
 import java.util.List;
@@ -88,7 +89,10 @@ final class PlayerCommands {
 
   /** Announces that {@code player} is now away or back. */
   void announceAfk(Player player, boolean away) {
-    var message = player.getName() + (away ? " is now AFK." : " is no longer AFK.");
+    var message =
+        away
+            ? EssentialsCopy.afkNowAway(player.getName())
+            : EssentialsCopy.afkNoLongerAway(player.getName());
     runtime.server().getOnlinePlayers().forEach(online -> Say.info(online, Say.AFK, message));
   }
 

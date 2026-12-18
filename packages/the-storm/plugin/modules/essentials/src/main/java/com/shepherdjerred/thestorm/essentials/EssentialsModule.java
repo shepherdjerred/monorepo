@@ -30,6 +30,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
 import com.shepherdjerred.thestorm.essentials.app.WarpDirectory;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.config.EssentialsConfig;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import java.nio.file.Path;
@@ -201,7 +202,7 @@ public final class EssentialsModule implements StormModule {
         LiveMapPoints.start(
             context,
             "thestorm-warps",
-            "Warps",
+            EssentialsCopy.mapSetWarps(),
             () ->
                 warps.names().stream()
                     .flatMap(name -> warps.find(name).stream())
@@ -211,8 +212,10 @@ public final class EssentialsModule implements StormModule {
         LiveMapPoints.start(
             context,
             "thestorm-spawn",
-            "Spawn",
-            () -> java.util.List.of(point("spawn", "Spawn · /spawn", destinations.spawn())));
+            EssentialsCopy.mapSetSpawn(),
+            () ->
+                java.util.List.of(
+                    point("spawn", EssentialsCopy.mapSpawnLabel(), destinations.spawn())));
     return () -> {
       warpPoints.cancel();
       spawn.cancel();

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -19,21 +20,20 @@ final class PlacementTip {
     var settings =
         Component.text(COMMAND, NamedTextColor.AQUA, TextDecoration.UNDERLINED)
             .clickEvent(ClickEvent.runCommand(COMMAND))
-            .hoverEvent(HoverEvent.showText(Component.text("Change what auto-locks")));
-    return Notices.info(Notices.LOCKS, who(starting) + " Click to change what auto-locks: ")
-        .append(settings);
+            .hoverEvent(HoverEvent.showText(Component.text(TownsCopy.lockTipHover())));
+    return Notices.info(Notices.LOCKS, TownsCopy.lockTipPrefix(who(starting))).append(settings);
   }
 
   private static String who(Lock.Options starting) {
     if (starting.sharedWithTown() && starting.sharedWithFriends()) {
-      return "Locked for you, your town and your friends.";
+      return TownsCopy.lockTipWhoTownFriends();
     }
     if (starting.sharedWithTown()) {
-      return "Locked for you and your town.";
+      return TownsCopy.lockTipWhoTown();
     }
     if (starting.sharedWithFriends()) {
-      return "Locked for you and your friends.";
+      return TownsCopy.lockTipWhoFriends();
     }
-    return "Locked for you.";
+    return TownsCopy.lockTipWhoSelf();
   }
 }

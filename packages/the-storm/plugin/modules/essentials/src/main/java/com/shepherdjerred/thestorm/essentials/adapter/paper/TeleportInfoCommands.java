@@ -4,6 +4,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import io.papermc.paper.command.brigadier.Commands;
@@ -52,7 +53,7 @@ final class TeleportInfoCommands {
         return;
       }
     }
-    Say.error(player, Say.TELEPORT, "Use /tpinfo spawn|home|tpa|tpahere|back|warp|rtp.");
+    Say.error(player, Say.TELEPORT, EssentialsCopy.tpinfoUsageError());
   }
 
   private void show(Player player, Optional<TeleportKind> selected) {
@@ -60,37 +61,28 @@ final class TeleportInfoCommands {
         travel.status(player),
         "loading teleport information",
         status -> describe(player, status, selected),
-        failure ->
-            Say.error(
-                player, Say.TELEPORT, "Could not load teleport information. Try again later."));
+        failure -> Say.error(player, Say.TELEPORT, EssentialsCopy.tpinfoLoadFailed()));
   }
 
   private static void describe(
       Player player, TeleportTravel.Status status, Optional<TeleportKind> selected) {
-    Say.info(
-        player,
-        Say.TELEPORT,
-        "Each command has its own base price and cooldown. Stargates and vanilla travel are free.");
+    Say.info(player, Say.TELEPORT, EssentialsCopy.tpinfoHeader());
     var ramp = status.rules().ramp();
     Say.info(
         player,
         Say.TELEPORT,
-        "Each paid trip adds "
-            + ramp.crystalsPerTrip()
-            + " crystals to later trips, up to "
-            + ramp.maximumSurcharge()
-            + " extra. The surcharge resets after "
-            + DurationText.format(ramp.resetAfter())
-            + " without a paid trip.");
+        EssentialsCopy.tpinfoSurchargeRule(
+            ramp.crystalsPerTrip(),
+            ramp.maximumSurcharge(),
+            DurationText.format(ramp.resetAfter())));
     ramp.resetAt(status.history())
         .filter(status.now()::isBefore)
         .ifPresent(reset ->
             Say.info(
                 player,
                 Say.TELEPORT,
-                "Your surcharge resets in "
-                    + DurationText.format(Duration.between(status.now(), reset))
-                    + "."));
+                EssentialsCopy.tpinfoSurchargeReset(
+                    DurationText.format(Duration.between(status.now(), reset)))));
     for (var kind : TeleportKind.values()) {
       if (selected.isEmpty() || selected.orElseThrow() == kind) {
         line(player, status, kind);
@@ -100,46 +92,43 @@ final class TeleportInfoCommands {
       Say.info(
           player,
           Say.TELEPORT,
-          "Wilderness teleport is free for another "
-              + DurationText.format(Duration.between(status.now(), status.rtpFreeUntil()))
-              + ".");
+          EssentialsCopy.tpinfoRtpFreeRemaining(
+              DurationText.format(Duration.between(status.now(), status.rtpFreeUntil()))));
     }
   }
 
   private static void line(Player player, TeleportTravel.Status status, TeleportKind kind) {
     var quote = status.quote(kind);
-    var price = quote.cost() == 0 ? "free" : quote.cost() + " crystals";
+    var price =
+        quote.cost() == 0
+            ? EssentialsCopy.tpinfoPriceFree()
+            : EssentialsCopy.tpinfoPriceCrystals(quote.cost());
     var until = status.history().until(kind);
     var ready =
         status.now().isBefore(until)
-            ? "ready in " + DurationText.format(Duration.between(status.now(), until))
-            : "ready";
+            ? EssentialsCopy.tpinfoReadyIn(
+                DurationText.format(Duration.between(status.now(), until)))
+            : EssentialsCopy.tpinfoReadyNow();
     Say.info(
         player,
         Say.TELEPORT,
-        usage(kind)
-            + ": "
-            + price
-            + ", "
-            + DurationText.format(quote.cooldown())
-            + ", "
-            + ready
-            + ".");
+        EssentialsCopy.tpinfoLine(
+            usage(kind), price, DurationText.format(quote.cooldown()), ready));
   }
 
   private static String usage(TeleportKind kind) {
     return switch (kind) {
-      case SPAWN -> "/spawn";
-      case HOME -> "/home [name] (save with /sethome)";
-      case BACK -> "/back";
-      case WARP -> "/warp <name>";
-      case TPA -> "/tpa <player> or /tpahere <player>";
-      case RTP -> "/rtp [world] [biome]";
+      case SPAWN -> EssentialsCopy.tpinfoUsageSpawn();
+      case HOME -> EssentialsCopy.tpinfoUsageHome();
+      case BACK -> EssentialsCopy.tpinfoUsageBack();
+      case WARP -> EssentialsCopy.tpinfoUsageWarp();
+      case TPA -> EssentialsCopy.tpinfoUsageTpa();
+      case RTP -> EssentialsCopy.tpinfoUsageRtp();
     };
   }
 
   static Component help(TeleportKind kind) {
-    return Component.text(" [TP rules: /tpinfo " + kind.id() + "]")
+    return Component.text(EssentialsCopy.tpinfoHelpButton(kind.id()))
         .clickEvent(ClickEvent.runCommand("/tpinfo " + kind.id()));
   }
 }

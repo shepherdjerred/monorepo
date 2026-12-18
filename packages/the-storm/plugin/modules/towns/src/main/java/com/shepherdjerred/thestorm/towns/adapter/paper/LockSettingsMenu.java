@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import java.util.List;
 import java.util.Optional;
@@ -34,63 +35,63 @@ final class LockSettingsMenu implements InventoryHolder {
               10,
               LockModes.Mode.AUTO_LOCK,
               Material.TRIPWIRE_HOOK,
-              "Auto-lock",
-              "Master switch: lock what you place"),
+              TownsCopy.lockSettingsAutoLockTitle(),
+              TownsCopy.lockSettingsAutoLockDetail()),
           new Entry(
               11,
               LockModes.Mode.CONTAINERS,
               Material.CHEST,
-              "Containers",
-              "Chests, barrels, furnaces, shulker boxes and hoppers"),
+              TownsCopy.lockSettingsContainersTitle(),
+              TownsCopy.lockSettingsContainersDetail()),
           new Entry(
               12,
               LockModes.Mode.DOORS,
               Material.OAK_DOOR,
-              "Doors and gates",
-              "Doors, trapdoors and fence gates"),
+              TownsCopy.lockSettingsDoorsTitle(),
+              TownsCopy.lockSettingsDoorsDetail()),
           new Entry(
               13,
               LockModes.Mode.ENTITIES,
               Material.ITEM_FRAME,
-              "Frames and stands",
-              "Item frames and armor stands"),
+              TownsCopy.lockSettingsEntitiesTitle(),
+              TownsCopy.lockSettingsEntitiesDetail()),
           new Entry(
               14,
               LockModes.Mode.DEFAULT_TOWN,
               Material.RED_BED,
-              "Town access",
-              "New locks open for your town or camp mates"),
+              TownsCopy.lockSettingsTownAccessTitle(),
+              TownsCopy.lockSettingsTownAccessDetail()),
           new Entry(
               15,
               LockModes.Mode.DEFAULT_FRIENDS,
               Material.PLAYER_HEAD,
-              "Friend access",
-              "New locks open for your friends"),
+              TownsCopy.lockSettingsFriendAccessTitle(),
+              TownsCopy.lockSettingsFriendAccessDetail()),
           new Entry(
               20,
               LockModes.Mode.PERSIST,
               Material.BOOK,
-              "Persist",
-              "New locks copy the lock you look at when you turn this on"),
+              TownsCopy.lockSettingsPersistTitle(),
+              TownsCopy.lockSettingsPersistDetail()),
           new Entry(
               22,
               LockModes.Mode.QUIET,
               Material.NOTE_BLOCK,
-              "Quiet",
-              "Successful lock commands stay quiet"),
+              TownsCopy.lockSettingsQuietTitle(),
+              TownsCopy.lockSettingsQuietDetail()),
           new Entry(
               24,
               LockModes.Mode.DROP_TRANSFER,
               Material.HOPPER,
-              "Drop transfer",
-              "Drop an item to put it in the container you look at"));
+              TownsCopy.lockSettingsDropTransferTitle(),
+              TownsCopy.lockSettingsDropTransferDetail()));
 
   private final Inventory inventory;
 
   private LockSettingsMenu(Server server) {
     this.inventory =
         server.createInventory(
-            this, SIZE, Component.text("Lock settings", NamedTextColor.DARK_BLUE));
+            this, SIZE, Component.text(TownsCopy.lockSettingsTitle(), NamedTextColor.DARK_BLUE));
   }
 
   /** Opens the menu for {@code player}. */
@@ -114,21 +115,32 @@ final class LockSettingsMenu implements InventoryHolder {
           entry.slot(),
           item(
               entry.icon(),
-              Component.text(entry.title() + ": " + (on ? "On" : "Off"))
+              Component.text(
+                      TownsCopy.lockSettingsEntryTitle(
+                          entry.title(),
+                          on ? TownsCopy.lockSettingsEntryOn() : TownsCopy.lockSettingsEntryOff()))
                   .color(on ? NamedTextColor.GREEN : NamedTextColor.RED),
-              List.of(entry.detail(), "Click to turn " + (on ? "off" : "on"))));
+              List.of(
+                  entry.detail(),
+                  TownsCopy.lockSettingsEntryClick(
+                      on ? TownsCopy.commonStateOff() : TownsCopy.commonStateOn()))));
     }
   }
 
   private static ItemStack info(OptionalInt friends) {
     var count =
         friends.isPresent()
-            ? "You have " + friends.getAsInt() + (friends.getAsInt() == 1 ? " friend" : " friends")
-            : "Friends are not available right now";
+            ? (friends.getAsInt() == 1
+                ? TownsCopy.lockSettingsFriendsOne(friends.getAsInt())
+                : TownsCopy.lockSettingsFriendsMany(friends.getAsInt()))
+            : TownsCopy.lockSettingsFriendsUnavailable();
     return item(
         Material.PAPER,
-        Component.text("Friends", NamedTextColor.GOLD),
-        List.of(count, "Friends can open locks shared with them", "Manage them with /friend"));
+        Component.text(TownsCopy.lockSettingsFriendsTitle(), NamedTextColor.GOLD),
+        List.of(
+            count,
+            TownsCopy.lockSettingsFriendsLoreOpen(),
+            TownsCopy.lockSettingsFriendsLoreManage()));
   }
 
   private static ItemStack item(Material material, Component title, List<String> lore) {

@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
@@ -66,7 +67,7 @@ final class SpawnRegions implements Listener {
       regions.add(
           new AdminRegion(
               "arrival_" + world.getUID().toString().replace("-", "").substring(0, 24),
-              world.getName() + " arrival",
+              TownsCopy.denialSpawnArrivalRegion(world.getName()),
               new RegionAreas(List.of(), areas),
               List.of(
                   new RegionAllowance(

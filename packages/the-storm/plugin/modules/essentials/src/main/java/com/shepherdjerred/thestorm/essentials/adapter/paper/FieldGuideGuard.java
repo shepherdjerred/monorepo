@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.event.player.PlayerInsertLecternBookEvent;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import java.util.Arrays;
@@ -31,7 +32,7 @@ import org.bukkit.inventory.PlayerInventory;
 
 /** Personal field guides can be read, moved in player storage, or discarded. */
 final class FieldGuideGuard implements Listener {
-  private static final String DOCS = "Docs";
+  private static final String DOCS = EssentialsCopy.docsLabel();
 
   /** Hotbar and main inventory, excluding armor and offhand. */
   private static final int STORAGE_SLOTS = 36;
@@ -156,7 +157,7 @@ final class FieldGuideGuard implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onDrop(PlayerDropItemEvent event) {
     if (FieldGuideItems.isGuide(event.getItemDrop().getItemStack())) {
-      Say.info(event.getPlayer(), DOCS, "Guidebook discarded. Use /docs for another copy.");
+      Say.info(event.getPlayer(), DOCS, EssentialsCopy.docsDiscarded());
     }
   }
 

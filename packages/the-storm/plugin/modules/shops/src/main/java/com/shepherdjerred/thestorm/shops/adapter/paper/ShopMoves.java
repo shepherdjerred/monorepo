@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.shops.app.ShopLocks;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
 import com.shepherdjerred.thestorm.shops.app.ShopRelocation;
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import java.util.ArrayList;
@@ -44,13 +45,11 @@ final class ShopMoves implements ShopRelocation {
     }
     var player = admission.server().getPlayer(owner);
     if (player == null || !registry.isReady() || !locks.idle()) {
-      throw new IllegalArgumentException(
-          "shop data or trades are still settling; try again shortly");
+      throw new IllegalArgumentException(ShopsCopy.movesShopsSettling());
     }
     var allowed = admission.limits().allowed(ShopsPermissions.shopkeeperLevel(player));
     if (allowed == 0 || registry.ownedBy(owner) + saved.size() > allowed) {
-      throw new IllegalArgumentException(
-          "your current Shopkeeper level cannot support these recovered shops");
+      throw new IllegalArgumentException(ShopsCopy.movesShopkeeperLimit());
     }
   }
 

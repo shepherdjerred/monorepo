@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.shops.domain.price;
 
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
+
 /** Why a pair of buy and sell prices was refused. */
 public sealed interface PriceProblem {
 
@@ -17,9 +19,8 @@ public sealed interface PriceProblem {
   /** A sentence for players and config errors. */
   default String describe() {
     return switch (this) {
-      case NothingOffered() -> "a shop needs a buy price, a sell price or both";
-      case SellAboveBuy(var buy, var sell) ->
-          "the sell price (" + sell + ") must not be above the buy price (" + buy + ")";
+      case NothingOffered() -> ShopsCopy.priceNothingOffered();
+      case SellAboveBuy(var buy, var sell) -> ShopsCopy.priceSellAboveBuy(sell, buy);
     };
   }
 }

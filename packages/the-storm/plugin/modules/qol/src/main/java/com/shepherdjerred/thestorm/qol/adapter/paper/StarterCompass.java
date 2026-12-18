@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,9 +29,8 @@ import org.jspecify.annotations.Nullable;
  * /travelcompass}. Reconciling never moves or replaces an ordinary item.
  */
 final class StarterCompass {
-  static final String NAME = "Travel Compass";
-  static final String STOWED =
-      "Travel Compass put away. Use /" + TravelCompassCommand.NAME + " to get it back.";
+  static final String NAME = QolCopy.compassItemName();
+  static final String STOWED = QolCopy.compassItemStowed(TravelCompassCommand.NAME);
   private static final NamespacedKey OWNER = new NamespacedKey("thestorm", "starter_rtp_owner");
   private static final int STORAGE = 36;
   private static final int HOTBAR = 9;
@@ -117,10 +117,12 @@ final class StarterCompass {
       meta.displayName(Component.text(NAME));
       meta.lore(
           List.of(
-              Component.text("Right-click to pick a biome and travel there."),
-              Component.text(remaining + (remaining == 1 ? " trip left." : " trips left.")),
+              Component.text(QolCopy.compassItemLoreUse()),
               Component.text(
-                  "Drop it to put it away; /" + TravelCompassCommand.NAME + " brings it back.")));
+                  remaining == 1
+                      ? QolCopy.compassItemLoreSingle(remaining)
+                      : QolCopy.compassItemLoreMany(remaining)),
+              Component.text(QolCopy.compassItemLoreDrop(TravelCompassCommand.NAME))));
       // Two copies must never merge into one stack that reconciling would keep as one item.
       meta.setMaxStackSize(1);
       meta.getPersistentDataContainer()
@@ -158,7 +160,7 @@ final class StarterCompass {
           .show(
               player,
               Source.INVENTORY,
-              Component.text("Free an inventory slot for your " + NAME + "."));
+              Component.text(QolCopy.compassActionBarInventoryFull(NAME)));
       return;
     }
     inventory.setItem(empty, item(player, left));
@@ -286,23 +288,23 @@ final class StarterCompass {
   void restore(Player player) {
     var id = player.getUniqueId();
     if (!manages(player)) {
-      Say.error(player, Say.STORM, "The " + NAME + " doesn't work here.");
+      Say.error(player, Say.STORM, QolCopy.compassRestoreWrongWorld(NAME));
       return;
     }
     if (!known.contains(id)) {
-      Say.error(player, Say.STORM, "Your " + NAME + " is still loading. Try again in a moment.");
+      Say.error(player, Say.STORM, QolCopy.compassRestoreLoading(NAME));
       return;
     }
     if (remaining(player) <= 0) {
-      Say.info(player, Say.STORM, "Your " + NAME + " has no trips left. /rtp still works.");
+      Say.info(player, Say.STORM, QolCopy.compassRestoreEmpty(NAME));
       return;
     }
     logSave(id, setStowed(player, false));
     if (Arrays.stream(player.getInventory().getStorageContents()).anyMatch(StarterCompass::marked)
         || marked(player.getItemOnCursor())) {
-      Say.success(player, Say.STORM, "Your " + NAME + " is in your inventory.");
+      Say.success(player, Say.STORM, QolCopy.compassRestoreInInventory(NAME));
     } else {
-      Say.error(player, Say.STORM, "Free an inventory slot and your " + NAME + " will come back.");
+      Say.error(player, Say.STORM, QolCopy.compassRestoreInventoryFull(NAME));
     }
   }
 

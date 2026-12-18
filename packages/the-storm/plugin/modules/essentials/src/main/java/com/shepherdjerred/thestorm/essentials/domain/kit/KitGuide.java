@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.domain.kit;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,17 +17,12 @@ public final class KitGuide {
   /** The lines that describe {@code starter}, the kit every new player receives. */
   public static List<String> lines(Kit starter) {
     var lines = new ArrayList<String>();
-    lines.add(
-        starter.once()
-            ? "Starter kit: every new player receives it once, on their first join."
-            : "Starter kit: every new player receives it on their first join.");
-    lines.add("It holds " + contents(starter) + ".");
+    lines.add(starter.once() ? EssentialsCopy.kitGuideOnce() : EssentialsCopy.kitGuideRepeat());
+    lines.add(EssentialsCopy.kitGuideHolds(contents(starter)));
     if (!starter.books().isEmpty()) {
-      lines.add("Reopen the welcome book any time with /guide.");
+      lines.add(EssentialsCopy.kitGuideReopen());
     }
-    lines.add(
-        "There are no other kits to claim. Minigames hand out their own: /arena kit <class> in Mob"
-            + " Arena and /snd kit <kit> in Search and Destroy (/snd kits shows them).");
+    lines.add(EssentialsCopy.kitGuideMinigames());
     return List.copyOf(lines);
   }
 
@@ -37,7 +33,7 @@ public final class KitGuide {
   static String contents(Kit kit) {
     var parts = new ArrayList<String>();
     kit.items().forEach(item -> parts.add(describe(item)));
-    kit.books().forEach(book -> parts.add("the book \"" + book.title() + "\""));
+    kit.books().forEach(book -> parts.add(EssentialsCopy.kitGuideBook(book.title())));
     if (parts.size() == 1) {
       return parts.getFirst();
     }

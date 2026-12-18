@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.qol.domain.LiveMapUrl;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import net.kyori.adventure.text.Component;
@@ -19,7 +20,7 @@ import org.bukkit.entity.Player;
  */
 final class LiveMapCommands {
 
-  private static final String LABEL = "LiveMap";
+  private static final String LABEL = QolCopy.livemapLabel();
 
   void register(CommandRegistrar commands) {
     commands.register(Commands.literal("map").executes(LiveMapCommands::open).build());
@@ -42,11 +43,9 @@ final class LiveMapCommands {
             .decorate(TextDecoration.UNDERLINED)
             .clickEvent(ClickEvent.openUrl(url))
             .hoverEvent(
-                HoverEvent.showText(
-                    Component.text(
-                        "Click to open the LiveMap following you", NamedTextColor.GRAY)));
+                HoverEvent.showText(Component.text(QolCopy.livemapHover(), NamedTextColor.GRAY)));
     return HouseStyle.info(
-        LABEL, Component.text("Open the live map: ", NamedTextColor.GRAY).append(link));
+        LABEL, Component.text(QolCopy.livemapPrompt(), NamedTextColor.GRAY).append(link));
   }
 
   static Component consoleMessage() {

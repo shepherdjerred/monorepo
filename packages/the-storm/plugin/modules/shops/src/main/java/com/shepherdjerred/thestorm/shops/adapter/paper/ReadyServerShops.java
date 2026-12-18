@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -58,7 +59,7 @@ final class ReadyServerShops implements ServerShops {
     if (registry.isReady()) {
       return true;
     }
-    player.sendMessage(Replies.error("Shops are still loading; try again shortly."));
+    player.sendMessage(Replies.error(ShopsCopy.errorStillLoading()));
     return false;
   }
 }
