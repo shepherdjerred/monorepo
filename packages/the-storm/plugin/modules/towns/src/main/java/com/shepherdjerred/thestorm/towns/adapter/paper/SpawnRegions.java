@@ -57,18 +57,18 @@ final class SpawnRegions implements Listener {
       if ("creative".equals(world.getName())) {
         continue;
       }
-      var spawn = world.getSpawnLocation();
-      var areas = new ArrayList<Cuboid>();
-      areas.add(arrival(world, spawn.getBlockX(), spawn.getBlockZ()));
-      // Vanilla End portals arrive at the generated obsidian platform, independently of spawn.
+      // An End's spawn is the dragon island, so an arrival region would forbid building, crystals,
+      // and damage in the fight. Vanilla rebuilds the obsidian arrival platform on every entry.
       if (world.getEnvironment() == World.Environment.THE_END) {
-        areas.add(arrival(world, 100, 0));
+        continue;
       }
+      var spawn = world.getSpawnLocation();
       regions.add(
           new AdminRegion(
               "arrival_" + world.getUID().toString().replace("-", "").substring(0, 24),
               TownsCopy.denialSpawnArrivalRegion(world.getName()),
-              new RegionAreas(List.of(), areas),
+              new RegionAreas(
+                  List.of(), List.of(arrival(world, spawn.getBlockX(), spawn.getBlockZ()))),
               List.of(
                   new RegionAllowance(
                       Action.INTERACT,
