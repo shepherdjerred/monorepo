@@ -1,13 +1,16 @@
 import { strict as assert } from "node:assert";
-import { relative, resolve } from "node:path";
+import nodePath from "node:path";
 
 type Dimensions = {
   width: number;
   height: number;
 };
 
-const reportRoot = resolve(import.meta.dir, "..");
-const manifestPath = resolve(reportRoot, "visual-contract/manifest.json");
+const reportRoot = nodePath.resolve(import.meta.dir, "..");
+const manifestPath = nodePath.resolve(
+  reportRoot,
+  "visual-contract/manifest.json",
+);
 const shouldWrite = Bun.argv.includes("--write");
 
 const outputRoots = [
@@ -70,7 +73,7 @@ function pngDimensions(bytes: Uint8Array): Dimensions {
 }
 
 function svgDimensions(svg: string): Dimensions {
-  const match = svg.match(/<svg[^>]*\bwidth="(\d+)"[^>]*\bheight="(\d+)"/);
+  const match = /<svg[^>]+\bwidth="(\d+)"[^>]*\bheight="(\d+)"/.exec(svg);
   if (match?.[1] === undefined || match[2] === undefined) {
     throw new Error("SVG is missing numeric width and height attributes");
   }
@@ -126,7 +129,9 @@ async function outputEntries() {
   for (const root of outputRoots) {
     for (const extension of ["svg", "png"]) {
       const glob = new Bun.Glob(`**/*.${extension}`);
-      for await (const entry of glob.scan({ cwd: resolve(reportRoot, root) })) {
+      for await (const entry of glob.scan({
+        cwd: nodePath.resolve(reportRoot, root),
+      })) {
         paths.push(`${root}/${entry}`);
       }
     }
@@ -134,7 +139,7 @@ async function outputEntries() {
 
   return Promise.all(
     paths.toSorted().map(async (path) => {
-      const file = Bun.file(resolve(reportRoot, path));
+      const file = Bun.file(nodePath.resolve(reportRoot, path));
       const bytes = new Uint8Array(await file.arrayBuffer());
       const format = path.endsWith(".svg") ? "svg" : "png";
       const svg =
@@ -156,11 +161,14 @@ async function outputEntries() {
 }
 
 async function assetEntries() {
-  const designSystemAssetsRoot = resolve(reportRoot, "../design-system/assets");
+  const designSystemAssetsRoot = nodePath.resolve(
+    reportRoot,
+    "../design-system/assets",
+  );
   const rankGlob = new Bun.Glob("Rank=*.png");
   const rankPaths: string[] = [];
   for await (const entry of rankGlob.scan({
-    cwd: resolve(designSystemAssetsRoot, "ranks"),
+    cwd: nodePath.resolve(designSystemAssetsRoot, "ranks"),
   })) {
     rankPaths.push(`ranks/${entry}`);
   }
@@ -168,8 +176,8 @@ async function assetEntries() {
   return Promise.all(
     paths.map(async (path, order) => {
       const sourcePath = path.startsWith("fonts/")
-        ? resolve(designSystemAssetsRoot, path)
-        : resolve(designSystemAssetsRoot, "ranks", path.slice(6));
+        ? nodePath.resolve(designSystemAssetsRoot, path)
+        : nodePath.resolve(designSystemAssetsRoot, "ranks", path.slice(6));
       const bytes = new Uint8Array(await Bun.file(sourcePath).arrayBuffer());
       return { path, order, sha256: sha256(bytes) };
     }),
@@ -196,7 +204,7 @@ if (shouldWrite) {
   }
   await Bun.write(manifestPath, serialized);
   console.log(
-    `Wrote ${relative(reportRoot, manifestPath)} with ${manifest.outputs.length} immutable outputs`,
+    `Wrote ${nodePath.relative(reportRoot, manifestPath)} with ${manifest.outputs.length.toString()} immutable outputs`,
   );
 } else {
   const expected = await Bun.file(manifestPath).text();
@@ -211,6 +219,6 @@ if (shouldWrite) {
     );
   }
   console.log(
-    `Verified ${manifest.outputs.length} report outputs and ${manifest.assets.length} font/rank assets byte-for-byte`,
+    `Verified ${manifest.outputs.length.toString()} report outputs and ${manifest.assets.length.toString()} font/rank assets byte-for-byte`,
   );
 }

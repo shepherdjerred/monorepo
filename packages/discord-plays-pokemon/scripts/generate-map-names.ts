@@ -71,11 +71,11 @@ function splitPascal(s: string): string {
   // Then post-process "Mays" → "May's" (the rival's house).
   const spaced = s
     // Insert space before each uppercase letter that follows a lowercase one.
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replaceAll(/([a-z])([A-Z])/g, "$1 $2")
     // Insert space before a digit only when a lowercase letter precedes it
     // (so "Route101" → "Route 101" but "B1F" / "B2F" basement labels stay
     // glued together — uppercase + digit is treated as one unit).
-    .replace(/([a-z])(\d)/g, "$1 $2");
+    .replaceAll(/([a-z])(\d)/g, "$1 $2");
   // Note: deliberately do NOT split between digits and trailing letters so
   // "1F" / "B1F" / "2F" floor labels stay glued together.
   // Restore possessive apostrophes that pokeemerald's map IDs strip ("MaysHouse"
@@ -85,7 +85,7 @@ function splitPascal(s: string): string {
   let out = spaced;
   for (const p of possessives) {
     const re = new RegExp(`\\b${p}\\b`, "g");
-    out = out.replace(re, `${p.slice(0, -1)}'s`);
+    out = out.replaceAll(re, `${p.slice(0, -1)}'s`);
   }
   return out;
 }
@@ -102,12 +102,12 @@ lines.push("export const MAP_NAMES: readonly (readonly string[])[] = [");
 for (const [groupIndex, groupName] of data.group_order.entries()) {
   const maps = data[groupName];
   if (!Array.isArray(maps)) {
-    throw new Error(`map_groups.json missing group ${groupName}`);
+    throw new TypeError(`map_groups.json missing group ${groupName}`);
   }
   lines.push(`  // ${groupName} (group ${String(groupIndex)})`);
   lines.push("  [");
   for (const mapName of maps) {
-    const escaped = humanize(mapName).replace(/"/g, '\\"');
+    const escaped = humanize(mapName).replaceAll('"', String.raw`\"`);
     lines.push(`    "${escaped}",`);
   }
   lines.push("  ],");

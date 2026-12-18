@@ -7,7 +7,7 @@ import {
   manifestsMatchIgnoringVersion,
   readManifestMetadata,
   updateVersionsJson,
-} from "./publish.ts";
+} from "./publish-manifest.ts";
 
 test("manifest comparison ignores only the version field", () => {
   const built = {
@@ -51,7 +51,13 @@ test("versions update stages the exact nested path", async () => {
     await Bun.write(versionsPath, '{"1.0.0":"1.5.0"}\n');
     await Bun.$`git -C ${dir} add ${nested}`.quiet();
     await Bun.$`git -C ${dir} -c user.email=ci@sjer.red -c user.name=CI commit -m base`.quiet();
-    await updateVersionsJson(versionsPath, nested, "1.1.0", "1.6.0", {}, dir);
+    await updateVersionsJson({
+      gitDir: dir,
+      versionsRel: nested,
+      newVersion: "1.1.0",
+      minAppVersion: "1.6.0",
+      env: {},
+    });
     const staged = await Bun.$`git -C ${dir} diff --cached --name-only`.text();
     expect(staged.trim()).toBe(nested);
   } finally {
@@ -69,14 +75,13 @@ test("versions update rejects malformed compatibility metadata", async () => {
       '{"1.0.0":"1.5.0","not-a-version":"1.6.0"}\n',
     );
     await expect(
-      updateVersionsJson(
-        versionsPath,
-        "versions.json",
-        "1.1.0",
-        "1.6.0",
-        {},
-        dir,
-      ),
+      updateVersionsJson({
+        gitDir: dir,
+        versionsRel: "versions.json",
+        newVersion: "1.1.0",
+        minAppVersion: "1.6.0",
+        env: {},
+      }),
     ).rejects.toThrow(
       "versions.json must map semantic versions to semantic versions",
     );

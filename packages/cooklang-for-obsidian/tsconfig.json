@@ -11,5 +11,10 @@
     "lib": ["DOM", "ES2021"],
     "types": ["node", "bun-types"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "oxlint.config.ts"
+  ]
 }

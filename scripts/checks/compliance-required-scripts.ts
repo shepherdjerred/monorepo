@@ -157,15 +157,9 @@ export async function collectRequiredScriptErrors(opts: {
  */
 export const lintPathListAllowlist: ReadonlySet<string> = new Set(
   `
-packages/cooklang-for-obsidian
-packages/discord-plays-pokemon
 packages/homelab
 packages/scout-for-lol/packages/backend
 packages/scout-for-lol/packages/data
-packages/scout-for-lol/packages/design-audit
-packages/scout-for-lol/packages/frontend
-packages/scout-for-lol/packages/report
-packages/webring
 `
     .trim()
     .split("\n"),

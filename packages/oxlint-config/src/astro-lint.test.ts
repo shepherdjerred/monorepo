@@ -9,7 +9,7 @@ import {
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { convertToTsx } from "@astrojs/astro2tsx";
 import { afterEach, describe, expect, it } from "vitest";
 import { lintAstroFiles } from "./astro-lint.js";
@@ -110,44 +110,44 @@ describe("astro-remap helpers", () => {
   });
 });
 
-describe("lintAstroFiles end-to-end", () => {
-  const tmpDirs: string[] = [];
+const tmpDirs: string[] = [];
 
-  function createAstroFixture(files: Record<string, string>): string {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "oxlint-astro-test-"));
-    tmpDirs.push(dir);
-    mkdirSync(path.join(dir, "src"), { recursive: true });
-    writeFileSync(
-      path.join(dir, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: {
-          strict: true,
-          target: "ES2022",
-          module: "ESNext",
-          moduleResolution: "bundler",
-          jsx: "preserve",
-          jsxImportSource: "astro",
-          noEmit: true,
-        },
-        include: ["src/**/*"],
-      }),
-    );
-    writeFileSync(path.join(dir, "src", "env.d.ts"), ASTRO_JSX_STUB_DTS);
-    for (const [relPath, content] of Object.entries(files)) {
-      const full = path.join(dir, relPath);
-      mkdirSync(path.dirname(full), { recursive: true });
-      writeFileSync(full, content);
-    }
-    return dir;
+function createAstroFixture(files: Record<string, string>): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "oxlint-astro-test-"));
+  tmpDirs.push(dir);
+  mkdirSync(path.join(dir, "src"), { recursive: true });
+  writeFileSync(
+    path.join(dir, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "bundler",
+        jsx: "preserve",
+        jsxImportSource: "astro",
+        noEmit: true,
+      },
+      include: ["src/**/*"],
+    }),
+  );
+  writeFileSync(path.join(dir, "src", "env.d.ts"), ASTRO_JSX_STUB_DTS);
+  for (const [relPath, content] of Object.entries(files)) {
+    const full = path.join(dir, relPath);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, content);
   }
+  return dir;
+}
 
-  afterEach(() => {
-    for (const dir of tmpDirs) {
-      rmSync(dir, { recursive: true, force: true });
-    }
-    tmpDirs.length = 0;
-  });
+afterEach(() => {
+  for (const dir of tmpDirs) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  tmpDirs.length = 0;
+});
 
+describe("lintAstroFiles end-to-end", () => {
   it("reports zero false positives on clean .astro components including JSX maps and define:vars", async () => {
     const dir = createAstroFixture({
       "src/Clean.astro": `---
@@ -312,5 +312,33 @@ const label = "demo";
         severity: "error",
       }),
     ]);
+  }, 30_000);
+});
+
+describe("lintAstroFiles with an ignoring workspace config", () => {
+  it("lints nothing when the workspace config ignores every .astro file", async () => {
+    const dir = createAstroFixture({
+      "example/src/Page.astro": `---
+const label = "demo";
+---
+
+<img src="/decor.png" />
+<p>{label}</p>
+`,
+      "oxlint.config.ts": `import { recommended } from ${JSON.stringify(
+        pathToFileURL(path.join(pkgDir, "dist", "index.js")).href,
+      )};\nexport default recommended({ extraIgnores: ["**/example/**"] });\n`,
+    });
+
+    const result = await lintAstroFiles({
+      cwd: dir,
+      targets: ["."],
+      oxlintJsBin,
+      oxlintConfigBinDir,
+      runZodCheck: true,
+    });
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.errorCount).toBe(0);
   }, 30_000);
 });

@@ -1,4 +1,3 @@
 {
-  "plugin": ["typedoc-plugin-zod", "typedoc-plugin-extras"],
-  "customJs": "analytics.js"
+  "plugin": ["typedoc-plugin-zod", "typedoc-plugin-extras"]
 }

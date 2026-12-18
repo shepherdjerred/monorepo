@@ -14,17 +14,16 @@ import ts from "typescript";
 import {
   buildLineStarts,
   collectCompileDiagnostics,
-  parseOxlintJsonDiagnostics,
   remapOxlintDiagnostics,
   remapZodDiagnostics,
   type EmittedEntry,
-  type OxlintJsonDiagnostic,
 } from "./astro-remap.js";
 import {
   createShadowOxlintConfig,
   createShadowTsconfig,
   resolveWorkspaceConfigPath,
   runAstroTemplateEslint,
+  parseAstroOxlintOutput,
   spawnOxlintProcess,
 } from "./astro-shadow.js";
 import { normalizeRelativePath, type LintDiagnostic } from "./suppressions.js";
@@ -388,21 +387,7 @@ export async function lintAstroFiles(
         : Promise.resolve<LintDiagnostic[]>([]),
     ]);
 
-    let parsedDiagnostics: OxlintJsonDiagnostic[] = [];
-    if (oxlintRes.stdout.trim().length > 0) {
-      try {
-        const rawJson: unknown = JSON.parse(oxlintRes.stdout);
-        parsedDiagnostics = parseOxlintJsonDiagnostics(rawJson);
-      } catch {
-        throw new Error(
-          `Failed to parse Oxlint JSON output for .astro files (exit ${String(oxlintRes.exitCode)}): ${oxlintRes.stderr || oxlintRes.stdout.slice(0, 500)}`,
-        );
-      }
-    } else if (oxlintRes.exitCode !== 0 && oxlintRes.stderr.trim().length > 0) {
-      throw new Error(
-        `Oxlint failed on .astro files (exit ${String(oxlintRes.exitCode)}): ${oxlintRes.stderr.trim()}`,
-      );
-    }
+    const parsedDiagnostics = parseAstroOxlintOutput(oxlintRes);
 
     const allDiagnostics: LintDiagnostic[] = [
       ...compileDiagnostics,

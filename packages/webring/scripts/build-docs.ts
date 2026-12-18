@@ -9,7 +9,7 @@ const browser = await Bun.build({
   format: "iife",
   target: "browser",
   define: {
-    "process.env.TURBO_HASH": JSON.stringify(process.env["TURBO_HASH"] ?? ""),
+    turboHash: JSON.stringify(Bun.env["TURBO_HASH"] ?? ""),
   },
 });
 if (!browser.success)

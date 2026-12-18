@@ -20,7 +20,7 @@ async function writeVisual(
   png: Uint8Array,
 ): Promise<void> {
   assert.match(svg, /^<svg /);
-  assert.deepEqual([...png.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   await Promise.all([
     Bun.write(`${outputDirectory}/${name}.svg`, svg),
     Bun.write(`${outputDirectory}/${name}.png`, png),
@@ -67,27 +67,20 @@ assert.equal(
   "Victory, Defeat, and Surrender must produce distinct reports",
 );
 
+const [fullImage, partialSvg, partialImage, postImage, partialPostImage] =
+  await Promise.all([
+    loadingScreenToImage(fullPrematch),
+    loadingScreenToSvg(partialPrematch),
+    loadingScreenToImage(partialPrematch),
+    classicMatchToImage(postmatch),
+    classicMatchToImage(partialPostmatch),
+  ]);
+
 await Promise.all([
-  writeVisual(
-    "prematch-full-5v5",
-    fullSvg,
-    await loadingScreenToImage(fullPrematch),
-  ),
-  writeVisual(
-    "prematch-partial-3v2",
-    await loadingScreenToSvg(partialPrematch),
-    await loadingScreenToImage(partialPrematch),
-  ),
-  writeVisual(
-    "postmatch-full-5v5",
-    postSvg,
-    await classicMatchToImage(postmatch),
-  ),
-  writeVisual(
-    "postmatch-partial-3v2",
-    partialPostSvg,
-    await classicMatchToImage(partialPostmatch),
-  ),
+  writeVisual("prematch-full-5v5", fullSvg, fullImage),
+  writeVisual("prematch-partial-3v2", partialSvg, partialImage),
+  writeVisual("postmatch-full-5v5", postSvg, postImage),
+  writeVisual("postmatch-partial-3v2", partialPostSvg, partialPostImage),
 ]);
 
 console.log(`Classic visual verification wrote ${outputDirectory}`);

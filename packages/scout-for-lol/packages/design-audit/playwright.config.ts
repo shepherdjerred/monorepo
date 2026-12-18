@@ -27,8 +27,8 @@ const startLocalServers =
   env["SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS"] === "true";
 if (
   isNightly &&
-  env["CI"] === "true" &&
   !startLocalServers &&
+  env["CI"] === "true" &&
   (env["SCOUT_DESIGN_AUDIT_BASE_URL"] === undefined ||
     env["SCOUT_DESIGN_AUDIT_BASE_URL"].length === 0) &&
   [
