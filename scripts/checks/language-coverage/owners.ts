@@ -4,7 +4,10 @@
  * Root tools run once over the whole tree from a root script in
  * `VERIFY_TASKS`; their reach comes from the same predicates and ignore files
  * the tools use. Workspace tools reach a file when a command CI runs in the
- * file's own workspace (see `workspaces.ts`) invokes them. Each rule is the
+ * file's own workspace (see `workspaces.ts`) invokes them; Gradle tools also
+ * need the run's build root to contain the file (see `gradle.ts`). A file type
+ * and aspect no tool here covers is untooled, and its gaps are not counted
+ * (see `allowlist.ts`). Each rule is the
  * plan's "Owner map for A1", read from the repository instead of written down.
  */
 
@@ -14,6 +17,13 @@ import {
   extensionOf,
   type FileType,
 } from "../../tools/quality-ratchet-files.ts";
+import {
+  buildRootDir,
+  gradleRunsReaching,
+  runsTask,
+  type SpotlessKotlin,
+  spotlessKotlinCovers,
+} from "./gradle.ts";
 import { targetCovers } from "./patterns.ts";
 
 export type Aspect = "format" | "lint";
@@ -32,6 +42,8 @@ export type ReachContext = {
     | undefined;
   /** Workspaces whose `.golangci.yml` enables formatters. */
   readonly golangciFormatters: ReadonlySet<string>;
+  /** Gradle build roots that apply a ktfmt convention, with its globs. */
+  readonly spotlessKotlin: ReadonlyMap<string, SpotlessKotlin>;
 };
 
 export type Tool = {
@@ -84,6 +96,31 @@ function workspaceTool(
     reaches: (path, context) =>
       context.workspace(path)?.commands.some((line) => command.test(line)) ??
       false,
+  };
+}
+
+/**
+ * A tool a Gradle run reaches: the workspace runs Gradle with a build root
+ * that contains the file and, when `tasks` is given, one of those tasks.
+ * `lint` is the-storm's aggregate over `spotlessCheck` and every Pmd task.
+ */
+function gradleTool(
+  name: string,
+  aspect: Aspect,
+  types: readonly FileType[],
+  tasks?: readonly string[],
+): Tool {
+  return {
+    name,
+    aspect,
+    types,
+    reaches: (path, context) => {
+      const workspace = context.workspace(path);
+      if (workspace === undefined) return false;
+      return gradleRunsReaching(workspace.dir, workspace.commands, path).some(
+        (run) => tasks === undefined || runsTask(run, tasks),
+      );
+    },
   };
 }
 
@@ -213,9 +250,29 @@ export const TOOLS: readonly Tool[] = [
     ["csharp", "msbuild", "xaml"],
     /\bdotnet(?:\.ts)? build\b/u,
   ),
-  workspaceTool("Spotless", "format", ["java"], /\bspotlessCheck\b/u),
-  workspaceTool("PMD, Error Prone", "lint", ["java"], /\bpmdMain\b/u),
-  workspaceTool("Gradle (compiled)", "lint", ["kotlin"], /\bgradle\b/u),
+  gradleTool("Spotless", "format", ["java"], ["spotlessCheck", "lint"]),
+  {
+    name: "Spotless (ktfmt)",
+    aspect: "format",
+    types: ["kotlin"],
+    reaches: (path, context) => {
+      const workspace = context.workspace(path);
+      if (workspace === undefined) return false;
+      return gradleRunsReaching(workspace.dir, workspace.commands, path).some(
+        (run) => {
+          const root = buildRootDir(workspace.dir, run);
+          const spec = context.spotlessKotlin.get(root);
+          return (
+            spec !== undefined &&
+            runsTask(run, ["spotlessCheck", "lint"]) &&
+            spotlessKotlinCovers(root, spec, path)
+          );
+        },
+      );
+    },
+  },
+  gradleTool("PMD, Error Prone", "lint", ["java"], ["pmdMain", "lint"]),
+  gradleTool("Gradle (compiled)", "lint", ["kotlin"]),
   workspaceTool("prisma validate", "lint", ["prisma"], /\bprisma validate\b/u),
 ];
 
@@ -233,6 +290,13 @@ export function toolsReaching(
       tool.types.includes(type) &&
       tool.reaches(path, context),
   ).map((tool) => tool.name);
+}
+
+/** True when some tool exists for `type` and `aspect`, wherever it runs. */
+export function isTooled(type: FileType, aspect: Aspect): boolean {
+  return TOOLS.some(
+    (tool) => tool.aspect === aspect && tool.types.includes(type),
+  );
 }
 
 /** Root tools whose script is missing from `package.json` or from `VERIFY_TASKS`. */

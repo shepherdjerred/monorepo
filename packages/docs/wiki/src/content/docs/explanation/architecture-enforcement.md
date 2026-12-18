@@ -322,14 +322,25 @@ A file aspect with no tool needs an entry in
 and say why no tool should read the files: images, fonts, lock files,
 generated data, vendored code, JSON validated by its owning package,
 checksummed SQL migrations. `gaps` are the holes that a later change will
-close, counted per file type, aspect and workspace, each naming the slice that
-closes it. The check runs in report mode: today's holes are all listed, and it
-prints a table of every file type with the tools that reach it.
+close, one entry per file type and aspect, each naming the slice that closes
+it. The check runs in report mode: today's holes are all listed, and it prints
+a table of every file type with the tools that reach it.
 
-The list only shrinks. A new file in a hole fails, and so does a new file type
-with no tool and no exemption. A count that falls, or an exemption that matches
-nothing any more, also fails until `--shrink` lowers the count or the entry is
-removed, so the list stays exact. Once `gaps` is empty, every file in the
+A gap is counted only where a contributor can act on it. When a tool exists
+for the type and aspect but does not reach some files, as with TypeScript
+outside a workspace's oxlint path, the entry counts files per workspace and
+only shrinks: a new file in the hole fails, and so does a count that falls
+until `--shrink` lowers it. When no tool exists anywhere for the pair, as for
+SQL lint, YAML lint or PHP, the entry carries no counts and the report prints
+its total: every new migration or YAML file would otherwise fail CI with
+nothing the author could fix. The check reads which pairs have a tool from its
+own tool table, not from a hand-written list. Once a slice adds the tool,
+`--shrink` records that day's counts and the pair is counted from then on.
+
+Some failures do not depend on a tool existing. A file with no type and no
+exemption fails, and so does a type and aspect with no entry. An entry with
+no hole left fails, as does an exemption that matches nothing any more, and a
+root tool missing from `VERIFY_TASKS`. Once `gaps` is empty, every file in the
 repository is formatted and linted or carries a reason it is not.
 
 ## Related

@@ -7,9 +7,11 @@
  * a type from its name or shebang (`fileTypeOf` in
  * `scripts/tools/quality-ratchet-files.ts`, which the quality ratchet shares),
  * and each aspect (format, lint) gets the tools that reach it (`owners.ts`).
- * A file aspect with no tool must match an exemption or a counted gap in
+ * A file aspect with no tool must match an exemption or a gap in
  * `exemptions.json` (`allowlist.ts`). The check runs in report mode: today's
- * holes are listed as gaps, which only shrink.
+ * holes are listed as gaps. Where a tool exists for the type and aspect the
+ * gap is counted per workspace and only shrinks; where none exists yet it is
+ * reported with its total but not counted.
  *
  *   bun run check-language-coverage           # report and check
  *   bun run check-language-coverage --shrink  # lower gap counts after a fix
@@ -41,6 +43,7 @@ import {
   toolsReaching,
   unwiredRootTools,
 } from "./owners.ts";
+import { spotlessKotlinRoots } from "./gradle.ts";
 import { globMatcher, gitignoreMatcher } from "./patterns.ts";
 import {
   loadWorkspaces,
@@ -129,6 +132,11 @@ async function reachContext(
         : [];
     }),
   );
+  const gradleScripts = await Promise.all(
+    files
+      .filter((file) => file.path.endsWith(".gradle.kts"))
+      .map(async (file) => ({ path: file.path, text: await text(file.path) })),
+  );
   return {
     oxfmtIgnored: gitignoreMatcher(
       IgnoreListSchema.parse(Bun.JSONC.parse(await text(".oxfmtrc.json")))
@@ -152,6 +160,7 @@ async function reachContext(
     ),
     workspace: (filePath) => ownerWorkspace(workspaces, filePath),
     golangciFormatters: new Set(golangci.flat()),
+    spotlessKotlin: spotlessKotlinRoots(gradleScripts),
   };
 }
 
@@ -249,15 +258,25 @@ export function report(
     (sum, count) => sum + count,
     0,
   );
-  const groups = Object.values(allowlist.gaps).flatMap((gap) =>
-    Object.values(gap.files),
+  const counted = Object.values(allowlist.gaps).filter(
+    (gap) => gap.files !== undefined,
   );
+  const groups = counted.flatMap((gap) => Object.values(gap.files ?? {}));
   const gapFiles = groups.reduce((sum, count) => sum + count, 0);
+  const uncounted = [...evaluation.uncounted].toSorted(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  const uncountedFiles = uncounted.reduce((sum, [, count]) => sum + count, 0);
   lines.push(
     "",
     `${coverage.files.length.toString()} tracked files outside sandbox/ (plus ${coverage.symlinks.toString()} symlinks, whose targets are checked where they live).`,
     `Exemptions: ${allowlist.exemptions.length.toString()} entries covering ${exemptFiles.toString()} file aspects.`,
-    `Allowlisted gaps: ${Object.keys(allowlist.gaps).length.toString()} type and aspect pairs in ${groups.length.toString()} groups, covering ${gapFiles.toString()} file aspects.`,
+    `Counted gaps (a tool exists but does not reach the files; they only shrink): ${counted.length.toString()} type and aspect pairs in ${groups.length.toString()} groups, covering ${gapFiles.toString()} file aspects.`,
+    `Uncounted gaps (no tool exists for the type and aspect yet; reported, not compared): ${uncounted.length.toString()} pairs covering ${uncountedFiles.toString()} file aspects:`,
+    ...uncounted.map(
+      ([pair, count]) =>
+        `  ${pair} ${count.toString()} (${allowlist.gaps[pair]?.closes ?? ""})`,
+    ),
   );
   return lines.join("\n");
 }
