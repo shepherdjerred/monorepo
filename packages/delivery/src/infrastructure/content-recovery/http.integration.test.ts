@@ -39,7 +39,6 @@ test("actual HTTP accepts non-UUID admin recovery identity while paused and refu
     config: {
       publicOrigin: "http://delivery.test",
       writesEnabled: () => Promise.resolve(false),
-      enabledEnvironments: () => Promise.resolve(["sjer-red/prod"]),
       operatorLogins: () => Promise.resolve([]),
       trustedProxyAddresses: () =>
         Promise.reject(new Error("Bearer requests must not query Kubernetes")),

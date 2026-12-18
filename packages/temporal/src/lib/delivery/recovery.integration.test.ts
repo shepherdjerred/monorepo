@@ -244,7 +244,6 @@ function createRecoveryTestApp() {
         },
       ],
       writesEnabled: async () => false,
-      enabledEnvironments: async () => [],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
     },

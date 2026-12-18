@@ -53,11 +53,7 @@ const reader = {
 beforeAll(async () => {
   cluster = await createTestDatabase();
   fixture = await controlPlaneFixture(cluster.database);
-  api = executionApiFixture(
-    fixture.delivery,
-    [fixture.environment.id],
-    async () => writes,
-  );
+  api = executionApiFixture(fixture.delivery, async () => writes);
   vi.stubEnv("DELIVERY_API_URL", api.server.url.origin);
   vi.stubEnv("DELIVERY_EXECUTOR_TOKEN", "platform-test-executor");
 }, 60_000);

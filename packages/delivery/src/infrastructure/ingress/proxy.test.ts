@@ -21,7 +21,6 @@ function config(
     ],
     trustedProxyAddresses,
     writesEnabled: async () => false,
-    enabledEnvironments: async () => [],
     operatorLogins: async () => ["operator@example.com"],
   };
 }

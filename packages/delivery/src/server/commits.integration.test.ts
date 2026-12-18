@@ -183,7 +183,6 @@ beforeAll(async () => {
       publicOrigin: "http://delivery.test",
       machineCredentials: [{ token: TOKEN, principal: testExecutor }],
       writesEnabled: () => Promise.resolve(true),
-      enabledEnvironments: () => Promise.resolve([]),
       operatorLogins: () => Promise.resolve([testOperator.id]),
       trustedProxyAddresses: () => Promise.resolve(["127.0.0.1"]),
     },

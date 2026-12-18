@@ -68,11 +68,6 @@ function app(writes = false, sourceRevision = source) {
         },
       ],
       writesEnabled: () => Promise.resolve(writes),
-      // v2 ownership admits by catalog lifecycle and never reads this flag.
-      enabledEnvironments: () =>
-        Promise.reject(
-          new Error("ownership read delivery-enabled-environments"),
-        ),
     },
     sourceRevision,
   );
@@ -465,7 +460,6 @@ test("fresh admission changes during the same PG observation fail closed", async
     context.delivery,
     {
       machineCredentials: [adminCredential],
-      enabledEnvironments: () => Promise.resolve([]),
       writesEnabled: () => Promise.resolve(calls++ > 0),
     },
     source,

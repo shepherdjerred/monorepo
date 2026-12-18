@@ -93,7 +93,6 @@ function startApi() {
         { token: executorToken, principal: testExecutor },
       ],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [registration.id],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
     },

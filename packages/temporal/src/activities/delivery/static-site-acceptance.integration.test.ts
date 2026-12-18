@@ -109,7 +109,6 @@ test("the static adapter's evidence can finish its exact deployment through the 
         },
       ],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => ["wiki/prod"],
       operatorLogins: async () => [],
       trustedProxyAddresses: async () => [],
     },

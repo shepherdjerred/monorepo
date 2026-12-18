@@ -114,7 +114,6 @@ beforeAll(async () => {
       },
     ],
     writesEnabled: () => Promise.resolve(writes),
-    enabledEnvironments: () => Promise.resolve([]),
   });
 }, 60_000);
 
@@ -391,7 +390,6 @@ describe("the browser API's guards and signals over tRPC", () => {
     const metered = createTestApp(delivery, {
       machineCredentials: [],
       writesEnabled: () => Promise.resolve(true),
-      enabledEnvironments: () => Promise.resolve([]),
     });
     await metered.request("/healthz", { method: "PROPFIND" });
     await metered.request("/healthz", { method: "REPORT" });
@@ -410,7 +408,6 @@ describe("the browser API's guards and signals over tRPC", () => {
       {
         machineCredentials: [],
         writesEnabled: () => Promise.reject(failure),
-        enabledEnvironments: () => Promise.resolve([]),
       },
       undefined,
       { reportError: (error) => reported.push(error) },

@@ -6,10 +6,7 @@ import type { RequestLoad } from "#server/request-load.ts";
 import { fixtureEnrichment } from "./enrichment-fixture.ts";
 import { testOperator } from "./seed.ts";
 
-type TestConfig = Pick<
-  RuntimeConfig,
-  "machineCredentials" | "writesEnabled" | "enabledEnvironments"
->;
+type TestConfig = Pick<RuntimeConfig, "machineCredentials" | "writesEnabled">;
 type AppOptions = Parameters<typeof createApp>[0];
 
 /** The isolated loopback ingress every test app shares: CI doubles, peer and operator. */
@@ -60,7 +57,6 @@ export function createHubTestApp(
     ...testIngress(delivery, {
       machineCredentials: [],
       writesEnabled: () => Promise.resolve(true),
-      enabledEnvironments: () => Promise.resolve(["arcade/prod"]),
     }),
     changeFeed,
     enrichment: fixtureEnrichment(delivery.database),

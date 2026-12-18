@@ -161,7 +161,6 @@ function pausedApi() {
       },
     ],
     writesEnabled: async () => false,
-    enabledEnvironments: async () => [],
   });
 }
 

@@ -20,7 +20,6 @@ beforeAll(async () => {
     {
       machineCredentials: [],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
     },
     undefined,
     { reportError: (error) => reported.push(error) },
@@ -43,7 +42,6 @@ beforeAll(async () => {
     {
       machineCredentials: [],
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
     },
     undefined,
     {

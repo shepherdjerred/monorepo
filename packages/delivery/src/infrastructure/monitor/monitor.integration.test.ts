@@ -339,7 +339,6 @@ describe("an alarm while writes are paused (W2)", () => {
     const app = createTestApp(context.delivery, {
       machineCredentials: [{ token, principal: testExecutor }],
       writesEnabled: () => Promise.resolve(writes),
-      enabledEnvironments: () => Promise.resolve(["arcade/prod"]),
     });
     const post = (path: string, body: unknown) =>
       app.request(path, {

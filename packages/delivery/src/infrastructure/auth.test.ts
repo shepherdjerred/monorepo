@@ -20,7 +20,6 @@ const config: RuntimeConfig = {
     },
   ],
   writesEnabled: async () => true,
-  enabledEnvironments: async () => ["arcade/prod"],
   operatorLogins: async () => ["operator@example.com"],
   trustedProxyAddresses: async () => ["127.0.0.1"],
 };

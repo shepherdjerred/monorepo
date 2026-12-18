@@ -1472,7 +1472,7 @@
     "packages/delivery/e2e/lists.spec.ts": 452,
     "packages/delivery/e2e/model-recovery.ts": 445,
     "packages/delivery/e2e/model.spec.ts": 492,
-    "packages/delivery/e2e/model.ts": 498,
+    "packages/delivery/e2e/model.ts": 470,
     "packages/delivery/e2e/navigation.spec.ts": 436,
     "packages/delivery/e2e/overview.spec.ts": 444,
     "packages/delivery/src/client/model/deployment-outcome.tsx": 485,

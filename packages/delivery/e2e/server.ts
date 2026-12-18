@@ -143,11 +143,6 @@ async function startHarness() {
     cluster,
     delivery: platform.delivery,
     port: harnessPort,
-    enabledEnvironments: [
-      "arcade/prod",
-      scout.environmentId,
-      ...platform.environmentIds,
-    ],
     // Scout production runs its accepted build beside one retained worker
     // build, as its Application's pool does.
     liveImages: {

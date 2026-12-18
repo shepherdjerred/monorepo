@@ -177,7 +177,6 @@ test("the executor's stage route never records an attestation stage", async () =
   const app = createTestApp(context.delivery, {
     machineCredentials: [{ token, principal: testExecutor }],
     writesEnabled: () => Promise.resolve(true),
-    enabledEnvironments: () => Promise.resolve(["arcade/prod"]),
   });
   const write = (key: string) =>
     app.request(`/api/v1/deployments/${deployment.id}/stages`, {

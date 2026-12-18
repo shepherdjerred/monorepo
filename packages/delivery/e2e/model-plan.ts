@@ -7,9 +7,9 @@ import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
 // waits for a human, Argo CD's operator-run recipe waits for an attested
 // stage, and a channel recipe publishes Arcade's client package.
 
-export const STACK_PROD = "tofu-cloudflare/prod";
-export const OPERATOR_PROD = "tofu-argocd/prod";
-export const CHANNEL_PROD = "arcade-client/prod";
+const STACK_PROD = "tofu-cloudflare/prod";
+const OPERATOR_PROD = "tofu-argocd/prod";
+const CHANNEL_PROD = "arcade-client/prod";
 const CHANNEL = "arcade-client";
 const CHANNEL_ARCHIVE = "archive:arcade-client";
 const STACK = "tofu-cloudflare";

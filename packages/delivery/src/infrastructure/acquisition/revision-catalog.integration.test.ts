@@ -130,7 +130,6 @@ function api(revisionCatalog?: RevisionCatalogReader) {
     context.delivery,
     {
       writesEnabled: async () => true,
-      enabledEnvironments: async () => [],
       machineCredentials: [
         { token: "upstream-test-publisher", principal: testPublisher },
       ],
