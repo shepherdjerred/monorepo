@@ -72,9 +72,9 @@ const PROFILE_DEFINITIONS = {
     fullRefreshBudgetPerRun: 8,
     // 05:15 PT, one hour after Glitter: both guilds share one worker slot.
     dailyCron: "15 5 * * *",
-    // The daily schedule registers paused until the operator verifies the
-    // first complete snapshot, then flips this to true.
-    firstSnapshotApproved: false,
+    // The operator verified the first complete snapshot, so a recreated
+    // schedule registers unpaused.
+    firstSnapshotApproved: true,
   },
 } as const satisfies Record<string, z.input<typeof GuildProfileSchema>>;
 

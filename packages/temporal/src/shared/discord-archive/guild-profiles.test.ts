@@ -61,7 +61,7 @@ describe("Discord archive guild profiles", () => {
       publishAnalytics: true,
       fullRefreshBudgetPerRun: 8,
       dailyCron: "15 5 * * *",
-      firstSnapshotApproved: false,
+      firstSnapshotApproved: true,
     });
   });
 
