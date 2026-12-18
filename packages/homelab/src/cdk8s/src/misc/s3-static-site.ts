@@ -437,9 +437,7 @@ export class S3StaticSites extends Construct {
       "/spec/template/spec/containers/0/envFrom",
       [
         {
-          secretRef: {
-            name: props.credentialsSecretName,
-          },
+          secretRef: { name: props.credentialsSecretName },
         },
       ],
     );

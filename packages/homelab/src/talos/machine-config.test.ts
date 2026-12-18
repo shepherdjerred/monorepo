@@ -10,8 +10,6 @@ import {
   assertOnlySandboxPolicyChanged,
   LISKOV_SOURCE_PATCHES,
   parseMachineConfig,
-  nativeTalosRunner,
-  resolveNativeTalosExecutable,
   prepareTorvaldsSandboxUpdate,
   PROMOTION_PROFILES,
   TORVALDS_SOURCE_PATCHES,
@@ -19,6 +17,10 @@ import {
   validateTorvaldsSource,
   type TalosRunner,
 } from "./machine-config.ts";
+import {
+  nativeTalosRunner,
+  resolveNativeTalosExecutable,
+} from "./talos-runner.ts";
 
 const profileNames = PROMOTION_PROFILES.map((profile) => profile.profileName);
 const [profileName = ""] = profileNames;

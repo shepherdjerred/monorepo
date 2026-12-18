@@ -104,6 +104,21 @@ export type FirstPartyWorkerProps = {
  * Resources are created in the given scope, not under this construct, so their
  * names do not carry its id: `id` only has to be unique in the chart.
  */
+function applyWorkerDeploymentOptions(
+  deployment: Deployment,
+  props: FirstPartyWorkerProps,
+): void {
+  if (props.hostUsers === false) {
+    applyUserNamespaces(deployment);
+  }
+  if (props.priorityClassName !== undefined) {
+    setDeploymentPriorityClass(deployment, props.priorityClassName);
+  }
+  if (props.revisionHistoryLimit !== false) {
+    setRevisionHistoryLimit(deployment, props.revisionHistoryLimit);
+  }
+}
+
 export class FirstPartyWorker extends Construct {
   readonly deployment: Deployment;
   /** The main container, for what the props do not model. */
@@ -128,11 +143,7 @@ export class FirstPartyWorker extends Construct {
       dns: DEFAULT_POD_DNS,
       ...props.deployment,
     });
-    if (props.hostUsers === false) {
-      applyUserNamespaces(this.deployment);
-    }
-    if (props.priorityClassName !== undefined)
-      setDeploymentPriorityClass(this.deployment, props.priorityClassName);
+    applyWorkerDeploymentOptions(this.deployment, props);
 
     const containers = props.containers(this.deployment);
 
@@ -168,8 +179,6 @@ export class FirstPartyWorker extends Construct {
         withCommonProps({ ...sidecar, resources: sidecar.resources }),
       );
     }
-    if (props.revisionHistoryLimit !== false)
-      setRevisionHistoryLimit(this.deployment, props.revisionHistoryLimit);
 
     if (props.metrics !== undefined) {
       const { metrics } = props;
