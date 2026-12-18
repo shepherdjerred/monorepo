@@ -12,94 +12,172 @@ import {
   type Principal,
 } from "#shared/contract.ts";
 
-export function registerContentRecoveryRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+const FailContentRecoverySchema = z.strictObject({
+  message: z.string().min(1).max(4000),
+});
+
+export function createContentRecoveryHandlers(
   delivery: Delivery,
   enabled: (environmentId: string) => Promise<void>,
 ) {
+  return {
+    async request(
+      principal: Principal,
+      deploymentId: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.requestContentRecovery(
+        deploymentId,
+        RequestContentRecoverySchema.parse(await readBody()),
+        principal,
+      );
+    },
+    detail(principal: Principal, id: string) {
+      return delivery.contentRecovery(id, principal);
+    },
+    async recordNative(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.recordContentRecoveryNative(
+        id,
+        ContentRecoveryNativeReceiptSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async recordBarrier(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.recordContentRecoveryBarrier(
+        id,
+        DispatchBarrierSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async admitRepair(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const context = await delivery.contentRecovery(id, principal);
+      await enabled(context.deployment.environment.id);
+      return await delivery.admitContentRecoveryRepair(
+        id,
+        AdmitContentRecoveryRepairSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async complete(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.completeContentRecovery(
+        id,
+        CompleteContentRecoverySchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async fail(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      const { message } = FailContentRecoverySchema.parse(await readBody());
+      return await delivery.failContentRecovery(id, message, principal);
+    },
+    async admitRestore(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.admitContentRecoveryRestore(
+        id,
+        ContentRecoveryOwnershipSchema.parse(await readBody()),
+        principal,
+      );
+    },
+    async restored(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      return await delivery.restoredContentRecovery(
+        id,
+        ContentBarrierRestorationSchema.parse(await readBody()),
+        principal,
+      );
+    },
+  };
+}
+export type ContentRecoveryHandlers = ReturnType<
+  typeof createContentRecoveryHandlers
+>;
+
+export function registerContentRecoveryRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: ContentRecoveryHandlers,
+) {
   app.post("/api/v1/deployments/:id/content-recovery", async (c) =>
     c.json(
-      await delivery.requestContentRecovery(
-        c.req.param("id"),
-        RequestContentRecoverySchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.request(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
       201,
     ),
   );
   app.get("/api/v1/content-recovery/:id", async (c) =>
-    c.json(
-      await delivery.contentRecovery(c.req.param("id"), c.get("principal")),
-    ),
+    c.json(await handlers.detail(c.get("principal"), c.req.param("id"))),
   );
   app.post("/api/v1/content-recovery/:id/native", async (c) =>
     c.json(
-      await delivery.recordContentRecoveryNative(
-        c.req.param("id"),
-        ContentRecoveryNativeReceiptSchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.recordNative(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );
   app.post("/api/v1/content-recovery/:id/barrier", async (c) =>
     c.json(
-      await delivery.recordContentRecoveryBarrier(
-        c.req.param("id"),
-        DispatchBarrierSchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.recordBarrier(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );
-  app.post("/api/v1/content-recovery/:id/admit-repair", async (c) => {
-    const context = await delivery.contentRecovery(
-      c.req.param("id"),
-      c.get("principal"),
-    );
-    await enabled(context.deployment.environment.id);
-    return c.json(
-      await delivery.admitContentRecoveryRepair(
-        c.req.param("id"),
-        AdmitContentRecoveryRepairSchema.parse(await c.req.json()),
-        c.get("principal"),
+  app.post("/api/v1/content-recovery/:id/admit-repair", async (c) =>
+    c.json(
+      await handlers.admitRepair(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
-    );
-  });
+    ),
+  );
   app.post("/api/v1/content-recovery/:id/complete", async (c) =>
     c.json(
-      await delivery.completeContentRecovery(
-        c.req.param("id"),
-        CompleteContentRecoverySchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.complete(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );
-  app.post("/api/v1/content-recovery/:id/fail", async (c) => {
-    const { message } = z
-      .strictObject({ message: z.string().min(1).max(4000) })
-      .parse(await c.req.json());
-    return c.json(
-      await delivery.failContentRecovery(
-        c.req.param("id"),
-        message,
-        c.get("principal"),
+  app.post("/api/v1/content-recovery/:id/fail", async (c) =>
+    c.json(
+      await handlers.fail(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
-    );
-  });
+    ),
+  );
   app.post("/api/v1/content-recovery/:id/admit-restore", async (c) =>
     c.json(
-      await delivery.admitContentRecoveryRestore(
-        c.req.param("id"),
-        ContentRecoveryOwnershipSchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.admitRestore(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );
   app.post("/api/v1/content-recovery/:id/restored", async (c) =>
     c.json(
-      await delivery.restoredContentRecovery(
-        c.req.param("id"),
-        ContentBarrierRestorationSchema.parse(await c.req.json()),
-        c.get("principal"),
+      await handlers.restored(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
     ),
   );

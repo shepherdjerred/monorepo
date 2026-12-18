@@ -270,13 +270,40 @@ replay. A dropped connection reconnects on `EventSource`'s schedule; a refused
 or ended stream subscribes again after 3 seconds. While the stream is down,
 visible queries poll every 30 seconds.
 
-The REST routes stay until every first-party caller has moved (Delivery-A2):
-`toolkit deploy` and the other toolkit commands, the Temporal activities and
-workers, the Woodpecker lanes and the Helm publication scripts still call
-`/api/v1`. `delivery_http_requests_total{route}` counts each REST route and
-tRPC procedure. Extension methods share the `_OTHER` method label. A REST
-route is deleted only once its count stayed at zero across a release of every
-caller.
+The REST routes stay beside `/trpc` while first-party callers migrate in
+three staged steps:
+
+1. **Delivery-A2a (server tRPC surface):** exposes every remaining `/api/v1/*`
+   REST route as a typed tRPC procedure on `AppRouter` (`src/server/browser/router.ts`
+   composing modular domain sub-routers under `src/server/trpc/`), totaling 126
+   procedures matching all 126 `/api/v1/*` endpoints 1-for-1:
+   - Core, Hub & search: `identity`, `overview`, `hub.*`, `commits.*`, `service.*`,
+     `trace.*`, `integration.*`, `deployments.list`, `approvals.list`, `activity.list`,
+     `events.changes`
+   - Builds, versions, artifacts, registrations, catalog & qualification:
+     `builds.*`, `versions.*`, `artifacts.*`, `registrations.*`, `catalog.*`,
+     `qualification.*`, `ownership.handoverContext`
+   - Deployments, dispatch, monitors, drift & removals: `deployment.*` (request,
+     detail, approve, approvePlan, cancel, retry, claim, handoff, successor,
+     attest, renewLease, orphan, stage, finish, observeMonitor, recordDrift),
+     `dispatch.*`, `environment.*`, `monitors.watching`, `drift.selfHealing`,
+     `removals.list`
+   - Workers, platform, recovery & specialized domains: `workers.*`,
+     `workerRecovery.*`, `platform.*`, `platformRecovery.*`, `contentRecovery.*`,
+     `recoveryIntent.*`, `forum.*`, `imageRefresh.*`
+     Every procedure calls the exact same shared handler as its REST twin with
+     identical authentication, scopes, write-pause checks (including existing-stage
+     settlement on `deployment.stage`), 16 MiB body limits on plan/catalog writes,
+     and `error.data.deliveryCode` mapping. Fixed operational endpoints (`/healthz`,
+     `/readyz`, `/metrics`) and the mTLS image-refresh listener stay plain HTTP.
+2. **Delivery-A2b (caller cutover):** migrates `toolkit deploy`, Hub search,
+   Temporal activities/workers, Woodpecker CI lanes, and Helm publication scripts
+   onto typed tRPC clients once the A2a server is live in `delivery/prod`.
+3. **Delivery-A2c (metrics-gated REST deletion):** removes `/api/v1/*` REST
+   routes only after `delivery_http_requests_total{route="/api/v1/..."}` stays
+   at zero across a full release of every caller. `delivery_trpc_procedures_total{procedure,type,result}`
+   additionally counts bounded per-procedure tRPC invocations and outcomes.
+   Extension HTTP methods share the `_OTHER` method label.
 
 Commit, CI and runtime panels read Woodpecker, GitHub and ArgoCD on request.
 Finished pipelines and merged commits are cached in `IntegrationSnapshot`
@@ -1237,11 +1264,14 @@ registration and scoped publisher copy together, or the handoff IAM credential a
 its scoped copy together; do not restore broad item projections.
 
 The machine listener's `/metrics` endpoint exposes database-backed queue,
-outbox, ownership, recovery and retained-worker gauges, and
-`delivery_http_requests_total{method,route,status}`: requests since start by
-REST route pattern or tRPC procedure (`/trpc/deployment.approve`). Labels use
-bounded operation enums, route patterns and catalog environment and service
-IDs; deployment, artifact and request IDs and actors are not metric labels.
+outbox, ownership, recovery and retained-worker gauges,
+`delivery_http_requests_total{method,route,status}` (requests since start by
+REST route pattern or tRPC procedure `/trpc/deployment.approve`), and
+`delivery_trpc_procedures_total{procedure,type,result}` (tRPC invocations since
+start by matched procedure path, `query`/`mutation`/`subscription` type, and
+`ok`/`error` outcome). Labels use bounded operation enums, route patterns,
+static procedure names, and catalog environment and service IDs; deployment,
+artifact and request IDs and actors are not metric labels.
 The activated homelab service includes a matching ServiceMonitor and the
 [Delivery alerts](../homelab/src/cdk8s/src/resources/delivery/monitoring.ts).
 

@@ -62,46 +62,44 @@ function executor(principal: Principal) {
     );
 }
 
-export function registerImageRefreshRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+export function createImageRefreshHandlers(
   delivery: Delivery,
   dependencies: ImageRefreshRouteDependencies | undefined,
   ready: (() => boolean | Promise<boolean>) | undefined,
 ) {
-  app.get("/api/v1/image-refresh/readiness", async (c) => {
-    requireScope(c.get("principal"), "read");
-    const isReady = dependencies !== undefined && (await ready?.()) === true;
-    return c.json({
-      ready: isReady,
-      ...(isReady && dependencies.sourcePolicy !== undefined
-        ? { sourcePolicy: dependencies.sourcePolicy }
-        : {}),
-    });
-  });
-  app.get("/api/v1/image-refresh/services", async (c) => {
-    requireScope(c.get("principal"), "read");
-    if (dependencies?.services === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Image refresh service discovery is unavailable",
-      );
-    const revision = z
-      .string()
-      .regex(/^[a-f0-9]{40}$/u)
-      .parse(c.req.query("sourceRevision"));
-    return c.json({ services: await dependencies.services(revision) });
-  });
-  app.post("/api/v1/image-refresh/intents", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    if (dependencies === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Image refresh admission is unavailable",
-      );
-    const input = Input.parse(await c.req.json());
-    return c.json(
-      view(
+  return {
+    async readiness(principal: Principal) {
+      requireScope(principal, "read");
+      const isReady = dependencies !== undefined && (await ready?.()) === true;
+      return {
+        ready: isReady,
+        ...(isReady && dependencies.sourcePolicy !== undefined
+          ? { sourcePolicy: dependencies.sourcePolicy }
+          : {}),
+      };
+    },
+    async services(principal: Principal, rawRevision: unknown) {
+      requireScope(principal, "read");
+      if (dependencies?.services === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh service discovery is unavailable",
+        );
+      const revision = z
+        .string()
+        .regex(/^[a-f0-9]{40}$/u)
+        .parse(rawRevision);
+      return { services: await dependencies.services(revision) };
+    },
+    async createIntent(principal: Principal, readBody: () => Promise<unknown>) {
+      executor(principal);
+      if (dependencies === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh admission is unavailable",
+        );
+      const input = Input.parse(await readBody());
+      return view(
         await createImageRefreshIntent(
           delivery.database,
           input,
@@ -109,93 +107,124 @@ export function registerImageRefreshRoutes(
           dependencies.verifySource,
           dependencies.freeze,
         ),
-      ),
-    );
-  });
-  app.get("/api/v1/image-refresh/intents/active", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    const active = await delivery.database.imageRefreshIntent.findFirst({
-      where: { state: { in: ["requested", "bound"] } },
-    });
-    if (active !== null && active.requestedBy !== principal.id)
-      throw new DeliveryError(
-        "FORBIDDEN",
-        "Active image refresh belongs to another executor",
       );
-    return c.json(active === null ? null : view(active));
-  });
-  app.get("/api/v1/image-refresh/intents/:id", async (c) => {
-    requireScope(c.get("principal"), "read");
-    return c.json(
-      view(
-        await readImageRefreshIntent(
-          delivery.database,
-          Id.parse(c.req.param("id")),
-        ),
-      ),
-    );
-  });
-  app.post("/api/v1/image-refresh/intents/:id/bind-job", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    if (dependencies === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Image refresh admission is unavailable",
+    },
+    async activeIntent(principal: Principal) {
+      executor(principal);
+      const active = await delivery.database.imageRefreshIntent.findFirst({
+        where: { state: { in: ["requested", "bound"] } },
+      });
+      if (active !== null && active.requestedBy !== principal.id)
+        throw new DeliveryError(
+          "FORBIDDEN",
+          "Active image refresh belongs to another executor",
+        );
+      return active === null ? null : view(active);
+    },
+    async intent(principal: Principal, id: string) {
+      requireScope(principal, "read");
+      return view(
+        await readImageRefreshIntent(delivery.database, Id.parse(id)),
       );
-    return c.json(
-      view(
+    },
+    async bindJob(
+      principal: Principal,
+      id: string,
+      readBody: () => Promise<unknown>,
+    ) {
+      executor(principal);
+      if (dependencies === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh admission is unavailable",
+        );
+      return view(
         await bindImageRefreshJob(
           delivery.database,
-          Id.parse(c.req.param("id")),
-          Receipt.parse(await c.req.json()),
+          Id.parse(id),
+          Receipt.parse(await readBody()),
           principal.id,
           dependencies.verifyJob,
         ),
-      ),
-    );
-  });
-  app.post("/api/v1/image-refresh/intents/:id/cancel", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    return c.json(
-      view(
+      );
+    },
+    async cancelIntent(principal: Principal, id: string) {
+      executor(principal);
+      return view(
         await cancelUnboundImageRefresh(
           delivery.database,
-          Id.parse(c.req.param("id")),
+          Id.parse(id),
           principal.id,
         ),
-      ),
-    );
-  });
-  app.post("/api/v1/image-refresh/intents/:id/settle", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    if (dependencies?.settle === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Image refresh settlement is unavailable",
       );
-    return c.json(
-      view(await dependencies.settle(Id.parse(c.req.param("id")), principal)),
-    );
-  });
-  app.post("/api/v1/image-refresh/intents/:id/recover-terminal", async (c) => {
-    const principal = c.get("principal");
-    executor(principal);
-    if (dependencies?.recoverTerminal === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "Image refresh terminal recovery is unavailable",
-      );
-    return c.json(
-      view(
-        await dependencies.recoverTerminal(
-          Id.parse(c.req.param("id")),
-          principal,
-        ),
+    },
+    async settleIntent(principal: Principal, id: string) {
+      executor(principal);
+      if (dependencies?.settle === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh settlement is unavailable",
+        );
+      return view(await dependencies.settle(Id.parse(id), principal));
+    },
+    async recoverTerminalIntent(principal: Principal, id: string) {
+      executor(principal);
+      if (dependencies?.recoverTerminal === undefined)
+        throw new DeliveryError(
+          "PAUSED",
+          "Image refresh terminal recovery is unavailable",
+        );
+      return view(await dependencies.recoverTerminal(Id.parse(id), principal));
+    },
+  };
+}
+export type ImageRefreshHandlers = ReturnType<
+  typeof createImageRefreshHandlers
+>;
+
+export function registerImageRefreshRoutes(
+  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
+  handlers: ImageRefreshHandlers,
+) {
+  app.get("/api/v1/image-refresh/readiness", async (c) =>
+    c.json(await handlers.readiness(c.get("principal"))),
+  );
+  app.get("/api/v1/image-refresh/services", async (c) =>
+    c.json(
+      await handlers.services(
+        c.get("principal"),
+        c.req.query("sourceRevision"),
       ),
-    );
-  });
+    ),
+  );
+  app.post("/api/v1/image-refresh/intents", async (c) =>
+    c.json(await handlers.createIntent(c.get("principal"), () => c.req.json())),
+  );
+  app.get("/api/v1/image-refresh/intents/active", async (c) =>
+    c.json(await handlers.activeIntent(c.get("principal"))),
+  );
+  app.get("/api/v1/image-refresh/intents/:id", async (c) =>
+    c.json(await handlers.intent(c.get("principal"), c.req.param("id"))),
+  );
+  app.post("/api/v1/image-refresh/intents/:id/bind-job", async (c) =>
+    c.json(
+      await handlers.bindJob(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
+      ),
+    ),
+  );
+  app.post("/api/v1/image-refresh/intents/:id/cancel", async (c) =>
+    c.json(await handlers.cancelIntent(c.get("principal"), c.req.param("id"))),
+  );
+  app.post("/api/v1/image-refresh/intents/:id/settle", async (c) =>
+    c.json(await handlers.settleIntent(c.get("principal"), c.req.param("id"))),
+  );
+  app.post("/api/v1/image-refresh/intents/:id/recover-terminal", async (c) =>
+    c.json(
+      await handlers.recoverTerminalIntent(
+        c.get("principal"),
+        c.req.param("id"),
+      ),
+    ),
+  );
 }
