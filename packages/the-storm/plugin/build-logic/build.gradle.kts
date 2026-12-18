@@ -1,5 +1,7 @@
 plugins { `kotlin-dsl` }
 
+kotlin { compilerOptions { allWarningsAsErrors = true } }
+
 dependencies {
   implementation(plugin(libs.plugins.errorprone))
   implementation(plugin(libs.plugins.spotless))

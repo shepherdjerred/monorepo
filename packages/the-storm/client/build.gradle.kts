@@ -16,6 +16,7 @@ class ReproducibleMinecraftJarProcessor : JarProcessor {
 plugins {
   alias(libs.plugins.fabric.loom)
   id("storm.java-conventions")
+  id("storm.kotlin-format")
 }
 
 version = "1.0.0"
@@ -148,10 +149,11 @@ tasks.processResources {
   // never leave the client demanding a loader the harness does not install.
   val fabricLoader = libs.versions.fabric.loader.get()
   val minecraft = libs.versions.client.minecraft.get()
-  inputs.property("version", project.version)
+  val modVersion = project.version.toString()
+  inputs.property("version", modVersion)
   inputs.property("fabricLoader", fabricLoader)
   inputs.property("minecraft", minecraft)
   filesMatching("fabric.mod.json") {
-    expand("version" to project.version, "fabricLoader" to fabricLoader, "minecraft" to minecraft)
+    expand("version" to modVersion, "fabricLoader" to fabricLoader, "minecraft" to minecraft)
   }
 }
