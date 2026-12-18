@@ -22,17 +22,10 @@ function contextualRemote(value: string, music: boolean): string {
  * - Re-posting for scroll-out deletes the old message instead of stripping it, since it is the same
  *   card simply moved down the channel; leaving it would read as a duplicate.
  */
-import { parseTitleYear } from "@shepherdjerred/streambot/sources/normalize.ts";
 import type { PosterFetcher } from "@shepherdjerred/streambot/metadata/tmdb.ts";
-import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
-import {
-  audioSong,
-  type SongArtwork,
-} from "@shepherdjerred/streambot/music/song-artwork.ts";
-import {
-  isAudioPath,
-  type LibraryEntry,
-} from "@shepherdjerred/streambot/sources/library.ts";
+import type { SongArtwork } from "@shepherdjerred/streambot/music/song-artwork.ts";
+import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
+import { lookupCardArtwork } from "@shepherdjerred/streambot/discord/player-card/card-artwork.ts";
 import {
   renderPlayerCard,
   type PlayerCardPayload,
@@ -370,15 +363,8 @@ export class PlayerCardManager {
     trackTitle: string,
     view: PlaybackView,
   ): Promise<string | null> {
-    const source = view.current?.source;
-    if (view.current?.kind !== "file") {
-      return null;
-    }
     try {
-      const posterUrl =
-        source?.kind === "file" && isAudioPath(source.path)
-          ? await this.lookupSongCover(source.path)
-          : await this.lookupMoviePoster(trackTitle);
+      const posterUrl = await lookupCardArtwork(this.deps, trackTitle, view);
       return this.trackKey === sourceId ? posterUrl : null;
     } catch (error) {
       log.warn("poster lookup failed", {
@@ -387,29 +373,6 @@ export class PlayerCardManager {
       });
       return null;
     }
-  }
-
-  private async lookupMoviePoster(trackTitle: string): Promise<string | null> {
-    if (this.deps.fetchPoster === undefined) {
-      return null;
-    }
-    const { title, year } = parseTitleYear(trackTitle);
-    const poster = await this.deps.fetchPoster(title, year);
-    return poster?.posterUrl ?? null;
-  }
-
-  /** TMDB never knows a song, so a local audio file shows its album cover or nothing. */
-  private async lookupSongCover(filePath: string): Promise<string | null> {
-    const songs = this.deps.songArtwork?.();
-    const entry = this.deps.library?.().find((item) => item.path === filePath);
-    const song = entry === undefined ? null : audioSong(entry);
-    if (songs === undefined || song === null) {
-      return null;
-    }
-    const found = await songs.lookup(song);
-    return found.kind === "hit"
-      ? (musicArtworkUrl({ artworkId: found.releaseGroup }) ?? null)
-      : null;
   }
 
   /**
