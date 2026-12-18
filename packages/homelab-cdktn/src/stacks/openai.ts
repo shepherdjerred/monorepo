@@ -291,29 +291,6 @@ export class OpenaiStack extends HomelabStack {
       roleId: projectUser.getString("role_id"),
     }).overrideLogicalId("managed");
 
-    const projectSpendAlert = each(projectSpendAlerts);
-    const projectSpendAlertResource = new ProjectSpendAlert(
-      this,
-      "project_spend_alert_managed",
-      {
-        forEach: projectSpendAlert,
-        projectId: PROJECT_ID,
-        thresholdAmount: projectSpendAlert.getNumber("threshold_amount"),
-        currency: projectSpendAlert.getString("currency"),
-        interval: projectSpendAlert.getString("interval"),
-        notificationChannelType: projectSpendAlert.getString(
-          "notification_channel_type",
-        ),
-        notificationChannelRecipients: projectSpendAlert.getList(
-          "notification_channel_recipients",
-        ),
-        notificationChannelSubjectPrefix: Token.asString(
-          optional("notification_channel_subject_prefix"),
-        ),
-      },
-    );
-    projectSpendAlertResource.overrideLogicalId("managed");
-
     const projectGroup = each(projectGroups);
     new ProjectGroup(this, "project_group_managed", {
       forEach: projectGroup,
@@ -370,8 +347,6 @@ export class OpenaiStack extends HomelabStack {
       "project_spend_limit_managed",
       {
         forEach: projectSpendLimit,
-        // OpenAI rejects hard-limit writes while spend alerts are being updated.
-        dependsOn: [projectSpendAlertResource],
         projectId: PROJECT_ID,
         thresholdAmount: projectSpendLimit.getNumber("threshold_amount"),
         currency: projectSpendLimit.getString("currency"),
@@ -379,8 +354,29 @@ export class OpenaiStack extends HomelabStack {
       },
     );
     projectSpendLimitResource.overrideLogicalId("managed");
+    const keyLimits = addOpenAiKeySpendLimits(this, projectSpendLimitResource);
 
-    addOpenAiKeySpendLimits(this, projectSpendLimitResource);
+    const projectSpendAlert = each(projectSpendAlerts);
+    new ProjectSpendAlert(this, "project_spend_alert_managed", {
+      forEach: projectSpendAlert,
+      // OpenAI rejects concurrent limit/alert writes and any alert above the
+      // live hard limit (400): limits go first, so lower an alert before a
+      // limit beneath it in an earlier change.
+      dependsOn: [projectSpendLimitResource, keyLimits],
+      projectId: PROJECT_ID,
+      thresholdAmount: projectSpendAlert.getNumber("threshold_amount"),
+      currency: projectSpendAlert.getString("currency"),
+      interval: projectSpendAlert.getString("interval"),
+      notificationChannelType: projectSpendAlert.getString(
+        "notification_channel_type",
+      ),
+      notificationChannelRecipients: projectSpendAlert.getList(
+        "notification_channel_recipients",
+      ),
+      notificationChannelSubjectPrefix: Token.asString(
+        optional("notification_channel_subject_prefix"),
+      ),
+    }).overrideLogicalId("managed");
 
     const rateLimit = each(projectRateLimits);
     new ProjectRateLimit(this, "project_rate_limit_managed", {

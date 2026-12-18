@@ -185,6 +185,10 @@
     "openai_project_spend_alert": {
       "managed": {
         "currency": "${each.value.currency}",
+        "depends_on": [
+          "openai_project_spend_limit.managed",
+          "openai_project_api_key_spend_limit.managed"
+        ],
         "for_each": "${var.openai_project_spend_alerts}",
         "interval": "${each.value.interval}",
         "notification_channel_recipients": "${each.value.notification_channel_recipients}",
@@ -197,7 +201,6 @@
     "openai_project_spend_limit": {
       "managed": {
         "currency": "${each.value.currency}",
-        "depends_on": ["openai_project_spend_alert.managed"],
         "for_each": "${var.openai_project_spend_limits}",
         "interval": "${each.value.interval}",
         "project_id": "${openai_project.managed[each.value.project_key].id}",
