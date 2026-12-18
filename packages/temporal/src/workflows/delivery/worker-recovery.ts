@@ -1,6 +1,6 @@
 import {
   CancellationScope,
-  patched,
+  deprecatePatch,
   proxyActivities,
 } from "@temporalio/workflow";
 import type { DeliveryActivities } from "#activities/delivery/index.ts";
@@ -11,12 +11,8 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
  * Worker recovery proof is read-only, so a Kubernetes API or Delivery API
  * that is briefly unreachable is waited out rather than failing the intent
  * (AI-496). A refusal the frozen record decides is non-retryable; the
- * attempt and schedule-to-close bounds end an outage that persists. Runs
- * recorded before the patch keep the observation options they scheduled.
+ * attempt and schedule-to-close bounds end an outage that persists.
  */
-const DELIVERY_WORKER_RECOVERY_RETRY_PATCH =
-  "delivery-worker-recovery-retry-v1";
-
 const inspection = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "25 minutes",
@@ -26,16 +22,6 @@ const inspection = proxyActivities<DeliveryActivities>({
     initialInterval: "10 seconds",
     maximumInterval: "2 minutes",
     nonRetryableErrorTypes: [DELIVERY_WORKER_RECOVERY_REFUSED],
-  },
-});
-/** The Delivery Workflow's observation options, which earlier runs recorded. */
-const recorded = proxyActivities<DeliveryActivities>({
-  taskQueue: TASK_QUEUES.DELIVERY,
-  startToCloseTimeout: "25 minutes",
-  retry: {
-    maximumAttempts: 3,
-    initialInterval: "10 seconds",
-    maximumInterval: "30 seconds",
   },
 });
 const metadata = proxyActivities<DeliveryActivities>({
@@ -52,11 +38,9 @@ const metadata = proxyActivities<DeliveryActivities>({
  * failure, without releasing anything, when the proof does not succeed.
  */
 export async function inspectWorkerRecovery(intentId: string): Promise<void> {
-  const activities = patched(DELIVERY_WORKER_RECOVERY_RETRY_PATCH)
-    ? inspection
-    : recorded;
+  deprecatePatch("delivery-worker-recovery-retry-v1");
   try {
-    await activities.inspectDeliveryWorkerRecovery(intentId);
+    await inspection.inspectDeliveryWorkerRecovery(intentId);
   } catch (error) {
     await CancellationScope.nonCancellable(async () => {
       await metadata.failDeliveryWorkerRecovery(intentId);

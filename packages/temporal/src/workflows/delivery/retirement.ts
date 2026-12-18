@@ -1,13 +1,6 @@
-import { patched, proxyActivities } from "@temporalio/workflow";
+import { deprecatePatch, proxyActivities } from "@temporalio/workflow";
 import type { DeliveryActivities } from "#activities/delivery/index.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-
-/**
- * Once per dispatch tick, after the accepted-selection observations: a
- * drained retained host is proposed for guarded retirement (AI-472). Ticks
- * recorded before it replay without the Activity.
- */
-export const DELIVERY_AUTO_RETIRE_PATCH = "delivery-auto-retire-v1";
 
 const retirement = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
@@ -19,9 +12,13 @@ const retirement = proxyActivities<DeliveryActivities>({
   },
 });
 
-/** The tick's proposal failure, reported after dispatch like an observation failure. */
+/**
+ * Once per dispatch tick, after the accepted-selection observations: a
+ * drained retained host is proposed for guarded retirement (AI-472). The
+ * proposal's failure is reported after dispatch like an observation failure.
+ */
 export async function proposeDrainedRetirements(): Promise<unknown[]> {
-  if (!patched(DELIVERY_AUTO_RETIRE_PATCH)) return [];
+  deprecatePatch("delivery-auto-retire-v1");
   try {
     await retirement.retireDrainedWorkerHosts();
     return [];

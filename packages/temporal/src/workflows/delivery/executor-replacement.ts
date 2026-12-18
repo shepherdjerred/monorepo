@@ -1,20 +1,12 @@
 import {
   ActivityFailure,
   ApplicationFailure,
-  patched,
+  deprecatePatch,
 } from "@temporalio/workflow";
 import {
   DELIVERY_EXECUTOR_REPLACED,
   type DeliveryModelStepResult,
 } from "#shared/delivery-executor.ts";
-
-/**
- * D8: a self-hosted step interrupted by its own executor's replacement runs
- * again on the replacement worker instead of finishing the deployment
- * failed. Histories recorded before it finished such a deployment failed.
- */
-export const DELIVERY_EXECUTOR_REPLACED_PATCH =
-  "delivery-executor-replaced-resume-v1";
 
 /**
  * Consecutive replacements one step may survive. Each needs a real worker
@@ -51,10 +43,10 @@ export async function runStepAcrossReplacements(input: {
       if (
         !handoff ||
         replaced >= EXECUTOR_REPLACEMENTS_PER_STEP ||
-        !executorReplaced(error) ||
-        !patched(DELIVERY_EXECUTOR_REPLACED_PATCH)
+        !executorReplaced(error)
       )
         throw error;
+      deprecatePatch("delivery-executor-replaced-resume-v1");
       await renewLease(deploymentId);
       continue;
     }
