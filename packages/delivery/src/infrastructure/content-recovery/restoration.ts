@@ -1,6 +1,6 @@
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
 import {
   audit,
@@ -61,7 +61,7 @@ async function restoreOwnership(
 }
 
 export async function admitContentRecoveryRestore(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: ContentRecoveryOwnership,
   actor: Principal,
@@ -97,7 +97,7 @@ export async function admitContentRecoveryRestore(
 }
 
 export async function restoredContentRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   raw: ContentBarrierRestoration,
   actor: Principal,

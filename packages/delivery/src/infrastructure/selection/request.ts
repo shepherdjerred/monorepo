@@ -9,7 +9,7 @@ import {
 } from "#shared/contract.ts";
 import { CreateDeploymentV2Schema } from "#shared/deployment-request-contract.ts";
 import { isRetiredTofuRecipe } from "#shared/model/record-contract.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   configurationRevision,
   environment,
@@ -40,7 +40,7 @@ export function parseDeploymentRequest(
 
 /** The set revision a request will run, when it can be known before the transaction. */
 export async function candidateSetRevision(
-  this: Delivery,
+  this: DeliveryContext,
   input: ParsedRequest,
 ): Promise<string | undefined> {
   if (input.kind === "deploy" || input.kind === "adopt-worker")

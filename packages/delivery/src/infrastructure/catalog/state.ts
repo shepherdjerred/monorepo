@@ -8,7 +8,7 @@ import {
 } from "#shared/model/route-contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import type { Transaction } from "#infrastructure/delivery-data.ts";
 import {
   audit,
@@ -46,7 +46,7 @@ export async function catalogState(db: Reader) {
  * Replaying the request returns the retired service.
  */
 export async function retireService(
-  this: Delivery,
+  this: DeliveryContext,
   serviceId: string,
   raw: RetireServiceRequest,
   actor: Principal,

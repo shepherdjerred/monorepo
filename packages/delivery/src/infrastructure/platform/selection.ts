@@ -5,13 +5,14 @@ import {
   type Environment,
 } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { createPlatformDeployment } from "./requests.ts";
 import { audit, required, wire } from "#infrastructure/delivery-records.ts";
 import { environment } from "#infrastructure/delivery-data.ts";
 import { legacyPipelineOf } from "#infrastructure/execution/legacy-recipe.ts";
 
 async function blocked(
-  this: Delivery,
+  this: DeliveryContext,
   environmentId: string,
   error: DeliveryError,
   actor: Principal,
@@ -35,7 +36,7 @@ async function blocked(
 }
 
 async function selectPlatform(
-  this: Delivery,
+  this: DeliveryContext,
   env: Environment,
   definition: { kind: "tofu"; stack: Parameters<typeof tofuStackPolicy>[0] },
   actor: Principal,
@@ -60,7 +61,8 @@ async function selectPlatform(
   });
   const plan = history.find((row) => row.kind === "tofu-plan");
   if (plan === undefined)
-    return this.createPlatformDeployment(
+    return createPlatformDeployment.call(
+      this,
       {
         kind: "tofu-plan",
         requestId: `platform-auto/${env.id}/${source.id}/plan`,
@@ -77,7 +79,8 @@ async function selectPlatform(
     history.some((row) => row.kind === "tofu-apply")
   )
     return null;
-  return this.createPlatformDeployment(
+  return createPlatformDeployment.call(
+    this,
     {
       kind: "tofu-apply",
       requestId: `platform-auto/${env.id}/${source.id}/apply`,
@@ -91,7 +94,7 @@ async function selectPlatform(
 }
 
 export async function reconcilePlatform(
-  this: Delivery,
+  this: DeliveryContext,
   enabledEnvironments: string[],
   actor: Principal,
 ) {

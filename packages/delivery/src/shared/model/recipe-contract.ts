@@ -12,8 +12,6 @@ import {
 } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { IdentifierSchema } from "#shared/artifact-contract.ts";
 import { MonitorSchema } from "./monitor-contract.ts";
-import { StaticSitePolicySchema } from "#shared/static-site-contract.ts";
-import { WorkerPoolTargetSchema } from "#shared/worker-contract.ts";
 import {
   contentStepRefusals,
   hasOrderedApplicationSync,
@@ -21,13 +19,13 @@ import {
   misplacedUpgrades,
   sharedArchiveRelease,
 } from "./step-order.ts";
-import { stepInstanceExpectation } from "./recipe-steps.ts";
-import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
 import {
-  RunnerReferenceSchema,
-  StreamIdleStepSchema,
-  stepFields,
-} from "./recipe-target.ts";
+  KubernetesStepSchema,
+  StaticSiteStepPolicySchema,
+  stepInstanceExpectation,
+} from "./recipe-steps.ts";
+import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
+import { RunnerReferenceSchema, stepFields } from "./recipe-target.ts";
 
 /**
  * Recipe (model 4.7): an immutable, target-typed description of how one
@@ -214,50 +212,6 @@ export function renderArtifactParameter(
       return `selected@${artifact.digest}`;
   }
 }
-
-export const StaticSiteStepPolicySchema = StaticSitePolicySchema.extend({
-  archiveComponent: ArchiveComponentNameSchema,
-});
-export const MinecraftReleaseModeSchema = z.enum([
-  "verified-restore",
-  "retained-volume-restart",
-]);
-/** Ordered sub-steps of a `kubernetes-application` recipe (T3). */
-export const KubernetesStepSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("apply-safety"), ...stepFields }),
-  z.strictObject({ kind: z.literal("sync"), ...stepFields }),
-  z.strictObject({
-    kind: z.literal("worker-rollout"),
-    ...stepFields,
-    target: WorkerPoolTargetSchema,
-    imageComponent: ImageComponentNameSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("static-site"),
-    ...stepFields,
-    policy: StaticSiteStepPolicySchema,
-  }),
-  z.strictObject({
-    kind: z.literal("archive"),
-    ...stepFields,
-    archiveComponent: ArchiveComponentNameSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("forum-bundle"),
-    ...stepFields,
-    imageComponent: ImageComponentNameSchema,
-    bundleComponent: ArchiveComponentNameSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("minecraft-upgrade"),
-    ...stepFields,
-    imageComponent: ImageComponentNameSchema,
-    releaseMode: MinecraftReleaseModeSchema,
-  }),
-  z.strictObject({ kind: z.literal("players-offline"), ...stepFields }),
-  StreamIdleStepSchema,
-]);
-export type KubernetesStep = z.infer<typeof KubernetesStepSchema>;
 
 export const ProbeSchema = z.strictObject({
   url: z.url(),

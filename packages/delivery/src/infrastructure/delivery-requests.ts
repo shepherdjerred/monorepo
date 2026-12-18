@@ -17,7 +17,7 @@ import {
   request,
   selectionFingerprint,
 } from "./delivery-records.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import {
   terminal,
   id,
@@ -94,7 +94,7 @@ async function beginSelectionRequest(
  * audit and outbox together (D1).
  */
 export async function createDeployment(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: DeploymentRequest,
   actor: Principal,
   mode: boolean | RetirementReplacement = false,
@@ -313,7 +313,7 @@ function repeats(
 }
 
 export async function approve(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   rawInput: ApprovalV2Request,
   actor: Principal,
@@ -430,7 +430,7 @@ export async function approve(
 }
 
 export async function cancel(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   actor: Principal,
 ) {

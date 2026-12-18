@@ -6,7 +6,7 @@ import {
 import type { CompleteWorkerRecovery, Principal } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit, fingerprint, lock } from "#infrastructure/delivery-records.ts";
 import { evidence } from "#infrastructure/delivery-data.ts";
 import {
@@ -56,7 +56,7 @@ function requireFreshStableRoutes(
 }
 
 export async function completeWorkerRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     intentId: string,
     rawInput: CompleteWorkerRecovery,
@@ -138,7 +138,7 @@ export async function completeWorkerRecovery(
 }
 
 export async function failWorkerRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [intentId: string, message: string, actor: Principal]
 ) {
   const [intentId, message, actor] = args;

@@ -8,7 +8,7 @@ import {
   lock,
   required,
 } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { terminal } from "#infrastructure/delivery-data.ts";
 import { recoveryIntentView } from "#infrastructure/selection/views.ts";
 
@@ -24,7 +24,7 @@ import { recoveryIntentView } from "#infrastructure/selection/views.ts";
  * whose recovery Workflow was dispatched stays open for its own reader.
  */
 export async function abandonRecoveryIntent(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   reason: string,
   actor: Principal,
@@ -87,7 +87,7 @@ export async function abandonRecoveryIntent(
 }
 
 /** Every pending recovery intent or unrestored producer barrier, oldest first, for an operator to settle or close. */
-export async function pendingRecoveryIntents(this: Delivery) {
+export async function pendingRecoveryIntents(this: DeliveryContext) {
   const rows = await this.database.recoveryIntent.findMany({
     where: {
       OR: [

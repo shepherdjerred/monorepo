@@ -23,7 +23,7 @@ import {
   remember,
   validateStaticTarget,
 } from "./delivery-records.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import {
   index,
   id,
@@ -44,7 +44,7 @@ import {
 } from "./scout-site-policy.ts";
 
 export async function publish(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: PublishBuild,
   actor: Principal,
   ci: { repositoryId: number; pipelineNumber: number },
@@ -129,7 +129,7 @@ export async function publish(
 }
 
 export async function compose(
-  this: Delivery,
+  this: DeliveryContext,
   input: ComposeVersionSet,
   actor: Principal,
 ) {
@@ -221,7 +221,7 @@ export async function compose(
 }
 
 export async function registerPipeline(
-  this: Delivery,
+  this: DeliveryContext,
   pipelineId: string,
   definition: PipelineDefinition,
   actor: Principal,
@@ -294,7 +294,7 @@ export async function registerConfiguration(
 }
 
 export async function registerEnvironment(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: RegisterEnvironmentInput,
   actor: Principal,
 ) {

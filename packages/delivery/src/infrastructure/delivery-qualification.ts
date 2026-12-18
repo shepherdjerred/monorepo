@@ -4,7 +4,7 @@ import { BuildSummarySchema } from "#shared/contract.ts";
 import { StoredPlatformChangesSchema } from "#shared/artifact-contract.ts";
 import type { Principal } from "#shared/contract.ts";
 import { lock, required, audit } from "./delivery-records.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import { id, type Transaction } from "./delivery-data.ts";
 import type { Database } from "./database.ts";
 import { composeVerifiedBuild } from "./composition/verified-build.ts";
@@ -139,7 +139,7 @@ async function requireQualifiedReferences(tx: Transaction, build: BuildRow) {
   if (awaiting) throw new AwaitingRetainedBuild();
 }
 
-export async function pendingQualification(this: Delivery) {
+export async function pendingQualification(this: DeliveryContext) {
   return {
     builds: await this.database.build.findMany({
       where: { status: "pending", sourceKind: "ci" },
@@ -153,7 +153,7 @@ export async function pendingQualification(this: Delivery) {
   };
 }
 
-export async function findBuild(this: Delivery, buildId: string) {
+export async function findBuild(this: DeliveryContext, buildId: string) {
   return required(
     await this.database.build.findUnique({ where: { id: buildId } }),
     "Build",
@@ -161,7 +161,7 @@ export async function findBuild(this: Delivery, buildId: string) {
 }
 
 export async function markQualificationAttempt(
-  this: Delivery,
+  this: DeliveryContext,
   buildId: string,
 ) {
   await this.database.build.update({
@@ -171,7 +171,7 @@ export async function markQualificationAttempt(
 }
 
 export async function qualify(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     buildId: string,
     status: "pending" | "verified" | "failed",
@@ -185,7 +185,7 @@ export async function qualify(
     actor,
     reason = "CI pipeline did not pass exact main push verification",
   ] = args;
-  const build = await this.build(buildId);
+  const build = await findBuild.call(this, buildId);
   if (build.status !== "pending")
     return { status: BuildSummarySchema.shape.status.parse(build.status) };
   if (status === "pending") return { status };

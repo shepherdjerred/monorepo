@@ -2,7 +2,8 @@ import type { Principal } from "#shared/contract.ts";
 import { ForumBaselineContextSchema } from "#shared/contract.ts";
 import type { ForumBaselineProof } from "#shared/forum-contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
 import {
   audit,
   fingerprint,
@@ -41,13 +42,13 @@ function identity(proof: ForumBaselineProof) {
 
 /** Reobserve original baseline immediately before first candidate source selection. No caller-supplied health can authorize migration. */
 export async function verifyForumDeploymentBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   actor: Principal,
   inspect: InspectForumBaseline,
 ) {
   requireScope(actor, "execute");
-  const detail = await this.detail(deploymentId),
+  const detail = await readDetail.call(this, deploymentId),
     snapshot = detail.deployment.forumBaselineSnapshot;
   if (snapshot === null || detail.previousAcceptedVersionSet !== null)
     throw new DeliveryError(

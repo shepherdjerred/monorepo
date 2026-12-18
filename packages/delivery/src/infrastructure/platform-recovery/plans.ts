@@ -1,7 +1,7 @@
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit, fingerprint } from "#infrastructure/delivery-records.ts";
 import type { Principal } from "#shared/contract.ts";
 import {
@@ -21,7 +21,7 @@ import { pendingRecovery } from "./ownership.ts";
 import { platformIntentView, recoveryTofuSource } from "./context.ts";
 
 export async function recordPlatformRecoveryNative(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, PlatformRecoveryNativeReceipt, Principal]
 ) {
   const [id, raw, actor] = args;
@@ -63,7 +63,7 @@ export async function recordPlatformRecoveryNative(
 }
 
 export async function recordPlatformRecoveryPlan(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, RecordPlatformRecoveryPlan, Principal]
 ) {
   const [id, raw, actor] = args;
@@ -126,7 +126,7 @@ export async function recordPlatformRecoveryPlan(
   });
 }
 export async function platformRecoveryPlan(
-  this: Delivery,
+  this: DeliveryContext,
   id: string,
   actor: Principal,
 ) {
@@ -138,7 +138,7 @@ export async function platformRecoveryPlan(
   });
 }
 export async function approvePlatformRecoveryPlan(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [string, ApprovePlatformRecoveryPlan, Principal]
 ) {
   const [id, raw, actor] = args;

@@ -7,7 +7,7 @@ import {
 import type { RequestForumBaseline } from "#shared/forum-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   audit,
   remember,
@@ -19,7 +19,7 @@ import { forumBaselineInputs, lockForumBaseline } from "./baseline-context.ts";
 import { artifact, environment } from "#infrastructure/delivery-data.ts";
 
 export async function requestForumBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   raw: RequestForumBaseline,
   actor: Principal,
 ) {
@@ -88,7 +88,7 @@ export async function requestForumBaseline(
 }
 
 export async function forumBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   actor: Principal,
 ) {
@@ -122,7 +122,10 @@ export async function forumBaseline(
   return result;
 }
 
-export async function pendingForumBaselines(this: Delivery, actor: Principal) {
+export async function pendingForumBaselines(
+  this: DeliveryContext,
+  actor: Principal,
+) {
   requireScope(actor, "execute");
   const rows = await this.database.forumBaselineIntent.findMany({
     where: { status: "pending" },
@@ -135,7 +138,7 @@ export async function pendingForumBaselines(this: Delivery, actor: Principal) {
 }
 
 export async function submittedForumBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   workflowId: string,
   actor: Principal,

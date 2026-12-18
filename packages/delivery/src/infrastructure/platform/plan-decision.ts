@@ -24,7 +24,7 @@ import {
   wire,
 } from "#infrastructure/delivery-records.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { recordStageIn } from "#infrastructure/execution/stages.ts";
 
 type DecisionRow = {
@@ -178,7 +178,7 @@ function planBinding(row: DecisionRow, plan: TofuPlanReceipt) {
  * executor ends the deployment failed without applying.
  */
 export async function approveTofuPlan(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: ApproveTofuPlan,
   actor: Principal,

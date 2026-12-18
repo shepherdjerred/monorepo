@@ -7,7 +7,9 @@ import type { Principal, RequestWorkerRecovery } from "#shared/contract.ts";
 import type { RecoveryIntent } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
+import { workers } from "./registration.ts";
 import {
   audit,
   fingerprint,
@@ -102,7 +104,7 @@ export async function recoveryOwnership(
 }
 
 export async function requestWorkerRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     deploymentId: string,
     rawInput: RequestWorkerRecovery,
@@ -168,7 +170,7 @@ export async function requestWorkerRecovery(
 }
 
 export async function workerRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   actor: Principal,
 ) {
@@ -176,12 +178,15 @@ export async function workerRecovery(
   const intent = workerIntentView(
     await findIntent(this.database, intentId, "worker"),
   );
-  const deployment = await this.detail(intent.deploymentId);
-  const pool = await this.workers(deployment.environment.id, actor);
+  const deployment = await readDetail.call(this, intent.deploymentId);
+  const pool = await workers.call(this, deployment.environment.id, actor);
   return { intent, deployment, pool };
 }
 
-export async function pendingWorkerRecovery(this: Delivery, actor: Principal) {
+export async function pendingWorkerRecovery(
+  this: DeliveryContext,
+  actor: Principal,
+) {
   requireScope(actor, "execute");
   const intents = await this.database.recoveryIntent.findMany({
     where: { kind: "worker", status: "pending" },
@@ -192,7 +197,7 @@ export async function pendingWorkerRecovery(this: Delivery, actor: Principal) {
 }
 
 export async function submittedWorkerRecovery(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [intentId: string, workflowId: string, actor: Principal]
 ) {
   const [intentId, workflowId, actor] = args;

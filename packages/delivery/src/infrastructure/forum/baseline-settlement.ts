@@ -12,7 +12,7 @@ import type {
 } from "#shared/forum-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   audit,
   fingerprint,
@@ -62,7 +62,7 @@ function validateProof(context: ForumBaselineContext, raw: ForumBaselineProof) {
 }
 
 export async function completeForumBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     intentId: string,
     input: CompleteForumBaseline,
@@ -132,7 +132,7 @@ export async function completeForumBaseline(
 }
 
 export async function failForumBaseline(
-  this: Delivery,
+  this: DeliveryContext,
   intentId: string,
   message: string,
   actor: Principal,

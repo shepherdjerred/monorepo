@@ -5,7 +5,8 @@ import {
   PipelineRevisionSchema,
 } from "#shared/contract.ts";
 import { monitorOf } from "#shared/model/recipe-view.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { createDeployment } from "#infrastructure/delivery-requests.ts";
 import { id } from "#infrastructure/delivery-data.ts";
 import {
   audit,
@@ -36,7 +37,7 @@ function sameSelection(left: Row, right: Row) {
 }
 
 /** The last settled selection D9 permits, newest first; null holds the environment. */
-async function restorationTarget(this: Delivery, alarmed: Row) {
+async function restorationTarget(this: DeliveryContext, alarmed: Row) {
   const candidates = await rollbackCandidates(
     this.database,
     alarmed.environmentId,
@@ -65,7 +66,7 @@ async function restorationTarget(this: Delivery, alarmed: Row) {
 }
 
 async function hold(
-  this: Delivery,
+  this: DeliveryContext,
   alarmed: Row,
   actor: Principal,
   reason: string,
@@ -94,7 +95,7 @@ async function hold(
  * Idempotent: the request id names the alarmed deployment.
  */
 export async function requestMonitorRollback(
-  this: Delivery,
+  this: DeliveryContext,
   alarmedId: string,
   actor: Principal,
 ) {
@@ -138,7 +139,8 @@ export async function requestMonitorRollback(
       actor,
       `restoration target ${target.id} was never approved`,
     );
-  const deployment = await this.createDeployment(
+  const deployment = await createDeployment.call(
+    this,
     {
       requestId: `monitor/${alarmed.id}/rollback`,
       environmentId: env.id,

@@ -14,7 +14,7 @@ import type {
 } from "#shared/forum-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   audit,
   fingerprint,
@@ -33,7 +33,7 @@ export type VerifyForumBundle = (artifact: ArtifactVersion) => Promise<void>;
 /** Operator-registered bundle builds: `attested` now, `licensed-bundle` for rows older than that kind. */
 const BUNDLE_SOURCE_KINDS = ["licensed-bundle", "attested"];
 export async function qualifiedForumBundle(
-  this: Delivery,
+  this: DeliveryContext,
   rawQuery: QualifiedForumBundleQuery,
   actor: Principal,
 ) {
@@ -85,7 +85,7 @@ function reviewed(raw: PublishForumBundle) {
 }
 
 export async function publishForumBundle(
-  this: Delivery,
+  this: DeliveryContext,
   raw: PublishForumBundle,
   actor: Principal,
 ) {
@@ -157,7 +157,7 @@ export async function publishForumBundle(
   return forumBundle.call(this, buildId);
 }
 
-async function forumBundle(this: Delivery, buildId: string) {
+async function forumBundle(this: DeliveryContext, buildId: string) {
   const build = required(
     await this.database.build.findUnique({
       where: { id: buildId },
@@ -184,7 +184,10 @@ async function forumBundle(this: Delivery, buildId: string) {
   });
 }
 
-export async function pendingForumBundles(this: Delivery, actor: Principal) {
+export async function pendingForumBundles(
+  this: DeliveryContext,
+  actor: Principal,
+) {
   requireScope(actor, "execute");
   const builds = await this.database.build.findMany({
     where: {
@@ -202,7 +205,7 @@ export async function pendingForumBundles(this: Delivery, actor: Principal) {
 }
 
 export async function qualifyForumBundle(
-  this: Delivery,
+  this: DeliveryContext,
   buildId: string,
   actor: Principal,
   verify: VerifyForumBundle,

@@ -18,7 +18,7 @@ import {
 } from "#shared/model/monitor-contract.ts";
 import { monitorOf } from "#shared/model/recipe-view.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   evidence,
   id,
@@ -146,7 +146,7 @@ export function observationTurns<
 
 /** Every accepted deployment still watching, with what the executor needs to render its queries. */
 export async function watchingMonitors(
-  this: Delivery,
+  this: DeliveryContext,
 ): Promise<WatchingMonitor[]> {
   const rows = await this.database.deployment.findMany({
     where: { monitorState: "watching", acceptedBy: { some: {} } },
@@ -306,7 +306,7 @@ async function markAlarmed(
  * threshold. Pre-existing alarms are evidence only.
  */
 export async function observeMonitor(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   raw: MonitorObservationInput,
   actor: Principal,
@@ -370,7 +370,10 @@ export async function observeMonitor(
 }
 
 /** The monitor state of an environment's accepted selection (4.19). */
-export async function monitorStatus(this: Delivery, environmentId: string) {
+export async function monitorStatus(
+  this: DeliveryContext,
+  environmentId: string,
+) {
   const env = await this.database.environment.findUniqueOrThrow({
     where: { id: environmentId },
   });

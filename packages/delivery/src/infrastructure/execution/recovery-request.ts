@@ -7,7 +7,11 @@ import {
 import type { RecoveryIntentKind } from "#shared/recovery-intent.ts";
 import { forumReleaseOf, siteReleaseOf } from "#shared/model/recipe-view.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import { detail as readDetail } from "#infrastructure/delivery-read.ts";
+import { requestPlatformRecovery } from "#infrastructure/platform-recovery/requests.ts";
+import { requestWorkerRecovery } from "#infrastructure/worker-pool/recovery.ts";
+import { requestContentRecovery } from "#infrastructure/content-recovery/requests.ts";
 import {
   fingerprint,
   lock,
@@ -80,7 +84,7 @@ function requestedKind(
  * independent Application readback (`POST /recovery-intents/:id/settle`).
  */
 async function argoIntent(
-  this: Delivery,
+  this: DeliveryContext,
   detail: DeploymentDetail,
   input: RecoveryIntentRequest,
   actor: Principal,
@@ -127,7 +131,7 @@ async function argoIntent(
 
 /** The per-kind request a specialized reader settles; each returns the intent's id. */
 async function specializedIntent(
-  this: Delivery,
+  this: DeliveryContext,
   target: {
     kind: "platform" | "worker" | "minecraft" | "content";
     deploymentId: string;
@@ -148,10 +152,11 @@ async function specializedIntent(
   }
   const requests = {
     platform: async () =>
-      this.requestPlatformRecovery(deploymentId, input, actor),
-    worker: async () => this.requestWorkerRecovery(deploymentId, input, actor),
+      requestPlatformRecovery.call(this, deploymentId, input, actor),
+    worker: async () =>
+      requestWorkerRecovery.call(this, deploymentId, input, actor),
     content: async () =>
-      this.requestContentRecovery(deploymentId, input, actor),
+      requestContentRecovery.call(this, deploymentId, input, actor),
   };
   const intent = await requests[kind]();
   return intent.id;
@@ -163,7 +168,7 @@ async function specializedIntent(
  * settle it.
  */
 export async function requestRecoveryIntent(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [
     deploymentId: string,
     raw: RecoveryIntentRequest,
@@ -174,7 +179,7 @@ export async function requestRecoveryIntent(
   const [deploymentId, raw, actor, inspect] = args;
   requireScope(actor, "admin");
   const input = RecoveryIntentRequestSchema.parse(raw);
-  const detail = await this.detail(deploymentId);
+  const detail = await readDetail.call(this, deploymentId);
   const kind = requestedKind(detail, input.expectedKind);
   // A Forum override opens an intent only once its readback already proves
   // the request never reached an operation: an inapplicable argo intent could
@@ -219,7 +224,7 @@ export async function requestRecoveryIntent(
 }
 
 /** `GET /recovery-intents/:id`. */
-export async function recoveryIntent(this: Delivery, intentId: string) {
+export async function recoveryIntent(this: DeliveryContext, intentId: string) {
   return recoveryIntentView(
     required(
       await this.database.recoveryIntent.findUnique({

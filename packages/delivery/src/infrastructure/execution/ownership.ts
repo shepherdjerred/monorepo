@@ -14,7 +14,7 @@ import {
   required,
   audit,
 } from "#infrastructure/delivery-records.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { id, type Transaction } from "#infrastructure/delivery-data.ts";
 
 /** A deployment row as admission and finish read it. */
@@ -222,7 +222,7 @@ export async function runningDeployment(
 
 /** The owning executor renews its lease; a lapsed lease ends in recovery (model D7). */
 export async function renewLease(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   executor: ExecutorIdentity,
   actor: Principal,
@@ -260,7 +260,7 @@ export async function renewLease(
  * expire; its successor takes ownership by claiming it.
  */
 export async function handOff(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   executor: ExecutorIdentity,
   actor: Principal,
@@ -328,7 +328,7 @@ export async function handOff(
  * different executor identity (D7).
  */
 export async function claimHandoff(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   executor: ExecutorIdentity,
   actor: Principal,

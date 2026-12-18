@@ -1,4 +1,4 @@
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { audit } from "#infrastructure/delivery-records.ts";
 import type { Principal } from "#shared/contract.ts";
 
@@ -52,7 +52,7 @@ export function commitTitle(message: string): string | null {
  * nothing.
  */
 export async function recordSourceCommit(
-  this: Delivery,
+  this: DeliveryContext,
   report: SourceCommitReport,
 ) {
   const author = report.author.trim();

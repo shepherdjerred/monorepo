@@ -19,7 +19,7 @@ import type {
 } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   serviceCatalogRevision,
   id,
@@ -35,7 +35,7 @@ import {
 } from "./proof.ts";
 
 export async function retireWorker(
-  this: Delivery,
+  this: DeliveryContext,
   ...args: [workerId: string, rawInput: RetireWorkerVersion, actor: Principal]
 ) {
   const [workerId, rawInput, actor] = args;

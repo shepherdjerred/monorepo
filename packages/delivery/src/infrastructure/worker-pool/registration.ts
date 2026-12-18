@@ -6,7 +6,7 @@ import {
 import type { Principal, RegisterWorkerVersion } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   artifact,
   environment,
@@ -55,7 +55,7 @@ export async function requireIdleWorkerEnvironment(
 }
 
 export async function workers(
-  this: Delivery,
+  this: DeliveryContext,
   environmentId: string,
   actor: Principal,
 ) {
@@ -72,7 +72,7 @@ export async function workers(
 }
 
 export async function registerWorker(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: RegisterWorkerVersion,
   actor: Principal,
 ) {

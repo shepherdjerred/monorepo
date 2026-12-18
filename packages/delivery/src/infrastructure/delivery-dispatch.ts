@@ -6,11 +6,11 @@ import {
 } from "#shared/contract.ts";
 import type { Principal } from "#shared/contract.ts";
 import { wire, lock, required, audit } from "./delivery-records.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import { terminal, id } from "./delivery-data.ts";
 import { releaseTerminalOwnership } from "./terminal-ownership.ts";
 
-export async function pending(this: Delivery) {
+export async function pending(this: DeliveryContext) {
   const rows = await this.database.outbox.findMany({
     where: { submittedAt: null, deployment: { status: "queued" } },
     orderBy: { createdAt: "asc" },
@@ -24,7 +24,7 @@ export async function pending(this: Delivery) {
   };
 }
 
-export async function monitor(this: Delivery) {
+export async function monitor(this: DeliveryContext) {
   const rows = await this.database.outbox.findMany({
     where: {
       deployment: { status: { in: ["queued", "running"] } },
@@ -47,7 +47,7 @@ export async function monitor(this: Delivery) {
 }
 
 export async function orphan(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   input: { workflowId: string; reason: string; workflowStatus: string },
   actor: Principal,
@@ -128,7 +128,7 @@ export async function orphan(
 }
 
 export async function submitted(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   workflowId: string,
 ) {

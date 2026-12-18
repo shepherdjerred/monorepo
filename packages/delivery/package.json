@@ -16,6 +16,7 @@
     "./model-fixtures": "./src/testing/model-fixtures.ts"
   },
   "imports": {
+    "#architecture": "./architecture.config.ts",
     "#generated/*": "./generated/*",
     "#*": "./src/*"
   },
@@ -27,7 +28,7 @@
     "dev:client": "vite",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
@@ -62,6 +63,7 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "1.65.2",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",

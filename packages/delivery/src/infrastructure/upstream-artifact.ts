@@ -23,7 +23,7 @@ import type {
 } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "./auth.ts";
-import type { Delivery } from "./delivery.ts";
+import type { DeliveryContext } from "./delivery-context.ts";
 import {
   audit,
   fingerprint,
@@ -356,7 +356,7 @@ async function verifyManifest(
 }
 
 export async function findQualifiedArtifact(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: FindQualifiedArtifact,
   repositoryId: number,
 ) {
@@ -406,7 +406,7 @@ async function reviewedComponents(
 }
 
 export async function acquireUpstreamArtifact(
-  this: Delivery,
+  this: DeliveryContext,
   rawInput: AcquireUpstreamArtifact,
   actor: Principal,
   options: AcquisitionOptions = {},

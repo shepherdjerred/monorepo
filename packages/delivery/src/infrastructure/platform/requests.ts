@@ -22,7 +22,7 @@ import {
   requestApproval,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { freezePlatformSnapshot } from "./snapshot.ts";
 import { requirePlatformOwner, validatePlatformEnvironment } from "./policy.ts";
 
@@ -58,7 +58,7 @@ async function anchor(
 }
 
 export async function createPlatformDeployment(
-  this: Delivery,
+  this: DeliveryContext,
   raw: CreatePlatformDeployment,
   actor: Principal,
   automatic = false,

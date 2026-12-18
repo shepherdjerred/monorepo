@@ -6,7 +6,6 @@ import {
   publishCiRunner,
   requestOnProd,
 } from "#testing/model-fixture.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
 import { createApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 import { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import {
@@ -175,13 +174,14 @@ test("an operator's failed intent leaves the deployment to automatic attempts af
 test("an intent an operator opens concurrently wins, and the tick skips the deployment", async () => {
   const { deploymentId } = await syncLeftAmbiguous();
   const detail = await context.delivery.detail(deploymentId);
-  const original = context.delivery.requestRecoveryIntent;
+  const { database } = context.delivery;
+  const transaction = database.$transaction.bind(database);
+  // The tick reads the deployment, then opens its intent in one transaction.
+  // The operator's request commits just before that write transaction starts.
   const race = vi
-    .spyOn(context.delivery, "requestRecoveryIntent")
-    .mockImplementationOnce(async function (this: Delivery, ...args) {
-      // The operator's request commits between the tick's read and write.
-      await original.call(
-        this,
+    .spyOn(database, "$transaction")
+    .mockImplementationOnce(async (...args: Parameters<typeof transaction>) => {
+      await context.delivery.requestRecoveryIntent(
         deploymentId,
         {
           requestId: "operator-race",
@@ -190,7 +190,7 @@ test("an intent an operator opens concurrently wins, and the tick skips the depl
         },
         testOperator,
       );
-      return original.apply(this, args);
+      return transaction(...args);
     });
   try {
     const result = await context.delivery.openAutomaticRecoveryIntents();

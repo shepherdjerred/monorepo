@@ -21,7 +21,7 @@ import {
   wire,
 } from "#infrastructure/delivery-records.ts";
 import { artifact, type Transaction } from "#infrastructure/delivery-data.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import { nativeReceipt } from "./policy.ts";
 
 type PlanRow = {
@@ -112,7 +112,7 @@ async function requireUnrejected(tx: Transaction, deploymentId: string) {
 }
 
 export async function recordTofuPlan(
-  this: Delivery,
+  this: DeliveryContext,
   raw: RecordTofuPlan,
   actor: Principal,
 ) {
@@ -204,7 +204,7 @@ export async function recordTofuPlan(
 }
 
 export async function tofuPlan(
-  this: Delivery,
+  this: DeliveryContext,
   deploymentId: string,
   actor: Principal,
 ) {
