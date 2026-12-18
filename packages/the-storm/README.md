@@ -2087,7 +2087,11 @@ the player arrives but before confirmation is saved, recovery may refund that
 delivered teleport. A failed recovery keeps Essentials teleports unavailable
 until the ledger or database can be reconciled.
 
-- `@NullMarked` on every package; NullAway (JSpecify mode) runs as an error.
+- NullAway (JSpecify mode) runs as an error on every `@NullMarked` package.
+  Every main package must be `@NullMarked` or explicitly `@NullUnmarked`:
+  NullAway's `RequireExplicitNullMarking` fails the build on a package with
+  neither, and the root `java-null-unmarked` quality ratchet holds the
+  `@NullUnmarked` count so it can only fall.
 - Error Prone with Picnic's checks; `-Xlint:all -Werror`. Warnings fail the build.
 - google-java-format via Spotless; PMD enforces the repository's complexity
   limits (cognitive 15, cyclomatic 20, depth 4, at most 4 parameters) and bans
