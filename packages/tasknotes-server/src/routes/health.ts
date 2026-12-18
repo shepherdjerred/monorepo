@@ -14,6 +14,12 @@ const startTime = Date.now();
 export type HealthRouteOptions = {
   store: FacetStore;
   getAuthToken?: (() => string) | undefined;
+  /**
+   * Named dependency checks `/readyz` runs. A check that rejects marks that
+   * dependency down. Omitted for the in-memory `--fixture` twin, which has
+   * no dependency to lose.
+   */
+  readyChecks?: Readonly<Record<string, () => Promise<void>>> | undefined;
 };
 
 async function isHealthRequestAuthenticated(
@@ -56,6 +62,41 @@ export function createHealthRoutes(options: HealthRouteOptions): Hono {
         authenticated,
       },
     });
+  });
+
+  // Liveness only says the process serves HTTP; it never touches PostgreSQL, so
+  // a database outage cannot make the kubelet restart a healthy process.
+  routes.get("/healthz", (c) => c.json({ status: "ok" }));
+
+  // Readiness is 200 only when every dependency answers, so Kubernetes stops
+  // routing to a pod whose store is down. Each failed check is named.
+  routes.get("/readyz", async (c) => {
+    const entries = await Promise.all(
+      Object.entries(options.readyChecks ?? {}).map(
+        async ([name, check]): Promise<[string, boolean]> => {
+          try {
+            await check();
+            return [name, true];
+          } catch (error: unknown) {
+            console.error(
+              `[readyz] ${name} check failed:`,
+              error instanceof Error ? error.name : "unknown error",
+            );
+            return [name, false];
+          }
+        },
+      ),
+    );
+    const ready = entries.every(([, up]) => up);
+    return c.json(
+      {
+        status: ready ? "ok" : "unavailable",
+        checks: Object.fromEntries(
+          entries.map(([name, up]) => [name, up ? "ok" : "down"]),
+        ),
+      },
+      ready ? 200 : 503,
+    );
   });
 
   routes.get("/metrics", async (c) => {

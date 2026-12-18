@@ -15,10 +15,14 @@ import { VoiceNoteProcessor } from "./v1/voice-notes/processor.ts";
 import { requireWebRoot, webIndexExists, webRootPath } from "./web-ui.ts";
 
 const storeSelection = selectStore(Bun.env, Bun.argv.slice(2));
-const v1Store =
+const database =
   storeSelection.kind === "database"
-    ? new PrismaFacetStore(createDatabase(storeSelection.databaseUrl))
-    : new InMemoryFacetStore();
+    ? createDatabase(storeSelection.databaseUrl)
+    : undefined;
+const v1Store =
+  database === undefined
+    ? new InMemoryFacetStore()
+    : new PrismaFacetStore(database);
 
 const webRoot = webRootPath();
 if (Bun.env.NODE_ENV === "production") {
@@ -35,6 +39,17 @@ let isVoiceNotesEnabled: () => Promise<boolean> = () => Promise.resolve(true);
 
 const app = createFacetApp({
   store: v1Store,
+  // `/readyz` reports the database down so Kubernetes stops routing to a pod
+  // whose store is unreachable. The `--fixture` twin has nothing to lose.
+  ...(database === undefined
+    ? {}
+    : {
+        readyChecks: {
+          database: async () => {
+            await database.$queryRaw`SELECT 1`;
+          },
+        },
+      }),
   voiceNoteProcessor,
   isVoiceNotesEnabled: () => isVoiceNotesEnabled(),
   enableRequestLogging: true,

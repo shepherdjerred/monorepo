@@ -20,7 +20,8 @@ Bun + Hono server implementing the Facet sync contract (`/api/v1/sync`), LLM-fri
   - `GET /api/v1/whoami` — inspect the resolved principal (`admin` vs `api_token`), workspace `user_id`, and scopes.
   - `POST /api/v1/tokens`, `GET /api/v1/tokens`, `DELETE /api/v1/tokens/:id` — owner-only (`AUTH_TOKEN`) endpoints to mint, list, and soft-revoke named `fct_*` API tokens (`scopes`: `["read", "write"]` or `["read"]`, optional `expires_at`). Plaintext tokens are returned once on creation and stored as SHA-256 hashes.
   - `GET /api/v1/mutations` and `GET /api/v1/tasks/:id/mutations` — cursor-paginated, append-only mutation ledger recording `sync_seq`, `actor_kind`, `actor_name`, `token_id`, `token_prefix`, optional `x-facet-actor-metadata`, `source` (`sync` | `rest` | `mcp`), `changes` diff, `before`, and `after`.
-- `GET /api/health`, `GET /api/engine-status` (admin-only), `GET /metrics` — readiness, storage status, and Prometheus metrics (`tasknotes_mutations_total`, `tasknotes_tasks_*`, HTTP latency).
+- `GET /healthz` (liveness: the process serves HTTP, never touches PostgreSQL) and `GET /readyz` (readiness: `503` with `checks.database: "down"` while PostgreSQL does not answer; the Kubernetes readiness probe targets it) — both unauthenticated.
+- `GET /api/health`, `GET /api/engine-status` (admin-only), `GET /metrics` — status/auth check, storage status, and Prometheus metrics (`tasknotes_mutations_total`, `tasknotes_tasks_*`, HTTP latency).
 
 `PrismaFacetStore` persists state in PostgreSQL, and `DATABASE_URL` is required:
 the server exits with `DATABASE_URL is required unless started with --fixture`

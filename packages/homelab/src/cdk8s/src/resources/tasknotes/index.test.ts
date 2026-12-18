@@ -16,6 +16,26 @@ const TasknotesIngressPolicySchema = z.object({
   }),
 });
 
+const TasknotesDeploymentSchema = z.object({
+  kind: z.literal("Deployment"),
+  spec: z.object({
+    template: z.object({
+      spec: z.object({
+        containers: z.array(
+          z.object({
+            readinessProbe: z.object({
+              httpGet: z.object({ path: z.string() }),
+            }),
+            livenessProbe: z.object({
+              httpGet: z.object({ path: z.string() }),
+            }),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
 describe("createTasknotesDeployment", () => {
   beforeEach(() => {
     resetProbeRegistry();
@@ -44,5 +64,23 @@ describe("createTasknotesDeployment", () => {
       from: [blackboxExporterPeer()],
       ports: [{ port: 3000, protocol: "TCP" }],
     });
+  });
+
+  it("gates readiness on /readyz, which checks the database, while liveness never does", () => {
+    const chart = new Chart(new App(), "tasknotes", { namespace: "tasknotes" });
+    createTasknotesDeployment(chart);
+
+    const deployments = z
+      .array(z.unknown())
+      .parse(chart.toJson())
+      .flatMap((manifest) => {
+        const res = TasknotesDeploymentSchema.safeParse(manifest);
+        return res.success ? [res.data] : [];
+      });
+
+    expect(deployments).toHaveLength(1);
+    const container = deployments[0]?.spec.template.spec.containers[0];
+    expect(container?.readinessProbe.httpGet.path).toBe("/readyz");
+    expect(container?.livenessProbe.httpGet.path).toBe("/api/health");
   });
 });

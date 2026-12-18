@@ -1,6 +1,6 @@
 import type { Context, Next } from "hono";
 
-const SKIP_PATHS = new Set(["/metrics", "/api/health"]);
+const SKIP_PATHS = new Set(["/metrics", "/api/health", "/healthz", "/readyz"]);
 
 export async function loggerMiddleware(c: Context, next: Next): Promise<void> {
   if (SKIP_PATHS.has(c.req.path)) {

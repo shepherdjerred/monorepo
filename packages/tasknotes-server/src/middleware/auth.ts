@@ -90,6 +90,8 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions) {
 
     if (
       c.req.path === "/api/health" ||
+      c.req.path === "/healthz" ||
+      c.req.path === "/readyz" ||
       c.req.path === "/metrics" ||
       isDocumentRequest(c.req.method, c.req.path)
     ) {
