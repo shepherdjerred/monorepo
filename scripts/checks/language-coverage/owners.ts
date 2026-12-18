@@ -200,7 +200,12 @@ export const TOOLS: readonly Tool[] = [
     // Path-scoped: `ruff format --check <dirs>` in the workspace's own script.
     reaches: (path, context) => {
       const workspace = context.workspace(path);
-      if (workspace === undefined || extensionOf(path) !== "py") return false;
+      if (
+        workspace === undefined ||
+        !["py", "pyi"].includes(extensionOf(path) ?? "")
+      ) {
+        return false;
+      }
       return workspace.commands.some((line) => {
         const match = /\bruff format --check\s(.*)$/u.exec(line);
         if (match === null) return false;

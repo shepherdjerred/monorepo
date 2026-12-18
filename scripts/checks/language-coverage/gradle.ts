@@ -17,43 +17,70 @@ export type GradleRun = {
   /** Build root, relative to the workspace (`.` without `-p`). */
   readonly root: string;
   readonly tasks: readonly string[];
+  /** Tasks removed from the run with `-x` / `--exclude-task`. */
+  readonly excluded: readonly string[];
 };
 
-const VALUE_OPTIONS = new Set([
-  "-p",
-  "--project-dir",
-  "-x",
-  "--exclude-task",
-  "-I",
-  "--init-script",
+/** Options that take a value, and what the value means to this check. */
+const VALUE_OPTIONS = new Map<string, "root" | "exclude" | "other">([
+  ["-p", "root"],
+  ["--project-dir", "root"],
+  ["-x", "exclude"],
+  ["--exclude-task", "exclude"],
+  ["-I", "other"],
+  ["--init-script", "other"],
 ]);
 
-/** The Gradle run in one command segment, or undefined when it runs no Gradle. */
-export function gradleRun(segment: string): GradleRun | undefined {
+/** The words after `gradle`, with `--option=value` split into two words. */
+function gradleArguments(segment: string): string[] | undefined {
   const words = segment.split(/\s+/u).filter((word) => word !== "");
   const start = words.findIndex((word) => /^(?:\.\/)?gradlew?$/u.test(word));
   if (start === -1) return undefined;
-  let root = ".";
-  const tasks: string[] = [];
-  for (let index = start + 1; index < words.length; index += 1) {
-    const word = words[index] ?? "";
-    if (VALUE_OPTIONS.has(word)) {
-      if (word === "-p" || word === "--project-dir") {
-        root = words[index + 1] ?? root;
-      }
-      index += 1;
-    } else if (word.startsWith("--project-dir=")) {
-      root = word.slice("--project-dir=".length);
-    } else if (/^[\w:-]+$/u.test(word) && !word.startsWith("-")) {
-      tasks.push(word);
-    }
-  }
-  return { root: root.replace(/\/+$/u, ""), tasks };
+  return words.slice(start + 1).flatMap((word) => {
+    const equals = word.indexOf("=");
+    const option = word.slice(0, equals);
+    return equals > 0 && VALUE_OPTIONS.has(option)
+      ? [option, word.slice(equals + 1)]
+      : [word];
+  });
 }
 
-/** True when the segment runs one of `names` (in any project, or a `:path:name`). */
+/** The Gradle run in one command segment, or undefined when it runs no Gradle. */
+export function gradleRun(segment: string): GradleRun | undefined {
+  const words = gradleArguments(segment);
+  if (words === undefined) return undefined;
+  let root = ".";
+  const tasks: string[] = [];
+  const excluded: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const kind = VALUE_OPTIONS.get(word);
+    const value = words[index + 1] ?? "";
+    if (kind === "root") root = value;
+    if (kind === "exclude") excluded.push(value);
+    if (kind !== undefined) index += 1;
+    else if (/^[\w:-]+$/u.test(word) && !word.startsWith("-")) tasks.push(word);
+  }
+  // `-p ./plugin/` and `-p plugin` name the same root; file paths never carry `./`.
+  return {
+    root: path.posix.normalize(root).replace(/\/+$/u, ""),
+    tasks,
+    excluded,
+  };
+}
+
+function taskName(task: string): string {
+  return task.split(":").at(-1) ?? "";
+}
+
+/**
+ * True when the run executes one of `names` (in any project, or a
+ * `:path:name`) and excludes none of them: `lint -x spotlessCheck` skips the
+ * Spotless check the `lint` aggregate would otherwise run.
+ */
 export function runsTask(run: GradleRun, names: readonly string[]): boolean {
-  return run.tasks.some((task) => names.includes(task.split(":").at(-1) ?? ""));
+  if (run.excluded.some((task) => names.includes(taskName(task)))) return false;
+  return run.tasks.some((task) => names.includes(taskName(task)));
 }
 
 /** Gradle runs in `commands` whose build root, under `workspaceDir`, contains `filePath`. */

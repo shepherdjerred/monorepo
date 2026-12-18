@@ -547,11 +547,30 @@ describe("gradle", () => {
       gradleRun(
         "mise exec -- gradle -p plugin spotlessCheck lint --console=plain",
       ),
-    ).toEqual({ root: "plugin", tasks: ["spotlessCheck", "lint"] });
+    ).toEqual({
+      root: "plugin",
+      tasks: ["spotlessCheck", "lint"],
+      excluded: [],
+    });
     expect(
       gradleRun("./gradlew --project-dir=client/ :app:lint -x test"),
-    ).toEqual({ root: "client", tasks: [":app:lint"] });
-    expect(gradleRun("gradle build")).toEqual({ root: ".", tasks: ["build"] });
+    ).toEqual({ root: "client", tasks: [":app:lint"], excluded: ["test"] });
+    expect(gradleRun("gradle build")).toEqual({
+      root: ".",
+      tasks: ["build"],
+      excluded: [],
+    });
+    expect(gradleRun("gradle -p ./plugin/ lint")?.root).toBe("plugin");
+    expect(gradleRun("gradle -p ./ lint")?.root).toBe(".");
+  });
+
+  test("an excluded task is not run, even through the lint aggregate", () => {
+    const skipSpotless = gradleRun("gradle -p plugin lint -x spotlessCheck");
+    expect(runsTask(skipSpotless!, ["spotlessCheck", "lint"])).toBe(false);
+    expect(runsTask(skipSpotless!, ["pmdMain", "lint"])).toBe(true);
+    const skipPmd = gradleRun("gradle lint --exclude-task=:core:pmdMain");
+    expect(runsTask(skipPmd!, ["pmdMain", "lint"])).toBe(false);
+    expect(runsTask(skipPmd!, ["spotlessCheck", "lint"])).toBe(true);
   });
 
   test("ignores segments that only mention gradle or lint", () => {
@@ -565,8 +584,12 @@ describe("gradle", () => {
     );
     expect(run?.tasks).toEqual(["assemble"]);
     expect(runsTask(run!, ["lint", "pmdMain"])).toBe(false);
-    expect(runsTask({ root: ".", tasks: [":core:lint"] }, ["lint"])).toBe(true);
-    expect(runsTask({ root: ".", tasks: ["lintFix"] }, ["lint"])).toBe(false);
+    expect(
+      runsTask({ root: ".", tasks: [":core:lint"], excluded: [] }, ["lint"]),
+    ).toBe(true);
+    expect(
+      runsTask({ root: ".", tasks: ["lintFix"], excluded: [] }, ["lint"]),
+    ).toBe(false);
   });
 
   test("reads ktfmt targets from the convention a build root applies", () => {
@@ -686,6 +709,15 @@ describe("owners", () => {
     expect(
       toolsReaching(
         "packages/storm/tools/learning/a.py",
+        "python",
+        "format",
+        context,
+      ),
+    ).toEqual(["ruff format"]);
+    // ruff format also formats stub files under its directory targets.
+    expect(
+      toolsReaching(
+        "packages/storm/tools/learning/a.pyi",
         "python",
         "format",
         context,
