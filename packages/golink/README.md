@@ -90,7 +90,8 @@ before the router starts.
 
 ```bash
 bun run generate        # Generate Prisma client into generated/prisma
-bun run dev             # Run local API server (in-memory or DATABASE_URL) + Vite (proxies /api, /trpc)
+bun run dev             # Run local API server on DATABASE_URL (required) + Vite (proxies /api, /trpc)
+bun run dev:fixture     # Same, on the in-memory twin seeded with two links; no database needed
 bun run typecheck       # Native TypeScript strict check
 bun run lint            # ESLint (--max-warnings=0) + check-architecture
 bun run test            # Domain, resolver, architecture, client render, and HTTP app unit tests

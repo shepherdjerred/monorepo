@@ -8,6 +8,7 @@
         "src/domain",
         "src/infrastructure",
         "src/client",
+        "src/server/startup.test.ts",
         "src/server/app.test.ts",
         "--testTimeout",
         "30000",
