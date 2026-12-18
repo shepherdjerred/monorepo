@@ -314,7 +314,7 @@
         "packages/scout-for-lol/packages/frontend": 4,
         "packages/storm-forum": 2,
         "packages/ts-mc-docs": 1,
-        "packages/webring": 3
+        "packages/webring": 2
       }
     },
     "json|format": {
@@ -554,11 +554,9 @@
         "packages/charts": 1,
         "packages/ci-cache": 1,
         "packages/code-review": 1,
-        "packages/cooklang-for-obsidian": 4,
         "packages/cooklang-rich-preview": 3,
         "packages/cross-compilers-site": 2,
         "packages/delivery": 1,
-        "packages/discord-plays-pokemon": 4,
         "packages/discord-plays-pokemon/packages/backend": 3,
         "packages/docs/wiki": 2,
         "packages/errors": 5,
@@ -602,7 +600,7 @@
         "packages/toolkit": 2,
         "packages/tracker": 1,
         "packages/ts-mc-docs": 3,
-        "packages/webring": 6,
+        "packages/webring": 3,
         "scripts": 1
       }
     },

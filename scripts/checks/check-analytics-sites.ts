@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { STATIC_TRACKERS as staticTrackers } from "../lib/analytics-sites-targets.ts";
+import {
+  assertConfigures,
+  STATIC_TRACKERS as staticTrackers,
+} from "../lib/analytics-sites-targets.ts";
 import { parseAnalyticsRegistry } from "../lib/scout/scout-analytics-config.ts";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
@@ -24,25 +27,6 @@ function assertNoRetiredPostHogMarkers(path: string, source: string): void {
       );
     }
   }
-}
-
-/**
- * Whether the tracker source sets `fragment`. A `data-*` attribute counts in
- * markup (`data-site`) or through the DOM `dataset` property a TypeScript
- * tracker uses (`dataset["site"]`, `dataset.allowedHosts`); any other
- * fragment must appear literally.
- */
-function configuresFragment(source: string, fragment: string): boolean {
-  if (source.includes(fragment)) return true;
-  if (!fragment.startsWith("data-")) return false;
-  const property = fragment
-    .slice("data-".length)
-    .replaceAll(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
-  return (
-    source.includes(`dataset["${property}"]`) ||
-    source.includes(`dataset.${property} `) ||
-    source.includes(`dataset.${property}=`)
-  );
 }
 
 const registry = parseAnalyticsRegistry(
@@ -224,7 +208,7 @@ for (const tracker of staticTrackers) {
     }
     importsRegistryToken = true;
   }
-  for (const requiredFragment of [
+  assertConfigures(tracker.path, trackerSource, [
     trackerScriptUrl,
     ...(importsRegistryToken ? [] : [registry.projectToken]),
     registry.ingestHost,
@@ -234,13 +218,7 @@ for (const tracker of staticTrackers) {
     "data-token",
     "data-ingest",
     "data-allowed-hosts",
-  ]) {
-    if (!configuresFragment(trackerSource, requiredFragment)) {
-      throw new Error(
-        `${tracker.path} must configure first-party tracker value ${requiredFragment}`,
-      );
-    }
-  }
+  ]);
 
   if (
     tracker.requireSpa === true &&

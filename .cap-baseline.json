@@ -2293,7 +2293,7 @@
     "packages/woodpecker-config-extension/src/supersede/superseded-main.ts": 456,
     "scripts/checks/check-agent-guidance.ts": 472,
     "scripts/checks/check-ai-architecture.ts": 474,
-    "scripts/checks/check-analytics-sites.ts": 448,
+    "scripts/checks/check-analytics-sites.ts": 445,
     "scripts/checks/ci/check-ci-env.ts": 440,
     "scripts/checks/compliance-check.ts": 448,
     "scripts/checks/dockerfile-workspace-copies.ts": 466,
