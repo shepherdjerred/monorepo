@@ -1660,13 +1660,6 @@ model CustomNightOperation {
   @@index([nightId, createdAt])
 }
 
-/// Permanent monotonic latch: a disabled rollout flag cannot restore legacy
-/// sends after a stage has committed its first durable operation.
-model ScoutOrchestrationCutover {
-  id          String   @id
-  activatedAt DateTime @default(now())
-}
-
 model CustomNightCohost {
   nightId   String
   discordId String
@@ -1795,29 +1788,6 @@ model CustomAuditEvent {
   @@index([nightId, revision])
   @@index([gameId, createdAt])
   @@index([actorId, createdAt])
-}
-
-/// Durable handoff for work created by request/gateway code before Temporal
-/// has accepted the Workflow start. Payloads are validated by the activity and
-/// never enter Workflow history.
-model ScoutTemporalWork {
-  id                String    @id
-  kind              String
-  payload           String
-  state             String    @default("queued")
-  attemptCount      Int       @default(0)
-  requeueCount      Int       @default(0)
-  lastError         String?
-  lastRequeueReason String?
-  createdAt         DateTime  @default(now())
-  startedAt         DateTime?
-  completedAt       DateTime?
-  failedAt          DateTime?
-  lastRequeuedAt    DateTime?
-  updatedAt         DateTime  @updatedAt
-
-  @@index([state, createdAt])
-  @@index([kind, state])
 }
 
 /// Durable execution and recovery record for one Explore turn or report-AI
@@ -2641,9 +2611,8 @@ model MatchRecoveryBatch {
   @@index([state, createdAt])
 }
 
-/// A requested Temporal workflow start and its acknowledgement. Deliberately
-/// separate from ScoutTemporalWork: this records only "start requested" /
-/// "start accepted". One row per REQUEST: every V2 workflow id derives from
+/// A requested Temporal workflow start and its acknowledgement. It records
+/// only "start requested" / "start accepted". One row per REQUEST: every V2 workflow id derives from
 /// identity alone, so keying by the workflow id would limit each logical
 /// workflow to one request forever. A crashed requester adopts the in-flight
 /// (unaccepted) request for its workflow id — at most one exists, enforced by
