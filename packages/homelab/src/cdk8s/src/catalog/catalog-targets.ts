@@ -141,12 +141,14 @@ export const PLAYER_GATED_ENVIRONMENTS: ReadonlySet<string> = new Set([
  * resumes interrupted sessions at their position after a restart. Streambot
  * ships in the shared `media` Application, so the gate holds every `media`
  * release, not only Streambot's image.
+ *
+ * Staged empty (INC-142): the live Delivery server must run a contract that
+ * knows `stream-idle` before the catalog may use it. Once Delivery has
+ * deployed that contract, add `"streambot/prod": { holdLimitMinutes: 180 }`.
  */
 export const STREAM_GATED_ENVIRONMENTS: Readonly<
   Record<string, { holdLimitMinutes: number }>
-> = {
-  "streambot/prod": { holdLimitMinutes: 180 },
-};
+> = {};
 
 /** The leading gate steps an environment's release holds at, in order. */
 export function releaseGateSteps(environmentId: string, instance: string) {

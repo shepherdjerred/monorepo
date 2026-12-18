@@ -541,6 +541,7 @@ after three hours the step succeeds anyway, because Streambot resumes
 interrupted sessions at their position after a restart. Cancelling the held
 deployment ends it at the gate's next check, before any sync. The recipe contract allows at most one
 `stream-idle` gate, before sync.
+The `streambot/prod` gate is staged off (`STREAM_GATED_ENVIRONMENTS` is empty) until the live Delivery server runs a contract that knows `stream-idle`.
 
 The TSMC recipe's `minecraft-upgrade` step declares its `releaseMode`. A release
 restarts the retained world PVC and requires the usual exact source, image,
