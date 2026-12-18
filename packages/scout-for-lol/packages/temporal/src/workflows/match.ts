@@ -49,7 +49,6 @@ import {
   installMatchDispatchCompletionHandler,
   processDiscoveredMatchesThroughDispatcher,
 } from "./shared-match-dispatch.ts";
-import { issuedWorkflowType } from "./generation-rename.ts";
 
 export type ScoutDiscoveredMatchRef = {
   readonly riotMatchId: RiotMatchId;
@@ -180,7 +179,7 @@ export async function processMatchAsChild(
 ): Promise<boolean> {
   try {
     const child = await startChild<typeof scoutMatchProcessingWorkflow>(
-      issuedWorkflowType(SCOUT_WORKFLOW_NAMES.matchProcessing),
+      SCOUT_WORKFLOW_NAMES.matchProcessing,
       {
         workflowId: scoutMatchProcessingWorkflowId(stage, match.riotMatchId),
         workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
@@ -286,7 +285,7 @@ export async function startMatchFanOutChildren(
   const started = { notifications: 0, lakeProjections: 0 };
   for (const child of children) {
     try {
-      await startChild(issuedWorkflowType(child.workflowType), {
+      await startChild(child.workflowType, {
         workflowId: child.workflowId,
         workflowIdReusePolicy:
           child.family === "notifications"

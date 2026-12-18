@@ -49,8 +49,8 @@ const logger = createLogger("scout-v2-prematch-intents");
  *
  * ## Why the write is strict
  *
- * `recordDurableWrite` swallows failures, which is right for a write that only
- * records an effect decided elsewhere. This one decides: the intent row IS the
+ * A fail-open write that swallows failures suits a write that only records an
+ * effect decided elsewhere. This one decides: the intent row IS the
  * instruction to send, and a notification child is started from the row or
  * not at all. A swallowed failure here would be a silently unannounced game,
  * so every write goes to the repository directly and a failure fails the

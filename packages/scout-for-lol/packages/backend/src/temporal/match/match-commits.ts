@@ -38,8 +38,8 @@ import { toIsoInstant } from "#src/durable/match/match-identity.ts";
  * The V2 core's attestation and cursor steps, plus the one translation every
  * V2 Activity result depends on.
  *
- * `recordDurableWrite` is fail-open by design, for writes that only record an
- * effect decided elsewhere. These are the opposite: the durable record IS the
+ * A fail-open write suits a write that only records an effect decided
+ * elsewhere. These are the opposite: the durable record IS the
  * pipeline's memory — it is what a resumed Workflow reads to
  * decide which phases already happened — so a write that could not be made is
  * an Activity failure to be retried, not a metric to be counted. Every write

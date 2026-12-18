@@ -129,29 +129,6 @@ export function scoutRenamedWorkflowType(workflowType: string): string {
 }
 
 /**
- * The two pipeline Activities whose names did not change: one never carried
- * the suffix, and one kept its name because open histories recorded it.
- */
-const UNRENAMED_PIPELINE_ACTIVITIES: ReadonlySet<string> = new Set([
-  "readLegacyMatchCompletionV2",
-  "runPrematchMaintenance",
-] satisfies ScoutPipelineActivityName[]);
-
-/**
- * The name an Activity was registered under before the rename: the
- * `V2`-suffixed name for a renamed pipeline Activity, and the name itself for
- * anything else. No Activity worker registers it, and no Workflow issues it;
- * it tells the deprecated `scout-generation-rename` marker which Activities
- * the retired gate covered (`workflows/generation-rename.ts`).
- */
-export function scoutPreRenameActivityType(name: string): string {
-  return Object.hasOwn(SCOUT_PIPELINE_ACTIVITY_QUEUE_CLASSES, name) &&
-    !UNRENAMED_PIPELINE_ACTIVITIES.has(name)
-    ? `${name}V2`
-    : name;
-}
-
-/**
  * How a V2 family reuses a Workflow ID when something re-drives it.
  *
  * `ALLOW_DUPLICATE_FAILED_ONLY` is right for work whose successful completion

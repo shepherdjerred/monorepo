@@ -42,8 +42,8 @@ import { settleProductAnnouncementBudget } from "#src/temporal/notification/prod
  * The V2 notification lane's reads, and the two translations every one of its
  * Activities depends on.
  *
- * `recordDurableWrite` is fail-open by design, for writes that only record an
- * effect decided elsewhere. This lane is the opposite, for the same reason the
+ * A fail-open write suits a write that only records an effect decided
+ * elsewhere. This lane is the opposite, for the same reason the
  * match core is: the intent row IS the pipeline's memory — it is what decides
  * whether a send may happen at all, and what a resumed run reads to find out
  * whether one already did — so a write that could not be made is an Activity

@@ -1,6 +1,6 @@
 import {
   condition,
-  deprecatePatch,
+  continueAsNew,
   isCancellation,
   setHandler,
   sleep,
@@ -29,15 +29,12 @@ import {
 import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 import { realtimePipelineActivities } from "./activity-options.ts";
 import { processMatchAsChild } from "./match.ts";
-import { continueAsNewAsRenamed } from "./generation-rename.ts";
-import { SCOUT_WORKFLOW_NAMES } from "#src/identifiers.ts";
 import {
   clientDispatchHasOrderingAssurance,
   acknowledgeClientDispatch,
   queueNextHistoricalMatch,
   advanceDiscoveredHistoryAnchor,
 } from "./evidence/dispatch.ts";
-import { SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH } from "./evidence/match.ts";
 
 function compareClientDispatchItems(
   left: ScoutClientMatchDispatchItem,
@@ -85,27 +82,6 @@ function clientDispatchIsBehindWatermark(
 }
 
 /**
- * The retired gate that exempted Riot discoveries from the late-arrival
- * watermark. Every retained dispatcher run recorded it. Remove the
- * `deprecatePatch` call in a release after this one.
- */
-export const SCOUT_DISPATCH_RIOT_BYPASSES_WATERMARK_PATCH =
-  "scout-v2-dispatch-riot-bypasses-watermark";
-
-/**
- * Whether Riot vouches for an item: it carries ordering assurance. The marker
- * records only on that decision, exactly where the retired gate evaluated, so
- * a rollback to a bundle that gates on it replays.
- */
-function riotDiscoveryBypassesWatermark(
-  match: ScoutClientMatchDispatchItem,
-): boolean {
-  if (!clientDispatchHasOrderingAssurance(match)) return false;
-  deprecatePatch(SCOUT_DISPATCH_RIOT_BYPASSES_WATERMARK_PATCH);
-  return true;
-}
-
-/**
  * Whether an item must go to late-arrival review instead of being processed.
  *
  * The watermark is a native-client guard: an offline-history sighting that
@@ -124,7 +100,7 @@ function clientDispatchNeedsLateReview(
   return (
     watermark !== null &&
     clientDispatchIsBehindWatermark(match, watermark) &&
-    !riotDiscoveryBypassesWatermark(match)
+    !clientDispatchHasOrderingAssurance(match)
   );
 }
 
@@ -209,12 +185,9 @@ function clientMatchCoreIsComplete(
         ]
       : []),
   ];
+  // Beta archive-only work needs no tournament receipt.
   if (stage !== "beta" || state.policy === "FULL") {
     required.push(SCOUT_MATCH_RECEIPT_KINDS.tournament);
-  } else {
-    // Beta archive-only work needs no tournament receipt. The marker records
-    // exactly where the retired gate evaluated.
-    deprecatePatch(SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH);
   }
   return (
     required.every((kind) => receipts.has(kind)) &&
@@ -392,7 +365,7 @@ async function settleFirstLateArrival(
 ): Promise<boolean> {
   const late = firstClientDispatchItem(lateArrivals);
   if (late === undefined) return false;
-  if (riotDiscoveryBypassesWatermark(late)) {
+  if (clientDispatchHasOrderingAssurance(late)) {
     lateArrivals.delete(late.riotMatchId);
     mergeClientDispatchItem(pending, late);
     return true;
@@ -513,8 +486,7 @@ export async function scoutClientMatchDispatchWorkflow(
 
   for (;;) {
     if (rollover.requested || workflowInfo().continueAsNewSuggested) {
-      await continueAsNewAsRenamed<typeof scoutClientMatchDispatchWorkflow>(
-        SCOUT_WORKFLOW_NAMES.clientMatchDispatch,
+      await continueAsNew<typeof scoutClientMatchDispatchWorkflow>(
         scoutClientMatchDispatchInputCodec.serialize({
           stage: input.stage,
           pending: [...pending.values()].sort(compareClientDispatchItems),

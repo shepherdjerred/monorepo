@@ -28,16 +28,6 @@ import {
   scoutClientMatchDispatchWorkflow,
   scoutPostMatchDiscoveryWorkflow,
 } from "./index.ts";
-import { SCOUT_DISPATCH_RIOT_BYPASSES_WATERMARK_PATCH } from "./client-match-dispatch.ts";
-import {
-  SCOUT_DISCOVERED_HISTORY_ANCHOR_PATCH,
-  SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH,
-} from "./evidence/dispatch.ts";
-import { SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH } from "./evidence/match.ts";
-import {
-  expectRetiredGatesReplay,
-  recordedPatchMarkers,
-} from "./retired-patches.test-fixtures.ts";
 import {
   createScoutMatchStore,
   MATCH_ID,
@@ -45,7 +35,10 @@ import {
   type ScoutMatchStore,
 } from "./match.test-fixtures.ts";
 import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
-import { useScoutWorkflowHarness } from "./workflow-harness.test-fixtures.ts";
+import {
+  replayRecordedHistory,
+  useScoutWorkflowHarness,
+} from "./workflow-harness.test-fixtures.ts";
 
 const harness = useScoutWorkflowHarness();
 const stage = "dev" as const;
@@ -927,14 +920,6 @@ test("chunks a 108-match discovery and waits for every acknowledgement before ma
         : [];
     }),
   ).toEqual(matches.map(() => true));
-  // A non-beta dispatcher never evaluated the beta-only gates.
-  expect(
-    recordedPatchMarkers(dispatcherHistory, [
-      SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH,
-      SCOUT_DISCOVERED_HISTORY_ANCHOR_PATCH,
-      SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH,
-    ]),
-  ).toEqual({});
 
   await Worker.runReplayHistory(
     { workflowsPath: new URL("index.ts", import.meta.url).pathname },
@@ -1066,14 +1051,7 @@ test("processes an older Riot match another account's poll delivered after a new
     "maintenance:settle=true",
   ]);
 
-  // Replay safety. The recorded history carries the retired gate's marker,
-  // deprecated, exactly where the gate recorded it, and a history the gated
-  // release recorded replays through it.
-  await expectRetiredGatesReplay(
-    history,
-    [SCOUT_DISPATCH_RIOT_BYPASSES_WATERMARK_PATCH],
-    dispatcherId,
-  );
+  await replayRecordedHistory(history, dispatcherId);
 }, 120_000);
 
 test("processes a queued client late arrival once Riot discovers it too", async () => {

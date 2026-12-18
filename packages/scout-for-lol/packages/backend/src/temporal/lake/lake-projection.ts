@@ -88,11 +88,6 @@ function stagingReceiptCommit(
  * that boolean; a V2 Activity has no such obligation, and a projection that did
  * not happen is a retryable failure that records no receipt — which is exactly
  * the fail-open door V2 exists not to have.
- *
- * Nothing here runs inside `recordDurableWrite`: the receipted door records
- * through `recordReceiptFailOpen`, which refuses outright to run inside a
- * durable write scope because both wrappers count a completed write and nesting
- * them would record one fact twice.
  */
 export async function stageLakeProjection(input: {
   riotMatchId: RiotMatchId;

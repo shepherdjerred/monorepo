@@ -559,10 +559,8 @@ process. Neither is derived from a database sweep, so neither belongs in
 `src/durable/match/durable-facts.ts`, which covers the receipted lake
 projection's kinds as well as the per-match services'; a new recording site
 adds a member there rather than passing a free-form string. `outcome` is parsed
-from the repository's own answer before it becomes a label. The two fail-open
-wrappers — `recordDurableWrite` and `recordReceiptFailOpen` — refuse to nest,
-because both count a completed write and nesting them would report one fact
-twice.
+from the repository's own answer before it becomes a label. The fail-open
+receipt writer, `recordReceiptFailOpen`, counts each completed write once.
 
 ## Durable pipeline observability
 
@@ -722,15 +720,13 @@ awaiting a child.
 Scout keeps a `patched` gate only while an open execution can still take its
 old branch. Once every such execution has closed and the open executions
 replay against the candidate, the gate becomes `deprecatePatch` at the same
-call site and only the new branch remains. There is no waiting period. The deprecated marker still records where the
-gate stood, so a rollback to the previous bundle replays histories the new one
-records. A later release removes the `deprecatePatch` call.
+call site and only the new branch remains. There is no waiting period. The
+deprecated marker still records where the gate stood, so a rollback to the
+previous bundle replays histories the new one records. A later release removes
+the `deprecatePatch` call once every open execution, in both namespaces and by
+run ID, replays against that candidate: replay skips a deprecated marker that
+no command claims.
 
-The remaining deprecated gates cover the generation rename, the dispatcher's
-Riot watermark bypass, the initial-history pending-request fix, the Workflow UI
-current-details marker, and the four beta-only evidence-recovery gates
-(background history dispatch, the discovered-history anchor, match evidence
-preparation, and archive-only matches without tournament effects).
 `match-replay.test.ts`, `evidence-recovery.test.ts` and the dispatcher tests
 record and replay active histories.
 
@@ -781,29 +777,23 @@ Only the renamed types are registered now. The Workflow bundle exports no
 the reconciliation sweep, the operator listing, the backlog gauge and the
 notification acceptance check — read `SCOUT_PIPELINE_WORKFLOW_NAMES` alone.
 An execution still running under a pre-rename type, or one whose history
-predates the `scout-generation-rename` patch, can no longer make progress: its
-type, or the Activity and child types it schedules, resolve on no worker.
+predates the rename, can no longer make progress: its type, or the Activity
+and child types it schedules, resolve on no worker.
 
-Three things outlive the rename:
+Two things outlive the rename:
 
 - `SCOUT_PRE_RENAME_WORKFLOW_TYPES` and `scoutRenamedWorkflowType`.
   `ScoutWorkflowStart` rows keep the type they were written with, and a new
   request is compared with a recorded one under the renamed name, so
   re-requesting a Workflow id first requested before the rename follows that
   request rather than conflicting.
-- The deprecated `scout-generation-rename` marker
-  (`workflows/generation-rename.ts` in the Scout Temporal package). Child
-  starts, Activity schedules and Continue-As-New issue the renamed types
-  unconditionally and record the marker where the retired gate stood.
 - Workflow IDs, signal names, codec kinds and Schedule IDs that contain `v2`
   are identities and stay as they are, and so does
   `readLegacyMatchCompletionV2`, which open histories recorded.
 
-Closed histories recorded under a pre-rename type, or before the rename
-patch, no longer replay against this bundle. Choose
-`TEMPORAL_REPLAY_WORKFLOW_IDS` for a promotion from executions started under
-the renamed types. `generation-rename-replay.test.ts` covers runs recorded now,
-including across Continue-As-New.
+Closed histories recorded under a pre-rename type, or before the rename, no
+longer replay against this bundle. Choose `TEMPORAL_REPLAY_WORKFLOW_IDS` for a
+promotion from executions started under the renamed types.
 
 ## Scout Client player identity
 
