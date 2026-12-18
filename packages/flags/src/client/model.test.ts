@@ -147,9 +147,9 @@ test("flag state splits into a glyph kind and the word shown", () => {
   });
 });
 
-const environments: FlagValue = {
+const logins: FlagValue = {
   type: "variant",
-  key: "delivery-enabled-environments",
+  key: "delivery-operator-logins",
   value: '["beta","prod"]',
 };
 const concurrency: FlagValue = {
@@ -171,9 +171,9 @@ const toggle: FlagValue = {
 };
 
 test("the registry decides each flag's value kind and its default mode", () => {
-  expect(valueKind(environments)).toEqual({
+  expect(valueKind(logins)).toEqual({
     kind: "managed",
-    key: "delivery-enabled-environments",
+    key: "delivery-operator-logins",
     encoding: "json",
   });
   expect(valueKind(concurrency)).toMatchObject({ encoding: "number" });
@@ -181,28 +181,28 @@ test("the registry decides each flag's value kind and its default mode", () => {
   expect(valueKind(unmanaged)).toEqual({ kind: "unmanaged" });
   expect(valueKind(toggle)).toEqual({ kind: "boolean" });
 
-  expect(defaultEditMode(environments)).toBe("json");
+  expect(defaultEditMode(logins)).toBe("json");
   for (const flag of [concurrency, season, unmanaged, toggle])
     expect(defaultEditMode(flag)).toBe("form");
 });
 
 test("JSON mode shows decoded values, literals, or the whole boolean flag", () => {
-  expect(jsonText(environments)).toBe('[\n  "beta",\n  "prod"\n]');
+  expect(jsonText(logins)).toBe('[\n  "beta",\n  "prod"\n]');
   expect(jsonText(concurrency)).toBe("8");
   expect(jsonText(season)).toBe('"winter"');
   expect(jsonText(unmanaged)).toBe('"x"');
   expect(JSON.parse(jsonText(toggle))).toEqual(toggle);
   // A stored JSON value that does not parse is shown as typed, to be fixed.
-  expect(jsonText({ ...environments, value: "[oops" })).toBe("[oops");
+  expect(jsonText({ ...logins, value: "[oops" })).toBe("[oops");
 
-  expect(reviewText(environments)).toBe('[\n  "beta",\n  "prod"\n]');
+  expect(reviewText(logins)).toBe('[\n  "beta",\n  "prod"\n]');
   expect(JSON.parse(reviewText(concurrency))).toEqual(concurrency);
 });
 
 test("JSON text reads back into the draft, encoded canonically", () => {
-  expect(applyJsonText(environments, '[ "beta" ,\n "staging" ]')).toEqual({
+  expect(applyJsonText(logins, '[ "beta" ,\n "staging" ]')).toEqual({
     ok: true,
-    flag: { ...environments, value: '["beta","staging"]' },
+    flag: { ...logins, value: '["beta","staging"]' },
   });
   // Valid object values are stored with their defaults filled in.
   const mail: FlagValue = {
@@ -219,10 +219,10 @@ test("JSON text reads back into the draft, encoded canonically", () => {
     },
   });
   // An invalid but well-typed value becomes the draft; the registry reports it.
-  const invalid = applyJsonText(environments, '[""]');
+  const invalid = applyJsonText(logins, '[""]');
   expect(invalid).toEqual({
     ok: true,
-    flag: { ...environments, value: '[""]' },
+    flag: { ...logins, value: '[""]' },
   });
   if (!invalid.ok) throw new Error("unreachable");
   expect(valueIssues(invalid.flag).map((issue) => issue.path)).toEqual(["/0"]);
@@ -281,8 +281,8 @@ test("JSON Schemas come from the flag schema and the generated registry", () => 
   });
   // One schema object per key, so the editor does not re-register it.
   expect(jsonSchemaFor(toggle)).toBe(jsonSchemaFor({ ...toggle }));
-  expect(jsonSchemaFor(environments)).toEqual(
-    generatedSchemas["delivery-enabled-environments"].schema,
+  expect(jsonSchemaFor(logins)).toEqual(
+    generatedSchemas["delivery-operator-logins"].schema,
   );
   expect(jsonSchemaFor(unmanaged)).toEqual({ type: "string" });
 });
@@ -362,12 +362,12 @@ test("enum keys get a closed list in schema order", () => {
 
 test("free-form and JSON keys have no choices", () => {
   for (const key of [
-    "delivery-enabled-environments",
+    "delivery-operator-logins",
     "delivery-executor-concurrency",
     "alert-dashboard-incident-email-to",
   ])
     expect(choicesOf(key)).toBeUndefined();
-  expect(valueKind(environments)).not.toHaveProperty("choices");
+  expect(valueKind(logins)).not.toHaveProperty("choices");
 });
 
 test("model keys list routable catalog models, current first, then by name", () => {

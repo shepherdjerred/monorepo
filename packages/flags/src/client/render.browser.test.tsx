@@ -248,7 +248,7 @@ const documents: Readonly<
     flags: [
       {
         type: "variant",
-        key: "delivery-enabled-environments",
+        key: "delivery-operator-logins",
         value: '["beta","prod"]',
       },
       { type: "variant", key: "delivery-executor-concurrency", value: "8" },
@@ -632,7 +632,7 @@ const PROBLEMS = 'ul[aria-label="Problems"]';
 const issueText = (page: Page) => page.query(PROBLEMS).textContent;
 
 function registryMessage(
-  key: "delivery-enabled-environments" | "delivery-executor-concurrency",
+  key: "delivery-operator-logins" | "delivery-executor-concurrency",
   raw: string,
 ): string {
   const validation = validateVariantValue(key, raw);
@@ -644,7 +644,7 @@ function registryMessage(
 
 test("a JSON-encoded variant opens in JSON mode on its pretty-printed decoded value", async () => {
   stubApi();
-  const page = await mount("/delivery/prod/delivery-enabled-environments");
+  const page = await mount("/delivery/prod/delivery-operator-logins");
   expect(checkedMode(page)).toBe("JSON");
   await vi.waitFor(() => {
     expect(
@@ -666,13 +666,13 @@ test("a JSON-encoded variant opens in JSON mode on its pretty-printed decoded va
 
 test("an invalid value blocks Review with the registry's message", async () => {
   stubApi();
-  const page = await mount("/delivery/prod/delivery-enabled-environments");
+  const page = await mount("/delivery/prod/delivery-operator-logins");
   const editor = jsonEditor(page);
 
   await typeInto(editor, '["", "prod"]');
   expect(issueText(page)).toContain("/0");
   expect(issueText(page)).toContain(
-    registryMessage("delivery-enabled-environments", '["","prod"]'),
+    registryMessage("delivery-operator-logins", '["","prod"]'),
   );
   expect(review(page).disabled).toBe(true);
   expect(editor.getAttribute("aria-invalid")).toBe("true");
@@ -705,14 +705,14 @@ test("the server's 400 issues are shown against the value", async () => {
       kind: "invalid",
       issues: [
         {
-          key: "delivery-enabled-environments",
+          key: "delivery-operator-logins",
           path: "/1",
           message: "environment staging is not deployed",
         },
       ],
     }),
   });
-  const page = await mount("/delivery/prod/delivery-enabled-environments");
+  const page = await mount("/delivery/prod/delivery-operator-logins");
   await typeInto(jsonEditor(page), '[\n  "beta",\n  "staging"\n]');
 
   await click(review(page));
@@ -736,7 +736,7 @@ test("the server's 400 issues are shown against the value", async () => {
       flags: [
         {
           type: "variant",
-          key: "delivery-enabled-environments",
+          key: "delivery-operator-logins",
           value: '["beta","staging"]',
         },
       ],
@@ -755,7 +755,7 @@ test("the server's 400 issues are shown against the value", async () => {
 
 test("Save writes nothing unless a review is open", async () => {
   const api = stubApi();
-  const page = await mount("/delivery/prod/delivery-enabled-environments");
+  const page = await mount("/delivery/prod/delivery-operator-logins");
   await typeInto(jsonEditor(page), '[\n  "beta",\n  "staging"\n]');
 
   // No review is open, so there is no Save button to click.

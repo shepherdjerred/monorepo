@@ -150,18 +150,6 @@
       "thresholdRollouts": []
     },
     {
-      "key": "delivery-enabled-environments",
-      "owner": "delivery",
-      "namespace": "delivery",
-      "source": "code",
-      "purpose": "Exact environment IDs admitted to Delivery deployment execution.",
-      "type": "variant",
-      "default": "[]",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "delivery-enrichment-sources",
       "owner": "delivery",
       "namespace": "delivery",
@@ -4293,14 +4281,6 @@
           "key": "the-storm-stargates-enabled",
           "type": "boolean",
           "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "delivery-enabled-environments",
-          "type": "variant",
-          "default": "[\"arcade/prod\",\"delivery-control-plane/prod\",\"delivery/prod\",\"gitops/root\",\"gitops/tofu:anthropic\",\"gitops/tofu:arr\",\"gitops/tofu:cloudflare\",\"gitops/tofu:cloudflare-tokens\",\"gitops/tofu:discord\",\"gitops/tofu:github\",\"gitops/tofu:openai\",\"gitops/tofu:seaweedfs\",\"gitops/tofu:tailscale\",\"minecraft/tsmc\",\"ops-dashboard/prod\",\"scout-for-lol/beta\",\"scout-for-lol/prod\",\"self-hosted-apps/redlib\",\"service-probes/prod\",\"starlight-karma-bot/beta\",\"starlight-karma-bot/prod\",\"static-sites/better-skill-capped\",\"static-sites/cook\",\"static-sites/cross-compilers\",\"static-sites/glitter-boys\",\"static-sites/glitter-boys-ppl\",\"static-sites/proxy\",\"static-sites/resume\",\"static-sites/scout-design-system\",\"static-sites/sjer-red\",\"static-sites/statically-typed\",\"static-sites/stocks-sjer-red\",\"static-sites/ts-mc-docs\",\"static-sites/webring\",\"static-sites/wiki-sjer-red\",\"storm-brain/prod\",\"storm-forum/prod\",\"streambot/prod\",\"tasknotes-server/prod\",\"temporal/prod\",\"tracker/prod\"]",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
