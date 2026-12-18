@@ -1303,7 +1303,7 @@ describe("dynamic readback window (AI-624)", () => {
     const { CHILD_SYNC_TIMEOUT_FLOORS } =
       await import("homelab/scripts/argocd/argocd.ts");
     const { childSyncTimeoutSeconds } =
-      await import("homelab/scripts/argocd/argocd-child-sync-timeout.ts");
+      await import("homelab/scripts/argocd/argocd-sync-policy.ts");
     const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue();
     try {
       const initial = fixture();

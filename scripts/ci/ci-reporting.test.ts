@@ -465,7 +465,7 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/argocd/argocd-field-managers.test.ts",
   "scripts/argocd/argocd-rendered-targets.test.ts",
   "scripts/argocd/argocd-auto-sync-policy.test.ts",
-  "scripts/argocd/argocd-child-sync-timeout.test.ts",
+  "scripts/argocd/argocd-sync-policy.test.ts",
   "scripts/argocd/argocd-release-result.test.ts",
   "scripts/argocd/argocd-verified-receipt.test.ts",
   "scripts/tofu/tofu-stack.test.ts",

@@ -556,7 +556,7 @@ COPY --parents \
   packages/homelab/scripts/argocd/argocd-hooks.ts \
   packages/homelab/scripts/argocd/argocd-json-path.ts \
   packages/homelab/scripts/argocd/argocd-auto-sync-policy.ts \
-  packages/homelab/scripts/argocd/argocd-child-sync-timeout.ts \
+  packages/homelab/scripts/argocd/argocd-sync-policy.ts \
   packages/homelab/scripts/argocd/argocd-delivery-recovery.ts \
   packages/homelab/scripts/argocd/argocd-ignored-differences.ts \
   packages/homelab/scripts/argocd/argocd-media-ingress-prunes.ts \

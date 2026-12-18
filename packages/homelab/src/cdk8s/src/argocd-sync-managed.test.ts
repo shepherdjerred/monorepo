@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import path from "node:path";
 import { z } from "zod";
-import { MANAGED_SYNC } from "@shepherdjerred/homelab/scripts/argocd/argocd-managed-sync.ts";
+import { MANAGED_SYNC } from "@shepherdjerred/homelab/scripts/argocd/argocd-sync-policy.ts";
 import {
   runArgocdCommand,
   serveIntroducedResourceLookup,

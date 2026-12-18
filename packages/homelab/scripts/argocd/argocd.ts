@@ -66,8 +66,8 @@ import {
   type SyncOperationResource,
 } from "./argocd-manifest-overrides.ts";
 import { autoSyncPolicyDivergences } from "./argocd-auto-sync-policy.ts";
-import { childSyncTimeoutSeconds } from "./argocd-child-sync-timeout.ts";
-import { MANAGED_SYNC, type SyncRetry } from "./argocd-managed-sync.ts";
+import { childSyncTimeoutSeconds, MANAGED_SYNC } from "./argocd-sync-policy.ts";
+import type { SyncRetry } from "./argocd-sync-policy.ts";
 import {
   reconcileInWaves,
   releasePollDelayMs,

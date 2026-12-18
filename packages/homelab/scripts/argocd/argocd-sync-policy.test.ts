@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { childSyncTimeoutSeconds } from "./argocd-child-sync-timeout.ts";
+import { childSyncTimeoutSeconds } from "./argocd-sync-policy.ts";
 
 // Arbitrary floor values: this tests the minimum-budget semantics, not the
 // real budgets, which live in temporal-release-budgets.ts.

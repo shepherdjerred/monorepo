@@ -12,7 +12,7 @@ import type {
   EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
-import { childSyncTimeoutSeconds } from "homelab/scripts/argocd/argocd-child-sync-timeout.ts";
+import { childSyncTimeoutSeconds } from "homelab/scripts/argocd/argocd-sync-policy.ts";
 import { CHILD_SYNC_TIMEOUT_FLOORS } from "homelab/scripts/argocd/argocd.ts";
 import {
   SyncedArgoHistorySchema,
