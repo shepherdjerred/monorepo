@@ -42,7 +42,7 @@ every other check, but not the header-bar placement or the 212px sidebar.
 | Delivery                 | `delivery/e2e/server.ts` (shared test PostgreSQL)         |
 | Tracker                  | `tracker/e2e/server.ts` (shared test PostgreSQL)          |
 | Errors                   | `errors/src/server/dev.ts --fixture --no-vite`            |
-| Go link                  | `golink/src/server/dev.ts` with its in-memory links       |
+| Go link                  | `golink/src/server/dev.ts --fixture` (in-memory links)    |
 | Flags                    | `flags/src/index.ts`, in-memory store from the inventory  |
 | Mail                     | `mail/src/index.ts`, seeded through its own send API      |
 | Feeds                    | `feeds/src/fixture-server.ts`, canned RSS for every feed  |
