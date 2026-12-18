@@ -31,6 +31,7 @@
     "llm-gateway": "@shepherdjerred/llm-gateway"
   },
   "infrastructure": [
+    "buildkitd",
     "caddy-s3proxy",
     "glitter-boys-launcher",
     "redlib",

@@ -16,7 +16,11 @@ export function createBuildkitdChart(
     disableResourceNameHashes: true,
   });
 
+  // Run the patched daemon (packages/homelab/images/buildkitd) until upstream
+  // BuildKit reuses timestamp-rewritten layers itself; its README says how to
+  // switch back to `upstream` and drop the patch.
   createBuildkitdDeployment(chart, {
+    image: "rewrite-reuse",
     imageRefreshEnabled:
       imageRefreshBoundaryActivation(activation) !== undefined,
   });
