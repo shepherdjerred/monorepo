@@ -1403,7 +1403,7 @@
     "packages/alert-dashboard/src/client/ops/pages/the-storm-page.tsx": 420,
     "packages/alert-dashboard/src/client/ops/service-views/delivery-readiness-panel.tsx": 435,
     "packages/alert-dashboard/src/client/ops/service-views/platform-edge-views.tsx": 401,
-    "packages/alert-dashboard/src/client/promotion/reddit-outreach.tsx": 411,
+    "packages/alert-dashboard/src/client/promotion/reddit-outreach.tsx": 410,
     "packages/alert-dashboard/src/client/reports/report-run-sections.tsx": 425,
     "packages/alert-dashboard/src/client/router.tsx": 445,
     "packages/alert-dashboard/src/infrastructure/prisma-ops-repository.ts": 426,

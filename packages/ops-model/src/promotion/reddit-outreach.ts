@@ -156,6 +156,27 @@ export const RedditOutreachRunSchema = z.object({
 });
 export type RedditOutreachRun = z.infer<typeof RedditOutreachRunSchema>;
 
+export const RedditAccountHoldSignalSchema = z.enum([
+  "site-challenge",
+  "captcha-widget",
+  "logged-out",
+  "account-mismatch",
+  "other",
+]);
+export type RedditAccountHoldSignal = z.infer<
+  typeof RedditAccountHoldSignalSchema
+>;
+
+export const RedditAccountHoldDetailSchema = z.object({
+  source: z.string().min(1).max(200),
+  url: z.string().min(1).max(500).nullable(),
+  signal: RedditAccountHoldSignalSchema,
+  message: z.string().min(1).max(500),
+});
+export type RedditAccountHoldDetail = z.infer<
+  typeof RedditAccountHoldDetailSchema
+>;
+
 export const RedditOutreachOverviewSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("unavailable") }),
   z.object({
@@ -169,6 +190,8 @@ export const RedditOutreachOverviewSchema = z.discriminatedUnion("status", [
     account: z.object({
       hold: z.enum(["logged-out", "challenge"]).nullable(),
       retryAt: timestamp,
+      since: timestamp.optional(),
+      detail: RedditAccountHoldDetailSchema.nullable().optional(),
     }),
     today: z.object({
       day: z.iso.date(),
