@@ -72,6 +72,21 @@ A recipe's `kind` names its target. Defined in the
 
 Each row is defined in [section 5](packages/delivery/docs/model.md#5-target-kinds).
 
+## Pre-sync gates
+
+A `kubernetes-application` recipe can hold its sync behind read-only gate
+steps, at most one of each kind, placed before `sync`. A gate that passes
+records `runtime` evidence; otherwise its running stage names why, and the
+executor checks again each minute. Cancelling the held deployment is the
+escape hatch: it ends at the gate's next check, before any sync. Defined in
+the [recipe contract](packages/delivery/src/shared/model/recipe-contract.ts)
+and the catalog's `PLAYER_GATED_ENVIRONMENTS` and `STREAM_GATED_ENVIRONMENTS`.
+
+| Step              | Environment                                     | Waits while                                                              | Passes when                                                      | Hold limit                                                                        |
+| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `players-offline` | `minecraft/tsmc`                                | The console reports a connected player, or does not answer               | Nobody is connected, or the server is asleep or stopped          | None                                                                              |
+| `stream-idle`     | `streambot/prod`, the whole `media` Application | Streambot's `GET /busy` reports a voice room playing, or does not answer | No room plays, the metrics Service is absent, or no Pod is ready | `holdLimitMinutes` (180): then it proceeds, and sessions resume after the restart |
+
 ## Prerequisite edge rules
 
 | Rule                      | Holds when the prerequisite environment has accepted              | Model                                                         |

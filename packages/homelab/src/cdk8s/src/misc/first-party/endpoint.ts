@@ -262,3 +262,16 @@ export const LLM_GATEWAY_ENDPOINT = defineEndpoint({
   port: 7480,
   portName: "http",
 });
+
+/**
+ * Streambot's Prometheus metrics and its `GET /busy` playback reading
+ * (`resources/streambot`). Delivery's stream-idle gate reads
+ * `<url>/busy`; its Temporal activity names this same URL.
+ */
+export const STREAMBOT_METRICS_ENDPOINT = defineEndpoint({
+  namespace: "media",
+  app: "streambot",
+  service: "streambot-metrics",
+  port: 9466,
+  portName: "metrics",
+});

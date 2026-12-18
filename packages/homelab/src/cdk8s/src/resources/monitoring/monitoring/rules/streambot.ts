@@ -72,22 +72,6 @@ export function getStreambotRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
           },
         },
-        // Producer slower than consumer (Mux stream-drift pattern): the startup buffer drains
-        // without replacement until playback stalls.
-        {
-          alert: "StreambotEncoderFallingBehind",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "avg_over_time(streambot_ffmpeg_speed_ratio[1m]) < 0.95 and on(namespace, pod) streambot_stream_active > 0",
-          ),
-          for: "2m",
-          labels: { severity: "critical", category: "streaming" },
-          annotations: {
-            summary: "Stream video encoder cannot keep up",
-            description: escapePrometheusTemplate(
-              "Streambot's ffmpeg encoder is running below 0.95x realtime during an active stream, draining the startup buffer until Discord playback stalls. Check node CPU saturation, GPU contention on /dev/dri/renderD128, and media source read throughput.",
-            ),
-          },
-        },
         // Stops in fluent-ffmpeg progress events usually indicate an undrained stderr buffer
         // blocking the child write (ffmpeg-python#195 deadlock), an encoder crash, or a segfault.
         {

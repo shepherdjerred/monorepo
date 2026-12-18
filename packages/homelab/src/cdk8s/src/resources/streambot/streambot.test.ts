@@ -331,3 +331,55 @@ describe("streambot deployment (media namespace)", () => {
     expect(deployment.spec.strategy?.type).toBe("Recreate");
   });
 });
+
+describe("streambot stream-idle reading", () => {
+  const DocumentSchema = z
+    .object({
+      kind: z.string(),
+      metadata: z.object({ name: z.string() }).loose(),
+      spec: z
+        .object({
+          ingress: z.array(z.unknown()).optional(),
+          ports: z.array(z.object({ port: z.number() }).loose()).optional(),
+        })
+        .loose(),
+    })
+    .loose();
+
+  async function rendered(kind: string, name: string) {
+    const documents = await synthMediaDocuments();
+    const match = documents
+      .map((document) => DocumentSchema.safeParse(document))
+      .find(
+        (parsed) =>
+          parsed.success &&
+          parsed.data.kind === kind &&
+          parsed.data.metadata.name === name,
+      );
+    if (match?.success !== true) throw new Error(`Missing ${kind} ${name}`);
+    return match.data;
+  }
+
+  it("admits only the Delivery worker to the metrics port that serves /busy", async () => {
+    const policy = await rendered(
+      "NetworkPolicy",
+      "streambot-busy-ingress-policy",
+    );
+    expect(policy.spec.ingress).toEqual([
+      {
+        from: [
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+            },
+            podSelector: { matchLabels: { component: "delivery-worker" } },
+          },
+        ],
+        ports: [{ port: 9466, protocol: "TCP" }],
+      },
+    ]);
+    // The Delivery activity reads http://streambot-metrics.media.svc.cluster.local:9466/busy.
+    const service = await rendered("Service", "streambot-metrics");
+    expect(service.spec.ports?.map(({ port }) => port)).toEqual([9466]);
+  });
+});

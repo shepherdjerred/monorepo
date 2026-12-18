@@ -2,10 +2,11 @@ import {
   createPosterFetcher,
   type PosterFetcher,
 } from "@shepherdjerred/streambot/metadata/tmdb.ts";
+import { queueLength } from "@shepherdjerred/streambot/observability/metrics.ts";
 import {
-  queueLength,
-  setPlaybackStates,
-} from "@shepherdjerred/streambot/observability/metrics.ts";
+  totalQueueLength,
+  updatePlaybackStates,
+} from "@shepherdjerred/streambot/observability/session-metrics.ts";
 import {
   listPersistedStateFiles,
   deleteState,
@@ -29,6 +30,7 @@ import {
   type ResumeRunnerDeps,
 } from "@shepherdjerred/streambot/session/resume-runner.ts";
 import {
+  countPlayingRooms,
   keyOf,
   type Session,
   type SessionHandle,
@@ -47,7 +49,6 @@ import {
   releaseUnusedSession,
   teardownActiveSession,
 } from "@shepherdjerred/streambot/session/destroy-session.ts";
-import { describeSnapshot } from "@shepherdjerred/streambot/session/status-snapshot.ts";
 import { NumberedSessions } from "@shepherdjerred/streambot/session/numbered-sessions.ts";
 import { enqueueSessionSnapshot } from "@shepherdjerred/streambot/session/session-checkpoint.ts";
 import { RoomChangeHub } from "@shepherdjerred/streambot/session/room-change-hub.ts";
@@ -417,6 +418,16 @@ export class SessionManager {
   poolUserIds(): ReadonlySet<string> {
     return this.deps.pool.userIds?.() ?? new Set();
   }
+  /**
+   * Voice rooms whose playback is under way, between tracks included: a
+   * session that is joining, choosing, resolving or streaming its next item.
+   * A paused, waiting or idle session is not: a restart resumes it unheard.
+   * Delivery's `stream-idle` gate reads this through `GET /busy`; the
+   * `streambot_stream_active` gauge drops to 0 between tracks, so it cannot.
+   */
+  activeRoomCount(): number {
+    return countPlayingRooms(this.sessions.values());
+  }
   leaveRoom(guildId: GuildId, channelId: ChannelId): void {
     for (const session of this.numbered.inRoom(guildId, channelId)) {
       this.stationFeeder.onBeforeDispatch(session, { type: "LEAVE" });
@@ -449,9 +460,9 @@ export class SessionManager {
       beginVoiceRecovery: (session) => {
         this.beginVoiceRecovery(session);
       },
-      totalQueueLength: () => this.totalQueueLength(),
+      totalQueueLength: () => totalQueueLength(this.sessions),
       updateStates: () => {
-        this.updatePlaybackStates();
+        updatePlaybackStates(this.sessions);
       },
       saveSnapshot: (session, pos) => this.saveSnapshot(session, pos),
       refreshAssistant: (guildId, channelId) =>
@@ -469,25 +480,10 @@ export class SessionManager {
       stateDir: this.deps.config.state.dir,
       voiceRecovery: this.voiceRecovery,
       onMetricsRefresh: () => {
-        queueLength.set(this.totalQueueLength());
-        this.updatePlaybackStates();
+        queueLength.set(totalQueueLength(this.sessions));
+        updatePlaybackStates(this.sessions);
       },
     });
-  }
-
-  private totalQueueLength(): number {
-    let total = 0;
-    for (const session of this.sessions.values())
-      total += session.actor.getSnapshot().context.queue.length;
-    return total;
-  }
-
-  private updatePlaybackStates(): void {
-    setPlaybackStates(
-      [...this.sessions.values()].map(
-        (s) => describeSnapshot(s.actor.getSnapshot()).stateName,
-      ),
-    );
   }
 
   private saveSnapshot(

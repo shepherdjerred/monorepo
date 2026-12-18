@@ -16,6 +16,7 @@ import {
 } from "@shepherdjerred/feature-flags/observability.ts";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
+import { handleMetricsRequest } from "@shepherdjerred/streambot/observability/metrics-http.ts";
 import { setPlaybackStates as recordPlaybackStates } from "@shepherdjerred/streambot/observability/playback-state-metrics.ts";
 
 const log = logger.child("metrics");
@@ -561,18 +562,7 @@ export function startMetricsServer(port: number): number | undefined {
   server = Bun.serve({
     port,
     hostname: "0.0.0.0",
-    async fetch(req) {
-      const url = new URL(req.url);
-      if (url.pathname === "/metrics") {
-        return new Response(await register.metrics(), {
-          status: 200,
-          headers: { "content-type": register.contentType },
-        });
-      }
-      return url.pathname === "/healthz"
-        ? new Response("ok\n", { status: 200 })
-        : new Response("not found\n", { status: 404 });
-    },
+    fetch: handleMetricsRequest,
   });
 
   log.info("metrics server started", { port });

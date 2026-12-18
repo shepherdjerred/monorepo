@@ -1,8 +1,8 @@
 import {
   artifactParameterComponent,
-  stepComponents,
   type RecipeDefinition,
 } from "./recipe-contract.ts";
+import { stepComponents } from "./recipe-steps.ts";
 import type { RunnerReference } from "./recipe-target.ts";
 
 /**

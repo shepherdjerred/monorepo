@@ -27,7 +27,14 @@ import { createPlayersOfflineGrant } from "./players-offline-grant.ts";
 import {
   DELIVERY_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
+  STREAMBOT_METRICS_ENDPOINT,
+  type Endpoint,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+
+/** Egress to one endpoint's pods on its port. */
+function endpointEgress(endpoint: Endpoint) {
+  return { to: [endpoint.peer()], ports: [endpoint.tcp()] };
+}
 
 export function createDeliveryWorker(
   chart: Chart,
@@ -203,10 +210,7 @@ export function createDeliveryWorker(
       ingress: [prometheusIngressRule([9464, 9465])],
       egress: [
         dnsEgressRule(),
-        {
-          to: [ERRORS_INGEST_ENDPOINT.peer()],
-          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-        },
+        endpointEgress(ERRORS_INGEST_ENDPOINT),
         ...temporalTelemetryEgressRules(),
         externalHttpsEgressRule(),
         tailnetHttpsEgressRule(),
@@ -222,6 +226,9 @@ export function createDeliveryWorker(
           ports: [DELIVERY_ENDPOINT.tcp()],
         },
         flagsEgress(),
+        // The stream-idle gate reads Streambot's `GET /busy` before a media
+        // release restarts it.
+        endpointEgress(STREAMBOT_METRICS_ENDPOINT),
         // Worker poller proofs query Prometheus. NetworkPolicy matches the pod
         // port, the authenticated gateway's, not the Service's 9090.
         {

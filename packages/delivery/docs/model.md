@@ -893,6 +893,17 @@ leads with a `players-offline` step. The step waits until the server console
 reports nobody connected, or the server is asleep, and only then lets the
 sync run.
 
+Streambot's release restarts the streamer in the shared `media` Application,
+so `streambot/prod` leads with a `stream-idle` step. It reads Streambot's
+`GET /busy`, the number of voice rooms with playback under way, between
+tracks included, and holds every `media` release while that is above zero or
+unanswered. An absent Service or no ready Pod is idle. The hold is bounded by
+the step's `holdLimitMinutes` (180), measured from the gate stage's recorded
+start: once it has held that long the step succeeds with "proceeding after 3h
+cap; sessions resume", because Streambot resumes interrupted sessions at their
+position after a restart. Cancelling the held deployment ends it at the
+gate's next check, before any sync.
+
 **Monitoring.** After acceptance, the environment's monitor watches its
 alarms until the evidence threshold is met. Scout prod is the first
 consumer: its monitor reads the existing Scout alert rules and error

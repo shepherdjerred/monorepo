@@ -321,6 +321,45 @@ describe("independent Argo recovery before step-sync", () => {
     await checkPlayerGatedRecovery(failedBeforeSync);
   });
 
+  test("allows a declared stream-idle gate before sync", async () => {
+    const base = recipeFromPipeline(arcadePipeline);
+    if (base.kind !== "kubernetes-application")
+      throw new Error("Expected an Application recipe");
+    const streamGated = RecipeDefinitionSchema.parse({
+      ...base,
+      steps: [
+        {
+          kind: "stream-idle",
+          instance: "application:arcade",
+          holdLimitMinutes: 180,
+        },
+        ...base.steps,
+      ],
+    });
+    const stage = failedBeforeSync.stages[0];
+    if (stage === undefined) throw new Error("Expected step-apply-safety");
+    const gateStage = {
+      ...stage,
+      key: "step-stream-idle",
+      operationId: deliveryOperationId(
+        `${failedBeforeSync.deployment.id}:stream-idle`,
+      ),
+    };
+    const inspect = createRecoveryInspector({
+      readApplication: async () => priorSyncedApplication(),
+    });
+    expect(
+      await inspect(
+        {
+          ...failedBeforeSync,
+          pipeline: { ...failedBeforeSync.pipeline, definition: streamGated },
+          stages: [gateStage, stage],
+        },
+        { operationId: priorOperationId, reason },
+      ),
+    ).toHaveLength(1);
+  });
+
   test("settles an absent Application before the environment's first accepted release", async () => {
     const inspect = createRecoveryInspector({
       readApplication: async () => null,

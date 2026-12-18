@@ -28,12 +28,6 @@ describe("Streambot pipeline alert activity matching", () => {
       companion: undefined,
     },
     {
-      alert: "StreambotEncoderFallingBehind",
-      metric: 'streambot_ffmpeg_speed_ratio{hardware="true"}',
-      values: "0.5+0x12",
-      companion: undefined,
-    },
-    {
       alert: "StreambotProgressStalled",
       metric: "streambot_ffmpeg_progress_age_seconds{}",
       values: "10+0x12",
@@ -91,7 +85,6 @@ describe("Streambot pipeline alert activity matching", () => {
   test("ignores dormant hardware counters during audio-only playback and suppresses ProducerAhead on live streams", async () => {
     const stalledExpr = requireRule("StreambotEncoderStalled").expr.value;
     const aheadExpr = requireRule("StreambotEncoderProducerAhead").expr.value;
-    expect(requireRule("StreambotEncoderFallingBehind").for).toBe("2m");
     expect(requireRule("StreambotPlaybackBehindSchedule").for).toBe("1m");
     expect(requireRule("StreambotExternalBufferHeavy").for).toBe("5m");
 
@@ -476,5 +469,17 @@ describe("Streambot web remote alerts", () => {
         ),
       ],
     });
+  });
+});
+
+describe("Streambot playback lag alerts", () => {
+  test("lag alerts on what viewers see, not on a slow encoder speed ratio", () => {
+    // A speed ratio below 1 reflects consumer backpressure: it read 0.8x while
+    // a track played at its true length, so it fired with playback on time.
+    expect(rules.map((rule) => rule.alert)).not.toContain(
+      "StreambotEncoderFallingBehind",
+    );
+    expect(requireRule("StreambotPlaybackBehindSchedule").for).toBe("1m");
+    requireRule("StreambotLateFramesElevated");
   });
 });

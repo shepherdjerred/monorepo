@@ -534,6 +534,14 @@ TSMC promotes automatically from the sandbox. Its server sub-recipe leads with
 a `players-offline` step, which holds the release until nobody is connected.
 The recipe contract allows at most one such gate and places it before sync.
 
+Streambot ships in the shared `media` Application, so `streambot/prod` leads
+with a `stream-idle` step that holds every `media` release while a voice room
+plays, between tracks included. Its `holdLimitMinutes` (180) bounds the hold:
+after three hours the step succeeds anyway, because Streambot resumes
+interrupted sessions at their position after a restart. Cancelling the held
+deployment ends it at the gate's next check, before any sync. The recipe contract allows at most one
+`stream-idle` gate, before sync.
+
 The TSMC recipe's `minecraft-upgrade` step declares its `releaseMode`. A release
 restarts the retained world PVC and requires the usual exact source, image,
 reconciliation and runtime acceptance. Scheduled Velero backups are the only

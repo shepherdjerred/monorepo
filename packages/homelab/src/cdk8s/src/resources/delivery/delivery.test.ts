@@ -311,6 +311,46 @@ describe("Delivery infrastructure", () => {
       expect(tokens?.length ?? 0).toBe(issued ? 2 : 0);
     }
   });
+  it("lets the worker read only Streambot's metrics port for the stream-idle gate", () => {
+    resetProbeRegistry();
+    const chart = new Chart(new App(), "worker", { namespace: "temporal" });
+    createDeliveryWorker(
+      chart,
+      { ...activation, argocdItemId: "argo-item" },
+      "temporal-server",
+    );
+    const policy = z
+      .array(
+        z
+          .object({
+            kind: z.string(),
+            metadata: z.object({ name: z.string().optional() }).loose(),
+            spec: z
+              .object({ egress: z.array(z.unknown()).optional() })
+              .loose()
+              .optional(),
+          })
+          .loose(),
+      )
+      .parse(chart.toJson())
+      .find(
+        (item) =>
+          item.kind === "NetworkPolicy" &&
+          item.metadata.name?.startsWith("worker-delivery-worker-network") ===
+            true,
+      );
+    expect(policy?.spec?.egress).toContainEqual({
+      to: [
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "media" },
+          },
+          podSelector: { matchLabels: { app: "streambot" } },
+        },
+      ],
+      ports: [{ port: 9466, protocol: "TCP" }],
+    });
+  });
   it("confines Delivery API egress to publication, CI image registration, and the two archive producers", () => {
     const chart = new Chart(new App(), "ci-network");
     createWoodpeckerStepNetworkPolicy(chart);

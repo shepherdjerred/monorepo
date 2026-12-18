@@ -31,7 +31,7 @@ import {
   ENVIRONMENT_TESTS,
   OPERATOR_RUN_STAGES,
   PLATFORM_LOCK_ENVIRONMENTS,
-  PLAYER_GATED_ENVIRONMENTS,
+  releaseGateSteps,
 } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-targets.ts";
 import {
   sourceComponent,
@@ -128,19 +128,11 @@ function withOracleAndLock(
   if (recipe.kind !== "kubernetes-application") return recipe;
   const monitor = ENVIRONMENT_MONITORS[environmentId];
   const tests = ENVIRONMENT_TESTS[environmentId];
+  const instance = `application:${recipe.application.name}`;
+  const gates = releaseGateSteps(environmentId, instance);
   return RecipeDefinitionSchema.parse({
     ...recipe,
-    ...(PLAYER_GATED_ENVIRONMENTS.has(environmentId)
-      ? {
-          steps: [
-            {
-              kind: "players-offline",
-              instance: `application:${recipe.application.name}`,
-            },
-            ...recipe.steps,
-          ],
-        }
-      : {}),
+    ...(gates.length === 0 ? {} : { steps: [...gates, ...recipe.steps] }),
     ...(PLATFORM_LOCK_ENVIRONMENTS.has(environmentId)
       ? { sharedLock: "platform" }
       : {}),

@@ -134,6 +134,34 @@ export const PLAYER_GATED_ENVIRONMENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Environments whose release restarts a streamer people are watching or
+ * listening to, with the gate's bounded hold. Each holds its release at a
+ * leading stream-idle step while any voice room plays, but only for
+ * `holdLimitMinutes`: after that the release proceeds, because Streambot
+ * resumes interrupted sessions at their position after a restart. Streambot
+ * ships in the shared `media` Application, so the gate holds every `media`
+ * release, not only Streambot's image.
+ */
+export const STREAM_GATED_ENVIRONMENTS: Readonly<
+  Record<string, { holdLimitMinutes: number }>
+> = {
+  "streambot/prod": { holdLimitMinutes: 180 },
+};
+
+/** The leading gate steps an environment's release holds at, in order. */
+export function releaseGateSteps(environmentId: string, instance: string) {
+  const streamGate = STREAM_GATED_ENVIRONMENTS[environmentId];
+  return [
+    ...(PLAYER_GATED_ENVIRONMENTS.has(environmentId)
+      ? [{ kind: "players-offline", instance }]
+      : []),
+    ...(streamGate === undefined
+      ? []
+      : [{ kind: "stream-idle", instance, ...streamGate }]),
+  ];
+}
+
+/**
  * Chart parameters whose Delivery image is not the component the parameter
  * names. The control-plane chart runs the Temporal worker image, and the
  * sandbox pod guard admits the candidate Storm image of the deployment's own
