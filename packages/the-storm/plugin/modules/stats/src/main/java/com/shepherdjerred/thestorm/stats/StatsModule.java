@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.grim.MoveAnomalyListener;
+import com.shepherdjerred.thestorm.stats.adapter.grim.MovementFindings;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MetricsServer;
@@ -55,6 +56,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -282,9 +284,10 @@ public final class StatsModule implements StormModule {
             context.logger());
     boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
     var kickEvidence = new KickEvidenceTracker(context.time());
+    var kickPolicy = new KickExemptions(bootstrap.kickLimits());
     var kickExemptions =
         new KickExemptionListener(
-            new KickExemptions(bootstrap.kickLimits()),
+            kickPolicy,
             kickEvidence,
             context.time(),
             new KickExemptionListener.Sinks(
@@ -320,20 +323,19 @@ public final class StatsModule implements StormModule {
             .activityFeed()
             .map(feed -> feed.observe((playerUuid, active) -> service.syncAfk(playerUuid, !active)))
             .orElse(() -> {});
-    Runnable connectionFunnel =
+    List<Runnable> grimUnsubscribes =
         packetFunnelEnabled
-            ? ConnectionFunnelListener.register(
-                new ConnectionFunnel(context.time()), service, context.logger())
-            : () -> {};
-    Runnable moveDiagnostic =
-        packetFunnelEnabled
-            ? MoveAnomalyListener.register(
-                kickEvidence::fingerprint, kickEvidence::recordMoveAnomaly, context.logger())
-            : () -> {};
+            ? List.of(
+                ConnectionFunnelListener.register(
+                    new ConnectionFunnel(context.time()), service, context.logger()),
+                MoveAnomalyListener.register(
+                    kickEvidence::fingerprint, kickEvidence::recordMoveAnomaly, context.logger()),
+                MovementFindings.register(
+                    context.plugin(), kickPolicy, context.time(), context.logger()))
+            : List.of();
     Runnable funnelUnsubscribe =
         () -> {
-          connectionFunnel.run();
-          moveDiagnostic.run();
+          grimUnsubscribes.forEach(Runnable::run);
           HandlerList.unregisterAll(kickEvidence);
           HandlerList.unregisterAll(kickExemptions);
         };
@@ -345,36 +347,29 @@ public final class StatsModule implements StormModule {
     }
     presence.publish().accept(null);
 
+    var scheduler = context.scheduler();
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
-    var samplerTask =
-        context.scheduler().repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
+    var samplerTask = scheduler.repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
     var healthTask =
-        context
-            .scheduler()
-            .repeatOnMainThread(HEALTH_INTERVAL, HEALTH_INTERVAL, healthSampler::sample);
+        scheduler.repeatOnMainThread(HEALTH_INTERVAL, HEALTH_INTERVAL, healthSampler::sample);
     var domainTask =
-        context
-            .scheduler()
-            .repeatOnMainThread(
-                DOMAIN_INTERVAL,
-                DOMAIN_INTERVAL,
-                () -> {
-                  var _ = backfill.sampleDomainSnapshots();
-                });
+        scheduler.repeatOnMainThread(
+            DOMAIN_INTERVAL,
+            DOMAIN_INTERVAL,
+            () -> {
+              var _ = backfill.sampleDomainSnapshots();
+              kickPolicy.prune(context.time().instant());
+            });
     var backfillTask =
-        context
-            .scheduler()
-            .repeatOnMainThread(
-                BACKFILL_STARTUP_DELAY,
-                BACKFILL_INTERVAL,
-                () -> {
-                  var _ = backfill.runBackfill();
-                });
+        scheduler.repeatOnMainThread(
+            BACKFILL_STARTUP_DELAY,
+            BACKFILL_INTERVAL,
+            () -> {
+              var _ = backfill.runBackfill();
+            });
     var flushTask = scheduleFlushTask(bootstrap);
     var miningTask =
-        context
-            .scheduler()
-            .repeatOnMainThread(Duration.ofSeconds(10), Duration.ofSeconds(10), mining::flush);
+        scheduler.repeatOnMainThread(Duration.ofSeconds(10), Duration.ofSeconds(10), mining::flush);
     var staffExporter =
         new StaffEvidenceExporter(
             context.database(),
@@ -402,32 +397,30 @@ public final class StatsModule implements StormModule {
                 context.time(),
                 () -> randomUuid(context)));
     var staffExportTask =
-        context
-            .scheduler()
-            .repeatOnMainThread(
-                Duration.ofSeconds(30),
-                Duration.ofSeconds(10),
-                () -> {
-                  var _ =
-                      service
-                          .supportsStaffEvidence()
-                          .thenCombine(
-                              service.supportsStaffStanding(),
-                              (evidence, standing) -> new boolean[] {evidence, standing})
-                          .thenCompose(supported -> {
-                            if (!supported[0]) return CompletableFuture.completedFuture(0);
-                            return staffExporter
-                                .copyPage(supported[1])
-                                .thenCompose(copied ->
-                                    supported[1]
-                                        ? standingExporter.copyPage()
-                                        : CompletableFuture.completedFuture(copied));
-                          })
-                          .exceptionally(failure -> {
-                            context.logger().error("Could not export staff evidence", failure);
-                            return 0;
-                          });
-                });
+        scheduler.repeatOnMainThread(
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(10),
+            () -> {
+              var _ =
+                  service
+                      .supportsStaffEvidence()
+                      .thenCombine(
+                          service.supportsStaffStanding(),
+                          (evidence, standing) -> new boolean[] {evidence, standing})
+                      .thenCompose(supported -> {
+                        if (!supported[0]) return CompletableFuture.completedFuture(0);
+                        return staffExporter
+                            .copyPage(supported[1])
+                            .thenCompose(copied ->
+                                supported[1]
+                                    ? standingExporter.copyPage()
+                                    : CompletableFuture.completedFuture(copied));
+                      })
+                      .exceptionally(failure -> {
+                        context.logger().error("Could not export staff evidence", failure);
+                        return 0;
+                      });
+            });
     var departures = startSpawnDepartures(context, ports, stateReader, service);
     var telemetry = startTelemetry(bootstrap, healthSampler);
     return new Running(

@@ -53,6 +53,12 @@ public final class KickEvidenceTracker implements Listener {
     update(player, current -> current.withExemption(at, detail));
   }
 
+  /** Records why a kick the server could forgive was not; safe from any thread. */
+  public void recordExemptionDenied(UUID player, String denial) {
+    var at = time.instant();
+    update(player, current -> current.withExemptionDenied(at, denial));
+  }
+
   /** The client's brand and mod channel namespaces; safe from any thread. */
   public String fingerprint(UUID player) {
     var channels = snapshot(player).channels();

@@ -2321,7 +2321,7 @@ kicks (see [Forgiven kicks](#forgiven-kicks)).
 
 ## Forgiven kicks
 
-The stats module's `KickExemptionListener` cancels three vanilla kicks, each
+The stats module's `KickExemptionListener` cancels these vanilla kicks, each
 within a narrow limit from `server/owned/plugins/TheStorm/kicks.yml` (every
 value is required; there are no defaults). Every other kick, and these kicks
 outside their limits, go through unchanged.
@@ -2329,6 +2329,7 @@ outside their limits, go through unchanged.
 | Kick (Paper cause)                        | Forgiven when                                                                                                                                                    | Limit                                                                                                                                    |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Floating too long (`FLYING_PLAYER`)       | A Bedrock (Floodgate UUID or Geyser brand) player was hit by an explosion: explosion damage or Paper's `EntityKnockbackEvent` with cause `EXPLOSION`.            | `bedrockExplosionWindowMillis` after the latest explosion. Vanilla kicks after 80 floating ticks (4 s), so the value must be above 4000. |
+| Floating too long (`FLYING_PLAYER`)       | Otherwise, the player has enough vanilla play time (`PLAY_ONE_MINUTE`) and a token left; see [trusted floating](#trusted-floating).                              | `trustedFloating` tiers, at most `maxPerHour` (no more than 3) forgiven floating episodes per hour.                                      |
 | Spam (`SPAM`)                             | The player is in the `creative` world. A Litematica paste sends commands faster than vanilla's command throttle (about 10 in a burst, then 1 per second) allows. | `creativeSpamCeiling` forgiven kicks per burst; the next one kicks. A burst ends after `creativeSpamBurstGapMillis` without a spam kick. |
 | Invalid beacon effects (`ILLEGAL_ACTION`) | The kick reason is vanilla's beacon rejection (`multiplayer.disconnect.generic`) and the player has a beacon open.                                               | None. The server has already refused the effects; the player keeps the payment item.                                                     |
 
@@ -2336,11 +2337,35 @@ Paper has no per-world command-throttle setting (Spigot's `spam-exclusions`
 is global and by command name), so the creative ceiling is enforced on the
 kick. While a floating kick is forgiven, vanilla skips the rest of that
 player's connection tick, so the window is kept short. Each forgiven kick
-counts on `thestorm_kick_exemptions_total{cause}` (the lowercased Paper cause,
-matching `thestorm_player_kicks_total`) and becomes an `exempted=` entry in the
+counts on `thestorm_kick_exemptions_total{cause,exemption}` (the lowercased
+Paper cause, matching `thestorm_player_kicks_total`, and the exemption, such
+as `trusted_floating`) and becomes an `exempted=` entry in the
 player's kick evidence, so a later real kick shows it. The first forgiven kick
 of each explosion or spam burst, and every beacon one, logs a `kick-exempted`
 line with the player, cause, exemption, position and evidence.
+
+### Trusted floating
+
+Laggy connections trip vanilla's floating check, so regulars get a small
+allowance. Each player has a token bucket whose size and continuous hourly
+refill are the rate of their play-time tier (`trustedFloating.tiers`: from 2 h
+one per hour, from 10 h two, from 20 h three; below the first tier nothing is
+forgiven). One token covers one floating episode: vanilla repeats the kick
+every tick until the client lands, and repeats within `incidentMillis` of the
+first forgiven kick are free. The Bedrock explosion rule is checked first and
+spends no token.
+
+Grim runs evidence-only, so the vanilla kick is what stops a flyer. A Grim flag
+from a `movementChecks` check (`Simulation`, `GroundSpoof`, `Timer`, `Phase`,
+`NoFall`, matched like Grim's punishment groups) stops forgiveness for
+`movementFindingCooldownMinutes` and empties the bucket, which refills only
+from the end of the cooldown; `MovementFindings` logs
+`floating-allowance-paused` when a cooldown starts. Buckets and cooldowns are
+kept by UUID across quits, so relogging refills nothing; the stats domain task
+prunes full buckets and ended cooldowns, and a server restart clears them. A
+floating kick that is not forgiven adds `exemptionDenied=below_threshold`,
+`no_tokens` or `movement_finding` to the kick evidence, which the bounce row
+and `session-quit` line carry.
 
 ## World signs and recovery
 
@@ -5201,7 +5226,7 @@ When `THESTORM_METRICS_BIND` (`host:port`) is set, the stats module serves Prome
 times (avg, p50, p95, max over the last 100 ticks), players, per-world chunks and entities and
 online pings, and the endpoint reads that copy. `thestorm_health_sample_age_seconds` grows while
 the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, [forgiven kicks](#forgiven-kicks) by
-cause, keepalive timeouts, world changes and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
+cause and exemption, keepalive timeouts, world changes and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
 register with; every registered counter is exported, including Flags evaluation failures by reason
 and attempt and chat Stage-2 outcomes by decision and category. Production sets the variable in
 `packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts`; local

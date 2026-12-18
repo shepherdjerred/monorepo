@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -35,23 +36,36 @@ final class KickExemptionListenerTest {
   private static final UUID BEDROCK = new UUID(0L, 0x901f7180b8202L);
   private static final UUID JAVA = UUID.fromString("9539add5-4359-4611-9984-2d23336359a3");
 
+  private static final KickExemptionConfig.TrustedFloating TRUSTED =
+      new KickExemptionConfig.TrustedFloating(
+          List.of(
+              new KickExemptionConfig.Tier(2, 1),
+              new KickExemptionConfig.Tier(10, 2),
+              new KickExemptionConfig.Tier(20, 3)),
+          3,
+          5_000L,
+          60,
+          List.of("Simulation", "GroundSpoof", "Timer", "Phase", "NoFall"));
+
+  /** Vanilla's PLAY_ONE_MINUTE counts ticks: 72,000 per hour. */
+  private static final int TICKS_PER_HOUR = 72_000;
+
   private final AtomicReference<Instant> now = new AtomicReference<>(BLAST);
   private GameMetrics metrics;
   private Logger logger;
   private KickEvidenceTracker evidence;
   private KickExemptionListener listener;
+  private KickExemptions exemptions;
 
   @BeforeEach
   void setUp() {
     metrics = new GameMetrics();
     logger = mock(Logger.class);
     evidence = new KickEvidenceTracker(now::get);
+    exemptions = new KickExemptions(new KickExemptionConfig(6_000L, 2, 5_000L, TRUSTED));
     listener =
         new KickExemptionListener(
-            new KickExemptions(new KickExemptionConfig(6_000L, 2, 5_000L)),
-            evidence,
-            now::get,
-            new KickExemptionListener.Sinks(metrics, logger));
+            exemptions, evidence, now::get, new KickExemptionListener.Sinks(metrics, logger));
   }
 
   @Test
@@ -68,7 +82,8 @@ final class KickExemptionListenerTest {
 
     assertThat(first.isCancelled()).isTrue();
     assertThat(second.isCancelled()).isTrue();
-    assertThat(exemptions()).containsEntry(List.of("flying_player"), 2L);
+    assertThat(exemptions())
+        .containsEntry(List.of("flying_player", "bedrock_explosion_floating"), 2L);
     assertThat(evidence.snapshot(BEDROCK).summary(now.get()))
         .startsWith("exempted=bedrock_explosion_floating explosion 5050ms ago");
     assertThat(loggedExemptions()).isEqualTo(1);
@@ -136,7 +151,7 @@ final class KickExemptionListenerTest {
     assertThat(forgiven1.isCancelled()).isTrue();
     assertThat(forgiven2.isCancelled()).isTrue();
     assertThat(kicked.isCancelled()).isFalse();
-    assertThat(exemptions()).containsExactlyEntriesOf(Map.of(List.of("spam"), 2L));
+    assertThat(exemptions()).containsExactlyEntriesOf(Map.of(List.of("spam", "creative_spam"), 2L));
     assertThat(loggedExemptions()).isEqualTo(1);
   }
 
@@ -165,7 +180,8 @@ final class KickExemptionListenerTest {
     listener.onKick(kick);
 
     assertThat(kick.isCancelled()).isTrue();
-    assertThat(exemptions()).containsExactlyEntriesOf(Map.of(List.of("illegal_action"), 1L));
+    assertThat(exemptions())
+        .containsExactlyEntriesOf(Map.of(List.of("illegal_action", "invalid_beacon_effect"), 1L));
     assertThat(evidence.snapshot(JAVA).summary(now.get()))
         .startsWith("exempted=invalid_beacon_effect pyramid tier 0");
   }
@@ -232,6 +248,60 @@ final class KickExemptionListenerTest {
     assertThat(kick.isCancelled()).isFalse();
   }
 
+  @Test
+  void aRegularsFloatingKickSpendsATokenAndIsCountedWithItsExemption() {
+    var regular = player(JAVA, "world");
+    when(regular.getStatistic(Statistic.PLAY_ONE_MINUTE)).thenReturn(2 * TICKS_PER_HOUR);
+
+    var lagSpike = kick(regular, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(lagSpike);
+    now.set(BLAST.plusMillis(50L));
+    var nextTick = kick(regular, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(nextTick);
+
+    assertThat(lagSpike.isCancelled()).isTrue();
+    assertThat(nextTick.isCancelled()).isTrue();
+    assertThat(exemptions())
+        .containsExactlyEntriesOf(Map.of(List.of("flying_player", "trusted_floating"), 2L));
+    assertThat(loggedExemptions()).isEqualTo(1);
+    assertThat(loggedText()).contains("exemption=trusted_floating");
+
+    now.set(BLAST.plusSeconds(10));
+    var secondEpisode = kick(regular, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(secondEpisode);
+    assertThat(secondEpisode.isCancelled()).isFalse();
+    assertThat(evidence.snapshot(JAVA).summary(now.get())).startsWith("exemptionDenied=no_tokens");
+  }
+
+  @Test
+  void aNewPlayersFloatingKickRecordsWhyItWasNotForgiven() {
+    var newcomer = player(JAVA, "world");
+    when(newcomer.getStatistic(Statistic.PLAY_ONE_MINUTE)).thenReturn(TICKS_PER_HOUR);
+    var kick = kick(newcomer, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(kick);
+
+    assertThat(kick.isCancelled()).isFalse();
+    assertThat(exemptions()).isEmpty();
+    assertThat(evidence.snapshot(JAVA).summary(now.get()))
+        .startsWith("exemptionDenied=below_threshold");
+  }
+
+  @Test
+  void aMovementFindingStopsForgivingEvenAVeteran() {
+    var veteran = player(JAVA, "world");
+    when(veteran.getStatistic(Statistic.PLAY_ONE_MINUTE)).thenReturn(500 * TICKS_PER_HOUR);
+    exemptions.movementFinding(JAVA, BLAST);
+
+    now.set(BLAST.plusSeconds(30));
+    var kick = kick(veteran, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(kick);
+
+    assertThat(kick.isCancelled()).isFalse();
+    assertThat(exemptions()).isEmpty();
+    assertThat(evidence.snapshot(JAVA).summary(now.get()))
+        .startsWith("exemptionDenied=movement_finding");
+  }
+
   private Player player(UUID uuid, String worldName) {
     var world = mock(World.class);
     when(world.getName()).thenReturn(worldName);
@@ -261,6 +331,18 @@ final class KickExemptionListenerTest {
         .findFirst()
         .orElseThrow()
         .values();
+  }
+
+  private String loggedText() {
+    return mockingDetails(logger).getInvocations().stream()
+        .filter(call -> call.getMethod().getName().equals("info"))
+        .map(call -> {
+          var args = call.getArguments();
+          var rest = java.util.Arrays.copyOfRange(args, 1, args.length);
+          return org.slf4j.helpers.MessageFormatter.arrayFormat(String.valueOf(args[0]), rest)
+              .getMessage();
+        })
+        .collect(java.util.stream.Collectors.joining("\n"));
   }
 
   private long loggedExemptions() {

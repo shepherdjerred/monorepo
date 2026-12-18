@@ -20,6 +20,7 @@ public record KickEvidence(
     @Nullable Mark damage,
     @Nullable Mark moveAnomaly,
     @Nullable Mark exemption,
+    @Nullable Mark exemptionDenied,
     @Nullable String channels) {
 
   /** Upper bound for the evidence summary stored on a bounce row. */
@@ -31,39 +32,87 @@ public record KickEvidence(
   private static final int MAX_CHANNEL_NAMESPACES = 24;
 
   public static final KickEvidence EMPTY =
-      new KickEvidence(null, null, null, null, null, null, null);
+      new KickEvidence(null, null, null, null, null, null, null, null);
 
   /** One timestamped observation. */
   public record Mark(Instant at, String detail) {}
 
   public KickEvidence withTeleport(Instant at, String detail) {
     return new KickEvidence(
-        new Mark(at, detail), respawn, attack, damage, moveAnomaly, exemption, channels);
+        new Mark(at, detail),
+        respawn,
+        attack,
+        damage,
+        moveAnomaly,
+        exemption,
+        exemptionDenied,
+        channels);
   }
 
   public KickEvidence withRespawn(Instant at, String detail) {
     return new KickEvidence(
-        teleport, new Mark(at, detail), attack, damage, moveAnomaly, exemption, channels);
+        teleport,
+        new Mark(at, detail),
+        attack,
+        damage,
+        moveAnomaly,
+        exemption,
+        exemptionDenied,
+        channels);
   }
 
   public KickEvidence withAttack(Instant at, String detail) {
     return new KickEvidence(
-        teleport, respawn, new Mark(at, detail), damage, moveAnomaly, exemption, channels);
+        teleport,
+        respawn,
+        new Mark(at, detail),
+        damage,
+        moveAnomaly,
+        exemption,
+        exemptionDenied,
+        channels);
   }
 
   public KickEvidence withDamage(Instant at, String detail) {
     return new KickEvidence(
-        teleport, respawn, attack, new Mark(at, detail), moveAnomaly, exemption, channels);
+        teleport,
+        respawn,
+        attack,
+        new Mark(at, detail),
+        moveAnomaly,
+        exemption,
+        exemptionDenied,
+        channels);
   }
 
   public KickEvidence withMoveAnomaly(Instant at, String detail) {
     return new KickEvidence(
-        teleport, respawn, attack, damage, new Mark(at, detail), exemption, channels);
+        teleport,
+        respawn,
+        attack,
+        damage,
+        new Mark(at, detail),
+        exemption,
+        exemptionDenied,
+        channels);
   }
 
   public KickEvidence withExemption(Instant at, String detail) {
     return new KickEvidence(
-        teleport, respawn, attack, damage, moveAnomaly, new Mark(at, detail), channels);
+        teleport,
+        respawn,
+        attack,
+        damage,
+        moveAnomaly,
+        new Mark(at, detail),
+        exemptionDenied,
+        channels);
+  }
+
+  /** Records why the server did not forgive a kick it could have, such as {@code no_tokens}. */
+  public KickEvidence withExemptionDenied(Instant at, String denial) {
+    return new KickEvidence(
+        teleport, respawn, attack, damage, moveAnomaly, exemption, new Mark(at, denial), channels);
   }
 
   public KickEvidence withChannels(Collection<String> registeredChannels) {
@@ -74,6 +123,7 @@ public record KickEvidence(
         damage,
         moveAnomaly,
         exemption,
+        exemptionDenied,
         channelNamespaces(registeredChannels));
   }
 
@@ -107,7 +157,8 @@ public record KickEvidence(
 
   /** Everything but the teleport, as {@code key=detail Nms ago} pairs joined by {@code ; }. */
   public @Nullable String summary(Instant now) {
-    var parts = new ArrayList<String>(6);
+    var parts = new ArrayList<String>(7);
+    add(parts, "exemptionDenied", exemptionDenied, now);
     add(parts, "exempted", exemption, now);
     add(parts, "move", moveAnomaly, now);
     add(parts, "attack", attack, now);

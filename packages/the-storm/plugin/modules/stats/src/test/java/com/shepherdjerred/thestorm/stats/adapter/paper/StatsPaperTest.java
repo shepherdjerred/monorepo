@@ -1102,7 +1102,7 @@ final class StatsPaperTest {
     assertThat(survivalKick.isCancelled()).isFalse();
     var counters = services.require(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class);
     assertThat(counterValues(counters, "thestorm_kick_exemptions_total"))
-        .containsExactlyEntriesOf(java.util.Map.of(List.of("spam"), 1L));
+        .containsExactlyEntriesOf(java.util.Map.of(List.of("spam", "creative_spam"), 1L));
     assertThat(counterValues(counters, "thestorm_player_kicks_total"))
         .containsExactlyEntriesOf(java.util.Map.of(List.of("spam"), 1L));
   }
