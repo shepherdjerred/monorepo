@@ -157,25 +157,27 @@ function topLevelEntries(config: OxlintConfig, preset: OxlintConfig): string[] {
   return entries;
 }
 
+/** Each (glob, rule, value) an override list sets. */
+function overrideRules(
+  overrides: OxlintConfig["overrides"],
+): [glob: string, rule: string, value: unknown][] {
+  return (overrides ?? []).flatMap((override) =>
+    override.files.flatMap((glob) =>
+      Object.entries(override.rules ?? {}).map(
+        ([rule, value]): [string, string, unknown] => [glob, rule, value],
+      ),
+    ),
+  );
+}
+
 function overrideEntries(
   overrides: OxlintConfig["overrides"],
   preset: OxlintConfig,
 ): string[] {
-  const entries: string[] = [];
-  for (const override of overrides ?? []) {
-    for (const glob of override.files) {
-      for (const [rule, value] of Object.entries(override.rules ?? {})) {
-        const entry = classifyRule(
-          rule,
-          value,
-          presetValue(preset, rule),
-          glob,
-        );
-        if (entry !== undefined) entries.push(entry);
-      }
-    }
-  }
-  return entries;
+  return overrideRules(overrides).flatMap(([glob, rule, value]) => {
+    const entry = classifyRule(rule, value, presetValue(preset, rule), glob);
+    return entry === undefined ? [] : [entry];
+  });
 }
 
 function settingEntries(config: OxlintConfig, preset: OxlintConfig): string[] {
@@ -242,12 +244,8 @@ export function presetEntries(
   for (const [rule, value] of Object.entries(preset.rules ?? {})) {
     if (severityOf(value) === 1) entries.push(`warn ${rule}`);
   }
-  for (const override of preset.overrides ?? []) {
-    for (const glob of override.files) {
-      for (const [rule, value] of Object.entries(override.rules ?? {})) {
-        if (severityOf(value) === 0) entries.push(`off ${rule} @ ${glob}`);
-      }
-    }
+  for (const [glob, rule, value] of overrideRules(preset.overrides)) {
+    if (severityOf(value) === 0) entries.push(`off ${rule} @ ${glob}`);
   }
   entries.push(...defaultIgnores.map((pattern) => `ignore ${pattern}`));
   return sortUnique(entries);
