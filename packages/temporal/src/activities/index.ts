@@ -73,7 +73,9 @@ import { waitForPhotonCommand } from "./agent/photon/wait.ts";
 import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retention.ts";
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
 import { ciMaintenanceActivities } from "./maintenance/ci-maintenance.ts";
-import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify.ts";
+import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify/ci-extended-verify.ts";
+import { ciExtendedVerifyEvidenceActivities } from "./maintenance/ci-extended-verify/evidence.ts";
+import { ciExtendedVerifyReportActivities } from "./maintenance/ci-extended-verify/report.ts";
 import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { hubRetentionActivities } from "./maintenance/hub-retention.ts";
 import { imageRefreshCiActivities } from "./maintenance/image-refresh.ts";
@@ -109,6 +111,7 @@ export const infraActivities = {
   ...bugsinkHousekeepingActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
+  ...ciExtendedVerifyReportActivities,
   ...hubRetentionActivities,
   ...starlightKarmaRecapActivities,
   ...artifactsCleanupActivities,
@@ -153,6 +156,7 @@ export const repoActivities = {
   ...gitBackupActivities,
   ...ciMaintenanceActivities,
   ...ciExtendedVerifyActivities,
+  ...ciExtendedVerifyEvidenceActivities,
   ...fetcherActivities,
   ...depsSummaryActivities,
   ...linkRotRemediationActivities,

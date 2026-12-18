@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import {
   CI_EXTENDED_VERIFY_PREFIX,
+  classifyRedNight,
+  extendedVerifyDeadlineMessage,
   extendedVerifyFailureMessage,
   extendedVerifyMessage,
   extendedVerifySucceeded,
@@ -194,5 +196,24 @@ test("the failure message names the pipeline, its URL, the selected source, and 
     ),
   ).toContain(
     `at ${"b".repeat(12)} (no verify-extended workflow ran, no paper-smoke-nightly workflow ran, no verify-coverage-nightly workflow ran, no verify-browser-coverage-nightly workflow ran, no scout-design-audit-nightly workflow ran)`,
+  );
+});
+
+const finding = (finished: boolean) => ({
+  name: "verify-extended",
+  state: finished ? "failure" : "killed",
+  failedTasks: [],
+  totalTasks: null,
+  finished,
+  detail: "",
+});
+
+test("a night with no test verdict is starved, not red", () => {
+  expect(classifyRedNight([finding(false)], false)).toBe("starved");
+  expect(classifyRedNight([finding(false), finding(true)], false)).toBe("red");
+  expect(classifyRedNight([], false)).toBe("red");
+  expect(classifyRedNight([finding(true)], true)).toBe("starved");
+  expect(extendedVerifyDeadlineMessage(receipt({ status: "running" }), 5)).toBe(
+    "Extended verify pipeline 4321 did not finish within 5 hours of submission (status running): https://woodpecker.sjer.red/repos/1/pipeline/4321",
   );
 });

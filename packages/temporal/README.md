@@ -900,7 +900,7 @@ release graph and cannot be cleared by a maintenance-only manual run.
 
 The `ci-extended-verify-nightly` schedule runs `runCiExtendedVerifyWorkflow`
 at 02:00 America/Los_Angeles in `prod` with SKIP overlap, the default
-one-hour catchup window and a four-hour execution timeout. The Workflow runs on
+one-hour catchup window and a seven-hour execution timeout. The Workflow runs on
 `monorepo-workflows`; its Woodpecker reads and the single write run on
 `repo-automation`. It selects the newest complete main build (the same
 `newestVerifiedMaintenanceSource` the coordinator uses), then POSTs one manual
@@ -920,12 +920,52 @@ review. While a `ci-canary/` run or maintenance pipeline is active the
 submission is deferred in ten-minute steps, up to an hour, so canary
 measurements are not skewed. The Workflow then polls the pipeline every two
 minutes and refreshes its `ciExtendedVerify` memo (request ID, source,
-pipeline number and URL, status, observation) on every tick.
+pipeline number and URL, status, observation) on every tick. It stops waiting
+five hours after submission: Woodpecker's 270-minute workflow timeout includes
+the CI queue wait, so a pipeline still running then was starved of capacity.
+Up to an hour of deferral, the five-hour deadline and the report fit inside the
+seven-hour execution timeout, so a starved night ends as an explicit failure
+instead of being cut off by Temporal.
 
-A red pipeline fails the Workflow with `ApplicationFailure.nonRetryable`
-naming the pipeline number, URL and failed workflows; `temporal-failure-watch`
-turns that into the usual Alertmanager occurrence, so there is no bespoke
-alert path. The dispatch flag `ci-extended-verify-dispatch-enabled` off, no
+A finished night is reported to Tracker. `collectExtendedVerifyEvidence`
+(`repo-automation`) reads each unsuccessful required workflow's main-step log
+for turbo's `Failed:` tasks, finds the previous night and the last green night
+among recent `ci-extended-verify/` pipelines, and lists the commits since each.
+`reportExtendedVerifyNight` (`infra`, the only workers with Tracker egress)
+keeps one open `AI` issue per red streak, keyed by the `nightly-extended-red`
+label: the first red night creates it (project `ci-verification`, labels
+`nightly-extended-red` and `Bug`), each further red night comments on it, and
+the first green night comments and completes it. Every body and comment carries
+`<!-- ci-extended-verify:pipeline:<N> verdict:<red|starved|green> -->`; the
+activity reads the issue and its comments first and writes nothing when the
+pipeline's marker is already there, so a retry never duplicates an issue or a
+comment. A missing label fails the activity; paused Tracker writes are recorded
+as `paused`. Reporting never changes the verdict: its outcome lands in the memo
+(`outcome` and `report`).
+
+A red pipeline still fails the Workflow with `ApplicationFailure.nonRetryable`
+naming the pipeline number, URL and failed workflows (type
+`CiExtendedVerifyRed`); `temporal-failure-watch` turns that into the usual
+Alertmanager occurrence. A night with no test verdict at all, because the
+deadline passed or every unfinished workflow was killed before turbo's summary,
+is `starved` (type `CiExtendedVerifyStarved`, memo `outcome: "starved"`, and
+counted separately in the streak issue). Runs recorded before the
+`ci-extended-verify-owner-v1` patch marker replay the previous behavior.
+
+To prove the report path, or re-post a night reported while Tracker writes were
+paused, start the Workflow with `{"reportPipeline": <N>}`. It skips submission,
+reports that nightly pipeline, and returns `{ outcome: "reported", verdict,
+report }` instead of failing. Run it against the newest night; a second run for
+the same pipeline reports `already-reported`.
+
+```bash
+toolkit temporal --namespace prod workflow start \
+  --workflow-id "ci-extended-verify-report-26758-$(date -u +%Y%m%dT%H%M%SZ)" \
+  --type runCiExtendedVerifyWorkflow --task-queue monorepo-workflows \
+  --input '{"reportPipeline":26758}'
+```
+
+The dispatch flag `ci-extended-verify-dispatch-enabled` off, no
 verified source, an hour of deferral or a superseded source end the run as
 `skipped`, never failed. Registration creates the schedule paused because
 older stable workers do not register `runCiExtendedVerifyWorkflow`; once the

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import type * as MaintenanceClient from "./ci-maintenance-client.ts";
+import type * as MaintenanceClient from "#activities/maintenance/ci-maintenance-client.ts";
 import {
   MaintenancePipelineSchema,
   type MaintenancePipeline,
-} from "./ci-maintenance-client.ts";
+} from "#activities/maintenance/ci-maintenance-client.ts";
 import { ciExtendedVerifyActivities } from "./ci-extended-verify.ts";
 import type { ExtendedVerifyRequest } from "#shared/ci-extended-verify.ts";
 
@@ -20,14 +20,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock("#config/ci-extended-verify.ts", () => ({
   ciExtendedVerifyEnabled: mocks.enabled,
 }));
-vi.mock("./ci-maintenance-client.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof MaintenanceClient>()),
-  recentMaintenancePipelines: mocks.pipelines,
-  maintenancePipeline: mocks.pipeline,
-  maintenanceAdmissionBusy: mocks.admission,
-  newestVerifiedMaintenanceSource: mocks.verified,
-  maintenanceApi: mocks.api,
-}));
+vi.mock(
+  "#activities/maintenance/ci-maintenance-client.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof MaintenanceClient>()),
+    recentMaintenancePipelines: mocks.pipelines,
+    maintenancePipeline: mocks.pipeline,
+    maintenanceAdmissionBusy: mocks.admission,
+    newestVerifiedMaintenanceSource: mocks.verified,
+    maintenanceApi: mocks.api,
+  }),
+);
 
 const source = "a".repeat(40);
 const request: ExtendedVerifyRequest = { requestId: "request-1", source };

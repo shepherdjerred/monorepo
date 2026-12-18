@@ -14,7 +14,7 @@ import {
   newestVerifiedMaintenanceSource,
   recentMaintenancePipelines,
   type MaintenancePipeline,
-} from "./ci-maintenance-client.ts";
+} from "#activities/maintenance/ci-maintenance-client.ts";
 
 const required = (key: string): string => {
   const value = Bun.env[key];
