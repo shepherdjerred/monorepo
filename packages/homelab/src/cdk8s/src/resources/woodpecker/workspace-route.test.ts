@@ -104,10 +104,67 @@ async function fakeNode(kubectl: string) {
   return dir;
 }
 
-/** Runs a script with the node's fake kubectl first on PATH. */
+/** The in-cluster API server address kubelet gives the test pods. */
+const API_HOST = "10.96.0.1";
+
+/** The script's own API client paths inside a scratch directory. */
+const apiClientPaths = (dir: string) => ({
+  cacheDir: path.join(dir, "cache"),
+  kubeconfigPath: path.join(dir, "kubeconfig"),
+  serviceAccountDir: path.join(dir, "serviceaccount"),
+});
+
+/**
+ * Asserts each kubectl call used the in-cluster kubeconfig the script wrote,
+ * bounded at 10 seconds: kubectl ignores its in-cluster configuration once
+ * `--request-timeout` overrides the client, so the kubeconfig must name it.
+ */
+async function expectBoundedInClusterCalls(
+  dir: string,
+  calls: readonly string[],
+) {
+  const paths = apiClientPaths(dir);
+  for (const call of calls) {
+    expect(call).toContain(`--kubeconfig=${paths.kubeconfigPath}`);
+    expect(call).toContain("--request-timeout=10s");
+  }
+  const KubeconfigSchema = z.object({
+    clusters: z.array(
+      z.object({
+        cluster: z.object({
+          server: z.string(),
+          "certificate-authority": z.string(),
+        }),
+      }),
+    ),
+    users: z.array(z.object({ user: z.object({ tokenFile: z.string() }) })),
+    "current-context": z.string(),
+  });
+  const kubeconfig = KubeconfigSchema.parse(
+    parseYaml(await Bun.file(paths.kubeconfigPath).text()),
+  );
+  expect(kubeconfig.clusters[0]?.cluster).toEqual({
+    server: `https://${API_HOST}:443`,
+    "certificate-authority": `${paths.serviceAccountDir}/ca.crt`,
+  });
+  expect(kubeconfig.users[0]?.user.tokenFile).toBe(
+    `${paths.serviceAccountDir}/token`,
+  );
+  expect(kubeconfig["current-context"]).toBe("in-cluster");
+}
+
+/** The node's fake kubectl first on PATH, and kubelet's API server address. */
+const nodeEnv = (dir: string) => ({
+  ...Bun.env,
+  PATH: `${dir}:${Bun.env["PATH"] ?? ""}`,
+  KUBERNETES_SERVICE_HOST: API_HOST,
+  KUBERNETES_SERVICE_PORT: "443",
+});
+
+/** Runs a script on the fake node. */
 async function runOn(dir: string, script: string) {
   const child = Bun.spawn(["bash", "-c", script], {
-    env: { ...Bun.env, PATH: `${dir}:${Bun.env["PATH"] ?? ""}` },
+    env: nodeEnv(dir),
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
@@ -152,8 +209,8 @@ async function publish(fixture: Fixture) {
     await Bun.write(path.join(dir, `fail-${fixture.failing}`), "");
   const script = workspaceRoutePublisherScript(BUDGET, {
     statusPath: path.join(dir, "status"),
+    ...apiClientPaths(dir),
     bootIdPath: path.join(dir, "boot_id"),
-    cacheDir: path.join(dir, "cache"),
     heartbeatPath: path.join(dir, "heartbeat"),
     once: true,
   });
@@ -163,6 +220,7 @@ async function publish(fixture: Fixture) {
   const kubectlLog = Bun.file(path.join(dir, "kubectl.log"));
   return {
     ...result,
+    dir,
     heartbeat: (await heartbeat.exists()) ? await heartbeat.text() : undefined,
     kubectlCalls: (await kubectlLog.exists())
       ? kubectlLines(await kubectlLog.text())
@@ -366,11 +424,12 @@ describe("workspace route publisher", () => {
 
   test("every publish stamps publishedAt and the heartbeat, with each API call bounded at 10 seconds", async () => {
     const before = Math.floor(Date.now() / 1000);
-    const { exitCode, stderr, route, heartbeat, kubectlCalls } = await publish({
-      status: ONLINE_ROOMY,
-      nvme: NVME,
-      ram: RAM,
-    });
+    const { exitCode, stderr, route, heartbeat, kubectlCalls, dir } =
+      await publish({
+        status: ONLINE_ROOMY,
+        nvme: NVME,
+        ram: RAM,
+      });
     const after = Math.floor(Date.now() / 1000);
     expect(exitCode, stderr).toBe(0);
     // A new value every publish, so the ConfigMap's resourceVersion moves
@@ -381,9 +440,7 @@ describe("workspace route publisher", () => {
     expect(heartbeat).toBe(`${String(publishedAt)}\n`);
     // Two golden reads and the apply.
     expect(kubectlCalls).toHaveLength(3);
-    for (const call of kubectlCalls) {
-      expect(call).toContain("--request-timeout=10s");
-    }
+    await expectBoundedInClusterCalls(dir, kubectlCalls);
   });
 });
 
@@ -454,8 +511,8 @@ async function gate(
     await Bun.write(path.join(dir, "nvme"), options.nvme);
   if (options.failing === true) await Bun.write(path.join(dir, "fail"), "");
   const script = workspaceRouteBootGateScript({
+    ...apiClientPaths(dir),
     bootIdPath: path.join(dir, "boot_id"),
-    cacheDir: path.join(dir, "cache"),
     intervalSeconds: 0,
   });
   const result = await runOn(dir, script);
@@ -464,6 +521,7 @@ async function gate(
   const kubectlLog = Bun.file(path.join(dir, "kubectl.log"));
   return {
     ...result,
+    dir,
     calls: Number(calls.trim()),
     patches: (await patchLog.exists())
       ? kubectlLines(await patchLog.text()).map((line) =>
@@ -595,11 +653,10 @@ describe("workspace route boot gate", () => {
   });
 
   test("bounds every API call at 10 seconds", async () => {
-    const { kubectlCalls } = await gate(["41 boot-0"], { nvme: NVME });
+    const { dir, kubectlCalls } = await gate(["41 boot-0"], { nvme: NVME });
     // The route read, the NVMe golden read and the patch.
     expect(kubectlCalls).toHaveLength(3);
-    for (const call of kubectlCalls)
-      expect(call).toContain("--request-timeout=10s");
+    await expectBoundedInClusterCalls(dir, kubectlCalls);
   });
 });
 

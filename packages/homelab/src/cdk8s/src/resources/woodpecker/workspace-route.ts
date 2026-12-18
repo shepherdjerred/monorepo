@@ -71,10 +71,64 @@ export const CI_RAM_ROUTE_HEARTBEAT_MAX_AGE_SECONDS = 60;
 /** Bounds every API call, so a hung connection cannot stall the publisher. */
 const KUBECTL_REQUEST_TIMEOUT = "10s";
 
-type PublisherPaths = {
+/** Where a pod's own API client finds the CI scripts' kubectl credentials. */
+type ApiClientPaths = {
+  /** kubectl's discovery cache; the scripts' root filesystems are read-only. */
+  readonly cacheDir: string;
+  /** The kubeconfig the script writes before its first API call. */
+  readonly kubeconfigPath: string;
+  /** The mounted ServiceAccount token and cluster CA. */
+  readonly serviceAccountDir: string;
+};
+
+const PRODUCTION_API_CLIENT: ApiClientPaths = {
+  cacheDir: "/tmp/kube-cache",
+  kubeconfigPath: "/tmp/kubeconfig",
+  serviceAccountDir: "/var/run/secrets/kubernetes.io/serviceaccount",
+};
+
+/**
+ * Defines `api`: kubectl against the pod's own ServiceAccount, every call
+ * bounded by `KUBECTL_REQUEST_TIMEOUT`.
+ *
+ * kubectl uses the in-cluster configuration only while no client flag
+ * overrides it, and `--request-timeout` is such an override: without a
+ * kubeconfig, a bounded call dials localhost:8080 instead of the API server.
+ * So the script first writes the in-cluster server, CA and token file as an
+ * explicit kubeconfig. client-go rereads a rotated `tokenFile`.
+ */
+function apiClient(paths: ApiClientPaths): string {
+  return `
+api_host="$KUBERNETES_SERVICE_HOST"
+if [[ "$api_host" == *:* ]]; then api_host="[$api_host]"; fi
+cat > "${paths.kubeconfigPath}" <<KUBECONFIG
+apiVersion: v1
+kind: Config
+clusters:
+  - name: in-cluster
+    cluster:
+      server: https://$api_host:$KUBERNETES_SERVICE_PORT
+      certificate-authority: ${paths.serviceAccountDir}/ca.crt
+users:
+  - name: service-account
+    user:
+      tokenFile: ${paths.serviceAccountDir}/token
+contexts:
+  - name: in-cluster
+    context:
+      cluster: in-cluster
+      user: service-account
+current-context: in-cluster
+KUBECONFIG
+
+api() {
+  kubectl --kubeconfig="${paths.kubeconfigPath}" --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} "$@"
+}`.trim();
+}
+
+type PublisherPaths = ApiClientPaths & {
   readonly statusPath: string;
   readonly bootIdPath: string;
-  readonly cacheDir: string;
   readonly heartbeatPath: string;
   /** Publish once and exit, for tests. */
   readonly once: boolean;
@@ -88,9 +142,9 @@ const nvmeGoldenTest = (snapshot: string, size: string) =>
   `[[ "$${snapshot}" == ${CI_WORKSPACE_GOLDEN_SNAPSHOT_PREFIX}* && "$${snapshot}" != ${CI_RAM_GOLDEN_SNAPSHOT_PREFIX}* && "$${size}" == "${CI_WORKSPACE_VOLUME_SIZE}" ]]`;
 
 const PRODUCTION_PATHS: PublisherPaths = {
+  ...PRODUCTION_API_CLIENT,
   statusPath: CI_RAM_POOL_STATUS_PATH,
   bootIdPath: "/proc/sys/kernel/random/boot_id",
-  cacheDir: "/tmp/kube-cache",
   heartbeatPath: CI_RAM_ROUTE_HEARTBEAT_PATH,
   once: false,
 };
@@ -136,8 +190,10 @@ NEED=${String(CI_RAM_ADMISSION_FREE_BYTES)}
 BUDGET=${String(residentBudgetBytes)}
 MAX_AGE=${String(CI_RAM_POOL_STATUS_MAX_AGE_SECONDS)}
 
+${apiClient(paths)}
+
 configmap() {
-  kubectl --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} -n "$NS" get configmap "$1" --ignore-not-found -o "jsonpath=$2"
+  api -n "$NS" get configmap "$1" --ignore-not-found -o "jsonpath=$2"
 }
 
 publish() {
@@ -196,7 +252,7 @@ publish() {
     route="${DEGRADED_ROUTE}"
   fi
 
-  kubectl --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} apply --server-side --field-manager=ci-ram-pool --force-conflicts -f - <<EOF
+  api apply --server-side --field-manager=ci-ram-pool --force-conflicts -f - <<EOF
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -233,15 +289,14 @@ done`
 `.trim();
 }
 
-type BootGatePaths = {
+type BootGatePaths = ApiClientPaths & {
   readonly bootIdPath: string;
-  readonly cacheDir: string;
   readonly intervalSeconds: number;
 };
 
 const PRODUCTION_BOOT_GATE: BootGatePaths = {
+  ...PRODUCTION_API_CLIENT,
   bootIdPath: PRODUCTION_PATHS.bootIdPath,
-  cacheDir: PRODUCTION_PATHS.cacheDir,
   intervalSeconds: 5,
 };
 
@@ -296,8 +351,10 @@ set -euo pipefail
 NS="${WOODPECKER_CI_NAMESPACE}"
 ROUTE="${CI_WORKSPACE_ROUTE_CONFIG_MAP}"
 
+${apiClient(paths)}
+
 kc() {
-  kubectl --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} -n "$NS" "$@"
+  api -n "$NS" "$@"
 }
 
 boot="$(cat "${paths.bootIdPath}")"
