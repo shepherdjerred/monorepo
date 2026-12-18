@@ -1,136 +1,21 @@
 #!/usr/bin/env bun
 
 /**
- * Pre-commit hook to detect new code quality suppressions
- * Fails if any new eslint-disable, @ts-ignore, etc. are added
+ * Suppression gate: every way of silencing a check, in every language, may
+ * not grow in any file.
+ *
+ * The rules and the per-file baseline are the quality ratchet's
+ * (`scripts/tools/quality-ratchet-rules.ts`, `.quality-baseline.json`), so the
+ * commit hook and CI judge the same thing. As a pre-commit hook it judges the
+ * staged files; with `--ci` it judges the whole tracked tree, so a commit made
+ * with `--no-verify` still fails in CI.
+ *
+ * It also holds the Temporal Mail boundary: only the shared report sender may
+ * call `sendMailEmail`.
  */
 
-import { $ } from "bun";
-
-// Patterns to detect (case-insensitive where appropriate)
-const SUPPRESSION_PATTERNS = [
-  /(?:\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?(?:\s|$)/i,
-  /(?:\/\/|\/\*)\s*oxlint-disable(?:-next-line|-line)?(?:\s|$)/i,
-  /@ts-ignore/i,
-  /@ts-nocheck/i,
-  /@ts-expect-error/i,
-  /prettier-ignore/i,
-  /oxfmt-ignore/i,
-  // Rust suppressions
-  /#\[allow\(/,
-  /#!\[allow\(/,
-  // Java suppressions (packages/the-storm): javac/Error Prone/NullAway,
-  // PMD and Checkstyle escape hatches.
-  /@SuppressWarnings\(/,
-  /\bNOPMD\b/,
-  /CHECKSTYLE:\s*OFF/i,
-  // Shell hygiene patterns (error swallowing, token-in-URL)
-  /\|\| true/,
-  /2>\/dev\/null/,
-  /\|\| bun install/,
-  /x-access-token/,
-  /git add -A/,
-  /--no-exit-code/,
-];
-
-// Files where suppression patterns are legitimate (config, the script itself, etc.)
-const EXCLUDED_FILES = [
-  // Vendored fork of @dank074/discord-video-stream — preserve upstream source as-is, including
-  // its @ts-expect-error comments (matched as a path prefix).
-  "packages/discord-video-stream/",
-  "scripts/checks/check-suppressions.ts",
-  // The detector's regression fixtures necessarily contain suppression text.
-  "scripts/checks/check-suppressions.test.ts",
-  "CHANGELOG.md",
-  "Cargo.toml",
-  "clippy.toml",
-  ".quality-baseline.json",
-  // Intentional: ha-codegen emits `/* eslint-disable */` into the generated HA schema header
-  "packages/home-assistant/src/codegen/emit.ts",
-  // Intentional: committed stub for the generated HA schema; gets overwritten by ha-codegen
-  "packages/temporal/src/generated/ha-schema.stub.ts",
-  // Machine-generated cdk8s CRD imports: update-imports.ts prepends
-  // `// @ts-nocheck` and cdk8s-cli emits `/* eslint-disable ... */` headers.
-  // Refreshed by the homelab-crd-imports-daily Temporal schedule; the
-  // quality-ratchet likewise excludes /generated/ paths.
-  "packages/homelab/src/cdk8s/generated/imports/",
-  // Same category: the generator of the uncommitted cdktn provider bindings
-  // prepends `// @ts-nocheck` to them, because `cdktn get` emits no `override`
-  // modifiers (TS4114 under noImplicitOverride on every binding). The script
-  // spells the header it writes; the stacks that import the bindings stay
-  // fully checked.
-  "packages/homelab-cdktn/scripts/generate-bindings.ts",
-  // Intentional: compile-time type tests — @ts-expect-error is the whole point
-  "packages/home-assistant/test/typed-client.test-d.ts",
-  // Documentation: AGENTS.md files and docs mention suppression patterns as things to avoid
-  "AGENTS.md",
-  "CLAUDE.md",
-  "packages/docs/wiki/",
-  // Package-local documentation moved out of packages/docs/ (the working-document
-  // system retired in favor of Tracker): operator runbooks and setup guides are prose,
-  // not automation code, and legitimately show example shell commands containing
-  // banned-pattern text (e.g. the Velero runbook's `zfs list ... 2>/dev/null`).
-  "packages/temporal/runbooks/",
-  // Agent prompts are prose that PROHIBITS the banned patterns by name
-  // (e.g. refine-release-please.md tells the agent never to `git add -A`).
-  "scripts/prompts/",
-  // Uses || true for grep exit code
-  "scripts/tools/quality-ratchet.ts",
-  // Prometheus exporter shell script: `2>/dev/null` falls back to a 0 metric
-  // when zpool/date are unavailable, which is the right behavior for scrape
-  // resilience; the ban targets automation scripts, not arbitrary shell.
-  "packages/homelab/src/cdk8s/src/resources/monitoring/scripts/zfs_zpool.sh",
-  // Intentional: writes a GIT_ASKPASS script for the agent-task workdir clone
-  // (lib/agent-workdir.ts). The
-  // literal "x-access-token" is the username GitHub's HTTPS clone expects
-  // when the password is a PAT; not a token-in-URL.
-  "packages/temporal/src/lib/agent-workdir.ts",
-  // Same non-URL GitHub HTTPS credential pattern: writes a temporary 0600
-  // GIT_CONFIG_GLOBAL http.https://github.com/.extraheader Basic header using
-  // the literal "x-access-token" username so PATs never enter git argv or URLs.
-  "packages/temporal/src/activities/repo/git-backup-git.ts",
-];
-
-type Finding = {
-  file: string;
-  lineNumber: number;
-  line: string;
-};
-
-function isExcluded(path: string): boolean {
-  return EXCLUDED_FILES.some(
-    (entry) => path.endsWith(entry) || path.startsWith(entry),
-  );
-}
-
-/**
- * Exclusions that no tracked path matches. A deleted or renamed file leaves its
- * entry behind, and a stale entry silently exempts whatever later reuses the
- * name, so an unmatched entry fails the check.
- */
-export function staleExclusions(trackedPaths: readonly string[]): string[] {
-  return EXCLUDED_FILES.filter(
-    (entry) =>
-      !trackedPaths.some(
-        (path) => path.endsWith(entry) || path.startsWith(entry),
-      ),
-  );
-}
-
-async function checkExclusionsAreLive(): Promise<void> {
-  const listing = await $`git ls-files`.quiet();
-  const tracked = listing.text().split("\n");
-  const stale = staleExclusions(tracked);
-  if (stale.length > 0) {
-    throw new Error(
-      `Suppression exclusions match no tracked file; remove them: ${stale.join(", ")}`,
-    );
-  }
-}
-
-export function hasSuppressionPattern(line: string): boolean {
-  return SUPPRESSION_PATTERNS.some((pattern) => pattern.test(line));
-}
+import { run } from "../lib/run.ts";
+import { BASELINE_FILE, judgeTree } from "../tools/quality-ratchet.ts";
 
 const MAIL_BOUNDARY_FILES = new Set([
   "packages/temporal/src/activities/reports/report-delivery.ts",
@@ -164,107 +49,51 @@ async function checkMailBoundary(): Promise<void> {
   }
 }
 
-function parseDiffTargetFile(line: string): string | undefined {
-  const match = /^\+\+\+ [a-z]\/(.*)/.exec(line);
-  if (match?.[1] === undefined) return undefined;
-  return isExcluded(match[1]) ? "" : match[1];
+/** Staged paths, including deletions, so a removed file's entry is judged too. */
+export function parseStagedNames(output: string): Set<string> {
+  return new Set(output.split("\0").filter((path) => path !== ""));
 }
 
-function parseHunkLineNumber(line: string): number | undefined {
-  const match = /\+(\d+)/.exec(line);
-  return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 10);
+async function stagedFiles(): Promise<Set<string>> {
+  const result = await run(
+    ["git", "diff", "--cached", "--name-only", "--no-renames", "-z"],
+    { capture: true, echoCapturedStdout: false },
+  );
+  return parseStagedNames(result.stdout);
 }
 
-function scanDiffForSuppressions(diff: string): Finding[] {
-  const findings: Finding[] = [];
-  let currentFile = "";
-  let currentLineNumber = 0;
-
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+++ ")) {
-      const target = parseDiffTargetFile(line);
-      if (target !== undefined) currentFile = target;
-      continue;
-    }
-    if (!currentFile) continue;
-    if (line.startsWith("@@")) {
-      currentLineNumber = parseHunkLineNumber(line) ?? currentLineNumber;
-      continue;
-    }
-    if (!line.startsWith("+") || line.startsWith("+++")) continue;
-
-    const cleanedLine = line.slice(1);
-    if (hasSuppressionPattern(cleanedLine)) {
-      findings.push({
-        file: currentFile,
-        lineNumber: currentLineNumber,
-        line: cleanedLine.trim(),
-      });
-    }
-    currentLineNumber++;
-  }
-  return findings;
-}
-
-function reportFindings(findings: readonly Finding[]): void {
-  console.error("Found new code quality suppressions:\n");
-  const byFile = findings.reduce<Record<string, Finding[]>>((acc, finding) => {
-    const bucket = (acc[finding.file] ??= []);
-    bucket.push(finding);
-    return acc;
-  }, {});
-
-  for (const [file, fileFindings] of Object.entries(byFile)) {
-    console.error(`  ${file}`);
-    for (const finding of fileFindings) {
-      console.error(`   Line ${String(finding.lineNumber)}: ${finding.line}`);
-    }
-    console.error("");
-  }
-
-  console.error("Code quality suppressions detected!");
-  console.error("");
-  console.error("Please review these suppressions carefully:");
-  console.error("  - Can you fix the underlying issue instead?");
-  console.error("  - Is the suppression absolutely necessary?");
-  console.error("  - Have you documented why it's needed?");
-  console.error("");
-  console.error("If you've reviewed and these are intentional:");
-  console.error("  1. Add a comment explaining why");
-  console.error("  2. Run: git commit --no-verify");
-  console.error("");
+export function reportFailures(failures: readonly string[]): string[] {
+  return [
+    "Code quality suppressions changed:\n",
+    ...failures.map((failure) => `  ${failure}`),
+    "",
+    "Fix the underlying issue instead of silencing the check. A deliberate",
+    `exception is a per-file entry in ${BASELINE_FILE}, reviewed in the pull`,
+    "request; a file that lost suppressions must have its entry tightened.",
+  ];
 }
 
 async function main(): Promise<void> {
-  console.log("Checking for new code quality suppressions...\n");
+  console.log("Checking code quality suppressions...\n");
   await checkMailBoundary();
-  await checkExclusionsAreLive();
 
-  // In CI mode, skip staged-diff check (quality-ratchet enforces total counts)
-  if (process.argv.includes("--ci")) {
-    console.log(
-      "Mail boundary and exclusions passed; staged suppression diff is covered elsewhere in CI",
-    );
-    return;
-  }
-
-  // Get the diff of staged files (bypass external diff tools)
-  const diffResult =
-    await $`git diff --cached --unified=0 --no-ext-diff`.quiet();
-  const diff = diffResult.text();
-
-  if (!diff) {
+  const wholeTree = process.argv.includes("--ci");
+  const only = wholeTree ? undefined : await stagedFiles();
+  if (only?.size === 0) {
     console.log("No staged changes to check");
     return;
   }
 
-  const findings = scanDiffForSuppressions(diff);
-  if (findings.length === 0) {
-    console.log("No new code quality suppressions found");
+  const { failures } = await judgeTree(only);
+  if (failures.length === 0) {
+    console.log(
+      wholeTree
+        ? "No suppression grew anywhere in the tracked tree"
+        : "No suppression grew in the staged files",
+    );
     return;
   }
-
-  reportFindings(findings);
+  for (const line of reportFailures(failures)) console.error(line);
   process.exit(1);
 }
 

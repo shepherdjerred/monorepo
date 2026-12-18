@@ -1,36 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  hasSuppressionPattern,
   isMailBoundaryViolation,
-  staleExclusions,
+  parseStagedNames,
+  reportFailures,
 } from "./check-suppressions.ts";
-
-describe("hasSuppressionPattern", () => {
-  test("detects ESLint comment directives", () => {
-    expect(
-      hasSuppressionPattern("// eslint-disable-next-line unicorn/foo"),
-    ).toBe(true);
-    expect(hasSuppressionPattern("/* eslint-disable */")).toBe(true);
-  });
-
-  test("does not mistake an ESLint rule name for a directive", () => {
-    expect(hasSuppressionPattern('"no-abusive-eslint-disable",')).toBe(false);
-  });
-
-  test("detects Java suppressions", () => {
-    expect(hasSuppressionPattern('@SuppressWarnings("NullAway")')).toBe(true);
-    expect(hasSuppressionPattern("int x = 1; // NOPMD")).toBe(true);
-    expect(hasSuppressionPattern("// CHECKSTYLE:OFF")).toBe(true);
-    expect(hasSuppressionPattern("SuppressWarnings are banned")).toBe(false);
-  });
-
-  test("continues to detect non-ESLint suppressions", () => {
-    expect(hasSuppressionPattern("// @ts-expect-error")).toBe(true);
-    expect(hasSuppressionPattern("// oxfmt-ignore")).toBe(true);
-    expect(hasSuppressionPattern("command || true")).toBe(true);
-  });
-});
 
 describe("isMailBoundaryViolation", () => {
   test("rejects direct high-level sends outside the report sender", () => {
@@ -64,20 +38,22 @@ describe("isMailBoundaryViolation", () => {
   });
 });
 
-describe("staleExclusions", () => {
-  test("reports every exclusion when nothing is tracked", () => {
-    expect(staleExclusions([])).toContain("scripts/prompts/");
+describe("staged mode", () => {
+  test("judges every staged path, deletions included", () => {
+    expect([
+      ...parseStagedNames("packages/a/x.ts\0packages/a/removed.sh\0"),
+    ]).toEqual(["packages/a/x.ts", "packages/a/removed.sh"]);
+    expect(parseStagedNames("").size).toBe(0);
   });
+});
 
-  test("keeps a prefix exclusion alive through any file beneath it", () => {
-    expect(staleExclusions(["scripts/prompts/refine.md"])).not.toContain(
-      "scripts/prompts/",
-    );
-  });
-
-  test("keeps a basename exclusion alive through a nested match", () => {
-    expect(staleExclusions(["packages/x/AGENTS.md"])).not.toContain(
-      "AGENTS.md",
-    );
+describe("reportFailures", () => {
+  test("points at the reviewed baseline, never at skipping the hook", () => {
+    const report = reportFailures([
+      "go-suppressions found in unallowed file: x.go (1 occurrences)",
+    ]).join("\n");
+    expect(report).toContain("x.go");
+    expect(report).toContain(".quality-baseline.json");
+    expect(report).not.toContain("--no-verify");
   });
 });
