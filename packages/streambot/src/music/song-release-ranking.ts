@@ -37,13 +37,16 @@ const DERIVATIVE_TYPES = new Set([
 ]);
 const PLAIN_TYPES = new Set(["Album", "Single", "EP"]);
 
-/** Accent-, case- and punctuation-free, so "Beyoncé" matches "BEYONCE". */
+/**
+ * Accent-, case- and punctuation-free, so "Beyoncé" matches "BEYONCE". A name that is only
+ * punctuation (the band "!!!") keeps its trimmed lowercase form so it never collapses to "".
+ */
 function artistKey(value: string): string {
-  return value
+  const folded = value
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}]/gu, "");
+    .toLowerCase();
+  return folded.replaceAll(/[^\p{L}\p{N}]/gu, "") || folded.trim();
 }
 
 function creditMatches(
@@ -51,7 +54,12 @@ function creditMatches(
   artist: string,
 ): boolean {
   const credited = artistKey(credit.map((entry) => entry.name).join(" "));
-  return credited.includes(artist) || artist.includes(credited);
+  // An empty credit or artist must never match: "" is a substring of everything.
+  return (
+    credited !== "" &&
+    artist !== "" &&
+    (credited.includes(artist) || artist.includes(credited))
+  );
 }
 
 type SongRelease = NonNullable<

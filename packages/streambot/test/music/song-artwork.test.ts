@@ -303,6 +303,20 @@ function id(n: number): string {
   return String(n).padStart(8, "0") + GROUP.slice(8);
 }
 
+/** A recording credited to `name` (nobody when empty) whose only release is `group`. */
+function credited(name: string, group: string) {
+  return {
+    "artist-credit": name === "" ? [] : [{ name }],
+    releases: [
+      {
+        status: "Official",
+        date: "2003",
+        "release-group": { id: group, "primary-type": "Album" },
+      },
+    ],
+  };
+}
+
 describe("MusicCatalog.songReleaseGroups", () => {
   const STUDIO = id(1);
   const SINGLE = id(2);
@@ -483,5 +497,15 @@ describe("MusicCatalog.songReleaseGroups", () => {
       { "artist-credit": [{ name: "Beyoncé" }], releases: null },
     ]);
     expect(groups).toEqual([STUDIO]);
+  });
+
+  test("a recording with no credit never matches, and a punctuation-only artist still matches itself", async () => {
+    const none = await rank("Evanescence", [credited("", OTHER_ARTIST)]);
+    expect(none.groups).toEqual([]);
+    const bang = await rank("!!!", [
+      credited("", OTHER_ARTIST),
+      credited("!!!", STUDIO),
+    ]);
+    expect(bang.groups).toEqual([STUDIO]);
   });
 });
