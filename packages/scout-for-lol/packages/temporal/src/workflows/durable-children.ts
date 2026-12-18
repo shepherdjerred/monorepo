@@ -19,7 +19,6 @@ import {
   scoutNotificationInputCodec,
   scoutRecoveryBatchInputCodec,
 } from "#src/workflow-contracts.ts";
-import { issuedWorkflowType } from "./generation-rename.ts";
 
 /**
  * Turning one reconciliation page into child starts.
@@ -133,7 +132,7 @@ async function startReconciliationChild(
   child: ReconciliationChild,
 ): Promise<boolean> {
   try {
-    await startChild(issuedWorkflowType(child.workflowType), {
+    await startChild(child.workflowType, {
       workflowId: child.workflowId,
       workflowIdReusePolicy: child.reuse,
       taskQueue: scoutTaskQueues(stage).workflow,

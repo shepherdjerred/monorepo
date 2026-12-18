@@ -116,7 +116,6 @@ export {
   scoutRecoveryBatchWorkflowId,
   SCOUT_PRE_RENAME_WORKFLOW_TYPES,
   scoutRenamedWorkflowType,
-  scoutPreRenameActivityType,
 } from "./identifiers.ts";
 export type {
   ScoutQueueCanaryProbeRoute,

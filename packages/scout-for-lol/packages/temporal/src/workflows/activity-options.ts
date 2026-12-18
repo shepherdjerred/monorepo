@@ -19,7 +19,6 @@ import {
   type ScoutStage,
 } from "#src/contracts.ts";
 import { scoutReportTaskQueue, scoutTaskQueues } from "#src/identifiers.ts";
-import { renamedPipelineActivities } from "./generation-rename.ts";
 
 const NON_RETRYABLE_FAILURES = [
   "InvalidSavedQuery",
@@ -217,21 +216,21 @@ export function queueProbeActivities(taskQueue: string) {
 // ───────────────────────────────────────────────────────────────────────────
 
 export function realtimePipelineActivities(stage: ScoutStage) {
-  return renamedPipelineActivities<ScoutPipelineActivities>({
+  return proxyActivities<ScoutPipelineActivities>({
     taskQueue: scoutTaskQueues(stage).realtime,
     ...REALTIME_ACTIVITY_OPTIONS,
   });
 }
 
 export function backgroundPipelineActivities(stage: ScoutStage) {
-  return renamedPipelineActivities<ScoutPipelineActivities>({
+  return proxyActivities<ScoutPipelineActivities>({
     taskQueue: scoutTaskQueues(stage).background,
     ...BACKGROUND_ACTIVITY_OPTIONS,
   });
 }
 
 export function lakePipelineActivities(stage: ScoutStage) {
-  return renamedPipelineActivities<ScoutPipelineActivities>({
+  return proxyActivities<ScoutPipelineActivities>({
     taskQueue: scoutTaskQueues(stage).lake,
     ...LAKE_ACTIVITY_OPTIONS,
   });
@@ -247,7 +246,7 @@ export function lakePipelineActivities(stage: ScoutStage) {
  * render, and the render must never sit in front of a live match.
  */
 export function silentPostmatchBackfillActivities(stage: ScoutStage) {
-  return renamedPipelineActivities<
+  return proxyActivities<
     Pick<ScoutPipelineActivities, "backfillSilentPostmatchArtifact">
   >({
     taskQueue: scoutTaskQueues(stage).background,
@@ -293,9 +292,7 @@ export const NOTIFICATION_DELIVERY_ACTIVITY_OPTIONS = {
 } satisfies QueueActivityOptions;
 
 export function notificationDeliveryActivities(stage: ScoutStage) {
-  return renamedPipelineActivities<
-    Pick<ScoutPipelineActivities, "deliverNotification">
-  >({
+  return proxyActivities<Pick<ScoutPipelineActivities, "deliverNotification">>({
     taskQueue: scoutTaskQueues(stage).realtime,
     ...NOTIFICATION_DELIVERY_ACTIVITY_OPTIONS,
   });

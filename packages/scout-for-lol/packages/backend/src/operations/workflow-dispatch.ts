@@ -43,16 +43,11 @@ import {
  * start call, so a crash between the two leaves evidence that a start was
  * intended, and acceptance is recorded after.
  *
- * This deliberately does NOT go through `withRecordedWorkflowStart`, and the
- * reason is the strict-V2 inversion rather than a preference. That helper wraps
- * its writes in `recordDurableWrite`, which is fail-open: it swallows
- * repository errors and reports nothing to its caller. That is the right
- * posture for the v1 dual-write path, where a durable record is a best-effort
- * observation alongside the real work. It is the wrong posture here, where the
- * durable record IS the work and a human is being told what happened — an
- * operator surface that reported success over a suppressed `request-differs`
- * would be claiming an effect that did not occur. So the repository is called
- * directly and every conflict is thrown.
+ * The writes are strict, never fail-open: the durable record IS the work and a
+ * human is being told what happened — an operator surface that reported
+ * success over a suppressed `request-differs` would be claiming an effect that
+ * did not occur. So the repository is called directly and every conflict is
+ * thrown.
  *
  * V2 Workflow ids are derived from identity alone — the match, the intent key,
  * the reconciliation trigger — so the same id is requested many times over a

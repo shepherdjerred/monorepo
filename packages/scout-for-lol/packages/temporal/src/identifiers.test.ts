@@ -13,7 +13,6 @@ import {
   SCOUT_PRE_RENAME_WORKFLOW_TYPES,
   SCOUT_WORKFLOW_NAMES,
   scoutRenamedWorkflowType,
-  scoutPreRenameActivityType,
   scoutChallengeRunRecomputeWorkflowId,
   scoutChampionMasteryRefreshWorkflowId,
   scoutDuelSeriesWorkflowId,
@@ -240,21 +239,6 @@ describe("the generation rename", () => {
     expect(scoutRenamedWorkflowType(SCOUT_WORKFLOW_NAMES.reportRun)).toBe(
       "scoutReportRunWorkflow",
     );
-  });
-
-  test("names the Activity a pre-patch history scheduled", () => {
-    expect(scoutPreRenameActivityType("commitMatchObservation")).toBe(
-      "commitMatchObservationV2",
-    );
-    // Kept their names across the rename, so a history names them as is.
-    expect(scoutPreRenameActivityType("readLegacyMatchCompletionV2")).toBe(
-      "readLegacyMatchCompletionV2",
-    );
-    expect(scoutPreRenameActivityType("runPrematchMaintenance")).toBe(
-      "runPrematchMaintenance",
-    );
-    // Not a pipeline Activity, so never renamed.
-    expect(scoutPreRenameActivityType("runReport")).toBe("runReport");
   });
 
   test("gives each slot-budgeted work queue a reserved canary probe queue", () => {

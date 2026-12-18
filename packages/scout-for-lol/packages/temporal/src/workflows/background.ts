@@ -1,7 +1,6 @@
 import {
   condition,
   continueAsNew,
-  deprecatePatch,
   patched,
   getExternalWorkflowHandle,
   isCancellation,
@@ -77,8 +76,6 @@ export async function scoutInitialHistoryWorkflow(
     }
     const next = nextHistoryInput(input, page);
     input = next.input;
-    // Retired gate: the marker still records here so a rollback replays.
-    deprecatePatch("scout-initial-history-preserve-pending-request-v1");
     runRequested = requestSequence !== requestSequenceAtStart || !next.complete;
     if (
       next.input.pagesInCurrentRun >= 100 ||

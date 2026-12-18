@@ -17,19 +17,10 @@ import {
   scoutMatchActivityStubs,
   MATCH_ID,
 } from "./match.test-fixtures.ts";
-import { useScoutWorkflowHarness } from "./workflow-harness.test-fixtures.ts";
 import {
-  expectRetiredGatesReplay,
-  recordedPatchMarkers,
-} from "./retired-patches.test-fixtures.ts";
-import {
-  SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH,
-  SCOUT_MATCH_EVIDENCE_PREPARATION_PATCH,
-} from "./evidence/match.ts";
-import {
-  SCOUT_DISCOVERED_HISTORY_ANCHOR_PATCH,
-  SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH,
-} from "./evidence/dispatch.ts";
+  replayRecordedHistory,
+  useScoutWorkflowHarness,
+} from "./workflow-harness.test-fixtures.ts";
 import { SCOUT_MATCH_RECEIPT_KINDS } from "#src/match-receipts.ts";
 
 const harness = useScoutWorkflowHarness("beta");
@@ -75,16 +66,10 @@ test("beta waits durably for timeline recovery before effects and replays its ne
       (event) => event.timerStartedEventAttributes != null,
     ),
   ).toHaveLength(2);
-  // A FULL match never reaches the archive-only decision.
-  expect(
-    recordedPatchMarkers(history, [SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH]),
-  ).toEqual({});
-  await expectRetiredGatesReplay(history, [
-    SCOUT_MATCH_EVIDENCE_PREPARATION_PATCH,
-  ]);
+  await replayRecordedHistory(history);
 }, 60_000);
 
-test("beta archive-only work skips tournament finalization and replays as the gated release", async () => {
+test("beta archive-only work skips tournament finalization and replays", async () => {
   const store = createScoutMatchStore({ policy: "ARCHIVE_ONLY" });
   await harness.startWorkers(scoutMatchActivityStubs(store));
   const handle = await harness
@@ -103,17 +88,10 @@ test("beta archive-only work skips tournament finalization and replays as the ga
   await handle.result();
   expect(store.calls).not.toContain("finalizeTournamentResult");
   expect(store.calls).not.toContain("settleMatchMarkets");
-  const history = await handle.fetchHistory();
-  // Evidence preparation gates only FULL work.
-  expect(
-    recordedPatchMarkers(history, [SCOUT_MATCH_EVIDENCE_PREPARATION_PATCH]),
-  ).toEqual({});
-  await expectRetiredGatesReplay(history, [
-    SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH,
-  ]);
+  await replayRecordedHistory(await handle.fetchHistory());
 }, 60_000);
 
-test("beta dispatch anchors an already-complete archive-only match and replays as the gated release", async () => {
+test("beta dispatch anchors an already-complete archive-only match and replays", async () => {
   const store = createScoutMatchStore({
     observed: true,
     policy: "ARCHIVE_ONLY",
@@ -168,15 +146,7 @@ test("beta dispatch anchors an already-complete archive-only match and replays a
 
   expect(store.calls).not.toContain("commitMatchObservation");
   expect(store.calls).toContain("advanceMatchCursor");
-  await expectRetiredGatesReplay(
-    history,
-    [
-      SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH,
-      SCOUT_ARCHIVE_ONLY_NO_EFFECTS_PATCH,
-      SCOUT_DISCOVERED_HISTORY_ANCHOR_PATCH,
-    ],
-    workflowId,
-  );
+  await replayRecordedHistory(history, workflowId);
 }, 60_000);
 
 test("historical arrivals bypass the live watermark and enqueue no match-effect children", async () => {
@@ -223,9 +193,5 @@ test("historical arrivals bypass the live watermark and enqueue no match-effect 
     ),
   ).toBe(false);
   await handle.terminate("verified durable history admission");
-  await expectRetiredGatesReplay(
-    history,
-    [SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH],
-    "beta-history-dispatch",
-  );
+  await replayRecordedHistory(history, "beta-history-dispatch");
 }, 60_000);

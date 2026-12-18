@@ -1,5 +1,9 @@
 import { afterEach, beforeEach } from "vitest";
-import { WorkflowFailedError, type Client } from "@temporalio/client";
+import {
+  WorkflowFailedError,
+  type Client,
+  type WorkflowHandle,
+} from "@temporalio/client";
 import { ApplicationFailure, type Duration } from "@temporalio/common";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
@@ -114,6 +118,22 @@ export function useScoutWorkflowHarness(
       }
     },
   };
+}
+
+/** Replay a history this bundle recorded against the same bundle. */
+export async function replayRecordedHistory(
+  history: Awaited<ReturnType<WorkflowHandle["fetchHistory"]>>,
+  workflowId?: string,
+): Promise<void> {
+  await Worker.runReplayHistory(
+    {
+      workflowBundle: await workflowBundleFor(
+        new URL("index.ts", import.meta.url).pathname,
+      ),
+    },
+    history,
+    workflowId,
+  );
 }
 
 /**
