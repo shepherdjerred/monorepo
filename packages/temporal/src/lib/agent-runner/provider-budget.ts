@@ -48,7 +48,7 @@ export function providerBudgetFailure(
     const code = codeIn(cause.message);
     if (code !== undefined) return new ProviderBudgetExceeded(code);
     if (
-      /\bproject has reached its configured enforced spend limit\b/iu.test(
+      /\bproject has reached its (?:configured enforced )?spend limit\b/iu.test(
         cause.message,
       )
     )
