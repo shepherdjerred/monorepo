@@ -378,14 +378,17 @@ reads back that the server runs exactly `repository:version@digest`. Historical
 only backup.
 
 Before that sync, the server sub-recipe's `players-offline` step runs
-`rcon-cli list` in `minecraft-tsmc-0`. The Delivery worker holds a Role
-limited to that pod for this. The public Query feed omits hidden staff, so the
-gate reads the console instead. An absent Pod or a container known to be stopped
-counts as empty. Readiness alone does not prove that connected players have
-left: while the server is running, or its state is unknown, the gate checks the
-console even if the Pod is unready. While anyone is connected, or the console
-does not answer, the step waits and asks again each tick. An unknown reply fails
-it.
+`rcon-cli minecraft:list` in `minecraft-tsmc-0`. The Delivery worker holds a
+Role limited to that pod for this. The gate reads vanilla's list, which counts
+every connection the server holds, vanished staff included. The public Query
+feed and The Storm's own `/list` both hide vanished staff. The Storm's `/list`
+also shows the waking-hours virtual host, who has no connection to wait for. An
+absent Pod or a container known to be stopped counts as empty. Readiness alone
+does not prove that connected players have left: while the server is running, or
+its state is unknown, the gate checks the console even if the Pod is unready.
+While anyone is connected, or the console does not answer or answers with
+nothing, the step waits and asks again each tick. An unknown reply fails it, and
+the failure quotes the reply.
 
 `streambot/prod`'s `stream-idle` step reads
 `http://streambot-metrics.media.svc.cluster.local:9466/busy`, which a

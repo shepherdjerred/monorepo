@@ -80,7 +80,7 @@ describe("players-offline step", () => {
     expect(run.calls).toEqual([
       `record ${KEY} running`,
       "pods",
-      "exec -n minecraft-tsmc minecraft-tsmc-0 -c minecraft-tsmc -- rcon-cli list",
+      "exec -n minecraft-tsmc minecraft-tsmc-0 -c minecraft-tsmc -- rcon-cli minecraft:list",
       `record ${KEY} succeeded | {"adapter":"players-offline","server":"serving","online":0,"maximum":20}`,
     ]);
   });
@@ -223,7 +223,19 @@ describe("players-offline step", () => {
     const run = effects([pod(true)], listed("Unknown command\n"));
     await expect(
       runPlayersOfflineStep(current(), KEY, run.effects),
-    ).rejects.toThrow("The Storm console answered list with an unknown reply");
+    ).rejects.toThrow(
+      'The Storm console answered list with an unknown reply: "Unknown command"',
+    );
+  });
+
+  test("an empty console reply keeps the step waiting", async () => {
+    const run = effects([pod(true)], listed("\u{1B}[0m\n"));
+    expect(await runPlayersOfflineStep(current(), KEY, run.effects)).toEqual({
+      waiting: true,
+    });
+    expect(run.calls.at(-1)).toBe(
+      `record ${KEY} running | ${KEY}: The Storm console answered list with nothing`,
+    );
   });
 });
 
@@ -313,7 +325,7 @@ describe("players-offline step reading the Pod from Kubernetes", () => {
       waiting: false,
     });
     expect(run.calls).toContain(
-      "exec -n minecraft-tsmc minecraft-tsmc-0 -c minecraft-tsmc -- rcon-cli list",
+      "exec -n minecraft-tsmc minecraft-tsmc-0 -c minecraft-tsmc -- rcon-cli minecraft:list",
     );
   });
 
@@ -351,5 +363,19 @@ describe("parsePlayerList", () => {
     expect(() =>
       parsePlayerList("There are 21 of a max of 20 players online:"),
     ).toThrow("more players than its maximum");
+  });
+
+  test("ignores the console's colour codes", () => {
+    expect(
+      parsePlayerList(
+        "\u{1B}[0mThere are 1 of a max of 20 players online: A\n\u{1B}[0m\n",
+      ),
+    ).toEqual({ online: 1, maximum: 20 });
+  });
+
+  test("reads vanilla's empty reply", () => {
+    expect(
+      parsePlayerList("There are 0 of a max of 20 players online:\n"),
+    ).toEqual({ online: 0, maximum: 20 });
   });
 });
