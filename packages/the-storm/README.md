@@ -2298,7 +2298,31 @@ tier comes from the blocks, not the beacon menu, so an intact pyramid keeps its
 effects even before its beacon ticks after a chunk load; if part of the pyramid
 is in an unloaded chunk the beacon is left alone. Vanilla still rejects
 effects during the few seconds before a freshly loaded beacon ticks, or while
-its beam is blocked, because the menu tier is 0 then.
+its beam is blocked, because the menu tier is 0 then; that rejection no longer
+kicks (see [Forgiven kicks](#forgiven-kicks)).
+
+## Forgiven kicks
+
+The stats module's `KickExemptionListener` cancels three vanilla kicks, each
+within a narrow limit from `server/owned/plugins/TheStorm/kicks.yml` (every
+value is required; there are no defaults). Every other kick, and these kicks
+outside their limits, go through unchanged.
+
+| Kick (Paper cause)                        | Forgiven when                                                                                                                                                    | Limit                                                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Floating too long (`FLYING_PLAYER`)       | A Bedrock (Floodgate UUID or Geyser brand) player was hit by an explosion: explosion damage or Paper's `EntityKnockbackEvent` with cause `EXPLOSION`.            | `bedrockExplosionWindowMillis` after the latest explosion. Vanilla kicks after 80 floating ticks (4 s), so the value must be above 4000. |
+| Spam (`SPAM`)                             | The player is in the `creative` world. A Litematica paste sends commands faster than vanilla's command throttle (about 10 in a burst, then 1 per second) allows. | `creativeSpamCeiling` forgiven kicks per burst; the next one kicks. A burst ends after `creativeSpamBurstGapMillis` without a spam kick. |
+| Invalid beacon effects (`ILLEGAL_ACTION`) | The kick reason is vanilla's beacon rejection (`multiplayer.disconnect.generic`) and the player has a beacon open.                                               | None. The server has already refused the effects; the player keeps the payment item.                                                     |
+
+Paper has no per-world command-throttle setting (Spigot's `spam-exclusions`
+is global and by command name), so the creative ceiling is enforced on the
+kick. While a floating kick is forgiven, vanilla skips the rest of that
+player's connection tick, so the window is kept short. Each forgiven kick
+counts on `thestorm_kick_exemptions_total{cause}` (the lowercased Paper cause,
+matching `thestorm_player_kicks_total`) and becomes an `exempted=` entry in the
+player's kick evidence, so a later real kick shows it. The first forgiven kick
+of each explosion or spam burst, and every beacon one, logs a `kick-exempted`
+line with the player, cause, exemption, position and evidence.
 
 ## World signs and recovery
 
@@ -5109,8 +5133,8 @@ When `THESTORM_METRICS_BIND` (`host:port`) is set, the stats module serves Prome
 15-second main-thread task (`MetricsSampler`, reusing `ServerHealthSampler`) publishes TPS, tick
 times (avg, p50, p95, max over the last 100 ticks), players, per-world chunks and entities and
 online pings, and the endpoint reads that copy. `thestorm_health_sample_age_seconds` grows while
-the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, keepalive timeouts, world changes
-and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
+the main thread is stalled. Kicks by `PlayerKickEvent.Cause`, [forgiven kicks](#forgiven-kicks) by
+cause, keepalive timeouts, world changes and protection refusals are counters in core's `core.metrics.GameMetrics`, which any module can
 register with; every registered counter is exported, including Flags evaluation failures by reason
 and attempt and chat Stage-2 outcomes by decision and category. Production sets the variable in
 `packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts`; local

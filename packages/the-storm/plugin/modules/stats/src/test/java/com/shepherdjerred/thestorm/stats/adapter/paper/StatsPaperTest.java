@@ -93,6 +93,8 @@ final class StatsPaperTest {
 
   private static final Path SHIPPED_STATS_YML =
       Path.of("../../../server/owned/plugins/TheStorm/stats.yml");
+  private static final Path SHIPPED_KICKS_YML =
+      Path.of("../../../server/owned/plugins/TheStorm/kicks.yml");
   private static java.util.function.Consumer<JavaPlugin> enabling = ignored -> {};
 
   public static class HarnessPlugin extends JavaPlugin {
@@ -135,6 +137,7 @@ final class StatsPaperTest {
     var dataDir = tempDir.resolve("TheStorm");
     Files.createDirectories(dataDir);
     Files.copy(SHIPPED_STATS_YML, dataDir.resolve("stats.yml"));
+    Files.copy(SHIPPED_KICKS_YML, dataDir.resolve("kicks.yml"));
 
     database = StormDatabase.open(dataDir.resolve("the-storm.db"));
     services = commandServices();
@@ -831,6 +834,7 @@ final class StatsPaperTest {
     var dataDir = tempDir.resolve("AsyncStartup");
     Files.createDirectories(dataDir);
     Files.copy(SHIPPED_STATS_YML, dataDir.resolve("stats.yml"));
+    Files.copy(SHIPPED_KICKS_YML, dataDir.resolve("kicks.yml"));
 
     var preOnline = addHumanPlayerWithIp("PreExistingUsa", "8.8.8.8");
     assertThat(preOnline.getName()).isEqualTo("PreExistingUsa");
@@ -1070,6 +1074,46 @@ final class StatsPaperTest {
                 .contains("\"kickCause\":\"TIMEOUT\"")
                 .contains("\"context\":{\"platform\":\"java\"")
                 .contains("\"world\":\"world\""));
+  }
+
+  @Test
+  void theModuleForgivesCreativeSpamKicksFromKicksYmlAndCountsThem() {
+    var creative = server.addSimpleWorld("creative");
+    var builder = addHumanPlayer("PasteBuilder");
+    builder.teleport(creative.getSpawnLocation());
+    var survivor = addHumanPlayer("Survivor");
+
+    var pasteKick =
+        new PlayerKickEvent(
+            builder,
+            Component.translatable("disconnect.spam"),
+            Component.empty(),
+            PlayerKickEvent.Cause.SPAM);
+    server.getPluginManager().callEvent(pasteKick);
+    var survivalKick =
+        new PlayerKickEvent(
+            survivor,
+            Component.translatable("disconnect.spam"),
+            Component.empty(),
+            PlayerKickEvent.Cause.SPAM);
+    server.getPluginManager().callEvent(survivalKick);
+
+    assertThat(pasteKick.isCancelled()).isTrue();
+    assertThat(survivalKick.isCancelled()).isFalse();
+    var counters = services.require(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class);
+    assertThat(counterValues(counters, "thestorm_kick_exemptions_total"))
+        .containsExactlyEntriesOf(java.util.Map.of(List.of("spam"), 1L));
+    assertThat(counterValues(counters, "thestorm_player_kicks_total"))
+        .containsExactlyEntriesOf(java.util.Map.of(List.of("spam"), 1L));
+  }
+
+  private static java.util.Map<List<String>, Long> counterValues(
+      com.shepherdjerred.thestorm.core.metrics.GameMetrics metrics, String name) {
+    return metrics.counters().stream()
+        .filter(counter -> counter.name().equals(name))
+        .findFirst()
+        .orElseThrow()
+        .values();
   }
 
   @Test
