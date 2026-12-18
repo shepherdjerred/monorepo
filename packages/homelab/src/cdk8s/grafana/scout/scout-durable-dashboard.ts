@@ -160,7 +160,7 @@ function addDuplicateRows(builder: dashboard.DashboardBuilder): void {
     statPanel({
       title: "Dual-write failures (30m)",
       description:
-        "Durable side-effects that failed without failing the v1 path. Non-zero means the v1 pipeline is carrying the product while the durable record is incomplete.",
+        "Durable record writes that failed and were swallowed so the effect they describe still stands. Non-zero means the durable record is behind what Scout actually did.",
       query: `sum(increase(scout_durable_dualwrite_failures_total{${DURABLE_FILTER}}[30m])) or on() vector(0)`,
       legend: "failures",
       gridPos: { x: 12, y: 1, w: 6, h: 4 },
@@ -190,7 +190,7 @@ function addDuplicateRows(builder: dashboard.DashboardBuilder): void {
     seriesPanel({
       title: "Durable writes by outcome",
       description:
-        "Every durable fact recorded alongside the v1 pipeline. `adopted` and `already-applied` are healthy replay; a rising `conflict` line is not.",
+        "Every durable fact recorded, by the repository's answer. `adopted` and `already-applied` are healthy replay; a rising `conflict` line is not.",
       query: `sum by (outcome) (rate(scout_durable_dualwrite_records_total{${DURABLE_FILTER}}[5m])) or on() vector(0)`,
       legend: "{{outcome}}",
       gridPos: { x: 0, y: 5, w: 12, h: 8 },

@@ -40,11 +40,12 @@ export const BACKGROUND_ACTIVITY_RETRY_POLICY = {
 /**
  * One queue class's budget, minus the queue it is spent on.
  *
- * A queue class gets a named object exactly when two proxies share it: v1 and
- * V2 both dispatch to `scout-{stage}-realtime`, and workers there serve both,
- * so "V2 mirrors its v1 sibling" has to be one object rather than two copies
- * that agree today. `interactiveActivities` keeps its options inline because
- * nothing else spends that budget.
+ * A queue class gets a named object exactly when two proxies share it: the
+ * general proxy (`realtimeActivities`) and the match pipeline's
+ * (`realtimePipelineActivities`) both dispatch to `scout-{stage}-realtime`, so
+ * "the pipeline spends its queue's budget" has to be one object rather than
+ * two copies that agree today. `interactiveActivities` keeps its options
+ * inline because nothing else spends that budget.
  */
 type QueueActivityOptions = Omit<ActivityOptions, "taskQueue">;
 
@@ -239,7 +240,7 @@ export function lakePipelineActivities(stage: ScoutStage) {
 /**
  * The silent post-match backfill's whole reach: one Activity, on background.
  *
- * Typed as a `Pick` of that one name rather than as the full V2 surface, so
+ * Typed as a `Pick` of that one name rather than as the full pipeline surface, so
  * the backfill Workflow cannot even NAME the minter, the send, or any other
  * Activity with an effect beyond the render — the silence is what the type
  * admits, not a branch the Workflow chose. Background because it is the
@@ -255,7 +256,7 @@ export function silentPostmatchBackfillActivities(stage: ScoutStage) {
 }
 
 /**
- * The one V2 deviation from the sibling options, and the reason it exists.
+ * The one pipeline deviation from the sibling options, and the reason it exists.
  *
  * `deliverNotification` is the single Activity whose retry is itself the
  * hazard: the request may have reached Discord and posted a message before

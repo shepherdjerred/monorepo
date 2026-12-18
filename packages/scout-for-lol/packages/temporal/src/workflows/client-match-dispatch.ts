@@ -232,16 +232,10 @@ async function processClientMatchInOrder(
       return "already-complete";
     }
     if (state.kind === "present" && state.state.owner.kind === "legacy-v1") {
-      const completion = await activities.readLegacyMatchCompletionV2({
-        stage,
-        riotMatchId: match.riotMatchId,
-      });
-      if (completion.completed) return "already-complete";
-      setWorkflowPhase(
-        `**Phase:** waiting for legacy ingestion of \`${match.riotMatchId}\` to finish its effects and cursors`,
-      );
-      await sleep("5 seconds");
-      continue;
+      // The retired v1 pipeline will never touch this match again, so there
+      // is nothing left to wait for. A v1 run that failed mid-stage is
+      // accepted loss; waiting on it would wedge this serialized dispatcher.
+      return "already-complete";
     }
     if (await processMatchAsChild(stage, match)) return "processed";
     setWorkflowPhase(

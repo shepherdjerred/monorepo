@@ -673,13 +673,14 @@ match; a match another owner holds answers `ownership-held-by-another-owner`,
 and the Workflow reports the stored owner and stops before settlement rather
 than re-applying that owner's effects. Those rows are never rewritten to
 `TEMPORAL_V2`: the stalled-match scan would sweep thousands of historical
-matches into processing children and redeliver them. `readLegacyMatchCompletionV2`
-answers `completed: true` for them (`src/temporal/match/legacy-completion.ts`),
-whatever the closed v1 execution's status, and logs that status once per match.
-Nothing will process those matches again, so a v1 run that FAILED or was
-TERMINATED mid-stage is accepted data loss; waiting on it would wedge the
-serialized client-match dispatcher, and the binding projectors late binding
-runs instead are idempotent.
+matches into processing children and redeliver them. The client-match
+dispatcher answers `already-complete` for them and late binding treats their
+stages as complete, without asking the closed v1 execution. Nothing will
+process those matches again, so a v1 run that FAILED or was TERMINATED
+mid-stage is accepted data loss; waiting on it would wedge the serialized
+client-match dispatcher, and the binding projectors late binding runs instead
+are idempotent. `readLegacyMatchCompletionV2` stays registered only for
+histories that recorded it.
 
 The core refuses a match whose discovering account is no longer tracked:
 discovery carries the source account into the per-match input, and

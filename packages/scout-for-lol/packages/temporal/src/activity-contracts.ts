@@ -394,9 +394,10 @@ export type ScoutMatchPipelineStateResult = z.infer<
  * Whether a match the retired v1 pipeline owned has finished.
  *
  * The v1 pipeline is gone, so the backend answers `completed` for every such
- * match; see `readLegacyMatchCompletion` in the backend. The Activity and its
- * one-field result stay because open histories and a still-routed pre-rename
- * bundle depend on them.
+ * match; see `readLegacyMatchCompletion` in the backend. No current Workflow
+ * schedules it: the client-match dispatcher treats a `legacy-v1` match as
+ * already complete. The Activity and its one-field result stay registered so
+ * a still-routed earlier bundle that schedules it keeps working.
  */
 export const ScoutLegacyMatchCompletionV2ResultSchema = z.strictObject({
   completed: z.boolean(),
