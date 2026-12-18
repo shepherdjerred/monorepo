@@ -164,7 +164,13 @@ Synced/Healthy status and the same original owned operation.
 
 The Argo adapter verifies published chart bytes, selects exact source fields
 with optimistic concurrency, and invokes the existing guarded `sync-managed`
-command. After the owned sync succeeds, verification uses a bounded series of
+command. `sync-managed` asks ArgoCD to retry its own failed operation up to
+three times with backoff, so a transient Kubernetes API failure inside ArgoCD
+finishes the same owned operation (same request and operation IDs, same
+revision) instead of stopping it part-way through its waves. The Argo client
+repeats a read (GET) up to three times after a transport failure, its own
+30-second timeout or a 500/502/503/504 answer; it never repeats a write. After
+the owned sync succeeds, verification uses a bounded series of
 status readbacks without repeating native effects. Every read retains the deployment,
 selection, Application UID and owned-operation fences; final acceptance still
 requires genuine `Synced` and `Healthy` status. Acceptance also requires exact deployment

@@ -67,6 +67,7 @@ import {
 } from "./argocd-manifest-overrides.ts";
 import { autoSyncPolicyDivergences } from "./argocd-auto-sync-policy.ts";
 import { childSyncTimeoutSeconds } from "./argocd-child-sync-timeout.ts";
+import { MANAGED_SYNC, type SyncRetry } from "./argocd-managed-sync.ts";
 import {
   reconcileInWaves,
   releasePollDelayMs,
@@ -1995,6 +1996,7 @@ type SyncOptions = {
   revision?: string;
   manifests?: readonly string[];
   resources?: readonly SyncOperationResource[];
+  retry?: SyncRetry;
 };
 
 async function sync(
@@ -2326,15 +2328,11 @@ async function sync(
               ]
             : []),
         ],
-        ...(options.revision === undefined
-          ? {}
-          : { revision: options.revision }),
-        ...(options.manifests === undefined
-          ? {}
-          : { manifests: options.manifests }),
-        ...(options.resources === undefined
-          ? {}
-          : { resources: options.resources }),
+        // JSON omits an undefined field, so each is sent only when set.
+        revision: options.revision,
+        manifests: options.manifests,
+        resources: options.resources,
+        retryStrategy: options.retry,
       }),
     });
     if (!res.ok) {
@@ -4284,7 +4282,7 @@ async function main(): Promise<void> {
       }
       await sync(app, timeoutOverride ?? DEFAULT_SYNC_TIMEOUT_S, dryRun, {
         prune: argv.includes("--prune"),
-        waitForCompletion: true,
+        ...MANAGED_SYNC,
         terminateAfterApplied,
         ...(expectedMediaPrunes === undefined ? {} : { expectedMediaPrunes }),
         ...(revision === undefined ? {} : { revision }),

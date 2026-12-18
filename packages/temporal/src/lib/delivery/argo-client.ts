@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
 
@@ -7,25 +8,10 @@ export async function argoApplicationRequest(
   body?: unknown,
   cancellation?: AbortSignal,
 ): Promise<unknown> {
-  const base = Bun.env["ARGOCD_SERVER_URL"];
-  const token = Bun.env["ARGOCD_TOKEN"];
-  if (base === undefined || token === undefined)
-    throw new Error("Delivery Argo credentials/bootstrap are missing");
-  const timeout = AbortSignal.timeout(30_000);
-  const response = await fetch(
-    new URL(`api/v1/applications/${path}`, `${base.replace(/\/$/u, "")}/`),
-    {
-      method: body === undefined ? "GET" : "PATCH",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal:
-        cancellation === undefined
-          ? timeout
-          : AbortSignal.any([cancellation, timeout]),
-    },
+  const response = await argoFetch(
+    `/${path}`,
+    body === undefined ? { method: "GET" } : { method: "PATCH", body },
+    cancellation === undefined ? {} : { signal: cancellation },
   );
   if (!response.ok)
     throw new Error(`Argo API returned HTTP ${response.status.toString()}`);
@@ -42,7 +28,40 @@ export type ArgoTransport = (
 export type ArgoClientOptions = {
   fetch?: ArgoTransport;
   signal?: AbortSignal;
+  /** Waits before a read is sent again; tests replace the real delay. */
+  pause?: (
+    milliseconds: number,
+    signal: AbortSignal | undefined,
+  ) => Promise<void>;
 };
+
+/** Each attempt's own deadline; a caller's cancellation still ends it sooner. */
+const ARGO_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Waits before each repeat of a read. A GET is sent at most three times, so
+ * one read takes at most about 97 seconds, inside every Activity's heartbeat
+ * and step budget.
+ */
+const ARGO_READ_RETRY_DELAYS_MS = [2000, 5000] as const;
+
+/**
+ * Answers to a read that say nothing about the Application. Argo's API server
+ * answers 500 when its own Kubernetes call fails (INC-147: "failed to discover
+ * server resources ... Client.Timeout exceeded" for 32 seconds while the
+ * apiserver answered in milliseconds); 502-504 are its proxy and readiness
+ * gaps. 4xx answers, 404 included, describe the request and are never repeated.
+ */
+const TRANSIENT_READ_STATUSES: ReadonlySet<number> = new Set([
+  500, 502, 503, 504,
+]);
+
+async function pauseBeforeRetry(
+  milliseconds: number,
+  signal: AbortSignal | undefined,
+) {
+  await delay(milliseconds, undefined, signal === undefined ? {} : { signal });
+}
 
 const OwnedApplicationSchema = z
   .object({
@@ -66,6 +85,35 @@ function bootstrap() {
   return { base: `${base.replace(/\/$/u, "")}/`, token };
 }
 
+/** One attempt's request, under its own deadline and the caller's cancellation. */
+function attemptInit(
+  init: { method: string; body?: unknown },
+  token: string,
+  cancellation: AbortSignal | undefined,
+): RequestInit {
+  const timeout = AbortSignal.timeout(ARGO_REQUEST_TIMEOUT_MS);
+  return {
+    method: init.method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    signal:
+      cancellation === undefined
+        ? timeout
+        : AbortSignal.any([cancellation, timeout]),
+  };
+}
+
+/**
+ * One Argo API call. A read (GET) whose transport failed, timed out or got a
+ * transient answer is sent again after a pause: it changes nothing, so the
+ * repeat cannot weaken an ownership, CAS or apply-safety decision, which each
+ * caller still makes from the one answer it finally receives. A write is sent
+ * exactly once, since a lost answer cannot say whether it landed. The caller's
+ * own cancellation is never retried.
+ */
 async function argoFetch(
   path: string,
   init: { method: string; body?: unknown; query?: Record<string, string> },
@@ -75,19 +123,25 @@ async function argoFetch(
   const url = new URL(`api/v1/applications${path}`, base);
   for (const [key, value] of Object.entries(init.query ?? {}))
     url.searchParams.set(key, value);
-  const timeout = AbortSignal.timeout(30_000);
-  return await (options.fetch ?? fetch)(url, {
-    method: init.method,
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    signal:
-      options.signal === undefined
-        ? timeout
-        : AbortSignal.any([options.signal, timeout]),
-  });
+  const send = options.fetch ?? fetch;
+  const pause = options.pause ?? pauseBeforeRetry;
+  for (let attempt = 0; ; attempt++) {
+    options.signal?.throwIfAborted();
+    const wait =
+      init.method === "GET" ? ARGO_READ_RETRY_DELAYS_MS[attempt] : undefined;
+    let response: Response;
+    try {
+      response = await send(url, attemptInit(init, token, options.signal));
+    } catch (error) {
+      if (wait === undefined || options.signal?.aborted === true) throw error;
+      await pause(wait, options.signal);
+      continue;
+    }
+    if (wait === undefined || !TRANSIENT_READ_STATUSES.has(response.status))
+      return response;
+    await response.body?.cancel();
+    await pause(wait, options.signal);
+  }
 }
 
 function requireOwner(application: OwnedApplication, environmentId: string) {

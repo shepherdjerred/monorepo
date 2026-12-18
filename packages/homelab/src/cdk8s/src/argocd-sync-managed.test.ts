@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import path from "node:path";
+import { z } from "zod";
+import { MANAGED_SYNC } from "@shepherdjerred/homelab/scripts/argocd/argocd-managed-sync.ts";
 import {
   runArgocdCommand,
   serveIntroducedResourceLookup,
@@ -252,6 +254,148 @@ test("sync-managed still fails on an unrecognized 400 from the resource endpoint
     expect(stderr).toContain("Could not read live Job index-init for worker");
     expect(stderr).toContain("server misconfigured");
     expect(syncPosts()).toBe(0);
+  } finally {
+    await server.stop(true);
+  }
+});
+
+const RETRY_REQUEST_ID = "22222222-2222-4222-8222-222222222222";
+const DISCOVERY_FAILURE =
+  'one or more synchronization tasks are not valid: failed to discover server resources for group version rbac.authorization.k8s.io/v1: Get "https://10.96.0.1:443/apis/rbac.authorization.k8s.io/v1?timeout=32s": net/http: request canceled (Client.Timeout exceeded while awaiting headers)';
+
+/**
+ * A fake ArgoCD whose owned operation fails its first attempt the way INC-147
+ * did and then reports what ArgoCD's controller does with a retry strategy:
+ * the same operation back in `Running` with `retryCount` 1, then `last`.
+ */
+function serveRetriedSync(
+  last: (operation: Record<string, unknown>) => Record<string, unknown>,
+) {
+  let requested: Record<string, unknown> | undefined;
+  let polls = 0;
+  const posted: unknown[] = [];
+  const { server } = serveWorkerPreflight({
+    managedResources: [
+      workerDeploymentManagedResource({
+        namespace: "worker",
+        targetApp: "worker",
+      }),
+    ],
+    manifests: [
+      JSON.stringify({
+        apiVersion: "apps/v1",
+        kind: "Deployment",
+        metadata: { name: "worker", namespace: "worker" },
+        spec: { selector: { matchLabels: { app: "worker" } } },
+      }),
+    ],
+    async onSync(request) {
+      const body = z
+        .object({
+          infos: z.array(z.object({ name: z.string(), value: z.string() })),
+          revision: z.string(),
+          retryStrategy: z.unknown(),
+        })
+        .loose()
+        .parse(await request.json());
+      posted.push(body);
+      requested = {
+        info: body.infos,
+        initiatedBy: { username: "delivery" },
+        retry: body.retryStrategy,
+        sync: { revision: body.revision },
+      };
+      return Response.json({ operation: requested });
+    },
+    onApplicationGet() {
+      if (requested === undefined) return Response.json({ status: {} });
+      polls += 1;
+      const startedAt = "2026-12-18T09:48:57Z";
+      return Response.json(
+        polls <= 2
+          ? {
+              operation: requested,
+              status: {
+                operationState: {
+                  phase: "Running",
+                  message: `${DISCOVERY_FAILURE}. Retrying attempt #1 at 2026-12-18T09:51:02Z.`,
+                  retryCount: 1,
+                  startedAt,
+                  finishedAt: "2026-12-18T09:50:52Z",
+                  operation: requested,
+                },
+              },
+            }
+          : { status: { operationState: { startedAt, ...last(requested) } } },
+      );
+    },
+  });
+  return { server, posted };
+}
+
+async function runOwnedSyncManaged(origin: string) {
+  return await runArgocdCommand(
+    [
+      "bun",
+      "--no-install",
+      "scripts/argocd/argocd.ts",
+      "sync-managed",
+      "worker",
+      "--revision",
+      "2.0.0-43",
+      "--request-id",
+      RETRY_REQUEST_ID,
+      "--timeout",
+      "30",
+    ],
+    {
+      cwd: path.resolve(import.meta.dir, "../../.."),
+      env: {
+        ...Bun.env,
+        ARGOCD_SERVER_URL: origin,
+        ARGOCD_TOKEN: "test-token",
+        ARGOCD_POLL_INTERVAL_MS: "10",
+      },
+    },
+  );
+}
+
+test("sync-managed asks ArgoCD to retry its own failed operation and accepts the retried success", async () => {
+  const { server, posted } = serveRetriedSync((operation) => ({
+    phase: "Succeeded",
+    message: "successfully synced (all tasks run)",
+    retryCount: 1,
+    operation,
+  }));
+  try {
+    const { exitCode, stdout, stderr } = await runOwnedSyncManaged(
+      server.url.origin,
+    );
+
+    expect(stderr).toBe("");
+    expect(exitCode).toBe(0);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ retryStrategy: MANAGED_SYNC.retry });
+    expect(stdout).toContain("synced: worker");
+  } finally {
+    await server.stop(true);
+  }
+});
+
+test("sync-managed still fails once ArgoCD's retries are exhausted", async () => {
+  const { server, posted } = serveRetriedSync((operation) => ({
+    phase: "Failed",
+    message: `${DISCOVERY_FAILURE} (retried 3 times).`,
+    retryCount: 3,
+    operation,
+  }));
+  try {
+    const { exitCode, stderr } = await runOwnedSyncManaged(server.url.origin);
+
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("Sync operation Failed for worker");
+    expect(stderr).toContain("(retried 3 times)");
+    expect(posted).toHaveLength(1);
   } finally {
     await server.stop(true);
   }

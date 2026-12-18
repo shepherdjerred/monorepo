@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
+  argoApplicationRequest,
   createArgoApplication,
   deleteArgoApplication,
   DELIVERY_ENVIRONMENT_ANNOTATION,
@@ -8,6 +9,10 @@ import {
   setArgoSelfHeal,
   updateArgoApplication,
 } from "./argo-client.ts";
+
+// The real pause between reads; tests that inject their own never reach it.
+const pause = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("node:timers/promises", () => ({ setTimeout: pause }));
 
 const environmentId = "arcade/prod";
 function application(overrides: Record<string, unknown> = {}) {
@@ -76,6 +81,7 @@ describe("getArgoApplication", () => {
     await expect(getArgoApplication("arcade", broken)).rejects.toThrow(
       "HTTP 500",
     );
+    expect(broken.calls).toHaveLength(3);
   });
 
   it("names the project so Argo reports an absent Application as 404, not 403", async () => {
@@ -86,6 +92,142 @@ describe("getArgoApplication", () => {
     expect(missing.calls[0]?.url).toBe(
       "https://argocd.example.test/api/v1/applications/arcade?project=workloads",
     );
+  });
+});
+
+/** GETs answer with `failures` in order, then succeed; every pause is recorded. */
+function flaky(failures: (() => Response)[]) {
+  const pauses: number[] = [];
+  const sent = transport(({ method, body }) => {
+    const failure = method === "GET" ? failures.shift() : undefined;
+    if (failure !== undefined) return failure();
+    return method === "GET"
+      ? Response.json(application())
+      : Response.json(body);
+  });
+  return {
+    ...sent,
+    pause: async (milliseconds: number) => {
+      pauses.push(milliseconds);
+    },
+    pauses,
+  };
+}
+function timedOut(): never {
+  throw new DOMException("The operation timed out.", "TimeoutError");
+}
+
+// INC-147: Argo's API server held a read for 32 seconds on a stalled
+// Kubernetes discovery call while the apiserver itself was healthy, and the
+// deployment failed its pre-write preflight on that one read.
+describe("transient read failures", () => {
+  it("reads again after a timeout, a lost connection or a transient answer", async () => {
+    const reads = flaky([timedOut, () => new Response("", { status: 503 })]);
+    expect(await getArgoApplication("arcade", reads)).toEqual(application());
+    expect(reads.calls.map((call) => call.method)).toEqual([
+      "GET",
+      "GET",
+      "GET",
+    ]);
+    expect(reads.pauses).toEqual([2000, 5000]);
+    const reset = flaky([
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ]);
+    expect(await getArgoApplication("arcade", reset)).toEqual(application());
+    expect(reset.calls).toHaveLength(2);
+  });
+
+  it("stops after three reads and never repeats a request-shaped answer", async () => {
+    const stalled = flaky([timedOut, timedOut, timedOut]);
+    await expect(getArgoApplication("arcade", stalled)).rejects.toThrow(
+      "The operation timed out.",
+    );
+    expect(stalled.calls).toHaveLength(3);
+    for (const status of [400, 401, 403, 409]) {
+      const refused = flaky([() => new Response("", { status })]);
+      await expect(getArgoApplication("arcade", refused)).rejects.toThrow(
+        `HTTP ${status.toString()}`,
+      );
+      expect(refused.calls).toHaveLength(1);
+    }
+  });
+
+  it("never repeats a read the caller canceled", async () => {
+    const cancellation = new AbortController();
+    const reads = flaky([
+      () => {
+        cancellation.abort(new Error("lease lost"));
+        throw new DOMException("This operation was aborted", "AbortError");
+      },
+    ]);
+    await expect(
+      getArgoApplication("arcade", { ...reads, signal: cancellation.signal }),
+    ).rejects.toThrow("This operation was aborted");
+    expect(reads.calls).toHaveLength(1);
+  });
+
+  it("retries the read before a write but sends the write exactly once", async () => {
+    const lostWrite = flaky([timedOut]);
+    const fetch = vi.fn(async (input: URL, init: RequestInit) => {
+      if (init.method === "PUT") throw new TypeError("fetch failed");
+      return await lostWrite.fetch(input, init);
+    });
+    await expect(
+      updateArgoApplication(
+        "arcade",
+        application(),
+        { environmentId },
+        { fetch, pause: lostWrite.pause },
+      ),
+    ).rejects.toThrow("fetch failed");
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual([
+      "GET",
+      "GET",
+      "PUT",
+    ]);
+    const answered = flaky([]);
+    const failedWrite = vi.fn(async (input: URL, init: RequestInit) =>
+      init.method === "PUT"
+        ? new Response("", { status: 503 })
+        : await answered.fetch(input, init),
+    );
+    await expect(
+      updateArgoApplication(
+        "arcade",
+        application(),
+        { environmentId },
+        { fetch: failedWrite, pause: answered.pause },
+      ),
+    ).rejects.toThrow("HTTP 503");
+    expect(failedWrite).toHaveBeenCalledTimes(2);
+    expect(answered.pauses).toEqual([]);
+  });
+});
+
+describe("argoApplicationRequest", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads a resource again after a timeout but sends a patch once", async () => {
+    const methods: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      methods.push(init?.method ?? "GET");
+      if (methods.length === 1)
+        throw new DOMException("The operation timed out.", "TimeoutError");
+      if (init?.method === "PATCH") throw new TypeError("fetch failed");
+      return Response.json({ items: [] });
+    });
+    expect(
+      await argoApplicationRequest("temporal-workers/resource?kind=Deployment"),
+    ).toEqual({ items: [] });
+    expect(pause).toHaveBeenCalledWith(2000, undefined, {});
+    await expect(
+      argoApplicationRequest("temporal-workers", { patch: "[]" }),
+    ).rejects.toThrow("fetch failed");
+    expect(methods).toEqual(["GET", "GET", "PATCH"]);
   });
 });
 
