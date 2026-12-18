@@ -34,6 +34,10 @@ tasks.test {
       .withPathSensitivity(PathSensitivity.RELATIVE)
       .withPropertyName("ownedStatsConfig")
   inputs
+      .file(layout.projectDirectory.file("../../../server/owned/plugins/TheStorm/kicks.yml"))
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+      .withPropertyName("ownedKicksConfig")
+  inputs
       .file(layout.projectDirectory.file("../../../../storm-stats/contracts/ingest-v1.json"))
       .withPathSensitivity(PathSensitivity.RELATIVE)
       .withPropertyName("ingestContract")

@@ -1,0 +1,15 @@
+# The three vanilla kicks The Storm forgives. Every value is required.
+# Each forgiven kick counts on thestorm_kick_exemptions_total{cause} and is
+# logged once per incident as kick-exempted with the player's kick evidence.
+#
+# A Bedrock (Geyser/Floodgate) player whose client is left floating after an
+# explosion knocks them back is not kicked for floating within this many
+# milliseconds of the explosion. Vanilla kicks after 80 floating ticks (4 s),
+# so this must be above 4000; the extra time covers the kick that follows.
+bedrockExplosionWindowMillis: 6000
+# In the creative world a schematic paste sends commands faster than the
+# vanilla command throttle allows. Up to this many spam kicks in one burst are
+# forgiven; the next one goes through. Paper has no per-world setting for this.
+creativeSpamCeiling: 500
+# A burst ends once this many milliseconds pass without a spam kick.
+creativeSpamBurstGapMillis: 5000

@@ -47,6 +47,12 @@ public final class KickEvidenceTracker implements Listener {
     update(player, current -> current.withMoveAnomaly(at, detail));
   }
 
+  /** Records a kick the server forgave; safe from any thread. Ignores players not online. */
+  public void recordExemption(UUID player, String detail) {
+    var at = time.instant();
+    update(player, current -> current.withExemption(at, detail));
+  }
+
   /** The client's brand and mod channel namespaces; safe from any thread. */
   public String fingerprint(UUID player) {
     var channels = snapshot(player).channels();

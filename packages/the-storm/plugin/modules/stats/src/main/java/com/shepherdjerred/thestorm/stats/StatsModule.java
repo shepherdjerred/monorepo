@@ -23,6 +23,7 @@ import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickCounter;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickEvidenceTracker;
+import com.shepherdjerred.thestorm.stats.adapter.paper.KickExemptionListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.LiveMapPrivacy;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MetricsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
@@ -48,6 +49,8 @@ import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.domain.ConnectionFunnel;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
+import com.shepherdjerred.thestorm.stats.domain.KickExemptionConfig;
+import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
@@ -114,6 +117,7 @@ public final class StatsModule implements StormModule {
   @Override
   public void enable(ModuleContext context) {
     var config = context.loadConfig("stats.yml", StatsConfig.class);
+    var kickLimits = context.loadConfig("kicks.yml", KickExemptionConfig.class);
     var endpoint = StatsEndpoint.resolve(config, environment);
 
     context.database().migrate(id(), StatsModule.class.getClassLoader());
@@ -164,7 +168,8 @@ public final class StatsModule implements StormModule {
             event -> command.register(context.commands(event.registrar())));
 
     var metricsBind = MetricsServer.bindAddress(environment);
-    var bootstrap = new Bootstrap(context, config, endpoint, service, privacy, metricsBind);
+    var bootstrap =
+        new Bootstrap(context, config, kickLimits, endpoint, service, privacy, metricsBind);
     var _ =
         context
             .compute()
@@ -277,6 +282,13 @@ public final class StatsModule implements StormModule {
             context.logger());
     boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
     var kickEvidence = new KickEvidenceTracker(context.time());
+    var kickExemptions =
+        new KickExemptionListener(
+            new KickExemptions(bootstrap.kickLimits()),
+            kickEvidence,
+            context.time(),
+            new KickExemptionListener.Sinks(
+                context.services().require(GameMetrics.class), context.logger()));
     var sessionListener =
         new StatsSessionListener(
             service,
@@ -297,6 +309,7 @@ public final class StatsModule implements StormModule {
                 () -> randomUuid(context),
                 context.logger()));
     server.getPluginManager().registerEvents(kickEvidence, context.plugin());
+    server.getPluginManager().registerEvents(kickExemptions, context.plugin());
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
     server.getPluginManager().registerEvents(signalListener, context.plugin());
@@ -322,6 +335,7 @@ public final class StatsModule implements StormModule {
           connectionFunnel.run();
           moveDiagnostic.run();
           HandlerList.unregisterAll(kickEvidence);
+          HandlerList.unregisterAll(kickExemptions);
         };
 
     for (var online : server.getOnlinePlayers()) {
@@ -658,6 +672,7 @@ public final class StatsModule implements StormModule {
   private record Bootstrap(
       ModuleContext context,
       StatsConfig config,
+      KickExemptionConfig kickLimits,
       Optional<StatsEndpoint> endpoint,
       StatsService service,
       LiveMapPrivacy privacy,
