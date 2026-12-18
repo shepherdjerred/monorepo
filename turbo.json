@@ -229,8 +229,21 @@
     // Inputs are scoped so each check only re-runs when files it actually
     // reads change. Explicit input globs hash gitignored files too, so the
     // big generated dirs are negated wherever a broad glob is needed.
+    // Both scan `git ls-files` across the roots in
+    // scripts/tools/quality-ratchet-files.ts, so no input list can describe
+    // what they read: any tracked file can change a count. Hashing the whole
+    // tracked tree for each also grows the per-run Turbo summary the CI
+    // diagnostics collector parses, so they never cache and hash only the
+    // scanner's own files; each pass is a few seconds.
     "//#check-suppressions": {
-      "inputs": ["scripts/**", "!scripts/node_modules/**"]
+      "cache": false,
+      "inputs": [
+        ".quality-baseline.json",
+        "scripts/tools/quality-ratchet.ts",
+        "scripts/tools/quality-ratchet-rules.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts"
+      ]
     },
     "//#check-agent-guidance": {
       "inputs": [
@@ -551,14 +564,13 @@
       ]
     },
     "//#quality-ratchet": {
+      "cache": false,
       "inputs": [
         ".quality-baseline.json",
         "scripts/tools/quality-ratchet.ts",
-        "**/*.{ts,tsx,rs}",
-        "!**/node_modules/**",
-        "!**/generated/**",
-        "!**/dist/**",
-        "!**/target/**"
+        "scripts/tools/quality-ratchet-rules.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts"
       ]
     },
     // The verdict depends on the merge base (CI_CHANGED_BASE or origin/main),

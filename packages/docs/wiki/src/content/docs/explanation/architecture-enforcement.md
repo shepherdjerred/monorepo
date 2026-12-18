@@ -1,6 +1,6 @@
 ---
 title: Why module boundaries are a lint gate
-description: The reasoning behind enforcing import cycles and layer boundaries with dependency-cruiser, why some edges are deliberately exempt, and why every rule has to prove it can fail.
+description: The reasoning behind enforcing import cycles and layer boundaries with dependency-cruiser, why some edges are deliberately exempt, why every rule has to prove it can fail, and why size, suppressions and coverage are ratchets.
 sidebar:
   order: 8
 ---
@@ -211,6 +211,41 @@ with `--update --all --allow-increase`, and review the result.
 The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, with
 its driver in `ratchet-run.ts` and the change detection in `change-scope.ts`, so
 that later ratchets with the same `rule -> key -> value` shape share it.
+
+## Suppressions may not grow, in any language
+
+A gate is only as strong as its off switch. Every linter, formatter and test
+runner the repository uses can be silenced from inside a file: an
+`eslint-disable` or `@ts-expect-error` comment, Rust `#[allow]` and `#[expect]`,
+Java `@SuppressWarnings`, Python `# noqa`, Go `//nolint`, a hadolint or
+shellcheck pragma, a kube-linter annotation, a secret scanner's allow
+comment, a skipped or focused test. Each of these is a check that no longer runs on that line, so
+`bun run quality-ratchet` (`scripts/tools/quality-ratchet.ts`) counts them all,
+per file, against `.quality-baseline.json`.
+
+The count is per file so that it cannot be traded: removing a suppression in
+one file does not buy one somewhere else. A match in a file the baseline does
+not list, or more matches than it allows, fails. A file with fewer fails too,
+until its entry is tightened, so freed slack is not used up later. Most
+entries are zero; the ones that are not record what was already there when the
+rule arrived, and they may only fall.
+
+The search covers every tracked file under `packages/`, `scripts/`, `ci/`,
+`typings/`, `config/`, `.github/` and the repository root, as `git ls-files`
+lists them. It deliberately does not skip directories by name, because
+hand-written code lives under names such as `dist/` and `archive/`; only
+generated code and the vendored `discord-video-stream` fork are left out, by
+path. Each rule lists its patterns per language (`quality-ratchet-rules.ts`),
+and a file's language comes from its name or, for an extensionless script,
+its shebang (`quality-ratchet-files.ts`). Patterns are matched where the
+mechanism is live, not in prose: a runbook that quotes `|| true` is not shell.
+
+`bun run check-suppressions` applies the same rules and baseline. As a
+pre-commit hook it judges only the staged files, so the feedback is immediate;
+in CI it judges the whole tree, so a commit made with `--no-verify` still
+fails. A deliberate exception is a per-file baseline entry, reviewed in the
+pull request, never a skipped hook. Each rule's test seeds one violation per
+language and proves it is counted.
 
 ## Coverage may not fall
 

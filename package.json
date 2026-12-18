@@ -67,7 +67,7 @@
     "ruff": "bun scripts/tools/ruff-check.ts",
     "pyright": "bun scripts/tools/pyright-check.ts",
     "tunnel-dns-coverage": "bun scripts/checks/ci/check-tunnel-dns-coverage.ts",
-    "check-suppressions": "bun scripts/checks/check-suppressions.ts",
+    "check-suppressions": "bun scripts/checks/check-suppressions.ts --ci",
     "check-agent-guidance": "bun scripts/checks/check-agent-guidance.ts",
     "check-directory-file-counts": "bun scripts/checks/check-directory-file-counts.ts",
     "generate-flag-usage": "bun scripts/generate/flag-usage.ts",
