@@ -22,6 +22,7 @@ export const VERIFY_TASKS = [
   "check-ci-env",
   "check-ci-admission-budget",
   "check-script-migrations",
+  "check-language-coverage",
   "check-test-standardization",
   "script-coverage",
   "markdownlint",
@@ -75,7 +76,6 @@ type GitValidator = (command: readonly string[]) => Promise<number>;
 type ChangedFilesReader = (
   base: string,
 ) => Promise<readonly string[] | undefined>;
-
 export const ROOT_SCRIPTS_EXTERNAL_INPUTS = [
   "packages/version-catalog/src/catalog.json",
   "packages/tasks-for-obsidian/ios/ci_scripts/",

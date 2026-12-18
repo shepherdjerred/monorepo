@@ -292,6 +292,43 @@ the import rules, the figure covers only the workspace's own files: a nested
 workspace's sources count toward that workspace, not toward its parent. The
 commands are in the [CI test tiers reference](/reference/ci-test-tiers/).
 
+## Every file has an owner
+
+The gates above only judge the files their tools read, and a file no tool reads
+fails nothing. A TypeScript file left out of a workspace's lint path list, a Go
+module Turbo cannot see, or a new language nobody wired up is silently
+ungated. `bun run check-language-coverage`
+(`scripts/checks/language-coverage/`) makes those holes a committed list.
+
+The universe is `git ls-files` outside `sandbox/`, never a directory pattern:
+`packages/the-storm/plugin/dist/` is a hand-written Gradle module, and a rule
+that skipped every `dist/` would hide it. Each file gets a type from its
+extension, its name (`Dockerfile`, a chezmoi `dot_bashrc`) or, when it has no
+extension, its shebang. For each aspect, format and lint, the check works out
+which tools CI actually runs on it. It reads that from the same places the
+tools do: the root `format:check`, `markdownlint`, `shellcheck`, `hadolint`,
+`ruff` and `pyright` scripts with their ignore lists (`.oxfmtrc.json`,
+`.markdownlint-cli2.jsonc`, `ruff.toml`, `pyrightconfig.json`); each workspace's
+scripts that CI reaches from `VERIFY_TASKS`, its own `turbo.json` and the
+Woodpecker lanes; and, for oxlint, the paths each `oxlint-run` names minus the
+ignore list of the config that applies. Nothing is declared twice, so a
+narrowed lint script or a new ignore pattern shows up as a hole.
+
+A file aspect with no tool needs an entry in
+`scripts/checks/language-coverage/exemptions.json`. `exemptions` are permanent
+and say why no tool should read the files: images, fonts, lock files,
+generated data, vendored code, JSON validated by its owning package,
+checksummed SQL migrations. `gaps` are the holes that a later change will
+close, counted per file type, aspect and workspace, each naming the slice that
+closes it. The check runs in report mode: today's holes are all listed, and it
+prints a table of every file type with the tools that reach it.
+
+The list only shrinks. A new file in a hole fails, and so does a new file type
+with no tool and no exemption. A count that falls, or an exemption that matches
+nothing any more, also fails until `--shrink` lowers the count or the entry is
+removed, so the list stays exact. Once `gaps` is empty, every file in the
+repository is formatted and linted or carries a reason it is not.
+
 ## Related
 
 - [Why the CI pipeline has so many steps](/explanation/ci-pipeline-shape/)

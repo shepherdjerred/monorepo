@@ -1,0 +1,955 @@
+{
+  "version": 1,
+  "exemptions": [
+    {
+      "pattern": "**/*.{png,jpg,jpeg,webp,gif,ico,icns,svg}",
+      "aspect": "both",
+      "reason": "image asset; size is gated by check-large-files.ts"
+    },
+    {
+      "pattern": "**/*.{psd,afphoto}",
+      "aspect": "both",
+      "reason": "design source, edited only in its application"
+    },
+    {
+      "pattern": "**/*.{ttf,otf,woff,woff2}",
+      "aspect": "both",
+      "reason": "font binary"
+    },
+    {
+      "pattern": "**/*.{mp3,wav,mp4,webm,m4s,mpd,dopus}",
+      "aspect": "both",
+      "reason": "audio or video asset or fixture (.dopus: Opus voice-corpus test clips; .mpd: the stream manifest of a media fixture)"
+    },
+    {
+      "pattern": "**/*.{onnx,bin,db,duckdb,node,gz,pdf,rtf,cast}",
+      "aspect": "both",
+      "reason": "binary or machine-written data: models, databases, native prebuilds, archives, documents, terminal recordings"
+    },
+    {
+      "pattern": "**/*.{sig,pub,pem}",
+      "aspect": "both",
+      "reason": "public key or signature, compared byte for byte"
+    },
+    {
+      "pattern": "**/*.{schem,sav,dat,mcmeta}",
+      "aspect": "both",
+      "reason": "Minecraft or emulator game data and fixtures"
+    },
+    {
+      "pattern": "**/*.{lock,lockfile,resolved,sum}",
+      "aspect": "both",
+      "reason": "lock file written by its package manager"
+    },
+    {
+      "pattern": "**/.terraform.lock.hcl",
+      "aspect": "both",
+      "reason": "lock file written by tofu init"
+    },
+    {
+      "pattern": "**/go.mod",
+      "aspect": "both",
+      "reason": "module manifest written by go mod"
+    },
+    {
+      "pattern": "**/*.snap",
+      "aspect": "both",
+      "reason": "test snapshot written by the test runner"
+    },
+    {
+      "pattern": "**/*.patch",
+      "aspect": "both",
+      "reason": "patch applied to upstream source; must stay byte-exact"
+    },
+    {
+      "pattern": "**/*.{txt,csv,tsv,list,roots,jsonl,ndjson,in}",
+      "aspect": "both",
+      "reason": "plain data or line list, parsed by its owner"
+    },
+    {
+      "pattern": "**/*.webmanifest",
+      "aspect": "both",
+      "reason": "web app manifest (JSON under a platform extension), read by browsers"
+    },
+    {
+      "pattern": "**/{.gitignore,dot_gitignore,.gitattributes,.npmignore,.dockerignore,*.dockerignore,.chezmoiignore,.chezmoiremove,.csharpierignore,.lycheeignore,.trivyignore,.largeignore,.conflictignore,.git-blame-ignore-revs,.gitkeep,.keep}",
+      "aspect": "both",
+      "reason": "ignore list or directory placeholder, read by one tool"
+    },
+    {
+      "pattern": "**/{LICENSE,NOTICE,COPYING-*}",
+      "aspect": "both",
+      "reason": "license text, reproduced verbatim"
+    },
+    {
+      "pattern": "**/third-party-licenses/**",
+      "aspect": "both",
+      "reason": "license text, reproduced verbatim"
+    },
+    {
+      "pattern": "**/{*.env,.env,*.env.example,*.env.tpl,*.env.references}",
+      "aspect": "both",
+      "reason": "environment template of variable names, loaded by its tool"
+    },
+    {
+      "pattern": "**/{DIGEST,PACKAGE_VERSION,.xcode-version,ARCHIVE_LAYOUT}",
+      "aspect": "both",
+      "reason": "single-value pin or marker"
+    },
+    {
+      "pattern": "**/*.{pbxproj,xcscheme,xcworkspacedata}",
+      "aspect": "both",
+      "reason": "Xcode project file, written by Xcode"
+    },
+    {
+      "pattern": "**/symlink_*",
+      "aspect": "both",
+      "reason": "chezmoi symlink definition: one target path"
+    },
+    {
+      "pattern": "**/{*.yaml.example,*.mdc}",
+      "aspect": "both",
+      "reason": "example or editor rule file, read by a person or an editor, never by a build"
+    },
+    {
+      "pattern": "**/*.{conf,theme,sublime-settings,kdl,ini,ghostty,gitconfig,rules,code-workspace,winget,properties,modulemap}",
+      "aspect": "both",
+      "reason": "application configuration in that application's own format"
+    },
+    {
+      "pattern": "**/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format}",
+      "aspect": "both",
+      "reason": "application configuration in that application's own format"
+    },
+    {
+      "pattern": "**/*.{appxmanifest,manifest}",
+      "aspect": "both",
+      "reason": "Windows application manifest, validated when the app is packaged"
+    },
+    {
+      "pattern": "**/GNUmakefile",
+      "aspect": "both",
+      "reason": "Terraform provider scaffold Makefile; CI runs go directly, never make"
+    },
+    {
+      "pattern": "**/*.{cmd,wsf}",
+      "aspect": "both",
+      "reason": "Windows launcher of a few lines"
+    },
+    {
+      "pattern": "**/*.tex",
+      "aspect": "both",
+      "reason": "LaTeX source, compiled by its package build"
+    },
+    {
+      "pattern": "**/*.ink",
+      "aspect": "both",
+      "reason": "Ink dialogue source, compiled by the plugin"
+    },
+    {
+      "pattern": "**/generated/**",
+      "aspect": "both",
+      "reason": "generated code or data, rewritten by its generator"
+    },
+    {
+      "pattern": "packages/discord-video-stream/**",
+      "aspect": "both",
+      "reason": "vendored fork of @dank074/discord-video-stream, kept as upstream wrote it"
+    },
+    {
+      "pattern": "packages/dotfiles/dot_agents/skills/**",
+      "aspect": "both",
+      "reason": "third-party agent skills, copied verbatim from their public sources"
+    },
+    {
+      "pattern": "packages/scout-for-lol/packages/data/src/data-dragon/assets/**",
+      "aspect": "both",
+      "reason": "Riot Data Dragon data, fetched verbatim"
+    },
+    {
+      "pattern": "**/CHANGELOG.md",
+      "aspect": "both",
+      "reason": "written by release-please"
+    },
+    {
+      "pattern": "**/*.{json,jsonc}",
+      "aspect": "lint",
+      "reason": "JSON is parsed and validated by its owning package (Zod, Ajv or a $schema test) or is data; no generic JSON linter"
+    },
+    {
+      "pattern": "**/*.sql",
+      "aspect": "format",
+      "reason": "migrations are checksummed once applied; reformatting would change their history (B7)"
+    },
+    {
+      "pattern": "**/{Dockerfile,Dockerfile.*,*.Dockerfile,*.dockerfile}",
+      "aspect": "format",
+      "reason": "no Dockerfile formatter is adopted until dockerfmt is evaluated (B7); hadolint lints every Dockerfile"
+    },
+    {
+      "pattern": "packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/**",
+      "aspect": "both",
+      "reason": "frozen snapshot of generated champion data, compared byte for byte by its test"
+    },
+    {
+      "pattern": "packages/llm-observability/test/fixtures/**",
+      "aspect": "both",
+      "reason": "captured CLI output, kept byte-exact for the parser tests"
+    },
+    {
+      "pattern": "packages/scout-for-lol/packages/data/patch-notes-archive/**",
+      "aspect": "both",
+      "reason": "scraped Riot patch notes, archived verbatim"
+    },
+    {
+      "pattern": "**/*.xcassets/**",
+      "aspect": "both",
+      "reason": "asset catalog metadata, written by Xcode"
+    }
+  ],
+  "gaps": {
+    "astro|format": {
+      "closes": "oxfmt ignore entry for whatsnew.astro: format it or record why it is ignored (finding, no slice yet)",
+      "files": {
+        "packages/scout-for-lol/packages/frontend": 1
+      }
+    },
+    "astro|lint": {
+      "closes": "A2, D-W5: lint every Astro workspace through oxlint-run",
+      "files": {
+        "packages/astro-opengraph-images": 10,
+        "packages/webring": 10
+      }
+    },
+    "c-family|format": {
+      "closes": "D-W3: clang-format",
+      "files": {
+        "packages/arcade": 7,
+        "packages/macos-cross-compiler": 10,
+        "packages/macos-machine-vitals": 1,
+        "packages/windows-cross-compiler": 2
+      }
+    },
+    "c-family|lint": {
+      "closes": "D-W3: clang-format and -Wall -Wextra -Werror on the compiled samples",
+      "files": {
+        "packages/arcade": 7,
+        "packages/macos-cross-compiler": 10,
+        "packages/macos-machine-vitals": 1,
+        "packages/windows-cross-compiler": 2
+      }
+    },
+    "chezmoi-template|format": {
+      "closes": "A5: render chezmoi templates, then format the output",
+      "files": {
+        "packages/dotfiles": 50,
+        "packages/dotfiles-windows": 32
+      }
+    },
+    "chezmoi-template|lint": {
+      "closes": "A5: render chezmoi templates, then lint the output",
+      "files": {
+        "packages/dotfiles": 50,
+        "packages/dotfiles-windows": 32
+      }
+    },
+    "csharp|format": {
+      "closes": "D-N: CSharpier for every C# project",
+      "files": {
+        "packages/media": 2,
+        "packages/windows-cross-compiler": 4
+      }
+    },
+    "csharp|lint": {
+      "closes": "D-N: compile every C# project with analyzers in CI",
+      "files": {
+        "packages/media": 2,
+        "packages/windows-cross-compiler": 4
+      }
+    },
+    "css|lint": {
+      "closes": "D-W1: one root stylelint config",
+      "files": {
+        "packages/agents": 1,
+        "packages/alert-dashboard": 19,
+        "packages/analytics": 1,
+        "packages/arcade/packages/frontend": 9,
+        "packages/artifacts": 7,
+        "packages/better-skill-capped": 1,
+        "packages/charts": 1,
+        "packages/ci-cache": 1,
+        "packages/console-ui": 51,
+        "packages/cooklang-for-obsidian": 1,
+        "packages/cooklang-rich-preview": 1,
+        "packages/cross-compilers-site": 1,
+        "packages/delivery": 7,
+        "packages/docs/wiki": 1,
+        "packages/errors": 1,
+        "packages/experiments": 1,
+        "packages/feeds": 1,
+        "packages/flags": 1,
+        "packages/glitter-boys": 2,
+        "packages/golink": 1,
+        "packages/incidents": 1,
+        "packages/landing-pages": 3,
+        "packages/mail": 1,
+        "packages/media": 58,
+        "packages/pr-fleet-controller/packages/web": 1,
+        "packages/scout-for-lol/packages/app": 1,
+        "packages/scout-for-lol/packages/design-system": 10,
+        "packages/scout-for-lol/packages/docs-site": 1,
+        "packages/scout-for-lol/packages/frontend": 2,
+        "packages/security": 1,
+        "packages/sjer.red": 7,
+        "packages/statically-typed": 1,
+        "packages/stocks-sjer-red": 1,
+        "packages/storm-account": 1,
+        "packages/storm-forum": 4,
+        "packages/storm-livemap": 3,
+        "packages/storm-stats": 5,
+        "packages/storm-theme": 5,
+        "packages/streambot": 13,
+        "packages/tasknotes-web": 4,
+        "packages/test-engine": 1,
+        "packages/tracker": 15,
+        "packages/ts-mc-docs": 2,
+        "packages/webring": 1
+      }
+    },
+    "fish|format": {
+      "closes": "B5: fish_indent --check",
+      "files": {
+        "packages/dotfiles": 3,
+        "packages/dotfiles-windows": 2
+      }
+    },
+    "fish|lint": {
+      "closes": "B5, D-H1: fish --no-execute",
+      "files": {
+        "packages/dotfiles": 3,
+        "packages/dotfiles-windows": 2
+      }
+    },
+    "go|format": {
+      "closes": "A4, D-G1: package and Turbo tasks for every Go module, golangci-lint fmt",
+      "files": {
+        "packages/errors-go": 2,
+        "packages/homelab": 28,
+        "packages/ops-model": 1,
+        "packages/woodpecker-config-extension": 6
+      }
+    },
+    "go|lint": {
+      "closes": "A4, D-G1: package and Turbo tasks for every Go module, golangci-lint",
+      "files": {
+        "packages/errors-go": 2,
+        "packages/homelab": 28,
+        "packages/ops-model": 1,
+        "packages/woodpecker-config-extension": 6
+      }
+    },
+    "html|lint": {
+      "closes": "D-W5: html-validate",
+      "files": {
+        "packages/agents": 1,
+        "packages/alert-dashboard": 1,
+        "packages/analytics": 1,
+        "packages/arcade/packages/frontend": 1,
+        "packages/artifacts": 1,
+        "packages/better-skill-capped": 2,
+        "packages/charts": 1,
+        "packages/ci-cache": 1,
+        "packages/console-ui": 1,
+        "packages/cooklang-rich-preview": 1,
+        "packages/cross-compilers-site": 1,
+        "packages/delivery": 1,
+        "packages/errors": 1,
+        "packages/experiments": 1,
+        "packages/feeds": 1,
+        "packages/flags": 1,
+        "packages/glitter": 1,
+        "packages/golink": 1,
+        "packages/homelab": 5,
+        "packages/mail": 1,
+        "packages/media": 1,
+        "packages/pr-fleet-controller/packages/web": 1,
+        "packages/resume": 2,
+        "packages/scout-for-lol/packages/app": 1,
+        "packages/scout-for-lol/packages/frontend": 1,
+        "packages/statically-typed": 2,
+        "packages/storm-account": 1,
+        "packages/storm-forum": 1,
+        "packages/storm-livemap": 1,
+        "packages/storm-stats": 1,
+        "packages/streambot": 1,
+        "packages/tasknotes-web": 1,
+        "packages/test-engine": 1,
+        "packages/tracker": 1
+      }
+    },
+    "java|format": {
+      "closes": "D-J1: Spotless for every Java source set",
+      "files": {
+        "packages/ts-mc-docs": 2
+      }
+    },
+    "java|lint": {
+      "closes": "D-J1: PMD and Error Prone for every Java source set",
+      "files": {
+        "packages/ts-mc-docs": 2
+      }
+    },
+    "javascript|format": {
+      "closes": "oxfmt ignore pattern **/bin/ also hides hand-written files (finding, no slice yet)",
+      "files": {
+        "packages/oxlint-config": 1
+      }
+    },
+    "javascript|lint": {
+      "closes": "D-W2: lint first-party JavaScript",
+      "files": {
+        "ci": 2,
+        "packages/astro-opengraph-images": 2,
+        "packages/cooklang-for-obsidian": 1,
+        "packages/cross-compilers-site": 1,
+        "packages/dotfiles": 17,
+        "packages/glitter": 1,
+        "packages/home-assistant": 2,
+        "packages/homelab/src/helm-types": 1,
+        "packages/landing-pages": 1,
+        "packages/oxlint-config": 1,
+        "packages/scout-for-lol/packages/docs-site": 2,
+        "packages/scout-for-lol/packages/frontend": 4,
+        "packages/storm-forum": 2,
+        "packages/ts-mc-docs": 1,
+        "packages/webring": 3
+      }
+    },
+    "json|format": {
+      "closes": "oxfmt ignore patterns dist/, windows/ and docker-bake.json also hide hand-written files (finding, no slice yet)",
+      "files": {
+        ".": 1,
+        "packages/native-release": 1,
+        "packages/the-storm": 11
+      }
+    },
+    "kotlin|format": {
+      "closes": "B6, D-K1: Spotless kotlinGradle",
+      "files": {
+        "packages/the-storm": 53
+      }
+    },
+    "lua|format": {
+      "closes": "B6: StyLua",
+      "files": {
+        "packages/dotfiles": 3
+      }
+    },
+    "lua|lint": {
+      "closes": "B6: StyLua and a Lua lint",
+      "files": {
+        "packages/dotfiles": 3
+      }
+    },
+    "markdown|format": {
+      "closes": "oxfmt ignore entries for hand-written Markdown, **/bin/ among them (finding, no slice yet)",
+      "files": {
+        "packages/dotfiles": 1,
+        "packages/scout-for-lol/packages/backend": 22,
+        "packages/webring": 1
+      }
+    },
+    "markdown|lint": {
+      "closes": "D-H4: markdownlint ignore list review (**/wasm-src/**)",
+      "files": {
+        "packages/discord-plays-pokemon": 1
+      }
+    },
+    "mdx|format": {
+      "closes": "oxfmt ignore entries for five sjer.red posts (finding, no slice yet)",
+      "files": {
+        "packages/glitter-boys": 1,
+        "packages/sjer.red": 5
+      }
+    },
+    "mdx|lint": {
+      "closes": "D-H4: markdownlint for .mdx",
+      "files": {
+        "packages/glitter-boys": 8,
+        "packages/scout-for-lol/packages/docs-site": 10,
+        "packages/scout-for-lol/packages/frontend": 2,
+        "packages/sjer.red": 38,
+        "packages/ts-mc-docs": 17,
+        "packages/webring": 1
+      }
+    },
+    "msbuild|format": {
+      "closes": "D-N, D-W4: XML formatting for MSBuild files",
+      "files": {
+        "packages/media": 1,
+        "packages/tasknotes-windows": 13,
+        "packages/windows-cross-compiler": 4
+      }
+    },
+    "msbuild|lint": {
+      "closes": "D-N: build every .NET project in CI",
+      "files": {
+        "packages/media": 1,
+        "packages/windows-cross-compiler": 4
+      }
+    },
+    "php|format": {
+      "closes": "D-X: PHP formatter",
+      "files": {
+        "packages/storm-forum": 71
+      }
+    },
+    "php|lint": {
+      "closes": "D-X: PHPStan",
+      "files": {
+        "packages/storm-forum": 71
+      }
+    },
+    "powershell|format": {
+      "closes": "D-N7: PSScriptAnalyzer formatting rules",
+      "files": {
+        "packages/dotfiles-windows": 8,
+        "packages/macos-machine-vitals": 1,
+        "packages/native-release": 3,
+        "packages/tasknotes-windows": 1,
+        "scripts": 2
+      }
+    },
+    "powershell|lint": {
+      "closes": "D-N7: PSScriptAnalyzer",
+      "files": {
+        "packages/dotfiles-windows": 8,
+        "packages/macos-machine-vitals": 1,
+        "packages/native-release": 3,
+        "packages/tasknotes-windows": 1,
+        "scripts": 2
+      }
+    },
+    "prisma|format": {
+      "closes": "B2: prisma format --check",
+      "files": {
+        "packages/agents": 1,
+        "packages/alert-dashboard": 1,
+        "packages/analytics": 1,
+        "packages/artifacts": 1,
+        "packages/delivery": 1,
+        "packages/discord-plays-mario-kart/packages/backend": 1,
+        "packages/errors": 1,
+        "packages/experiments": 1,
+        "packages/feeds": 1,
+        "packages/golink": 1,
+        "packages/incidents": 1,
+        "packages/media": 1,
+        "packages/scout-for-lol/packages/backend": 1,
+        "packages/security": 1,
+        "packages/starlight-karma-bot": 1,
+        "packages/tasknotes-server": 1,
+        "packages/test-engine": 1,
+        "packages/tracker": 1
+      }
+    },
+    "prisma|lint": {
+      "closes": "B2: prisma validate for every schema",
+      "files": {
+        "packages/agents": 1,
+        "packages/alert-dashboard": 1,
+        "packages/analytics": 1,
+        "packages/artifacts": 1,
+        "packages/delivery": 1,
+        "packages/discord-plays-mario-kart/packages/backend": 1,
+        "packages/errors": 1,
+        "packages/experiments": 1,
+        "packages/feeds": 1,
+        "packages/golink": 1,
+        "packages/incidents": 1,
+        "packages/media": 1,
+        "packages/scout-for-lol/packages/backend": 1,
+        "packages/security": 1,
+        "packages/starlight-karma-bot": 1,
+        "packages/tasknotes-server": 1,
+        "packages/test-engine": 1,
+        "packages/tracker": 1
+      }
+    },
+    "python|format": {
+      "closes": "B1: ruff format --check",
+      "files": {
+        "ci": 6,
+        "packages/arcade": 1,
+        "packages/dotfiles": 9,
+        "packages/dotfiles-windows": 1,
+        "packages/fonts": 1,
+        "packages/glitter-context": 1,
+        "packages/homelab": 1,
+        "packages/homelab/src/cdk8s": 12,
+        "packages/llm-models": 1,
+        "packages/media": 2,
+        "packages/temporal": 4,
+        "packages/the-storm": 40,
+        "packages/ts-mc-docs": 8,
+        "scripts": 2,
+        "typings": 10
+      }
+    },
+    "python|lint": {
+      "closes": "A5: select Python by shebang; ruff and pyright for .pyw",
+      "files": {
+        "packages/dotfiles": 5,
+        "packages/dotfiles-windows": 1
+      }
+    },
+    "rust|format": {
+      "closes": "A4, B4: cargo fmt for every crate",
+      "files": {
+        "packages/errors-rust": 1,
+        "packages/facet-protocol": 1,
+        "packages/macos-cross-compiler": 1,
+        "packages/windows-cross-compiler": 2
+      }
+    },
+    "rust|lint": {
+      "closes": "A4, D-R: clippy for every crate",
+      "files": {
+        "packages/errors-rust": 1,
+        "packages/facet-protocol": 1,
+        "packages/macos-cross-compiler": 1,
+        "packages/windows-cross-compiler": 2
+      }
+    },
+    "shell|format": {
+      "closes": "B5: shfmt",
+      "files": {
+        "ci": 17,
+        "packages/discord-plays-pokemon/packages/backend": 1,
+        "packages/dotfiles": 26,
+        "packages/hkctl": 1,
+        "packages/home-assistant": 1,
+        "packages/homelab": 4,
+        "packages/homelab/src/cdk8s": 5,
+        "packages/homelab/src/helm-types": 1,
+        "packages/macos-cross-compiler": 8,
+        "packages/macos-machine-vitals": 1,
+        "packages/tasknotes-macos": 1,
+        "packages/tasknotes-windows": 1,
+        "packages/tasks-for-obsidian": 3,
+        "packages/the-storm": 4,
+        "packages/windows-cross-compiler": 4,
+        "packages/woodpecker-config-extension": 1,
+        "scripts": 1
+      }
+    },
+    "shell|lint": {
+      "closes": "A5: select shell by shebang and name",
+      "files": {
+        "packages/dotfiles": 9,
+        "packages/macos-cross-compiler": 3,
+        "packages/windows-cross-compiler": 2
+      }
+    },
+    "sql|lint": {
+      "closes": "D-H5: squawk on PostgreSQL migrations; SQLite and Flyway get a recorded exemption",
+      "files": {
+        "packages/agents": 2,
+        "packages/alert-dashboard": 10,
+        "packages/analytics": 2,
+        "packages/artifacts": 1,
+        "packages/delivery": 20,
+        "packages/errors": 1,
+        "packages/experiments": 1,
+        "packages/feeds": 1,
+        "packages/golink": 1,
+        "packages/incidents": 2,
+        "packages/llm-gateway": 1,
+        "packages/media": 76,
+        "packages/scout-for-lol/packages/backend": 133,
+        "packages/security": 1,
+        "packages/starlight-karma-bot": 4,
+        "packages/tasknotes-server": 6,
+        "packages/test-engine": 2,
+        "packages/the-storm": 148,
+        "packages/tracker": 9
+      }
+    },
+    "swift|format": {
+      "closes": "B3, D-S: one root swift-format config, run in CI for every tree",
+      "files": {
+        "packages/errors-swift": 3,
+        "packages/hkctl": 16,
+        "packages/macos-cross-compiler": 24,
+        "scripts": 2
+      }
+    },
+    "swift|lint": {
+      "closes": "D-S: SwiftLint for every Swift tree",
+      "files": {
+        "packages/errors-swift": 3,
+        "packages/macos-cross-compiler": 24,
+        "packages/macos-machine-vitals": 24,
+        "scripts": 2
+      }
+    },
+    "terraform|format": {
+      "closes": "B6: tofu fmt -check",
+      "files": {
+        "packages/terraform-provider-asuswrt": 1
+      }
+    },
+    "terraform|lint": {
+      "closes": "B6: tofu validate",
+      "files": {
+        "packages/terraform-provider-asuswrt": 1
+      }
+    },
+    "toml|format": {
+      "closes": "B2: drop **/*.toml from the oxfmt ignore list",
+      "files": {
+        ".": 6,
+        "packages/agents": 1,
+        "packages/alert-dashboard": 1,
+        "packages/analytics": 1,
+        "packages/anki": 1,
+        "packages/arcade": 1,
+        "packages/artifacts": 1,
+        "packages/astro-opengraph-images": 3,
+        "packages/better-skill-capped": 1,
+        "packages/charts": 1,
+        "packages/ci-cache": 1,
+        "packages/delivery": 1,
+        "packages/discord-plays-mario-kart": 1,
+        "packages/discord-plays-pokemon": 2,
+        "packages/dotfiles": 8,
+        "packages/dotfiles-windows": 2,
+        "packages/errors": 1,
+        "packages/errors-rust": 1,
+        "packages/experiments": 1,
+        "packages/facet-protocol": 1,
+        "packages/feeds": 1,
+        "packages/glitter-boys-launcher": 4,
+        "packages/golink": 1,
+        "packages/homelab": 1,
+        "packages/incidents": 1,
+        "packages/llm-gateway": 1,
+        "packages/macos-cross-compiler": 1,
+        "packages/media": 1,
+        "packages/scout-for-lol": 1,
+        "packages/scout-for-lol/packages/backend": 1,
+        "packages/scout-for-lol/packages/desktop": 10,
+        "packages/security": 1,
+        "packages/sjer.red": 1,
+        "packages/starlight-karma-bot": 1,
+        "packages/tasknotes-server": 1,
+        "packages/test-engine": 1,
+        "packages/the-storm": 2,
+        "packages/tracker": 1,
+        "packages/webring": 1,
+        "packages/windows-cross-compiler": 1
+      }
+    },
+    "toml|lint": {
+      "closes": "B2: TOML validation (taplo or oxfmt parse)",
+      "files": {
+        ".": 6,
+        "packages/agents": 1,
+        "packages/alert-dashboard": 1,
+        "packages/analytics": 1,
+        "packages/anki": 1,
+        "packages/arcade": 1,
+        "packages/artifacts": 1,
+        "packages/astro-opengraph-images": 3,
+        "packages/better-skill-capped": 1,
+        "packages/charts": 1,
+        "packages/ci-cache": 1,
+        "packages/delivery": 1,
+        "packages/discord-plays-mario-kart": 1,
+        "packages/discord-plays-pokemon": 2,
+        "packages/dotfiles": 8,
+        "packages/dotfiles-windows": 2,
+        "packages/errors": 1,
+        "packages/errors-rust": 1,
+        "packages/experiments": 1,
+        "packages/facet-protocol": 1,
+        "packages/feeds": 1,
+        "packages/glitter-boys-launcher": 4,
+        "packages/golink": 1,
+        "packages/homelab": 1,
+        "packages/incidents": 1,
+        "packages/llm-gateway": 1,
+        "packages/macos-cross-compiler": 1,
+        "packages/media": 1,
+        "packages/scout-for-lol": 1,
+        "packages/scout-for-lol/packages/backend": 1,
+        "packages/scout-for-lol/packages/desktop": 10,
+        "packages/security": 1,
+        "packages/sjer.red": 1,
+        "packages/starlight-karma-bot": 1,
+        "packages/tasknotes-server": 1,
+        "packages/test-engine": 1,
+        "packages/the-storm": 2,
+        "packages/tracker": 1,
+        "packages/webring": 1,
+        "packages/windows-cross-compiler": 1
+      }
+    },
+    "typescript|format": {
+      "closes": "oxfmt ignore patterns **/bin/, build/, windows/ and macos/ also hide hand-written TypeScript (finding, no slice yet)",
+      "files": {
+        "ci": 5,
+        "packages/architecture": 1,
+        "packages/discord-plays-pokemon/packages/backend": 1,
+        "packages/dotfiles": 27,
+        "packages/scout-for-lol/packages/design-system": 2
+      }
+    },
+    "typescript|lint": {
+      "closes": "A2: workspaces lint . instead of a path list; A3: TypeScript no lint reaches",
+      "files": {
+        ".": 1,
+        "ci": 1,
+        "packages/agents": 1,
+        "packages/alert-dashboard": 13,
+        "packages/analytics": 5,
+        "packages/astro-opengraph-images": 4,
+        "packages/better-skill-capped": 1,
+        "packages/charts": 1,
+        "packages/ci-cache": 1,
+        "packages/code-review": 1,
+        "packages/cooklang-for-obsidian": 4,
+        "packages/cooklang-rich-preview": 3,
+        "packages/cross-compilers-site": 2,
+        "packages/delivery": 1,
+        "packages/discord-plays-mario-kart": 1,
+        "packages/discord-plays-pokemon": 4,
+        "packages/discord-plays-pokemon/packages/backend": 3,
+        "packages/docs/wiki": 2,
+        "packages/dotfiles": 4,
+        "packages/errors": 5,
+        "packages/facet-protocol": 8,
+        "packages/glitter": 3,
+        "packages/glitter-boys": 2,
+        "packages/glitter-boys-launcher": 18,
+        "packages/golink": 6,
+        "packages/home-assistant": 1,
+        "packages/homelab": 19,
+        "packages/homelab-cdktn": 1,
+        "packages/homelab/src/cdk8s": 1,
+        "packages/homelab/src/helm-types": 1,
+        "packages/incidents": 7,
+        "packages/landing-pages": 3,
+        "packages/macos-machine-vitals": 2,
+        "packages/mc-harness": 3,
+        "packages/media": 1,
+        "packages/monarch": 18,
+        "packages/pr-fleet-controller": 9,
+        "packages/pr-fleet-controller/packages/web": 2,
+        "packages/release-tools": 3,
+        "packages/scout-for-lol": 2,
+        "packages/scout-for-lol/packages/app": 6,
+        "packages/scout-for-lol/packages/backend": 73,
+        "packages/scout-for-lol/packages/data": 74,
+        "packages/scout-for-lol/packages/design-audit": 1,
+        "packages/scout-for-lol/packages/design-system": 3,
+        "packages/scout-for-lol/packages/desktop": 16,
+        "packages/scout-for-lol/packages/domain": 6,
+        "packages/scout-for-lol/packages/frontend": 11,
+        "packages/scout-for-lol/packages/report": 5,
+        "packages/scout-for-lol/packages/temporal": 13,
+        "packages/security": 6,
+        "packages/sjer.red": 3,
+        "packages/stocks-sjer-red": 3,
+        "packages/streambot": 5,
+        "packages/tasknotes-macos": 16,
+        "packages/tasknotes-server": 5,
+        "packages/tasks-for-obsidian": 1,
+        "packages/temporal": 3,
+        "packages/test-engine": 1,
+        "packages/toolkit": 2,
+        "packages/tracker": 1,
+        "packages/ts-mc-docs": 3,
+        "packages/webring": 6,
+        "scripts": 1
+      }
+    },
+    "xaml|format": {
+      "closes": "D-N: xaml-format for every XAML project",
+      "files": {
+        "packages/windows-cross-compiler": 3
+      }
+    },
+    "xaml|lint": {
+      "closes": "D-N: build every XAML project in CI",
+      "files": {
+        "packages/windows-cross-compiler": 3
+      }
+    },
+    "xml|format": {
+      "closes": "D-W4: XML formatting",
+      "files": {
+        "packages/dotfiles": 6,
+        "packages/macos-machine-vitals": 1,
+        "packages/scout-for-lol/packages/desktop": 1,
+        "packages/sjer.red": 1,
+        "packages/storm-forum": 7,
+        "packages/tasknotes-macos": 3,
+        "packages/tasknotes-windows": 1,
+        "packages/tasks-for-obsidian": 14,
+        "packages/the-storm": 3,
+        "packages/webring": 19
+      }
+    },
+    "xml|lint": {
+      "closes": "D-W4: XML and property-list well-formedness check",
+      "files": {
+        "packages/dotfiles": 6,
+        "packages/macos-machine-vitals": 1,
+        "packages/scout-for-lol/packages/desktop": 1,
+        "packages/sjer.red": 1,
+        "packages/storm-forum": 7,
+        "packages/tasknotes-macos": 3,
+        "packages/tasknotes-windows": 1,
+        "packages/tasks-for-obsidian": 14,
+        "packages/the-storm": 3,
+        "packages/webring": 19
+      }
+    },
+    "yaml|format": {
+      "closes": "oxfmt ignore patterns dist/ and ios/ also hide hand-written YAML (finding, no slice yet)",
+      "files": {
+        "packages/tasks-for-obsidian": 1,
+        "packages/the-storm": 2
+      }
+    },
+    "yaml|lint": {
+      "closes": "D-H5: yamllint",
+      "files": {
+        ".": 4,
+        ".agents": 2,
+        ".github": 1,
+        ".semgrep": 1,
+        "packages/discord-plays-pokemon": 6,
+        "packages/dotfiles": 21,
+        "packages/dotfiles-windows": 2,
+        "packages/hkctl": 2,
+        "packages/homelab": 27,
+        "packages/homelab/src/cdk8s": 105,
+        "packages/homelab/src/helm-types": 2,
+        "packages/llm-observability": 3,
+        "packages/macos-cross-compiler": 3,
+        "packages/scout-for-lol/packages/backend": 1,
+        "packages/streambot": 1,
+        "packages/tasknotes-macos": 4,
+        "packages/tasknotes-windows": 2,
+        "packages/tasks-for-obsidian": 1,
+        "packages/terraform-provider-apple": 1,
+        "packages/terraform-provider-asuswrt": 1,
+        "packages/the-storm": 775,
+        "packages/toolkit": 1,
+        "scripts": 4
+      }
+    }
+  }
+}

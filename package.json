@@ -82,6 +82,7 @@
     "check-ci-env": "bun scripts/checks/ci/check-ci-env.ts",
     "check-ci-admission-budget": "bun scripts/checks/ci/check-ci-admission-budget.ts",
     "check-script-migrations": "bun scripts/checks/check-script-migrations.ts",
+    "check-language-coverage": "bun scripts/checks/language-coverage/index.ts",
     "check-service-registration": "bun scripts/checks/service-registration.ts",
     "check-error-reporting": "bun scripts/checks/error-reporting.ts",
     "check:site-health": "bun --no-install scripts/checks/site-health/check-site-health.ts",

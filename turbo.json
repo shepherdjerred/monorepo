@@ -419,6 +419,20 @@
         "packages/woodpecker-config-extension/src/**"
       ]
     },
+    // Reads every tracked path (git ls-files outside sandbox/), the first line
+    // of extensionless files, each workspace's package.json and turbo.json,
+    // the Woodpecker lane sources, every oxlint config and the formatter and
+    // linter ignore lists, so any tracked file can change its verdict.
+    "//#check-language-coverage": {
+      "inputs": [
+        "**/*",
+        "!.git",
+        "!.git/**",
+        "!**/node_modules/**",
+        "!**/.turbo/**",
+        "!sandbox/**"
+      ]
+    },
     "//#check-script-migrations": {
       "inputs": [
         "scripts/script-migrations.json",
