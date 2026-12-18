@@ -83,6 +83,12 @@ final class ServerEventsListenerTest {
               public void dm(long discordUser, String text) {
                 posts.add(text);
               }
+
+              @Override
+              public java.util.concurrent.CompletableFuture<Void> dmNotifyConfirmed(
+                  long discordUser, String text) {
+                throw new AssertionError("server events never send a confirmed DM");
+              }
             },
             new DiscordRelay.Game(new SilentChat(), new Inline(), List::of, () -> Instant.EPOCH),
             new com.shepherdjerred.thestorm.discord.app.LinkedAccounts() {

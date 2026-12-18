@@ -397,7 +397,13 @@ warning is shown once, and `/history <player>` lists it with its issuer,
 reason, time and whether the player has seen it. Warnings change no ban
 standing, stay out of the moderation history the agent module reads for
 triage, and never feed the agent's chat ladders, so nothing escalates from them
-automatically.
+automatically. Each warning also DMs the owner (`discord.yml`
+`owner.discordUserId`, template `messages.staffWarning`) with the target, the
+issuer, the reason and whether it was shown now or waits for the next join.
+That DM is a notification only. When Discord is off or the DM fails, the
+warning still stands, the failure is logged, and
+`thestorm_warning_owner_alerts_total{outcome}` counts `sent`, `failed` and
+`unavailable`.
 
 Chat channels are Global (`/g`), War (`/war`, `/wc`), Staff (`/sc`) and Town
 (`/tc`), which a player can focus with the bare command, plus two that belong
@@ -2037,7 +2043,9 @@ or `other`. A leading category word on `/ticket` sets it, the Discord `/ticket`
 command takes it as an option, and `/feedback <text>` files a `feedback` ticket
 (ideas and opinions rather than problems). Its confirmation points players at
 the Discord `#feedback` channel for public discussion. The category is stored
-as its lowercase id, so adding one needs no migration.
+as its lowercase id, so adding one needs no migration. Feedback tickets never
+breach the agent sweep's `slaAfterMinutes`, so they are not escalated and do
+not DM the owner a second time; the sweep still re-drives an untriaged one.
 
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,

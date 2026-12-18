@@ -42,6 +42,7 @@ final class DiscordModuleTest {
               "Reopened #{id} {server} {category} {priority} {reporter} at {location}: {text}",
               "Triaged #{id} {server} {category} {priority} {reporter} at {location}: {text}"
                   + " | {evidence}",
+              "Warned {target} by {issuer} ({delivery}): {reason}",
               "**{player}** opened a Search and Destroy lobby",
               "Search and Destroy began on **{map}**: {players}",
               "S&D: {message}",

@@ -51,7 +51,7 @@ Every key is required; unknown keys stop the module.
 | `prefilters` | Burst, caps, arc, and rate-trip limits plus `shadowLog`                                                                      |
 | `ladders`    | Per-offense rungs (`offenseId`, `windowMinutes`, `steps`, `topAction`)                                                       |
 | `brain`      | `baseUrl`, `bearerTokenEnv`, `timeoutMs` (1000–300000)                                                                       |
-| `sweep`      | `intervalMinutes` (1–1440), `redriveAfterMinutes`, `redriveBackoffMinutes`, `slaAfterMinutes` (0–10080)                      |
+| `sweep`      | `intervalMinutes` (1–1440), `redriveAfterMinutes`, `redriveBackoffMinutes`, `slaAfterMinutes` (0–10080, not `feedback`)      |
 | `faq`        | `enabled`, `halfLifeHours` (1–720), `entries` with `id`, `keywords`, `reply`, `link` (blank when none)                       |
 | `onboarding` | `enabled`, `lines` (1–8 when enabled, one chat line each)                                                                    |
 

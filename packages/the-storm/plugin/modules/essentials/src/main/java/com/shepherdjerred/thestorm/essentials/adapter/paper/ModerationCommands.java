@@ -10,6 +10,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
@@ -61,6 +62,7 @@ final class ModerationCommands {
   private final PlayerNames names;
   private final Services services;
   private final WarningDelivery warnings;
+  private final WarningAlerts alerts;
 
   ModerationCommands(
       PaperRuntime runtime,
@@ -73,6 +75,7 @@ final class ModerationCommands {
     this.names = PlayerNames.from(context);
     this.services = context.services();
     this.warnings = new WarningDelivery(runtime, moderation);
+    this.alerts = new WarningAlerts(runtime, services);
   }
 
   /** Shows waiting warnings after a join; register it with the other listeners. */
@@ -300,7 +303,8 @@ final class ModerationCommands {
 
   /**
    * Warns a player, online or not. The warning is logged first; an online player sees it at once,
-   * an offline one on their next join. It changes no standing and triggers nothing else.
+   * an offline one on their next join. Staff and the owner (by Discord DM) are told. It changes no
+   * standing and triggers nothing automatic.
    */
   private int warn(CommandContext<CommandSourceStack> context, String reason) {
     var sender = context.getSource().getSender();
@@ -340,6 +344,9 @@ final class ModerationCommands {
                     && !issuer.hasPermission(EssentialsPermissions.KICK)) {
                   Say.info(issuer, Say.MODERATION, message);
                 }
+                alerts.send(
+                    new StaffWarningAlerts.Alert(
+                        found.name(), entry.actor().name(), reason, player.isPresent()));
               },
               failure -> writeFailed(sender, EssentialsCopy.adminModerationWarnNotRecorded()));
         });

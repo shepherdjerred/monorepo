@@ -83,10 +83,11 @@ final class SweepFlowTest {
   }
 
   private TicketSnapshot filed() {
-    var ticket =
-        tickets
-            .open(new TicketDraft(ALICE, TicketCategory.GRIEF, "my wall is gone", Optional.empty()))
-            .join();
+    return filed(TicketCategory.GRIEF, "my wall is gone");
+  }
+
+  private TicketSnapshot filed(TicketCategory category, String text) {
+    var ticket = tickets.open(new TicketDraft(ALICE, category, text, Optional.empty())).join();
     return TicketSnapshots.from(ticket);
   }
 
@@ -142,6 +143,30 @@ final class SweepFlowTest {
     // Escalated tickets leave the sweep alone.
     var again = flow.sweep().join();
     assertThat(again.slaBreached()).isEqualTo(0);
+  }
+
+  @Test
+  void feedbackStaysOpenPastTheSlaWhileOtherTicketsEscalate() {
+    var flow = sweep(workingBrain(), AgentFixtures.config("active", List.of()));
+    var feedback = filed(TicketCategory.FEEDBACK, "add more fish to the river");
+    var grief = filed();
+    flow.sweep().join();
+    clock.advance(Duration.ofMinutes(241));
+
+    var report = flow.sweep().join();
+
+    assertThat(report.slaBreached()).isEqualTo(1);
+    assertThat(report.redriven()).as("the untriaged feedback is worked again").isEqualTo(1);
+    assertThat(tickets.snapshot(feedback.id()).join().orElseThrow().statusId()).isEqualTo("open");
+    assertThat(tickets.commentSnapshots(feedback.id()).join())
+        .extracting(comment -> comment.body())
+        .noneMatch(body -> body.contains("sla-breach"));
+    assertThat(tickets.snapshot(grief.id()).join().orElseThrow().statusId()).isEqualTo("escalated");
+    assertThat(log.recent(10).join())
+        .as("only the grief ticket gets a sweep escalation")
+        .filteredOn(decision -> "sweep".equals(decision.model()))
+        .extracting(decision -> decision.ticketId().orElseThrow())
+        .containsExactly(grief.id());
   }
 
   @Test

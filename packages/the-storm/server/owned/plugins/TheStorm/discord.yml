@@ -90,6 +90,12 @@ messages:
     > {text}
     Evidence: {evidence}
     Review it in game: `/ticket view {id}`
+  # A staff /warn, online or offline, also goes to the owner as a notifying
+  # direct message. It is a notification only; nothing acts on it.
+  staffWarning: |-
+    **{issuer} warned {target}** ({delivery})
+    > {reason}
+    Check it in game with `/history`
   rwfLobbyOpened: "**{player}** opened a Search and Destroy lobby. Join with `/snd join` on ts-mc.net"
   rwfStarted: "Search and Destroy began on **{map}**: {players}"
   rwfDeath: "S&D: {message}"

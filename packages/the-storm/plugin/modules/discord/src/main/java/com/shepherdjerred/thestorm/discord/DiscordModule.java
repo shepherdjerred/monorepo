@@ -130,6 +130,11 @@ public final class DiscordModule implements StormModule {
             new DiscordRelay.Game(chat, context.scheduler(), onlinePlayers, context.time()),
             links);
     context.services().provide(DiscordRelay.class, relay);
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts.class,
+            relay::onStaffWarning);
     context.services().provide(DiscordLinkRead.class, new JooqDiscordLinkRead(context.database()));
     context
         .services()

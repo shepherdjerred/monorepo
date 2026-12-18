@@ -25,6 +25,8 @@ import java.util.List;
  * @param ticketReopened the owner DM for a reopened ticket: the same placeholders
  * @param ticketTriaged the owner DM for a ticket triage result: the same placeholders and {@code
  *     {evidence}}
+ * @param staffWarning the owner DM for a staff {@code /warn}: {@code {target}}, {@code {issuer}},
+ *     {@code {reason}}, {@code {delivery}} (whether the player saw it at once or on next join)
  * @param rwfLobbyOpened a Search and Destroy lobby opened: {@code {player}}
  * @param rwfStarted a Search and Destroy match began with humans: {@code {map}}, {@code {players}}
  * @param rwfDeath a human-involved Search and Destroy kill or death: {@code {message}}
@@ -69,6 +71,7 @@ public record DiscordMessages(
     String ticketEscalated,
     String ticketReopened,
     String ticketTriaged,
+    String staffWarning,
     String rwfLobbyOpened,
     String rwfStarted,
     String rwfDeath,
@@ -109,6 +112,7 @@ public record DiscordMessages(
     ticketTemplate(ticketEscalated);
     ticketTemplate(ticketReopened);
     ticketTriagedTemplate(ticketTriaged);
+    staffWarningTemplate(staffWarning);
     playerTemplate(rwfLobbyOpened);
     rwfStartedTemplate(rwfStarted);
     deathTemplate(rwfDeath);
@@ -181,6 +185,10 @@ public record DiscordMessages(
 
   MessageTemplate ticketTriagedTemplate() {
     return ticketTriagedTemplate(ticketTriaged);
+  }
+
+  MessageTemplate staffWarningTemplate() {
+    return staffWarningTemplate(staffWarning);
   }
 
   MessageTemplate rwfLobbyOpenedTemplate() {
@@ -295,6 +303,10 @@ public record DiscordMessages(
     var placeholders = new java.util.ArrayList<>(TICKET_PLACEHOLDERS);
     placeholders.add("evidence");
     return new MessageTemplate(source, placeholders);
+  }
+
+  private static MessageTemplate staffWarningTemplate(String source) {
+    return new MessageTemplate(source, List.of("target", "issuer", "reason", "delivery"));
   }
 
   private static MessageTemplate rwfStartedTemplate(String source) {
