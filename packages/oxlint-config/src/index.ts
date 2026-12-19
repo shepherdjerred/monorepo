@@ -56,8 +56,6 @@ export const defaultIgnorePatterns: readonly string[] = [
 ];
 
 export type CustomRulesOptions = {
-  /** Enable React-specific rules (`no-use-effect`) when `react: true` (default: true) */
-  reactRules?: boolean;
   /** Enable Raw* naming rule (no `*Dto` suffix) */
   noDtoNaming?: boolean;
   /** Enable structured logging rule */
@@ -119,8 +117,12 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
   ];
 }
 
+/**
+ * `custom-rules/no-use-effect` is deliberately absent: effects are counted per
+ * file by the root lint ratchet (`bun run lint-ratchet`), not banned or warned
+ * about here.
+ */
 function buildCustomRuleSettings(
-  react: boolean,
   customRules: CustomRulesOptions,
 ): DummyRuleMap {
   const settings: DummyRuleMap = {
@@ -143,9 +145,6 @@ function buildCustomRuleSettings(
     "custom-rules/prefer-zod-validation": "error",
   };
 
-  if (react && (customRules.reactRules ?? true)) {
-    settings["custom-rules/no-use-effect"] = "warn";
-  }
   if (customRules.noDtoNaming === true) {
     settings["custom-rules/no-dto-naming"] = "error";
   }
@@ -169,7 +168,6 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
     ignores,
     extraIgnores = [],
     customRules = {
-      reactRules: true,
       noDtoNaming: false,
       structuredLogging: false,
       noShadcnThemeTokens: false,
@@ -187,7 +185,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
       ? [...defaultIgnorePatterns, ...extraIgnores]
       : [...ignores, ...extraIgnores];
 
-  const customRuleSettings = buildCustomRuleSettings(react, customRules);
+  const customRuleSettings = buildCustomRuleSettings(customRules);
 
   const overrides: OxlintOverride[] = [
     {

@@ -212,6 +212,37 @@ The comparison and update logic lives in `scripts/tools/value-ratchet.ts`, with
 its driver in `ratchet-run.ts` and the change detection in `change-scope.ts`, so
 that later ratchets with the same `rule -> key -> value` shape share it.
 
+## Rules with many findings are counted, not warned about
+
+A new lint rule usually arrives with more existing findings than one change can
+fix. Making it a warning does not work in this repository: about half the
+workspaces lint with `--max-warnings=0`, where a warning is a ban, and the rest
+ignore warnings, where it gates nothing. `custom-rules/no-use-effect` showed both
+failures at once. As a warning it was silent at almost every one of its 235 call
+sites, because the packages that held them had switched it off, and it was a ban
+in the four React packages that fail on warnings. Those four had no effects, and
+instead wrote state and refs during render, which is worse than the effects it
+replaced.
+
+Such a rule goes on probation instead. A probation rule is never in the shared
+preset. The lint ratchet, `bun run lint-ratchet`
+(`scripts/tools/lint-ratchet.ts`), runs a second oxlint pass from the repository
+root with a config of its own that enables only the probation rules, over the
+same files and ignore list as the cap ratchet, and records each rule's count per
+file in `.lint-ratchet-baseline.json` (`rule -> file -> count`). It shares the
+cap ratchet's comparison and update rules: a new file or a higher count fails, a
+lower count fails until `bun run lint-ratchet --update` records it, and an
+increase is written only with `--allow-increase=<rule>`, so it is one reviewed
+line in the baseline diff. The finding is allowed, but never silent, and its
+count can only fall. A change to the rules' source is judged against the whole
+tree, since it can move counts in files it does not touch.
+
+The pass asserts that oxlint loaded as many rules as it configured. A rule whose
+plugin is not enabled loads as nothing and reports no findings, which would
+otherwise read as success. When a rule's count reaches zero, one change moves it
+into the preset as an error and off the probation list. Effects are the first
+rule on probation.
+
 ## Suppressions may not grow, in any language
 
 A gate is only as strong as its off switch. Every linter, formatter and test

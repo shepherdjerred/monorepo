@@ -619,7 +619,6 @@
     "packages/oxlint-config/src/oxlint-run.ts#parseArgs": 27,
     "packages/oxlint-config/src/rules/naming-convention.ts#collectBindingIdentifiers": 16,
     "packages/oxlint-config/src/rules/no-re-exports.ts#ExportNamedDeclaration": 16,
-    "packages/oxlint-config/src/rules/no-use-effect.ts#CallExpression": 22,
     "packages/oxlint-config/src/rules/require-windows-hide.ts#CallExpression": 33,
     "packages/oxlint-config/src/rules/satori-best-practices.ts#<anonymous>": 18,
     "packages/oxlint-config/src/zod-types.ts#<anonymous>": 27,
