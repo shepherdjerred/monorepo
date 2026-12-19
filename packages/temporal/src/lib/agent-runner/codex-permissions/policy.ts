@@ -18,7 +18,7 @@ export function codexScopedPermissions(
 ) {
   if (input.scopedPermissions === undefined) return;
   if (
-    input.auth.kind !== "openai-api-key" ||
+    input.auth.kind === "chatgpt-subscription" ||
     input.sandboxPolicy.sandboxMode !== "workspace-write"
   )
     throw new Error(

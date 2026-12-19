@@ -220,6 +220,53 @@ describe("runCodexAgentTurn failure classification", () => {
 });
 
 describe("runCodexAgentTurn preparation", () => {
+  test("sends API-billed runs through the LLM gateway as the agent runner", async () => {
+    let configInput: unknown;
+    mocks.createCodexConfig.mockImplementation((input: unknown) => {
+      configInput = input;
+      throw new Error("stop after configuration");
+    });
+
+    await expect(
+      runCodexAgentTurn({
+        service: "temporal",
+        callSite: "renovate-bundle",
+        prompt: "bundle",
+        model: "gpt-6-luna",
+        maxTurns: 4,
+        turnBudgetKind: "tool-steps",
+        cwd: "/work/session",
+        auth: {
+          kind: "llm-gateway",
+          url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+          apiKey: "gw_fixture_virtualkey",
+          workload: "renovate-proposal",
+        },
+        // The worker's own gateway key must not ride along in the child env.
+        env: { PATH: "/usr/bin", LLM_GATEWAY_API_KEY: "worker-gateway-key" },
+        signal: new AbortController().signal,
+        sandboxPolicy: {
+          sandboxMode: "workspace-write",
+          networkAccessEnabled: true,
+          webSearchMode: "live",
+        },
+        beforeEvent: () => Promise.resolve(true),
+        onEvent: vi.fn(),
+      }),
+    ).rejects.toThrow("stop after configuration");
+
+    expect(configInput).toEqual({
+      gateway: {
+        url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+        apiKey: "gw_fixture_virtualkey",
+        caller: "temporal-agent-runner",
+      },
+      attribution: { host: os.hostname(), workload: "renovate-proposal" },
+      modelId: "gpt-6-luna",
+      env: { PATH: "/usr/bin" },
+    });
+  });
+
   test("keeps the native scoped permission profile from being overridden by legacy thread flags", async () => {
     mocks.createCodexConfig.mockReturnValue({
       codexOptions: { configOverrides: ['model_provider="fixture"'] },

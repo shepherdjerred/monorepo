@@ -214,7 +214,13 @@ export function createLlmGatewayDeployment(
               ports: [LLM_GATEWAY_ENDPOINT.tcp()],
             },
             {
-              from: [nsPeer("tailscale")],
+              from: [
+                nsPeer("tailscale"),
+                {
+                  ...nsPeer("temporal"),
+                  podSelector: { matchLabels: { component: "agent-worker" } },
+                },
+              ],
               ports: [tcp(LLM_PROXY_PORT)],
             },
           ],

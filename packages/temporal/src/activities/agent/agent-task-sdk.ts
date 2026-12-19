@@ -1,6 +1,7 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { codexAgentStepViolation as sharedCodexAgentStepViolation } from "#lib/agent-runner/codex.ts";
 import { agentTurnExecutionError } from "#lib/agent-runner/errors.ts";
+import type { CodexApiAuth } from "#lib/agent-runner/contract.ts";
 import { runAgentTurn } from "#lib/agent-runner/run.ts";
 import type { AgentTaskSdkConfig } from "./agent-task-sdk-config.ts";
 
@@ -39,6 +40,8 @@ export type AgentTaskSdkResult = {
 
 export type AgentTaskSdkRunInput = {
   config: AgentTaskSdkConfig;
+  /** The provider's inference credential, kept out of the child environment. */
+  auth: CodexApiAuth;
   env: Record<string, string>;
   signal: AbortSignal;
   redactTokens: readonly (string | undefined)[];
@@ -103,10 +106,7 @@ export async function runAgentTaskSdk(
     maxTurns: input.config.maxTurns,
     turnBudgetKind: "tool-steps",
     cwd: input.config.workdir,
-    auth: {
-      kind: "openai-api-key",
-      apiKey: input.env["OPENAI_API_KEY"] ?? "",
-    },
+    auth: input.auth,
     env: input.env,
     signal: input.signal,
     sandboxPolicy:

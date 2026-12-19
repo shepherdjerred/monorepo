@@ -35,7 +35,8 @@ export function aiQueries(window: string) {
       "max by (provider) (llm_billed_reconciliation_last_success_timestamp_seconds)",
     projectCaps:
       "max by (provider, account_id, account, cap_status) (llm_billed_project_cap_usd)",
-    codexApiKeyMtd: `sum(increase(llm_codex_catalog_cost_usd_total{credential_kind="openai-api-key"}[${window}]))`,
+    /** API-billed Codex, whether keyed to OpenAI directly or via the gateway. */
+    codexApiKeyMtd: `sum(increase(llm_codex_catalog_cost_usd_total{credential_kind=~"openai-api-key|llm-gateway"}[${window}]))`,
     /** Gateway-routed LLM usage priced at catalog rates, by caller. */
     gatewayCostMtd: `sum by (caller) (increase(gateway_llm_cost_usd_total[${window}]))`,
     gatewayTokens24h: "sum(increase(gateway_llm_tokens_total[24h]))",

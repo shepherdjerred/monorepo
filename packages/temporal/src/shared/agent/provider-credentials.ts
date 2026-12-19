@@ -1,7 +1,7 @@
-import type { AgentTaskProvider } from "./agent-task.ts";
 import { OPENAI_WORKLOAD_CREDENTIALS } from "./openai-workload-credentials.ts";
 
-// Direct inference-provider keys. No agent may inherit one from the worker.
+// Direct inference keys, provider or LLM gateway virtual key. No agent may
+// inherit one from the worker; a runner passes its own explicitly.
 export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [
   "ANTHROPIC_API_KEY",
   "CODEX_ACCESS_TOKEN",
@@ -10,15 +10,11 @@ export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [
   "GEMINI_API_KEY",
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "GROQ_API_KEY",
+  "LLM_GATEWAY_API_KEY",
   "OPENAI_API_KEY",
   ...Object.values(OPENAI_WORKLOAD_CREDENTIALS),
   "XAI_API_KEY",
 ] as const;
-
-export const PROVIDER_CREDENTIAL_KEYS = {
-  claude: "CLAUDE_CODE_OAUTH_TOKEN",
-  codex: "OPENAI_API_KEY",
-} as const satisfies Record<AgentTaskProvider, string>;
 
 // Every inference credential the worker can hold, direct or subscription.
 export const PROVIDER_CREDENTIAL_ENV_VARS = [
