@@ -54,16 +54,9 @@ function filenameForMimeType(mimeType: string): string {
   return `voice-note.${ext}`;
 }
 
-function resolveCredentials(override?: string): ProviderCredentials {
-  if (override !== undefined) {
-    const trimmed = override.trim();
-    return trimmed === "" ? {} : { openai: { apiKey: trimmed } };
-  }
-  return providerCredentialsFromEnv();
-}
-
 export type OpenAiAudioTranscriberOptions = {
-  apiKey?: string | undefined;
+  /** Provider credentials (gateway first); defaults to the process environment. */
+  credentials?: ProviderCredentials | undefined;
   model?: string | undefined;
   endpointUrl?: string | undefined;
   fetchFn?:
@@ -75,7 +68,7 @@ export type OpenAiAudioTranscriberOptions = {
 };
 
 export class OpenAiAudioTranscriber {
-  private readonly apiKeyOverride: string | undefined;
+  private readonly credentials: ProviderCredentials | undefined;
   private readonly model: string;
   private readonly endpointUrl: string | undefined;
   private readonly fetchFn:
@@ -86,7 +79,7 @@ export class OpenAiAudioTranscriber {
     | undefined;
 
   constructor(options?: OpenAiAudioTranscriberOptions) {
-    this.apiKeyOverride = options?.apiKey;
+    this.credentials = options?.credentials;
     this.model = options?.model ?? DEFAULT_AUDIO_TRANSCRIPTION_MODEL;
     this.endpointUrl = options?.endpointUrl;
     this.fetchFn = options?.fetchFn;
@@ -98,7 +91,7 @@ export class OpenAiAudioTranscriber {
     voiceNoteId: string;
   }): Promise<{ rawTranscript: string }> {
     const transcribeAudio = createAudioTranscription({
-      credentials: resolveCredentials(this.apiKeyOverride),
+      credentials: this.credentials ?? providerCredentialsFromEnv(),
       model: this.model,
       endpointUrl: this.endpointUrl,
       fetcher: this.fetchFn,
@@ -117,7 +110,8 @@ export class OpenAiAudioTranscriber {
 }
 
 export type LlmRuntimeVoiceNoteAnalyzerOptions = {
-  apiKey?: string | undefined;
+  /** Provider credentials (gateway first); defaults to the process environment. */
+  credentials?: ProviderCredentials | undefined;
   model?: string | undefined;
   runtime?: LlmRuntime | undefined;
 };
@@ -137,12 +131,12 @@ const ANALYSIS_SYSTEM_PROMPT = [
 ].join("\n");
 
 export class LlmRuntimeVoiceNoteAnalyzer {
-  private readonly apiKeyOverride: string | undefined;
+  private readonly credentials: ProviderCredentials | undefined;
   private readonly model: string;
   private cachedRuntime: LlmRuntime | undefined;
 
   constructor(options?: LlmRuntimeVoiceNoteAnalyzerOptions) {
-    this.apiKeyOverride = options?.apiKey;
+    this.credentials = options?.credentials;
     this.model = options?.model ?? DEFAULT_ANALYSIS_MODEL;
     this.cachedRuntime = options?.runtime;
   }
@@ -151,7 +145,7 @@ export class LlmRuntimeVoiceNoteAnalyzer {
     if (this.cachedRuntime !== undefined) {
       return this.cachedRuntime;
     }
-    const credentials = resolveCredentials(this.apiKeyOverride);
+    const credentials = this.credentials ?? providerCredentialsFromEnv();
     requireCredentialsFor(this.model, credentials);
     this.cachedRuntime = createLlmRuntime({
       credentials,
