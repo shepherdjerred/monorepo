@@ -121,26 +121,28 @@ export function createMemoryExperimentStore(): ExperimentStore {
         [...records.values()].filter((record) => isDue(record, today)).length,
       );
     },
-    write(write, context) {
-      const requestId = requestIdOf(write);
-      const fingerprint = fingerprintOf(write, context.actor);
-      const receipt = receipts.get(requestId);
-      if (receipt !== undefined) {
-        checkFingerprint(receipt, fingerprint);
-        return Promise.resolve(receipt.result);
-      }
+    // A refused write rejects, as PostgreSQL's does, instead of throwing.
+    write: (write, context) =>
+      Promise.try(() => {
+        const requestId = requestIdOf(write);
+        const fingerprint = fingerprintOf(write, context.actor);
+        const receipt = receipts.get(requestId);
+        if (receipt !== undefined) {
+          checkFingerprint(receipt, fingerprint);
+          return receipt.result;
+        }
 
-      const previous = "id" in write ? records.get(write.id) : undefined;
-      const { state, event } = nextMutation(write, previous, context);
-      const result = {
-        ...state,
-        isDue: isDue(state, context.today),
-        timeline: [...(previous?.timeline ?? []), event],
-      };
-      records.set(result.id, result);
-      receipts.set(requestId, { fingerprint, result });
-      return Promise.resolve(result);
-    },
+        const previous = "id" in write ? records.get(write.id) : undefined;
+        const { state, event } = nextMutation(write, previous, context);
+        const result = {
+          ...state,
+          isDue: isDue(state, context.today),
+          timeline: [...(previous?.timeline ?? []), event],
+        };
+        records.set(result.id, result);
+        receipts.set(requestId, { fingerprint, result });
+        return result;
+      }),
     ping: () => Promise.resolve(true),
     close: () => Promise.resolve(),
   };
