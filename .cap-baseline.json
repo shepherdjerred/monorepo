@@ -914,7 +914,7 @@
     "packages/temporal/src/activities/promotion/control/ai-allocation.ts#readAllocationEntry": 18,
     "packages/temporal/src/activities/promotion/control/builtbybit-receipt-evidence.ts#verifyBuiltByBitReceiptEvidence": 17,
     "packages/temporal/src/activities/promotion/control/reconciliation.ts#reserveReconciliation": 16,
-    "packages/temporal/src/activities/promotion/control/reddit-outreach-status.ts#readRedditOutreachOverview": 19,
+    "packages/temporal/src/activities/promotion/control/reddit-outreach-status.ts#readRedditOutreachOverview": 17,
     "packages/temporal/src/activities/promotion/control/status-server.ts#<anonymous>": 20,
     "packages/temporal/src/activities/promotion/control/status.ts#readProductionPromotionStatus": 18,
     "packages/temporal/src/activities/promotion/discord-preview.ts#handle": 19,

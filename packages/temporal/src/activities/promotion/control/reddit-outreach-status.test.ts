@@ -85,7 +85,7 @@ it("reports a quiet production day and independently reflects disabled publishin
     status: "available",
     schedule: schedule.schedule,
     publishing: "enabled",
-    account: { hold: null, retryAt: null },
+    account: { hold: null, retryAt: null, since: null, detail: null },
     today: {
       day: "2026-11-01",
       inspected: 0,
@@ -111,14 +111,36 @@ it("reports a quiet production day and independently reflects disabled publishin
     publishing: "disabled",
     account: { retryAt },
   });
-  await recordRedditAccountFailure(store, { kind: "logged-out" }, now);
+  await recordRedditAccountFailure(
+    store,
+    {
+      kind: "logged-out",
+      detail: {
+        source: "reddit-minecraftserver",
+        url: "https://old.reddit.com/r/MinecraftServer/new/?foo=bar",
+        signal: "logged-out",
+        message: "Reddit browser is not signed in",
+      },
+    },
+    now,
+  );
   const held = await readRedditOutreachOverview(
     store,
     Date.parse(retryAt),
     readSchedule,
   );
   expect(held).toMatchObject({
-    account: { hold: "logged-out", retryAt: null },
+    account: {
+      hold: "logged-out",
+      retryAt: null,
+      since: new Date(now).toISOString(),
+      detail: {
+        source: "reddit-minecraftserver",
+        url: "https://old.reddit.com/r/MinecraftServer/new/",
+        signal: "logged-out",
+        message: "Reddit browser is not signed in",
+      },
+    },
   });
 });
 
