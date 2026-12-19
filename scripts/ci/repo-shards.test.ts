@@ -77,7 +77,8 @@ function matchesGlob(pattern: Bun.Glob, target: string): boolean {
   return pattern.match(target);
 }
 
-describe("turbo.json mirror", () => {
+// Each test spawns real `turbo` runs, which outlast the default 5s on a busy CI host.
+describe("turbo.json mirror", { timeout: 60_000 }, () => {
   test("every check has one root task per shard whose inputs embed the shard globs", async () => {
     const tasks = await turboTasks();
     for (const check of SHARDED_CHECKS) {
@@ -249,7 +250,8 @@ async function withRootCheckFixture(
   }
 }
 
-describe("root check Git input hashes", () => {
+// Each test spawns several real `turbo` runs against a fixture repository.
+describe("root check Git input hashes", { timeout: 60_000 }, () => {
   test("ignore checkout metadata, Git objects and private CI caches", async () => {
     await withRootCheckFixture(async (fixture, git) => {
       const original = await fixtureHashes(fixture);
