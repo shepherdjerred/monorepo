@@ -61,7 +61,7 @@ test("applies the Minecraft companion's declared tunnel subject", () => {
   });
 });
 
-test("reconciles TLS verification for the ArgoCD tunnel", () => {
+test("applies the ArgoCD tunnel's declared subject, including TLS verification", () => {
   const application = createAdoptingApplication(
     Testing.chart(),
     "argocd-tunnel",
@@ -74,24 +74,7 @@ test("reconciles TLS verification for the ArgoCD tunnel", () => {
   );
 
   expect(application.toJson()).toMatchObject({
-    spec: {
-      ignoreDifferences: [
-        {
-          ...TUNNEL_BINDING_IGNORE_DIFFERENCES,
-          jqPathExpressions: [
-            ".subjects[].kind",
-            ".subjects[].spec.http2Origin",
-            ".subjects[].spec.proxyAddress",
-            ".subjects[].spec.proxyPort",
-            ".subjects[].spec.proxyType",
-            ".tunnelRef.disableDNSUpdates",
-          ],
-        },
-      ],
-      syncPolicy: {
-        syncOptions: expect.arrayContaining(["RespectIgnoreDifferences=true"]),
-      },
-    },
+    spec: { ignoreDifferences: [] },
   });
   expect(operator.toJson()).toMatchObject({
     spec: { ignoreDifferences: [TUNNEL_BINDING_IGNORE_DIFFERENCES] },
