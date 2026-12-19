@@ -7,6 +7,7 @@ import {
   type IServiceAccount,
   Service,
   Volume,
+  type VolumeMount,
 } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
@@ -70,6 +71,7 @@ export type ScoutGatewayDeploymentOptions = {
    * manifest change.
    */
   readonly envVariables: Record<string, EnvValue>;
+  readonly databaseTrustMount: VolumeMount;
   /**
    * The application role's report-lake claim. Mounted read-only here — see
    * {@link createScoutGatewayDeployment}.
@@ -234,6 +236,7 @@ export function createScoutGatewayDeployment(
         scoutTemporalMetricsContainerPort,
       ],
       volumeMounts: [
+        options.databaseTrustMount,
         {
           path: "/data",
           // The pod-level claim is read-write on purpose: ZFS refuses to mount

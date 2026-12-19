@@ -9,6 +9,7 @@ import {
   Secret,
   Service,
   Volume,
+  type VolumeMount,
 } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
@@ -38,6 +39,8 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/gateway.ts";
 import { createScoutActivityWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/activity-worker.ts";
 import { scoutPostgreSQLServerName } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/scout-db.ts";
+import { homelabCaBundleVolume } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
+import { HOMELAB_CA_BUNDLE_FILE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 import { scoutRuntimeProbes } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/probes.ts";
 import {
   riotRsoEnv,
@@ -57,6 +60,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 const VOICE_OPENAI_API_KEY_FILE = "/run/secrets/scout-openai/OPENAI_API_KEY";
+const DATABASE_CA_DIRECTORY = "/run/scout-db-ca";
 
 export function createScoutDeployment(
   chart: Chart,
@@ -141,6 +145,15 @@ export function createScoutDeployment(
     "scout-pg-secret-ref",
     `scout.scout-${stage}-postgresql.credentials.postgresql.acid.zalan.do`,
   );
+  const databaseTrustMount: VolumeMount = {
+    path: DATABASE_CA_DIRECTORY,
+    volume: homelabCaBundleVolume(chart, "scout-database-trust"),
+    readOnly: true,
+  };
+  const databaseTls = new URLSearchParams({
+    sslmode: "verify-full",
+    sslrootcert: `${DATABASE_CA_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`,
+  });
   const dbEnv: Record<string, EnvValue> = {
     DB_USER: EnvValue.fromSecretValue({
       secret: pgSecretRef,
@@ -151,7 +164,7 @@ export function createScoutDeployment(
       key: "password",
     }),
     DATABASE_URL: EnvValue.fromValue(
-      `postgresql://$(DB_USER):$(DB_PASSWORD)@${scoutPostgreSQLServerName(stage)}:5432/scout`,
+      `postgresql://$(DB_USER):$(DB_PASSWORD)@${scoutPostgreSQLServerName(stage)}:5432/scout?${databaseTls.toString()}`,
     ),
   };
 
@@ -201,7 +214,12 @@ export function createScoutDeployment(
       },
     ),
   };
-  const volumeMounts = [dataVolumeMount, scratchMount, appVoiceSecretMount];
+  const volumeMounts = [
+    dataVolumeMount,
+    scratchMount,
+    appVoiceSecretMount,
+    databaseTrustMount,
+  ];
 
   const baseEnvVariables = {
     ...dbEnv,
@@ -452,6 +470,7 @@ export function createScoutDeployment(
   createScoutGatewayDeployment(chart, stage, {
     serviceAccount,
     envVariables: { ...envVariables, ...voiceEnvVariables },
+    databaseTrustMount,
     claim: localPathVolume.claim,
     selinuxLevel,
     colocateWith: deployment,
@@ -460,6 +479,7 @@ export function createScoutDeployment(
   createScoutActivityWorkerDeployment(chart, stage, {
     serviceAccount,
     envVariables,
+    databaseTrustMount,
     claim: localPathVolume.claim,
     selinuxLevel,
     colocateWith: deployment,

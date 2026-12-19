@@ -8,6 +8,7 @@ import {
   type IServiceAccount,
   Service,
   Volume,
+  type VolumeMount,
 } from "cdk8s-plus-31";
 import { ARGOCD_SYNC_WAVE_ANNOTATION } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
@@ -41,6 +42,7 @@ export const SCOUT_ACTIVITY_WORKER_SYNC_WAVE = "1";
 export type ScoutActivityWorkerDeploymentOptions = {
   readonly serviceAccount: IServiceAccount;
   readonly envVariables: Record<string, EnvValue>;
+  readonly databaseTrustMount: VolumeMount;
   readonly claim: IPersistentVolumeClaim;
   readonly selinuxLevel: ZfsVolumeSelinuxLevel;
   readonly colocateWith: Deployment;
@@ -94,6 +96,7 @@ export function createScoutActivityWorkerDeployment(
       ...containerBase,
       ports: [...containerBase.ports, scoutTemporalMetricsContainerPort],
       volumeMounts: [
+        options.databaseTrustMount,
         {
           path: "/data",
           volume: Volume.fromPersistentVolumeClaim(
