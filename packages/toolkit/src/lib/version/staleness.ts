@@ -135,7 +135,7 @@ export function warnIfInstalledBinaryStale(
         console.error(line);
       });
     emit(
-      `toolkit: warning: installed binary (${shortSha}, built ${builtDate}) lags ${ref}; run 'bun --cwd packages/toolkit run install:local'`,
+      `toolkit: warning: installed binary (${shortSha}, built ${builtDate}) lags ${ref}; run 'bun run --cwd packages/toolkit install:local'`,
     );
     return;
   }
