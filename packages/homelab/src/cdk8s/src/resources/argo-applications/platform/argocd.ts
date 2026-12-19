@@ -11,7 +11,10 @@ import {
 } from "./delivery-rbac.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
+import {
+  ARGOCD_ORIGIN_CA_FILENAME,
+  createCloudflareTunnelBinding,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
   humanArgoCdPolicyRows,
@@ -193,8 +196,7 @@ export function createArgoCdResources(chart: Chart): void {
     port: 443,
     hosts: [tailnetService("argocd")],
     proxyClass: "medium",
-    // The probe uses the same TLS verification policy as the tunnel until
-    // both clients have loaded the staged CA bundle.
+    // The probe retains its bootstrap policy until blackbox trusts the CA bundle.
     probeModule: "https_2xx_insecure",
   });
   createArgoCdNetworkPolicies(chart);
@@ -213,18 +215,16 @@ export function createArgoCdTunnel(chart: Chart): void {
   // http://, producing an infinite 307 loop and breaking the CI ArgoCD health
   // check. Target HTTPS explicitly.
   //
-  // The cluster PKI issues argocd-server-tls after bootstrap. Keep this route
-  // usable with Argo CD's self-signed bootstrap certificate until the served
-  // leaf and connector trust are verified. A missing route CA file prevents
-  // the shared cloudflared process from starting any origin.
+  // Apply this after the CA file is mounted in every connector and the
+  // origin is serving its issued certificate.
   createCloudflareTunnelBinding(chart, "argocd-cf-tunnel", {
     serviceName: "argocd-server",
     namespace: "argocd",
     protocol: "https",
-    noTlsVerify: true,
+    caPool: ARGOCD_ORIGIN_CA_FILENAME,
+    noTlsVerify: false,
     port: 443,
-    // Must match the createIngress registration above — both register the
-    // same backend probe, with the same TLS policy during bootstrap.
+    // The Ingress registers the same backend probe.
     probeModule: "https_2xx_insecure",
   });
 }

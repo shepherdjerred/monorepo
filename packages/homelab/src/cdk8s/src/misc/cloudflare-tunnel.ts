@@ -48,12 +48,13 @@ export function createCloudflareTunnelBinding(
      * Origin protocol the cloudflared agent uses to reach the in-cluster
      * Service. Defaults to "http" (or "https" if the matched service port is
      * 443). Override to "https" for services that 307-redirect HTTP→HTTPS
-     * (e.g. argocd-server in default secure mode); pair with `noTlsVerify`
-     * since in-cluster TLS certs are typically self-signed.
+     * (e.g. argocd-server in default secure mode).
      */
     protocol?: "http" | "https" | "tcp" | "udp" | "ssh" | "rdp";
     /** Skip TLS verification when `protocol: "https"`. */
     noTlsVerify?: boolean;
+    /** Basename of this route's CA bundle under /etc/cloudflared/certs. */
+    caPool?: string;
     /** Port the in-cluster Service listens on — used to auto-register a backend health probe. */
     port: number;
     /** Blackbox module override for the backend (in-cluster) probe. Defaults to "http_2xx". */
@@ -118,6 +119,7 @@ export function createCloudflareTunnelBinding(
           fqdn,
           http2Origin: false,
           noTlsVerify: props.noTlsVerify ?? false,
+          ...(props.caPool === undefined ? {} : { caPool: props.caPool }),
           proxyAddress: "127.0.0.1",
           proxyPort: 0,
           proxyType: "",
