@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
 
 import {
+  checkRepository,
   evaluate,
   parseSet,
   strictModeProblem,
@@ -84,5 +86,22 @@ describe("evaluate", () => {
       evaluate(new Map([["a.sh", good]]), { "a.sh": "why" }).failures,
     ).toEqual(["a.sh: now passes; remove it from strict-mode-exemptions.json"]);
     expect(evaluate(new Map(), { "gone.sh": "why" }).failures).toHaveLength(1);
+  });
+});
+
+describe("checkRepository", () => {
+  const originalCwd = process.cwd();
+  afterEach(() => {
+    process.chdir(originalCwd);
+  });
+
+  test("the repository's own shell scripts all open in strict mode", async () => {
+    process.chdir(path.resolve(import.meta.dirname, "..", "..", ".."));
+
+    const result = await checkRepository();
+
+    expect(result.failures).toEqual([]);
+    expect(result.checked).toBeGreaterThan(0);
+    expect(result.exempt).toBeGreaterThanOrEqual(0);
   });
 });

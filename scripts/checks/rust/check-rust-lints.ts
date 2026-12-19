@@ -261,7 +261,7 @@ const PackageScriptsSchema = z.object({
   scripts: z.record(z.string(), z.string()).optional(),
 });
 
-async function loadInputs(): Promise<RepoInputs> {
+export async function loadInputs(): Promise<RepoInputs> {
   const canonical = parseCanonical(
     await Bun.file(`${import.meta.dir}/canonical-lints.toml`).text(),
   );
@@ -285,17 +285,28 @@ async function loadInputs(): Promise<RepoInputs> {
   };
 }
 
-if (import.meta.main) {
-  const inputs = await loadInputs();
+/** Render the verdict: the lines to print and whether the check passed. */
+export function report(inputs: RepoInputs): { ok: boolean; lines: string[] } {
   const problems = findProblems(inputs);
   if (problems.length > 0) {
-    for (const problem of problems) console.error(`FAIL ${problem}`);
-    console.error(
-      `\ncheck-rust-lints: FAIL (${String(problems.length)} problem(s)). Make each manifest's lint table match scripts/checks/rust/canonical-lints.toml.`,
-    );
-    process.exit(1);
+    return {
+      ok: false,
+      lines: [
+        ...problems.map((problem) => `FAIL ${problem}`),
+        `\ncheck-rust-lints: FAIL (${String(problems.length)} problem(s)). Make each manifest's lint table match scripts/checks/rust/canonical-lints.toml.`,
+      ],
+    };
   }
-  console.log(
-    `check-rust-lints: OK (${String(inputs.manifests.size)} manifests, lint tables match canonical-lints.toml)`,
-  );
+  return {
+    ok: true,
+    lines: [
+      `check-rust-lints: OK (${String(inputs.manifests.size)} manifests, lint tables match canonical-lints.toml)`,
+    ],
+  };
+}
+
+if (import.meta.main) {
+  const { ok, lines } = report(await loadInputs());
+  for (const line of lines) (ok ? console.log : console.error)(line);
+  if (!ok) process.exit(1);
 }

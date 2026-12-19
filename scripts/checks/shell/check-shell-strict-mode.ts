@@ -107,7 +107,12 @@ export function evaluate(
   return { failures, checked: sources.size };
 }
 
-if (import.meta.main) {
+/** Read every tracked `.sh` file and the exemptions, and evaluate them. */
+export async function checkRepository(): Promise<{
+  failures: readonly string[];
+  checked: number;
+  exempt: number;
+}> {
   const scripts = await trackedShellScripts();
   const files = scripts.filter((file) => file.endsWith(".sh"));
   if (files.length === 0) {
@@ -124,7 +129,14 @@ if (import.meta.main) {
   const exemptions = ExemptionsSchema.parse(
     await Bun.file(`${import.meta.dir}/strict-mode-exemptions.json`).json(),
   );
-  const { failures, checked } = evaluate(sources, exemptions);
+  return {
+    ...evaluate(sources, exemptions),
+    exempt: Object.keys(exemptions).length,
+  };
+}
+
+if (import.meta.main) {
+  const { failures, checked, exempt } = await checkRepository();
   if (failures.length > 0) {
     for (const failure of failures) console.error(`FAIL ${failure}`);
     console.error(
@@ -133,6 +145,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `check-shell-strict-mode: OK (${String(checked)} scripts, ${String(Object.keys(exemptions).length)} exempt)`,
+    `check-shell-strict-mode: OK (${String(checked)} scripts, ${String(exempt)} exempt)`,
   );
 }

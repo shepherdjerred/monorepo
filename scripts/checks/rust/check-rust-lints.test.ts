@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
 
 import {
   declaredLints,
@@ -6,8 +7,10 @@ import {
   expectedTables,
   findProblems,
   lintScriptProblems,
+  loadInputs,
   type Manifest,
   parseCanonical,
+  report,
   type RepoInputs,
 } from "./check-rust-lints.ts";
 
@@ -207,5 +210,42 @@ describe("findProblems", () => {
     ).toContain(
       "canonical-lints.toml: delta for packages/desk, which is not a lint root",
     );
+  });
+});
+
+describe("report", () => {
+  test("prints one FAIL line per problem and a summary when the check fails", () => {
+    const result = report(inputs({ clippyConfigs: [] }));
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toBe(
+      "FAIL clippy.toml: the root clippy.toml is missing",
+    );
+    expect(result.lines.at(-1)).toContain(
+      "check-rust-lints: FAIL (1 problem(s))",
+    );
+  });
+
+  test("prints a single OK line when every table matches", () => {
+    const result = report(inputs());
+    expect(result.ok).toBe(true);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toContain("check-rust-lints: OK");
+  });
+});
+
+describe("loadInputs", () => {
+  const originalCwd = process.cwd();
+  afterEach(() => {
+    process.chdir(originalCwd);
+  });
+
+  test("the repository's own manifests match the canonical lint tables", async () => {
+    process.chdir(path.resolve(import.meta.dirname, "..", "..", ".."));
+
+    const loaded = await loadInputs();
+
+    expect(loaded.manifests.size).toBeGreaterThan(0);
+    expect(loaded.clippyConfigs).toContain("clippy.toml");
+    expect(report(loaded).ok).toBe(true);
   });
 });
