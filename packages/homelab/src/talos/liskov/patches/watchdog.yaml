@@ -8,17 +8,13 @@
 # sp5100_tco (SP5100/SB800+ lineage, still current for AM5). No
 # vendor-support companion module exists or is needed.
 #
-# ⚠️ NOT YET LIVE-VERIFIED on this board (torvalds' iTCO was confirmed live
-# before arming). VERIFY BEFORE APPLYING THIS FILE, in order:
-#   1. Boot without this patch; check the module + device exist:
-#        talosctl -n liskov read /proc/modules | grep sp5100
-#        talosctl -n liskov list /sys/class/watchdog
-#   2. Apply the machine.kernel.modules half only; re-check watchdog0 appears
-#      (identity=sp5100_tco).
-#   3. Only then apply the WatchdogTimerConfig document below and confirm
-#        talosctl -n liskov get watchdogtimerstatus
-#      shows owner runtime.WatchdogTimerController with a recent feed time.
-# An armed-but-unpetted watchdog (nowayout=1) reboot-loops the node.
+# Live-verified on liskov 2026-12-17: sp5100_tco auto-loads with
+# /sys/class/watchdog/watchdog0 (identity="SP5100 TCO timer", state=inactive,
+# default timeout=60s). WatchdogTimerConfig was applied live with
+# --mode=no-reboot (without touching machine.kernel.modules while CI ran);
+# `talosctl --endpoints liskov --nodes liskov get watchdogtimerstatus` reports
+# owner=runtime.WatchdogTimerController, timeout=3m0s, feedInterval=1m0s, and
+# /sys/class/watchdog/watchdog0/state=active.
 machine:
   kernel:
     modules:

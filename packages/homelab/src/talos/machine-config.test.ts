@@ -8,15 +8,19 @@ import { stringify } from "yaml";
 import { z } from "zod";
 import {
   assertOnlySandboxPolicyChanged,
+  LISKOV_SOURCE_PATCHES,
   parseMachineConfig,
-  nativeTalosRunner,
-  resolveNativeTalosExecutable,
   prepareTorvaldsSandboxUpdate,
   PROMOTION_PROFILES,
   TORVALDS_SOURCE_PATCHES,
+  validateLiskovSource,
   validateTorvaldsSource,
   type TalosRunner,
 } from "./machine-config.ts";
+import {
+  nativeTalosRunner,
+  resolveNativeTalosExecutable,
+} from "./talos-runner.ts";
 
 const profileNames = PROMOTION_PROFILES.map((profile) => profile.profileName);
 const [profileName = ""] = profileNames;
@@ -366,6 +370,60 @@ test("source validation inventory covers every public torvalds patch", async () 
     .map((name) => name.slice(0, -5))
     .sort();
   expect([...TORVALDS_SOURCE_PATCHES].sort()).toEqual(publicPatches);
+});
+
+test("source validation inventory covers every public liskov patch", async () => {
+  const paths = await readdir(new URL("liskov/patches/", import.meta.url));
+  const publicPatches = paths
+    .filter(
+      (name) =>
+        name.endsWith(".yaml") &&
+        !["tailscale.yaml", "tailscale.example.yaml"].includes(name),
+    )
+    .map((name) => name.slice(0, -5))
+    .sort();
+  expect([...LISKOV_SOURCE_PATCHES].sort()).toEqual(publicPatches);
+});
+
+test("liskov source validation uses worker output and retains migrated installer, kubelet, and image verification patches", async () => {
+  const calls: { args: readonly string[]; input?: string }[] = [];
+  const config = fixture({
+    type: "worker",
+    kernel: { modules: [{ name: "zfs" }, { name: "sp5100_tco" }] },
+  });
+  const result = await validateLiskovSource(async (args, input) => {
+    calls.push(input === undefined ? { args } : { args, input });
+    return args[0] === "gen" ? config : "";
+  });
+  expect(calls).toHaveLength(2);
+  expect(calls[0]?.args).toContain("worker");
+  for (const patch of LISKOV_SOURCE_PATCHES) {
+    expect(
+      calls[0]?.args.some((arg) =>
+        arg.endsWith(`/liskov/patches/${patch}.yaml`),
+      ),
+    ).toBe(true);
+  }
+  expect(result.validated).toBe(true);
+
+  const [images, kubelets, verification] = await Promise.all(
+    ["image", "kubelet", "image-verification"].map(async (name) =>
+      parseMachineConfig(
+        await Bun.file(
+          new URL(`liskov/patches/${name}.yaml`, import.meta.url),
+        ).text(),
+      ),
+    ),
+  );
+  const installDoc = images?.find(
+    (doc) => doc["kind"] === "UnattendedInstallConfig",
+  );
+  expect(installDoc?.["provisioning"]).toEqual({
+    diskSelector: { match: 'disk.serial == "S7LANL0L414099Z"' },
+    wipe: true,
+  });
+  expect(kubelets?.[0]?.["kind"]).toBe("KubeletConfig");
+  expect(verification?.[0]?.["kind"]).toBe("ImageVerificationConfig");
 });
 
 test("kernel modules have one source owner and retain ZFS and watchdog parameters", async () => {

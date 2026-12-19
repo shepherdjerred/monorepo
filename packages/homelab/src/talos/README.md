@@ -137,7 +137,12 @@ Talos's bootstrap controller never updates an existing object. `talosctl upgrade
 - `scheduling.yaml` - Node scheduling settings
 - `certsans.yaml` - Talos and Kubernetes API certificate SANs for management endpoints
 - `image.yaml` - Custom system extensions and image configuration
+- `image-verification.yaml` - `ImageVerificationConfig` (Talos v1.13+) verifying Sigstore keyless signatures for core Kubernetes (`registry.k8s.io/kube-*`, `etcd`) and Sidero Labs (`ghcr.io/siderolabs/kubelet`) system images while leaving unmatched third-party registries allowed
 - `tailscale.example.yaml` - Example Tailscale configuration
+
+### Node Debugging
+
+Prefer `toolkit talosctl --nodes <node> debug --image <image-ref>` (Talos v1.13+) for ephemeral privileged node troubleshooting. It attaches directly over the Talos API without scheduling a Kubernetes pod, so it still works during a control-plane outage. Retain `pods/shell.yaml` only for Kubernetes-scheduled ZFS bootstrap tasks.
 
 ## Source validation and bounded updates
 
@@ -146,12 +151,13 @@ bun run --cwd packages/homelab talos:config validate-source
 bun run --cwd packages/homelab talos:promotion-sandbox
 ```
 
-`machine-config.ts` owns the complete public Torvalds patch inventory. Its source
-validator generates synthetic identities in memory, substitutes a synthetic
-Tailscale extension credential, and passes the complete merged configuration to
-native `talosctl validate` through stdin. It reads neither the real private
-Tailscale patch nor a production secrets bundle. `--talosctl <path>` selects a
-specific validator binary for contributor checks.
+`machine-config.ts` owns the complete public Torvalds and Liskov patch
+inventories (`TORVALDS_SOURCE_PATCHES`, `LISKOV_SOURCE_PATCHES`). Its source
+validator generates synthetic controlplane and worker identities in memory,
+substitutes a synthetic Tailscale extension credential, and passes each complete
+merged configuration to native `talosctl validate` through stdin. It reads
+neither the real private Tailscale patch nor a production secrets bundle.
+`--talosctl <path>` selects a specific validator binary for contributor checks.
 
 The Torvalds installer uses `UnattendedInstallConfig`; `ResolverConfig`,
 `KubeNodeConfig`, `KubeletConfig`, `KubeAPIServerConfig`, and `KubeProxyConfig`

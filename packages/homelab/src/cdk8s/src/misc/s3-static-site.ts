@@ -20,6 +20,7 @@ import {
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { withCommonProps } from "./common.ts";
+import { applyUserNamespaces } from "./user-namespaces.ts";
 import { Probe } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import {
   mailPolicyText,
@@ -382,6 +383,7 @@ export class S3StaticSites extends Construct {
       // namespace's other pod (the tailnet-only gateway) is not covered by it.
       podMetadata: { labels: { app: "s3-static-sites" } },
     });
+    applyUserNamespaces(deployment);
 
     const dataVolume = Volume.fromEmptyDir(this, "caddy-data", "caddy-data");
     const configVolume = Volume.fromEmptyDir(
@@ -435,9 +437,7 @@ export class S3StaticSites extends Construct {
       "/spec/template/spec/containers/0/envFrom",
       [
         {
-          secretRef: {
-            name: props.credentialsSecretName,
-          },
+          secretRef: { name: props.credentialsSecretName },
         },
       ],
     );

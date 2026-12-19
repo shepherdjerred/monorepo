@@ -18,6 +18,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
+import { applyUserNamespaces } from "@shepherdjerred/homelab/cdk8s/src/misc/user-namespaces.ts";
 import {
   createFirstPartyNetworkPolicies,
   namespacedChart,
@@ -67,6 +68,11 @@ export type FirstPartyWorkerProps = {
    */
   revisionHistoryLimit?: number | false;
   /**
+   * Run pods in a Linux user namespace (`spec.hostUsers: false`, GA in K8s v1.36).
+   * Opt in for workloads that do not require host namespaces.
+   */
+  hostUsers?: false;
+  /**
    * The containers. Unlike a web service's, each states its own name, ports,
    * probes and mounts: workers differ in all four. Called with the Deployment once it exists and before the
    * data claim, so a 1Password item, claim, Service or other resource created
@@ -98,6 +104,21 @@ export type FirstPartyWorkerProps = {
  * Resources are created in the given scope, not under this construct, so their
  * names do not carry its id: `id` only has to be unique in the chart.
  */
+function applyWorkerDeploymentOptions(
+  deployment: Deployment,
+  props: FirstPartyWorkerProps,
+): void {
+  if (props.hostUsers === false) {
+    applyUserNamespaces(deployment);
+  }
+  if (props.priorityClassName !== undefined) {
+    setDeploymentPriorityClass(deployment, props.priorityClassName);
+  }
+  if (props.revisionHistoryLimit !== false) {
+    setRevisionHistoryLimit(deployment, props.revisionHistoryLimit);
+  }
+}
+
 export class FirstPartyWorker extends Construct {
   readonly deployment: Deployment;
   /** The main container, for what the props do not model. */
@@ -122,8 +143,7 @@ export class FirstPartyWorker extends Construct {
       dns: DEFAULT_POD_DNS,
       ...props.deployment,
     });
-    if (props.priorityClassName !== undefined)
-      setDeploymentPriorityClass(this.deployment, props.priorityClassName);
+    applyWorkerDeploymentOptions(this.deployment, props);
 
     const containers = props.containers(this.deployment);
 
@@ -159,8 +179,6 @@ export class FirstPartyWorker extends Construct {
         withCommonProps({ ...sidecar, resources: sidecar.resources }),
       );
     }
-    if (props.revisionHistoryLimit !== false)
-      setRevisionHistoryLimit(this.deployment, props.revisionHistoryLimit);
 
     if (props.metrics !== undefined) {
       const { metrics } = props;

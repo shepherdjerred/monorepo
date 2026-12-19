@@ -1,0 +1,32 @@
+# Machine-wide container image signature verification (Talos v1.13+).
+# Scoped to core Kubernetes and Sidero Labs system images whose Sigstore
+# keyless signers are stable and verified live. Unmatched images are allowed
+# so third-party workloads are unaffected.
+# https://docs.siderolabs.com/talos/v1.14/reference/configuration/security/imageverificationconfig
+apiVersion: v1alpha1
+kind: ImageVerificationConfig
+rules:
+  - image: registry.k8s.io/kube-apiserver
+    keyless:
+      issuer: https://accounts.google.com
+      subject: krel-trust@k8s-releng-prod.iam.gserviceaccount.com
+  - image: registry.k8s.io/kube-controller-manager
+    keyless:
+      issuer: https://accounts.google.com
+      subject: krel-trust@k8s-releng-prod.iam.gserviceaccount.com
+  - image: registry.k8s.io/kube-scheduler
+    keyless:
+      issuer: https://accounts.google.com
+      subject: krel-trust@k8s-releng-prod.iam.gserviceaccount.com
+  - image: registry.k8s.io/kube-proxy
+    keyless:
+      issuer: https://accounts.google.com
+      subject: krel-trust@k8s-releng-prod.iam.gserviceaccount.com
+  - image: registry.k8s.io/etcd
+    keyless:
+      issuer: https://accounts.google.com
+      subject: krel-trust@k8s-releng-prod.iam.gserviceaccount.com
+  - image: ghcr.io/siderolabs/kubelet
+    keyless:
+      issuer: https://accounts.google.com
+      subjectRegex: ^(.+@siderolabs\.com|releasemgr-svc@talos-production\.iam\.gserviceaccount\.com)$
