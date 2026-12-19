@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 
-import { optionalEnv } from "../../../../scripts/lib/run.ts";
+import { optionalEnv } from "@shepherdjerred/root-scripts/lib/run.ts";
 
 const DEFAULT_SERVER_URL = "https://argocd.sjer.red";
 
@@ -39,7 +39,7 @@ export class ArgoReadError extends Error {
 export const POLLED_READ_RETRY_MS = 2000;
 
 /** A transport failure or a 5xx from ArgoCD or the proxy in front of it. */
-export function isTransientArgoRead(error: unknown): error is ArgoReadError {
+export function isTransientArgoRead(error: unknown): boolean {
   return (
     error instanceof ArgoReadError &&
     (error.status === undefined || error.status >= 500)
@@ -53,7 +53,10 @@ export type PolledReadClock = {
 
 const SYSTEM_CLOCK: PolledReadClock = {
   now: () => Date.now(),
-  sleep: (milliseconds) => Bun.sleep(milliseconds),
+  sleep: (milliseconds) =>
+    new Promise((resolve) => {
+      setTimeout(resolve, milliseconds);
+    }),
 };
 
 /**
@@ -72,7 +75,11 @@ export async function readWithinDeadline<T>(
       return await read();
     } catch (error) {
       const remaining = deadline - clock.now();
-      if (!isTransientArgoRead(error) || remaining <= 0) {
+      if (
+        !(error instanceof ArgoReadError) ||
+        !isTransientArgoRead(error) ||
+        remaining <= 0
+      ) {
         throw error;
       }
       console.log(
@@ -118,7 +125,8 @@ export async function getApplication(
     );
   });
   if (res.status !== 200) {
-    const body = (await res.text()).slice(0, 1024);
+    const text = await res.text();
+    const body = text.slice(0, 1024);
     throw new ArgoReadError(
       `ERROR: ${url.toString()} returned HTTP ${res.status.toString()}\n` +
         `Response body (first 1KB): ${body}` +
