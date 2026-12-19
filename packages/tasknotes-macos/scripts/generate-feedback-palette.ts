@@ -6,7 +6,14 @@ export const presentationDirectory = fileURLToPath(
   new URL("../../facet-protocol/presentation/", import.meta.url),
 );
 
-export function constantSchema(value: unknown): Record<string, unknown> {
+/** Native hosts read this one flag as a boolean, not as the literal committed default. */
+const booleanSchemaPath = "defaults.desktopHaptics";
+
+export function constantSchema(
+  value: unknown,
+  schemaPath = "",
+): Record<string, unknown> {
+  if (schemaPath === booleanSchemaPath) return { type: "boolean" };
   if (value === null) return { type: "null", const: null };
   if (Array.isArray(value)) return { type: "array", const: value };
   if (typeof value === "object") {
@@ -17,12 +24,40 @@ export function constantSchema(value: unknown): Record<string, unknown> {
       properties: Object.fromEntries(
         Object.entries(value).map(([key, child]) => [
           key,
-          constantSchema(child),
+          constantSchema(
+            child,
+            schemaPath === "" ? key : `${schemaPath}.${key}`,
+          ),
         ]),
       ),
     };
   }
   return { type: typeof value, const: value };
+}
+
+async function encode(value: unknown): Promise<Uint8Array> {
+  const formatter = Bun.spawn(
+    [
+      fileURLToPath(
+        new URL("../../../node_modules/.bin/oxfmt", import.meta.url),
+      ),
+      "--stdin-filepath",
+      "palette.json",
+    ],
+    {
+      stdin: new TextEncoder().encode(JSON.stringify(value)),
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
+  );
+  const [text, error, status] = await Promise.all([
+    new Response(formatter.stdout).text(),
+    new Response(formatter.stderr).text(),
+    formatter.exited,
+  ]);
+  if (status !== 0) throw new Error(`Feedback JSON formatter failed: ${error}`);
+  return new TextEncoder().encode(text);
 }
 
 export async function paletteOutputs(
@@ -54,42 +89,9 @@ export async function paletteOutputs(
     maximumPeakDbFS: -5,
     cues,
   };
-  const encode = async (value: unknown): Promise<Uint8Array> => {
-    const formatter = Bun.spawn(
-      [
-        fileURLToPath(
-          new URL("../../../node_modules/.bin/oxfmt", import.meta.url),
-        ),
-        "--stdin-filepath",
-        "palette.json",
-      ],
-      {
-        stdin: new TextEncoder().encode(JSON.stringify(value)),
-        stdout: "pipe",
-        stderr: "pipe",
-        windowsHide: true,
-      },
-    );
-    const [text, error, status] = await Promise.all([
-      new Response(formatter.stdout).text(),
-      new Response(formatter.stderr).text(),
-      formatter.exited,
-    ]);
-    if (status !== 0)
-      throw new Error(`Feedback JSON formatter failed: ${error}`);
-    return new TextEncoder().encode(text);
-  };
   output.set("audio/palette.json", await encode(palette));
   const policy: unknown = await Bun.file(`${directory}/feedback.json`).json();
   const feedbackSchema = constantSchema(policy);
-  const defaultsSchema = feedbackSchema["properties"] as
-    | Record<string, Record<string, Record<string, unknown>>>
-    | undefined;
-  if (defaultsSchema?.["defaults"]?.["properties"]?.["desktopHaptics"]) {
-    defaultsSchema["defaults"]["properties"]["desktopHaptics"] = {
-      type: "boolean",
-    };
-  }
   output.set(
     "feedback.schema.json",
     await encode({

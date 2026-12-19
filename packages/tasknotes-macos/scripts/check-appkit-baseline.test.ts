@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   checkAppKitBaseline,
@@ -7,21 +6,22 @@ import {
   validateAppKitConfiguration,
 } from "./check-appkit-baseline.ts";
 
-const root = resolve(import.meta.dir, "..");
-const baseline: unknown = JSON.parse(
-  readFileSync(resolve(root, ".swiftlint-appkit-baseline.json"), "utf8"),
-);
-const source = readFileSync(
-  resolve(
+const root = path.resolve(import.meta.dir, "..");
+const baseline: unknown = await Bun.file(
+  path.resolve(root, ".swiftlint-appkit-baseline.json"),
+).json();
+const source = await Bun.file(
+  path.resolve(
     root,
     "Sources/TaskNotesFacetUI/Presentation/FacetWindowCloseGuard.swift",
   ),
-  "utf8",
-);
+).text();
 
 describe("external AppKit protocol baseline", () => {
-  test("keeps the ordinary optional-collection rule enabled outside the protocol baseline", () => {
-    const configuration = readFileSync(resolve(root, ".swiftlint.yml"), "utf8");
+  test("keeps the ordinary optional-collection rule enabled outside the protocol baseline", async () => {
+    const configuration = await Bun.file(
+      path.resolve(root, ".swiftlint.yml"),
+    ).text();
     expect(() =>
       validateAppKitConfiguration(
         configuration.replace(
@@ -36,8 +36,8 @@ describe("external AppKit protocol baseline", () => {
       ),
     ).toThrow("strict SwiftLint");
   });
-  test("admits only the current four externally imposed signatures", () => {
-    expect(() => checkAppKitBaseline(root)).not.toThrow();
+  test("admits only the current four externally imposed signatures", async () => {
+    await expect(checkAppKitBaseline(root)).resolves.toBeUndefined();
     expect(() => validateAppKitBaseline([], source)).toThrow("exactly four");
     expect(() =>
       validateAppKitBaseline(
@@ -49,14 +49,15 @@ describe("external AppKit protocol baseline", () => {
 
   test("rejects baseline growth, other rules and unrelated file paths", () => {
     if (!Array.isArray(baseline))
-      throw new Error("Expected official SwiftLint array baseline");
+      throw new TypeError("Expected official SwiftLint array baseline");
     expect(() =>
       validateAppKitBaseline([...baseline, baseline[0]], source),
     ).toThrow();
-    for (const [before, after] of [
+    const replacements: readonly (readonly [string, string])[] = [
       ["discouraged_optional_collection", "force_unwrapping"],
       ["FacetWindowCloseGuard.swift", "OrdinaryModel.swift"],
-    ]) {
+    ];
+    for (const [before, after] of replacements) {
       const changed: unknown = JSON.parse(
         JSON.stringify(baseline).replaceAll(before, after),
       );

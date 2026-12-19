@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   generateNativeNotices,
@@ -31,21 +31,21 @@ describe("native bundle license resources", () => {
   });
 
   test("generates pure-Swift iOS and macOS notice bundles without Cargo dependencies", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "facet-notice-gen-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "facet-notice-gen-"));
     try {
-      const macRoot = join(directory, "packages/tasknotes-macos");
-      await mkdir(join(macRoot, "scripts"), { recursive: true });
-      await mkdir(join(macRoot, ".build/checkouts/KeyboardShortcuts"), {
+      const macRoot = path.join(directory, "packages/tasknotes-macos");
+      await mkdir(path.join(macRoot, "scripts"), { recursive: true });
+      await mkdir(path.join(macRoot, ".build/checkouts/KeyboardShortcuts"), {
         recursive: true,
       });
-      await Bun.write(join(directory, "LICENSE"), "GPL-3.0-only text\n");
+      await Bun.write(path.join(directory, "LICENSE"), "GPL-3.0-only text\n");
       await Bun.write(
-        join(macRoot, "scripts/generate-native-notices.ts"),
+        path.join(macRoot, "scripts/generate-native-notices.ts"),
         "// producer\n",
       );
-      await Bun.write(join(macRoot, "Package.swift"), "// manifest\n");
+      await Bun.write(path.join(macRoot, "Package.swift"), "// manifest\n");
       await Bun.write(
-        join(macRoot, "Package.resolved"),
+        path.join(macRoot, "Package.resolved"),
         JSON.stringify({
           pins: [
             {
@@ -56,7 +56,7 @@ describe("native bundle license resources", () => {
         }),
       );
       await Bun.write(
-        join(macRoot, ".build/checkouts/KeyboardShortcuts/license"),
+        path.join(macRoot, ".build/checkouts/KeyboardShortcuts/license"),
         "MIT License\n",
       );
 
@@ -73,7 +73,7 @@ describe("native bundle license resources", () => {
       expect(macResult.count).toBe(1);
       expect(
         await Bun.file(
-          join(macResult.destination, "ThirdPartyNotices.txt"),
+          path.join(macResult.destination, "ThirdPartyNotices.txt"),
         ).text(),
       ).toContain("KeyboardShortcuts 3.1.0 (MIT)");
     } finally {
@@ -82,12 +82,14 @@ describe("native bundle license resources", () => {
   });
 
   test("requires exact current notices, provenance, and root license in extension bundles", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "facet-native-license-"));
+    const directory = await mkdtemp(
+      path.join(tmpdir(), "facet-native-license-"),
+    );
     try {
-      const generated = join(directory, "generated");
-      const resources = join(directory, "TasksWidget.appex");
+      const generated = path.join(directory, "generated");
+      const resources = path.join(directory, "TasksWidget.appex");
       await Promise.all([mkdir(generated), mkdir(resources)]);
-      const license = join(directory, "LICENSE");
+      const license = path.join(directory, "LICENSE");
       await Bun.write(license, "exact first-party GPL text\n");
       for (const name of [
         "FirstPartyLicense.txt",
@@ -98,8 +100,8 @@ describe("native bundle license resources", () => {
           name === "FirstPartyLicense.txt"
             ? await Bun.file(license).text()
             : `current ${name}\n`;
-        await Bun.write(join(generated, name), bytes);
-        await Bun.write(join(resources, name), bytes);
+        await Bun.write(path.join(generated, name), bytes);
+        await Bun.write(path.join(resources, name), bytes);
       }
       await expect(
         validateNativeLicenseResources(resources, generated, license),
@@ -109,17 +111,17 @@ describe("native bundle license resources", () => {
         "ThirdPartyNotices.txt",
         "native-license-inventory.json",
       ]) {
-        await Bun.write(join(resources, name), "different bytes");
+        await Bun.write(path.join(resources, name), "different bytes");
         await expect(
           validateNativeLicenseResources(resources, generated, license),
         ).rejects.toThrow("does not match");
-        await rm(join(resources, name));
+        await rm(path.join(resources, name));
         await expect(
           validateNativeLicenseResources(resources, generated, license),
         ).rejects.toThrow("missing native license resource");
         await Bun.write(
-          join(resources, name),
-          await Bun.file(join(generated, name)).arrayBuffer(),
+          path.join(resources, name),
+          await Bun.file(path.join(generated, name)).arrayBuffer(),
         );
       }
     } finally {

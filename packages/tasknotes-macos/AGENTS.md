@@ -49,6 +49,10 @@ bun run mac:format:check
 bun run mac:smoke
 ```
 
+`bun run lint` runs SwiftLint, the suppression gate and `oxlint-run .` over the
+TypeScript in `scripts/`; `bun run typecheck` type-checks that TypeScript (the
+Swift build is `mac:typecheck`). Neither needs a Swift toolchain.
+
 Snapshot tests render offscreen at fixed size, 2x scale, fixed `ViewerCalendar`,
 and both `.light` and `.dark` appearances without capturing the host screen.
 App Store and Developer ID lanes remain distinct operator-authorized products.

@@ -8,13 +8,13 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import {
   applyProjectVersionUpdates,
   atomicSwapDirectory,
   finalizeStagedRelease,
   parseReleaseArgs,
-} from "./release.ts";
+} from "./release-version.ts";
 
 const sampleProjectYml = `settings:
   base:
@@ -58,31 +58,31 @@ test("updates MARKETING_VERSION and bumps CURRENT_PROJECT_VERSION in project.yml
 });
 
 test("atomicSwapDirectory promotes staging into target and removes old backup", async () => {
-  const root = await mkdtemp(join(tmpdir(), "release-swap-"));
-  const staging = join(root, "staging");
-  const target = join(root, "release");
+  const root = await mkdtemp(path.join(tmpdir(), "release-swap-"));
+  const staging = path.join(root, "staging");
+  const target = path.join(root, "release");
   try {
     await mkdir(staging, { recursive: true });
     await mkdir(target, { recursive: true });
-    await writeFile(join(target, "marker.txt"), "old");
-    await writeFile(join(staging, "marker.txt"), "new");
+    await writeFile(path.join(target, "marker.txt"), "old");
+    await writeFile(path.join(staging, "marker.txt"), "new");
 
     await atomicSwapDirectory(staging, target);
-    expect(await readFile(join(target, "marker.txt"), "utf8")).toBe("new");
+    expect(await readFile(path.join(target, "marker.txt"), "utf8")).toBe("new");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
 test("atomicSwapDirectory rolls back previous target when promotion rename fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "release-rollback-"));
-  const staging = join(root, "staging");
-  const target = join(root, "release");
+  const root = await mkdtemp(path.join(tmpdir(), "release-rollback-"));
+  const staging = path.join(root, "staging");
+  const target = path.join(root, "release");
   try {
     await mkdir(staging, { recursive: true });
     await mkdir(target, { recursive: true });
-    await writeFile(join(target, "marker.txt"), "preserved");
-    await writeFile(join(staging, "marker.txt"), "broken");
+    await writeFile(path.join(target, "marker.txt"), "preserved");
+    await writeFile(path.join(staging, "marker.txt"), "broken");
 
     let calls = 0;
     await expect(
@@ -97,7 +97,7 @@ test("atomicSwapDirectory rolls back previous target when promotion rename fails
       }),
     ).rejects.toThrow("simulated rename failure");
 
-    expect(await readFile(join(target, "marker.txt"), "utf8")).toBe(
+    expect(await readFile(path.join(target, "marker.txt"), "utf8")).toBe(
       "preserved",
     );
   } finally {
@@ -106,30 +106,36 @@ test("atomicSwapDirectory rolls back previous target when promotion rename fails
 });
 
 test("finalizeStagedRelease keeps existing release directory intact during dry-run", async () => {
-  const root = await mkdtemp(join(tmpdir(), "release-dryrun-"));
-  const staging = join(root, "release-staging-abc");
-  const releaseDir = join(root, "release");
+  const root = await mkdtemp(path.join(tmpdir(), "release-dryrun-"));
+  const staging = path.join(root, "release-staging-abc");
+  const releaseDir = path.join(root, "release");
   try {
     await mkdir(staging, { recursive: true });
     await mkdir(releaseDir, { recursive: true });
     await writeFile(
-      join(releaseDir, "TaskNotes-1.0.0.zip"),
+      path.join(releaseDir, "TaskNotes-1.0.0.zip"),
       "notarized-distributable",
     );
-    await writeFile(join(staging, "TaskNotes.xcarchive"), "unexported-dry-run");
+    await writeFile(
+      path.join(staging, "TaskNotes.xcarchive"),
+      "unexported-dry-run",
+    );
 
     const result = await finalizeStagedRelease(staging, releaseDir, {
       dryRun: true,
     });
     expect(result.promotedToRelease).toBe(false);
-    expect(result.outputDir).toBe(join(root, "release-dry-run"));
+    expect(result.outputDir).toBe(path.join(root, "release-dry-run"));
     // Existing notarized release directory must remain untouched.
     expect(
-      await readFile(join(releaseDir, "TaskNotes-1.0.0.zip"), "utf8"),
+      await readFile(path.join(releaseDir, "TaskNotes-1.0.0.zip"), "utf8"),
     ).toBe("notarized-distributable");
     // Dry-run staging is moved into the separate dry-run output directory.
     expect(
-      await readFile(join(result.outputDir, "TaskNotes.xcarchive"), "utf8"),
+      await readFile(
+        path.join(result.outputDir, "TaskNotes.xcarchive"),
+        "utf8",
+      ),
     ).toBe("unexported-dry-run");
   } finally {
     await rm(root, { recursive: true, force: true });

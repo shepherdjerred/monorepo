@@ -1,17 +1,16 @@
-import { join, resolve } from "node:path";
+import path from "node:path";
 
-const root = resolve(import.meta.dir, "../../..");
-const mac = join(root, "packages/tasknotes-macos");
+const root = path.resolve(import.meta.dir, "../../..");
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error("Invalid native dependency metadata object.");
-  return value;
+  return Object.fromEntries(Object.entries(value));
 }
 
 function array(value: unknown): unknown[] {
   if (!Array.isArray(value))
-    throw new Error("Invalid native dependency metadata array.");
+    throw new TypeError("Invalid native dependency metadata array.");
   return value;
 }
 
@@ -21,11 +20,11 @@ function text(value: unknown): string {
   return value;
 }
 
-export interface NativeNoticeOptions {
+export type NativeNoticeOptions = {
   readonly platform?: string;
   readonly outputDirectory?: string;
   readonly repoRoot?: string;
-}
+};
 
 const platformTargets: Record<string, string[]> = {
   macos: ["aarch64-apple-darwin", "x86_64-apple-darwin"],
@@ -35,22 +34,40 @@ const platformTargets: Record<string, string[]> = {
 };
 
 export function parseNoticeArguments(
-  arguments_: readonly string[],
+  argv: readonly string[],
   repoRoot = root,
 ): { platform: string; outputDirectory?: string } {
   let platform = "macos";
   let outputDirectory: string | undefined;
-  for (let index = 0; index < arguments_.length; index++) {
-    const argument = arguments_[index];
-    if (argument === "--ios") platform = "ios";
-    else if (argument === "--platform") platform = text(arguments_[++index]);
-    else if (argument === "--output-dir")
-      outputDirectory = resolve(repoRoot, text(arguments_[++index]));
-    else throw new Error(`Unknown native notice argument: ${argument}.`);
+  for (let index = 0; index < argv.length; index++) {
+    const argument = argv[index];
+    if (argument === undefined)
+      throw new RangeError(
+        `Missing native notice argument at ${String(index)}.`,
+      );
+    switch (argument) {
+      case "--ios": {
+        platform = "ios";
+        break;
+      }
+      case "--platform": {
+        platform = text(argv[++index]);
+        break;
+      }
+      case "--output-dir": {
+        outputDirectory = path.resolve(repoRoot, text(argv[++index]));
+        break;
+      }
+      default:
+        throw new Error(`Unknown native notice argument: ${argument}.`);
+    }
   }
-  if (!platformTargets[platform])
+  if (platformTargets[platform] === undefined)
     throw new Error(`Unsupported native notice platform: ${platform}.`);
-  if ((platform === "windows" || platform === "android") && !outputDirectory)
+  if (
+    outputDirectory === undefined &&
+    (platform === "windows" || platform === "android")
+  )
     throw new Error(
       "Portable native notices require an explicit output directory.",
     );
@@ -74,20 +91,78 @@ async function sourceInputs(
   const result: Record<string, string> = {};
   for (const file of [...files].sort()) {
     result[file] = new Bun.CryptoHasher("sha256")
-      .update(await Bun.file(join(repoRoot, file)).arrayBuffer())
+      .update(await Bun.file(path.join(repoRoot, file)).arrayBuffer())
       .digest("hex");
   }
   return result;
+}
+
+type NoticeInventoryEntry = {
+  name: string;
+  version: string;
+  license: string;
+  files: string[];
+};
+
+async function resolveKeyboardShortcuts(macRoot: string): Promise<void> {
+  const licenseFile = Bun.file(
+    path.join(macRoot, ".build/checkouts/KeyboardShortcuts/license"),
+  );
+  if ((await licenseFile.exists()) || Bun.which("swift") === null) return;
+  const resolveChild = Bun.spawn(["swift", "package", "resolve"], {
+    cwd: macRoot,
+    stdout: "ignore",
+    stderr: "inherit",
+    windowsHide: true,
+  });
+  if ((await resolveChild.exited) !== 0) {
+    throw new Error("swift package resolve failed before notice generation.");
+  }
+}
+
+async function keyboardShortcutsNotice(
+  macRoot: string,
+): Promise<{ section: string; entry: NoticeInventoryEntry }> {
+  const license = path.join(
+    macRoot,
+    ".build/checkouts/KeyboardShortcuts/license",
+  );
+  if (!(await Bun.file(license).exists())) {
+    throw new Error(
+      "Run swift package resolve before generating macOS notices.",
+    );
+  }
+  const resolved = record(
+    await Bun.file(path.join(macRoot, "Package.resolved")).json(),
+  );
+  const shortcut = array(resolved["pins"])
+    .map((pin) => record(pin))
+    .find((item) => item["identity"] === "keyboardshortcuts");
+  if (shortcut === undefined) {
+    throw new Error(
+      "KeyboardShortcuts is missing from the locked Swift package inventory.",
+    );
+  }
+  const version = text(record(shortcut["state"])["version"]);
+  return {
+    section: `\n===== KeyboardShortcuts ${version} (MIT) =====\n${await Bun.file(license).text()}\n`,
+    entry: {
+      name: "KeyboardShortcuts",
+      version,
+      license: "MIT",
+      files: ["license"],
+    },
+  };
 }
 
 export async function generateNativeNotices(
   options: NativeNoticeOptions = {},
 ): Promise<{ count: number; destination: string }> {
   const repoRoot = options.repoRoot ?? root;
-  const macRoot = join(repoRoot, "packages/tasknotes-macos");
+  const macRoot = path.join(repoRoot, "packages/tasknotes-macos");
   const platform = options.platform ?? "macos";
   const targets = platformTargets[platform];
-  if (!targets)
+  if (targets === undefined)
     throw new Error(`Unsupported native notice platform: ${platform}.`);
   if (
     (platform === "windows" || platform === "android") &&
@@ -98,64 +173,18 @@ export async function generateNativeNotices(
     );
   }
 
-  if (platform === "macos") {
-    const licenseFile = Bun.file(
-      join(macRoot, ".build/checkouts/KeyboardShortcuts/license"),
-    );
-    if (!(await licenseFile.exists()) && Bun.which("swift") !== null) {
-      const resolveChild = Bun.spawn(["swift", "package", "resolve"], {
-        cwd: macRoot,
-        stdout: "ignore",
-        stderr: "inherit",
-        windowsHide: true,
-      });
-      if ((await resolveChild.exited) !== 0) {
-        throw new Error(
-          "swift package resolve failed before notice generation.",
-        );
-      }
-    }
-  }
+  if (platform === "macos") await resolveKeyboardShortcuts(macRoot);
 
   const inputs = await sourceInputs(platform, repoRoot);
   const sections = [
     "Facet native third-party notices\nGenerated from the locked native dependency graph.\n",
   ];
-  const inventory: {
-    name: string;
-    version: string;
-    license: string;
-    files: string[];
-  }[] = [];
+  const inventory: NoticeInventoryEntry[] = [];
 
   if (platform === "macos") {
-    const license = join(macRoot, ".build/checkouts/KeyboardShortcuts/license");
-    if (!(await Bun.file(license).exists())) {
-      throw new Error(
-        "Run swift package resolve before generating macOS notices.",
-      );
-    }
-    const resolved = record(
-      await Bun.file(join(macRoot, "Package.resolved")).json(),
-    );
-    const shortcut = array(resolved["pins"])
-      .map(record)
-      .find((item) => item["identity"] === "keyboardshortcuts");
-    if (!shortcut) {
-      throw new Error(
-        "KeyboardShortcuts is missing from the locked Swift package inventory.",
-      );
-    }
-    const version = text(record(shortcut["state"])["version"]);
-    sections.push(
-      `\n===== KeyboardShortcuts ${version} (MIT) =====\n${await Bun.file(license).text()}\n`,
-    );
-    inventory.push({
-      name: "KeyboardShortcuts",
-      version,
-      license: "MIT",
-      files: ["license"],
-    });
+    const dependency = await keyboardShortcutsNotice(macRoot);
+    sections.push(dependency.section);
+    inventory.push(dependency.entry);
   } else {
     sections.push(
       "\nNo third-party native libraries are linked into this platform target.\n",
@@ -163,7 +192,7 @@ export async function generateNativeNotices(
   }
 
   const destination =
-    options.outputDirectory ?? join(macRoot, "Resources", platform);
+    options.outputDirectory ?? path.join(macRoot, "Resources", platform);
   if (
     JSON.stringify(inputs) !==
     JSON.stringify(await sourceInputs(platform, repoRoot))
@@ -173,16 +202,17 @@ export async function generateNativeNotices(
     );
   }
   await Bun.write(
-    join(destination, "ThirdPartyNotices.txt"),
+    path.join(destination, "ThirdPartyNotices.txt"),
     sections.join(""),
   );
   await Bun.write(
-    join(destination, "FirstPartyLicense.txt"),
-    await Bun.file(join(repoRoot, "LICENSE")).arrayBuffer(),
+    path.join(destination, "FirstPartyLicense.txt"),
+    await Bun.file(path.join(repoRoot, "LICENSE")).arrayBuffer(),
   );
-  const inventoryPath = options.outputDirectory
-    ? join(destination, "native-license-inventory.json")
-    : join(macRoot, `.build/native-license-inventory-${platform}.json`);
+  const inventoryPath =
+    options.outputDirectory === undefined
+      ? path.join(macRoot, `.build/native-license-inventory-${platform}.json`)
+      : path.join(destination, "native-license-inventory.json");
   const inventoryJSON = JSON.stringify(
     {
       schemaVersion: 1,
@@ -195,9 +225,9 @@ export async function generateNativeNotices(
     2,
   );
   await Bun.write(inventoryPath, inventoryJSON);
-  if (!options.outputDirectory) {
+  if (options.outputDirectory === undefined) {
     await Bun.write(
-      join(destination, "native-license-inventory.json"),
+      path.join(destination, "native-license-inventory.json"),
       inventoryJSON,
     );
   }
@@ -207,7 +237,7 @@ export async function generateNativeNotices(
 if (import.meta.main) {
   const parsed = parseNoticeArguments(process.argv.slice(2));
   const result = await generateNativeNotices(parsed);
-  console.log(
-    `Generated native notices for ${String(result.count)} locked dependencies in ${mac && result.destination}.`,
+  process.stdout.write(
+    `Generated native notices for ${String(result.count)} locked dependencies in ${result.destination}.\n`,
   );
 }

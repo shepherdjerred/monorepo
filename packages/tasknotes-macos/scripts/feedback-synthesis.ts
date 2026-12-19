@@ -7,16 +7,16 @@ export const sampleRate = 48_000;
 export const cueNames = ["create", "complete", "delete", "reverse"] as const;
 export type CueName = (typeof cueNames)[number];
 
-interface HarmonicPartial {
+type HarmonicPartial = {
   /** Frequency ratio relative to the note fundamental (e.g. 1, 2, 3). */
   readonly ratio: number;
   /** Relative linear amplitude weight. */
   readonly amplitude: number;
   /** Exponential decay multiplier relative to the note base decay tau. */
   readonly decayRate: number;
-}
+};
 
-interface Note {
+type Note = {
   /** Onset offset in milliseconds. */
   readonly startMs: number;
   /** Note window length in milliseconds. */
@@ -37,29 +37,29 @@ interface Note {
   readonly weight: number;
   /** Additive harmonic partials. */
   readonly partials: readonly HarmonicPartial[];
-}
+};
 
-interface Voice {
+type Voice = {
   readonly milliseconds: number;
   /** Target peak PCM16 amplitude (full scale = 32768). */
   readonly peak: number;
   readonly notes: readonly Note[];
-}
+};
 
 const glassyBellPartials: readonly HarmonicPartial[] = [
-  { ratio: 1, amplitude: 1.0, decayRate: 1.0 },
+  { ratio: 1, amplitude: 1, decayRate: 1 },
   { ratio: 2, amplitude: 0.24, decayRate: 1.85 },
   { ratio: 3, amplitude: 0.075, decayRate: 2.8 },
 ];
 
 const crispPopPartials: readonly HarmonicPartial[] = [
-  { ratio: 1, amplitude: 1.0, decayRate: 1.0 },
+  { ratio: 1, amplitude: 1, decayRate: 1 },
   { ratio: 2, amplitude: 0.18, decayRate: 2.1 },
   { ratio: 3, amplitude: 0.04, decayRate: 3.2 },
 ];
 
 const warmTapPartials: readonly HarmonicPartial[] = [
-  { ratio: 1, amplitude: 1.0, decayRate: 1.0 },
+  { ratio: 1, amplitude: 1, decayRate: 1 },
   { ratio: 2, amplitude: 0.14, decayRate: 2.4 },
 ];
 
@@ -73,12 +73,12 @@ const voices: Record<CueName, Voice> = {
         startMs: 0,
         lengthMs: 110,
         startHz: 587.33,
-        endHz: 880.0,
+        endHz: 880,
         glideMs: 28,
         attackMs: 2.5,
         decayTauMs: 21,
         releaseMs: 14,
-        weight: 1.0,
+        weight: 1,
         partials: crispPopPartials,
       },
     ],
@@ -104,13 +104,13 @@ const voices: Record<CueName, Voice> = {
       {
         startMs: 62,
         lengthMs: 114,
-        startHz: 1568.0,
-        endHz: 1568.0,
+        startHz: 1568,
+        endHz: 1568,
         glideMs: 0,
-        attackMs: 3.0,
+        attackMs: 3,
         decayTauMs: 27,
         releaseMs: 16,
-        weight: 1.0,
+        weight: 1,
         partials: glassyBellPartials,
       },
     ],
@@ -126,10 +126,10 @@ const voices: Record<CueName, Voice> = {
         startHz: 329.63,
         endHz: 246.94,
         glideMs: 42,
-        attackMs: 3.0,
+        attackMs: 3,
         decayTauMs: 21,
         releaseMs: 14,
-        weight: 1.0,
+        weight: 1,
         partials: warmTapPartials,
       },
     ],
@@ -148,14 +148,14 @@ const voices: Record<CueName, Voice> = {
         attackMs: 2.5,
         decayTauMs: 14,
         releaseMs: 12,
-        weight: 1.0,
+        weight: 1,
         partials: glassyBellPartials,
       },
       {
         startMs: 28,
         lengthMs: 82,
-        startHz: 880.0,
-        endHz: 880.0,
+        startHz: 880,
+        endHz: 880,
         glideMs: 0,
         attackMs: 2.5,
         decayTauMs: 15,
@@ -166,6 +166,14 @@ const voices: Record<CueName, Voice> = {
     ],
   },
 };
+
+function sampleAt(samples: Float64Array, index: number): number {
+  const value = samples[index];
+  if (value === undefined) {
+    throw new RangeError(`Sample index ${index.toString()} is out of range.`);
+  }
+  return value;
+}
 
 function addNote(samples: Float64Array, note: Note): void {
   const startSample = Math.round((note.startMs * sampleRate) / 1000);
@@ -194,27 +202,27 @@ function addNote(samples: Float64Array, note: Note): void {
     const attackEnv =
       index < attackSamples
         ? 0.5 - 0.5 * Math.cos((Math.PI * index) / attackSamples)
-        : 1.0;
+        : 1;
 
     const remaining = lengthSamples - 1 - index;
     const releaseEnv =
       remaining < releaseSamples
         ? 0.5 - 0.5 * Math.cos((Math.PI * remaining) / releaseSamples)
-        : 1.0;
+        : 1;
 
     let sample = 0;
-    for (let p = 0; p < note.partials.length; p += 1) {
-      const partial = note.partials[p]!;
+    for (const [p, partial] of note.partials.entries()) {
+      const phase = sampleAt(phases, p);
       const partialDecay = Math.exp((-index * partial.decayRate) / tauSamples);
-      sample += Math.sin(phases[p]!) * partial.amplitude * partialDecay;
-      phases[p] =
-        (phases[p]! + (twoPi * hz * partial.ratio) / sampleRate) % twoPi;
+      sample += Math.sin(phase) * partial.amplitude * partialDecay;
+      phases[p] = (phase + (twoPi * hz * partial.ratio) / sampleRate) % twoPi;
     }
 
     const position = startSample + index;
     if (position < samples.length) {
       samples[position] =
-        samples[position]! + sample * attackEnv * releaseEnv * note.weight;
+        sampleAt(samples, position) +
+        sample * attackEnv * releaseEnv * note.weight;
     }
   }
 }
@@ -260,8 +268,8 @@ export function synthesizeCue(name: CueName): Uint8Array {
   }
 
   let maximum = 0;
-  for (let i = 0; i < samples.length; i += 1) {
-    const magnitude = Math.abs(samples[i]!);
+  for (const sample of samples) {
+    const magnitude = Math.abs(sample);
     if (magnitude > maximum) {
       maximum = magnitude;
     }
@@ -272,8 +280,8 @@ export function synthesizeCue(name: CueName): Uint8Array {
 
   const pcm = new Uint8Array(samples.length * 2);
   const view = new DataView(pcm.buffer);
-  for (let i = 0; i < samples.length; i += 1) {
-    const quantized = Math.round((samples[i]! * voice.peak) / maximum);
+  for (const [i, sample] of samples.entries()) {
+    const quantized = Math.round((sample * voice.peak) / maximum);
     view.setInt16(i * 2, Math.max(-32_768, Math.min(32_767, quantized)), true);
   }
   return monoPcm16Wave(pcm);

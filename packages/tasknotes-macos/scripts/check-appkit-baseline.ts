@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const sourcePath =
@@ -62,9 +61,7 @@ export function validateAppKitConfiguration(configuration: string): void {
     throw new Error("SwiftLint must use only the approved AppKit baseline");
   }
   const disabled =
-    configuration
-      .split("disabled_rules:")[1]
-      ?.split(/^[A-Za-z_][A-Za-z0-9_]*:/m)[0] ?? "";
+    configuration.split("disabled_rules:")[1]?.split(/^[A-Z_]\w*:/im)[0] ?? "";
   if (
     /^\s*- discouraged_optional_collection\s*$/m.test(disabled) ||
     !/^\s*- discouraged_optional_collection\s*$/m.test(
@@ -77,16 +74,18 @@ export function validateAppKitConfiguration(configuration: string): void {
   }
 }
 
-export function checkAppKitBaseline(root: string): void {
+export async function checkAppKitBaseline(root: string): Promise<void> {
   validateAppKitConfiguration(
-    readFileSync(resolve(root, ".swiftlint.yml"), "utf8"),
+    await Bun.file(path.resolve(root, ".swiftlint.yml")).text(),
   );
+  const baseline: unknown = await Bun.file(
+    path.resolve(root, ".swiftlint-appkit-baseline.json"),
+  ).json();
   validateAppKitBaseline(
-    JSON.parse(
-      readFileSync(resolve(root, ".swiftlint-appkit-baseline.json"), "utf8"),
-    ),
-    readFileSync(resolve(root, sourcePath), "utf8"),
+    baseline,
+    await Bun.file(path.resolve(root, sourcePath)).text(),
   );
 }
 
-if (import.meta.main) checkAppKitBaseline(resolve(import.meta.dir, ".."));
+if (import.meta.main)
+  await checkAppKitBaseline(path.resolve(import.meta.dir, ".."));

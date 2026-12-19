@@ -15,8 +15,14 @@
 // exact commands the credentialed half would have run without mutating `project.yml`.
 
 import { randomUUID } from "node:crypto";
-import { lstat, rename, rm } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { fail, writeLine } from "./script-io.ts";
+import {
+  applyProjectVersionUpdates,
+  finalizeStagedRelease,
+  parseReleaseArgs,
+} from "./release-version.ts";
 import {
   bunRunner,
   capture,
@@ -41,213 +47,8 @@ import {
   xcrunProbe,
 } from "@shepherdjerred/native-release/apple";
 
-const packageRoot = resolve(import.meta.dir, "..");
-const projectSpecPath = join(packageRoot, "project.yml");
-
-// ─── CLI argument parsing & version updates ─────────────────────────────────
-
-export interface ReleaseArgs {
-  readonly dryRun: boolean;
-  readonly version?: string;
-  readonly build?: string;
-  readonly bumpBuild: boolean;
-}
-
-export interface ProjectVersionUpdateResult {
-  readonly updatedText: string;
-  readonly previousVersion: string;
-  readonly previousBuild: string;
-  readonly nextVersion: string;
-  readonly nextBuild: string;
-  readonly changed: boolean;
-}
-
-const semverPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const positiveIntPattern = /^[1-9]\d*$/;
-
-export function parseReleaseArgs(argv: readonly string[]): ReleaseArgs {
-  let dryRun = false;
-  let version: string | undefined;
-  let build: string | undefined;
-  let bumpBuild = false;
-
-  for (let index = 0; index < argv.length; index++) {
-    const arg = argv[index];
-    if (arg === "--dry-run") {
-      dryRun = true;
-    } else if (arg === "--bump-build") {
-      bumpBuild = true;
-    } else if (arg === "--version") {
-      const next = argv[++index];
-      if (next === undefined || !semverPattern.test(next)) {
-        fail(
-          `--version requires a semantic version like 1.2.3 (received ${next ?? "<missing>"})`,
-        );
-      }
-      version = next;
-    } else if (arg === "--build") {
-      const next = argv[++index];
-      if (next === undefined || !positiveIntPattern.test(next)) {
-        fail(
-          `--build requires a positive integer build number (received ${next ?? "<missing>"})`,
-        );
-      }
-      build = next;
-    } else {
-      fail(`unknown release argument: ${arg ?? ""}`);
-    }
-  }
-
-  if (bumpBuild && build !== undefined) {
-    fail("--bump-build and --build cannot be used together");
-  }
-
-  return {
-    dryRun,
-    bumpBuild,
-    ...(version === undefined ? {} : { version }),
-    ...(build === undefined ? {} : { build }),
-  };
-}
-
-export function applyProjectVersionUpdates(
-  projectYml: string,
-  options: {
-    readonly version?: string;
-    readonly build?: string;
-    readonly bumpBuild?: boolean;
-  },
-): ProjectVersionUpdateResult {
-  const versionMatch = /^(\s*MARKETING_VERSION:\s*)"([^"]+)"/m.exec(projectYml);
-  const buildMatch = /^(\s*CURRENT_PROJECT_VERSION:\s*)"([^"]+)"/m.exec(
-    projectYml,
-  );
-  if (
-    versionMatch?.[1] === undefined ||
-    versionMatch[2] === undefined ||
-    buildMatch?.[1] === undefined ||
-    buildMatch[2] === undefined
-  ) {
-    fail(
-      "project.yml must define quoted MARKETING_VERSION and CURRENT_PROJECT_VERSION settings",
-    );
-  }
-  const previousVersion = versionMatch[2];
-  const previousBuild = buildMatch[2];
-  const nextVersion = options.version ?? previousVersion;
-
-  let nextBuild = previousBuild;
-  if (options.build !== undefined) {
-    nextBuild = options.build;
-  } else if (options.bumpBuild === true) {
-    if (!positiveIntPattern.test(previousBuild)) {
-      fail(
-        `CURRENT_PROJECT_VERSION in project.yml must be a positive integer to bump (found ${previousBuild})`,
-      );
-    }
-    nextBuild = String(Number(previousBuild) + 1);
-  }
-
-  let updatedText = projectYml;
-  if (nextVersion !== previousVersion) {
-    updatedText = updatedText.replace(
-      /^(\s*MARKETING_VERSION:\s*)"([^"]+)"/m,
-      `$1"${nextVersion}"`,
-    );
-  }
-  if (nextBuild !== previousBuild) {
-    updatedText = updatedText.replace(
-      /^(\s*CURRENT_PROJECT_VERSION:\s*)"([^"]+)"/m,
-      `$1"${nextBuild}"`,
-    );
-  }
-  return {
-    updatedText,
-    previousVersion,
-    previousBuild,
-    nextVersion,
-    nextBuild,
-    changed: updatedText !== projectYml,
-  };
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return false;
-    }
-    throw error;
-  }
-}
-
-/**
- * Atomically promotes a staged release directory into `targetDir`, restoring the
- * previous `targetDir` if the promotion rename fails.
- */
-export async function atomicSwapDirectory(
-  stagingDir: string,
-  targetDir: string,
-  options?: {
-    readonly renameImpl?: (from: string, to: string) => Promise<void>;
-  },
-): Promise<void> {
-  const move = options?.renameImpl ?? rename;
-  const hadExistingTarget = await pathExists(targetDir);
-  const backupDir = join(
-    dirname(targetDir),
-    `.${basename(targetDir)}.rollback-${randomUUID().slice(0, 8)}`,
-  );
-
-  if (hadExistingTarget) {
-    await move(targetDir, backupDir);
-  }
-  try {
-    await move(stagingDir, targetDir);
-  } catch (error) {
-    if (hadExistingTarget) {
-      await move(backupDir, targetDir);
-    }
-    throw error;
-  }
-  if (hadExistingTarget) {
-    await rm(backupDir, { recursive: true, force: true });
-  }
-}
-
-/**
- * Finalizes a staged release directory. Real releases atomically replace
- * `targetDir`; dry runs promote into a sibling `*-dry-run` directory so any
- * existing notarized release in `targetDir` is never overwritten.
- */
-export async function finalizeStagedRelease(
-  stagingDir: string,
-  targetDir: string,
-  options: {
-    readonly dryRun: boolean;
-    readonly dryRunTargetDir?: string;
-    readonly renameImpl?: (from: string, to: string) => Promise<void>;
-  },
-): Promise<{
-  readonly outputDir: string;
-  readonly promotedToRelease: boolean;
-}> {
-  const swapOptions =
-    options.renameImpl === undefined
-      ? undefined
-      : { renameImpl: options.renameImpl };
-  if (options.dryRun) {
-    const dryRunDir =
-      options.dryRunTargetDir ??
-      join(dirname(targetDir), `${basename(targetDir)}-dry-run`);
-    await atomicSwapDirectory(stagingDir, dryRunDir, swapOptions);
-    return { outputDir: dryRunDir, promotedToRelease: false };
-  }
-  await atomicSwapDirectory(stagingDir, targetDir, swapOptions);
-  return { outputDir: targetDir, promotedToRelease: true };
-}
+const packageRoot = path.resolve(import.meta.dir, "..");
+const projectSpecPath = path.join(packageRoot, "project.yml");
 
 // ─── Small process helpers ──────────────────────────────────────────────────
 
@@ -272,25 +73,17 @@ async function run(
   return "";
 }
 
-function fail(message: string): never {
-  throw new Error(message);
-}
-
 // ─── Untyped-data narrowing ─────────────────────────────────────────────────
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function readPlist(path: string): Promise<Record<string, unknown>> {
-  const text = await run(["plutil", "-convert", "json", "-o", "-", path], {
+async function readPlist(plistPath: string): Promise<Record<string, unknown>> {
+  const text = await run(["plutil", "-convert", "json", "-o", "-", plistPath], {
     capture: true,
   });
   const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    fail(`${path} did not parse as a property-list dictionary`);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    fail(`${plistPath} did not parse as a property-list dictionary`);
   }
-  return parsed;
+  return Object.fromEntries(Object.entries(parsed));
 }
 
 function requireString(
@@ -331,7 +124,7 @@ function readConfiguration(dryRun: boolean): ReleaseConfiguration {
     const value = Bun.env[name];
     return value === undefined || value.length === 0;
   });
-  if (missing.length > 0 && !dryRun) {
+  if (!dryRun && missing.length > 0) {
     const lines = missing.map(
       (name) => `  ${name}\n      ${environmentHelp.get(name) ?? ""}`,
     );
@@ -340,7 +133,7 @@ function readConfiguration(dryRun: boolean): ReleaseConfiguration {
     );
   }
   if (missing.length > 0) {
-    console.log(
+    writeLine(
       `dry run: ${String(missing.length)} unset variable(s) will print as ` +
         `${UNSET} — ${missing.join(", ")}\n`,
     );
@@ -363,7 +156,7 @@ async function preflight(
     fail(`the macOS release lane needs macOS; this is ${process.platform}`);
   }
 
-  const tools: ReadonlyArray<readonly [string, readonly string[], string]> = [
+  const tools: readonly (readonly [string, readonly string[], string])[] = [
     [
       "xcodebuild",
       ["xcodebuild", "-version"],
@@ -427,7 +220,7 @@ async function verifyExportedApp(
   app: string,
   workDirectory: string,
 ): Promise<{ readonly version: string }> {
-  const info = await readPlist(join(app, "Contents", "Info.plist"));
+  const info = await readPlist(path.join(app, "Contents", "Info.plist"));
 
   await assertHardenedRuntime(
     bunRunner,
@@ -439,7 +232,7 @@ async function verifyExportedApp(
     { cwd: packageRoot },
   );
 
-  const entitlementsPath = join(workDirectory, "exported.entitlements");
+  const entitlementsPath = path.join(workDirectory, "exported.entitlements");
   await run([
     "codesign",
     "-d",
@@ -482,7 +275,7 @@ async function collectDsyms(
   archivePath: string,
   dsymDirectory: string,
 ): Promise<readonly string[]> {
-  const source = join(archivePath, "dSYMs");
+  const source = path.join(archivePath, "dSYMs");
   await run(["rm", "-rf", dsymDirectory]);
   await run(["mkdir", "-p", dsymDirectory]);
   await run(["ditto", source, dsymDirectory]);
@@ -507,11 +300,11 @@ async function collectDsyms(
 // ─── The lane ───────────────────────────────────────────────────────────────
 
 function announce(step: string): void {
-  console.log(`\n── ${step} ${"─".repeat(Math.max(0, 70 - step.length))}`);
+  writeLine(`\n── ${step} ${"─".repeat(Math.max(0, 70 - step.length))}`);
 }
 
 function wouldRun(command: readonly string[]): void {
-  console.log(`[dry-run] would run: ${command.join(" ")}`);
+  writeLine(`[dry-run] would run: ${command.join(" ")}`);
 }
 
 async function main(): Promise<void> {
@@ -529,18 +322,18 @@ async function main(): Promise<void> {
   });
 
   let wroteProjectSpec = false;
-  const releaseDirectory = join(packageRoot, ".build", "release");
-  const stagingDirectory = join(
+  const releaseDirectory = path.join(packageRoot, ".build", "release");
+  const stagingDirectory = path.join(
     packageRoot,
     ".build",
     `release-staging-${randomUUID().slice(0, 8)}`,
   );
-  const archivePath = join(stagingDirectory, "TaskNotes.xcarchive");
-  const exportDirectory = join(stagingDirectory, "export");
-  const exportOptionsPath = join(stagingDirectory, "ExportOptions.plist");
-  const dsymDirectory = join(stagingDirectory, "dsyms");
-  const exportedApp = join(exportDirectory, "TaskNotes.app");
-  const archivedApp = join(
+  const archivePath = path.join(stagingDirectory, "TaskNotes.xcarchive");
+  const exportDirectory = path.join(stagingDirectory, "export");
+  const exportOptionsPath = path.join(stagingDirectory, "ExportOptions.plist");
+  const dsymDirectory = path.join(stagingDirectory, "dsyms");
+  const exportedApp = path.join(exportDirectory, "TaskNotes.app");
+  const archivedApp = path.join(
     archivePath,
     "Products",
     "Applications",
@@ -550,7 +343,7 @@ async function main(): Promise<void> {
   try {
     if (versionPlan.changed) {
       if (args.dryRun) {
-        console.log(
+        writeLine(
           `[dry-run] would update project.yml: version ${versionPlan.previousVersion} -> ${versionPlan.nextVersion}, ` +
             `build ${versionPlan.previousBuild} -> ${versionPlan.nextBuild}`,
         );
@@ -583,7 +376,7 @@ async function main(): Promise<void> {
       "-archivePath",
       archivePath,
       "-derivedDataPath",
-      join(packageRoot, ".build", "xcode"),
+      path.join(packageRoot, ".build", "xcode"),
       `MARKETING_VERSION=${versionPlan.nextVersion}`,
       `CURRENT_PROJECT_VERSION=${versionPlan.nextBuild}`,
       // Hardened runtime is enabled on the notarized archive path rather than in
@@ -594,7 +387,7 @@ async function main(): Promise<void> {
 
     announce("collecting debug symbols");
     const dsyms = await collectDsyms(archivePath, dsymDirectory);
-    console.log(`  ${dsyms.join("\n  ")}`);
+    writeLine(`  ${dsyms.join("\n  ")}`);
 
     const exportOptions =
       '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -627,11 +420,11 @@ async function main(): Promise<void> {
     if (args.dryRun) {
       announce("structural checks against the *archived* app");
       await verifyExportedApp(archivedApp, stagingDirectory);
-      console.log("  hardened runtime, entitlements and sandboxing: ok");
+      writeLine("  hardened runtime, entitlements and sandboxing: ok");
 
       announce("what the credentialed half would do");
       wouldRun(exportCommand);
-      const dryRunZip = join(
+      const dryRunZip = path.join(
         releaseDirectory,
         `notarization-TaskNotes-${versionPlan.nextVersion}.zip`,
       );
@@ -644,7 +437,10 @@ async function main(): Promise<void> {
       wouldRun(
         notarizationArchiveCommand(
           exportedApp,
-          join(releaseDirectory, `TaskNotes-${versionPlan.nextVersion}.zip`),
+          path.join(
+            releaseDirectory,
+            `TaskNotes-${versionPlan.nextVersion}.zip`,
+          ),
         ),
       );
       const { outputDir } = await finalizeStagedRelease(
@@ -652,8 +448,8 @@ async function main(): Promise<void> {
         releaseDirectory,
         { dryRun: true },
       );
-      console.log(`  dry-run output ${outputDir}`);
-      console.log(
+      writeLine(`  dry-run output ${outputDir}`);
+      writeLine(
         "\nUnproven without a Developer ID certificate and App Store Connect " +
           "credentials: the export, the notarization round trip, stapling, and the " +
           "Gatekeeper assessment.",
@@ -671,7 +467,7 @@ async function main(): Promise<void> {
     await verifyCodesign(bunRunner, exportedApp, { cwd: packageRoot });
 
     const archiveName = `TaskNotes-${version}.zip`;
-    const notarizationZip = join(
+    const notarizationZip = path.join(
       stagingDirectory,
       `notarization-${archiveName}`,
     );
@@ -693,7 +489,7 @@ async function main(): Promise<void> {
     await verifyCodesign(bunRunner, exportedApp, options);
 
     announce("building the distributable archive");
-    const stagedDistributable = join(stagingDirectory, archiveName);
+    const stagedDistributable = path.join(stagingDirectory, archiveName);
     await run(notarizationArchiveCommand(exportedApp, stagedDistributable));
 
     announce("promoting staged release atomically");
@@ -701,17 +497,21 @@ async function main(): Promise<void> {
       dryRun: false,
     });
 
-    const finalExportedApp = join(releaseDirectory, "export", "TaskNotes.app");
-    const finalDistributable = join(releaseDirectory, archiveName);
-    const finalDsymDirectory = join(releaseDirectory, "dsyms");
+    const finalExportedApp = path.join(
+      releaseDirectory,
+      "export",
+      "TaskNotes.app",
+    );
+    const finalDistributable = path.join(releaseDirectory, archiveName);
+    const finalDsymDirectory = path.join(releaseDirectory, "dsyms");
 
     announce("done");
-    console.log(`  app        ${finalExportedApp}`);
-    console.log(`  archive    ${finalDistributable}`);
-    console.log(`  dSYMs      ${finalDsymDirectory}`);
-    console.log(
+    writeLine(`  app        ${finalExportedApp}`);
+    writeLine(`  archive    ${finalDistributable}`);
+    writeLine(`  dSYMs      ${finalDsymDirectory}`);
+    writeLine(
       `\n${archiveName} is the notarized, stapled build to hand out.\n` +
-        `Keep ${basename(finalDsymDirectory)} somewhere permanent to symbolicate ` +
+        `Keep ${path.basename(finalDsymDirectory)} somewhere permanent to symbolicate ` +
         "crash reports from this build.",
     );
   } catch (error) {
