@@ -230,6 +230,7 @@
     "temporal-workload-agent-task": {
       "project_key": "temporal-workload-agent-task",
       "name": "temporal agent-task",
+      "key_scopes": ["api.model.read", "api.responses.write"],
       "onepassword_targets": [
         {
           "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
