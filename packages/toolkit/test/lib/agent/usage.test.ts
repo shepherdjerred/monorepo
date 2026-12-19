@@ -155,12 +155,12 @@ test("uses only the current managed process and exposes display fields from snap
   const labels = {
     "sj.usage.launch": "present",
     "sj.usage.pid": "7",
-    "sj.usage.provider": "cursor",
+    "sj.usage.provider": "grok",
   };
   await writePrivateJson(path.join(reporter.root, "usage", "t1.json"), {
     launchId: "present",
     session: {
-      provider: "cursor",
+      provider: "grok",
       sessionId: "current",
       model: "Grok Build",
       modelSource: "live",
@@ -186,7 +186,7 @@ test("uses only the current managed process and exposes display fields from snap
   expect(await readAgentUsage(["t1"], opts(7))).toEqual({
     terminals: {
       t1: {
-        provider: "cursor",
+        provider: "grok",
         model: "Grok Build",
         modelSource: "live",
         sessionId: "current",
