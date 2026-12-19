@@ -19,6 +19,48 @@ const QUIET_SEVERITIES = new Set(["none", "silent", "suggestion"]);
 const SEVERITY_KEY =
   /^(?:dotnet_diagnostic\.(?<id>[^.]+)|dotnet_analyzer_diagnostic(?:\.(?<category>[^.]+))?)\.severity$/u;
 
+function isEditorconfigBlank(line: string): boolean {
+  return line === "" || line.startsWith("#") || line.startsWith(";");
+}
+
+/** The entry one `key = value` line records in `section`, if any. */
+function editorconfigSetting(
+  line: string,
+  section: string,
+): string | undefined {
+  const [key = "", value = ""] = line.split("=").map((part) => part.trim());
+  const match = SEVERITY_KEY.exec(key)?.groups;
+  if (match !== undefined && QUIET_SEVERITIES.has(value.toLowerCase())) {
+    const id = match["id"] ?? match["category"] ?? "all";
+    return `severity ${id} ${value} @ ${section}`;
+  }
+  if (key === "generated_code" && value.toLowerCase() === "true") {
+    return `generated-code @ ${section}`;
+  }
+  return undefined;
+}
+
+function editorconfigEntries(text: string): string[] {
+  const entries: string[] = [];
+  let section = "*";
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (isEditorconfigBlank(line)) {
+      continue;
+    }
+    const header = /^\[(?<glob>.*)\]$/u.exec(line)?.groups?.["glob"];
+    if (header !== undefined) {
+      section = header;
+      continue;
+    }
+    const entry = editorconfigSetting(line, section);
+    if (entry !== undefined) {
+      entries.push(entry);
+    }
+  }
+  return entries;
+}
+
 /**
  * `.editorconfig`: analyzer severities lowered to none, silent or suggestion,
  * and sections marked `generated_code`. `warning` is not recorded: the
@@ -29,30 +71,7 @@ export const editorconfig: Collector = {
   family: "editorconfig",
   pathspecs: ["*.editorconfig"],
   file: /(?:^|\/)\.editorconfig$/u,
-  entries: (_path, text) => {
-    const entries: string[] = [];
-    let section = "*";
-    for (const raw of text.split("\n")) {
-      const line = raw.trim();
-      if (line === "" || line.startsWith("#") || line.startsWith(";")) {
-        continue;
-      }
-      const header = /^\[(?<glob>.*)\]$/u.exec(line)?.groups?.["glob"];
-      if (header !== undefined) {
-        section = header;
-        continue;
-      }
-      const [key = "", value = ""] = line.split("=").map((part) => part.trim());
-      const match = SEVERITY_KEY.exec(key)?.groups;
-      if (match !== undefined && QUIET_SEVERITIES.has(value.toLowerCase())) {
-        const id = match["id"] ?? match["category"] ?? "all";
-        entries.push(`severity ${id} ${value} @ ${section}`);
-      } else if (key === "generated_code" && value.toLowerCase() === "true") {
-        entries.push(`generated-code @ ${section}`);
-      }
-    }
-    return plain(entries);
-  },
+  entries: (_path, text) => plain(editorconfigEntries(text)),
 };
 
 const MSBUILD_LISTS = new Set(["NoWarn", "WarningsNotAsErrors"]);
@@ -78,6 +97,20 @@ function msbuildProperties(node: unknown): [string, string][] {
   );
 }
 
+/** The entries one MSBuild property records: list codes or a relaxed value. */
+function msbuildEntries(name: string, value: string): string[] {
+  if (MSBUILD_LISTS.has(name)) {
+    return value
+      .split(/[;,]/u)
+      .map((part) => part.trim())
+      .filter((code) => code !== "" && !code.startsWith("$("))
+      .map((code) => `${name} ${code}`);
+  }
+  return MSBUILD_RELAXED.get(name) === value.trim().toLowerCase()
+    ? [`${name} ${value.trim()}`]
+    : [];
+}
+
 /** MSBuild: `NoWarn`, `WarningsNotAsErrors`, analyzers or nullability off. */
 export const msbuild: Collector = {
   family: "msbuild",
@@ -88,19 +121,11 @@ export const msbuild: Collector = {
       ignoreAttributes: true,
       parseTagValue: false,
     });
-    const entries: string[] = [];
-    for (const [name, value] of msbuildProperties(parser.parse(text))) {
-      if (MSBUILD_LISTS.has(name)) {
-        for (const code of value.split(/[;,]/u).map((part) => part.trim())) {
-          if (code !== "" && !code.startsWith("$(")) {
-            entries.push(`${name} ${code}`);
-          }
-        }
-      } else if (MSBUILD_RELAXED.get(name) === value.trim().toLowerCase()) {
-        entries.push(`${name} ${value.trim()}`);
-      }
-    }
-    return plain(entries);
+    return plain(
+      msbuildProperties(parser.parse(text)).flatMap(([name, value]) =>
+        msbuildEntries(name, value),
+      ),
+    );
   },
 };
 
