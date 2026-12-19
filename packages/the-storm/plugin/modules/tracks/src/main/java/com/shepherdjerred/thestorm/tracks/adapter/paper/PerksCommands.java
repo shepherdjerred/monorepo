@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.Confirmations;
 import com.shepherdjerred.thestorm.tracks.domain.TrackIds;
 import com.shepherdjerred.thestorm.tracks.domain.TrackProgress;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import com.shepherdjerred.thestorm.tracks.domain.Wording;
 import com.shepherdjerred.thestorm.tracks.domain.purchase.TrackStanding;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -99,8 +100,7 @@ final class PerksCommands {
     var track = TrackIds.parse(id);
     if (track.isEmpty()) {
       sender.sendMessage(
-          Replies.error(
-              "There is no track called " + id + ". Tracks: " + String.join(", ", TrackIds.all())));
+          Replies.error(TracksCopy.commandUnknownTrack(id, String.join(", ", TrackIds.all()))));
     }
     return track;
   }
@@ -115,7 +115,7 @@ final class PerksCommands {
 
   private int overview(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players have tracks; try /perks info <track>."));
+      sender.sendMessage(Replies.error(TracksCopy.commandOverviewPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     paper
@@ -150,7 +150,7 @@ final class PerksCommands {
 
   private int buy(CommandSender sender, String id) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players can train tracks."));
+      sender.sendMessage(Replies.error(TracksCopy.commandBuyPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     track(sender, id).ifPresent(track -> buy(player, track));
@@ -186,21 +186,16 @@ final class PerksCommands {
 
   private void offer(Player player, Quote quote) {
     pendingBuys.offer(player.getUniqueId(), quote, paper.time().instant());
-    var primaryNote =
-        useCases.cache().progress(player.getUniqueId()).flatMap(TrackProgress::primary).isEmpty()
-            ? " It will be your primary track: no other track can pass its level."
-            : "";
+    var becomesPrimary =
+        useCases.cache().progress(player.getUniqueId()).flatMap(TrackProgress::primary).isEmpty();
+    var offerText = presenter.explanations().offer(quote);
+    var trackId = quote.track().id();
+    var window = Wording.wait(paper.confirmWindow());
     player.sendMessage(
         Replies.info(
-            "Train "
-                + presenter.explanations().offer(quote)
-                + "?"
-                + primaryNote
-                + " Run /perks buy "
-                + quote.track().id()
-                + " again within "
-                + Wording.wait(paper.confirmWindow())
-                + " to confirm."));
+            becomesPrimary
+                ? TracksCopy.commandBuyConfirmPrimary(offerText, trackId, window)
+                : TracksCopy.commandBuyConfirm(offerText, trackId, window)));
   }
 
   private void bought(Player player, Result<Purchase, List<PurchaseProblem>> result) {
@@ -208,12 +203,12 @@ final class PerksCommands {
       case Result.Ok<Purchase, List<PurchaseProblem>>(var purchase) -> {
         player.sendMessage(
             Replies.success(
-                "You trained " + presenter.explanations().offer(purchase.quote()) + "."));
+                TracksCopy.commandBought(presenter.explanations().offer(purchase.quote()))));
         if (purchase.primary()) {
           player.sendMessage(
               Replies.info(
-                  presenter.explanations().name(purchase.quote().track())
-                      + " is now your primary track."));
+                  TracksCopy.commandPrimarySet(
+                      presenter.explanations().name(purchase.quote().track()))));
         }
       }
       case Result.Err<Purchase, List<PurchaseProblem>>(var problems) -> explain(player, problems);

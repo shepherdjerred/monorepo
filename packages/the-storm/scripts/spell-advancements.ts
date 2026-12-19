@@ -2,16 +2,18 @@
 /**
  * Writes one advancement per spell in the Spells tab
  * (`d_spells/<id>.json`) from the `spell(...)` lines in the advancements
- * module's Catalog. A new spell's advancement is then one Catalog line plus
- * this command. CatalogTest checks the files against the Catalog and every
- * SpellKind; `--check` fails when a file differs from what this script writes,
- * byte for byte, or when a spell file has no Catalog line.
+ * module's Catalog (and extracted `copy/advancements.yml`). A new spell's
+ * advancement is then one Catalog/copy entry plus this command. CatalogTest
+ * checks the files against the Catalog and every SpellKind; `--check` fails
+ * when a file differs from what this script writes, byte for byte, or when a
+ * spell file has no Catalog line.
  *
  *   bun scripts/spell-advancements.ts          # write the files
  *   bun scripts/spell-advancements.ts --check  # verify them
  */
 import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 const ADVANCEMENTS = path.join(ROOT, "plugin/modules/advancements/src/main");
@@ -19,6 +21,7 @@ const CATALOG = path.join(
   ADVANCEMENTS,
   "java/com/shepherdjerred/thestorm/advancements/domain/Catalog.java",
 );
+const COPY_CATALOG = path.join(ADVANCEMENTS, "resources/copy/advancements.yml");
 const FOLDER = path.join(
   ADVANCEMENTS,
   "resources/datapacks/quiet-iron-pick/data/thestorm/advancement/d_spells",
@@ -34,10 +37,37 @@ export type SpellAdvancement = {
   readonly icon: string;
 };
 
+export type AdvancementsCopyCatalog = ReadonlyMap<
+  string,
+  { readonly title: string; readonly description: string }
+>;
+
+type MatchedSpell = {
+  readonly index: number;
+  readonly spell: SpellAdvancement;
+};
+
+const CopyEntrySchema = z.object({
+  title: z.string(),
+  description: z.string(),
+});
+
+const AdvancementsCopySchema = z.object({
+  spells: z.record(z.string(), z.unknown()),
+});
+
 const JAVA_STRING = String.raw`"((?:[^"\\]|\\.)*)"`;
 const SPELL_LINE = new RegExp(
   String.raw`\bspell\(\s*out,\s*"([a-z]+)",\s*new Copy\(\s*` +
     `${JAVA_STRING},\\s*${JAVA_STRING},\\s*${JAVA_STRING}` +
+    String.raw`\s*\)\s*\);`,
+  "g",
+);
+const SPELL_COPY_LINE = new RegExp(
+  String.raw`\bspell\(\s*out,\s*"([a-z]+)",\s*new Copy\(\s*` +
+    String.raw`AdvancementsCopy\.(spells[A-Za-z]+Title)\(\),\s*` +
+    String.raw`AdvancementsCopy\.(spells[A-Za-z]+Description)\(\),\s*` +
+    JAVA_STRING +
     String.raw`\s*\)\s*\);`,
   "g",
 );
@@ -52,26 +82,104 @@ function javaString(body: string): string {
   return text;
 }
 
-/** Every `spell(out, "<id>", new Copy(title, description, icon))` line, in Catalog order. */
-export function spellAdvancements(catalog: string): SpellAdvancement[] {
-  const spells = [...catalog.matchAll(SPELL_LINE)].map(
-    ([, id, title, description, icon]) => {
-      if (
-        id === undefined ||
-        title === undefined ||
-        description === undefined ||
-        icon === undefined
-      ) {
-        throw new Error("spell line without all four parts");
-      }
-      return {
+function capitalize(word: string): string {
+  return word.length === 0
+    ? word
+    : `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`;
+}
+
+/** Parses `spells.<id>.{title,description}` entries from `copy/advancements.yml`. */
+export function parseAdvancementsCopy(
+  yamlText: string,
+): AdvancementsCopyCatalog {
+  const parsed = AdvancementsCopySchema.parse(Bun.YAML.parse(yamlText));
+  const spells = new Map<
+    string,
+    { readonly title: string; readonly description: string }
+  >();
+  for (const [id, raw] of Object.entries(parsed.spells)) {
+    const entry = CopyEntrySchema.safeParse(raw);
+    if (entry.success) {
+      spells.set(id, entry.data);
+    }
+  }
+  return spells;
+}
+
+function matchLiteralSpells(catalog: string): MatchedSpell[] {
+  return [...catalog.matchAll(SPELL_LINE)].map((match) => {
+    const [, id, title, description, icon] = match;
+    if (
+      id === undefined ||
+      title === undefined ||
+      description === undefined ||
+      icon === undefined
+    ) {
+      throw new Error("spell line without all four parts");
+    }
+    return {
+      index: match.index,
+      spell: {
         id,
         title: javaString(title),
         description: javaString(description),
         icon: javaString(icon),
-      };
-    },
-  );
+      },
+    };
+  });
+}
+
+function matchCopySpells(
+  catalog: string,
+  copy: AdvancementsCopyCatalog,
+): MatchedSpell[] {
+  return [...catalog.matchAll(SPELL_COPY_LINE)].map((match) => {
+    const [, id, titleMethod, descriptionMethod, icon] = match;
+    if (
+      id === undefined ||
+      titleMethod === undefined ||
+      descriptionMethod === undefined ||
+      icon === undefined
+    ) {
+      throw new Error("spell copy line without all four parts");
+    }
+    const expectedPrefix = `spells${capitalize(id)}`;
+    if (
+      titleMethod !== `${expectedPrefix}Title` ||
+      descriptionMethod !== `${expectedPrefix}Description`
+    ) {
+      throw new Error(
+        `spell "${id}" references mismatched copy methods ${titleMethod}/${descriptionMethod}`,
+      );
+    }
+    const entry = copy.get(id);
+    if (entry === undefined) {
+      throw new Error(
+        `advancements.yml missing spells.${id}.title/description`,
+      );
+    }
+    return {
+      index: match.index,
+      spell: {
+        id,
+        title: entry.title,
+        description: entry.description,
+        icon: javaString(icon),
+      },
+    };
+  });
+}
+
+/** Every `spell(out, "<id>", new Copy(...))` line, in Catalog order. */
+export function spellAdvancements(
+  catalog: string,
+  copy?: AdvancementsCopyCatalog,
+): SpellAdvancement[] {
+  const matched = [
+    ...matchLiteralSpells(catalog),
+    ...(copy === undefined ? [] : matchCopySpells(catalog, copy)),
+  ].toSorted((a, b) => a.index - b.index);
+  const spells = matched.map((item) => item.spell);
   const calls = [...catalog.matchAll(SPELL_CALL)].length;
   if (calls !== spells.length) {
     throw new Error(
@@ -129,7 +237,8 @@ async function differing(
 }
 
 async function main(check: boolean): Promise<number> {
-  const spells = spellAdvancements(await Bun.file(CATALOG).text());
+  const copy = parseAdvancementsCopy(await Bun.file(COPY_CATALOG).text());
+  const spells = spellAdvancements(await Bun.file(CATALOG).text(), copy);
   const expected = new Map(
     spells.map((spell) => [`${spell.id}.json`, render(spell)]),
   );

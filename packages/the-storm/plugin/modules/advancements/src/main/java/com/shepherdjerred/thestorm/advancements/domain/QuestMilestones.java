@@ -43,16 +43,16 @@ public final class QuestMilestones {
       out.add(
           new Definition(
               "notes_" + count,
-              "Field notes: " + count,
-              "Collect " + count + " field notes.",
+              AdvancementsCopy.survivalJournalNotesTitle(count),
+              AdvancementsCopy.survivalJournalNotesDescription(count),
               "minecraft:paper"));
     }
     for (var region : List.of("spawn", "sewers", "library", "wilds")) {
       out.add(
           new Definition(
               "notes_" + region,
-              region + " field notes",
-              "Collect all " + region + " field notes.",
+              AdvancementsCopy.survivalJournalNotesRegionTitle(region),
+              AdvancementsCopy.survivalJournalNotesRegionDescription(region),
               "minecraft:book"));
     }
     for (var kind : List.of("daily", "weekly")) {
@@ -61,24 +61,34 @@ public final class QuestMilestones {
         out.add(
             new Definition(
                 kind + "_" + count,
-                kind + " quests: " + count,
-                "Complete " + count + " " + kind + " board quests.",
+                AdvancementsCopy.survivalJournalRepeatableTitle(kind, count),
+                AdvancementsCopy.survivalJournalRepeatableDescription(count, kind),
                 "minecraft:writable_book"));
       }
     }
     for (var id : FINALES) {
       var name = name(id);
-      out.add(new Definition(id, name, "Complete " + name + ".", "minecraft:written_book"));
+      out.add(
+          new Definition(
+              id,
+              name,
+              AdvancementsCopy.survivalJournalCompleteDescription(name),
+              "minecraft:written_book"));
     }
     for (var id : List.of("the-south-mines", "ready-for-battle", "the-gate-ledger")) {
       var name = name(id);
-      out.add(new Definition(id, name, "Complete " + name + ".", "minecraft:written_book"));
+      out.add(
+          new Definition(
+              id,
+              name,
+              AdvancementsCopy.survivalJournalCompleteDescription(name),
+              "minecraft:written_book"));
     }
     out.add(
         new Definition(
             "all_finales",
-            "Storykeeper",
-            "Complete all eight regional finales.",
+            AdvancementsCopy.survivalJournalAllFinalesTitle(),
+            AdvancementsCopy.survivalJournalAllFinalesDescription(),
             "minecraft:knowledge_book"));
     return List.copyOf(out);
   }

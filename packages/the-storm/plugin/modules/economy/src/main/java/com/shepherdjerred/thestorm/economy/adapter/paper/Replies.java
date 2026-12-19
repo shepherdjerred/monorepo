@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.economy.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.economy.domain.EconomyCopy;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.audience.Audience;
@@ -14,7 +15,7 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
  */
 final class Replies {
 
-  static final String LABEL = "Wallet";
+  static final String LABEL = EconomyCopy.label();
 
   private final Scheduler scheduler;
   private final ComponentLogger logger;
@@ -60,6 +61,6 @@ final class Replies {
 
   private void fail(Audience audience, Throwable failure) {
     logger.error("Economy operation failed", failure);
-    audience.sendMessage(error("The ledger is unavailable right now; try again."));
+    audience.sendMessage(error(EconomyCopy.errorLedgerUnavailable()));
   }
 }

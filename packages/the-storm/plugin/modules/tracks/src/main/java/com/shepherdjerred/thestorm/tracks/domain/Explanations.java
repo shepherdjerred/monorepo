@@ -11,7 +11,7 @@ import java.util.function.LongFunction;
 public final class Explanations {
 
   /** What a player whose tracks failed to load is told. */
-  public static final String LOAD_FAILED = "Your tracks could not be loaded; try again shortly.";
+  public static final String LOAD_FAILED = TracksCopy.problemLoadFailed();
 
   private final TracksConfig config;
   private final LongFunction<String> crystals;
@@ -37,47 +37,36 @@ public final class Explanations {
 
   /** {@code track} at {@code level}, for example "Mechanic III". */
   public String ranked(Track track, int level) {
-    return name(track) + " " + Wording.numeral(level);
+    return TracksCopy.formatRanked(name(track), Wording.numeral(level));
   }
 
   /** What {@code quote} buys and costs, for example "Mechanic II for 1,500 crystals". */
   public String offer(Quote quote) {
-    return ranked(quote.track(), quote.level()) + " for " + crystals(quote.cost());
+    return TracksCopy.formatOffer(ranked(quote.track(), quote.level()), crystals(quote.cost()));
   }
 
   /** Why a purchase was refused, as of {@code now}. */
   public String explain(PurchaseProblem problem, Instant now) {
     return switch (problem) {
-      case PurchaseProblem.AlreadyMaxed(var track) ->
-          name(track) + " is already at its highest level.";
+      case PurchaseProblem.AlreadyMaxed(var track) -> TracksCopy.problemAlreadyMaxed(name(track));
       case PurchaseProblem.NotNextLevel(var track, var current, var requested) ->
           notNext(track, current, requested);
       case PurchaseProblem.AbovePrimary(var track, var requested, var primary, var primaryLevel) ->
-          "Your primary track is "
-              + ranked(primary, primaryLevel)
-              + "; it must reach "
-              + Wording.numeral(requested)
-              + " before "
-              + name(track)
-              + " can.";
+          TracksCopy.problemAbovePrimary(
+              ranked(primary, primaryLevel), Wording.numeral(requested), name(track));
       case PurchaseProblem.CoolingDown(var availableAt) ->
-          "You can train again in " + Wording.wait(Duration.between(now, availableAt)) + ".";
+          TracksCopy.problemCoolingDown(Wording.wait(Duration.between(now, availableAt)));
       case PurchaseProblem.CannotAfford(var cost, var balance) ->
-          "You need " + crystals(cost) + " and have " + crystals(balance) + ".";
+          TracksCopy.problemCannotAfford(crystals(cost), crystals(balance));
       case PurchaseProblem.QuoteChanged(var offered, var current) ->
-          "The offer changed from " + offer(offered) + " to " + offer(current) + "; check again.";
-      case PurchaseProblem.StillLoading() ->
-          "Your tracks are still loading; try again in a moment.";
+          TracksCopy.problemQuoteChanged(offer(offered), offer(current));
+      case PurchaseProblem.StillLoading() -> TracksCopy.problemStillLoading();
       case PurchaseProblem.LoadFailed() -> LOAD_FAILED;
-      case PurchaseProblem.PermissionsUnavailable() ->
-          "Track permissions are temporarily unavailable; no crystals were charged. Try again shortly.";
-      case PurchaseProblem.ShuttingDown() -> "The server is stopping; train again once it is back.";
-      case PurchaseProblem.AlreadyBuying() ->
-          "You are already buying a level; wait for it to finish.";
+      case PurchaseProblem.PermissionsUnavailable() -> TracksCopy.problemPermissionsUnavailable();
+      case PurchaseProblem.ShuttingDown() -> TracksCopy.problemShuttingDown();
+      case PurchaseProblem.AlreadyBuying() -> TracksCopy.problemAlreadyBuying();
       case PurchaseProblem.NotRecorded(var quote) ->
-          "Buying "
-              + ranked(quote.track(), quote.level())
-              + " could not be saved, so your crystals were refunded. Try again.";
+          TracksCopy.problemNotRecorded(ranked(quote.track(), quote.level()));
     };
   }
 
@@ -85,27 +74,24 @@ public final class Explanations {
   public String explain(AdminProblem problem) {
     return switch (problem) {
       case AdminProblem.AbovePrimary(var track, var level, var primary, var primaryLevel) ->
-          ranked(track, level)
-              + " would pass the primary track, "
-              + ranked(primary, primaryLevel)
-              + ".";
+          TracksCopy.adminProblemAbovePrimary(ranked(track, level), ranked(primary, primaryLevel));
       case AdminProblem.BelowSecondary(var primary, var level, var secondary, var secondaryLevel) ->
-          "The primary track, "
-              + name(primary)
-              + ", cannot go below "
-              + ranked(secondary, secondaryLevel)
-              + (level == 0 ? "." : " (asked for " + Wording.numeral(level) + ").");
+          level == 0
+              ? TracksCopy.adminProblemBelowSecondaryReset(
+                  name(primary), ranked(secondary, secondaryLevel))
+              : TracksCopy.adminProblemBelowSecondary(
+                  name(primary), ranked(secondary, secondaryLevel), Wording.numeral(level));
       case AdminProblem.WouldChangePrimary(var primary) ->
-          name(primary) + " is the primary track; use /perks admin reset to change it.";
+          TracksCopy.adminProblemWouldChangePrimary(name(primary));
     };
   }
 
   private String notNext(Track track, int current, int requested) {
     if (current == 0) {
-      return "Start " + name(track) + " at I.";
+      return TracksCopy.problemStartAtOne(name(track));
     }
     return requested <= current
-        ? "You already have " + ranked(track, current) + "."
-        : "Train " + ranked(track, current + 1) + " first.";
+        ? TracksCopy.problemAlreadyOwned(ranked(track, current))
+        : TracksCopy.problemTrainFirst(ranked(track, current + 1));
   }
 }

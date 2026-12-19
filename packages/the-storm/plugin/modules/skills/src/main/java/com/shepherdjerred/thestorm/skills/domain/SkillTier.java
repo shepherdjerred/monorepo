@@ -4,13 +4,13 @@ import java.util.Optional;
 
 /** Mastery rank tiers across the 0–1000 skill progression scale. */
 public enum SkillTier {
-  NOVICE(0, "Novice", "#9E9E9E"),
-  INITIATE(50, "Initiate", "#E0E0E0"),
-  APPRENTICE(100, "Apprentice", "#55FF55"),
-  JOURNEYMAN(250, "Journeyman", "#55FFFF"),
-  EXPERT(500, "Expert", "#AA55FF"),
-  MASTER(750, "Master", "#FFAA00"),
-  GRANDMASTER(1000, "Grandmaster", "#FFD700");
+  NOVICE(0, SkillsCopy.tierNovice(), "#9E9E9E"),
+  INITIATE(50, SkillsCopy.tierInitiate(), "#E0E0E0"),
+  APPRENTICE(100, SkillsCopy.tierApprentice(), "#55FF55"),
+  JOURNEYMAN(250, SkillsCopy.tierJourneyman(), "#55FFFF"),
+  EXPERT(500, SkillsCopy.tierExpert(), "#AA55FF"),
+  MASTER(750, SkillsCopy.tierMaster(), "#FFAA00"),
+  GRANDMASTER(1000, SkillsCopy.tierGrandmaster(), "#FFD700");
 
   private final int minLevel;
   private final String displayName;

@@ -7,6 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.shards.domain.Bonuses;
 import com.shepherdjerred.thestorm.shards.domain.Opponent;
+import com.shepherdjerred.thestorm.shards.domain.ShardsCopy;
 import com.shepherdjerred.thestorm.shards.domain.StormPiece;
 import com.shepherdjerred.thestorm.shards.domain.StormTier;
 import com.shepherdjerred.thestorm.shards.domain.Upgrades;
@@ -61,7 +62,7 @@ final class ShardsCommand {
 
   private int info(CommandContext<CommandSourceStack> context) {
     if (!(context.getSource().getExecutor() instanceof Player player)) {
-      kit.text().error(context.getSource().getSender(), "Only players hold items.");
+      kit.text().error(context.getSource().getSender(), ShardsCopy.commandPlayersOnly());
       return 0;
     }
     var messages = kit.text().messages();

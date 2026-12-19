@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.world.adapter.paper;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.NetherOrigins;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
+import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.PortalType;
 import org.bukkit.entity.Player;
@@ -53,7 +55,7 @@ public final class NetherReturns implements Listener {
     var destination = player.getServer().getWorld(origin);
     if (destination == null || worlds.named(origin).isEmpty()) {
       event.setCancelled(true);
-      player.sendMessage("Your return world is unavailable. Use /home or contact staff.");
+      player.sendMessage(Component.text(WorldCopy.netherReturnUnavailable()));
       return;
     }
     event.setTargetWorld(destination);

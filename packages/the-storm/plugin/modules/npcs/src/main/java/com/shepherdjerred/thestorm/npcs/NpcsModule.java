@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
 import com.shepherdjerred.thestorm.npcs.app.Trainer;
 import com.shepherdjerred.thestorm.npcs.app.TrainerWording;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceCompiler;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
 import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceFile;
@@ -195,8 +196,7 @@ public final class NpcsModule implements StormModule {
                       () ->
                           player.sendMessage(
                               HouseStyle.info(
-                                  npc.name(),
-                                  Component.text("I've stepped away from my stall.")))));
+                                  npc.name(), Component.text(NpcsCopy.talkAwayFromStall())))));
     }
   }
 

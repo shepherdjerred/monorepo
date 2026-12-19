@@ -1,0 +1,23 @@
+# Human-visible copy for the world module.
+map:
+  border_label: "World border"
+
+border:
+  edge_reached: "You've reached the edge of the world."
+
+merchant:
+  trader_name: "Windmill Trader"
+
+nether:
+  return_unavailable: "Your return world is unavailable. Use /home or contact staff."
+
+ambient:
+  weather_thunder: "Thunder rolls above the windmill."
+  weather_rain: "Rain rattles the windmill sails."
+  weather_clear: "The sky is clear at the windmill."
+  rumor: "Rumor: {weather} {memory}"
+  memories:
+    - "Old hands remember using the windmill's emerald pad for Storm Shards when it rained."
+    - "The old spawn had a blacksmith, bakery, watchtowers, and this windmill."
+    - "Braxton tended the Crystal Bank when it opened in 2015."
+    - "Twenty-one eggs were hidden for the April 2015 Easter hunt."

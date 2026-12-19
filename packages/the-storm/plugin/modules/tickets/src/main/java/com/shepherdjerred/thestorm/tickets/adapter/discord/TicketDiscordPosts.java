@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.discord.app.TicketDetails;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
 import com.shepherdjerred.thestorm.tickets.app.TicketSnapshot;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
@@ -54,11 +55,7 @@ public final class TicketDiscordPosts {
       relay.notifyPlayer(
           ticket.reporter(),
           DmCategory.TICKET_REPLIES,
-          "There is a reply on ticket #"
-              + ticket.id()
-              + ". Read it in game with `/ticket view "
-              + ticket.id()
-              + "`.");
+          TicketsCopy.discordReplyNotice(ticket.id()));
     } catch (RuntimeException failure) {
       logger.error(Component.text("tickets: sending a reporter reply notice failed"), failure);
     }
