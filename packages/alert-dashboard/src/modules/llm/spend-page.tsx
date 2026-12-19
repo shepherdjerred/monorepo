@@ -24,6 +24,8 @@ import {
   summarizeSpendMetrics,
 } from "./presentation.ts";
 
+const DAILY_CHART_LABEL = "Daily UTC reconciliation · last 30 days";
+
 export function LlmSpendPage(): React.JSX.Element {
   const spendQuery = useQuery(llmSpendQuery());
   const dailyQuery = useQuery(llmDailySpendQuery());
@@ -92,11 +94,7 @@ export function LlmSpendPage(): React.JSX.Element {
 
               <Section
                 title="API Cash Spend vs. Subscription Equivalent Value"
-                actions={
-                  <span className="llm-muted">
-                    Daily UTC reconciliation · last 30 days
-                  </span>
-                }
+                actions={<span className="llm-muted">{DAILY_CHART_LABEL}</span>}
               >
                 <LoadingBlock
                   values={{ daily: loadedDaily }}
