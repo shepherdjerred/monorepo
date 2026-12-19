@@ -26,6 +26,11 @@ Application state (subscriptions, competitions, guilds) is PostgreSQL 18
 managed by Prisma (`@prisma/adapter-pg`). Report images are rendered by
 `@scout-for-lol/report`.
 
+The hosted application, gateway, and activity worker use PostgreSQL TLS with
+hostname and certificate verification against the mounted homelab CA bundle.
+Prisma Migrate uses its native PostgreSQL engine. Its Linux process loads the
+same bundle through OpenSSL and enables strict certificate verification.
+
 Product announcements commit their intent and recoverable Workflow start in
 PostgreSQL. Announcements freeze their content and chart artifacts in S3 before
 delivery. Ambiguous external effects require operator reconciliation.
