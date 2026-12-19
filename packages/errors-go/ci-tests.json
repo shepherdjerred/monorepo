@@ -3,8 +3,15 @@
   "package": "@shepherdjerred/errors-go",
   "steps": [
     {
-      "runner": "go",
-      "args": ["./..."]
+      "runner": "command",
+      "name": "errors-go",
+      "command": [
+        "bun",
+        "../../scripts/ci/go-test-junit.ts",
+        "test",
+        "-race",
+        "./..."
+      ]
     }
   ]
 }
