@@ -304,9 +304,10 @@ export function createPlexDeployment(
   // Plex publishes its client ports as hostPorts, and a hostPort keeps the
   // client's address, so LAN players and discovery arrive from the LAN rather
   // than from a pod. `media-ingress-policy` admits only namespaces; this adds
-  // the LAN for the Plex pod alone, on exactly the published ports. Nothing
-  // here admits the internet: remote access through a router port-forward to
-  // 32400 would arrive from public addresses and needs its own rule.
+  // the LAN for the Plex pod alone, on exactly the published ports, and the
+  // public internet on 32400 alone: the router forwards WAN 32400 to this
+  // hostPort (`asuswrt_port_forward.plex`) for Remote Access. Without it Plex
+  // reports "Not Reachable" and remote players fall back to the Relay.
   new KubeNetworkPolicy(chart, "plex-lan-ingress-policy", {
     metadata: { name: "plex-lan-ingress-policy" },
     spec: {
@@ -325,6 +326,7 @@ export function createPlexDeployment(
             udp(32_412, 32_414),
           ],
         },
+        { from: [publicAddressPeer()], ports: [tcp(32_400)] },
       ],
     },
   });
