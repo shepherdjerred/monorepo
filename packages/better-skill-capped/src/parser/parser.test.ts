@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { ManifestSchema, type Manifest } from "./manifest.ts";
+import {
+  ManifestSchema,
+  type Manifest,
+} from "@shepherdjerred/better-skill-capped-manifest";
 import {
   getCourseImageUrl,
   getImageUrl,
@@ -105,6 +108,18 @@ describe("parseManifest", () => {
     expect(kaisa.skillCappedUrl).toBe(
       "https://www.skill-capped.com/lol/commentaries/89vr3hw8qk",
     );
+  });
+
+  test("uses a generic title when commentary matchup metadata is missing", () => {
+    const data = structuredClone(fixture);
+    const first = must(data.commentaries[0]);
+    data.commentaries[0] = {
+      ...first,
+      yourChampion: "",
+      theirChampion: "",
+    };
+    const content = parseManifest(ManifestSchema.parse(data));
+    expect(must(content.commentaries[0]).title).toBe("Commentary by Hector");
   });
 
   test("builds video URLs and release dates", () => {

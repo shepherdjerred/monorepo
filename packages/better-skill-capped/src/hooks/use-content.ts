@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import type { Content, ContentItem } from "#src/model/content";
-import type { Manifest } from "#src/parser/manifest";
+import type { Manifest } from "@shepherdjerred/better-skill-capped-manifest";
 import { parseManifest } from "#src/parser/parser";
 import { MANIFEST_QUERY_KEY, fetchManifest } from "./use-manifest.ts";
 

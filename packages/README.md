@@ -85,6 +85,7 @@ hold only scoped invariants that agents must keep in context.
 | Package                                           | Description                                                                                 |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [agent-identity](agent-identity/)                 | Canonical agent identity schemas, environment detection, header codecs, and registry client |
+| [BSC manifest](better-skill-capped-manifest/)     | Skill Capped catalog contract shared by the site and daily publisher                        |
 | [astro-opengraph-images](astro-opengraph-images/) | Astro integration generating Open Graph images (published to npm)                           |
 | [webring](webring/)                               | RSS-fed webring component (published to npm)                                                |
 | [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate              |

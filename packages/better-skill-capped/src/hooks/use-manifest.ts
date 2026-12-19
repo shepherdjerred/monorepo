@@ -2,7 +2,7 @@ import {
   MANIFEST_SCHEMA_VERSION,
   ManifestSchema,
   type Manifest,
-} from "#src/parser/manifest";
+} from "@shepherdjerred/better-skill-capped-manifest";
 
 export const MANIFEST_QUERY_KEY = ["manifest", MANIFEST_SCHEMA_VERSION];
 

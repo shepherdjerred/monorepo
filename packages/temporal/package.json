@@ -52,6 +52,7 @@
   "dependencies": {
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/analytics": "workspace:*",
+    "@shepherdjerred/better-skill-capped-manifest": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
     "@shepherdjerred/root-scripts": "workspace:*",

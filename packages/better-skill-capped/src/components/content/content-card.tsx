@@ -156,21 +156,25 @@ function CommentaryCard(
       <CardContent className="grid gap-4 sm:grid-cols-[1fr_16rem]">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-lg font-semibold">
-            <ChampionIcon name={commentary.champion} />
+            {commentary.champion !== "" && (
+              <ChampionIcon name={commentary.champion} />
+            )}
             <a
               href={commentary.skillCappedUrl}
               className="underline-offset-2 hover:underline"
             >
               <Highlighter
                 searchWords={matchedStrings}
-                textToHighlight={`${commentary.champion} vs ${commentary.opponent}`}
+                textToHighlight={commentary.title}
                 autoEscape={true}
               />
             </a>
-            <ChampionIcon
-              name={commentary.opponent}
-              className="size-6 rounded opacity-60"
-            />
+            {commentary.opponent !== "" && (
+              <ChampionIcon
+                name={commentary.opponent}
+                className="size-6 rounded opacity-60"
+              />
+            )}
           </h3>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge>Commentary</Badge>

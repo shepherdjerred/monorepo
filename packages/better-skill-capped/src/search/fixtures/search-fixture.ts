@@ -1,5 +1,5 @@
 import type { Content } from "#src/model/content";
-import { ManifestSchema } from "#src/parser/manifest";
+import { ManifestSchema } from "@shepherdjerred/better-skill-capped-manifest";
 import { parseManifest } from "#src/parser/parser";
 
 /**

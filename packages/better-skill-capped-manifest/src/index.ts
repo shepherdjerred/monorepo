@@ -6,7 +6,7 @@ import { z } from "zod";
  * change discards the persisted manifest cache and refetches instead of
  * crashing on a strict parse of stale cached data.
  */
-export const MANIFEST_SCHEMA_VERSION = "manifest-v3";
+export const MANIFEST_SCHEMA_VERSION = "manifest-v4";
 
 const RoleSchema = z.enum(["all", "mid", "adc", "jungle", "top", "support"]);
 
@@ -42,8 +42,9 @@ const ManifestCommentarySchema = z.object({
   tSS: z.string(),
   staff: z.string().min(1),
   matchLink: z.string(),
-  yourChampion: z.string().min(1),
-  theirChampion: z.string().min(1),
+  // Upstream occasionally has no champion metadata for a commentary.
+  yourChampion: z.string(),
+  theirChampion: z.string(),
   k: z.coerce.number().int().nonnegative(),
   d: z.coerce.number().int().nonnegative(),
   a: z.coerce.number().int().nonnegative(),
@@ -139,10 +140,10 @@ export const ManifestSchema = z.object({
   timeStamp: z.number().int().positive(),
   patch: ManifestPatchSchema,
   config: ManifestConfigSchema,
-  videos: z.array(ManifestVideoSchema),
-  commentaries: z.array(ManifestCommentarySchema),
+  videos: z.array(ManifestVideoSchema).min(1),
+  commentaries: z.array(ManifestCommentarySchema).min(1),
   staff: z.array(ManifestStaffSchema),
-  courses: z.array(ManifestCourseSchema),
+  courses: z.array(ManifestCourseSchema).min(1),
   thisWeekData: z.union([
     z.array(ManifestThisWeekDataSchema),
     ManifestThisWeekDataSchema,
