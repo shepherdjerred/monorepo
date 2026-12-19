@@ -668,6 +668,13 @@
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"]
     },
+    // Same verdict rules as the cap ratchet, so never cached either. The pass
+    // loads the built custom-rules plugin from packages/oxlint-config/dist.
+    "//#lint-ratchet": {
+      "cache": false,
+      "dependsOn": ["@shepherdjerred/oxlint-config#build"],
+      "passThroughEnv": ["CI_CHANGED_BASE"]
+    },
     "//#compliance-check": {
       "inputs": [
         "package.json",
