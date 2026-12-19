@@ -18,7 +18,7 @@ const DeploymentSpec = z.object({
   }),
 });
 
-test("Temporal workers receive only their staged workload credentials", () => {
+test("Temporal workers receive only their assigned workload credentials", () => {
   const resources = synthesizeTemporalResources(
     ".test-synth-temporal-openai-workloads",
   );
@@ -51,7 +51,7 @@ test("Temporal workers receive only their staged workload credentials", () => {
           valueFrom: {
             secretKeyRef: {
               name: "temporal-temporal-worker-1p",
-              key: "OPENAI_API_KEY",
+              key: workload === "AGENT_TASK" ? "OPENAI_API_KEY" : name,
             },
           },
         };
