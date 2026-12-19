@@ -2342,7 +2342,7 @@
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts#getStreambotRuleGroups": 315,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/woodpecker.ts#getWoodpeckerRuleGroups": 252,
     "packages/homelab/src/cdk8s/src/resources/pinchtab/index.ts#createPinchtabDeployment": 288,
-    "packages/homelab/src/cdk8s/src/resources/scout/index.ts#createScoutDeployment": 312,
+    "packages/homelab/src/cdk8s/src/resources/scout/index.ts#createScoutDeployment": 311,
     "packages/homelab/src/cdk8s/src/resources/storm-forum/index.ts#createStormForumChart": 356,
     "packages/homelab/src/cdk8s/src/resources/streambot/streambot.ts#createStreambotDeployment": 278,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker.ts#createTemporalAgentWorker": 255,
