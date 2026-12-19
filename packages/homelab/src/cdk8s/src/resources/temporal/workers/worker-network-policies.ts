@@ -221,6 +221,12 @@ export function createTemporalWorkerNetworkPolicies(
         flagsEgress(),
         otlpEgress(),
         lokiOtlpEgress(),
+        // Delivery's retained workers carry `component: central-workflows-retained-<build>`, which
+        // the component list in temporal-errors-egress cannot name, so the family grants Errors.
+        {
+          to: [ERRORS_INGEST_ENDPOINT.peer()],
+          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+        },
       ],
     },
   });
