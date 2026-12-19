@@ -210,12 +210,11 @@ const LLM_BILLING_RECONCILIATION_PATHS = new Set([
   "packages/temporal/src/shared/llm-billing/openai.ts",
   "packages/temporal/src/shared/llm-billing/anthropic.ts",
 ]);
-// The Herdr worktree dialog names a branch and tab with one OpenAI Responses
-// call. Herdr mods are plain JS run by the Herdr app's own runtime, with no
-// npm modules or Node APIs, so @shepherdjerred/llm-runtime cannot load there.
-// Only the mod's pure naming module may hold the endpoint.
-const HERDR_WORKTREE_NAMING_PATH =
-  "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/naming.js";
+// A provider SDK's base URL pointed at the homelab LLM gateway is the
+// gateway-only path, not a direct provider endpoint: the whole line must
+// assign a `*_BASE_URL` to the gateway's tailnet origin.
+const GATEWAY_BASE_URL_LINE =
+  /^\s*(?:export\s+)?[A-Z]+_BASE_URL\s*=\s*(["']?)https:\/\/llm-gateway\.tailnet-1a49\.ts\.net\/[\w./-]*\1\s*$/;
 // The federation audience is Anthropic's API origin by definition; the pod
 // never calls it from here.
 const WORKLOAD_IDENTITY_MANIFEST_PATH =
@@ -336,7 +335,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     isTestOrFixture,
     isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     inSet(LLM_BILLING_RECONCILIATION_PATHS),
-    isPath(HERDR_WORKTREE_NAMING_PATH),
+    (_filePath, source) => GATEWAY_BASE_URL_LINE.test(source),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
     isProviderAdminEndpointLine,
     inSet(OPENAI_NATIVE_VOICE_AUDIO_PATHS),
