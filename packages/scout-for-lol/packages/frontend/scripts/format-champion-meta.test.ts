@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 test("formats snapshot JSON despite the generated directory ignore rule", () => {
   const modulePath = fileURLToPath(
-    new URL("./format-champion-meta.ts", import.meta.url),
+    new URL("format-champion-meta.ts", import.meta.url),
   );
   const script = `
     import { formatChampionMeta } from ${JSON.stringify(modulePath)};

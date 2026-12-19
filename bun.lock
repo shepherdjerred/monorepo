@@ -692,6 +692,7 @@
         "@codemirror/view": "6.44.2",
         "@happy-dom/global-registrator": "^21.0.4",
         "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/root-scripts": "workspace:*",
         "@types/node": "^26.1.1",
         "@typescript/native": "npm:typescript@7.0.2",
         "@vitest/coverage-istanbul": "5.1.2",

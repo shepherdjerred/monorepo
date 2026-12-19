@@ -77,8 +77,8 @@ const nationalDex = parseEnum(pokedexSrc, "NATIONAL_DEX_");
 const numSpecies = speciesIds.get("EGG");
 if (numSpecies === undefined) throw new Error("SPECIES_EGG not found");
 
-const names: string[] = new Array<string>(numSpecies + 1).fill("?");
-const toNational: number[] = new Array<number>(numSpecies + 1).fill(0);
+const names: string[] = Array.from({ length: numSpecies + 1 }, () => "?");
+const toNational: number[] = Array.from({ length: numSpecies + 1 }, () => 0);
 for (const [key, id] of speciesIds) {
   const name = speciesNames.get(key);
   if (name !== undefined) names[id] = name;

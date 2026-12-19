@@ -28,7 +28,8 @@ async function isFresh(
   sourceMtimeMs: number,
 ): Promise<boolean> {
   try {
-    return (await stat(output)).mtimeMs >= sourceMtimeMs;
+    const { mtimeMs } = await stat(output);
+    return mtimeMs >= sourceMtimeMs;
   } catch {
     return false;
   }
@@ -42,9 +43,6 @@ for (const id of LANDING_SHOWCASE_IDS) {
   const source = path.join(publicRoot, getGeneratedScoutShowcaseAssetSrc(id));
   const { mtimeMs } = await stat(source);
   const { width: sourceWidth } = await sharp(source).metadata();
-  if (sourceWidth === undefined) {
-    throw new Error(`Cannot read the width of ${source}`);
-  }
   const widths = [
     ...new Set(
       SHOWCASE_VARIANT_WIDTHS.map((width) => Math.min(width, sourceWidth)),

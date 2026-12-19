@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { STATIC_TRACKERS as staticTrackers } from "../lib/analytics-sites-targets.ts";
+import {
+  assertConfigures,
+  STATIC_TRACKERS as staticTrackers,
+} from "../lib/analytics-sites-targets.ts";
 import { parseAnalyticsRegistry } from "../lib/scout/scout-analytics-config.ts";
 
 const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
@@ -205,7 +208,7 @@ for (const tracker of staticTrackers) {
     }
     importsRegistryToken = true;
   }
-  for (const requiredFragment of [
+  assertConfigures(tracker.path, trackerSource, [
     trackerScriptUrl,
     ...(importsRegistryToken ? [] : [registry.projectToken]),
     registry.ingestHost,
@@ -215,13 +218,7 @@ for (const tracker of staticTrackers) {
     "data-token",
     "data-ingest",
     "data-allowed-hosts",
-  ]) {
-    if (!trackerSource.includes(requiredFragment)) {
-      throw new Error(
-        `${tracker.path} must configure first-party tracker value ${requiredFragment}`,
-      );
-    }
-  }
+  ]);
 
   if (
     tracker.requireSpa === true &&

@@ -21,10 +21,10 @@ export const STATIC_TRACKERS: readonly StaticTrackerSpec[] = [
     hostname: "resume.sjer.red",
   },
   {
-    path: "packages/webring/analytics.js",
-    entrypoint: "packages/webring/typedoc.json",
+    path: "packages/webring/scripts/analytics.ts",
+    entrypoint: "packages/webring/scripts/docs-browser.ts",
     hostname: "webring.sjer.red",
-    wiring: /"customJs"\s*:\s*["'][^"']*analytics\.js["']/,
+    wiring: /^import\s+["']\.\/analytics\.ts["'];?$/mu,
   },
   {
     path: "packages/better-skill-capped/index.html",
@@ -110,3 +110,38 @@ export const STATIC_TRACKERS: readonly StaticTrackerSpec[] = [
     requireSpa: true,
   },
 ];
+
+/**
+ * Whether the tracker source sets `fragment`. A `data-*` attribute counts in
+ * markup (`data-site`) or through the DOM `dataset` property a TypeScript
+ * tracker uses (`dataset["site"]`, `dataset.allowedHosts`); any other
+ * fragment must appear literally.
+ */
+function configuresFragment(source: string, fragment: string): boolean {
+  if (source.includes(fragment)) return true;
+  if (!fragment.startsWith("data-")) return false;
+  const property = fragment
+    .slice("data-".length)
+    .replaceAll(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+  return (
+    source.includes(`dataset["${property}"]`) ||
+    source.includes(`dataset.${property} `) ||
+    source.includes(`dataset.${property}=`)
+  );
+}
+
+/** Throws naming the first of `fragments` the tracker at `path` does not set. */
+export function assertConfigures(
+  path: string,
+  source: string,
+  fragments: readonly string[],
+): void {
+  const missing = fragments.find(
+    (fragment) => !configuresFragment(source, fragment),
+  );
+  if (missing !== undefined) {
+    throw new Error(
+      `${path} must configure first-party tracker value ${missing}`,
+    );
+  }
+}

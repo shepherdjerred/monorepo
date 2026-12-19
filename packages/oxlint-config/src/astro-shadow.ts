@@ -3,6 +3,10 @@ import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  parseOxlintJsonDiagnostics,
+  type OxlintJsonDiagnostic,
+} from "./astro-remap.js";
 import { astroJsxA11yRules } from "./configs/accessibility.js";
 import { normalizeRelativePath, type LintDiagnostic } from "./suppressions.js";
 
@@ -352,4 +356,30 @@ export async function runAstroTemplateEslint(
     }
   }
   return diagnostics;
+}
+
+/** Diagnostics from the shadow-project oxlint run over emitted `.astro` files. */
+export function parseAstroOxlintOutput(
+  res: SpawnOxlintResult,
+): OxlintJsonDiagnostic[] {
+  const stdout = res.stdout.trim();
+  // oxlint prints this instead of JSON when the workspace config ignores every
+  // .astro file found (for example a nested example app).
+  if (stdout.startsWith("No files found to lint.")) return [];
+  if (stdout.length === 0) {
+    if (res.exitCode !== 0 && res.stderr.trim().length > 0) {
+      throw new Error(
+        `Oxlint failed on .astro files (exit ${String(res.exitCode)}): ${res.stderr.trim()}`,
+      );
+    }
+    return [];
+  }
+  try {
+    const rawJson: unknown = JSON.parse(res.stdout);
+    return parseOxlintJsonDiagnostics(rawJson);
+  } catch {
+    throw new Error(
+      `Failed to parse Oxlint JSON output for .astro files (exit ${String(res.exitCode)}): ${res.stderr || res.stdout.slice(0, 500)}`,
+    );
+  }
 }
