@@ -33,6 +33,11 @@
       "reason": "Thirty-three-line test directly validates the shell bootstrap contract"
     },
     {
+      "source": "ci/scripts/toolchain-mise-claim.test.sh",
+      "disposition": "retain",
+      "reason": "Run by toolchain.test.sh to prove the shell bootstrap serializes mise mutations of the shared install claim with flock"
+    },
+    {
       "source": "packages/discord-plays-pokemon/packages/backend/src/goal/control/pokemonctl-entrypoint.sh",
       "disposition": "retain",
       "reason": "Minimal executable image shim delegates directly to the installed Bun CLI module"
