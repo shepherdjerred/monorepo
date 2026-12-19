@@ -1,5 +1,5 @@
 {
-  "id": "cloudflare-operator/prod/3",
+  "id": "cloudflare-operator/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -156,7 +156,6 @@
                 "jqPathExpressions": [
                   ".subjects[].kind",
                   ".subjects[].spec.http2Origin",
-                  ".subjects[].spec.noTlsVerify",
                   ".subjects[].spec.proxyAddress",
                   ".subjects[].spec.proxyPort",
                   ".subjects[].spec.proxyType",

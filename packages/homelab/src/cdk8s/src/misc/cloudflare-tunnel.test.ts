@@ -14,6 +14,8 @@ const TunnelBindingSchema = z.object({
         fqdn: z.literal("test.sjer.red"),
         http2Origin: z.literal(false),
         noTlsVerify: z.literal(false),
+        caPool: z.string().optional(),
+        protocol: z.string().optional(),
         proxyAddress: z.literal("127.0.0.1"),
         proxyPort: z.literal(0),
         proxyType: z.literal(""),
@@ -22,7 +24,13 @@ const TunnelBindingSchema = z.object({
   ]),
 });
 
-test("declares Cloudflare TunnelBinding defaults owned by the operator", () => {
+test.each([
+  { name: "operator-owned TunnelBinding defaults", origin: {} },
+  {
+    name: "TunnelBinding defaults and a route-specific CA bundle",
+    origin: { protocol: "https", caPool: "origin-ca.pem" } as const,
+  },
+])("declares $name", ({ origin }) => {
   const app = new App();
   const chart = new Chart(app, "test", {
     namespace: "test",
@@ -37,6 +45,7 @@ test("declares Cloudflare TunnelBinding defaults owned by the operator", () => {
     },
     port: 8080,
     disableProbe: true,
+    ...origin,
   });
 
   const result = Testing.synth(chart)
@@ -60,6 +69,7 @@ test("declares Cloudflare TunnelBinding defaults owned by the operator", () => {
           proxyAddress: "127.0.0.1",
           proxyPort: 0,
           proxyType: "",
+          ...origin,
         },
       },
     ],

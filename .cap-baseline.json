@@ -1579,7 +1579,7 @@
     "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts": 472,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/loki.ts": 464,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts": 478,
-    "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts": 429,
+    "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts": 418,
     "packages/homelab/src/cdk8s/src/resources/ci-ram-pool.ts": 487,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/prometheus.ts": 477,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/homeassistant.ts": 493,

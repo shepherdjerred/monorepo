@@ -1,8 +1,6 @@
 import { Chart, type App } from "cdk8s";
-import {
-  createArgoCdResources,
-  createArgoCdTunnel,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/argocd.ts";
+import { createArgoCdResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/argocd.ts";
+import { createArgoCdTunnel } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/argocd-tunnel.ts";
 import { createKueueConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
 import { createTailscaleResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/tailscale.ts";
 import { createPrometheusResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";

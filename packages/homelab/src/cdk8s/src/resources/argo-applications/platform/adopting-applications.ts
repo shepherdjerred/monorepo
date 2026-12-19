@@ -1,8 +1,18 @@
 import type { Chart } from "cdk8s";
 import type { Application } from "@shepherdjerred/homelab/cdk8s/generated/imports/argoproj.io.ts";
 import { TUNNEL_BINDING_IGNORE_DIFFERENCES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/apps.ts";
-import { companionChartName } from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+import {
+  companionChartName,
+  FOLLOWING_COMPANIONS,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
 import { createFirstPartyApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+
+const ARGOCD_TUNNEL_IGNORE_DIFFERENCES = {
+  ...TUNNEL_BINDING_IGNORE_DIFFERENCES,
+  jqPathExpressions: TUNNEL_BINDING_IGNORE_DIFFERENCES.jqPathExpressions.filter(
+    (path) => path !== ".subjects[].spec.noTlsVerify",
+  ),
+};
 
 /**
  * An Application the root never renders: Delivery creates it at the window's
@@ -18,6 +28,11 @@ export function createAdoptingApplication(
   name: string,
   namespace: string,
 ): Application {
+  // The ArgoCD route must apply its TLS verification setting to the live binding.
+  const tunnelIgnoreDifferences =
+    name === FOLLOWING_COMPANIONS["cloudflare-operator"]
+      ? ARGOCD_TUNNEL_IGNORE_DIFFERENCES
+      : TUNNEL_BINDING_IGNORE_DIFFERENCES;
   return createFirstPartyApplication(chart, {
     name,
     namespace,
@@ -26,7 +41,7 @@ export function createAdoptingApplication(
     ignoreDifferences:
       name === companionChartName("minecraft-tsmc")
         ? []
-        : [TUNNEL_BINDING_IGNORE_DIFFERENCES],
+        : [tunnelIgnoreDifferences],
     syncPolicy: {
       automated: { enabled: true },
       syncOptions: [

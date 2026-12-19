@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import { createAdoptingApplication } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/adopting-applications.ts";
+import { TUNNEL_BINDING_IGNORE_DIFFERENCES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/apps.ts";
 import {
   BASELINE_CHART_APPLICATIONS,
   ROOT_CHART,
@@ -58,6 +59,66 @@ test("applies the Minecraft companion's declared tunnel subject", () => {
   expect(application.toJson()).toMatchObject({
     spec: { ignoreDifferences: [] },
   });
+});
+
+test("reconciles TLS verification for the ArgoCD tunnel", () => {
+  const application = createAdoptingApplication(
+    Testing.chart(),
+    "argocd-tunnel",
+    "argocd",
+  );
+  const operator = createAdoptingApplication(
+    Testing.chart(),
+    companionChartName("cloudflare-operator"),
+    "cloudflare-operator-system",
+  );
+
+  expect(application.toJson()).toMatchObject({
+    spec: {
+      ignoreDifferences: [
+        {
+          ...TUNNEL_BINDING_IGNORE_DIFFERENCES,
+          jqPathExpressions: [
+            ".subjects[].kind",
+            ".subjects[].spec.http2Origin",
+            ".subjects[].spec.proxyAddress",
+            ".subjects[].spec.proxyPort",
+            ".subjects[].spec.proxyType",
+            ".tunnelRef.disableDNSUpdates",
+          ],
+        },
+      ],
+      syncPolicy: {
+        syncOptions: expect.arrayContaining(["RespectIgnoreDifferences=true"]),
+      },
+    },
+  });
+  expect(operator.toJson()).toMatchObject({
+    spec: { ignoreDifferences: [TUNNEL_BINDING_IGNORE_DIFFERENCES] },
+  });
+});
+
+test("renders a verified HTTPS origin for the ArgoCD tunnel", () => {
+  expect(chartObjects("argocd-tunnel")).toContainEqual(
+    expect.objectContaining({
+      kind: "TunnelBinding",
+      metadata: expect.objectContaining({
+        name: "apps-argocd-cf-tunnel",
+        namespace: "argocd",
+      }),
+      subjects: [
+        expect.objectContaining({
+          kind: "Service",
+          name: "argocd-server",
+          spec: expect.objectContaining({
+            protocol: "https",
+            caPool: "argocd-origin-ca.pem",
+            noTlsVerify: false,
+          }),
+        }),
+      ],
+    }),
+  );
 });
 
 describe("companion charts under transition rendering", () => {
