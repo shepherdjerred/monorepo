@@ -15,6 +15,7 @@ import {
   type Request,
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
+import { parseRequest as parseTakeover } from "../bin/herdr_takeover_core.ts";
 import {
   type CapturedProcess,
   hcExecBusy,
@@ -1043,4 +1044,60 @@ test("retryWhileHcExecBusy gives up with the refusal at the deadline", async () 
   // 250 + 500 + 1000 + 2000 = 3750; another 2000 would pass 5000.
   expect(c.slept).toEqual([250, 500, 1000, 2000]);
   expect(calls).toBe(5);
+});
+
+// The dialogs and the workers do not share a module. Windows agents start
+// through the PowerShell profile. Every other machine, including a Linux
+// remote opened from the Windows app, uses the wrapper.
+const LAUNCHER_EXPRESSION = 'this.windowsTarget ? "profile" : "wrapper"';
+const DIALOG_SOURCES = ["my-worktree/main.js", "my-takeover/main.js"] as const;
+
+function launcherExpressions(source: string): string[] {
+  return [...source.matchAll(/^\s*launcher:\s*([^,\n]+)/gm)].map((match) => {
+    const expression = match[1];
+    if (expression === undefined)
+      throw new Error("launcher assignment has no expression");
+    return expression.trim();
+  });
+}
+
+test("Herdr dialogs only emit launchers both workers accept", async () => {
+  const modDir = path.resolve(
+    import.meta.dir,
+    "../private_dot_config/herdr-app/mods",
+  );
+  for (const relative of DIALOG_SOURCES) {
+    const source = await Bun.file(path.join(modDir, relative)).text();
+    expect(launcherExpressions(source), relative).toEqual([
+      LAUNCHER_EXPRESSION,
+    ]);
+    for (const launcher of ["profile", "wrapper"] as const) {
+      expect(
+        parseRequest(JSON.stringify({ ...base, machine: "karpathy", launcher }))
+          .launcher,
+        relative,
+      ).toBe(launcher);
+      expect(
+        parseTakeover(
+          JSON.stringify({
+            terminal: "t7",
+            space: "sp1",
+            tab: "tb2",
+            tabIndex: 2,
+            pane: "p4",
+            splitTab: false,
+            cwd: "/repo",
+            provider: "codex",
+            machine: "karpathy",
+            agentArgs: [],
+            safe: false,
+            launcher,
+            note: null,
+            prepared: null,
+          }),
+        ).launcher,
+        relative,
+      ).toBe(launcher);
+    }
+  }
 });
