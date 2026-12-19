@@ -123,12 +123,8 @@ fn prepare_row(
     {
         return Err("costUsd must be finite and >= 0".to_owned());
     }
-    let model = row
-        .response_model
-        .as_deref()
-        .or(row.request_model.as_deref())
-        .map(str::trim)
-        .filter(|m| !m.is_empty())
+    let model = non_blank(row.response_model.as_deref())
+        .or_else(|| non_blank(row.request_model.as_deref()))
         .unwrap_or("unknown")
         .to_owned();
     let billing_mode = row.billing_mode.unwrap_or(BillingMode::Api);
@@ -179,6 +175,11 @@ fn prepare_row(
         spend,
         priced: cost.is_some(),
     })
+}
+
+/// `value` trimmed, or `None` when it is absent or blank.
+fn non_blank(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|v| !v.is_empty())
 }
 
 /// Map legacy token counts onto the gateway's provider semantics: Anthropic reports cache reads
@@ -306,6 +307,18 @@ mod tests {
         let row = rows.first().ok_or("missing row")?;
         assert_eq!(row.spend.usage.cached_input_tokens, 5000);
         assert_eq!(row.spend.usage.cache_read_tokens, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn blank_response_model_falls_back_to_request_model() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut row = legacy_row("openai", "gpt-6-luna");
+        row["responseModel"] = json!("  ");
+        let rows = prepare_import(request(json!([row]))?, &catalog()?)?;
+        let row = rows.first().ok_or("missing row")?;
+        assert_eq!(row.trace.model, "gpt-6-luna");
+        assert!(row.priced);
         Ok(())
     }
 
