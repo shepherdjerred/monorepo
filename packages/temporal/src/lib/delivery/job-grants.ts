@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { deliveryTofuGrants } from "homelab/src/delivery-platform-grants.ts";
+import {
+  ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT,
+  ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR,
+  ANTHROPIC_FEDERATION_ADMIN_TOKEN_EXPIRATION_SECONDS,
+  ANTHROPIC_FEDERATION_AUDIENCE,
+  deliveryTofuGrants,
+} from "homelab/src/delivery-platform-grants.ts";
 import {
   deliveryJobArchive,
   type DeliveryJobRequest,
@@ -91,4 +97,109 @@ export function tofuJobStack(input: unknown): string {
   return modelStep.success
     ? modelStep.data.model.stack
     : Stack.parse(input).stack;
+}
+
+/**
+ * Pod identity for a Delivery Job: which ServiceAccount it runs as and the
+ * projected token volumes that identity needs. `platform-recovery` reads the
+ * cluster as `delivery-recovery-inspector`; `anthropic-federation` tofu Jobs
+ * exchange a projected Anthropic-audience JWT; everything else stays
+ * token-less as `delivery-stage`.
+ */
+export function jobServiceAccountName(input: DeliveryJobRequest): string {
+  if (input.recipe === "platform-recovery") {
+    return "delivery-recovery-inspector";
+  }
+  return isAnthropicFederationAdminJob(input)
+    ? ANTHROPIC_FEDERATION_ADMIN_SERVICE_ACCOUNT
+    : "delivery-stage";
+}
+
+export function jobIdentityVolumes(input: DeliveryJobRequest) {
+  return [...recoveryVolumes(input), ...anthropicFederationVolumes(input)];
+}
+
+export function jobIdentityVolumeMounts(input: DeliveryJobRequest) {
+  return [
+    ...(input.recipe === "platform-recovery"
+      ? [
+          {
+            name: "kubernetes",
+            mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
+            readOnly: true,
+          },
+        ]
+      : []),
+    ...(isAnthropicFederationAdminJob(input)
+      ? [
+          {
+            name: "anthropic-federation-admin",
+            mountPath: ANTHROPIC_FEDERATION_ADMIN_TOKEN_DIR,
+            readOnly: true,
+          },
+        ]
+      : []),
+  ];
+}
+
+function recoveryVolumes(input: DeliveryJobRequest) {
+  return input.recipe === "platform-recovery"
+    ? [
+        {
+          name: "kubernetes",
+          projected: {
+            sources: [
+              {
+                serviceAccountToken: { path: "token", expirationSeconds: 3600 },
+              },
+              {
+                configMap: {
+                  name: "kube-root-ca.crt",
+                  items: [{ key: "ca.crt", path: "ca.crt" }],
+                },
+              },
+              {
+                downwardAPI: {
+                  items: [
+                    {
+                      path: "namespace",
+                      fieldRef: { fieldPath: "metadata.namespace" },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ]
+    : [];
+}
+
+function isAnthropicFederationAdminJob(input: DeliveryJobRequest): boolean {
+  return (
+    (input.recipe === "tofu-plan" || input.recipe === "tofu-apply") &&
+    tofuJobStack(input.input) === "anthropic-federation"
+  );
+}
+
+function anthropicFederationVolumes(input: DeliveryJobRequest) {
+  return isAnthropicFederationAdminJob(input)
+    ? [
+        {
+          name: "anthropic-federation-admin",
+          projected: {
+            sources: [
+              {
+                serviceAccountToken: {
+                  audience: ANTHROPIC_FEDERATION_AUDIENCE,
+                  expirationSeconds:
+                    ANTHROPIC_FEDERATION_ADMIN_TOKEN_EXPIRATION_SECONDS,
+                  path: "token",
+                },
+              },
+            ],
+          },
+        },
+      ]
+    : [];
 }

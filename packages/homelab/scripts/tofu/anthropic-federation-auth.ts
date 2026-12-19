@@ -76,36 +76,18 @@ function resolveAdminConfig(
   };
 }
 
-/**
- * Exchange the projected Kubernetes ServiceAccount JWT for a fresh short-lived
- * `org:admin` Anthropic OAuth access token via RFC 7523.
- *
- * Raw HTTP bodies, assertions, and minted tokens are never placed in errors.
- */
-export async function exchangeAnthropicFederationAdminToken(options?: {
-  readonly config?: Partial<AnthropicFederationAdminAuthConfig>;
-  readonly deps?: AnthropicFederationAdminAuthDeps;
-}): Promise<{
+type AdminTokenGrant = {
   readonly accessToken: string;
   readonly expiresInSeconds: number;
-}> {
-  const fetcher = options?.deps?.fetch ?? fetch;
-  const readIdentityToken =
-    options?.deps?.readIdentityToken ?? defaultReadIdentityToken;
-  const readEnv = options?.deps?.readEnv ?? requireEnv;
-  const config = resolveAdminConfig(options?.config, readEnv);
+};
 
-  const rawAssertion = await readIdentityToken(config.identityTokenFile);
-  const assertion = rawAssertion.trim();
-  if (assertion === "") {
-    throw new Error(
-      `Anthropic federation admin identity token file ${config.identityTokenFile} is empty`,
-    );
-  }
-
-  let response: Response;
+async function postJwtBearerGrant(
+  fetcher: FetchLike,
+  config: AnthropicFederationAdminAuthConfig,
+  assertion: string,
+): Promise<Response> {
   try {
-    response = await fetcher(TOKEN_ENDPOINT, {
+    return await fetcher(TOKEN_ENDPOINT, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
@@ -123,7 +105,11 @@ export async function exchangeAnthropicFederationAdminToken(options?: {
       "Anthropic federation admin token exchange request failed; provider output withheld",
     );
   }
+}
 
+async function parseTokenResponse(
+  response: Response,
+): Promise<AdminTokenGrant> {
   if (!response.ok) {
     throw new Error(
       `Anthropic federation admin token exchange failed (HTTP ${String(response.status)}); provider output withheld`,
@@ -150,6 +136,34 @@ export async function exchangeAnthropicFederationAdminToken(options?: {
     accessToken: parsed.data.access_token,
     expiresInSeconds: parsed.data.expires_in,
   };
+}
+
+/**
+ * Exchange the projected Kubernetes ServiceAccount JWT for a fresh short-lived
+ * `org:admin` Anthropic OAuth access token via RFC 7523.
+ *
+ * Raw HTTP bodies, assertions, and minted tokens are never placed in errors.
+ */
+export async function exchangeAnthropicFederationAdminToken(options?: {
+  readonly config?: Partial<AnthropicFederationAdminAuthConfig>;
+  readonly deps?: AnthropicFederationAdminAuthDeps;
+}): Promise<AdminTokenGrant> {
+  const fetcher = options?.deps?.fetch ?? fetch;
+  const readIdentityToken =
+    options?.deps?.readIdentityToken ?? defaultReadIdentityToken;
+  const readEnv = options?.deps?.readEnv ?? requireEnv;
+  const config = resolveAdminConfig(options?.config, readEnv);
+
+  const rawAssertion = await readIdentityToken(config.identityTokenFile);
+  const assertion = rawAssertion.trim();
+  if (assertion === "") {
+    throw new Error(
+      `Anthropic federation admin identity token file ${config.identityTokenFile} is empty`,
+    );
+  }
+
+  const response = await postJwtBearerGrant(fetcher, config, assertion);
+  return parseTokenResponse(response);
 }
 
 /**

@@ -23,7 +23,7 @@ const PROVIDER_ADMIN_ENDPOINT_LINES: Readonly<
   "packages/homelab/scripts/tofu/anthropic-federation-auth.ts": [
     'const TOKEN_ENDPOINT = "https://api.anthropic.com/v1/oauth/token";',
   ],
-  "packages/homelab/scripts/tofu/anthropic-spend-limit-probe.ts": [
+  "packages/homelab/scripts/tofu/anthropic-spend-limit-api.ts": [
     '"https://api.anthropic.com/v1/organizations/workspaces";',
     '"https://api.anthropic.com/v1/organizations/spend_limits";',
   ],
