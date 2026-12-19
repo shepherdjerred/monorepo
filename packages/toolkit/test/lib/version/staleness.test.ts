@@ -170,7 +170,7 @@ describe("warnIfInstalledBinaryStale", () => {
       },
     );
     expect(mainWarnings).toEqual([
-      "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags origin/main; run 'bun --cwd packages/toolkit run install:local'",
+      "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags origin/main; run 'bun run --cwd packages/toolkit install:local'",
     ]);
 
     const headWarnings: string[] = [];
@@ -189,7 +189,7 @@ describe("warnIfInstalledBinaryStale", () => {
       },
     );
     expect(headWarnings).toEqual([
-      "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags HEAD; run 'bun --cwd packages/toolkit run install:local'",
+      "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags HEAD; run 'bun run --cwd packages/toolkit install:local'",
     ]);
   });
 
@@ -232,7 +232,7 @@ describe("warnIfInstalledBinaryStale", () => {
         },
       );
       expect(presentWarnings).toEqual([
-        "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags origin/main; run 'bun --cwd packages/toolkit run install:local'",
+        "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags origin/main; run 'bun run --cwd packages/toolkit install:local'",
       ]);
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
