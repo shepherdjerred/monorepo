@@ -199,8 +199,6 @@ linters:
       enable-all: true
 
   exclusions:
-    presets:
-      - comments
     rules:
       - path: _test\.go$
         linters:
