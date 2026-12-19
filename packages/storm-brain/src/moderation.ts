@@ -45,7 +45,7 @@ export type ContextCheck = (
 ) => Promise<BrainDecision<ContentVerdict>>;
 
 export type CreateModerationOptions = {
-  apiKey: string;
+  credentials: Parameters<typeof createTextModeration>[0]["credentials"];
   decisionsModel?: string | undefined;
   contextModel?: string | undefined;
   contextual?: ContextCheck | undefined;
@@ -289,7 +289,7 @@ function createDefaultContextualSender(
   const runtime =
     options.runtime ??
     createLlmRuntime({
-      credentials: { openai: { apiKey: options.apiKey } },
+      credentials: options.credentials,
       service: "storm-brain",
       appName: "storm-brain",
       ...(customFetcher === undefined
@@ -356,7 +356,7 @@ export function createModeration(options: CreateModerationOptions): Moderate {
     MODERATION_TIMEOUT_MS,
   );
   const classify = createTextModeration({
-    credentials: { openai: { apiKey: options.apiKey } },
+    credentials: options.credentials,
     ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
   });
 

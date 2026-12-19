@@ -354,11 +354,8 @@ export function createBrain(options: CreateBrainOptions): BrainDependencies {
     };
   };
 
-  const openai = credentials.openai;
-  if (openai === undefined)
-    throw new Error("Content moderation requires OpenAI credentials");
   const moderate = createModeration({
-    apiKey: openai.apiKey,
+    credentials,
     decisionsModel,
     runtime,
     timeoutMs: Math.min(options.timeoutMs, 5000),

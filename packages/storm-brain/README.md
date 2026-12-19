@@ -73,16 +73,22 @@ misconduct strike. Billed usage is metered even on 502s.
 
 ## Configuration
 
-| Variable                      | Required | Default       | Notes                                              |
-| ----------------------------- | -------- | ------------- | -------------------------------------------------- |
-| `STORM_BRAIN_BEARER_TOKEN`    | yes      | —             | ≥32 chars, shared secret with the game             |
-| `OPENAI_API_KEY`              | yes      | —             | Backend key for the default model, checked at boot |
-| `STORM_BRAIN_MAX_BODY_BYTES`  | no       | 262144        | Per-request cap                                    |
-| `STORM_BRAIN_LLM_TIMEOUT_MS`  | no       | 60000         | Per-call LLM timeout                               |
-| `PORT` / `METRICS_PORT`       | no       | 3000 / 9090   | Must differ                                        |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | —             | OTLP HTTP collector (`alloy-gateway:4318` in prod) |
-| `OTEL_SERVICE_NAME`           | no       | `storm-brain` | OpenTelemetry service name                         |
-| `ERRORS_DSN`                  | no       | —             | First-party Errors ingest DSN                      |
+| Variable                      | Required | Default       | Notes                                                                 |
+| ----------------------------- | -------- | ------------- | --------------------------------------------------------------------- |
+| `STORM_BRAIN_BEARER_TOKEN`    | yes      | —             | ≥32 chars, shared secret with the game                                |
+| `LLM_GATEWAY_URL`             | yes\*    | —             | LLM gateway base URL; every model and moderation call goes through it |
+| `LLM_GATEWAY_API_KEY`         | yes\*    | —             | Gateway virtual key for `storm-brain`                                 |
+| `LLM_GATEWAY_CALLER`          | no       | —             | Caller tag sent as `X-LLM-Caller`                                     |
+| `OPENAI_API_KEY`              | yes\*    | —             | Direct-OpenAI fallback, used only without the gateway                 |
+| `STORM_BRAIN_MAX_BODY_BYTES`  | no       | 262144        | Per-request cap                                                       |
+| `STORM_BRAIN_LLM_TIMEOUT_MS`  | no       | 60000         | Per-call LLM timeout                                                  |
+| `PORT` / `METRICS_PORT`       | no       | 3000 / 9090   | Must differ                                                           |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | —             | OTLP HTTP collector (`alloy-gateway:4318` in prod)                    |
+| `OTEL_SERVICE_NAME`           | no       | `storm-brain` | OpenTelemetry service name                                            |
+| `ERRORS_DSN`                  | no       | —             | First-party Errors ingest DSN                                         |
+
+\* Boot requires the gateway pair or `OPENAI_API_KEY`. When both are present the
+gateway wins for classification, triage, and moderation alike.
 
 `POST /v1/classify` and `/v1/triage` always answer an authenticated, valid
 request. See

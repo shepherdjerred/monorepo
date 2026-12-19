@@ -18,6 +18,8 @@ import { parsePromptCachedDecisionWire } from "./fixtures.ts";
 
 type RuntimeFetch = NonNullable<LlmRuntimeOptions["fetch"]>;
 
+const FIXTURE_CREDENTIALS = { openai: { apiKey: "fixture-key" } };
+
 const request = ModerationRequestSchema.parse({
   version: 1,
   submissionId: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
@@ -71,7 +73,7 @@ describe("purpose-built screening", () => {
       provider(),
     );
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher,
       contextual: clean,
@@ -94,7 +96,7 @@ describe("purpose-built screening", () => {
   test("promotion in a Discord nickname receives contextual review", async () => {
     const contextual = vi.fn(clean);
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => provider(),
       contextual,
@@ -113,7 +115,7 @@ describe("purpose-built screening", () => {
     const contextual = vi.fn(clean);
     const fetcher = vi.fn(async () => provider());
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher,
       contextual,
@@ -138,7 +140,7 @@ describe("purpose-built screening", () => {
         usage,
       }));
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         contextModel: "fixture",
         fetcher: async () => provider({ "harassment/threatening": 0.99 }),
         contextual,
@@ -156,7 +158,7 @@ describe("purpose-built screening", () => {
   test("an invitation is contextual, not an automatic advertising strike", async () => {
     const contextual = vi.fn(clean);
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => provider(),
       contextual,
@@ -173,7 +175,7 @@ describe("purpose-built screening", () => {
 
   test("game threats are reviewed in context rather than blindly applying a provider flag", async () => {
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => provider({ "harassment/threatening": 0.9 }),
       contextual: clean,
@@ -187,7 +189,7 @@ describe("purpose-built screening", () => {
 
   test("provider errors and malformed scores never approve publication", async () => {
     const failed = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => new Response("unavailable", { status: 503 }),
       contextual: clean,
@@ -197,7 +199,7 @@ describe("purpose-built screening", () => {
       message: "Moderation returned HTTP 503",
     });
     const malformed = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () =>
         Response.json({ model: "invalid", results: [{ category_scores: {} }] }),
@@ -228,7 +230,7 @@ describe("purpose-built screening", () => {
   test("provider and contextual failures never copy private text into diagnostics", async () => {
     const privateText = "private body that must stay out of logs";
     const malformed = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () =>
         Response.json({
@@ -241,7 +243,7 @@ describe("purpose-built screening", () => {
       "Moderation returned invalid scores",
     );
     const contextual = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => provider({ hate: 0.9 }),
       contextual: async () => {
@@ -273,7 +275,7 @@ describe("promotion prefilter and parallel execution", () => {
       const contextual = vi.fn(clean);
       const fetcher = vi.fn(async () => provider());
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         contextModel: "fixture",
         fetcher,
         contextual,
@@ -324,7 +326,7 @@ describe("promotion prefilter and parallel execution", () => {
       });
 
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         contextModel: "gpt-6-luna",
         fetcher,
         contextual,
@@ -397,7 +399,7 @@ describe("OpenAI Decisions API contextual moderation", () => {
     });
 
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       decisionsModel: "gpt-6-luna",
       runtime,
       fetcher: async () => provider(),
@@ -482,7 +484,7 @@ describe("OpenAI Decisions API contextual moderation", () => {
     });
 
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       decisionsModel: "gpt-6-luna",
       runtime,
       fetcher: async () => provider({ "harassment/threatening": 0.85 }),
@@ -603,7 +605,7 @@ describe("per-signal review thresholds", () => {
   test("mild profanity under every threshold is allowed without a generation call", async () => {
     const contextual = vi.fn(clean);
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       contextModel: "fixture",
       fetcher: async () => provider({ harassment: 0.36 }),
       contextual,
@@ -633,7 +635,7 @@ describe("per-signal review thresholds", () => {
         usage,
       }));
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         contextModel: "fixture",
         fetcher: async () => provider(scores),
         contextual,
@@ -707,7 +709,7 @@ describe("profanity policy sent to the Decisions API", () => {
     async ({ text, scores }) => {
       const captured: unknown[] = [];
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         decisionsModel: "gpt-6-luna",
         runtime: decisionsRuntime(
           { decision: "allow", category: "none" },
@@ -743,7 +745,7 @@ describe("profanity policy sent to the Decisions API", () => {
     async ({ text, scores, category }) => {
       const captured: unknown[] = [];
       const moderate = createModeration({
-        apiKey: "fixture-key",
+        credentials: FIXTURE_CREDENTIALS,
         decisionsModel: "gpt-6-luna",
         runtime: decisionsRuntime({ decision: "block", category }, captured),
         fetcher: async () => provider(scores),
@@ -773,7 +775,7 @@ describe("profanity policy sent to the Decisions API", () => {
   test("review keeps the message visible and says so", async () => {
     const captured: unknown[] = [];
     const moderate = createModeration({
-      apiKey: "fixture-key",
+      credentials: FIXTURE_CREDENTIALS,
       decisionsModel: "gpt-6-luna",
       runtime: decisionsRuntime(
         { decision: "review", category: "harassment" },
