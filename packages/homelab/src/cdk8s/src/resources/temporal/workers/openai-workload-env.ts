@@ -7,9 +7,21 @@ type OpenAiWorkload<
   Account = keyof typeof openAiDesiredState.openai_service_accounts,
 > = Account extends `temporal-workload-${infer Workload}` ? Workload : never;
 
-// Add renovate-enrichment and reddit-outreach together after their capped
-// keys are handed off and read back. Add the remaining workloads as verified.
-const SCOPED_WORKLOADS: readonly OpenAiWorkload[] = [];
+// Add each workload after its scoped, capped key is handed off and read back.
+// agent-task follows once its key scopes are applied.
+const SCOPED_WORKLOADS: readonly OpenAiWorkload[] = [
+  "renovate-enrichment",
+  "renovate-proposal",
+  "reddit-outreach",
+  "storm-promotion",
+  "glitter-context",
+  "scout-queue-windows",
+  "scout-season-refresh",
+  "homelab-audit",
+  "deps-summary",
+  "main-vuln-remediation",
+  "link-rot-remediation",
+];
 
 /** Keep the runtime's workload env names stable through the credential rollout. */
 export function temporalWorkloadOpenAiEnv(
