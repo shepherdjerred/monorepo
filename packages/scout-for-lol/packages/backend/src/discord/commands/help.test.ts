@@ -100,6 +100,19 @@ describe("/help", () => {
     }
   });
 
+  test("advertises voice when the pod holds an LLM gateway virtual key", async () => {
+    vi.stubEnv("ENVIRONMENT", "beta");
+    vi.stubEnv("LLM_GATEWAY_URL", "http://llm-gateway.test:7480");
+    vi.stubEnv("LLM_GATEWAY_API_KEY", "scout-virtual-key");
+    resetConfigurationForTests();
+    const gatedGuild = "100000000000000006";
+    const server = DiscordGuildIdSchema.parse(gatedGuild);
+    addFlagOverride("voice_assistant_enabled", true, { server });
+
+    const gated = await commandList(DiscordGuildIdSchema.parse(gatedGuild));
+    expect(gated).toContain("`/scout join`");
+  });
+
   test("includes Scout Explore in every production guild", async () => {
     vi.stubEnv("ENVIRONMENT", "prod");
     vi.stubEnv("EXPLORE_GUILD_ALLOWLIST", undefined);

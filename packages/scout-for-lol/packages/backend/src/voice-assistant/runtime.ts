@@ -4,6 +4,10 @@ import {
   type LocalVoiceModels,
   type SpokenFeedbackClips,
 } from "@shepherdjerred/voice-assistant";
+import {
+  type GatewayCredentials,
+  providerCredentialsFromEnv,
+} from "@shepherdjerred/llm-runtime";
 import configuration, {
   type VoiceAssistantConfig,
 } from "#src/configuration.ts";
@@ -12,6 +16,7 @@ import {
   VOICE_FEEDBACK_CLIP_FILES,
 } from "#src/voice-assistant/constants.ts";
 import { scoutVoiceObservability } from "#src/voice-assistant/metrics-ports.ts";
+import type { VoiceCredential } from "#src/lib/voice-audio-spend.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("voice-runtime");
@@ -19,7 +24,7 @@ const logger = createLogger("voice-runtime");
 export type VoiceAssistantRuntime = {
   readonly models: LocalVoiceModels;
   readonly feedbackClips: SpokenFeedbackClips;
-  readonly openAiApiKey: string;
+  readonly credential: VoiceCredential;
 };
 
 /**
@@ -36,24 +41,40 @@ export type VoiceRuntimeStatus = "ready" | "unconfigured" | "failed";
 let runtime: VoiceAssistantRuntime | null = null;
 let inFlight: Promise<VoiceRuntimeStatus> | null = null;
 
-/** Resolve the direct development credential or the live Kubernetes Secret projection. */
+/**
+ * The LLM gateway when this pod has a gateway virtual key; otherwise the
+ * direct development credential or the Kubernetes Secret projection, which
+ * remain only until the direct-provider paths are retired.
+ */
 export async function resolveVoiceCredential(
   config: VoiceAssistantConfig,
-): Promise<string | undefined> {
-  if (config.openAiApiKey !== undefined) return config.openAiApiKey;
+  gateway: GatewayCredentials | undefined = providerCredentialsFromEnv()
+    .gateway,
+): Promise<VoiceCredential | undefined> {
+  if (gateway !== undefined) {
+    const caller = gateway.caller?.trim();
+    return {
+      apiKey: gateway.apiKey,
+      baseUrl: `${gateway.url.trim().replace(/\/+$/u, "")}/openai`,
+      headers: {
+        "X-LLM-Caller": `${caller === undefined || caller === "" ? "scout" : caller}-voice`,
+      },
+    };
+  }
+  if (config.openAiApiKey !== undefined) return { apiKey: config.openAiApiKey };
   if (config.openAiApiKeyFile === undefined) return undefined;
 
   const credentialFile = Bun.file(config.openAiApiKeyFile);
   if (!(await credentialFile.exists())) return undefined;
   const rawCredential = await credentialFile.text();
-  const credential = rawCredential.trim();
-  return credential === "" ? undefined : credential;
+  const apiKey = rawCredential.trim();
+  return apiKey === "" ? undefined : { apiKey };
 }
 
 async function loadRuntime(): Promise<VoiceRuntimeStatus> {
   const config = configuration.voiceAssistant;
-  const openAiApiKey = await resolveVoiceCredential(config);
-  if (openAiApiKey === undefined) {
+  const credential = await resolveVoiceCredential(config);
+  if (credential === undefined) {
     logger.info(
       "🔇 Voice assistant not configured in this deployment (no OpenAI credential)",
     );
@@ -82,7 +103,7 @@ async function loadRuntime(): Promise<VoiceRuntimeStatus> {
     await models.close();
     throw error;
   }
-  runtime = { models, feedbackClips, openAiApiKey };
+  runtime = { models, feedbackClips, credential };
   logger.info("✅ Voice assistant models verified", {
     kwsRuntime: models.runtime,
   });

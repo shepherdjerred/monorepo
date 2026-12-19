@@ -133,7 +133,7 @@ function defaultDeps(): VoiceAssistantManagerDeps {
       new ScoutVoiceSession({
         guildId: input.guildId,
         models: input.runtime.models,
-        openAiApiKey: input.runtime.openAiApiKey,
+        credential: input.runtime.credential,
         feedbackClips: input.runtime.feedbackClips,
         createAssistantAudio: () => createAssistantSender(input.connection),
         resolveUserProfile: async (userId) => {

@@ -30,6 +30,18 @@ import { voiceAudioRequestSignal } from "#src/voice-assistant/constants.ts";
 
 const logger = createLogger("voice-audio-spend");
 
+/**
+ * What the speech-to-text and text-to-speech calls authenticate with and where
+ * they go. Through the gateway, `baseUrl` is its OpenAI route and `headers`
+ * tags the traffic `<caller>-voice`, so voice spend stays attributable apart
+ * from text inference on the same virtual key.
+ */
+export type VoiceCredential = {
+  readonly apiKey: string;
+  readonly baseUrl?: string | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+};
+
 /** `synthesizeVoiceAnswer`'s PCM: 16-bit mono. */
 export const SPEECH_BYTES_PER_MS = (VOICE_SPEECH_SAMPLE_RATE * 2) / 1000;
 
@@ -137,7 +149,7 @@ export type TranscribeHeldResult =
  */
 export async function transcribeHeld(input: {
   readonly ownerId: DiscordAccountId;
-  readonly apiKey: string;
+  readonly credential: VoiceCredential;
   readonly pcm16k: Float32Array;
   readonly durationMs?: number | undefined;
   readonly runId?: string | undefined;
@@ -158,7 +170,7 @@ export async function transcribeHeld(input: {
   let transcript: string;
   try {
     transcript = await (input.transcribe ?? transcribeVoiceQuestion)({
-      apiKey: input.apiKey,
+      ...input.credential,
       pcm16k: input.pcm16k,
       signal: voiceAudioRequestSignal(input.signal, input.timeoutMs),
     });
@@ -200,7 +212,7 @@ export async function transcribeHeld(input: {
  */
 export async function speakHeld(input: {
   readonly ownerId: DiscordAccountId;
-  readonly apiKey: string;
+  readonly credential: VoiceCredential;
   readonly runId?: string | undefined;
   readonly text: string;
   readonly signal: AbortSignal;
@@ -218,7 +230,7 @@ export async function speakHeld(input: {
   let pcm: Uint8Array;
   try {
     pcm = await (input.synthesize ?? synthesizeVoiceAnswer)({
-      apiKey: input.apiKey,
+      ...input.credential,
       text: input.text,
       signal: voiceAudioRequestSignal(input.signal, input.timeoutMs),
     });

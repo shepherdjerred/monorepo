@@ -145,8 +145,8 @@ const speakProactiveAnswer: DesktopRouteHandler = async ({
       "That coaching answer is too long to speak.",
     );
   }
-  const apiKey = await resolveVoiceCredential(configuration.voiceAssistant);
-  if (apiKey === undefined) {
+  const credential = await resolveVoiceCredential(configuration.voiceAssistant);
+  if (credential === undefined) {
     return desktopErrorResponse(
       "unavailable",
       "Voice answers are not set up on this Scout server.",
@@ -155,7 +155,7 @@ const speakProactiveAnswer: DesktopRouteHandler = async ({
 
   const spoken = await speakHeld({
     ownerId: caller.userId,
-    apiKey,
+    credential,
     runId,
     text,
     signal: request.signal,
