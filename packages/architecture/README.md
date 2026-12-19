@@ -23,9 +23,26 @@ _derived_ from that same definition rather than restated.
    "lint": "eslint . && check-architecture"
    ```
 
+3. Add an `architecture.config.ts` at the package root, even with no
+   boundaries to declare:
+
+   ```ts
+   import { defineArchitecture } from "@shepherdjerred/architecture";
+
+   export default defineArchitecture({});
+   ```
+
 That is the whole opt-in. `check-architecture` cruises `src/`, enforces
 `no-circular`, and **fails when it finds no modules at all** — a rule set that
 inspects nothing reads as a green check, which is worse than no check.
+
+The harness itself treats the config file as optional, but the repository does
+not: `compliance-check` requires all three steps in every workspace with a
+`tsconfig.json`. Workspaces that were not opted in when that requirement landed
+are listed, with a reason, in
+`scripts/checks/compliance/architecture-allowlist.json`. The list only shrinks:
+opting a workspace in means deleting its entry in the same change, and a
+workspace that is not on the list cannot be added to it.
 
 ## Declaring layer boundaries
 

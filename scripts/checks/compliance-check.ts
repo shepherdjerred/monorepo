@@ -4,8 +4,9 @@ import { loadLocalVerification } from "../lib/local-verification.ts";
 import {
   collectLintTargetErrors,
   collectRequiredScriptErrors,
-  complianceExemptions as exemptions,
+  staleExemptionErrors,
 } from "./compliance-required-scripts.ts";
+import { collectArchitectureOptInErrors } from "./compliance/architecture-opt-in.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 
 const PackageJsonSchema = z
@@ -443,14 +444,8 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
       })),
     );
   }
-  // An exemption whose script now exists and does real work is stale; failing
-  // on it keeps the list from silently outliving the gaps it once covered.
-  for (const key of exemptions) {
-    const directory = key.slice(0, key.lastIndexOf(":"));
-    if (packages.has(directory) && !usedExemptions.has(key)) {
-      errors.push(`stale compliance exemption ${key}: remove it from the list`);
-    }
-  }
+  errors.push(...staleExemptionErrors(packages, usedExemptions));
+  errors.push(...(await collectArchitectureOptInErrors(root, packages)));
   errors.push(...(await collectKnipGenerateSyncErrors(root, packages)));
   return errors;
 }
