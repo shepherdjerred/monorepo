@@ -6,7 +6,6 @@ import {
   type ChoiceProbability,
   type DecisionResult,
   type LlmRuntime,
-  type ProviderCredentials,
 } from "@shepherdjerred/llm-runtime";
 import {
   BrainUpstreamError,
@@ -46,8 +45,7 @@ export type ContextCheck = (
 ) => Promise<BrainDecision<ContentVerdict>>;
 
 export type CreateModerationOptions = {
-  /** Gateway-aware provider credentials; the gateway wins when configured. */
-  credentials: ProviderCredentials;
+  credentials: Parameters<typeof createTextModeration>[0]["credentials"];
   decisionsModel?: string | undefined;
   contextModel?: string | undefined;
   contextual?: ContextCheck | undefined;
