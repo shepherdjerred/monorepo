@@ -1307,8 +1307,17 @@
       "name": "@shepherdjerred/glitter-boys-launcher",
       "dependencies": {
         "@shepherdjerred/native-release": "workspace:*",
+        "@shepherdjerred/root-scripts": "workspace:*",
+        "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "typescript": "^6.0.3",
         "vitest": "5.1.2",
       },
     },

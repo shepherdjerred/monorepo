@@ -1,6 +1,7 @@
 {
   "name": "@shepherdjerred/glitter-boys-launcher",
   "private": true,
+  "type": "module",
   "description": "Native Rust and egui Windows game installer and launcher",
   "exports": {
     "./publication": "./scripts/public-release.ts",
@@ -9,9 +10,9 @@
   "scripts": {
     "dev": "mise exec rust sccache -- cargo run --locked --package glitter-boys-app",
     "build:local": "mise exec rust sccache -- cargo build --workspace --all-targets --locked",
-    "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked",
+    "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test:local": "mise exec rust sccache -- cargo test --workspace --locked && bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
-    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings && oxlint-run .",
     "package": "mise exec rust sccache cargo:cargo-packager -- cargo packager --release --packages glitter-boys-app",
     "release": "mise exec rust sccache cargo:cargo-packager bun -- bun scripts/with-publication-credentials.ts release.ts",
     "release:prepare": "mise exec rust sccache cargo:cargo-packager bun -- bun scripts/with-publication-credentials.ts release.ts --prepare-only",
@@ -21,9 +22,18 @@
     "release:provision-key": "bun scripts/provision-update-key.ts"
   },
   "dependencies": {
-    "@shepherdjerred/native-release": "workspace:*"
+    "@shepherdjerred/native-release": "workspace:*",
+    "@shepherdjerred/root-scripts": "workspace:*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@tsconfig/node-lts": "^24.0.0",
+    "@tsconfig/recommended": "^1.0.13",
+    "@tsconfig/strictest": "^2.0.8",
+    "@types/bun": "1.4.5",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }
 }

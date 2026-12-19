@@ -3,6 +3,7 @@ import { generateKeyPairSync } from "node:crypto";
 import {
   compareVersions,
   renewManifest,
+  signPayload,
   signRelease,
   verifyPublication,
   type Release,
@@ -39,7 +40,7 @@ test("renewal changes only expiry and signature, including an expired release", 
   const envelope = renewManifest(original, keys, "preview", privateKey);
   const renewed = verifyPublication(envelope, keys, "preview");
   expect({ ...renewed, expires: release.expires }).toEqual(release);
-  expect(renewed.expires).toBeGreaterThan(Date.now() / 1000 + 89 * 86400);
+  expect(renewed.expires).toBeGreaterThan(Date.now() / 1000 + 89 * 86_400);
   expect(envelope.signature).not.toBe(original.signature);
   expect(() =>
     renewManifest(
@@ -69,7 +70,7 @@ test("publication rejects signed metadata that installed clients cannot accept",
   ])
     expect(() =>
       verifyPublication(
-        signRelease({ ...fixture(), ...change } as Release, privateKey),
+        signPayload(JSON.stringify({ ...fixture(), ...change }), privateKey),
         keys,
         "preview",
       ),

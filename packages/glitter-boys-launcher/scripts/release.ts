@@ -4,7 +4,7 @@ import { releasePreflight } from "./release-preflight.ts";
 import {
   publicationPreflight,
   publishLauncher,
-} from "../../../scripts/release/publish-launcher.ts";
+} from "@shepherdjerred/root-scripts/release/publish-launcher.ts";
 // Run with the repository's explicit 1Password grants; never print private keys.
 import { createHash } from "node:crypto";
 import { signRelease, type Release } from "./release-manifest.ts";
@@ -22,7 +22,8 @@ async function run(args: string[]) {
     stderr: "inherit",
     windowsHide: true,
   });
-  if ((await child.exited) !== 0) throw new Error(`${args[0]} failed`);
+  if ((await child.exited) !== 0)
+    throw new Error(`${args[0] ?? "Command"} failed`);
 }
 await run(["cargo", "fmt", "--all", "--", "--check"]);
 await run(["cargo", "test", "--workspace", "--locked"]);
@@ -77,7 +78,7 @@ const manifest: Release = {
   channel: profile.channel,
   target: "x86_64-pc-windows-msvc",
   minimum_bootstrap: 1,
-  expires: Math.floor(Date.now() / 1000) + 90 * 86400,
+  expires: Math.floor(Date.now() / 1000) + 90 * 86_400,
   expanded_bytes: expanded,
   executable_sha256: createHash("sha256")
     .update(new Uint8Array(await Bun.file(binary).arrayBuffer()))
@@ -100,7 +101,7 @@ await Bun.write(
   Bun.file(installer),
 );
 const symbols = path.join(
-  path.resolve(root, process.env["CARGO_TARGET_DIR"] ?? "target"),
+  path.resolve(root, Bun.env["CARGO_TARGET_DIR"] ?? "target"),
   "release",
 );
 for (const name of await readdir(symbols))
@@ -109,8 +110,9 @@ for (const name of await readdir(symbols))
       path.join(root, "dist", name),
       Bun.file(path.join(symbols, name)),
     );
-console.log(
-  `Signed release ${version} is ready in dist/release. Publish versioned artifacts before the channel manifest; retain PDBs privately.`,
+await Bun.write(
+  Bun.stdout,
+  `Signed release ${version} is ready in dist/release. Publish versioned artifacts before the channel manifest; retain PDBs privately.\n`,
 );
 await publishLauncher(true);
 if (!process.argv.includes("--prepare-only")) await publishLauncher(false);

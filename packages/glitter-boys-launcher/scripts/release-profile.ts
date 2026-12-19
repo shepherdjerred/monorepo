@@ -1,49 +1,31 @@
-export interface ReleaseProfile {
-  schema: 1;
-  channel: "stable" | "preview";
-  manifest_url: string;
-  public_keys: string[];
-  publisher: string | null;
-}
+import { z } from "zod";
+
+const ReleaseProfileSchema = z
+  .strictObject({
+    schema: z.literal(1),
+    channel: z.enum(["stable", "preview"]),
+    manifest_url: z.string(),
+    public_keys: z.array(z.string().regex(/^[a-f0-9]{64}$/)),
+    publisher: z.string().min(1).nullable(),
+  })
+  .refine(
+    (profile) =>
+      profile.manifest_url ===
+      `https://glitter-boys.com/launcher/${profile.channel}.json`,
+  );
+
+export type ReleaseProfile = z.infer<typeof ReleaseProfileSchema>;
 
 export function parseProfile(value: unknown): ReleaseProfile {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new Error("Invalid release profile");
-  const p = value as Record<string, unknown>;
-  const fields = [
-    "schema",
-    "channel",
-    "manifest_url",
-    "public_keys",
-    "publisher",
-  ];
+  const parsed = ReleaseProfileSchema.safeParse(value);
+  if (!parsed.success) throw new Error("Invalid release profile");
+  const profile = parsed.data;
   if (
-    Object.keys(p).some((k) => !fields.includes(k)) ||
-    p["schema"] !== 1 ||
-    (p["channel"] !== "stable" && p["channel"] !== "preview") ||
-    p["manifest_url"] !==
-      `https://glitter-boys.com/launcher/${p["channel"]}.json` ||
-    !Array.isArray(p["public_keys"]) ||
-    !p["public_keys"].every(
-      (k: unknown): k is string =>
-        typeof k === "string" && /^[a-f0-9]{64}$/.test(k),
-    ) ||
-    (p["publisher"] !== null &&
-      (typeof p["publisher"] !== "string" || p["publisher"].length === 0))
-  )
-    throw new Error("Invalid release profile");
-  if (
-    (p["publisher"] === null) !== (p["public_keys"].length === 0) ||
-    (p["channel"] === "stable" && p["publisher"] === null)
+    (profile.publisher === null) !== (profile.public_keys.length === 0) ||
+    (profile.channel === "stable" && profile.publisher === null)
   )
     throw new Error("A signed channel requires both publisher and public keys");
-  return {
-    schema: 1,
-    channel: p["channel"],
-    manifest_url: p["manifest_url"],
-    public_keys: p["public_keys"],
-    publisher: p["publisher"],
-  };
+  return profile;
 }
 
 export async function readProfile(root: string): Promise<ReleaseProfile> {

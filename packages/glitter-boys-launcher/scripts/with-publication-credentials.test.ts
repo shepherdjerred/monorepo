@@ -7,6 +7,13 @@ test("release children receive resolved credentials without the vault token", as
   const scratch = await mkdtemp(
     path.join(os.tmpdir(), "glitter-credential-test-"),
   );
+  // Only delete a directory proven to be the one created above, directly in tmp.
+  const resolved = await realpath(scratch);
+  if (
+    path.dirname(resolved) !== (await realpath(os.tmpdir())) ||
+    !path.basename(resolved).startsWith("glitter-credential-test-")
+  )
+    throw new Error("Unexpected test directory");
   try {
     const entry = path.join(scratch, "inspect.ts");
     await Bun.write(
@@ -14,7 +21,7 @@ test("release children receive resolved credentials without the vault token", as
       `console.log(JSON.stringify({token: Boolean(Bun.env.OP_SERVICE_ACCOUNT_TOKEN), key: Bun.env.SEAWEEDFS_SITES_ACCESS_KEY_ID, secret: Bun.env.SEAWEEDFS_SITES_SECRET_ACCESS_KEY})); process.exit(process.argv[2] === "47" ? 47 : 0);`,
     );
     const baseEnv = {
-      ...process.env,
+      ...Bun.env,
       OP_SERVICE_ACCOUNT_TOKEN: "test-vault-token",
     };
     Reflect.deleteProperty(baseEnv, "SEAWEEDFS_SITES_ACCESS_KEY_ID");
@@ -66,12 +73,6 @@ test("release children receive resolved credentials without the vault token", as
       "Both static-site publication credentials must be injected together",
     );
   } finally {
-    const resolved = await realpath(scratch);
-    if (
-      path.dirname(resolved) !== (await realpath(os.tmpdir())) ||
-      !path.basename(resolved).startsWith("glitter-credential-test-")
-    )
-      throw new Error("Unexpected test directory");
     await rm(resolved, { recursive: true });
   }
 });

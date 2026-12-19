@@ -4,6 +4,7 @@ import {
   createPublicKey,
 } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { readProfile } from "./release-profile.ts";
 const root = fileURLToPath(new URL("..", import.meta.url));
 export const UPDATE_KEY_REF =
@@ -22,7 +23,7 @@ export async function readUpdateKey(): Promise<string> {
 }
 if (import.meta.main) {
   const profile = await readProfile(root);
-  if (profile.public_keys.length)
+  if (profile.public_keys.length > 0)
     throw new Error(
       "Update trust is already configured; use a reviewed key rotation instead",
     );
@@ -30,7 +31,9 @@ if (import.meta.main) {
     ["op", "item", "list", "--vault", "Private", "--format", "json"],
     { stdout: "pipe", stderr: "pipe", timeout: 60_000, windowsHide: true },
   );
-  const items: { title: string }[] = await new Response(list.stdout).json();
+  const items = z
+    .array(z.looseObject({ title: z.string() }))
+    .parse(await new Response(list.stdout).json());
   if ((await list.exited) !== 0)
     throw new Error("Unlock 1Password before provisioning update trust");
   if (!items.some((item) => item.title === "Glitter Boys launcher release")) {
@@ -43,7 +46,7 @@ if (import.meta.main) {
           id: "update-signing-key",
           label: "update-signing-key",
           type: "CONCEALED",
-          value: privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
+          value: privateKey.export({ format: "pem", type: "pkcs8" }),
         },
       ],
     };
@@ -78,7 +81,8 @@ if (import.meta.main) {
       2,
     ) + "\n",
   );
-  console.log(
-    "Update verification configured; the private key stays in 1Password.",
+  await Bun.write(
+    Bun.stdout,
+    "Update verification configured; the private key stays in 1Password.\n",
   );
 }

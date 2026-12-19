@@ -54,6 +54,7 @@
     "./lib/delivery/retry-fetch.ts": "./lib/delivery/retry-fetch.ts",
     "./lib/transient.ts": "./lib/transient.ts",
     "./lib/transient-error.ts": "./lib/transient-error.ts",
-    "./lib/test-git.ts": "./lib/test-git.ts"
+    "./lib/test-git.ts": "./lib/test-git.ts",
+    "./release/publish-launcher.ts": "./release/publish-launcher.ts"
   }
 }

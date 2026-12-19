@@ -3,12 +3,13 @@ import { deflateSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
+  let crc = 0xff_ff_ff_ff;
   for (const byte of bytes) {
     crc ^= byte;
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    for (let i = 0; i < 8; i++)
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xed_b8_83_20 : 0);
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  return (crc ^ 0xff_ff_ff_ff) >>> 0;
 }
 function chunk(type: string, data: Buffer): Buffer {
   const name = Buffer.from(type);
@@ -49,7 +50,7 @@ function png(size: number): Buffer {
   ]);
 }
 const sizes = [16, 32, 64, 256];
-const images = sizes.map(png);
+const images = sizes.map((size) => png(size));
 const header = Buffer.alloc(6 + sizes.length * 16);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(sizes.length, 4);

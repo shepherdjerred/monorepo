@@ -6,16 +6,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const version = (await Bun.file(path.join(root, "Cargo.toml")).text()).match(
-  /^version = "([0-9]+\.[0-9]+\.[0-9]+)"/m,
-)?.[1];
-if (!version) throw new Error("Missing launcher workspace version");
+const cargoManifest = await Bun.file(path.join(root, "Cargo.toml")).text();
+const version = /^version = "(\d+\.\d+\.\d+)"/m.exec(cargoManifest)?.[1];
+if (version === undefined)
+  throw new Error("Missing launcher workspace version");
 const build = Bun.spawn(
   ["cargo", "build", "--release", "--locked", "--package", "glitter-boys-app"],
   { cwd: root, stdout: "inherit", stderr: "inherit", windowsHide: true },
 );
 if ((await build.exited) !== 0) throw new Error("Launcher build failed");
-const target = path.resolve(root, process.env["CARGO_TARGET_DIR"] ?? "target");
+const target = path.resolve(root, Bun.env["CARGO_TARGET_DIR"] ?? "target");
 const binary = path.join(target, "release", "glitter-boys.exe");
 const profile = await readProfile(root);
 if (profile.publisher !== null)
@@ -30,12 +30,13 @@ await mkdir(layout, { recursive: true });
 if ((await realpath(layout)) !== path.resolve(layout))
   throw new Error("Packaging layout must not be redirected");
 const versions = path.join(layout, "versions");
-const existing = await lstat(versions).catch((error: NodeJS.ErrnoException) => {
-  if (error.code === "ENOENT") return null;
+const existing = await lstat(versions).catch((error: unknown) => {
+  if (error instanceof Error && "code" in error && error.code === "ENOENT")
+    return null;
   throw error;
 });
 if (
-  existing &&
+  existing !== null &&
   (existing.isSymbolicLink() ||
     (await realpath(versions)) !== path.resolve(layout, "versions"))
 )
@@ -54,6 +55,7 @@ await Bun.write(
     attempted: false,
   }),
 );
-console.log(
-  `Prepared ${profile.publisher === null ? "unsigned preview" : "signed"} launcher ${version}`,
+await Bun.write(
+  Bun.stdout,
+  `Prepared ${profile.publisher === null ? "unsigned preview" : "signed"} launcher ${version}\n`,
 );
