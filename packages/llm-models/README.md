@@ -12,7 +12,7 @@ separately (OpenAI Realtime, e.g. `gpt-realtime-2.1`) also carries
 tokens are a subset of the turn's input/output totals and the text prices apply
 to the remainder, and a turn reporting audio tokens against a model with no
 audio price is not priced. Each entry carries provider
-(`openai` | `anthropic` | `google` | `moonshot` | `xai` | `meta`),
+(`openai` | `anthropic` | `google` | `xai` | `meta`),
 display name, pricing (text or image modality, including cache pricing),
 capabilities (temperature/top-p support, effort tiers, adaptive thinking),
 context window, and status (`current` | `preview` | `deprecated`).
@@ -20,7 +20,7 @@ context window, and status (`current` | `preview` | `deprecated`).
 An entry's `provider` is who made and bills the model; its `routes.native`
 provider is the transport `llm-runtime` calls, and only `openai`, `anthropic`,
 and `google` are transports. A model the repo prices but never calls, such as
-Moonshot's `kimi-k3.1-pro`, xAI's `grok-4.7` or Meta's `muse-wonder-1.0` whose usage local coding agents
+xAI's `grok-4.7` or Meta's `muse-wonder-1.0` whose usage local coding agents
 log, or `gpt-realtime-2.1`, which streambot reaches over the Realtime
 WebSocket rather than through `llm-runtime`, is marked `"pricingOnly": true`. It declares no routes (the schema rejects
 one that does), `requireNativeRoute` refuses it with `PricingOnlyModelError`,
@@ -67,11 +67,10 @@ price, output price, context window). It rewrites drifted values by default,
 never adds or removes models, and deliberately skips cache prices and image
 models (upstreams normalize those inconsistently); models absent from both
 upstreams are reported as overlay-only and stay manually maintained.
-Both upstream indexes are scoped to all six first-party text-model creators
-(`openai`, `anthropic`, `google`, `moonshot` via `models.dev`'s `moonshotai` and
-LiteLLM's `moonshot/*`, `xai`, and `meta`), excluding regional currency-converted
-mirrors (`moonshotai-cn`), subscription-plan zero-cost rows (`kimi-code-plan-*`),
-and third-party gateways/resellers. `pricingOnly` text entries therefore get the
+Both upstream indexes are scoped to all five first-party text-model creators
+(`openai`, `anthropic`, `google`, `xai`, and `meta`), excluding regional
+currency-converted mirrors, subscription-plan zero-cost rows, and third-party
+gateways/resellers. `pricingOnly` text entries therefore get the
 same two-source cross-check and upstream-coverage check as routable ones while
 still skipping the native-route check.
 

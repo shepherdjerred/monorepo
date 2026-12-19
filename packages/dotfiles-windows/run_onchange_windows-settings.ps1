@@ -22,4 +22,3 @@ Set-ItemProperty 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name Flags -Val
 [Environment]::SetEnvironmentVariable('GROK_FEEDBACK_ENABLED', '0', 'User')
 [Environment]::SetEnvironmentVariable('GROK_TELEMETRY_MIXPANEL_ENABLED', '0', 'User')
 [Environment]::SetEnvironmentVariable('GROK_TELEMETRY_TRACE_UPLOAD', '0', 'User')
-[Environment]::SetEnvironmentVariable('KIMI_DISABLE_TELEMETRY', '1', 'User')

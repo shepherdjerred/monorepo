@@ -36,19 +36,18 @@ export type Runtime = {
   readonly splitPane: (args: Record<string, unknown>) => Promise<string>;
   readonly closePane: (args: Record<string, unknown>) => Promise<void>;
   readonly hc: (args: string[]) => Promise<ExecResult>;
-  readonly sleep: (ms: number) => Promise<void>;
 };
 
-export type Step = "preflight" | "preparing" | "syncing" | "opening" | "moving" | "closing" | "message";
+export type Step = "preflight" | "preparing" | "syncing" | "opening" | "moving" | "closing";
 export type Progress = { readonly step: Step; readonly title: string | null; readonly handoffPath: string | null };
 export type Outcome = {
   readonly title: string; readonly cwd: string; readonly handoffPath: string; readonly terminal: string;
   readonly tab: string | null; readonly space: string | null; readonly targetMachine: string | null;
-  readonly migrated: boolean; readonly splitTab: boolean; readonly messageSent: "argument" | "typed";
+  readonly migrated: boolean; readonly splitTab: boolean; readonly messageSent: "argument";
 };
 
 const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
-  "claude-code": "claude", codex: "codex", antigravity: "agy", grok: "grok", kimi: "kimi", muse: "muse",
+  "claude-code": "claude", codex: "codex", antigravity: "agy", grok: "grok", muse: "muse",
 };
 const PORCELAIN_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
 const UNPUSHED_ARGS = ["--no-optional-locks", "rev-list", "-n1", "HEAD", "--not", "--remotes=origin"];
@@ -211,16 +210,15 @@ function agentCommand(req: Request, args: string[]): string[] {
 export function launch(
   req: Request,
   prepared: { readonly title: string; readonly prompt: string },
-): { argv: string[]; task: string | null; typed: boolean; tabTitle: string } {
+): { argv: string[]; task: string | null; tabTitle: string } {
   const tabTitle = req.tabName ?? shortTitle(prepared.title);
   const extra = [...req.agentArgs];
   if (req.provider === "claude-code") extra.push("--name", tabTitle);
   if (req.provider === "antigravity") extra.push("-i", prepared.prompt);
-  const typed = req.provider === "kimi";
-  const asTask = req.provider !== "antigravity" && !typed;
+  const asTask = req.provider !== "antigravity";
   const inline = req.splitTab && !isCrossMachine(req);
   const tail = inline ? (asTask ? ["--", prepared.prompt] : []) : asTask ? ["--"] : [];
-  return { argv: agentCommand(req, [...extra, ...tail]), task: !inline && asTask ? prepared.prompt : null, typed, tabTitle };
+  return { argv: agentCommand(req, [...extra, ...tail]), task: !inline && asTask ? prepared.prompt : null, tabTitle };
 }
 
 const firstLine = (res: ExecResult, fallback: string): string =>
@@ -261,23 +259,6 @@ async function prepareHandoff(req: Request, rt: Runtime): Promise<PreparedSummar
       : { ...req.prepared, prompt: `${req.prepared.prompt}\n\nAdditional user handoff note:\n${req.note}` };
   }
   return prepareFallbackFromScreen(req, rt);
-}
-
-async function typeFirstMessage(rt: Runtime, terminal: string, message: string): Promise<void> {
-  let state: string | null = null;
-  for (let i = 0; i < 120; i++) {
-    const res = await rt.hc(["get", terminal, "--json"]);
-    const status = res.code === 0 ? fields(JSON.parse(res.stdout), "hc get").get("status") : null;
-    const raw = status === null || status === undefined ? null : fields(status, "hc status").get("state");
-    state = typeof raw === "string" ? raw : null;
-    if (state === "idle") break;
-    await rt.sleep(500);
-  }
-  if (state !== "idle")
-    throw new Error(`The replacement tab is open, but the agent never became idle (last: ${state ?? "unknown"}); its handoff prompt wasn't sent.`);
-  const sent = await rt.hc(["send", terminal, message]);
-  if (sent.code !== 0)
-    throw new Error(`The replacement tab is open, but its handoff prompt wasn't sent: ${firstLine(sent, "hc send failed")}`);
 }
 
 const makeCtx = (req: Request, rt: Runtime, srcEnv: MachineEnv, dstEnv: MachineEnv) => {
@@ -442,10 +423,6 @@ async function migrateAcrossMachines(req: Request, rt: Runtime, report: Reporter
   await report("opening", prepared.title, th);
   const launched = launch(req, { title: prepared.title, prompt: finalPrompt });
   const created = await openOnTarget(ctx, target, launched);
-  if (launched.typed) {
-    await report("message", prepared.title, th);
-    await typeFirstMessage(rt, qualifiedTerminal(created.terminal, req.targetMachine), finalPrompt);
-  }
   await report("closing", prepared.title, th);
   if (req.splitTab) await rt.closePane({ pane: req.pane });
   else if (req.spaceTabCount <= 1) await rt.closeSpace({ id: req.space, confirmed: true });
@@ -453,7 +430,7 @@ async function migrateAcrossMachines(req: Request, rt: Runtime, report: Reporter
   return {
     title: launched.tabTitle, cwd: target.cwd, handoffPath: th, terminal: created.terminal,
     tab: created.tab, space: created.space, targetMachine: req.targetMachine, migrated: true,
-    splitTab: req.splitTab, messageSent: launched.typed ? "typed" : "argument",
+    splitTab: req.splitTab, messageSent: "argument",
   };
 }
 
@@ -463,7 +440,7 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
   await report("preparing", null, null);
   const prepared = await prepareHandoff(req, rt);
   await report("opening", prepared.title, prepared.handoffPath);
-  const { argv, task, typed, tabTitle } = launch(req, prepared);
+  const { argv, task, tabTitle } = launch(req, prepared);
   let opened: NewTabResult;
   if (req.splitTab) {
     const terminal = await rt.splitPane({ direction: "right", pane: req.pane, argv });
@@ -477,13 +454,9 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
     await report("closing", prepared.title, prepared.handoffPath);
     await rt.closeTab({ id: req.tab, confirmed: true });
   }
-  if (typed) {
-    await report("message", prepared.title, prepared.handoffPath);
-    await typeFirstMessage(rt, qualifiedTerminal(opened.terminal, req.machine), prepared.prompt);
-  }
   return {
     title: tabTitle, cwd: prepared.cwd, handoffPath: prepared.handoffPath, terminal: opened.terminal,
     tab: opened.tab, space: req.space, targetMachine: req.machine, migrated: false,
-    splitTab: req.splitTab, messageSent: typed ? "typed" : "argument",
+    splitTab: req.splitTab, messageSent: "argument",
   };
 }

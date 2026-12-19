@@ -67,59 +67,6 @@ test("a local-only Claude SessionStart supplies the resume reporter with the cur
   ).resolves.toBeNull();
 });
 
-test("records local-only Cursor observations without exporting shell commands or contacting the registry", async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "identity-hook-cursor-"));
-  tempDirs.push(dir);
-  const env = { HC_TERMINAL_ID: "t42", AGENT_LAUNCH_ID: "current" };
-  const options = { sessionsDir: dir };
-
-  await expect(
-    runLocalUsageHook(
-      "cursor",
-      {
-        conversation_id: "thread",
-        model: "composer",
-        model_params: [{ id: "effort", value: "high" }],
-        prompt: "private prompt",
-      },
-      env,
-      options,
-    ),
-  ).resolves.toBeUndefined();
-  await expect(
-    runLocalUsageHook(
-      "cursor",
-      {
-        conversation_id: "subagent",
-        parent_agent_id: "thread",
-        model: "subagent-model",
-      },
-      env,
-      options,
-    ),
-  ).resolves.toBeUndefined();
-  await runLocalUsageHook("cursor", { conversation_id: "older" }, env, {
-    ...options,
-    event: "end",
-  });
-
-  const saved = await readJsonDirectory(dir, LocalSessionRecordSchema);
-  expect(saved[0]).toMatchObject({
-    sessionId: "thread",
-    launchId: "current",
-    model: "composer",
-    modelSource: "live",
-    effort: "high",
-    effortSource: "live",
-  });
-  expect(JSON.stringify(saved)).not.toContain("private prompt");
-  await runLocalUsageHook("cursor", { conversation_id: "thread" }, env, {
-    ...options,
-    event: "end",
-  });
-  expect(await readJsonDirectory(dir, LocalSessionRecordSchema)).toEqual([]);
-});
-
 describe("runIdentityHook", () => {
   test("start writes env exports, local session state, and best-effort registers on packages/agents", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "identity-hook-"));

@@ -13,7 +13,7 @@ $env:ASTRO_DEV_BACKGROUND = "0"
 $env:ASTRO_PREVIEW_BACKGROUND = "0"
 
 $script:AgentScrubbed = @(
-    @('ANTHROPIC', 'OPENAI', 'CODEX', 'GEMINI', 'GOOGLE', 'XAI', 'GROK', 'MOONSHOT', 'KIMI', 'CURSOR') |
+    @('ANTHROPIC', 'OPENAI', 'CODEX', 'GEMINI', 'GOOGLE', 'XAI', 'GROK') |
         ForEach-Object { $_, '_API_KEY' -join '' }
 ) + @(
     'OP_SERVICE_ACCOUNT_TOKEN', 'BUGSINK_TOKEN', ('GRAFANA', '_API_KEY' -join ''), 'DISCORD_USER_TOKEN',
@@ -40,7 +40,6 @@ function Get-AgentSafeFlags {
         }
         if ($arg -ceq '--') { break }
         if ($arg -clike '--dangerously-*' -or $arg -cin @('--always-approve', '--yolo', '--force', '--disable-sandbox') -or $arg -cmatch '^--(always-approve|yolo|force|disable-sandbox)=') { throw "$arg conflicts with AGENT_SAFE" }
-        if ($Name -ceq 'kimi' -and ($arg -cin @('--auto', '-y') -or $arg -clike '--auto=*')) { throw "$arg conflicts with AGENT_SAFE" }
         if ($arg -ceq '--permission-mode') { $hasMode = $true; $expectMode = $true; continue }
         if ($arg -clike '--permission-mode=*') {
             $hasMode = $true
@@ -130,7 +129,7 @@ function Invoke-AgentCli {
         DO_NOT_TRACK = '1'; DISABLE_TELEMETRY = '1'; DISABLE_ERROR_REPORTING = '1'
         CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = '1'; GROK_TELEMETRY_ENABLED = '0'
         GROK_FEEDBACK_ENABLED = '0'; GROK_TELEMETRY_MIXPANEL_ENABLED = '0'
-        GROK_TELEMETRY_TRACE_UPLOAD = '0'; KIMI_DISABLE_TELEMETRY = '1'
+        GROK_TELEMETRY_TRACE_UPLOAD = '0'
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
     $terminal = $env:HC_TERMINAL_ID
@@ -195,12 +194,11 @@ function Invoke-AgentCli {
 # A wrapper exists only where its agent is installed, so Herdr's agent menu
 # lists what can actually start. `agent` stays unwrapped: here it is Grok's.
 $agentBypass = [ordered]@{
-    claude         = @('--dangerously-skip-permissions')
-    codex          = @('--dangerously-bypass-approvals-and-sandbox')
-    agy            = @('--dangerously-skip-permissions')
-    grok           = @('--permission-mode', 'auto', '--no-memory')
-    kimi           = @('--auto')
-    muse           = @('--yolo', '--disable-sandbox')
+    claude = @('--dangerously-skip-permissions')
+    codex  = @('--dangerously-bypass-approvals-and-sandbox')
+    agy    = @('--dangerously-skip-permissions')
+    grok   = @('--permission-mode', 'auto', '--no-memory')
+    muse   = @('--yolo', '--disable-sandbox')
 }
 foreach ($agent in $agentBypass.Keys) {
     if (-not (Get-Command $agent -CommandType Application -ErrorAction SilentlyContinue)) { continue }

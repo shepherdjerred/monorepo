@@ -23,32 +23,17 @@ function isMissingPath(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
-function hasPathPrefix(entryPath: string, prefix: string): boolean {
-  return (
-    entryPath === prefix ||
-    entryPath.startsWith(`${prefix}/`) ||
-    entryPath.includes(`/${prefix}/`)
-  );
-}
-
 function isGuidancePath(
   entryPath: string,
   extraTrackedPaths: ReadonlySet<string>,
 ): boolean {
-  const cursorRule = [
-    ".cursor/rules",
-    "dot_cursor/rules",
-    "private_dot_cursor/rules",
-  ].some((prefix) => hasPathPrefix(entryPath, prefix));
   return (
     entryPath.endsWith("AGENTS.md") ||
     entryPath.endsWith("CLAUDE.md") ||
     entryPath.endsWith("GEMINI.md") ||
     entryPath.endsWith("SKILL.md") ||
     entryPath === ".claude/skills" ||
-    cursorRule ||
     entryPath.startsWith(".claude/skills/") ||
-    entryPath.startsWith(".cursor/skills/") ||
     extraTrackedPaths.has(entryPath)
   );
 }
@@ -253,9 +238,9 @@ export const gitPath = path.posix;
 
 export const CLIENT_SKILL_DIRECTORIES = new Set(
   [
-    ".claude .codex .cursor .gemini",
-    "dot_claude dot_codex dot_cursor",
-    "private_dot_claude private_dot_codex private_dot_cursor",
+    ".claude .codex .gemini",
+    "dot_claude dot_codex",
+    "private_dot_claude private_dot_codex",
   ].flatMap((group) => group.split(" ")),
 );
 

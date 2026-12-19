@@ -218,8 +218,8 @@ table from the same file.
 
 ## Workstation LLM usage flows through `llm-gateway`
 
-Workstation coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`,
-`kimi`) opt in through `toolkit llm proxy` and route traffic
+Workstation coding-agent CLIs (`claude`, `codex`, `grok`, `agy`, `muse`) opt
+in through `toolkit llm proxy` and route traffic
 through the cluster's `llm-gateway` forward proxy. In-cluster workloads hit
 `llm-gateway`'s reverse proxy directly.
 

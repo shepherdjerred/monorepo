@@ -3,57 +3,24 @@ import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { readKimiUsage } from "#lib/agent/usage-kimi.ts";
 import { readMuseUsage } from "#lib/agent/usage-muse.ts";
-import { kimiSessionsDir, museRoot } from "#lib/agent/usage-helpers.ts";
+import { museRoot } from "#lib/agent/usage-helpers.ts";
 import type { OsProcessEntry } from "#lib/tend/types.ts";
 import {
   addMuseFork,
-  KIMI_SESSION_ID,
-  kimiMainWire,
   MUSE_FORK_ID,
   MUSE_SESSION_ID,
-  writeKimiFixture,
   writeMuseFixture,
 } from "./usage-fixtures.ts";
 
 let home = "";
 
 beforeEach(async () => {
-  home = await mkdtemp(path.join(os.tmpdir(), "agent-usage-kimi-muse-"));
+  home = await mkdtemp(path.join(os.tmpdir(), "agent-usage-muse-"));
 });
 
 afterEach(async () => {
   await rm(home, { recursive: true, force: true });
-});
-
-describe("Kimi terminal usage", () => {
-  test("reads effort and per-turn cost only from the exact session's main wire", async () => {
-    await writeKimiFixture(kimiSessionsDir(home), [
-      ...kimiMainWire(),
-      { type: "config.update", agentId: "main", thinkingEffort: "high" },
-      {
-        type: "llm.request",
-        kind: "compaction",
-        agentId: "main",
-        thinkingEffort: "low",
-      },
-    ]);
-    const input = { id: "t1", home, provider: "kimi", argv: ["kimi"] };
-    expect(await readKimiUsage(input)).toEqual({});
-    expect(await readKimiUsage({ ...input, sessionId: "../escape" })).toEqual(
-      {},
-    );
-    const usage = await readKimiUsage({ ...input, sessionId: KIMI_SESSION_ID });
-    expect(usage).toMatchObject({
-      effort: "high",
-      effortSource: "live",
-      costKind: "api-equivalent",
-      costScope: "session",
-    });
-    expect(usage.costUsd).toBeGreaterThan(0);
-    expect(usage.costUsd).toBeLessThan(0.1);
-  });
 });
 
 describe("Muse terminal usage", () => {

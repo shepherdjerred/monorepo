@@ -18,9 +18,6 @@ const PROVIDER_TITLES: ReadonlyMap<string, string> = new Map([
   ["groq", "Groq"],
   ["xai", "xAI"],
   ["meta", "Meta"],
-  ["moonshot", "Moonshot"],
-  ["cursor", "Cursor"],
-  ["kimi", "Kimi"],
   ["claude", "Claude"],
   ["codex", "Codex"],
   ["agy", "Antigravity"],
@@ -42,9 +39,6 @@ const HARNESS_TITLES: ReadonlyMap<string, string> = new Map([
   ["xai", "Grok"],
   ["meta", "Muse"],
   ["groq", "Groq"],
-  ["moonshot", "Kimi"],
-  ["cursor", "Cursor"],
-  ["kimi", "Kimi"],
 ]);
 
 const usdStandardFormatter = new Intl.NumberFormat("en-US", {

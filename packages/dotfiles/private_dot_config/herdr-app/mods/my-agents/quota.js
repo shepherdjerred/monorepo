@@ -64,7 +64,6 @@ function herdrProvider(snapshot) {
   )
     return "antigravity";
   if (provider === "xai" || provider === "grok") return "grok";
-  if (provider === "moonshot" || provider === "kimi") return "kimi";
   if (provider === "meta" || provider === "muse") return "muse";
   return null;
 }

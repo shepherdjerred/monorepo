@@ -39,22 +39,6 @@ const ClaudeHookSchema = z.looseObject({
   reason: z.string().optional(),
 });
 
-const CursorHookSchema = z.looseObject({
-  conversation_id: SessionSchema,
-  tool_name: z.literal("Shell"),
-  tool_input: z.looseObject({
-    command: z.string(),
-    working_directory: z.string().optional(),
-  }),
-  model: z.string().optional(),
-  reason: z.string().optional(),
-});
-
-const CursorEndSchema = z.looseObject({
-  conversation_id: SessionSchema,
-  reason: z.string().optional(),
-});
-
 const CodexHookSchema = z.looseObject({
   session_id: SessionSchema.optional(),
   thread_id: SessionSchema.optional(),
@@ -80,7 +64,7 @@ export type IdentityHookOptions = {
   readonly writeState?: boolean | undefined;
 };
 
-type SupportedHarness = "claude-code" | "cursor" | "codex";
+type SupportedHarness = "claude-code" | "codex";
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
@@ -89,23 +73,6 @@ function shellQuote(value: string): string {
 export function claudeIdentityExports(input: unknown): string {
   const event = ClaudeHookSchema.parse(input);
   return `export TRACKER_ACTOR_HARNESS='claude-code'\nexport CLAUDE_CODE_SESSION_ID=${shellQuote(event.session_id)}\n${event.transcript_path === undefined ? "" : `export CLAUDE_TRANSCRIPT_PATH=${shellQuote(event.transcript_path)}\n`}`;
-}
-
-export function cursorIdentityInput(input: unknown) {
-  const event = CursorHookSchema.parse(input);
-  const exports = [
-    "export TRACKER_ACTOR_HARNESS='cursor'",
-    `export CURSOR_CONVERSATION_ID=${shellQuote(event.conversation_id)}`,
-  ];
-  if (event.model !== undefined) {
-    exports.push(`export TRACKER_ACTOR_MODEL=${shellQuote(event.model)}`);
-  }
-  return {
-    updated_input: {
-      ...event.tool_input,
-      command: `${exports.join("\n")}\n${event.tool_input.command}`,
-    },
-  };
 }
 
 export function codexIdentityExports(input: unknown): string {
@@ -160,18 +127,6 @@ export function parseStartSession(
       reason: nonEmpty(parsed.reason),
     };
   }
-  if (harness === "cursor") {
-    const parsed = CursorHookSchema.parse(input);
-    return {
-      harness,
-      sessionId: parsed.conversation_id,
-      sessionFile: undefined,
-      model: nonEmpty(parsed.model) ?? nonEmpty(env["AGENT_MODEL"]),
-      effort: detectEffort(env),
-      cwd: nonEmpty(parsed.tool_input.working_directory),
-      reason: nonEmpty(parsed.reason),
-    };
-  }
   const parsed = CodexHookSchema.parse(input);
   const sessionId =
     parsed.thread_id ?? parsed.session_id ?? nonEmpty(env["CODEX_THREAD_ID"]);
@@ -215,24 +170,6 @@ function parseClaudeEnd(
   };
 }
 
-function parseCursorEnd(
-  input: unknown,
-  env: Readonly<Record<string, string | undefined>>,
-): EndSessionInfo {
-  const parsed = CursorEndSchema.safeParse(input);
-  const sessionId = parsed.success
-    ? parsed.data.conversation_id
-    : nonEmpty(env["CURSOR_CONVERSATION_ID"]);
-  if (sessionId === undefined) {
-    throw new Error("Cursor end hook requires conversation_id");
-  }
-  return {
-    agentKey: `cursor:${sessionId}`,
-    sessionId,
-    reason: parsed.success ? nonEmpty(parsed.data.reason) : undefined,
-  };
-}
-
 function parseCodexEnd(
   input: unknown,
   env: Readonly<Record<string, string | undefined>>,
@@ -258,7 +195,6 @@ function parseEndSession(
   env: Readonly<Record<string, string | undefined>>,
 ): EndSessionInfo {
   if (harness === "claude-code") return parseClaudeEnd(input, env);
-  if (harness === "cursor") return parseCursorEnd(input, env);
   return parseCodexEnd(input, env);
 }
 
@@ -299,7 +235,6 @@ async function applyHarnessExports(
   input: unknown,
   environment: Readonly<Record<string, string | undefined>>,
 ): Promise<Record<string, unknown>> {
-  if (harness === "cursor") return cursorIdentityInput(input);
   if (harness === "claude-code") {
     const destination = environment["CLAUDE_ENV_FILE"];
     if (destination === undefined || destination === "") {
@@ -416,12 +351,8 @@ export async function runIdentityHook(
   environment: Readonly<Record<string, string | undefined>>,
   options: IdentityHookOptions = {},
 ): Promise<Record<string, unknown>> {
-  if (
-    harnessRaw !== "claude-code" &&
-    harnessRaw !== "cursor" &&
-    harnessRaw !== "codex"
-  ) {
-    throw new Error("Identity hook supports claude-code, cursor, or codex");
+  if (harnessRaw !== "claude-code" && harnessRaw !== "codex") {
+    throw new Error("Identity hook supports claude-code or codex");
   }
   const nowIso = (options.now ?? (() => new Date()))().toISOString();
   const sessionsDir =

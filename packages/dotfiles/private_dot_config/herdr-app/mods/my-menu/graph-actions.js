@@ -131,7 +131,6 @@ const PROVIDER_BY_BIN = {
   gemini: "antigravity",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 

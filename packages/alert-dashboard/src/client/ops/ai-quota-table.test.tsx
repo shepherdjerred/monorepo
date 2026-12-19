@@ -174,8 +174,8 @@ describe("QuotaTable", () => {
   it("caps the meter at full when usage is over the quota", () => {
     const row = rowWith(
       render([
-        quota("ai:quota:cursor:monthly", "error", {
-          provider: "cursor",
+        quota("ai:quota:grok:monthly", "error", {
+          provider: "grok",
           windowId: "monthly",
           windowKind: "monthly",
           usedRatio: 1.31,

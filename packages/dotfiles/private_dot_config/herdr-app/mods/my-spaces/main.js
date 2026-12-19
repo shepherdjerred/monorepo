@@ -60,7 +60,6 @@ const PROVIDER = {
   gemini: "antigravity",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 const fromArgv = (argv) =>

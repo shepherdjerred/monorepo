@@ -465,7 +465,7 @@ test("AI page explains its status, groups quota by provider and ranks tools", as
   await expect(tools.locator("tbody th")).toHaveText([
     "Claude Code",
     "Codex",
-    "Cursor",
+    "Grok",
   ]);
   await expect(tools.locator("tbody td")).toHaveText([
     "$212.40",

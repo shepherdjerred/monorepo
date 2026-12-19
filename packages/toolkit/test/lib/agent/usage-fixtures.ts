@@ -2,12 +2,6 @@ import { Database } from "bun:sqlite";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-export const KIMI_SESSION_ID = "session_00000000-0000-4000-8000-00000000a001";
-const KIMI_WORKDIR = "wd_project_0123456789ab";
-const KIMI_CREATED_MS = 1_794_000_000_000;
-const KIMI_UPDATED_MS = 1_794_000_600_000;
-const KIMI_T0 = KIMI_CREATED_MS + 1000;
-
 export const MUSE_SESSION_ID = "019a0000-0000-7000-8000-00000000b001";
 export const MUSE_FORK_ID = "019a0000-0000-7000-8000-00000000b003";
 const MUSE_SUBAGENT_ID = "019a0000-0000-7000-8000-00000000b002";
@@ -17,62 +11,6 @@ const MUSE_T0 = MUSE_CREATED_US + 1_000_000;
 
 function jsonl(records: readonly Record<string, unknown>[]): string {
   return `${records.map((record) => JSON.stringify(record)).join("\n")}\n`;
-}
-
-const STEP_USAGE = {
-  inputOther: 1000,
-  output: 200,
-  inputCacheRead: 5000,
-  inputCacheCreation: 300,
-};
-
-export function kimiMainWire(): Record<string, unknown>[] {
-  return [
-    { type: "metadata", protocol_version: "1.5", created_at: KIMI_T0 },
-    {
-      type: "usage.record",
-      agentId: "main",
-      model: "kimi-code/k3.1-pro",
-      usage: STEP_USAGE,
-      usageScope: "turn",
-      time: KIMI_T0 + 8,
-    },
-    {
-      type: "usage.record",
-      agentId: "main",
-      model: "kimi-code/k3.1-pro",
-      usage: { inputOther: 9e6, output: 9e6, inputCacheRead: 0 },
-      usageScope: "session",
-      time: KIMI_T0 + 9,
-    },
-  ];
-}
-
-export async function writeKimiFixture(
-  sessionsDir: string,
-  main: readonly Record<string, unknown>[] = kimiMainWire(),
-): Promise<{ readonly sessionsDir: string; readonly sessionDir: string }> {
-  const sessionDir = path.join(sessionsDir, KIMI_WORKDIR, KIMI_SESSION_ID);
-  const agents = path.join(sessionDir, "agents");
-  await mkdir(path.join(agents, "main"), { recursive: true });
-  await writeFile(
-    path.join(sessionDir, "state.json"),
-    JSON.stringify({
-      id: KIMI_SESSION_ID,
-      version: 2,
-      cwd: "/Users/example/project",
-      archived: false,
-      agents: {
-        main: { homedir: path.join(agents, "main"), type: "main" },
-      },
-      custom: {},
-      title: "Kimi fixture title",
-      createdAt: KIMI_CREATED_MS,
-      updatedAt: KIMI_UPDATED_MS,
-    }),
-  );
-  await writeFile(path.join(agents, "main", "wire.jsonl"), jsonl(main));
-  return { sessionsDir, sessionDir };
 }
 
 let sequence = 0;

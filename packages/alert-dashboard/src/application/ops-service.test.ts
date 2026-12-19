@@ -285,7 +285,7 @@ describe("series presets", () => {
     expect(result.series.map((entry) => entry.name)).toEqual([
       "claude-code",
       "codex",
-      "cursor",
+      "grok",
     ]);
     expect(fixture.series.requests[0]?.promql).toBe(
       "sum by (caller) (increase(gateway_llm_cost_usd_total[300s]))",

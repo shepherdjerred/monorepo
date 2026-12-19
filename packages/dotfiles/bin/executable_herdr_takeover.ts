@@ -364,7 +364,6 @@ function runtime(): Runtime {
     },
     closePane: (args) => herdrVoid("pane.close", args),
     hc: async (args) => capture([hcPath, ...args]),
-    sleep: async (ms) => Bun.sleep(ms),
   };
 }
 

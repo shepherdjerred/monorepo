@@ -91,7 +91,7 @@ are a copy of the shared fish config; update both when they change.
 The PowerShell 7 profile's `Invoke-AgentCli` is the Windows counterpart of the
 macOS `agent-exec` wrappers. Herdr uses PowerShell 7 for new terminals and
 recovery. Windows Terminal, noctty, and the editors keep their fish defaults.
-Each of `claude`, `codex`, `agy`, `grok`, `kimi` and `muse` becomes
+Each of `claude`, `codex`, `agy`, `grok` and `muse` becomes
 a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
 `AGENT_SAFE=1`), and points the editor at Git's `true.exe` with `cat` as the
@@ -104,7 +104,7 @@ disable memory and telemetry where supported; Muse contributor mode remains on.
 `AGENT_SAFE=1` selects request-review and the terminal sandbox for Antigravity,
 keeps a selected Claude or Grok permission mode (defaulting to asking), and
 uses on-request approvals and a read-only sandbox for Codex. Conflicting bypass
-arguments are rejected. Muse and Kimi drop wrapper bypass flags.
+arguments are rejected. Muse drops wrapper bypass flags.
 `agent` is left alone because on this PC it is Grok's.
 `agent-safe <agent> [args]` runs one agent with `AGENT_SAFE=1`, because
 Herdr's argv cannot set a variable; the new-worktree dialog uses it for plan

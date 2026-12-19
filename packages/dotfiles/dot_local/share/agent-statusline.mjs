@@ -13,7 +13,6 @@ const PROVIDERS = {
   claude: "claude-code",
   agy: "antigravity",
   grok: "grok",
-  kimi: "kimi",
 };
 const LIMITS = {
   five_hour: "5-hour",
@@ -91,25 +90,6 @@ function publish(session) {
   }
 }
 
-if (provider === "kimi") {
-  const sessionId = displayText(input.sessionId);
-  const model = displayText(input.model);
-  const used =
-    typeof input.contextUsage === "number" && input.maxContextTokens > 0
-      ? input.contextUsage * 100
-      : undefined;
-  if (sessionId) {
-    publish({
-      provider,
-      sessionId,
-      ...(model ? { model, modelSource: "live" } : {}),
-      ...(percentage(used) ? { contextUsedPercent: used } : {}),
-    });
-  }
-  // An empty response tells Kimi to keep its native status line.
-  process.exit(0);
-}
-
 const rawModel =
   displayText(input.model?.display_name) ?? displayText(input.model?.id);
 // Antigravity sometimes reports the effort only in the model label.
@@ -143,12 +123,8 @@ console.log(parts.join(" · "));
 
 const sessionId = displayText(input.session_id);
 const limits = accountLimits(input.rate_limits);
-const source =
-  provider === "grok" && process.env.HERDR_AGENT_USAGE_PROVIDER === "cursor"
-    ? "cursor"
-    : PROVIDERS[provider];
 publish({
-  provider: source,
+  provider: PROVIDERS[provider],
   ...(sessionId ? { sessionId } : {}),
   ...(model ? { model, modelSource: "live" } : {}),
   ...(effort ? { effort, effortSource: "live" } : {}),

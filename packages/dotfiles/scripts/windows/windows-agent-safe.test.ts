@@ -141,31 +141,24 @@ test.skipIf(process.platform !== "win32")(
 test.skipIf(process.platform !== "win32")(
   "Windows safe mode protects prompts and rejects bypass flags",
   async () => {
-    const kimiFlags = ["--auto", "--auto=true", "-y", "--yolo"] as const;
+    const museFlags = ["--yolo", "--yolo=true", "--disable-sandbox"] as const;
     const results = await runSafeFlagBatch([
-      ...kimiFlags.map((flag) => ({ name: "kimi", args: [flag] })),
-      { name: "kimi", args: ["--", "--auto"] },
+      ...museFlags.map((flag) => ({ name: "muse", args: [flag] })),
+      { name: "muse", args: ["--", "--yolo"] },
       { name: "codex", args: ["--", "Explain sandbox_mode"] },
       { name: "codex", args: ["-c", 'sandbox_mode="danger-full-access"'] },
       { name: "codex", args: ['--config=sandbox_mode="danger-full-access"'] },
-      { name: "muse", args: ["--disable-sandbox"] },
     ]);
-    for (let i = 0; i < kimiFlags.length; i += 1) {
+    for (let i = 0; i < museFlags.length; i += 1) {
       expect(results[i]?.code).toBe(2);
       expect(results[i]?.error).toContain("conflicts with AGENT_SAFE");
     }
-    const [
-      kimiPrompt,
-      codexPrompt,
-      codexOverride,
-      codexInlineOverride,
-      museBypass,
-    ] = results.slice(kimiFlags.length);
-    expect(kimiPrompt?.code).toBe(0);
+    const [musePrompt, codexPrompt, codexOverride, codexInlineOverride] =
+      results.slice(museFlags.length);
+    expect(musePrompt?.code).toBe(0);
     expect(codexPrompt?.code).toBe(0);
     expect(codexOverride?.code).toBe(2);
     expect(codexInlineOverride?.code).toBe(2);
-    expect(museBypass?.code).toBe(2);
   },
   30_000,
 );

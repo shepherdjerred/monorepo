@@ -413,7 +413,6 @@ export function buildFixtureQuotasAndPriorities(
     "groq",
     "xai",
     "meta",
-    "moonshot",
   ];
   const priorities: ProviderPriority[] = priorityOrder.map((provider, idx) => ({
     provider,

@@ -61,39 +61,6 @@ test("publishes only session metrics for the managed Herdr launch", async () => 
         ],
       },
     });
-
-    const kimi = Bun.spawnSync([process.execPath, script, "kimi"], {
-      env: {
-        ...env,
-        HC_TERMINAL_ID: "t5z",
-        HERDR_AGENT_USAGE_PROVIDER: "kimi",
-      },
-      stdin: new TextEncoder().encode(
-        JSON.stringify({
-          sessionId: "kimi-thread",
-          model: "Kimi K3.1",
-          contextUsage: 0.2,
-          maxContextTokens: 100_000,
-        }),
-      ),
-      stdout: "pipe",
-      stderr: "pipe",
-      windowsHide: true,
-    });
-    expect(kimi.exitCode, kimi.stderr.toString()).toBe(0);
-    expect(kimi.stdout.toString()).toBe("");
-    expect(
-      await Bun.file(path.join(path.dirname(file), "t5z.json")).json(),
-    ).toEqual({
-      launchId: "test-launch",
-      session: {
-        provider: "kimi",
-        sessionId: "kimi-thread",
-        model: "Kimi K3.1",
-        modelSource: "live",
-        contextUsedPercent: 20,
-      },
-    });
   } finally {
     // Only this test's mkdtemp directory is removed.
     await rm(home, { recursive: true, force: true });

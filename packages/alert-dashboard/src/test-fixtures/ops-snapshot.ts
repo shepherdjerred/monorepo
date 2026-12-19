@@ -205,7 +205,7 @@ function toolUsageSignals(): SignalInput[] {
   const tools = [
     ["codex", 48.5],
     ["claude-code", 212.4],
-    ["cursor", 9.75],
+    ["grok", 9.75],
   ] as const;
   return tools.map(([source, monthToDateUsd]) => ({
     id: `ai:tool-cost:${source}`,

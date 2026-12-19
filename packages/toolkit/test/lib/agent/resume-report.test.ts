@@ -136,8 +136,8 @@ describe("resumeArgv", () => {
   });
 
   test("refuses unsupported harnesses and unsafe session ids", () => {
-    expect(supportsResume("kimi")).toBe(false);
-    expect(resumeArgv("kimi", "abc", "/h")).toBeNull();
+    expect(supportsResume("unknown-agent")).toBe(false);
+    expect(resumeArgv("unknown-agent", "abc", "/h")).toBeNull();
     expect(resumeArgv("claude", "a b", "/h")).toBeNull();
     expect(resumeArgv("claude", "--x;rm", "/h")).toBeNull();
     expect(resumeArgv("codex", "--last", "/h")).toBeNull();

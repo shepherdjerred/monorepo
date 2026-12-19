@@ -108,7 +108,6 @@ const PROVIDER = {
   gemini: "antigravity",
   grok: "grok",
   "grok-build": "grok",
-  kimi: "kimi",
   muse: "muse",
 };
 const PROVIDER_LABELS = {
@@ -116,7 +115,6 @@ const PROVIDER_LABELS = {
   codex: "Codex",
   antigravity: "Antigravity",
   grok: "Grok",
-  kimi: "Kimi Code",
   muse: "Meta Muse",
 };
 const FILTER_LABELS = {
@@ -125,7 +123,6 @@ const FILTER_LABELS = {
   "antigravity-gemini": "Antigravity Gemini",
   "antigravity-3p": "Antigravity Claude/GPT",
   grok: "Grok",
-  kimi: "Kimi Code",
   muse: "Meta Muse",
 };
 const PROVIDER_ICONS = {
@@ -135,7 +132,6 @@ const PROVIDER_ICONS = {
   "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
   "antigravity-3p": "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 const providerOf = (a, argvOf) =>

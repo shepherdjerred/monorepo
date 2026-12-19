@@ -17,7 +17,6 @@ pub enum Provider {
     Groq,
     Xai,
     Meta,
-    Moonshot,
 }
 
 impl Provider {
@@ -30,7 +29,6 @@ impl Provider {
             Self::Groq => "groq",
             Self::Xai => "xai",
             Self::Meta => "meta",
-            Self::Moonshot => "moonshot",
         }
     }
 
@@ -42,7 +40,6 @@ impl Provider {
             "groq" => Ok(Self::Groq),
             "xai" | "x.ai" | "grok" => Ok(Self::Xai),
             "meta" | "muse" => Ok(Self::Meta),
-            "moonshot" | "kimi" => Ok(Self::Moonshot),
             other => Err(GatewayError::BadRequest(format!(
                 "unknown provider: {other}"
             ))),

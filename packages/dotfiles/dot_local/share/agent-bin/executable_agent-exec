@@ -64,8 +64,7 @@ if [ -z "$real" ]; then
 fi
 
 unset ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY \
-  GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY MOONSHOT_API_KEY KIMI_API_KEY \
-  CURSOR_API_KEY GH_CONFIG_DIR \
+  GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_CONFIG_DIR \
   OP_SERVICE_ACCOUNT_TOKEN BUGSINK_TOKEN GRAFANA_API_KEY DISCORD_USER_TOKEN \
   DISCORD_BOT_TOKEN ARGOCD_AUTH_TOKEN WOODPECKER_TOKEN \
   CF_API_TOKEN CLOUDFLARE_API_TOKEN
@@ -83,7 +82,6 @@ CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 GROK_MEMORY=0 GROK_TELEMETRY_ENABLED=0 GROK_FEEDBACK_ENABLED=0
 GROK_TELEMETRY_MIXPANEL_ENABLED=0 GROK_TELEMETRY_TRACE_UPLOAD=0
-KIMI_DISABLE_TELEMETRY=1
 GIT_CONFIG_GLOBAL="$HOME/.config/agent/gitconfig"
 AGENT_CLI=$name
 AI_AGENT=$name
@@ -92,7 +90,6 @@ export EDITOR VISUAL GIT_EDITOR PAGER GIT_PAGER ASTRO_DEV_BACKGROUND ASTRO_PREVI
   DISABLE_TELEMETRY DISABLE_ERROR_REPORTING CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY \
   GROK_MEMORY GROK_TELEMETRY_ENABLED GROK_FEEDBACK_ENABLED \
   GROK_TELEMETRY_MIXPANEL_ENABLED GROK_TELEMETRY_TRACE_UPLOAD \
-  KIMI_DISABLE_TELEMETRY \
   GIT_CONFIG_GLOBAL AGENT_CLI AI_AGENT AGENT_LAUNCH_ID
 
 # Infer AGENT_EFFORT from explicit CLI flags when the caller did not set it.
@@ -248,7 +245,6 @@ exec_agent() {
     case "$name" in
       claude) usage_provider=claude-code ;;
       agy) usage_provider=antigravity ;;
-      cursor-agent) usage_provider=cursor ;;
       agent) usage_provider=grok ;;
       *) usage_provider=$name ;;
     esac
@@ -298,8 +294,6 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
         esac ;;
     esac
     case "$name:$arg" in
-      kimi:--auto|kimi:--auto=*|kimi:-y)
-        echo "agent-exec: $arg conflicts with AGENT_SAFE" >&2; exit 2 ;;
       agy:--settings|agy:--settings=*|agy:--sandbox=*)
         echo "agent-exec: $arg conflicts with AGENT_SAFE's session settings" >&2; exit 2 ;;
       codex:-c|codex:--config) expect_config=1 ;;
@@ -325,10 +319,6 @@ if [ "${AGENT_SAFE:-}" = 1 ]; then
       exec_agent "$@" ;;
     codex)
       exec_agent --ask-for-approval on-request --sandbox read-only "$@" ;;
-    cursor-agent|agent)
-      echo "agent-exec: AGENT_SAFE cannot override $name's persistent bypass settings; refusing launch" >&2
-      exit 2
-      ;;
   esac
   exec_agent "$@"
 fi

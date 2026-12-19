@@ -12,9 +12,7 @@ describe("providerLabel", () => {
     ["claude-code", "Claude Code"],
     ["codex", "Codex"],
     ["antigravity", "Antigravity"],
-    ["cursor", "Cursor"],
     ["grok", "Grok"],
-    ["kimi", "Kimi"],
     ["muse", "Muse"],
   ])("names the known provider %s", (provider, label) => {
     expect(providerLabel(provider)).toBe(label);
@@ -50,12 +48,12 @@ describe("windowLabel", () => {
     ["claude-code", "weekly-opus", "modelScoped", "Weekly · Opus"],
     ["codex", "codex-primary-window", "rolling", "Primary window"],
     ["codex", "codex-secondary-window", "weekly", "Secondary window · Weekly"],
-    ["cursor", "monthly", "monthly", "Monthly"],
-    ["cursor", "cursor-other-models", "providerDefined", "Other models"],
+    ["grok", "monthly", "monthly", "Monthly"],
+    ["grok", "grok-other-models", "providerDefined", "Other models"],
     ["grok", "grok-extra-credits", "credits", "Extra credits"],
-    ["kimi", "kimi-5-hour", "rolling", "5-hour"],
-    ["kimi", "kimi-monthly-code", "modelScoped", "Monthly · Code"],
-    ["kimi", "shared", "providerDefined", "Shared"],
+    ["muse", "muse-5-hour", "rolling", "5-hour"],
+    ["muse", "muse-monthly-code", "modelScoped", "Monthly · Code"],
+    ["muse", "shared", "providerDefined", "Shared"],
     ["claude", "7d", "weekly", "7d · Weekly"],
     ["claude", "5h", "session", "5h · Session"],
   ])("labels %s %s (%s) as %s", (provider, windowId, windowKind, label) => {
@@ -96,8 +94,8 @@ describe("windowLabel", () => {
   it("keeps an unknown kind visible beside the id", () => {
     expect(
       windowLabelParts({
-        provider: "kimi",
-        windowId: "kimi-subscription",
+        provider: "muse",
+        windowId: "muse-subscription",
         windowKind: "entitlement",
       }),
     ).toEqual(["Subscription", "Entitlement"]);

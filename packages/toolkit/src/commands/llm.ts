@@ -29,7 +29,7 @@ Usage:
   toolkit llm quotas push-grok
 
 Supported CLIs:
-  claude, codex, grok, agy, muse, kimi
+  claude, codex, grok, agy, muse
 
 Notes:
   - Config lives at ~/.toolkit/llm-gateway/config.json; CA files live at

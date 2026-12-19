@@ -93,7 +93,7 @@ forcing a trade between two legitimate skills, while the per-skill
 than shortening the descriptions of the ones that route.
 
 The guard also verifies skill identity, discovery metadata, compatibility
-symlinks, and the absence of repository Cursor rule copies. It does not judge
+symlinks, and the absence of client-specific skill copies. It does not judge
 whether prose is wise. Fresh-session discovery tests remain the behavioral
 proof.
 

@@ -202,7 +202,6 @@ function baseRuntime(overrides: Partial<Runtime> = {}) {
           )
         : Promise.resolve(ok);
     },
-    sleep: () => Promise.resolve(),
     ...overrides,
   };
 
@@ -381,18 +380,16 @@ test("shortTitle compacts multiline and overly long titles", () => {
   expect(shortTitle(long)).toBe(`${"A".repeat(47)}…`);
 });
 
-test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prompt for same-machine pane.split", () => {
+test("launch builds tab.new/space.new task vs -i, and only inlines prompt for same-machine pane.split", () => {
   expect(launch(base, samplePrepared)).toEqual({
     argv: ["codex", "--"],
     task: samplePrepared.prompt,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
   expect(launch({ ...base, splitTab: true }, samplePrepared)).toEqual({
     argv: ["codex", "--", samplePrepared.prompt],
     task: null,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
@@ -404,7 +401,6 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
   ).toEqual({
     argv: ["codex", "--"],
     task: samplePrepared.prompt,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
@@ -431,21 +427,18 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
       "--",
     ],
     task: samplePrepared.prompt,
-    typed: false,
     tabTitle: "Auth Refactor",
   });
 
   expect(launch({ ...base, provider: "antigravity" }, samplePrepared)).toEqual({
     argv: ["agy", "-i", samplePrepared.prompt],
     task: null,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 
-  expect(launch({ ...base, provider: "kimi" }, samplePrepared)).toEqual({
-    argv: ["kimi"],
-    task: null,
-    typed: true,
+  expect(launch({ ...base, provider: "grok" }, samplePrepared)).toEqual({
+    argv: ["grok", "--"],
+    task: samplePrepared.prompt,
     tabTitle: "Fix cross-provider handoff",
   });
 
@@ -457,7 +450,6 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
   ).toEqual({
     argv: ["agent-safe", "codex", "--", samplePrepared.prompt],
     task: null,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
   expect(
@@ -475,7 +467,6 @@ test("launch builds tab.new/space.new task vs -i vs typed, and only inlines prom
   ).toEqual({
     argv: ["agent-safe", "codex", "--"],
     task: samplePrepared.prompt,
-    typed: false,
     tabTitle: "Fix cross-provider handoff",
   });
 });
@@ -574,34 +565,19 @@ test("split-pane tab replacement runs prepare -> pane.split -> pane.close withou
   expect(outcome.migrated).toBe(false);
 });
 
-test("remote machine prefix handling qualifies hc read and hc send for Kimi", async () => {
+test("remote machine prefix handling qualifies hc read and the replacement tab", async () => {
   expect(bareTerminal("karpathy/t7", "karpathy")).toBe("t7");
   expect(bareTerminal("t7", null)).toBe("t7");
   expect(qualifiedTerminal("t9", "karpathy")).toBe("karpathy/t9");
   expect(qualifiedTerminal("karpathy/t9", "karpathy")).toBe("karpathy/t9");
   expect(qualifiedTerminal("t9", null)).toBe("t9");
 
-  let gets = 0;
-  const fake = baseRuntime({
-    hc(args) {
-      fake.calls.push(`hc:${args[0] ?? ""}`);
-      fake.hcCalls.push(args);
-      if (args[0] === "get") {
-        gets++;
-        const state = gets < 2 ? "blocked" : "idle";
-        return Promise.resolve(okOut(JSON.stringify({ status: { state } })));
-      }
-      if (args[0] === "read") {
-        return Promise.resolve(okOut("Error: 5-hour quota exhausted\n"));
-      }
-      return Promise.resolve(ok);
-    },
-  });
+  const fake = baseRuntime();
 
   const outcome = await takeOverSession(
     {
       ...base,
-      provider: "kimi",
+      provider: "grok",
       machine: "karpathy",
       targetMachine: "karpathy",
       terminal: "karpathy/t7",
@@ -618,17 +594,14 @@ test("remote machine prefix handling qualifies hc read and hc send for Kimi", as
     "tab.new",
     "tab.move",
     "tab.close",
-    "hc:get",
-    "hc:get",
-    "hc:send",
   ]);
-  expect(fake.hcCalls).toEqual([
-    ["read", "--lines", "200", "karpathy/t7"],
-    ["get", "karpathy/t9", "--json"],
-    ["get", "karpathy/t9", "--json"],
-    ["send", "karpathy/t9", expect.stringContaining("5-hour quota exhausted")],
-  ]);
-  expect(outcome.messageSent).toBe("typed");
+  expect(fake.hcCalls).toEqual([["read", "--lines", "200", "karpathy/t7"]]);
+  expect(fake.newTabs[0]?.["argv"]).toEqual(["grok", "--"]);
+  expect(fake.newTabs[0]?.["task"]).toEqual(
+    expect.stringContaining("5-hour quota exhausted"),
+  );
+  expect(outcome.terminal).toBe("t9");
+  expect(outcome.messageSent).toBe("argument");
 });
 
 test("Windows profile launcher degrades gracefully via hc read --lines 200", async () => {
@@ -955,7 +928,7 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     {
       ...base,
       cwd: "/Users/jerred/scratch/demo",
-      provider: "kimi",
+      provider: "grok",
       machine: null,
       targetMachine: "jerred-desktop",
       launcher: "profile",
@@ -964,7 +937,10 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     macToWin.runtime,
   );
 
-  expect(macToWin.newSpaces[0]?.["argv"]).toEqual(["kimi"]);
+  expect(macToWin.newSpaces[0]?.["argv"]).toEqual(["grok", "--"]);
+  expect(macToWin.newSpaces[0]?.["task"]).toEqual(
+    expect.stringContaining("C:/Users/Jerred/.toolkit/takeovers/t7.md"),
+  );
   expect(macToWin.calls).toEqual([
     "hc:read",
     "writeFallback",
@@ -972,20 +948,10 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     "writeTargetHandoff",
     "spaces.ls",
     "space.new",
-    "hc:get",
-    "hc:send",
     "tab.close",
   ]);
-  expect(macToWin.hcCalls).toEqual([
-    ["read", "--lines", "200", "t7"],
-    ["get", "jerred-desktop/t9", "--json"],
-    [
-      "send",
-      "jerred-desktop/t9",
-      expect.stringContaining("C:/Users/Jerred/.toolkit/takeovers/t7.md"),
-    ],
-  ]);
-  expect(outcome2.messageSent).toBe("typed");
+  expect(macToWin.hcCalls).toEqual([["read", "--lines", "200", "t7"]]);
+  expect(outcome2.messageSent).toBe("argument");
 });
 
 test("non-git folder migration fails cleanly when folder is absent on target machine", async () => {

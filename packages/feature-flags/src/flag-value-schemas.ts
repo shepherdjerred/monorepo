@@ -215,16 +215,7 @@ export const flagValueSchemas = {
    * command to a session that can never start.
    */
   "alert-dashboard-incidents-takeover-provider": variantString(
-    z.enum([
-      "auto",
-      "claude-code",
-      "codex",
-      "antigravity",
-      "cursor",
-      "grok",
-      "kimi",
-      "muse",
-    ]),
+    z.enum(["auto", "claude-code", "codex", "antigravity", "grok", "muse"]),
   ),
   /** Commander launch profile tier; the dispatcher maps it to a per-provider flagship model. */
   "alert-dashboard-incidents-takeover-model-tier": variantString(

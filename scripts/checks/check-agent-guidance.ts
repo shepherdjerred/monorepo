@@ -164,20 +164,6 @@ function validateClientSpecificEntry(
       message: "repository guidance belongs in AGENTS.md or .agents/skills",
     });
   }
-  if (
-    entry.path.startsWith(".cursor/rules/") ||
-    entry.path.includes("/.cursor/rules/") ||
-    entry.path.startsWith("dot_cursor/rules/") ||
-    entry.path.includes("/dot_cursor/rules/") ||
-    entry.path.startsWith("private_dot_cursor/rules/") ||
-    entry.path.includes("/private_dot_cursor/rules/")
-  ) {
-    violations.push({
-      rule: "repository-cursor-rule",
-      path: entry.path,
-      message: "repository guidance belongs in AGENTS.md or .agents/skills",
-    });
-  }
   return violations;
 }
 const SHARED_TMP_SCRATCH_PATTERN = /\/tmp\/(?:pr-body\.md|scout-app\.png)\b/;

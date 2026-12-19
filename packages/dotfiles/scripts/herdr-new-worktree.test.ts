@@ -16,6 +16,7 @@ import {
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
 import { parseRequest as parseTakeover } from "../bin/herdr_takeover_core.ts";
+import { prepareFirstMessage } from "../bin/herdr_new_worktree_prompt.ts";
 import {
   type CapturedProcess,
   hcExecBusy,
@@ -199,6 +200,10 @@ test("on Windows an agent starts as its profile wrapper, agent-safe for plan mod
     "Fix the cache",
     "--",
   ]);
+  expect(launch({ ...windows, provider: "grok" }, named).argv).toEqual([
+    "grok",
+    "--",
+  ]);
   expect(() => launch({ ...windows, provider: "cursor" }, named)).toThrow(
     "cursor",
   );
@@ -289,16 +294,16 @@ test("Claude also gets the title, plan modes skip bypass flags", () => {
   ]);
 });
 
-test("Antigravity takes -i, Kimi is typed, a shell gets nothing", () => {
+test("Antigravity takes -i, other agents take a task, a shell gets nothing", () => {
   expect(launch({ ...base, provider: "antigravity" }, named)).toEqual({
     argv: ["agy", "-i", "- fix the cache"],
     task: null,
     typed: false,
   });
-  expect(launch({ ...base, provider: "kimi" }, named)).toEqual({
-    argv: ["kimi"],
-    task: null,
-    typed: true,
+  expect(launch({ ...base, provider: "grok" }, named)).toEqual({
+    argv: ["grok", "--"],
+    task: "- fix the cache",
+    typed: false,
   });
   expect(launch({ ...base, provider: null }, named)).toEqual({
     argv: null,
@@ -329,7 +334,7 @@ test("when sendMessage is false, branch and tab are still named from description
   });
   const fake = fakeRuntime();
   const outcome = await createWorktree(
-    { ...base, provider: "kimi", sendMessage: false },
+    { ...base, provider: "grok", sendMessage: false },
     fake.runtime,
     (update) => {
       steps.push(update.step);
@@ -342,7 +347,7 @@ test("when sendMessage is false, branch and tab are still named from description
     machine: "",
     focus: false,
     name: "Fix the cache",
-    argv: ["kimi"],
+    argv: ["grok"],
   });
 });
 
@@ -678,7 +683,7 @@ test("only Enter is retried for an unchanged multiline Windows Plan draft", asyn
   ]);
 });
 
-test("Kimi's message is typed once it is idle, at its machine address", async () => {
+test("a typed first message waits until the agent is idle, at its machine address", async () => {
   let gets = 0;
   const fake = fakeRuntime({
     hc(args) {
@@ -694,19 +699,13 @@ test("Kimi's message is typed once it is idle, at its machine address", async ()
       return Promise.resolve(ok);
     },
   });
-  const outcome = await createWorktree(
-    { ...base, provider: "kimi", machine: "mac-mini" },
-    fake.runtime,
-    (update) => {
-      steps.push(update.step);
-    },
-  );
-  expect(outcome.messageSent).toBe("typed");
-  expect(steps.slice(-4)).toEqual(["naming", "worktree", "space", "message"]);
-  expect(fake.hc).toEqual([
-    ["label", "mac-mini/t9", "agent.task=Fix the cache"],
-    ["send", "mac-mini/t9", "- fix the cache"],
-  ]);
+  await prepareFirstMessage(fake.runtime, "mac-mini/t9", {
+    ...base,
+    provider: "grok",
+    machine: "mac-mini",
+  });
+  expect(gets).toBe(3);
+  expect(fake.hc).toEqual([["send", "mac-mini/t9", "- fix the cache"]]);
 });
 
 test("failures stop before any side effect they depend on", async () => {

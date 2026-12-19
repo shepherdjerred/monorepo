@@ -259,7 +259,7 @@ async function childWorktreePath(input: {
   return childTop;
 }
 
-type SubagentHarness = "claude-code" | "cursor" | "codex";
+type SubagentHarness = "claude-code" | "codex";
 type SubagentPayload = z.infer<typeof SubagentPayloadSchema>;
 type SubagentContext = {
   readonly client: SubagentHookClient;
@@ -298,7 +298,6 @@ async function subagentParentKey(
   if (ctx.harness === "claude-code") {
     return `claude-code:${ctx.parsed.session_id}`;
   }
-  if (ctx.harness !== "codex") return undefined;
   return codexParentKey({
     childThreadId: ctx.parsed.agent_id,
     transcriptPath:

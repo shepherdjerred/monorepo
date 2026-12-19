@@ -21,15 +21,15 @@ describe("tracker actor attribution", () => {
       detectActor(
         {
           CODEX_THREAD_ID: "parent",
-          CURSOR_CONVERSATION_ID: "child",
-          TRACKER_ACTOR_HARNESS: "cursor",
+          GROK_SESSION_ID: "child",
+          TRACKER_ACTOR_HARNESS: "grok",
         },
         context,
       ).key,
-    ).toBe("cursor:child");
+    ).toBe("grok:child");
     expect(() =>
       detectActor(
-        { CODEX_THREAD_ID: "parent", TRACKER_ACTOR_HARNESS: "cursor" },
+        { CODEX_THREAD_ID: "parent", TRACKER_ACTOR_HARNESS: "grok" },
         context,
       ),
     ).toThrow("Missing native session");
@@ -37,10 +37,8 @@ describe("tracker actor attribution", () => {
   test.each([
     ["CODEX_THREAD_ID", "codex"],
     ["CLAUDE_CODE_SESSION_ID", "claude-code"],
-    ["CURSOR_CONVERSATION_ID", "cursor"],
     ["GROK_SESSION_ID", "grok"],
     ["ANTIGRAVITY_CONVERSATION_ID", "antigravity"],
-    ["KIMI_SESSION_ID", "kimi"],
     ["MUSE_SESSION_ID", "muse"],
   ])(
     "native %s stays stable on resume and differs across sessions",
@@ -94,21 +92,7 @@ describe("tracker actor attribution", () => {
       detectActor({ ANTIGRAVITY_AGENT: "1" }, interactiveContext),
     ).toThrow("native session ID");
   });
-  test("kimi and muse fall back to AGENT_LAUNCH_ID while native-hook harnesses still fail loudly", () => {
-    expect(
-      detectActor(
-        {
-          AGENT_CLI: "kimi",
-          AGENT_LAUNCH_ID: "11111111-2222-3333-4444-555555555555",
-        },
-        interactiveContext,
-      ),
-    ).toMatchObject({
-      key: "kimi:11111111-2222-3333-4444-555555555555",
-      kind: "agent",
-      name: "kimi",
-    });
-
+  test("muse falls back to AGENT_LAUNCH_ID while native-hook harnesses still fail loudly", () => {
     expect(
       detectActor(
         {
@@ -127,15 +111,15 @@ describe("tracker actor attribution", () => {
       detectActor(
         {
           CODEX_THREAD_ID: "parent",
-          AGENT_CLI: "kimi",
+          AGENT_CLI: "muse",
           AGENT_LAUNCH_ID: "child-launch",
-          TRACKER_ACTOR_HARNESS: "kimi",
+          TRACKER_ACTOR_HARNESS: "muse",
         },
         interactiveContext,
       ).key,
-    ).toBe("kimi:child-launch");
+    ).toBe("muse:child-launch");
 
-    for (const cli of ["claude", "codex", "cursor-agent", "grok", "agy"]) {
+    for (const cli of ["claude", "codex", "grok", "agy"]) {
       expect(() =>
         detectActor(
           {

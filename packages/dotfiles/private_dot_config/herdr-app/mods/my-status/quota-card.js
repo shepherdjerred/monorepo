@@ -7,7 +7,6 @@ export const ICON = {
   "antigravity-gemini": "mods/my-status/icons/antigravity.svg",
   "antigravity-3p": "mods/my-status/icons/antigravity.svg",
   grok: "icons/grok.svg",
-  kimi: "mods/my-status/icons/kimi.svg",
   muse: "icons/muse.svg",
 };
 

@@ -69,18 +69,16 @@ export function providerKey(provider: string, id: string): string {
 /**
  * models.dev provider ids we accept, mapped onto our `ModelCreator` ids.
  *
- * Scoped to the six first-party creators whose models we price (`openai`,
- * `anthropic`, `google`, `moonshotai` -> `moonshot`, `xai`, `meta`). Regional mirrors
- * with currency-converted rates (`moonshotai-cn`), subscription-plan zero-cost
- * rows (`kimi-code-plan-*`), and third-party gateways/resellers (`cortecs`,
- * `jiekou`, `requesty`, etc.) are excluded so lookup only ever sees the
+ * Scoped to the five first-party creators whose models we price (`openai`,
+ * `anthropic`, `google`, `xai`, `meta`). Regional mirrors with
+ * currency-converted rates, subscription-plan zero-cost rows, and third-party
+ * gateways/resellers (`cortecs`, `jiekou`, `requesty`, etc.) are excluded so lookup only ever sees the
  * creator's own published USD list prices and limits.
  */
 const MODELS_DEV_VENDOR_TO_PROVIDER = new Map<string, ModelCreator>([
   ["openai", "openai"],
   ["anthropic", "anthropic"],
   ["google", "google"],
-  ["moonshotai", "moonshot"],
   ["xai", "xai"],
   ["meta", "meta"],
 ]);
@@ -111,11 +109,10 @@ export function indexModelsDev(raw: unknown): Map<string, Upstream> {
 /**
  * LiteLLM `litellm_provider` values we accept, mapped onto our `ModelCreator` ids.
  *
- * Deliberately only the six first-party creators whose models we price
- * (`openai`, `anthropic`, `gemini` -> `google`, `moonshot`, `xai`, `meta`). A key like
+ * Deliberately only the five first-party creators whose models we price
+ * (`openai`, `anthropic`, `gemini` -> `google`, `xai`, `meta`). A key like
  * `bedrock/anthropic.claude-opus-5`, `azure/gpt-5.5`, `vertex_ai/gemini-x`,
- * `kyma/kimi-k3.1-pro`, `together_ai/moonshotai/Kimi-K3.1-Pro`, or
- * `us.xai.grok-4.7` (`bedrock_converse`) is a third-party reseller selling the
+ * `together_ai/xai/grok-4.7`, or `us.xai.grok-4.7` (`bedrock_converse`) is a third-party reseller selling the
  * same weights at its own price — exactly the category of evidence that
  * poisoned the catalog in #2102. Those are skipped, so a model absent from its
  * own creator's rows falls through to "overlay-only" and gets reported for
@@ -129,7 +126,6 @@ const LITELLM_VENDOR_TO_PROVIDER = new Map<string, ModelCreator>([
   ["openai", "openai"],
   ["anthropic", "anthropic"],
   ["gemini", "google"],
-  ["moonshot", "moonshot"],
   ["xai", "xai"],
   ["meta", "meta"],
 ]);
@@ -140,7 +136,7 @@ const LITELLM_VENDOR_TO_PROVIDER = new Map<string, ModelCreator>([
  * Attribution comes from each row's `litellm_provider`, never from the key's
  * shape. Many direct-API rows are keyed BARE — `claude-opus-5`, `gpt-5.5` —
  * while others carry their own `vendor/` prefix (`openai/gpt-5.5`,
- * `moonshot/kimi-k3.1-pro`, `xai/grok-4.7`), so requiring or forbidding a slash
+ * `xai/grok-4.7`), so requiring or forbidding a slash
  * would drop legitimate first-party rows. A prefix is stripped only when it is
  * the row's own declared vendor, leaving the model id verbatim
  * (`openai/gpt-5.5` -> `gpt-5.5`, `xai/grok-4.7` -> `grok-4.7`, dots intact).
@@ -219,9 +215,9 @@ export function assertUpstreamCoverage(
 
 /**
  * The creators whose text models an upstream must cover for the run to count
- * as a real cross-check. Both `models.dev` (`moonshotai` -> `moonshot`, `xai`, `meta`)
- * and LiteLLM (`moonshot/*`, `xai/*`, `meta/*`) publish first-party rows for all six
- * text-model creators (`openai`, `anthropic`, `google`, `moonshot`, `xai`, `meta`), so
+ * as a real cross-check. Both `models.dev` (`xai`, `meta`) and LiteLLM
+ * (`xai/*`, `meta/*`) publish first-party rows for all five text-model creators
+ * (`openai`, `anthropic`, `google`, `xai`, `meta`), so
  * `pricingOnly` text entries participate in the same two-source cross-check and
  * coverage assertion as routable ones. Image-only entries stay excluded because
  * per-image pricing is not cross-checked.
