@@ -1,6 +1,7 @@
 package errorsgo
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -72,14 +73,14 @@ func TestSendMessagePostsSentryEnvelope(t *testing.T) {
 			}
 			capturedBody = string(data)
 			return &http.Response{
-				StatusCode: 200,
+				StatusCode: http.StatusOK,
 				Body:       io.NopCloser(strings.NewReader("{}")),
 				Header:     make(http.Header),
 			}, nil
 		}),
 	}
 
-	err := SendMessage(httpClient, "http://publickey@errors.test/46", "Velero plugin failure: object.get", "production")
+	err := SendMessage(t.Context(), httpClient, "http://publickey@errors.test/46", "Velero plugin failure: object.get", "production")
 	if err != nil {
 		t.Fatalf("SendMessage failed: %v", err)
 	}
@@ -92,4 +93,36 @@ func TestSendMessagePostsSentryEnvelope(t *testing.T) {
 	if !strings.HasPrefix(capturedBody, "{}\n{\"type\":\"event\"}\n") || !strings.Contains(capturedBody, "object.get") {
 		t.Fatalf("unexpected envelope body: %s", capturedBody)
 	}
+}
+
+func TestSendMessageRejectsNon2xxResponses(t *testing.T) {
+	for _, status := range []int{http.StatusMultipleChoices, http.StatusTooManyRequests, http.StatusInternalServerError} {
+		closed := false
+		httpClient := &http.Client{
+			Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: status,
+					Body:       closeRecorder{Reader: strings.NewReader("{}"), closed: &closed},
+					Header:     make(http.Header),
+				}, nil
+			}),
+		}
+		err := SendMessage(t.Context(), httpClient, "http://publickey@errors.test/46", "object.get", "production")
+		if !errors.Is(err, ErrEnvelopeRejected) {
+			t.Fatalf("HTTP %d: expected ErrEnvelopeRejected, got %v", status, err)
+		}
+		if !closed {
+			t.Fatalf("HTTP %d: response body was not closed", status)
+		}
+	}
+}
+
+type closeRecorder struct {
+	io.Reader
+	closed *bool
+}
+
+func (c closeRecorder) Close() error {
+	*c.closed = true
+	return nil
 }

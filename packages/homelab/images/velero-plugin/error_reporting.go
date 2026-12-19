@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -54,7 +55,7 @@ func Report(operation string) {
 			pending.Unlock()
 			_ = recover()
 		}()
-		send(operation)
+		logFailure(operation, send(operation))
 	}()
 }
 
@@ -85,7 +86,7 @@ func ReportPanic(operation string) {
 		return
 	}
 	defer func() { _ = recover() }()
-	send(operation)
+	logFailure(operation, send(operation))
 }
 
 // RecoverPanic reports a process entrypoint panic and preserves its value.
@@ -96,8 +97,21 @@ func RecoverPanic(operation string) {
 	}
 }
 
-func send(operation string) {
-	_ = errorsgo.SendMessage(client, errorsgo.ResolveDSN(), "Velero plugin failure: "+operation, "production")
+// send makes one delivery attempt. Reports are detached from the operation
+// that failed, so the attempt has its own root context bounded by the client
+// timeout.
+func send(operation string) error {
+	return errorsgo.SendMessage(context.Background(), client, errorsgo.ResolveDSN(), "Velero plugin failure: "+operation, "production")
+}
+
+// logFailure records a failed delivery on the plugin's stderr, which Velero
+// captures, so an unreachable or rejecting Errors endpoint is visible without
+// changing the operation's outcome. The fixed operation name and the client's
+// error carry no provider messages or credentials.
+func logFailure(operation string, err error) {
+	if err != nil {
+		log.Printf("errors report for %s not delivered: %v", operation, err)
+	}
 }
 
 // Observe preserves the original returned error or panic, excluding cancellation.

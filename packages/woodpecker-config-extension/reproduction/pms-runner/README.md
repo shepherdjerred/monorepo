@@ -14,7 +14,11 @@ From the repository root:
 ```sh
 bun run --cwd packages/woodpecker-config-extension test:pms-runner
 bun run --cwd packages/woodpecker-config-extension test:ci
+bun run --cwd packages/woodpecker-config-extension lint:pms-runner
 ```
+
+The extension's `lint` script ends with `lint:pms-runner`, which runs `go vet`
+and `golangci-lint run` with the repository root `.golangci.yml`.
 
 The local `test` script runs Vitest followed by the same Go race tests. The CI
 manifest keeps its Vitest step and separately executes
@@ -72,7 +76,10 @@ substitution.
 Only launch after reviewing the exact artifacts and obtaining the intended
 operator execution window. Run outside Kubernetes with existing operator
 kubeconfig; do not copy its credentials into the workspace or step pods.
-Ambient `WOODPECKER_` overrides are refused. The resource ledger must be new:
+Ambient `WOODPECKER_` overrides are refused. The plan, YAML and ledger must
+sit in one artifact directory; the runner opens that directory as an `os.Root`
+and refuses a path or symlink that leads outside it. The resource ledger must
+be new:
 
 ```sh
 "$PMS_ARTIFACTS/pms-runner" run \

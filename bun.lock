@@ -1115,6 +1115,9 @@
         "vitest": "catalog:",
       },
     },
+    "packages/errors-go": {
+      "name": "@shepherdjerred/errors-go",
+    },
     "packages/experiments": {
       "name": "@shepherdjerred/experiments",
       "version": "0.1.0",
@@ -5001,6 +5004,8 @@
     "@shepherdjerred/dotfiles-scripts": ["@shepherdjerred/dotfiles-scripts@workspace:packages/dotfiles"],
 
     "@shepherdjerred/errors": ["@shepherdjerred/errors@workspace:packages/errors"],
+
+    "@shepherdjerred/errors-go": ["@shepherdjerred/errors-go@workspace:packages/errors-go"],
 
     "@shepherdjerred/experiments": ["@shepherdjerred/experiments@workspace:packages/experiments"],
 

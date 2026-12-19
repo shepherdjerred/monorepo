@@ -20,10 +20,13 @@
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
+    // lint also runs go vet and golangci-lint over reproduction/pms-runner
+    // with the root .golangci.yml.
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/.golangci.yml"
       ]
     },
     "test": {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -20,52 +21,7 @@ import (
 	clienttesting "k8s.io/client-go/testing"
 )
 
-var brokenRead, brokenDelete = errors.New("uncertain readback"), errors.New("delete denied")
-
-type fakeResources struct {
-	uids               map[string]string
-	readErr, deleteErr map[string]error
-	deleted            []Record
-}
-
-func (a *fakeResources) UID(_ context.Context, r Record) (string, error) {
-	return a.uids[key(r)], a.readErr[key(r)]
-}
-
-func (a *fakeResources) Delete(_ context.Context, r Record) error {
-	if err := a.deleteErr[key(r)]; err != nil {
-		return err
-	}
-	if r.UID == "" || a.uids[key(r)] != r.UID {
-		return errors.New("UID precondition failed")
-	}
-	a.deleted = append(a.deleted, r)
-	delete(a.uids, key(r))
-	return nil
-}
-
-func (a *fakeResources) Completed(ctx context.Context, r Record) error {
-	uid, err := a.UID(ctx, r)
-	if err != nil {
-		return err
-	}
-	if r.UID == "" || uid != r.UID {
-		return errors.New("no exact terminal pod")
-	}
-	return nil
-}
-
-type fakeBackend struct {
-	backend.Backend
-	setup func() error
-	wait  func() (*backend.State, error)
-}
-
-func (f *fakeBackend) SetupWorkflow(context.Context, *backend.Config, string) error { return f.setup() }
-
-func (f *fakeBackend) WaitStep(context.Context, *backend.Step, string) (*backend.State, error) {
-	return f.wait()
-}
+var errBrokenRead, errBrokenDelete = errors.New("uncertain readback"), errors.New("delete denied")
 
 func testPlan() Plan {
 	p := Plan{Kind: "pms-plan", SchemaVersion: 1, Source: strings.Repeat("a", 40), Branch: "feature/media", RequestID: "d10ddcc4-2245-4774-b49a-a4a51abcfaf8", JobImagePullSecrets: []string{"dockerhub-pull-woodpecker-ci"}}
@@ -75,21 +31,24 @@ func testPlan() Plan {
 	return p
 }
 
-func harness(t *testing.T) (*ownedBackend, *fakeResources, string) {
+func harness(t *testing.T) (*ownedBackend, *fakeResources, *os.Root) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "ledger.jsonl")
-	l, err := openLedger(path, false)
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := openLedger(root, "ledger.jsonl", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := l.file.Close(); err != nil {
+		if err := errors.Join(l.file.Close(), root.Close()); err != nil {
 			t.Error(err)
 		}
 	})
 	a := &fakeResources{map[string]string{}, map[string]error{}, map[string]error{}, nil}
 	b := &ownedBackend{api: a, ledger: l, plan: testPlan(), hash: strings.Repeat("b", 64)}
-	return b, a, path
+	return b, a, root
 }
 
 func reservedHarness(t *testing.T) (*ownedBackend, *fakeResources, context.Context) {
@@ -106,7 +65,7 @@ func TestPartialSetupBeforePodIsOwnedAndCleaned(t *testing.T) {
 	b, a, ctx := reservedHarness(t)
 	pvc := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
 	failure := errors.New("service create failed")
-	b.Backend = &fakeBackend{setup: func() error { a.uids[key(pvc)] = "workspace-original"; return failure }}
+	b.Backend = &fakeBackend{setup: func() error { a.uids[pvc.key()] = "workspace-original"; return failure }}
 	if err := b.SetupWorkflow(ctx, &backend.Config{}, b.plan.RequestID); !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
@@ -121,11 +80,15 @@ func TestPartialSetupBeforePodIsOwnedAndCleaned(t *testing.T) {
 func TestUncertainReadbackNeverAdoptsAnUnknownUID(t *testing.T) {
 	b, a, ctx := reservedHarness(t)
 	pvc := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
-	b.Backend = &fakeBackend{setup: func() error { a.uids[key(pvc)] = "unknown"; a.readErr[key(pvc)] = brokenRead; return brokenRead }}
-	if err := b.SetupWorkflow(ctx, nil, b.plan.RequestID); !errors.Is(err, brokenRead) {
+	b.Backend = &fakeBackend{setup: func() error {
+		a.uids[pvc.key()] = "unknown"
+		a.readErr[pvc.key()] = errBrokenRead
+		return errBrokenRead
+	}}
+	if err := b.SetupWorkflow(ctx, nil, b.plan.RequestID); !errors.Is(err, errBrokenRead) {
 		t.Fatal(err)
 	}
-	delete(a.readErr, key(pvc))
+	delete(a.readErr, pvc.key())
 	if err := b.DestroyWorkflow(ctx, nil, b.plan.RequestID); err == nil {
 		t.Fatal("uncertain ownership passed")
 	}
@@ -141,12 +104,12 @@ func TestChangedPodUIDProtectsReplacementAndWorkspace(t *testing.T) {
 			resources := b.plan.resources(b.hash)
 			pod, pvc := resources[index], resources[len(b.plan.Steps)+1]
 			for _, r := range []Record{pod, pvc} {
-				a.uids[key(r)] = "original"
+				a.uids[r.key()] = "original"
 				if err := b.capture(ctx, []Record{r}, nil); err != nil {
 					t.Fatal(err)
 				}
 			}
-			a.uids[key(pod)] = "replacement"
+			a.uids[pod.key()] = "replacement"
 			if err := b.DestroyWorkflow(ctx, nil, b.plan.RequestID); err == nil {
 				t.Fatal("changed UID passed")
 			}
@@ -161,14 +124,14 @@ func TestCleanupFailureIsJoinedAndDoesNotSkipIndependentResources(t *testing.T) 
 	b, a, ctx := reservedHarness(t)
 	resources := b.plan.resources(b.hash)
 	for _, r := range resources[len(b.plan.Steps):] {
-		a.uids[key(r)] = r.Name
+		a.uids[r.key()] = r.Name
 		if err := b.capture(ctx, []Record{r}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a.deleteErr[key(resources[len(b.plan.Steps)])] = brokenDelete
+	a.deleteErr[resources[len(b.plan.Steps)].key()] = errBrokenDelete
 	err := b.DestroyWorkflow(ctx, nil, b.plan.RequestID)
-	if !errors.Is(err, brokenDelete) || !errors.Is(errors.Join(nil, b.cleanupErr), brokenDelete) {
+	if !errors.Is(err, errBrokenDelete) || !errors.Is(errors.Join(nil, b.cleanupErr), errBrokenDelete) {
 		t.Fatal("cleanup failure lost")
 	}
 	if len(a.deleted) != 1 || a.deleted[0].Resource != "persistentvolumeclaims" {
@@ -180,26 +143,26 @@ func TestExistingNameAndCreateConflictDoNotGrantOwnership(t *testing.T) {
 	b, a, _ := harness(t)
 	ctx := context.Background()
 	r := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
-	a.uids[key(r)] = "foreign"
+	a.uids[r.key()] = "foreign"
 	if err := b.reserve(ctx); err == nil {
 		t.Fatal("preexisting resource accepted")
 	}
-	delete(a.uids, key(r))
+	delete(a.uids, r.key())
 	if err := b.reserve(ctx); err != nil {
 		t.Fatal(err)
 	}
-	a.uids[key(r)] = "raced"
+	a.uids[r.key()] = "raced"
 	conflict := apierrors.NewAlreadyExists(schema.GroupResource{Resource: r.Resource}, r.Name)
 	if err := b.capture(ctx, []Record{r}, conflict); !apierrors.IsAlreadyExists(err) {
 		t.Fatal(err)
 	}
-	if b.ledger.records[key(r)].UID != "" {
+	if b.ledger.records[r.key()].UID != "" {
 		t.Fatal("conflict adopted")
 	}
 }
 
 func TestLedgerRestartCleansOnlyOriginalUIDAndNeverSharedCaches(t *testing.T) {
-	b, a, path := harness(t)
+	b, a, root := harness(t)
 	ctx := context.Background()
 	b.plan.Steps[3].Volumes = []string{"woodpecker-bun-cache:/cache/bun"}
 	a.uids["persistentvolumeclaims/woodpecker-bun-cache"] = "shared-original"
@@ -207,11 +170,11 @@ func TestLedgerRestartCleansOnlyOriginalUIDAndNeverSharedCaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := b.plan.resources(b.hash)[len(b.plan.Steps)+1]
-	a.uids[key(r)] = "owned-original"
+	a.uids[r.key()] = "owned-original"
 	if err := b.capture(ctx, []Record{r}, nil); err != nil {
 		t.Fatal(err)
 	}
-	l, err := openLedger(path, true)
+	l, err := openLedger(root, "ledger.jsonl", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +207,7 @@ func TestActualKubernetesDeleteCarriesExactUIDPrecondition(t *testing.T) {
 	r.UID = "owned-workspace-uid"
 	client := fake.NewSimpleClientset(&core.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: r.Name, Namespace: namespace, UID: types.UID(r.UID)}})
 	k := &kubeResources{client: client, plan: p}
-	if err := k.Delete(context.Background(), r); err != nil {
+	if err := k.Delete(context.Background(), &r); err != nil {
 		t.Fatal(err)
 	}
 	deletes := 0
@@ -274,7 +237,7 @@ func TestCompiledPolicyRejectsCredentialPlacementAndResourceDrift(t *testing.T) 
 	e.Resources = map[string]map[string]string{"requests": {"cpu": "1", "memory": "2Gi", "ephemeral-storage": "1Gi"}, "limits": {"cpu": "2", "memory": "4Gi", "ephemeral-storage": "4Gi"}}
 	options := map[string]any{"kubernetes": map[string]any{"resources": e.Resources, "nodeSelector": map[string]string{"kubernetes.io/hostname": "liskov"}, "serviceAccountName": "woodpecker-job", "tolerations": []map[string]string{{"key": "ci", "operator": "Equal", "value": "only", "effect": "NoSchedule"}}, "labels": map[string]string{"ci.sjer.red/step-key": "media-pms-wire", "ci.sjer.red/commit": p.Source}, "annotations": map[string]string{"ci.sjer.red/branch": p.Branch, "ci.sjer.red/event": "manual"}}}
 	s := backend.Step{Name: e.Name, Type: backend.StepTypeCommands, Image: e.Image, Commands: e.Commands, OnSuccess: true, Failure: "fail", Volumes: []string{"pms-" + p.RequestID + "_default:/woodpecker"}, Environment: map[string]string{"CI_COMMIT_SHA": p.Source, "CI_SYSTEM_PLATFORM": "linux/amd64"}, BackendOptions: options}
-	if err := validateStep(p, e, &s); err != nil {
+	if err := validateStep(&p, &e, &s); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"secrets", "serviceAccountName", "nodeSelector", "resources"} {
@@ -293,12 +256,12 @@ func TestCompiledPolicyRejectsCredentialPlacementAndResourceDrift(t *testing.T) 
 			}
 			inner[field] = "unexpected"
 			s.BackendOptions = changed
-			if err = validateStep(p, e, &s); err == nil {
+			if err = validateStep(&p, &e, &s); err == nil {
 				t.Fatal("changed policy accepted")
 			}
 		})
 	}
-	args := backendArguments(p)
+	args := backendArguments(&p)
 	for _, want := range []string{"--backend-k8s-namespace=woodpecker-ci", "--backend-k8s-priority-class=batch-low", "--backend-k8s-allow-native-secrets=false", "--backend-k8s-pod-labels={\"kueue.x-k8s.io/queue-name\":\"default\"}"} {
 		found := false
 		for _, arg := range args {
@@ -369,7 +332,7 @@ func TestDefaultedJobPullSecretIsOwnedAndCleaned(t *testing.T) {
 	b, _, _ := harness(t)
 	p, account, pod := defaultedJobPod()
 	b.plan = p
-	if err := validateJobAccount(account, p); err != nil {
+	if err := validateJobAccount(account, &p); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
@@ -382,7 +345,7 @@ func TestDefaultedJobPullSecretIsOwnedAndCleaned(t *testing.T) {
 	if err := b.capture(ctx, []Record{r}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := b.ledger.records[key(r)]; got.State != "owned" || got.UID != string(pod.UID) {
+	if got := b.ledger.records[r.key()]; got.State != "owned" || got.UID != string(pod.UID) {
 		t.Fatalf("defaulted pod did not retain its exact owned UID: %+v", got)
 	}
 	if err := b.DestroyStep(ctx, &backend.Step{UUID: p.Steps[3].UUID}, p.RequestID); err != nil {
@@ -391,7 +354,7 @@ func TestDefaultedJobPullSecretIsOwnedAndCleaned(t *testing.T) {
 	if _, err := client.CoreV1().Pods(namespace).Get(ctx, pod.Name, metav1.GetOptions{}); !apierrors.IsNotFound(err) {
 		t.Fatalf("owned defaulted pod was not removed: %v", err)
 	}
-	if b.ledger.records[key(r)].State != "absent" {
+	if b.ledger.records[r.key()].State != "absent" {
 		t.Fatal("cleanup did not durably record absence")
 	}
 }
@@ -411,7 +374,7 @@ func TestJobAccountRequiresExactReviewedPullReferencesAndNoToken(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			changed := account.DeepCopy()
 			change(changed)
-			if err := validateJobAccount(changed, p); err == nil {
+			if err := validateJobAccount(changed, &p); err == nil {
 				t.Fatal("unreviewed account accepted")
 			}
 		})
@@ -441,7 +404,7 @@ func TestAdmittedPodRejectsUnapprovedPullReferencesAndMountedCredentials(t *test
 			changed := pod.DeepCopy()
 			change(changed)
 			k := &kubeResources{client: fake.NewSimpleClientset(changed), plan: p}
-			uid, err := k.UID(context.Background(), p.resources(strings.Repeat("b", 64))[3])
+			uid, err := k.UID(context.Background(), &p.resources(strings.Repeat("b", 64))[3])
 			if err == nil || uid != "" {
 				t.Fatalf("unreviewed pod granted ownership: %q, %v", uid, err)
 			}
@@ -496,5 +459,34 @@ func TestPlanReservesEveryPodBeforeServiceAndWorkspace(t *testing.T) {
 	}
 	if resources[5].Resource != "services" || resources[6].Resource != "persistentvolumeclaims" {
 		t.Fatal("workflow resource ordering changed")
+	}
+}
+
+func TestArtifactsStayInsideOneDirectory(t *testing.T) {
+	dir := t.TempDir()
+	paths := func(planDir string) (string, string, string) {
+		return filepath.Join(planDir, "plan.json"), filepath.Join(dir, "plan.yaml"), filepath.Join(dir, "ledger.jsonl")
+	}
+	if _, err := openArtifacts(paths(t.TempDir())); err == nil {
+		t.Fatal("plan outside the artifact directory accepted")
+	}
+	outside := filepath.Join(t.TempDir(), "plan.json")
+	if err := os.WriteFile(outside, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "plan.json")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := openArtifacts(paths(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := loadPlan(root, "plan.json", "plan.yaml"); err == nil || !strings.Contains(err.Error(), "escapes") {
+		t.Fatalf("symlinked plan outside the artifact directory was read: %v", err)
 	}
 }

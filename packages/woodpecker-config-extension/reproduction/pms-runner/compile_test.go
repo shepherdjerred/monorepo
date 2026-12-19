@@ -12,7 +12,7 @@ import (
 // Exercise the actual TypeScript emitter through the pinned public compiler.
 // This stops before kubeconfig, resource constructors or backend execution.
 func TestActualRenderedWorkflowCompiles(t *testing.T) {
-	command := exec.Command("bun", "-e", `
+	command := exec.CommandContext(t.Context(), "bun", "-e", `
 import {renderPmsReproduction} from "./src/reproduction/media-pms.ts";
 import {TEST_IMAGES} from "./test/identity.ts";
 const result = renderPmsReproduction({
@@ -44,7 +44,7 @@ process.stdout.write(JSON.stringify(result));
 	if !reflect.DeepEqual(rendered.Plan, validated) {
 		t.Fatal("shared protocol changed the actual rendered plan")
 	}
-	config, err := compilePlan(rendered.Plan, []byte(rendered.YAML))
+	config, err := compilePlan(&rendered.Plan, []byte(rendered.YAML))
 	if err != nil {
 		t.Fatal(err)
 	}

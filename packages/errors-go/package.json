@@ -1,0 +1,12 @@
+{
+  "name": "@shepherdjerred/errors-go",
+  "private": true,
+  "description": "Turbo shim over the Go toolchain for the shared first-party Go Errors client",
+  "scripts": {
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "lint": "golangci-lint run",
+    "typecheck": "go vet ./...",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  }
+}

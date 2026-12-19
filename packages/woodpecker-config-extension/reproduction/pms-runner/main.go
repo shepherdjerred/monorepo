@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"reflect"
 	"runtime/debug"
 	"slices"
@@ -31,7 +32,12 @@ var (
 	reviewedPlanSHA256 string
 )
 
-func compilePlan(p Plan, yaml []byte) (*backend.Config, error) {
+// maxStepLog bounds the stdout copied from one step.
+const maxStepLog = 8 << 20
+
+var errStepLogOverflow = errors.New("step log exceeded bounded output")
+
+func compilePlan(p *Plan, yaml []byte) (*backend.Config, error) {
 	m := metadata.Metadata{
 		Repo: metadata.Repo{Name: "monorepo", Owner: "shepherdjerred", Branch: "main", CloneURL: "https://github.com/shepherdjerred/monorepo.git"},
 		Curr: metadata.Pipeline{Event: "manual", Status: "success", Commit: metadata.Commit{Sha: p.Source, Branch: p.Branch, Ref: "refs/heads/" + p.Branch}},
@@ -46,92 +52,165 @@ func compilePlan(p Plan, yaml []byte) (*backend.Config, error) {
 	}
 	items, err := b.Build()
 	if err != nil {
+		return nil, fmt.Errorf("compile workflow: %w", err)
+	}
+	if err := checkWorkflowItems(p, items); err != nil {
 		return nil, err
 	}
-	if len(items) != 1 || items[0].ConcurrencyLimit != 1 || items[0].ConcurrencyGroup != "media-pms-wire" || len(items[0].DependsOn) != 0 {
-		return nil, errors.New("expected one standalone PMS workflow")
-	}
-	if items[0].Labels["backend"] != "kubernetes" || items[0].Labels["ci-pool"] != "pr" || items[0].Labels["kueue.x-k8s.io/priority-class"] != "ci-draft" {
-		return nil, errors.New("workflow routing differs")
-	}
 	config := items[0].Config
-	if len(config.Secrets) != 0 || config.Volume != "pms-"+p.RequestID+"_default" {
-		return nil, errors.New("unexpected credentials/workspace")
-	}
-	index := 0
-	for _, stage := range config.Stages {
-		if len(stage.Steps) != 1 {
-			return nil, errors.New("PMS stages must be sequential")
-		}
-		for _, step := range stage.Steps {
-			if index >= len(p.Steps) {
-				return nil, errors.New("extra compiled step")
-			}
-			expected := p.Steps[index]
-			index++
-			if err = validateStep(p, expected, step); err != nil {
-				return nil, fmt.Errorf("compiled step %s: %w", expected.Name, err)
-			}
-			step.UUID = expected.UUID
-			step.WorkflowLabels = items[0].Labels
-		}
-	}
-	if index != len(p.Steps) {
-		return nil, errors.New("missing compiled step")
+	if err := bindCompiledSteps(p, config, items[0].Labels); err != nil {
+		return nil, err
 	}
 	return config, nil
 }
 
-func validateStep(p Plan, expected PlannedStep, s *backend.Step) error {
+// checkWorkflowItems requires one standalone, credentialless workflow routed
+// to the reviewed pool and workspace.
+func checkWorkflowItems(p *Plan, items []*builder.Item) error {
+	if len(items) != 1 || items[0].ConcurrencyLimit != 1 || items[0].ConcurrencyGroup != "media-pms-wire" || len(items[0].DependsOn) != 0 {
+		return errors.New("expected one standalone PMS workflow")
+	}
+	if items[0].Labels["backend"] != "kubernetes" || items[0].Labels["ci-pool"] != "pr" || items[0].Labels["kueue.x-k8s.io/priority-class"] != "ci-draft" {
+		return errors.New("workflow routing differs")
+	}
+	if len(items[0].Config.Secrets) != 0 || items[0].Config.Volume != "pms-"+p.RequestID+"_default" {
+		return errors.New("unexpected credentials/workspace")
+	}
+	return nil
+}
+
+// bindCompiledSteps checks each compiled step, in order, against the plan and
+// gives it the planned UUID and the workflow labels.
+func bindCompiledSteps(p *Plan, config *backend.Config, labels map[string]string) error {
+	index := 0
+	for _, stage := range config.Stages {
+		if len(stage.Steps) != 1 {
+			return errors.New("PMS stages must be sequential")
+		}
+		step := stage.Steps[0]
+		if index >= len(p.Steps) {
+			return errors.New("extra compiled step")
+		}
+		expected := &p.Steps[index]
+		index++
+		if err := validateStep(p, expected, step); err != nil {
+			return fmt.Errorf("compiled step %s: %w", expected.Name, err)
+		}
+		step.UUID = expected.UUID
+		step.WorkflowLabels = labels
+	}
+	if index != len(p.Steps) {
+		return errors.New("missing compiled step")
+	}
+	return nil
+}
+
+// compiledSecurityContext is the security context a step's backend options may set.
+type compiledSecurityContext struct {
+	RunAsUser                *int64 `json:"runAsUser"`
+	RunAsGroup               *int64 `json:"runAsGroup"`
+	AllowPrivilegeEscalation *bool  `json:"allowPrivilegeEscalation"`
+}
+
+// compiledKubernetesOptions is the complete set of Kubernetes backend options a
+// compiled step may carry; any other field fails decoding.
+type compiledKubernetesOptions struct {
+	Resources          map[string]map[string]string `json:"resources"`
+	NodeSelector       map[string]string            `json:"nodeSelector"`
+	Tolerations        []map[string]string          `json:"tolerations"`
+	ServiceAccountName string                       `json:"serviceAccountName"`
+	Labels             map[string]string            `json:"labels"`
+	Annotations        map[string]string            `json:"annotations"`
+	SecurityContext    *compiledSecurityContext     `json:"securityContext"`
+}
+
+type compiledBackendOptions struct {
+	Kubernetes compiledKubernetesOptions `json:"kubernetes"`
+}
+
+func validateStep(p *Plan, expected *PlannedStep, s *backend.Step) error {
 	expectedType := backend.StepTypeCommands
-	if expected.Name == "clear-golden" || expected.Name == "clone" || expected.Name == "finalize-clone" {
+	if expected.Name == "clone" || isGoldenCleanup(expected.Name) {
 		expectedType = backend.StepTypeClone
 	}
 	if s.Type != expectedType {
 		return errors.New("compiled step role differs")
 	}
-	if s.Name != expected.Name || s.Image != expected.Image || !slices.Equal(s.Commands, expected.Commands) || s.Detached || s.Privileged || s.OnFailure || !s.OnSuccess || s.Failure != "fail" || len(s.SecretMapping) != 0 || !reflect.ValueOf(s.AuthConfig).IsZero() || len(s.Entrypoint) != 0 || len(s.ExtraHosts) != 0 || len(s.Tmpfs) != 0 || len(s.Devices) != 0 || len(s.Ports) != 0 || s.NetworkMode != "" {
+	if !runsAsPlanned(s, expected) || !hasNoHostAccess(s) {
 		return errors.New("compiled command/image/security differs")
 	}
-	volumes := append([]string{"pms-" + p.RequestID + "_default:/woodpecker"}, expected.Volumes...)
-	if !slices.Equal(s.Volumes, volumes) || s.Environment["CI_COMMIT_SHA"] != p.Source || s.Environment["CI_SYSTEM_PLATFORM"] != "linux/amd64" {
+	if !hasPlannedSourceAndVolumes(p, expected, s) {
 		return errors.New("compiled source/platform/volumes differ")
 	}
-	var options struct {
-		Kubernetes struct {
-			Resources          map[string]map[string]string `json:"resources"`
-			NodeSelector       map[string]string            `json:"nodeSelector"`
-			Tolerations        []map[string]string          `json:"tolerations"`
-			ServiceAccountName string                       `json:"serviceAccountName"`
-			Labels             map[string]string            `json:"labels"`
-			Annotations        map[string]string            `json:"annotations"`
-			SecurityContext    *struct {
-				RunAsUser                *int64 `json:"runAsUser"`
-				RunAsGroup               *int64 `json:"runAsGroup"`
-				AllowPrivilegeEscalation *bool  `json:"allowPrivilegeEscalation"`
-			} `json:"securityContext"`
-		} `json:"kubernetes"`
-	}
-	b, err := json.Marshal(s.BackendOptions)
+	o, err := decodeKubernetesOptions(s)
 	if err != nil {
 		return err
 	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	if err = d.Decode(&options); err != nil {
+	if err := checkCompiledSecurityContext(expected, o.SecurityContext); err != nil {
 		return err
 	}
-	o := options.Kubernetes
-	if expected.Name == "clear-golden" || expected.Name == "finalize-clone" {
-		if o.SecurityContext == nil || o.SecurityContext.RunAsUser == nil || *o.SecurityContext.RunAsUser != 0 || o.SecurityContext.RunAsGroup == nil || *o.SecurityContext.RunAsGroup != 0 || o.SecurityContext.AllowPrivilegeEscalation == nil || *o.SecurityContext.AllowPrivilegeEscalation {
-			return errors.New("golden cleanup security context differs")
-		}
-	} else if o.SecurityContext != nil {
-		return errors.New("unexpected compiled security context")
-	}
-	if !reflect.DeepEqual(o.Resources, expected.Resources) || !reflect.DeepEqual(o.NodeSelector, map[string]string{"kubernetes.io/hostname": "liskov"}) || o.ServiceAccountName != "woodpecker-job" || !reflect.DeepEqual(o.Tolerations, []map[string]string{{"key": "ci", "operator": "Equal", "value": "only", "effect": "NoSchedule"}}) {
+	if !hasReviewedPlacement(expected, o) {
 		return errors.New("compiled resource/placement/tokenless policy differs")
 	}
+	return checkCompiledAttribution(p, expected, o)
+}
+
+// hasPlannedSourceAndVolumes reports whether s mounts exactly the workspace
+// and planned volumes and builds the reviewed source on linux/amd64.
+func hasPlannedSourceAndVolumes(p *Plan, expected *PlannedStep, s *backend.Step) bool {
+	volumes := append([]string{"pms-" + p.RequestID + "_default:/woodpecker"}, expected.Volumes...)
+	return slices.Equal(s.Volumes, volumes) && s.Environment["CI_COMMIT_SHA"] == p.Source && s.Environment["CI_SYSTEM_PLATFORM"] == "linux/amd64"
+}
+
+// hasReviewedPlacement reports whether o requests the planned resources on
+// liskov's CI taint with the tokenless job account.
+func hasReviewedPlacement(expected *PlannedStep, o *compiledKubernetesOptions) bool {
+	return reflect.DeepEqual(o.Resources, expected.Resources) && reflect.DeepEqual(o.NodeSelector, map[string]string{"kubernetes.io/hostname": "liskov"}) &&
+		o.ServiceAccountName == "woodpecker-job" && reflect.DeepEqual(o.Tolerations, []map[string]string{{"key": "ci", "operator": "Equal", "value": "only", "effect": "NoSchedule"}})
+}
+
+// runsAsPlanned reports whether s runs the planned image and commands, once,
+// failing the workflow when it fails.
+func runsAsPlanned(s *backend.Step, expected *PlannedStep) bool {
+	return s.Name == expected.Name && s.Image == expected.Image && slices.Equal(s.Commands, expected.Commands) &&
+		!s.Detached && !s.OnFailure && s.OnSuccess && s.Failure == "fail"
+}
+
+// hasNoHostAccess reports whether s has no privilege, credential, entrypoint,
+// host, device, port or network override.
+func hasNoHostAccess(s *backend.Step) bool {
+	return !s.Privileged && len(s.SecretMapping) == 0 && reflect.ValueOf(s.AuthConfig).IsZero() && len(s.Entrypoint) == 0 &&
+		len(s.ExtraHosts) == 0 && len(s.Tmpfs) == 0 && len(s.Devices) == 0 && len(s.Ports) == 0 && s.NetworkMode == ""
+}
+
+func decodeKubernetesOptions(s *backend.Step) (*compiledKubernetesOptions, error) {
+	b, err := json.Marshal(s.BackendOptions)
+	if err != nil {
+		return nil, err
+	}
+	var options compiledBackendOptions
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&options); err != nil {
+		return nil, err
+	}
+	return &options.Kubernetes, nil
+}
+
+func checkCompiledSecurityContext(expected *PlannedStep, security *compiledSecurityContext) error {
+	if !isGoldenCleanup(expected.Name) {
+		if security != nil {
+			return errors.New("unexpected compiled security context")
+		}
+		return nil
+	}
+	if security == nil || !int64Is(security.RunAsUser, 0) || !int64Is(security.RunAsGroup, 0) || !boolIs(security.AllowPrivilegeEscalation, false) {
+		return errors.New("golden cleanup security context differs")
+	}
+	return nil
+}
+
+func checkCompiledAttribution(p *Plan, expected *PlannedStep, o *compiledKubernetesOptions) error {
 	label := "media-pms-wire"
 	if expected.Name == "media-pms-native" {
 		label = expected.Name
@@ -142,7 +221,7 @@ func validateStep(p Plan, expected PlannedStep, s *backend.Step) error {
 	return nil
 }
 
-func backendArguments(p Plan) []string {
+func backendArguments(p *Plan) []string {
 	return []string{
 		"pms-runner", "--backend-k8s-namespace=woodpecker-ci", "--backend-k8s-namespace-per-org=false",
 		"--backend-k8s-storage-class=ci-workspace", "--backend-k8s-volume-size=32G", "--backend-k8s-storage-rwx=true",
@@ -156,21 +235,67 @@ func backendArguments(p Plan) []string {
 	}
 }
 
-func run(ctx context.Context, args []string) (result error) {
+// invocation is one parsed command line: the mode and the artifact names
+// inside the shared artifact directory.
+type invocation struct {
+	cleanup                        bool
+	planName, yamlName, ledgerName string
+}
+
+func run(ctx context.Context, args []string) error {
 	if len(args) != 4 || (args[0] != "run" && args[0] != "cleanup") {
 		return errors.New("usage: pms-runner run|cleanup PLAN YAML LEDGER")
 	}
 	if err := rejectBackendEnvironment(); err != nil {
 		return err
 	}
-	p, yaml, hash, err := loadPlan(args[1], args[2])
+	root, err := openArtifacts(args[1], args[2], args[3])
 	if err != nil {
 		return err
 	}
-	if p.Source != runnerSource {
+	inv := invocation{cleanup: args[0] == "cleanup", planName: filepath.Base(args[1]), yamlName: filepath.Base(args[2]), ledgerName: filepath.Base(args[3])}
+	runErr := runFromArtifacts(ctx, root, inv)
+	if err := errors.Join(runErr, root.Close()); err != nil {
+		return fmt.Errorf("pms-runner %s: %w", args[0], err)
+	}
+	return nil
+}
+
+func runFromArtifacts(ctx context.Context, root *os.Root, inv invocation) error {
+	loaded, err := loadPlan(root, inv.planName, inv.yamlName)
+	if err != nil {
+		return err
+	}
+	if err := checkProvenance(&loaded); err != nil {
+		return err
+	}
+	config, err := compilePlan(&loaded.plan, loaded.yaml)
+	if err != nil {
+		return err
+	}
+	api, err := newKubeResources(ctx, &loaded.plan)
+	if err != nil {
+		return err
+	}
+	l, err := openLedger(root, inv.ledgerName, inv.cleanup)
+	if err != nil {
+		return err
+	}
+	b := &ownedBackend{api: api, ledger: l, plan: loaded.plan, hash: loaded.hash}
+	runErr := execute(ctx, b, config, inv.cleanup)
+	if err := errors.Join(runErr, l.file.Close()); err != nil {
+		return fmt.Errorf("request %s: %w", loaded.plan.RequestID, err)
+	}
+	return nil
+}
+
+// checkProvenance requires the exact reviewed source, plan digest and pinned
+// Woodpecker module this binary was built for.
+func checkProvenance(loaded *loadedPlan) error {
+	if loaded.plan.Source != runnerSource {
 		return errors.New("runner must be built from the exact reviewed source revision")
 	}
-	if hash != reviewedPlanSHA256 {
+	if loaded.hash != reviewedPlanSHA256 {
 		return errors.New("runner accepts only its compiled-in reviewed plan digest")
 	}
 	info, ok := debug.ReadBuildInfo()
@@ -186,58 +311,78 @@ func run(ctx context.Context, args []string) (result error) {
 	if !pinned {
 		return errors.New("runner backend is not pinned Woodpecker v3.21.0")
 	}
-	config, err := compilePlan(p, yaml)
-	if err != nil {
-		return err
+	return nil
+}
+
+// execute either recovers cleanup from the ledger or reserves, runs and then
+// always cleans up the workflow.
+func execute(ctx context.Context, b *ownedBackend, config *backend.Config, cleanup bool) error {
+	if cleanup {
+		return destroyWithin(ctx, b, config)
 	}
-	api, err := newKubeResources(ctx, p)
-	if err != nil {
-		return err
-	}
-	l, err := openLedger(args[3], args[0] == "cleanup")
-	if err != nil {
-		return err
-	}
-	defer func() { result = errors.Join(result, l.file.Close()) }()
-	b := &ownedBackend{api: api, ledger: l, plan: p, hash: hash}
-	if args[0] == "cleanup" {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		defer cancel()
-		return b.DestroyWorkflow(cleanupCtx, config, p.RequestID)
-	}
-	if err = b.reserve(ctx); err != nil {
+	if err := b.reserve(ctx); err != nil {
 		return err
 	}
 	b.Backend = kubeBackend.New()
 	command := &cli.Command{Flags: b.Flags(), Action: func(ctx context.Context, c *cli.Command) error {
-		ctx = context.WithValue(ctx, backend.CliCommand, c)
-		if _, err := b.Load(ctx); err != nil {
-			return err
-		}
-		workCtx, cancel := context.WithTimeout(ctx, 20*time.Minute)
-		defer cancel()
-		r := runner.New(config, b, runner.WithContext(workCtx), runner.WithTaskUUID(p.RequestID), runner.WithLogger(func(_ *backend.Step, logs io.ReadCloser) error {
-			// Only this credentialless lane's bounded stdout; the PMS harness sanitizes its report.
-			n, err := io.Copy(os.Stdout, io.LimitReader(logs, 8<<20+1))
-			closeErr := logs.Close()
-			if n > 8<<20 {
-				err = errors.Join(err, errors.New("step log exceeded bounded output"))
-			}
-			return errors.Join(err, closeErr)
-		}))
-		return errors.Join(r.Run(context.WithoutCancel(ctx)), r.Err(), b.cleanupErr)
+		return b.runWorkflow(context.WithValue(ctx, backend.CliCommand, c), config)
 	}}
-	err = command.Run(ctx, backendArguments(p))
+	runErr := command.Run(ctx, backendArguments(&b.plan))
+	destroyErr := destroyWithin(ctx, b, config)
+	if err := errors.Join(runErr, destroyErr, b.cleanupErr); err != nil {
+		return fmt.Errorf("run workflow: %w", err)
+	}
+	return nil
+}
+
+// destroyWithin cleans up the workflow under its own two-minute budget, even
+// after ctx is canceled.
+func destroyWithin(ctx context.Context, b *ownedBackend, config *backend.Config) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 	defer cancel()
-	return errors.Join(err, b.DestroyWorkflow(cleanupCtx, config, p.RequestID), b.cleanupErr)
+	return b.DestroyWorkflow(cleanupCtx, config, b.plan.RequestID)
+}
+
+func (b *ownedBackend) runWorkflow(ctx context.Context, config *backend.Config) error {
+	if _, err := b.Load(ctx); err != nil {
+		return fmt.Errorf("load Kubernetes backend: %w", err)
+	}
+	workCtx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+	defer cancel()
+	r := runner.New(config, b, runner.WithContext(workCtx), runner.WithTaskUUID(b.plan.RequestID), runner.WithLogger(copyStepLog))
+	if err := errors.Join(r.Run(context.WithoutCancel(ctx)), r.Err(), b.cleanupErr); err != nil {
+		return fmt.Errorf("run steps: %w", err)
+	}
+	return nil
+}
+
+// copyStepLog copies only this credentialless lane's bounded stdout; the PMS
+// harness sanitizes its report.
+func copyStepLog(_ *backend.Step, logs io.ReadCloser) error {
+	n, copyErr := io.Copy(os.Stdout, io.LimitReader(logs, maxStepLog+1))
+	closeErr := logs.Close()
+	var overflow error
+	if n > maxStepLog {
+		overflow = errStepLogOverflow
+	}
+	if err := errors.Join(copyErr, overflow, closeErr); err != nil {
+		return fmt.Errorf("copy step log: %w", err)
+	}
+	return nil
 }
 
 func main() {
+	os.Exit(exitCode())
+}
+
+func exitCode() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, strings.TrimSpace(err.Error()))
-		os.Exit(1)
+		if _, writeErr := os.Stderr.WriteString(strings.TrimSpace(err.Error()) + "\n"); writeErr != nil {
+			return 2
+		}
+		return 1
 	}
+	return 0
 }
