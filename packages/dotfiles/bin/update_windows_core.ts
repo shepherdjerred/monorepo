@@ -192,7 +192,10 @@ function parseWingetSource(rawSource: unknown, sourceIndex: number) {
     throw new TypeError(`Expected array for ${prefix}.Packages`);
   }
   const packages = (rawPackages ?? []).map((rawPkg, pkgIndex) => {
-    const pkg = asObjectMap(rawPkg, `${prefix}.Packages[${pkgIndex.toString()}]`);
+    const pkg = asObjectMap(
+      rawPkg,
+      `${prefix}.Packages[${pkgIndex.toString()}]`,
+    );
     const id = pkg.get("PackageIdentifier");
     if (typeof id !== "string") {
       throw new TypeError(
@@ -381,7 +384,11 @@ export function defaultDeps(): UpdateDeps {
     homeDir: () => Bun.env["USERPROFILE"] ?? os.homedir(),
     localAppDataDir: () =>
       Bun.env["LOCALAPPDATA"] ??
-      path.win32.join(Bun.env["USERPROFILE"] ?? os.homedir(), "AppData", "Local"),
+      path.win32.join(
+        Bun.env["USERPROFILE"] ?? os.homedir(),
+        "AppData",
+        "Local",
+      ),
     log: (message) => {
       console.log(message);
     },

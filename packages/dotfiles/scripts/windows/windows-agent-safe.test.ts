@@ -23,7 +23,10 @@ test("Windows Codex wrappers leave syntax colors to Codex and keep Herdr launche
     ),
     fish.slice(
       fish.indexOf("command -q codex; and function codex"),
-      fish.indexOf("\nend", fish.indexOf("command -q codex; and function codex")),
+      fish.indexOf(
+        "\nend",
+        fish.indexOf("command -q codex; and function codex"),
+      ),
     ),
   ];
   for (const wrapper of wrappers) {
@@ -38,7 +41,8 @@ async function safeFlags(name: string, args: readonly string[]) {
   const text = await Bun.file(profile).text();
   const start = text.indexOf("function Get-AgentSafeFlags {");
   const end = text.indexOf("function Invoke-AgentCli {", start);
-  if (start === -1 || end === -1) throw new Error("Missing agent safety functions");
+  if (start === -1 || end === -1)
+    throw new Error("Missing agent safety functions");
   const script = `${text.slice(start, end)}\ntry { Get-AgentSafeFlags -Name ${quote(name)} -Arguments @(${args.map((arg) => quote(arg)).join(",")}) } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }`;
   const result = Bun.spawnSync(["pwsh", "-NoProfile", "-Command", script], {
     stdout: "pipe",
@@ -51,23 +55,35 @@ async function safeFlags(name: string, args: readonly string[]) {
   };
 }
 
-test.skipIf(process.platform !== "win32")("Windows safe mode protects prompts and rejects bypass flags", async () => {
-  for (const flag of ["--auto", "--auto=true", "-y", "--yolo"]) {
-    const result = await safeFlags("kimi", [flag]);
-    expect(result.code).toBe(2);
-    expect(result.error).toContain("conflicts with AGENT_SAFE");
-  }
-  const kimiPrompt = await safeFlags("kimi", ["--", "--auto"]);
-  const codexPrompt = await safeFlags("codex", ["--", "Explain sandbox_mode"]);
-  const codexOverride = await safeFlags("codex", ["-c", 'sandbox_mode="danger-full-access"']);
-  const codexInlineOverride = await safeFlags("codex", ['--config=sandbox_mode="danger-full-access"']);
-  const museBypass = await safeFlags("muse", ["--disable-sandbox"]);
-  expect(kimiPrompt.code).toBe(0);
-  expect(codexPrompt.code).toBe(0);
-  expect(codexOverride.code).toBe(2);
-  expect(codexInlineOverride.code).toBe(2);
-  expect(museBypass.code).toBe(2);
-}, 30_000);
+test.skipIf(process.platform !== "win32")(
+  "Windows safe mode protects prompts and rejects bypass flags",
+  async () => {
+    for (const flag of ["--auto", "--auto=true", "-y", "--yolo"]) {
+      const result = await safeFlags("kimi", [flag]);
+      expect(result.code).toBe(2);
+      expect(result.error).toContain("conflicts with AGENT_SAFE");
+    }
+    const kimiPrompt = await safeFlags("kimi", ["--", "--auto"]);
+    const codexPrompt = await safeFlags("codex", [
+      "--",
+      "Explain sandbox_mode",
+    ]);
+    const codexOverride = await safeFlags("codex", [
+      "-c",
+      'sandbox_mode="danger-full-access"',
+    ]);
+    const codexInlineOverride = await safeFlags("codex", [
+      '--config=sandbox_mode="danger-full-access"',
+    ]);
+    const museBypass = await safeFlags("muse", ["--disable-sandbox"]);
+    expect(kimiPrompt.code).toBe(0);
+    expect(codexPrompt.code).toBe(0);
+    expect(codexOverride.code).toBe(2);
+    expect(codexInlineOverride.code).toBe(2);
+    expect(museBypass.code).toBe(2);
+  },
+  30_000,
+);
 
 test("Windows fish Muse wrapper resolves muse-bin-<version>.exe from .muse-version", async () => {
   const fish = await Bun.file(fishConfig).text();
@@ -94,7 +110,10 @@ test.skipIf(!hasWindowsFish)(
         mkdir(emptyLocalAppData, { recursive: true }),
       ]);
       const fakeVersion = "1.5.0-R11039.1";
-      await Bun.write(path.join(museDir, "muse.cmd"), "@echo off\r\nexit /b 99\r\n");
+      await Bun.write(
+        path.join(museDir, "muse.cmd"),
+        "@echo off\r\nexit /b 99\r\n",
+      );
       await Bun.write(path.join(museDir, ".muse-version"), `${fakeVersion}\n`);
 
       const stubCs = path.join(root, "MuseStub.cs");
@@ -122,10 +141,15 @@ test.skipIf(!hasWindowsFish)(
         [cscPath, "/nologo", `/out:${stubExe}`, stubCs],
         { stdout: "pipe", stderr: "pipe", windowsHide: true },
       );
-      expect(compiled.exitCode, new TextDecoder().decode(compiled.stderr)).toBe(0);
+      expect(compiled.exitCode, new TextDecoder().decode(compiled.stderr)).toBe(
+        0,
+      );
 
       const fishConfigPosix = fishConfig.replaceAll("\\", "/");
-      const system32 = path.join(Bun.env["WINDIR"] ?? String.raw`C:\Windows`, "System32");
+      const system32 = path.join(
+        Bun.env["WINDIR"] ?? String.raw`C:\Windows`,
+        "System32",
+      );
 
       function runFish(
         command: string,
@@ -161,8 +185,14 @@ test.skipIf(!hasWindowsFish)(
         );
         return {
           code: result.exitCode,
-          stdout: new TextDecoder().decode(result.stdout).replaceAll("\r\n", "\n").trim(),
-          stderr: new TextDecoder().decode(result.stderr).replaceAll("\r\n", "\n").trim(),
+          stdout: new TextDecoder()
+            .decode(result.stdout)
+            .replaceAll("\r\n", "\n")
+            .trim(),
+          stderr: new TextDecoder()
+            .decode(result.stderr)
+            .replaceAll("\r\n", "\n")
+            .trim(),
         };
       }
 
@@ -182,7 +212,9 @@ test.skipIf(!hasWindowsFish)(
         "ARG=--disable-sandbox",
         "ARG=-c",
       ]);
-      expect(promptLines[4]).toMatch(/^ARG=tui\.theme="catppuccin-(latte|mocha)"$/);
+      expect(promptLines[4]).toMatch(
+        /^ARG=tui\.theme="catppuccin-(latte|mocha)"$/,
+      );
       expect(promptLines[5]).toBe("ARG=hello");
 
       const execRun = runFish("muse exec hello", { includeMuseOnPath: true });
@@ -195,7 +227,9 @@ test.skipIf(!hasWindowsFish)(
         "ARG=--disable-sandbox",
         "ARG=-c",
       ]);
-      expect(execLines[5]).toMatch(/^ARG=tui\.theme="catppuccin-(latte|mocha)"$/);
+      expect(execLines[5]).toMatch(
+        /^ARG=tui\.theme="catppuccin-(latte|mocha)"$/,
+      );
       expect(execLines[6]).toBe("ARG=hello");
 
       const safeBlocked = runFish("muse --disable-sandbox", {
@@ -212,10 +246,14 @@ test.skipIf(!hasWindowsFish)(
       expect(safePrompt.code, safePrompt.stderr).toBe(0);
       const safeLines = safePrompt.stdout.split("\n");
       expect(safeLines.slice(0, 2)).toEqual(["OPENAI_API_KEY=", "ARG=-c"]);
-      expect(safeLines[2]).toMatch(/^ARG=tui\.theme="catppuccin-(latte|mocha)"$/);
+      expect(safeLines[2]).toMatch(
+        /^ARG=tui\.theme="catppuccin-(latte|mocha)"$/,
+      );
       expect(safeLines[3]).toBe("ARG=hello");
 
-      const absentRun = runFish("functions -q muse", { includeMuseOnPath: false });
+      const absentRun = runFish("functions -q muse", {
+        includeMuseOnPath: false,
+      });
       expect(absentRun.code).toBe(1);
     } finally {
       await rm(root, { recursive: true, force: true });

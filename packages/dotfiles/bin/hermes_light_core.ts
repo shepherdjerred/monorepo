@@ -174,8 +174,14 @@ export function selectPnpmArtifact(
   arch: SupportedArch,
 ): PnpmArtifact {
   const root = expectObjectMap(rawLockfile, "pm/lock.json");
-  const packages = expectObjectMap(root.get("packages"), "pm/lock.json packages");
-  const pnpm = expectObjectMap(packages.get("pnpm"), "pm/lock.json packages.pnpm");
+  const packages = expectObjectMap(
+    root.get("packages"),
+    "pm/lock.json packages",
+  );
+  const pnpm = expectObjectMap(
+    packages.get("pnpm"),
+    "pm/lock.json packages.pnpm",
+  );
   const version = expectNonEmptyString(
     pnpm.get("version"),
     "pm/lock.json packages.pnpm.version",
@@ -194,7 +200,10 @@ export function selectPnpmArtifact(
     `pm/lock.json packages.pnpm.artifacts.${target}[0]`,
   );
   const url = expectUrlString(primary.get("url"), `${target} artifact url`);
-  const sha256 = expectSha256(primary.get("sha256"), `${target} artifact sha256`);
+  const sha256 = expectSha256(
+    primary.get("sha256"),
+    `${target} artifact sha256`,
+  );
   const binaryName = platform === "win32" ? "pnpm.exe" : "pnpm";
   return {
     version,
@@ -238,7 +247,10 @@ export function verifyInstallStamp(rawStamp: unknown): VerifiedInstallStamp {
     );
   }
   return {
-    commit: expectNonEmptyString(stamp.get("commit"), "install-stamp.json commit"),
+    commit: expectNonEmptyString(
+      stamp.get("commit"),
+      "install-stamp.json commit",
+    ),
     builtAt: expectNonEmptyString(
       stamp.get("builtAt"),
       "install-stamp.json builtAt",

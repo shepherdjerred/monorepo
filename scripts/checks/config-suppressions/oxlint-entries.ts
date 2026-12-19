@@ -11,6 +11,8 @@
  *   options JSON, or `sha256:<12 hex>` when it is longer than 80 characters);
  * - `removed-by-option <rule> @ *`: a preset option dropped a preset rule;
  * - `ignore <pattern>`: an ignore pattern the preset does not have;
+ * - `exclude-files <glob> @ <files>`: files an override leaves out, so the
+ *   preset's rules for them stand in for the override's;
  * - `setting <path> <json>`: a preset setting (`options`, `categories`,
  *   `plugins`, `jsPlugins`) changed or dropped.
  *
@@ -31,6 +33,7 @@ type Rules = z.infer<typeof RulesSchema>;
 
 const OverrideSchema = z.looseObject({
   files: z.array(z.string()),
+  excludeFiles: z.array(z.string()).optional(),
   rules: RulesSchema.optional(),
 });
 
@@ -180,6 +183,15 @@ function overrideEntries(
   });
 }
 
+/** Each glob an override excludes from the files it covers. */
+function excludeFilesEntries(overrides: OxlintConfig["overrides"]): string[] {
+  return (overrides ?? []).flatMap((override) =>
+    (override.excludeFiles ?? []).map(
+      (glob) => `exclude-files ${glob} @ ${override.files.join(",")}`,
+    ),
+  );
+}
+
 function settingEntries(config: OxlintConfig, preset: OxlintConfig): string[] {
   const entries: string[] = [];
   for (const field of ["options", "categories"] as const) {
@@ -220,11 +232,12 @@ export function configEntries(
 ): string[] {
   const config = OxlintConfigSchema.parse(raw);
   const preset = matchPreset(path, config.overrides, presets).config;
-  const presetOverrideCount = preset.overrides?.length ?? 0;
+  const ownOverrides = config.overrides?.slice(preset.overrides?.length ?? 0);
   const defaults = new Set(defaultIgnores);
   return sortUnique([
     ...topLevelEntries(config, preset),
-    ...overrideEntries(config.overrides?.slice(presetOverrideCount), preset),
+    ...overrideEntries(ownOverrides, preset),
+    ...excludeFilesEntries(ownOverrides),
     ...(config.ignorePatterns ?? [])
       .filter((pattern) => !defaults.has(pattern))
       .map((pattern) => `ignore ${pattern}`),
@@ -247,6 +260,7 @@ export function presetEntries(
   for (const [glob, rule, value] of overrideRules(preset.overrides)) {
     if (severityOf(value) === 0) entries.push(`off ${rule} @ ${glob}`);
   }
+  entries.push(...excludeFilesEntries(preset.overrides));
   entries.push(...defaultIgnores.map((pattern) => `ignore ${pattern}`));
   return sortUnique(entries);
 }

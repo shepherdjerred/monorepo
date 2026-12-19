@@ -6,8 +6,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 const terminalId = /^t[a-z0-9]+$/;
-const uuid =
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
 function object(value: unknown): Map<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -125,7 +124,10 @@ async function recordHook(): Promise<void> {
   const start = await processStart(pid);
   if (start === undefined) return;
   await recordIdentity({
-    directory: path.join(homedir(), ".local/state/codex-theme-restart/identities"),
+    directory: path.join(
+      homedir(),
+      ".local/state/codex-theme-restart/identities",
+    ),
     terminal,
     pid,
     start,

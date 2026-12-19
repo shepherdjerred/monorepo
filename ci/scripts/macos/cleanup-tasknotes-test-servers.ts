@@ -24,18 +24,16 @@ function tasknotesServerProcessId(line: string): number | undefined {
 }
 
 function isMarkedBunProcess(pid: number, marker: string): boolean {
-  const command = Bun.spawnSync(["ps", "-p", String(pid), "-o", "comm="], { windowsHide: true });
+  const command = Bun.spawnSync(["ps", "-p", String(pid), "-o", "comm="], {
+    windowsHide: true,
+  });
   if (command.exitCode !== 0) return false;
   if (!command.stdout.toString().trim().endsWith("bun")) return false;
 
-  const arguments_ = Bun.spawnSync([
-    "ps",
-    "-ww",
-    "-p",
-    String(pid),
-    "-o",
-    "args=",
-  ], { windowsHide: true });
+  const arguments_ = Bun.spawnSync(
+    ["ps", "-ww", "-p", String(pid), "-o", "args="],
+    { windowsHide: true },
+  );
   return (
     arguments_.exitCode === 0 &&
     commandHasCompleteRunMarker(arguments_.stdout.toString(), marker)
@@ -58,12 +56,10 @@ function main(): void {
     throw new Error("expected a Woodpecker TaskNotes run identifier");
   }
   const marker = tasknotesServerRunMarker(runId);
-  const matches = Bun.spawnSync([
-    "pgrep",
-    "-f",
-    "--",
-    completeRunMarkerPattern(marker),
-  ], { windowsHide: true });
+  const matches = Bun.spawnSync(
+    ["pgrep", "-f", "--", completeRunMarkerPattern(marker)],
+    { windowsHide: true },
+  );
   if (matches.exitCode !== 0 && matches.exitCode !== 1) {
     throw new Error("could not enumerate TaskNotes test servers");
   }

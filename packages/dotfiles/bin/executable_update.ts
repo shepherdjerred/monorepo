@@ -83,7 +83,9 @@ export async function chezmoiProfile(): Promise<string> {
     proc.exited,
   ]);
   if (exitCode !== 0) {
-    throw new Error(`[chezmoi execute-template] exited with code ${exitCode.toString()}`);
+    throw new Error(
+      `[chezmoi execute-template] exited with code ${exitCode.toString()}`,
+    );
   }
   return stdout.trim();
 }

@@ -440,18 +440,23 @@
         "scripts/verify-tasks.ts"
       ]
     },
-    // Imports every tracked oxlint.config.ts (found with `git ls-files`) and
-    // the files each one imports, so no input list can describe what it
-    // reads; like check-suppressions it never caches and hashes only its own
-    // sources. The configs import the preset's build output.
+    // Imports every tracked oxlint.config.ts and reads every other tool
+    // config (all found with `git ls-files`), so no input list can describe
+    // what it reads; like check-suppressions it never caches and hashes only
+    // its own sources. The configs import the preset's build output. The
+    // legacy rule compares with the merge base (CI_CHANGED_BASE or
+    // origin/main), as the cap ratchet does.
     "//#check-config-suppressions": {
       "cache": false,
       "dependsOn": ["@shepherdjerred/oxlint-config#build"],
+      "passThroughEnv": ["CI_CHANGED_BASE"],
       "inputs": [
         ".quality-baseline.json",
         "scripts/checks/config-suppressions/**",
         "scripts/lib/tracked-files.ts",
-        "scripts/lib/run.ts"
+        "scripts/lib/run.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts"
       ]
     },
     "//#check-script-migrations": {

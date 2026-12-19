@@ -1,14 +1,6 @@
 #!/usr/bin/env bun
 
-import {
-  chmod,
-  cp,
-  mkdir,
-  rename,
-  rm,
-  stat,
-  symlink,
-} from "node:fs/promises";
+import { chmod, cp, mkdir, rename, rm, stat, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import {
@@ -71,12 +63,23 @@ async function syncCheckout(sourceDir: string, ref: string): Promise<void> {
   const gitDir = path.join(sourceDir, ".git");
   if (await pathExists(gitDir)) {
     console.log(`[hermes-light] Fetching ${ref} in ${sourceDir}`);
-    await runCmd(["git", "-C", sourceDir, "fetch", "--depth", "1", "origin", ref]);
+    await runCmd([
+      "git",
+      "-C",
+      sourceDir,
+      "fetch",
+      "--depth",
+      "1",
+      "origin",
+      ref,
+    ]);
     await runCmd(["git", "-C", sourceDir, "checkout", "-f", "FETCH_HEAD"]);
     return;
   }
   await mkdir(path.dirname(sourceDir), { recursive: true });
-  console.log(`[hermes-light] Cloning ${HERMES_REPO_URL} (${ref}) into ${sourceDir}`);
+  console.log(
+    `[hermes-light] Cloning ${HERMES_REPO_URL} (${ref}) into ${sourceDir}`,
+  );
   await runCmd([
     "git",
     "clone",
@@ -132,7 +135,14 @@ async function ensurePinnedPnpm(
       await Bun.write(archivePath, bytes);
       await rm(extractDir, { recursive: true, force: true });
       await mkdir(extractDir, { recursive: true });
-      await runCmd(["tar", "-xzf", archivePath, "-C", extractDir, artifact.archiveMember]);
+      await runCmd([
+        "tar",
+        "-xzf",
+        archivePath,
+        "-C",
+        extractDir,
+        artifact.archiveMember,
+      ]);
       const extracted = path.join(extractDir, artifact.archiveMember);
       await cp(extracted, versionedBin, { force: true });
       if (platform !== "win32") {
@@ -152,7 +162,10 @@ async function ensurePinnedPnpm(
   return activeBin;
 }
 
-async function installMacApp(builtApp: string, installDir: string): Promise<void> {
+async function installMacApp(
+  builtApp: string,
+  installDir: string,
+): Promise<void> {
   const stagingDir = `${installDir}.staging`;
   await rm(stagingDir, { recursive: true, force: true });
   await runCmd(["ditto", builtApp, stagingDir]);
@@ -207,7 +220,9 @@ async function installWindowsApp(
   console.log(`[hermes-light] Installed ${installDir}`);
 }
 
-export async function main(argv: readonly string[] = Bun.argv.slice(2)): Promise<void> {
+export async function main(
+  argv: readonly string[] = Bun.argv.slice(2),
+): Promise<void> {
   const options = parseCliArgs(argv);
   const platform = resolvePlatform();
   const arch = resolveArch();
@@ -242,9 +257,17 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)): Promise
   const pnpmBin = await ensurePinnedPnpm(sourceDir, pnpmDir, platform, arch);
   const env = buildLightEnv(Bun.env, pnpmDir, platform);
 
-  await runCmd([pnpmBin, "install", "--frozen-lockfile"], { cwd: sourceDir, env });
+  await runCmd([pnpmBin, "install", "--frozen-lockfile"], {
+    cwd: sourceDir,
+    env,
+  });
   await runCmd(
-    ["node", path.join(sourceDir, "scripts", "build", "electron-runtime.mjs"), "--source", sourceDir],
+    [
+      "node",
+      path.join(sourceDir, "scripts", "build", "electron-runtime.mjs"),
+      "--source",
+      sourceDir,
+    ],
     { cwd: sourceDir, env },
   );
   await runCmd([pnpmBin, "--dir", "apps/desktop", "run", "pack"], {

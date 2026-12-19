@@ -9,8 +9,12 @@ import { RULES } from "../../tools/quality-ratchet-rules.ts";
 import { presetVariants } from "./index.ts";
 import {
   LEGACY_REASON,
+  STATED_REASON,
   TODO_REASON,
   judgeSnapshot,
+  legacyCandidates,
+  legacyFailures,
+  parseBaseRecorded,
   parseSection,
   updateSection,
   writeSection,
@@ -114,6 +118,22 @@ describe("configEntries", () => {
         /^options no-restricted-imports sha256:[0-9a-f]{12} @ src\/\*\*\/\*\.ts$/u,
       ),
       "setting options.typeAware false",
+    ]);
+  });
+
+  test("files an override excludes are a relaxation", () => {
+    expect(
+      entriesOf({
+        overrides: [
+          {
+            files: ["src/**/*.ts", "src/**/*.tsx"],
+            excludeFiles: ["src/shared/time.ts"],
+            rules: { "no-restricted-globals": ["error", "Date"] },
+          },
+        ],
+      }),
+    ).toStrictEqual([
+      "exclude-files src/shared/time.ts @ src/**/*.ts,src/**/*.tsx",
     ]);
   });
 
@@ -229,6 +249,88 @@ describe("judgeSnapshot", () => {
     expect(judgeSnapshot(SNAPSHOT, empty)).toStrictEqual([
       'packages/c/oxlint.config.ts has an empty "config-suppressions" entry; remove it from .quality-baseline.json.',
     ]);
+  });
+});
+
+describe("stated reasons", () => {
+  const STATED = new Map([[CONFIG, new Map([["ignore scripts/**", "build"]])]]);
+  const referenced = section(
+    {
+      "ignore scripts/**": STATED_REASON,
+      "off no-console @ *": "CLI: stdout is the interface",
+    },
+    0,
+  );
+
+  test("a reference passes only while the config states the reason", () => {
+    expect(judgeSnapshot(SNAPSHOT, referenced, STATED)).toStrictEqual([]);
+    expect(judgeSnapshot(SNAPSHOT, referenced)).toStrictEqual([
+      `${CONFIG}: "ignore scripts/**" is recorded as "${STATED_REASON}" but ${CONFIG} states no reason for it; state one there or record it in .quality-baseline.json.`,
+    ]);
+  });
+
+  test("--update references a stated reason instead of writing TODO", () => {
+    expect(
+      updateSection(SNAPSHOT, { recorded: {}, pinned: 0 }, STATED).recorded,
+    ).toStrictEqual({
+      [CONFIG]: {
+        "ignore scripts/**": STATED_REASON,
+        "off no-console @ *": TODO_REASON,
+      },
+    });
+  });
+});
+
+const never = (): boolean => false;
+
+describe("legacyFailures", () => {
+  test("an entry legacy at the merge base stays legacy", () => {
+    expect(
+      legacyFailures(LEGACY.recorded, LEGACY.recorded, never),
+    ).toStrictEqual([]);
+  });
+
+  test("swapping a removed legacy entry for a new one fails", () => {
+    const swapped = { [CONFIG]: { "ignore tmp/**": LEGACY_REASON } };
+    expect(legacyFailures(swapped, LEGACY.recorded, never)).toStrictEqual([
+      `${CONFIG}: "ignore tmp/**" is new since the merge base; it needs a real reason, not "${LEGACY_REASON}".`,
+    ]);
+    expect(
+      legacyFailures(
+        swapped,
+        LEGACY.recorded,
+        (_config, entry) => entry === "ignore tmp/**",
+      ),
+    ).toStrictEqual([]);
+  });
+
+  test("a reviewed entry cannot fall back to legacy", () => {
+    const demoted = {
+      [CONFIG]: { "off no-console @ *": LEGACY_REASON },
+    };
+    expect(legacyFailures(demoted, LEGACY.recorded, () => true)).toStrictEqual([
+      `${CONFIG}: "off no-console @ *" had the reason "CLI: stdout is the interface" at the merge base; restore it instead of "${LEGACY_REASON}".`,
+    ]);
+  });
+
+  test("only entries the base did not record are looked up", () => {
+    const recorded = {
+      [CONFIG]: {
+        "ignore scripts/**": LEGACY_REASON,
+        "ignore x": LEGACY_REASON,
+      },
+    };
+    expect(legacyCandidates(recorded, LEGACY.recorded)).toStrictEqual(
+      new Map([[CONFIG, ["ignore x"]]]),
+    );
+  });
+
+  test("a base that predates the section records nothing", () => {
+    expect(parseBaseRecorded(undefined)).toStrictEqual({});
+    expect(parseBaseRecorded('{"file-length": {}}')).toStrictEqual({});
+    expect(
+      parseBaseRecorded(writeSection('{"file-length": {}}', LEGACY)),
+    ).toStrictEqual(LEGACY.recorded);
   });
 });
 

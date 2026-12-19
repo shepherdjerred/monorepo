@@ -60,7 +60,9 @@ test("canonical personal skills catalog is non-empty and synced by Windows templ
   expect(template).toContain(".chezmoi.destDir");
   expect(template).not.toContain(".chezmoi.homeDir");
   expect(template).toContain(String.raw`.agents\skills`);
-  expect(template).toContain(String.raw`.local\state\chezmoi\agent-skills-manifest.txt`);
+  expect(template).toContain(
+    String.raw`.local\state\chezmoi\agent-skills-manifest.txt`,
+  );
   expect(template).toContain("-LiteralPath");
 });
 
@@ -123,7 +125,9 @@ test.skipIf(process.platform !== "win32")(
         "agent-skills-manifest.txt",
       );
 
-      await mkdir(path.join(sourceDotfilesSkills, "alpha"), { recursive: true });
+      await mkdir(path.join(sourceDotfilesSkills, "alpha"), {
+        recursive: true,
+      });
       await mkdir(path.join(sourceDotfilesSkills, "beta", "references"), {
         recursive: true,
       });
@@ -142,10 +146,7 @@ test.skipIf(process.platform !== "win32")(
       await mkdir(sourceWindows, { recursive: true });
 
       const rawTemplate = await Bun.file(skillsSyncTemplate).text();
-      await Bun.write(
-        path.join(sourceWindows, "sync.ps1.tmpl"),
-        rawTemplate,
-      );
+      await Bun.write(path.join(sourceWindows, "sync.ps1.tmpl"), rawTemplate);
 
       // Seed an existing unmanaged synced/ skill and an empty unmanaged directory before first run.
       const unmanagedSkill = path.join(

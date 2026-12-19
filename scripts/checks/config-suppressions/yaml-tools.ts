@@ -1,0 +1,146 @@
+/**
+ * Collectors for the YAML-configured linters: hadolint, kube-linter,
+ * golangci-lint and SwiftLint (with its baseline file).
+ */
+
+import { parse } from "yaml";
+import {
+  field,
+  fields,
+  list,
+  plain,
+  strings,
+  type Collector,
+} from "./tool-collector.ts";
+
+/** hadolint: ignored rules, rules lowered by `override`, a raised threshold. */
+export const hadolint: Collector = {
+  family: "hadolint",
+  pathspecs: ["*.hadolint.y*ml"],
+  file: /(?:^|\/)\.hadolint\.ya?ml$/u,
+  entries: (_path, text) => {
+    const config: unknown = parse(text);
+    const override = field(config, "override");
+    const threshold = field(config, "failure-threshold");
+    return plain([
+      ...strings(field(config, "ignored")).map((rule) => `ignored ${rule}`),
+      ...["warning", "info", "style"].flatMap((level) =>
+        strings(field(override, level)).map(
+          (rule) => `override ${level} ${rule}`,
+        ),
+      ),
+      ...(typeof threshold === "string" && threshold !== "style"
+        ? [`failure-threshold ${threshold}`]
+        : []),
+    ]);
+  },
+};
+
+/** kube-linter: excluded checks, ignored paths, and a default-only set. */
+export const kubeLinter: Collector = {
+  family: "kube-linter",
+  pathspecs: ["*.kube-linter.y*ml"],
+  file: /(?:^|\/)\.kube-linter\.ya?ml$/u,
+  entries: (_path, text) => {
+    const checks = field(parse(text), "checks");
+    return plain([
+      ...strings(field(checks, "exclude")).map((check) => `exclude ${check}`),
+      ...strings(field(checks, "ignorePaths")).map((p) => `ignore-path ${p}`),
+      ...(field(checks, "addAllBuiltIn") === true
+        ? []
+        : ["builtin-checks default-only"]),
+      ...(field(checks, "doNotAutoAddDefaults") === true
+        ? ["doNotAutoAddDefaults"]
+        : []),
+    ]);
+  },
+};
+
+function exclusionRule(rule: unknown): string[] {
+  const matchers = ["path", "path-except", "text", "source"]
+    .map((key) => [key, field(rule, key)] as const)
+    .filter(([, value]) => typeof value === "string")
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join(" ");
+  const linters = strings(field(rule, "linters"));
+  return (linters.length === 0 ? ["*"] : linters).map(
+    (linter) => `exclusion ${linter} ${matchers}`,
+  );
+}
+
+const LINTER_SETTING_EXCLUDES = ["excludes", "exclude", "disable"];
+
+/** golangci-lint v2: disabled linters, exclusions, per-linter excludes. */
+export const golangci: Collector = {
+  family: "golangci-lint",
+  pathspecs: ["*.golangci.y*ml"],
+  file: /(?:^|\/)\.golangci\.ya?ml$/u,
+  entries: (_path, text) => {
+    const config: unknown = parse(text);
+    const linters = field(config, "linters");
+    const exclusions = field(linters, "exclusions");
+    const formatters = field(config, "formatters");
+    return plain([
+      ...strings(field(linters, "disable")).map((name) => `disable ${name}`),
+      ...strings(field(exclusions, "presets")).map(
+        (preset) => `exclusion-preset ${preset}`,
+      ),
+      ...strings(field(exclusions, "paths")).map((p) => `exclusion-path ${p}`),
+      ...list(field(exclusions, "rules")).flatMap((rule) =>
+        exclusionRule(rule),
+      ),
+      ...fields(field(linters, "settings")).flatMap(([linter, settings]) =>
+        LINTER_SETTING_EXCLUDES.flatMap((key) =>
+          strings(field(settings, key)).map(
+            (value) => `setting ${linter}.${key} ${value}`,
+          ),
+        ),
+      ),
+      ...strings(field(field(formatters, "exclusions"), "paths")).map(
+        (p) => `formatter-exclusion-path ${p}`,
+      ),
+    ]);
+  },
+};
+
+/** SwiftLint: disabled rules, excluded paths, `only_rules`, a baseline. */
+export const swiftlint: Collector = {
+  family: "swiftlint",
+  pathspecs: ["*.swiftlint*.yml"],
+  file: /(?:^|\/)\.swiftlint[^/]*\.ya?ml$/u,
+  entries: (_path, text) => {
+    const config: unknown = parse(text);
+    const baseline = field(config, "baseline");
+    return plain([
+      ...strings(field(config, "disabled_rules")).map(
+        (rule) => `disabled ${rule}`,
+      ),
+      ...strings(field(config, "excluded")).map((p) => `excluded ${p}`),
+      ...(field(config, "only_rules") === undefined ? [] : ["only_rules"]),
+      ...(typeof baseline === "string" ? [`baseline ${baseline}`] : []),
+    ]);
+  },
+};
+
+/** A SwiftLint baseline: one entry per (rule, file), with its count. */
+export const swiftlintBaseline: Collector = {
+  family: "swiftlint",
+  pathspecs: ["*.swiftlint*.json"],
+  file: /(?:^|\/)\.swiftlint[^/]*baseline[^/]*\.json$/u,
+  entries: (_path, text) => {
+    const counts = new Map<string, number>();
+    for (const item of list(JSON.parse(text))) {
+      const violation = field(item, "violation");
+      const rule = field(violation, "ruleIdentifier");
+      const file = field(field(violation, "location"), "file");
+      if (typeof rule !== "string" || typeof file !== "string") {
+        throw new TypeError(
+          `SwiftLint baseline entry without a rule or file: ${JSON.stringify(item)}`,
+        );
+      }
+      const key = `violation ${rule} @ ${file}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return plain([...counts].map(([key, count]) => `${key} x${String(count)}`));
+  },
+};

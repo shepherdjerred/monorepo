@@ -22,7 +22,10 @@ const windowsRoot = path.resolve(
   import.meta.dirname,
   "../../../dotfiles-windows",
 );
-const scriptPath = path.join(windowsRoot, "dot_local/bin/herdr-core-ensure.ps1");
+const scriptPath = path.join(
+  windowsRoot,
+  "dot_local/bin/herdr-core-ensure.ps1",
+);
 const taskTemplatePath = path.join(
   windowsRoot,
   "run_onchange_after_herdr-core-ensure-task.ps1.tmpl",

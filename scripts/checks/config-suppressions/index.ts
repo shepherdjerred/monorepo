@@ -2,13 +2,18 @@
 
 /**
  * Config-level suppressions — every relaxation of the shared oxlint preset in
- * a tracked `oxlint.config.ts`, and the preset's own, recorded as
- * `entry -> reason` under `config-suppressions` in `.quality-baseline.json`.
+ * a tracked `oxlint.config.ts`, the preset's own, and every relaxation in the
+ * other tools' configs (`tools.ts`: hadolint, ruff, pyright, markdownlint,
+ * golangci-lint, SwiftLint, .NET, PMD, Cargo, oxfmt, jscpd, knip, gitleaks,
+ * Trivy, ShellCheck, lint-script flags, compliance and language-coverage
+ * exemptions), recorded as `entry -> reason` under `config-suppressions` in
+ * `.quality-baseline.json`.
  *
- * The check imports each config, computes its entries
- * (`oxlint-entries.ts`) and requires them to equal the recorded ones exactly
- * (`judge.ts`). `--update` rewrites the section: it keeps reasons, drops
- * vanished entries and gives new ones a `TODO` reason that still fails.
+ * The check computes the entries and requires them to equal the recorded
+ * ones exactly (`judge.ts`); an entry filed as `legacy: unreviewed` must
+ * predate the change (`merge-base.ts`). `--update` rewrites the section: it
+ * keeps reasons, drops vanished entries and gives new ones a `TODO` reason
+ * that still fails (or `stated in the config` where the config states one).
  */
 
 import path from "node:path";
@@ -28,12 +33,14 @@ import {
   writeSection,
   type Snapshot,
 } from "./judge.ts";
+import { legacyFailuresSinceBase } from "./merge-base.ts";
 import {
   configEntries,
   OxlintConfigSchema,
   presetEntries,
   type Preset,
 } from "./oxlint-entries.ts";
+import { collectToolSnapshot, type ToolSnapshot } from "./tools.ts";
 
 /** The snapshot key for the preset's own relaxations. */
 export const PRESET_KEY = "packages/oxlint-config/src/index.ts";
@@ -104,26 +111,47 @@ function countByKind(snapshot: Snapshot): string {
     .join(", ");
 }
 
+function countByFamily(tools: ToolSnapshot): string {
+  const families = new Map<string, number>();
+  for (const [config, entries] of tools.snapshot) {
+    const family = tools.families.get(config) ?? "?";
+    families.set(family, (families.get(family) ?? 0) + entries.length);
+  }
+  return [...families]
+    .sort(([a], [b]) => byCodePoint(a, b))
+    .map(([family, count]) => `${family} ${String(count)}`)
+    .join(", ");
+}
+
 async function main(): Promise<void> {
   const root = process.cwd();
   const text = await Bun.file(BASELINE_FILE).text();
   const section = parseSection(text);
-  const snapshot = await collectSnapshot(root);
+  const oxlint = await collectSnapshot(root);
+  const tools = await collectToolSnapshot();
+  const snapshot: Snapshot = new Map([...oxlint, ...tools.snapshot]);
   if (process.argv.includes("--update")) {
-    const updated = updateSection(snapshot, section);
+    const updated = updateSection(snapshot, section, tools.stated);
     await Bun.write(BASELINE_FILE, writeSection(text, updated));
     console.log(
       `config-suppressions: rewrote ${BASELINE_FILE}; new entries carry a TODO reason that still fails until replaced`,
     );
     return;
   }
-  const packageEntries = [...snapshot]
+  const packageEntries = [...oxlint]
     .filter(([config]) => config !== PRESET_KEY)
     .flatMap(([, entries]) => entries);
+  const toolEntries = [...tools.snapshot.values()].flat();
   console.log(
-    `config-suppressions: ${String(packageEntries.length)} entries in ${String(snapshot.size - 1)} configs (${countByKind(snapshot)}), ${String(snapshot.get(PRESET_KEY)?.length ?? 0)} in the preset; ${String(unreviewedCount(section.recorded))} unreviewed`,
+    `config-suppressions: oxlint ${String(packageEntries.length)} entries in ${String(oxlint.size - 1)} configs (${countByKind(oxlint)}), ${String(oxlint.get(PRESET_KEY)?.length ?? 0)} in the preset`,
   );
-  const failures = judgeSnapshot(snapshot, section);
+  console.log(
+    `config-suppressions: tools ${String(toolEntries.length)} entries in ${String(tools.snapshot.size)} configs (${countByFamily(tools)}); ${String(unreviewedCount(section.recorded))} unreviewed overall`,
+  );
+  const failures = [
+    ...judgeSnapshot(snapshot, section, tools.stated),
+    ...(await legacyFailuresSinceBase(root, section.recorded)),
+  ];
   for (const failure of failures) console.error(`FAIL: ${failure}`);
   if (failures.length > 0) {
     console.error(
