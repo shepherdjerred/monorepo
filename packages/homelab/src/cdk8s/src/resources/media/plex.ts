@@ -301,33 +301,7 @@ export function createPlexDeployment(
     ),
   );
 
-  // Plex publishes its client ports as hostPorts, and a hostPort keeps the
-  // client's address, so LAN players and discovery arrive from the LAN rather
-  // than from a pod. `media-ingress-policy` admits only namespaces; this adds
-  // the LAN for the Plex pod alone, on exactly the published ports. Nothing
-  // here admits the internet: remote access through a router port-forward to
-  // 32400 would arrive from public addresses and needs its own rule.
-  new KubeNetworkPolicy(chart, "plex-lan-ingress-policy", {
-    metadata: { name: "plex-lan-ingress-policy" },
-    spec: {
-      podSelector: { matchLabels: deployment.matchLabels },
-      policyTypes: ["Ingress"],
-      ingress: [
-        {
-          from: [homeLanPeer()],
-          ports: [
-            // Web and API, companion, Roku companion, DLNA.
-            ...[32_400, 3005, 8324, 32_469].map((port) => tcp(port)),
-            // DLNA discovery, Bonjour, GDM discovery.
-            udp(1900),
-            udp(5353),
-            udp(32_410),
-            udp(32_412, 32_414),
-          ],
-        },
-      ],
-    },
-  });
+  createPlexIngressPolicy(chart, deployment.matchLabels);
 
   // Outbound traffic for Plex: cluster DNS, intra-namespace media peers,
   // direct home LAN players/discovery (`192.168.1.0/24`), and public internet
@@ -366,4 +340,37 @@ export function createPlexDeployment(
       plexSecrets.name,
     ),
   };
+}
+
+// Plex publishes its client ports as hostPorts, and a hostPort keeps the
+// client's address. `media-ingress-policy` admits only namespaces; this adds
+// the LAN on exactly the published ports, and the internet on 32400 alone:
+// the router forwards WAN 32400 here (`asuswrt_port_forward.plex`) for
+// Remote Access, which reports "Not Reachable" without it.
+function createPlexIngressPolicy(
+  chart: Chart,
+  matchLabels: Record<string, string>,
+) {
+  new KubeNetworkPolicy(chart, "plex-lan-ingress-policy", {
+    metadata: { name: "plex-lan-ingress-policy" },
+    spec: {
+      podSelector: { matchLabels },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [homeLanPeer()],
+          ports: [
+            // Web and API, companion, Roku companion, DLNA.
+            ...[32_400, 3005, 8324, 32_469].map((port) => tcp(port)),
+            // DLNA discovery, Bonjour, GDM discovery.
+            udp(1900),
+            udp(5353),
+            udp(32_410),
+            udp(32_412, 32_414),
+          ],
+        },
+        { from: [publicAddressPeer()], ports: [tcp(32_400)] },
+      ],
+    },
+  });
 }

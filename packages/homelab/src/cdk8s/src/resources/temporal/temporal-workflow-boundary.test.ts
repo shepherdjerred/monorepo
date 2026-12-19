@@ -153,12 +153,15 @@ describe("central Temporal Workflow boundary", () => {
     expect(spec.ingress).toHaveLength(1);
     // TCP:7361 is Flags evaluation (this role's temporal-call-graph-tracing
     // check) and TCP:8080 is Loki's gateway (the image's default OTLP logs
-    // endpoint) — still no general TCP:443 egress.
+    // endpoint), and TCP:7371 is Errors ingest for retained Delivery workers
+    // whose build-suffixed component no shared selector can name — still no
+    // general TCP:443 egress.
     expect(ports).toEqual([
       "TCP:4318",
       "TCP:53",
       "TCP:7233",
       "TCP:7361",
+      "TCP:7371",
       "TCP:8080",
       "UDP:53",
     ]);

@@ -33,7 +33,6 @@ import {
   ARTIFACTS_ENDPOINT,
   DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
-  ERRORS_INGEST_ENDPOINT,
   FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
@@ -45,7 +44,10 @@ import {
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
-import { REPORTING_WORKER_COMPONENTS } from "./error-reporting.ts";
+import {
+  REPORTING_WORKER_COMPONENTS,
+  errorsIngestEgressRule,
+} from "./error-reporting.ts";
 
 /**
  * The gateway's public webhook listeners (GitHub, agent tasks, Xcode Cloud,
@@ -200,12 +202,7 @@ export function createTemporalWorkerNetworkPolicies(
         ],
       },
       policyTypes: ["Egress"],
-      egress: [
-        {
-          to: [ERRORS_INGEST_ENDPOINT.peer()],
-          ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-        },
-      ],
+      egress: [errorsIngestEgressRule()],
     },
   });
 
@@ -221,6 +218,7 @@ export function createTemporalWorkerNetworkPolicies(
         flagsEgress(),
         otlpEgress(),
         lokiOtlpEgress(),
+        errorsIngestEgressRule(), // retained builds' components are not in the shared list
       ],
     },
   });

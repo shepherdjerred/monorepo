@@ -10,6 +10,7 @@ import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
   dnsEgressRule,
+  kubernetesApiEgressRule,
   grafanaPeer,
   intraNamespaceRule,
   nsPeer,
@@ -78,7 +79,12 @@ export function createPyroscopeResources(chart: Chart): void {
           ports: [tcp(4040)],
         },
       ],
-      egress: [dnsEgressRule(), { to: [{ podSelector: {} }] }],
+      // kuberesolver watches the headless Service's endpoints through the API server.
+      egress: [
+        dnsEgressRule(),
+        { to: [{ podSelector: {} }] },
+        kubernetesApiEgressRule(),
+      ],
     },
   });
 }

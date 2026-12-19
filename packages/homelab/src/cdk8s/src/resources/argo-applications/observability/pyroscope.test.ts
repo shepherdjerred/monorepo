@@ -152,4 +152,30 @@ describe("Pyroscope Argo CD application", () => {
       values?.data?.spec.source.helm.valuesObject.pyroscope.extraArgs,
     ).toEqual({ "log.level": "info" });
   });
+
+  it("lets kuberesolver reach the Kubernetes API server", () => {
+    const app = new App();
+    createPyroscopeApp(new Chart(app, "netpol"));
+    const policy = parseAllDocuments(app.synthYaml())
+      .map((document) =>
+        z
+          .object({
+            kind: z.literal("NetworkPolicy"),
+            metadata: z.object({ name: z.literal("pyroscope-netpol") }),
+            spec: z.object({
+              egress: z.array(
+                z.object({
+                  ports: z
+                    .array(z.object({ port: z.number(), protocol: z.string() }))
+                    .optional(),
+                }),
+              ),
+            }),
+          })
+          .safeParse(document.toJS()),
+      )
+      .find((result) => result.success);
+    const ports = policy?.data?.spec.egress.flatMap((rule) => rule.ports ?? []);
+    expect(ports).toContainEqual({ port: 6443, protocol: "TCP" });
+  });
 });

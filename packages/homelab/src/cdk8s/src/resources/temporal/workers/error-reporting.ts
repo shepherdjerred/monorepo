@@ -18,6 +18,18 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "renovate-proposal-worker",
 ];
 
+/**
+ * Errors ingest egress. Delivery's retained workers carry
+ * `component: central-workflows-retained-<build>`, which the component list
+ * above cannot name, so the central-workflows family policy grants it too.
+ */
+export function errorsIngestEgressRule() {
+  return {
+    to: [ERRORS_INGEST_ENDPOINT.peer()],
+    ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+  };
+}
+
 // The key is a public ingestion identifier, not an administrative credential.
 export function temporalErrorReportingEnvironment() {
   return {
