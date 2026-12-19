@@ -35,10 +35,17 @@ import type { VoiceAttemptHandle } from "@shepherdjerred/voice-assistant/realtim
 import type { VoiceSessionTelemetry } from "@shepherdjerred/streambot/observability/voice-session.ts";
 import {
   createStreambotVoiceCommandRouter,
-  getOrCreateVoiceDecisionsRuntime,
-  type VoiceDecisionsRuntimeFetch,
   type VoiceReplySynthesizer,
 } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import {
+  getOrCreateVoiceDecisionsRuntime,
+  type VoiceDecisionsRuntimeFetch,
+} from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
+import {
+  resolveVoiceOpenAiAccess,
+  voiceAudioEndpoint,
+  voiceRealtimeConnection,
+} from "@shepherdjerred/streambot/voice/openai-access.ts";
 import {
   bindPlaybackVoiceCommandPort,
   createStreambotVoiceTools,
@@ -105,19 +112,19 @@ function buildDecisionsRouter(
     readonly synthesizeReply?: VoiceReplySynthesizer | undefined;
   },
 ): RealtimeVerifiedCommandRouter | undefined {
-  if (config.openAiApiKey === undefined) return undefined;
-  const apiKey = config.openAiApiKey;
+  const access = resolveVoiceOpenAiAccess(config);
+  if (access === undefined) return undefined;
   const runtime =
     options.decisionsRuntime ??
     getOrCreateVoiceDecisionsRuntime({
-      apiKey,
+      access,
       fetch: options.decisionsFetch,
     });
   const synthesizeReply: VoiceReplySynthesizer =
     options.synthesizeReply ??
     ((text, signal) =>
       synthesizeVoiceAnswer({
-        apiKey,
+        ...voiceAudioEndpoint(access),
         text,
         signal,
       }));
@@ -164,8 +171,13 @@ export function streambotRealtimeTurnOptions(
   commands: VoiceCommandPort,
   routeVerifiedCommand?: RealtimeVerifiedCommandRouter,
 ): RealtimeTurnOptions {
+  const connection = voiceRealtimeConnection(
+    resolveVoiceOpenAiAccess(config),
+    VOICE_REALTIME_MODEL,
+  );
   return {
-    apiKey: config.openAiApiKey,
+    apiKey: connection.apiKey,
+    ...(connection.url === undefined ? {} : { url: connection.url }),
     model: VOICE_REALTIME_MODEL,
     assistantVoice: VOICE_ASSISTANT_VOICE,
     agentName: "Streambot",

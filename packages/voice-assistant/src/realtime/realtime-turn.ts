@@ -29,6 +29,7 @@ import {
   buildRealtimeSessionConfig,
   type WakeTranscriptTolerance,
 } from "./realtime-transcript.ts";
+import { realtimeConnectOptions } from "./realtime-url.ts";
 import {
   createVerifiedCommandItem,
   deleteInputAudioItem,
@@ -82,6 +83,8 @@ export type RealtimeVerifiedCommandRouter = (
 export type RealtimeTurnOptions = {
   readonly apiKey: string | undefined;
   readonly model: string;
+  /** Realtime WebSocket URL with `?model=`; absent means the SDK's direct OpenAI default. */
+  readonly url?: string | undefined;
   readonly assistantVoice: string;
   readonly agentName: string;
   readonly instructions: string;
@@ -300,10 +303,7 @@ export async function runRealtimeCommandTurn(
     metrics.cloudRequests.inc({ stage: "connect", outcome: "request" });
     await attempt.runStage(`${stagePrefix}.openai.connect`, {}, async () => {
       await Promise.race([
-        session.connect({
-          apiKey,
-          model: options.model,
-        }),
+        session.connect(realtimeConnectOptions(apiKey, options)),
         interruption,
         sessionFailure,
       ]);

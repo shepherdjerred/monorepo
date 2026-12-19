@@ -107,4 +107,41 @@ describe("OpenAI voice audio adapter", () => {
     expect(error.message).not.toContain("Secret detail");
     expect(isQuotaExhaustedError(error)).toBe(true);
   });
+
+  test("routes both audio calls through a configured base with caller headers", async () => {
+    const requests: Request[] = [];
+    const fetcher = (input: string | URL | Request, init?: RequestInit) => {
+      requests.push(requestFromFetch(input, init));
+      return Promise.resolve(
+        requests.length === 1
+          ? Response.json({ text: "Hey Streambot, pause." })
+          : new Response(new Uint8Array([1, 0])),
+      );
+    };
+    const endpoint = {
+      apiKey: "gw_virtual_test_key",
+      baseUrl: "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/",
+      headers: { "X-LLM-Caller": "streambot", Authorization: "Bearer wrong" },
+      signal: new AbortController().signal,
+      fetcher,
+    };
+
+    await transcribeVoiceQuestion({
+      ...endpoint,
+      pcm16k: new Float32Array([0]),
+    });
+    await synthesizeVoiceAnswer({ ...endpoint, text: "Paused." });
+
+    expect(requests.map((request) => request.url)).toEqual([
+      "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1/audio/transcriptions",
+      "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1/audio/speech",
+    ]);
+    for (const request of requests) {
+      expect(request.headers.get("X-LLM-Caller")).toBe("streambot");
+      // The bearer key always wins over a caller-supplied Authorization header.
+      expect(request.headers.get("Authorization")).toBe(
+        "Bearer gw_virtual_test_key",
+      );
+    }
+  });
 });

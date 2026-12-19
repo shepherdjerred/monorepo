@@ -1,6 +1,6 @@
 import path from "node:path";
 import { rm } from "node:fs/promises";
-import OpenAI from "openai";
+import OpenAI, { type ClientOptions } from "openai";
 import { DiscordOpusEncoder } from "@shepherdjerred/voice-assistant/audio/codecs.ts";
 import {
   voiceCorpusManifestSchema,
@@ -54,8 +54,8 @@ function deliveryInstructions(style: SyntheticTtsRequest["style"]): string {
 export class OpenAiSyntheticTtsClient implements SyntheticTtsClient {
   private readonly client: OpenAI;
 
-  constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey });
+  constructor(options: ClientOptions) {
+    this.client = new OpenAI(options);
   }
 
   async synthesize(request: SyntheticTtsRequest): Promise<Uint8Array> {

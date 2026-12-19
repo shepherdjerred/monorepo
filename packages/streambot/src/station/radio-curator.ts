@@ -58,7 +58,7 @@ export type RadioCuratorDeps = {
   ) => Promise<readonly YtdlpSearchResult[]>;
   readonly ytDlpPath?: string | undefined;
   readonly runMixSubprocess?: typeof runSubprocess | undefined;
-  readonly openAiApiKey?: string | undefined;
+  readonly openAi?: Parameters<typeof suggestRadioTracks>[0]["openAi"];
   readonly llmRuntime?: LlmRuntime | undefined;
   readonly random?: (() => number) | undefined;
 };
@@ -211,7 +211,7 @@ export class RadioCurator implements StationCurator {
         ? this.resolver.fetchSeedCatalogTracks(seed, context.signal)
         : Promise.resolve([]),
       suggestRadioTracks({
-        apiKey: this.deps.openAiApiKey,
+        openAi: this.deps.openAi,
         runtime: this.deps.llmRuntime,
         seed,
         topArtists: profile.topArtists,
@@ -350,7 +350,7 @@ export class RadioCurator implements StationCurator {
         ? Promise.resolve([])
         : this.resolver.safeArtistRecordings(primaryArtist, context.signal),
       suggestRadioTracks({
-        apiKey: this.deps.openAiApiKey,
+        openAi: this.deps.openAi,
         runtime: this.deps.llmRuntime,
         topArtists: profile.topArtists,
         topTracks: profile.topTracks,

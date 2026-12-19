@@ -4,9 +4,11 @@
  * failures and surface the real error (post the realtimeErrorToError fix), without
  * needing a microphone.
  *
- * Run: OPENAI_API_KEY=... bun run scripts/voice-cloud-probe.ts [trials]
+ * Run: LLM_GATEWAY_URL=... LLM_GATEWAY_API_KEY=... bun run scripts/voice-cloud-probe.ts [trials]
+ * (the legacy OPENAI_API_KEY still works when no gateway is set)
  */
 import path from "node:path";
+import { voiceCredentialsFromEnv } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import { VoiceConfigSchema } from "@shepherdjerred/streambot/config/schema.ts";
 import {
   decodeDiscordOpusContainer,
@@ -35,7 +37,7 @@ const assetsDir = path.resolve(
 );
 const config = VoiceConfigSchema.parse({
   enabled: true,
-  openAiApiKey: Bun.env["OPENAI_API_KEY"],
+  ...voiceCredentialsFromEnv(),
   assetsDir,
   runtime: "auto",
 });

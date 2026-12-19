@@ -1,19 +1,14 @@
 import { trace } from "@opentelemetry/api";
-import {
-  createLlmRuntime,
-  type DecisionChoiceOption,
-  type LlmRuntime,
-  type LlmRuntimeLogger,
-  type LlmRuntimeOptions,
+import type {
+  DecisionChoiceOption,
+  LlmRuntime,
 } from "@shepherdjerred/llm-runtime";
 import type {
   RealtimeVerifiedCommandRouteInput,
   RealtimeVerifiedCommandRouteResult,
   RealtimeVerifiedCommandRouter,
 } from "@shepherdjerred/voice-assistant";
-import type { Registry } from "prom-client";
 import { z } from "zod";
-import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import {
@@ -28,10 +23,6 @@ import {
   invokeStreambotVoiceTool,
   type VoiceCommandPort,
 } from "@shepherdjerred/streambot/voice/voice-tools.ts";
-
-export type VoiceDecisionsRuntimeFetch = NonNullable<
-  LlmRuntimeOptions["fetch"]
->;
 
 /** Synthesizes concise spoken confirmation audio (24 kHz mono PCM16) for Decisions-routed turns. */
 export type VoiceReplySynthesizer = (
@@ -218,49 +209,6 @@ type ClosedIntentExecutionSpec = {
   readonly toolArguments: Record<string, unknown>;
   readonly execute: (signal: AbortSignal) => string | Promise<string>;
 };
-
-export type CreateVoiceDecisionsRuntimeOptions = {
-  readonly apiKey: string;
-  readonly metricsRegister?: Registry | undefined;
-  readonly fetch?: VoiceDecisionsRuntimeFetch | undefined;
-  readonly logger?: LlmRuntimeLogger | undefined;
-};
-
-let cachedProductionRuntime: {
-  readonly apiKey: string;
-  readonly runtime: LlmRuntime;
-} | null = null;
-
-export function createVoiceDecisionsRuntime(
-  options: CreateVoiceDecisionsRuntimeOptions,
-): LlmRuntime {
-  return createLlmRuntime({
-    service: "streambot",
-    appName: "Streambot",
-    credentials: { openai: { apiKey: options.apiKey } },
-    metricsRegister: options.metricsRegister ?? register,
-    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.logger === undefined ? {} : { logger: options.logger }),
-  });
-}
-
-export function getOrCreateVoiceDecisionsRuntime(
-  options: CreateVoiceDecisionsRuntimeOptions,
-): LlmRuntime {
-  if (
-    options.fetch !== undefined ||
-    options.metricsRegister !== undefined ||
-    options.logger !== undefined
-  ) {
-    return createVoiceDecisionsRuntime(options);
-  }
-  if (cachedProductionRuntime?.apiKey === options.apiKey) {
-    return cachedProductionRuntime.runtime;
-  }
-  const runtime = createVoiceDecisionsRuntime(options);
-  cachedProductionRuntime = { apiKey: options.apiKey, runtime };
-  return runtime;
-}
 
 function buildIntentChoices(
   commands: VoiceCommandPort,

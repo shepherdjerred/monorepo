@@ -22,11 +22,14 @@ import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import { DryRunVoiceCommandPort } from "@shepherdjerred/streambot/voice/local-voice-probe.ts";
 import {
   createStreambotVoiceCommandRouter,
-  createVoiceDecisionsRuntime,
   STATIC_VOICE_ROUTER_SYSTEM_PROMPT,
-  type VoiceDecisionsRuntimeFetch,
 } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import {
+  createVoiceDecisionsRuntime,
+  type VoiceDecisionsRuntimeFetch,
+} from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import type { VoiceCommandPort } from "@shepherdjerred/streambot/voice/voice-tools.ts";
+import type { VoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 
 const USER = UserIdSchema.parse("100000000000000001");
 
@@ -138,11 +141,13 @@ function extendDryRunPort(
 function createRouterHarness(options: {
   readonly responder: (body: Record<string, unknown>) => Response;
   readonly commands?: VoiceCommandPort;
+  readonly access?: VoiceOpenAiAccess;
 }) {
   const seenRequests: {
     url: string;
     method: string;
     authorization: string | null;
+    caller: string | null;
     body: Record<string, unknown>;
   }[] = [];
   const metricsRegister = new Registry();
@@ -158,13 +163,17 @@ function createRouterHarness(options: {
       url: requestUrl(input),
       method: init?.method ?? "GET",
       authorization: headers.get("authorization"),
+      caller: headers.get("x-llm-caller"),
       body: parsedBody,
     });
     return Promise.resolve(options.responder(parsedBody));
   };
 
   const runtime = createVoiceDecisionsRuntime({
-    apiKey: "sk-streambot-voice-test",
+    access: options.access ?? {
+      kind: "direct",
+      apiKey: "sk-streambot-voice-test",
+    },
     metricsRegister,
     fetch: fetcher,
     logger: () => {
@@ -202,6 +211,29 @@ function createRouterHarness(options: {
 }
 
 describe("Streambot voice Decisions wire contract and closed intents", () => {
+  test("posts Decisions to the llm-gateway OpenAI route with the virtual key and caller", async () => {
+    const harness = createRouterHarness({
+      responder: () => decisionChoiceResponse("pause", 0.96),
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
+        apiKey: "gw_streambot_test_key",
+        caller: "streambot",
+      },
+    });
+
+    const { decision } = await harness.route("pause");
+
+    expect(decision).toMatchObject({ handled: true, toolCalls: ["pause"] });
+    expect(harness.seenRequests).toHaveLength(1);
+    expect(harness.seenRequests[0]).toMatchObject({
+      url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1/decisions",
+      method: "POST",
+      authorization: "Bearer gw_streambot_test_key",
+      caller: "streambot",
+    });
+  });
+
   test("posts expected gpt-6-luna prompt-cached contract to /v1/decisions and records Prometheus metrics", async () => {
     const harness = createRouterHarness({
       responder: () => decisionChoiceResponse("pause", 0.96),
@@ -221,6 +253,7 @@ describe("Streambot voice Decisions wire contract and closed intents", () => {
     expect(request?.url).toBe("https://api.openai.com/v1/decisions");
     expect(request?.method).toBe("POST");
     expect(request?.authorization).toBe("Bearer sk-streambot-voice-test");
+    expect(request?.caller).toBeNull();
     expect(request?.body).not.toHaveProperty("system");
     expect(request?.body).toMatchObject({
       model: "gpt-6-luna",
@@ -490,7 +523,7 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
   test("synthesizes and enqueues marin reply audio on handled closed commands", async () => {
     const dryRun = new DryRunVoiceCommandPort();
     const runtime = createVoiceDecisionsRuntime({
-      apiKey: "test-key",
+      access: { kind: "direct", apiKey: "test-key" },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("stop", 0.96)),
       logger: () => {
@@ -531,7 +564,7 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
   test("keeps non_command silent and tolerates transient TTS synthesis failures after mutation", async () => {
     const dryRun = new DryRunVoiceCommandPort();
     const silentRuntime = createVoiceDecisionsRuntime({
-      apiKey: "test-key",
+      access: { kind: "direct", apiKey: "test-key" },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("non_command", 0.95)),
       logger: () => {
@@ -570,7 +603,7 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
     expect(enqueued).toEqual([]);
 
     const failingRuntime = createVoiceDecisionsRuntime({
-      apiKey: "test-key",
+      access: { kind: "direct", apiKey: "test-key" },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("pause", 0.98)),
       logger: () => {

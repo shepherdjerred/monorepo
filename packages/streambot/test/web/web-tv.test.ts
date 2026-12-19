@@ -18,10 +18,8 @@ import {
 import { tvCommand } from "@shepherdjerred/streambot/discord/commands/station-commands.ts";
 import { gateRestoredStation } from "@shepherdjerred/streambot/station/station-session-ops.ts";
 import type { CuratedStationItem } from "@shepherdjerred/streambot/station/station-types.ts";
-import {
-  createStreambotVoiceCommandRouter,
-  createVoiceDecisionsRuntime,
-} from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { createStreambotVoiceCommandRouter } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { createVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import { DryRunVoiceCommandPort } from "@shepherdjerred/streambot/voice/local-voice-probe.ts";
 import {
   guildId,
@@ -356,7 +354,7 @@ test("routes closed voice TV intents and executes voice TV start/stop on Slot 2"
     ["stop tv", "tv_stop"],
   ] as const) {
     const runtime = createVoiceDecisionsRuntime({
-      apiKey: "sk-voice-tv-test",
+      access: { kind: "direct", apiKey: "sk-voice-tv-test" },
       metricsRegister: new Registry(),
       logger: () => {
         /* silent */

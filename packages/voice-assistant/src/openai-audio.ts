@@ -22,6 +22,27 @@ type VoiceAudioFetcher = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/** Direct OpenAI; a gateway caller passes its own OpenAI-compatible base instead. */
+const OPENAI_API_BASE_URL = "https://api.openai.com";
+
+/**
+ * Where the audio calls go and what they carry beyond the bearer key. `baseUrl` is the origin
+ * plus any route prefix in front of `/v1` (for example `http://llm-gateway:7480/openai`);
+ * `headers` carries caller attribution such as `X-LLM-Caller`.
+ */
+export type VoiceAudioEndpoint = {
+  readonly baseUrl?: string | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+};
+
+function voiceAudioUrl(
+  baseUrl: string | undefined,
+  path: "audio/transcriptions" | "audio/speech",
+): string {
+  const base = (baseUrl ?? OPENAI_API_BASE_URL).trim().replace(/\/+$/u, "");
+  return `${base}/v1/${path}`;
+}
+
 async function requireOk(
   response: Response,
   operation: string,
@@ -54,12 +75,14 @@ async function requireOk(
   return response;
 }
 
-export async function transcribeVoiceQuestion(input: {
-  apiKey: string;
-  pcm16k: Float32Array;
-  signal: AbortSignal;
-  fetcher?: VoiceAudioFetcher;
-}): Promise<string> {
+export async function transcribeVoiceQuestion(
+  input: VoiceAudioEndpoint & {
+    apiKey: string;
+    pcm16k: Float32Array;
+    signal: AbortSignal;
+    fetcher?: VoiceAudioFetcher;
+  },
+): Promise<string> {
   const body = new FormData();
   body.set("model", VOICE_TRANSCRIPTION_MODEL);
   body.set("language", "en");
@@ -72,10 +95,10 @@ export async function transcribeVoiceQuestion(input: {
   );
   const response = await requireOk(
     await (input.fetcher ?? fetch)(
-      "https://api.openai.com/v1/audio/transcriptions",
+      voiceAudioUrl(input.baseUrl, "audio/transcriptions"),
       {
         method: "POST",
-        headers: { Authorization: `Bearer ${input.apiKey}` },
+        headers: { ...input.headers, Authorization: `Bearer ${input.apiKey}` },
         body,
         signal: input.signal,
       },
@@ -85,27 +108,33 @@ export async function transcribeVoiceQuestion(input: {
   return TranscriptionResponseSchema.parse(await response.json()).text;
 }
 
-export async function synthesizeVoiceAnswer(input: {
-  apiKey: string;
-  text: string;
-  signal: AbortSignal;
-  fetcher?: VoiceAudioFetcher;
-}): Promise<Uint8Array> {
+export async function synthesizeVoiceAnswer(
+  input: VoiceAudioEndpoint & {
+    apiKey: string;
+    text: string;
+    signal: AbortSignal;
+    fetcher?: VoiceAudioFetcher;
+  },
+): Promise<Uint8Array> {
   const response = await requireOk(
-    await (input.fetcher ?? fetch)("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${input.apiKey}`,
-        "Content-Type": "application/json",
+    await (input.fetcher ?? fetch)(
+      voiceAudioUrl(input.baseUrl, "audio/speech"),
+      {
+        method: "POST",
+        headers: {
+          ...input.headers,
+          Authorization: `Bearer ${input.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: VOICE_SPEECH_MODEL,
+          voice: "marin",
+          input: input.text,
+          response_format: "pcm",
+        }),
+        signal: input.signal,
       },
-      body: JSON.stringify({
-        model: VOICE_SPEECH_MODEL,
-        voice: "marin",
-        input: input.text,
-        response_format: "pcm",
-      }),
-      signal: input.signal,
-    }),
+    ),
     "Voice synthesis",
   );
   return new Uint8Array(await response.arrayBuffer());

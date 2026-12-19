@@ -6,7 +6,6 @@
  *
  */
 import path from "node:path";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
   synthesizeVoiceAnswer,
   VOICE_SPEECH_SAMPLE_RATE,
@@ -16,6 +15,10 @@ import {
   parsePhraseCliArgs,
   resolveVoiceWakePhrase,
 } from "@shepherdjerred/streambot/voice/corpus-phrases.ts";
+import {
+  requireVoiceOpenAiAccessFromEnv,
+  voiceAudioEndpoint,
+} from "@shepherdjerred/streambot/voice/openai-access.ts";
 
 type FeedbackLine = { readonly file: string; readonly text: string };
 
@@ -58,12 +61,11 @@ Usage:
 const phrase = resolveVoiceWakePhrase(values.phrase);
 const lines = FEEDBACK_LINES[phrase.slug];
 const assetsDir = DESTINATIONS[phrase.slug];
-const apiKey = providerCredentialsFromEnv().openai?.apiKey;
-if (apiKey === undefined) throw new Error("OpenAI credentials are required");
+const endpoint = voiceAudioEndpoint(requireVoiceOpenAiAccessFromEnv());
 
 for (const line of lines) {
   const pcm = await synthesizeVoiceAnswer({
-    apiKey,
+    ...endpoint,
     text: line.text,
     signal: AbortSignal.timeout(60_000),
   });

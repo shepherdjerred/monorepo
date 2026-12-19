@@ -1,3 +1,4 @@
+import type { VoiceOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
 import {
   generateValidatedObject,
   type LlmRuntime,
@@ -32,7 +33,7 @@ import {
 import type { YtdlpSearchResult } from "@shepherdjerred/streambot/sources/youtube-search-result.ts";
 import { sportsEventForSource } from "@shepherdjerred/streambot/sports/sports-resolver.ts";
 import { VOICE_DECISIONS_MODEL } from "@shepherdjerred/streambot/voice/constants.ts";
-import { getOrCreateVoiceDecisionsRuntime } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import { voiceDecisionsRuntimeFor } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import type {
   CuratedStationItem,
   StationCurationContext,
@@ -79,7 +80,7 @@ export type TvCuratorDeps = {
     | undefined;
   readonly ytDlpPath?: string | undefined;
   readonly fetchMix?: ((i: MixArg) => Promise<YtList>) | undefined;
-  readonly openAiApiKey?: string | undefined;
+  readonly openAi?: VoiceOpenAiAccess | undefined;
   readonly llm?: LlmRuntime | undefined;
   readonly rng?: (() => number) | undefined;
 };
@@ -365,10 +366,7 @@ function curateMovies(st: State): Item[] {
   return out;
 }
 async function llmQueries(st: State): Promise<string[]> {
-  const apiKey = st.deps.openAiApiKey?.trim() ?? "";
-  const llm =
-    st.deps.llm ??
-    (apiKey === "" ? undefined : getOrCreateVoiceDecisionsRuntime({ apiKey }));
+  const llm = st.deps.llm ?? voiceDecisionsRuntimeFor(st.deps.openAi);
   if (llm === undefined) {
     return [];
   }

@@ -149,6 +149,7 @@ function createTurnFixture(options: {
   readonly inputTranscript?: string;
   readonly outputTranscript?: string | null;
   readonly routeVerifiedCommand?: RealtimeTurnOptions["routeVerifiedCommand"];
+  readonly url?: string;
 }) {
   const executedRealtimeTools: string[] = [];
   const transport = new FakeRealtimeTransport(
@@ -163,6 +164,7 @@ function createTurnFixture(options: {
   const turnOptions: RealtimeTurnOptions = {
     apiKey: "test-openai-key",
     model: "gpt-realtime-2.1",
+    ...(options.url === undefined ? {} : { url: options.url }),
     assistantVoice: "marin",
     agentName: "Streambot",
     instructions: "Handle voice commands.",
@@ -548,5 +550,27 @@ describe("runRealtimeCommandTurn wake gates, omitted router, and failure boundar
       toolCalls: ["get_now_playing"],
       assistantText: "Currently playing The Matrix.",
     });
+  });
+});
+
+describe("runRealtimeCommandTurn connection target", () => {
+  test("connects to the SDK default when no url is configured", async () => {
+    const fixture = createTurnFixture({});
+
+    await fixture.run();
+
+    expect(fixture.transport.connectOptions?.apiKey).toBe("test-openai-key");
+    expect(fixture.transport.connectOptions?.url).toBeUndefined();
+  });
+
+  test("passes a configured gateway url to the transport", async () => {
+    const url =
+      "ws://llm-gateway.llm-gateway.svc.cluster.local:7480/openai/v1/realtime?model=gpt-realtime-2.1";
+    const fixture = createTurnFixture({ url });
+
+    await fixture.run();
+
+    expect(fixture.transport.connectOptions?.apiKey).toBe("test-openai-key");
+    expect(fixture.transport.connectOptions?.url).toBe(url);
   });
 });

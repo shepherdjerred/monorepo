@@ -20,7 +20,7 @@ import {
   runRealtimeVoiceTurn,
   speakClip,
 } from "@shepherdjerred/streambot/voice/realtime-voice.ts";
-import type { VoiceDecisionsRuntimeFetch } from "@shepherdjerred/streambot/voice/voice-command-router.ts";
+import type { VoiceDecisionsRuntimeFetch } from "@shepherdjerred/streambot/voice/decisions-runtime.ts";
 import { streambotVoiceLifecycleDeps } from "@shepherdjerred/streambot/voice/local-voice.ts";
 import type { RealtimeTransportLayer } from "@openai/agents/realtime";
 import {
