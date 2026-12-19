@@ -10,6 +10,7 @@ import { GenerationBudget, TipBudgetExceededError } from "#src/tips/model.ts";
 import {
   type BatchJob,
   SearchLimit,
+  createTipBatchClient,
   listPriceUsd,
   runBatchJobs,
 } from "./tips-batch.ts";
@@ -326,5 +327,66 @@ describe("web search", () => {
       object: { answer: "ok" },
     });
     expect(client.rounds[1]?.[0]?.messages.at(-1)?.role).toBe("assistant");
+  });
+});
+
+type Captured = { url: string; headers: Headers };
+
+function capturingFetch(captured: Captured[]) {
+  return async (
+    input: Parameters<typeof fetch>[0],
+    init?: Parameters<typeof fetch>[1],
+  ): Promise<Response> => {
+    captured.push({
+      url: input instanceof Request ? input.url : String(input),
+      headers: new Headers(init?.headers),
+    });
+    return Response.json({ id: "msgbatch_1", processing_status: "ended" });
+  };
+}
+
+describe("tip batch client routing", () => {
+  test("goes through the gateway's Anthropic batch route with the virtual key", async () => {
+    const captured: Captured[] = [];
+    const client = createTipBatchClient(
+      {
+        gateway: {
+          url: "http://llm-gateway.test:7480",
+          apiKey: "scout-virtual-key",
+          caller: "scout-data",
+        },
+        anthropic: { kind: "apiKey", apiKey: "leftover-anthropic-key" },
+      },
+      capturingFetch(captured),
+    );
+
+    await client.status("msgbatch_1");
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0]?.url).toBe(
+      "http://llm-gateway.test:7480/anthropic/v1/messages/batches/msgbatch_1",
+    );
+    expect(captured[0]?.headers.get("x-api-key")).toBe("scout-virtual-key");
+    expect(captured[0]?.headers.get("x-llm-caller")).toBe("scout-data");
+  });
+
+  test("falls back to direct Anthropic only without a gateway", async () => {
+    const captured: Captured[] = [];
+    const client = createTipBatchClient(
+      { anthropic: { kind: "apiKey", apiKey: "anthropic-key" } },
+      capturingFetch(captured),
+    );
+
+    await client.status("msgbatch_1");
+
+    expect(captured[0]?.url).toBe(
+      "https://api.anthropic.com/v1/messages/batches/msgbatch_1",
+    );
+  });
+
+  test("refuses to start with neither gateway nor Anthropic credentials", () => {
+    expect(() => createTipBatchClient({})).toThrow(
+      "Anthropic batch client requires either gateway or Anthropic credentials",
+    );
   });
 });

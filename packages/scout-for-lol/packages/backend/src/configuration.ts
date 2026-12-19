@@ -8,7 +8,7 @@ import {
 } from "#src/configuration/runtime-role.ts";
 import { createLogger } from "#src/logger.ts";
 import { ScoutStageSchema } from "@scout-for-lol/temporal";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import { inferenceConfiguredFromEnv } from "#src/configuration/inference.ts";
 import "dotenv/config";
 import env from "env-var";
 import { z } from "zod";
@@ -321,10 +321,9 @@ function computeConfiguration() {
       .get("REPORT_DUCKDB_MAX_TEMP_SIZE")
       .default("7GiB")
       .asString(),
-    // Scout's Explore and report models are OpenAI, so "inference is
-    // configured" means the runtime can see OpenAI credentials. Asked of the
-    // runtime's own resolver so the environment contract has one home.
-    inferenceConfigured: providerCredentialsFromEnv().openai !== undefined,
+    // Scout's Explore and report models are OpenAI, reached through the LLM
+    // gateway or a direct key; see `configuration/inference.ts`.
+    inferenceConfigured: inferenceConfiguredFromEnv(),
     reportAiModel: getOptionalEnvVar("REPORT_AI_MODEL", "gpt-6.1-sol"),
     // expose that route.
     exploreModel: env.get("EXPLORE_MODEL").default("gpt-6-luna").asString(),
