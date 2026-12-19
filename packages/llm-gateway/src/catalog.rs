@@ -252,16 +252,18 @@ impl AudioCost {
             .cached_audio_input_tokens
             .min(usage.audio_input_tokens);
         let uncached_audio = usage.audio_input_tokens - cached_audio;
-        let input = if usage.audio_input_tokens == 0 {
+        // Each rate is required only when the turn has tokens billed at it.
+        let uncached_rate = if uncached_audio == 0 {
             0.0
         } else {
-            let cached_rate = if cached_audio == 0 {
-                0.0
-            } else {
-                pricing.cached_audio_input?
-            };
-            (uncached_audio as f64) * pricing.audio_input? + (cached_audio as f64) * cached_rate
+            pricing.audio_input?
         };
+        let cached_rate = if cached_audio == 0 {
+            0.0
+        } else {
+            pricing.cached_audio_input?
+        };
+        let input = (uncached_audio as f64) * uncached_rate + (cached_audio as f64) * cached_rate;
         let output = if usage.audio_output_tokens == 0 {
             0.0
         } else {
@@ -293,6 +295,34 @@ mod tests {
         let val = cost.unwrap_or_default();
         // 800 * 0.1 + 200 * 0.01 + 500 * 0.5 = 80 + 2 + 250 = 332 / 1e6 = 0.000332
         assert!((val - 0.000332).abs() < 1e-12);
+        Ok(())
+    }
+
+    #[test]
+    fn all_cached_audio_needs_only_the_cached_audio_rate() -> Result<(), GatewayError> {
+        let pricing: TextPricing = serde_json::from_value(serde_json::json!({
+            "input": 4.0,
+            "cachedInput": 0.4,
+            "output": 24.0,
+            "cachedAudioInput": 0.4,
+        }))
+        .map_err(|e| GatewayError::Internal(e.to_string()))?;
+        let usage = NormalizedUsage {
+            input_tokens: 100,
+            cached_input_tokens: 100,
+            audio_input_tokens: 100,
+            cached_audio_input_tokens: 100,
+            ..Default::default()
+        };
+        let audio = AudioCost::compute(&pricing, &usage);
+        assert!(
+            audio.is_some_and(|cost| (cost.input - 40.0).abs() < 1e-9 && cost.output.abs() < 1e-12)
+        );
+        let uncached = NormalizedUsage {
+            cached_audio_input_tokens: 0,
+            ..usage
+        };
+        assert!(AudioCost::compute(&pricing, &uncached).is_none());
         Ok(())
     }
 }
