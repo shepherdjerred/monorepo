@@ -668,23 +668,34 @@
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"]
     },
+    // Not cached: the architecture allowlist is compared with its copy at the
+    // change base, which no input hash covers.
     "//#compliance-check": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"],
       "inputs": [
         "package.json",
         "turbo.json",
         "scripts/checks/compliance-check.ts",
+        "scripts/checks/compliance-required-scripts.ts",
+        "scripts/checks/compliance/**",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts",
+        "scripts/lib/run.ts",
         "scripts/lib/local-verification.ts",
         "scripts/ci/test-manifest-schema.ts",
         "scripts/ci/ci-reporting.ts",
         "scripts/ci-test-manifest.json",
         "scripts/package.json",
+        "scripts/tsconfig.json",
         "packages/**/package.json",
         "packages/**/turbo.json",
         "packages/**/prisma/schema.prisma",
+        "packages/**/tsconfig.json",
+        "packages/**/architecture.config.ts",
         "!packages/**/node_modules/**",
         "packages/*/oxlint.config.*",
-        "packages/*/eslint.config.*",
-        "packages/*/tsconfig.json"
+        "packages/*/eslint.config.*"
       ]
     },
     "//#lockfile-check": {

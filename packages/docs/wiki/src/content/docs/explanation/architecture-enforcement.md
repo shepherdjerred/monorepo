@@ -9,7 +9,7 @@ Layering only survives if something mechanical enforces it. A convention that
 lives in a README decays the first time a deadline meets a convenient import,
 and it decays invisibly — nothing goes red, the code just slowly stops having
 the shape its authors described. So the monorepo enforces module boundaries the
-same way it enforces types: as part of `lint`, on every package that opts in.
+same way it enforces types: as part of `lint`, in every TypeScript workspace.
 
 The enforcement runs on
 [dependency-cruiser](https://github.com/sverweij/dependency-cruiser), driven by
@@ -30,8 +30,10 @@ import server runtime. These have to be declared, because only the package's
 authors know where its seams are.
 
 Both come out of the same rule generator, so a package that wants only the
-universal rule adds a dependency and one clause to its `lint` script, and never
-writes a config file at all.
+universal rule adds a dependency, one clause to its `lint` script and an
+`architecture.config.ts` that declares no boundaries. The harness would run
+without that file; the repository requires it so that every adopter is found
+the same way and the file is already there when its first boundary arrives.
 
 ## One edge kind is exempt, and one cannot be
 
@@ -164,6 +166,33 @@ follows that symlink and reports the sibling's cycles against the package that
 imported it — so a small frontend would fail on a large backend's tangle, which
 it neither caused nor can fix. Each cruise is therefore scoped to its own source
 root. A package's dependencies are checked by their own packages' gates.
+
+## Opting in is not optional
+
+A gate that each package chooses to join protects only the packages that
+already cared. The cycles it exists to catch accumulate in exactly the others:
+Delivery carried a 61-module cycle closed by `import type` edges, which
+oxlint's `import/no-cycle` ignores by default, for as long as it was not opted
+in.
+
+So `compliance-check` treats every workspace with a `tsconfig.json` as a
+TypeScript workspace and requires it to run `check-architecture`: an
+`architecture.config.ts` that calls `defineArchitecture`, a `workspace:*`
+dependency on `@shepherdjerred/architecture`, and a `lint` script that runs the
+check, directly or through `bun run`. `scripts/checks/compliance/architecture-opt-in.ts`
+holds the rule.
+
+The workspaces that were not opted in when the requirement landed are listed in
+`scripts/checks/compliance/architecture-allowlist.json`, each with a reason:
+some fail today with cycles to break first, some keep their TypeScript outside
+`src/` and need a `sourceRoot`, and most pass already and only need the
+configuration added. The list only shrinks, by the same two rules as the
+console-stack allowlist plus one more. A workspace that now runs the check must
+leave the list, and so must one that was removed or is no longer TypeScript. An
+entry that the change base's copy of the list did not have fails too, so a new
+workspace cannot join the list, and neither can one that drops the check from
+its `lint`. That last comparison reads git history, which is why
+`compliance-check` is not cached.
 
 ## Size limits ratchet below the hard caps
 

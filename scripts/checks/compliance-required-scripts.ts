@@ -13,7 +13,7 @@ export function requiredScriptName(
     : script;
 }
 
-const PackageTurboSchema = z
+export const PackageTurboSchema = z
   .object({
     tasks: z
       .record(
@@ -145,6 +145,22 @@ export async function collectRequiredScriptErrors(opts: {
     );
   }
   return errors;
+}
+
+/**
+ * An exemption whose script now exists and does real work is stale; failing
+ * on it keeps the list from silently outliving the gaps it once covered.
+ */
+export function staleExemptionErrors(
+  workspaces: ReadonlyMap<string, unknown>,
+  usedExemptions: ReadonlySet<string>,
+): string[] {
+  return [...complianceExemptions]
+    .filter((key) => {
+      const directory = key.slice(0, key.lastIndexOf(":"));
+      return workspaces.has(directory) && !usedExemptions.has(key);
+    })
+    .map((key) => `stale compliance exemption ${key}: remove it from the list`);
 }
 
 /**
