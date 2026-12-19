@@ -99,9 +99,6 @@ describe("PostgreSQL data-layer charts", () => {
     ]);
     expect(inventory(temporalData)).toEqual([
       ["Namespace", "temporal"],
-      ["Issuer", "temporal-postgresql-self-signed"],
-      ["Certificate", "temporal-postgresql-ca"],
-      ["Issuer", "temporal-postgresql-ca-issuer"],
       ["Certificate", "temporal-postgresql"],
       ["postgresql", "temporal-postgresql"],
       ["NetworkPolicy", "temporal-postgresql-netpol"],

@@ -61,14 +61,15 @@ lifetimes in that order.
 **A root rotates through three reviewed changes.** A root lives three years,
 and `HomelabRootCaRotationDue` fires a year before it expires. The
 `HOMELAB_ROOT_CA_GENERATIONS` list is the set of roots clients trust, and
-`HOMELAB_ACTIVE_ROOT_CA_GENERATION` names the one that signs the intermediate:
+`HOMELAB_ACTIVE_ROOT_CA_GENERATION` names the one that signs the intermediate.
 
 1. Append a generation. The bundle now carries the old and the new root, and
    nothing signs with the new one yet.
 2. Make it active. cert-manager reissues the intermediate under the new
    root. New leaves chain to it, and existing leaves still chain to the old
    root, which stays in the bundle.
-3. Remove the old generation once every leaf has been reissued.
+3. Remove the old generation after each served chain verifies against the
+   new root alone.
 
 Moving to another key algorithm, such as ML-DSA once cert-manager supports
 it, is step 1 with a different `privateKey.algorithm`.
@@ -85,13 +86,9 @@ and drops expired certificates. A client mounts the ConfigMap rather than a
 copy of `ca.crt` from some leaf secret. That keeps its trust independent of
 any one certificate, and it never mounts a private key.
 
-During the move to this model the bundle also carries the two CAs from
-before it: the ten-year `homelab-cluster-ca` and Temporal PostgreSQL's
-namespace CA. Neither signs anything new. Both leave the bundle once every
-leaf they signed has been reissued.
-
 ## Related
 
+- [Rotate the homelab root CA](/how-to/rotate-the-homelab-root-ca/)
 - [Mail SMTP TLS](/explanation/homelab/mail-smtp-tls/)
 - [Temporal PostgreSQL's TLS identity](/explanation/temporal/postgresql-tls-identity/)
 - [Alerts and incident history](/explanation/homelab/alerts/)
