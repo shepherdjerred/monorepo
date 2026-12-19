@@ -24,11 +24,7 @@ export default recommended({
       // of a directory-wide `ci/scripts/**/*.ts` glob, so a future
       // script that doesn't need this escape hatch doesn't inherit it silently
       // — adding a file here is a visible, reviewable diff line.
-      files: [
-        "**/ci/scripts/reporting/annotate-image-summary.ts",
-        "**/ci/scripts/selectors/ci-lane-coverage.test.ts",
-        "**/ci/scripts/macos/macos-native-preflight.ts",
-      ],
+      files: ["**/ci/scripts/macos/macos-native-preflight.ts"],
       rules: {
         "custom-rules/no-type-guards": "off",
       },

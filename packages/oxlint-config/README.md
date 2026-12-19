@@ -61,6 +61,38 @@ Oxlint + native Rust `jsx-a11y` + `checkZodTypes` + internal 2-rule
 `eslint-plugin-astro` template checks in parallel, remaps every diagnostic back
 to exact `.astro:line:column` coordinates, and cleans up the shadow directory.
 
+### Relaxing the preset
+
+Every relaxation a workspace config makes (a rule switched off, downgraded or
+given different options, an extra ignore, a rule dropped by a preset option)
+is an entry under `config-suppressions` in `.quality-baseline.json`, and
+`bun run check-config-suppressions` fails until it is recorded there with a
+reason. A narrower glob or file list keeps the entry small.
+
+oxlint replaces a rule's options wholesale. A config that bans more imports
+spreads the preset's list into its own, or it loses the Node built-in ban:
+
+```ts
+import {
+  recommended,
+  restrictedNodeImportPaths,
+} from "@shepherdjerred/oxlint-config";
+
+export default recommended({
+  overrides: [
+    {
+      files: ["src/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { paths: [...restrictedNodeImportPaths, { name: "moment" }] },
+        ],
+      },
+    },
+  ],
+});
+```
+
 ## Architecture
 
 - **Oxlint + `oxlint-tsgolint` (`oxlint-run`)**: Runs native Rust core,

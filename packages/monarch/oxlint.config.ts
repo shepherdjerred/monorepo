@@ -7,10 +7,6 @@ export default recommended({
   },
   overrides: [
     {
-      files: ["src/index.ts"],
-      rules: { "max-lines": ["error", 750] },
-    },
-    {
       files: ["src/lib/**/*.ts"],
       rules: { "custom-rules/no-parent-imports": "off" },
     },

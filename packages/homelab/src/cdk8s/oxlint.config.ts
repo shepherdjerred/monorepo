@@ -1,4 +1,7 @@
-import { recommended } from "@shepherdjerred/oxlint-config";
+import {
+  recommended,
+  restrictedNodeImportPaths,
+} from "@shepherdjerred/oxlint-config";
 
 export default recommended({
   extraIgnores: ["dist/**", "generated/**", "oxlint.config.ts"],
@@ -16,9 +19,11 @@ export default recommended({
         "custom-rules/require-container-resources": "error",
         // Imports of the loose CRD shim are silent strict-typing regressions —
         // route through the strict types in src/cdk8s-types/cfargotunnel.ts.
+        // oxlint replaces rule options wholesale: restate the preset's paths.
         "no-restricted-imports": [
           "error",
           {
+            paths: [...restrictedNodeImportPaths],
             patterns: [
               {
                 group: [

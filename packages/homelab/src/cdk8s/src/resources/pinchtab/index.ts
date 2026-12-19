@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import versions, {
   firstPartyImageRecipe,
 } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
@@ -40,13 +39,12 @@ const EXTENSION_PATHS = [
 ];
 // The installer lives with the macOS daemon script so both surfaces pin the
 // same uBlock Origin Lite and AntiCaptcha builds.
-const INSTALL_EXTENSIONS_PY = readFileSync(
+const INSTALL_EXTENSIONS_PY = await Bun.file(
   new URL(
     "../../../../../../dotfiles/scripts/pinchtab-install-extensions.py",
     import.meta.url,
   ),
-  "utf8",
-);
+).text();
 
 // pinchtab's /health route requires the bearer token (its "guard" mode rejects
 // unauthenticated requests on every route except `/`). The probe runs inside the

@@ -9,6 +9,15 @@ const RESTRICTED_NODE_IMPORTS: readonly (readonly [string, string])[] = [
   ["path", "Use Bun.pathToFileURL or import from 'node:path' if needed."],
 ];
 
+/**
+ * The preset's `no-restricted-imports` paths. oxlint replaces a rule's options
+ * wholesale, so a config that bans more imports spreads this list into its own.
+ */
+export const restrictedNodeImportPaths: readonly {
+  readonly name: string;
+  readonly message: string;
+}[] = RESTRICTED_NODE_IMPORTS.map(([name, message]) => ({ name, message }));
+
 const QUALITY_LIMIT_RULES: DummyRuleMap = {
   complexity: ["error", { max: 20 }],
   "max-depth": ["error", { max: 4 }],
@@ -26,10 +35,7 @@ const QUALITY_LIMIT_RULES: DummyRuleMap = {
   "no-restricted-imports": [
     "error",
     {
-      paths: RESTRICTED_NODE_IMPORTS.map(([name, message]) => ({
-        name,
-        message,
-      })),
+      paths: [...restrictedNodeImportPaths],
     },
   ],
 };

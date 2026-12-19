@@ -38,11 +38,26 @@ export const FILE_LENGTH_KEY = "file-length";
 const countMap = z.record(z.string(), z.number().int().positive());
 const BaselineSchema = z.record(z.string(), countMap);
 export type Baseline = z.infer<typeof BaselineSchema>;
+/** Baseline keys `scripts/checks/config-suppressions` owns and checks. */
+const FOREIGN_KEYS = new Set([
+  "config-suppressions",
+  "config-suppressions-unreviewed",
+]);
+
+function parseRaw(text: string): Record<string, unknown> {
+  return z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+}
+
+function ownKeys(text: string): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(parseRaw(text)).filter(([key]) => !FOREIGN_KEYS.has(key)),
+  );
+}
 /** rule key -> file -> matching lines */
 export type Counts = Map<string, Map<string, number>>;
 
 export function parseBaseline(text: string, rules = RULES): Baseline {
-  const baseline = BaselineSchema.parse(JSON.parse(text));
+  const baseline = BaselineSchema.parse(ownKeys(text));
   const expected = [...rules.map((rule) => rule.key), FILE_LENGTH_KEY].sort();
   const actual = Object.keys(baseline).sort();
   if (expected.join("\n") !== actual.join("\n")) {
@@ -306,13 +321,14 @@ export function tightenLengths(
 }
 
 async function tightenFileLength(): Promise<void> {
-  const baseline = parseBaseline(await Bun.file(BASELINE_FILE).text());
+  const text = await Bun.file(BASELINE_FILE).text();
+  const baseline = parseBaseline(text);
   const long = await countLongFiles(await trackedFiles(), readTrackedBytes);
   const before = baseline[FILE_LENGTH_KEY] ?? {};
   const after = tightenLengths(before, long);
   await Bun.write(
     BASELINE_FILE,
-    `${JSON.stringify({ ...baseline, [FILE_LENGTH_KEY]: after }, null, 2)}\n`,
+    `${JSON.stringify({ ...parseRaw(text), [FILE_LENGTH_KEY]: after }, null, 2)}\n`,
   );
   console.log(
     `${FILE_LENGTH_KEY}: ${String(Object.keys(before).length)} entries tightened to ${String(Object.keys(after).length)}`,

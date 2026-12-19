@@ -7,7 +7,6 @@ export default recommended({
       rules: {
         "no-console": "off",
         "custom-rules/no-parent-imports": "off",
-        "custom-rules/no-relative-packages": "off",
       },
     },
     {

@@ -19,6 +19,7 @@ export const VERIFY_TASKS = [
   "check-ci-admission-budget",
   "check-script-migrations",
   "check-language-coverage",
+  "check-config-suppressions",
   "check-test-standardization",
   "script-coverage",
   "markdownlint",

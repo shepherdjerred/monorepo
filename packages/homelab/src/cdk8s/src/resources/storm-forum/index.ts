@@ -1,5 +1,4 @@
 import { createForumCredentials } from "./credentials.ts";
-import fs from "node:fs";
 import path from "node:path";
 import { Chart, type App } from "cdk8s";
 import {
@@ -426,14 +425,15 @@ export function createStormForumChart(
   return chart;
 }
 
+const NGINX_CONFIGURATION = await Bun.file(
+  path.resolve(
+    import.meta.dirname,
+    "../../../../../../storm-forum/runtime/nginx.conf",
+  ),
+).text();
+
 function nginxConfiguration(release: ForumRelease): string {
-  let config = fs.readFileSync(
-    path.resolve(
-      import.meta.dirname,
-      "../../../../../../storm-forum/runtime/nginx.conf",
-    ),
-    "utf8",
-  );
+  let config = NGINX_CONFIGURATION;
   config = config.replace(
     "# The chart renders trusted Cloudflare connector addresses, never 0.0.0.0/0.",
     `set_real_ip_from ${release.trustedConnectorCidr};\n  real_ip_header CF-Connecting-IP;`,

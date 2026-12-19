@@ -62,13 +62,12 @@ export const ROOT_SCRIPTS_EXTERNAL_INPUTS = [
 async function validateBaseWithGit(
   command: readonly string[],
 ): Promise<number> {
-  const child = Bun.spawn([...command], {
+  return Bun.spawn([...command], {
     stdin: "ignore",
     stdout: "ignore",
     stderr: "inherit",
     windowsHide: true,
-  });
-  return child.exited;
+  }).exited;
 }
 
 async function readChangedFilesWithGit(

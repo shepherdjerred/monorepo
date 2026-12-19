@@ -247,6 +247,40 @@ fails. A deliberate exception is a per-file baseline entry, reviewed in the
 pull request, never a skipped hook. Each rule's test seeds one violation per
 language and proves it is counted.
 
+## Relaxing the shared lint preset needs a reason
+
+Most suppression does not happen in a file comment. It happens in a package's
+`oxlint.config.ts`, which can switch a preset rule off for a glob, lower it to
+a warning, raise a cap such as `max-lines`, drop a rule through a preset
+option, or ignore a path outright. `bun run check-config-suppressions`
+(`scripts/checks/config-suppressions/`) imports every tracked config, compares
+it with the `recommended()` variant it was built from, and writes each
+relaxation as one entry, such as `off no-console @ scripts/**/*.ts` or
+`ignore examples/**`. Importing the config, not parsing its text, sees through
+constants and helpers. The preset's own relaxations (its `warn` rules, the
+rules its override blocks switch off, and its default ignores) are entries
+too, under `packages/oxlint-config/src/index.ts`.
+
+Each entry is recorded under `config-suppressions` in `.quality-baseline.json`
+with a one-line reason, and the comparison is exact in both directions. A new
+relaxation fails until it is recorded with a reason; a relaxation that is gone
+fails until its entry is deleted, so the list never describes a config that
+no longer exists. A tightening, such as a higher severity or an extra banned
+import, is not an entry, but any change to a rule's options is, because its
+direction cannot be read from the options alone.
+
+The entries that existed when the check arrived carry the reason
+`legacy: unreviewed`, and `config-suppressions-unreviewed` pins how many do.
+The pin must equal the count, so it falls as entries are reviewed or removed
+and a new relaxation cannot be filed as legacy. `--update` rewrites the
+section to match the configs: it keeps reasons, drops vanished entries, lowers
+the pin, and gives a new entry the reason `TODO: reason`, which still fails.
+
+oxlint replaces a rule's options wholesale, so a config that adds its own
+`no-restricted-imports` paths spreads the preset's `restrictedNodeImportPaths`
+into them; otherwise the preset's Node built-in ban silently disappears for
+those files.
+
 ## Source files may not grow past 500 lines
 
 The same ratchet holds a length limit for every language that oxlint does not

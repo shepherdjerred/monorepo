@@ -14,7 +14,11 @@ import {
   type OxlintGlobals,
   type OxlintOverride,
 } from "oxlint";
-import { coreRules, jsPluginBaseRules } from "./configs/base-rules.js";
+import {
+  coreRules,
+  jsPluginBaseRules,
+  restrictedNodeImportPaths,
+} from "./configs/base-rules.js";
 import { importRules } from "./configs/import-rules.js";
 import {
   oxcRules,
@@ -306,7 +310,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
   return defineConfig(config);
 }
 
-export { defineConfig };
+export { defineConfig, restrictedNodeImportPaths };
 export type {
   DummyRuleMap,
   ExternalPluginEntry,

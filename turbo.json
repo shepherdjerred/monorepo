@@ -440,6 +440,20 @@
         "scripts/verify-tasks.ts"
       ]
     },
+    // Imports every tracked oxlint.config.ts (found with `git ls-files`) and
+    // the files each one imports, so no input list can describe what it
+    // reads; like check-suppressions it never caches and hashes only its own
+    // sources. The configs import the preset's build output.
+    "//#check-config-suppressions": {
+      "cache": false,
+      "dependsOn": ["@shepherdjerred/oxlint-config#build"],
+      "inputs": [
+        ".quality-baseline.json",
+        "scripts/checks/config-suppressions/**",
+        "scripts/lib/tracked-files.ts",
+        "scripts/lib/run.ts"
+      ]
+    },
     "//#check-script-migrations": {
       "inputs": [
         "scripts/script-migrations.json",

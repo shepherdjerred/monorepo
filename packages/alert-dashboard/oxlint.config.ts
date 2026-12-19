@@ -1,4 +1,7 @@
-import { recommended } from "@shepherdjerred/oxlint-config";
+import {
+  recommended,
+  restrictedNodeImportPaths,
+} from "@shepherdjerred/oxlint-config";
 
 export default recommended({
   react: true,
@@ -24,10 +27,12 @@ export default recommended({
             message: "Use Temporal through #shared/time instead of Date.",
           },
         ],
+        // oxlint replaces rule options wholesale: restate the preset's paths.
         "no-restricted-imports": [
           "error",
           {
             paths: [
+              ...restrictedNodeImportPaths,
               { name: "date-fns", message: "Use Temporal." },
               { name: "dayjs", message: "Use Temporal." },
               { name: "luxon", message: "Use Temporal." },
